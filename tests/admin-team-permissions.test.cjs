@@ -24,7 +24,7 @@ const savedModules = new Map();
 let role, validSession, calls;
 const db = {
   async rpc(name, args) {
-    if (name === 'pure_admin_resolve_session') {
+    if (name === 'pure_admin_resolve_workspace_session') {
       calls.auth++;
       return { data: validSession && args.p_session_hash === sessionDigest ? [{
         owner_hash: role === 'ADMIN' ? require('../lib/admin-auth').ownerHash(env) : 'a'.repeat(64),

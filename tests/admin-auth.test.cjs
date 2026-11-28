@@ -27,8 +27,9 @@ function store(now) {
     calls.push({ name, p });
     if (name === 'pure_admin_get_account') return { data: [...accounts.values()].filter(a => a.active && a.username === p.p_username) };
     if (name === 'pure_admin_get_account_by_owner') { const a = accounts.get(p.p_owner_hash); return { data: a?.active ? [a] : [] }; }
-    if (name === 'pure_admin_resolve_session') { const s = sessions.get(p.p_session_hash), a = s && accounts.get(s.owner); return { data: s && !s.revoked && a?.active && Date.parse(s.expires_at) > now() ? [{ ...a, expires_at: s.expires_at }] : [] }; }
-    if (name === 'pure_admin_request_password_setup') {
+    if (['pure_admin_resolve_session', 'pure_admin_resolve_workspace_session'].includes(name)) { const s = sessions.get(p.p_session_hash), a = s && accounts.get(s.owner); return { data: s && !s.revoked && a?.active && Date.parse(s.expires_at) > now() ? [{ ...a, expires_at: s.expires_at }] : [] }; }
+    if (['pure_admin_request_password_setup', 'pure_admin_request_account_password_setup'].includes(name)) {
+      if (name === 'pure_admin_request_account_password_setup') { const a = accounts.get(p.p_owner_hash); if (!a?.active || a.username !== p.p_username || a.email !== p.p_email) return { data: 'account_changed' }; }
       if (this.limited) return { data: 'rate_limited' };
       requests.set(p.p_nonce_hash, { owner: p.p_owner_hash, expires: p.p_expires_at, consumed: false });
       return { data: 'created' };
@@ -49,7 +50,8 @@ function store(now) {
       sessions.set(p.p_session_hash, { owner: p.p_owner_hash, expires_at: p.p_expires_at, revoked: false });
       return { data: true };
     }
-    if (name === 'pure_admin_create_password_session') {
+    if (name === 'pure_admin_create_account_password_session') {
+      const a = accounts.get(p.p_owner_hash); if (!a?.active || a.username !== p.p_username) return { data: false };
       if (credentials.get(p.p_owner_hash) !== p.p_password_hash) return { data: false };
       sessions.set(p.p_session_hash, { owner: p.p_owner_hash, expires_at: p.p_expires_at, revoked: false });
       return { data: true };
@@ -334,7 +336,7 @@ test('a concurrent reset after password verification cannot mint a session from 
   const ctx = setup(); await setupPassword(ctx);
   const original = ctx.db.rpc.bind(ctx.db);
   ctx.db.rpc = async (name, p) => {
-    if (name === 'pure_admin_create_password_session') return { data: false };
+    if (name === 'pure_admin_create_account_password_session') return { data: false };
     return original(name, p);
   };
   const result = await ctx.call({ action: 'password_login', password: 'correct horse battery staple' });

@@ -33,7 +33,7 @@ function fakeDb({items=[],events=[],commandResult={item:{id:uuid(1)}},commandErr
       }
     };return query;
   },async rpc(name,args){
-    if(name==='pure_admin_resolve_session'){calls.auth++;return{data:args.p_session_hash===sessionHash?[{
+    if(name==='pure_admin_resolve_workspace_session'){calls.auth++;return{data:args.p_session_hash===sessionHash?[{
       owner_hash:ownerHash,username:'fixture_admin',role:'ADMIN',expires_at:new Date(Date.now()+60000).toISOString()
     }]:[]};}
     assert.equal(name,'pure_stock_command','no catalog, order, supplier, or payment command');

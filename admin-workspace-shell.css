@@ -178,3 +178,75 @@ body .ap-workspace-sidebar button.ap-account-reset:disabled { opacity: .6; curso
 
 /* Fulfillment accounts keep operational controls; account administration is restricted. */
 html[data-admin-role="TEAM"] :is(.iv-archive-action,.quick-cancel,.supplier-create,#archive-selected,#restore-selected,[data-action="edit-supplier"],[data-action="archive-supplier"],[data-action="restore-supplier"],[data-action="delete-supplier"],[data-action="archive-batch"],[data-action="restore-batch"],[data-action="delete-batch"]) { display: none !important; }
+
+/* Account management and an explicit return path while viewing a team account. */
+body .ap-workspace-sidebar button.ap-account-manage {
+  justify-self: start; width: 100%; min-height: 40px; margin: 2px 0 0; padding: 9px 10px;
+  border: 1px solid #ffffff45; border-radius: 7px; background: #ffffff0a; color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 1.4; letter-spacing: 0; text-transform: none; text-align: left;
+}
+body .ap-workspace-sidebar button.ap-account-manage:hover { background: #ffffff1c; }
+body .ap-workspace-sidebar button.ap-account-manage[hidden] { display: none !important; }
+html[data-team-dialog-open="true"] body { overflow: hidden; }
+body dialog.ap-team-dialog {
+  box-sizing: border-box; width: min(560px, calc(100vw - 28px)); max-width: 560px;
+  max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto;
+  border: 1px solid #d6d6d6; border-radius: 16px; background: #fff; color: #111;
+  box-shadow: 0 18px 70px #0003; font-family: inherit; overscroll-behavior: contain;
+}
+.ap-team-dialog::backdrop { background: #1119; }
+.ap-team-dialog *, .ap-team-view * { box-sizing: border-box; }
+.ap-team-dialog [hidden], .ap-workspace .ap-team-view[hidden], .ap-team-view-status[hidden] { display: none !important; }
+.ap-team-dialog-header {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 18px 22px; background: #fff; border-bottom: 1px solid #e5e5e5;
+}
+.ap-team-eyebrow { display: block; margin: 0 0 5px; color: #666; font-size: 10px; font-weight: 750; line-height: 1.4; letter-spacing: .1em; }
+.ap-team-dialog h2 { margin: 0; font-size: 23px; line-height: 1.25; font-weight: 800; letter-spacing: -.025em; }
+.ap-team-dialog h3 { margin: 0 0 2px; font-size: 15px; line-height: 1.4; font-weight: 750; }
+body .ap-team-dialog button, body .ap-team-view button {
+  min-height: 44px; padding: 10px 14px; border-radius: 8px; font: inherit; font-size: 13px;
+  font-weight: 750; line-height: 1.4; letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+body .ap-team-dialog button.ap-team-close { flex: none; padding: 10px 4px; border: 0; background: transparent; color: #444; }
+.ap-team-dialog-content { display: grid; gap: 16px; padding: 18px 22px 22px; }
+.ap-team-description { margin: 0; color: #626262; font-size: 13px; line-height: 1.55; }
+.ap-team-field { display: grid; gap: 7px; margin: 0; min-width: 0; color: #444; font-size: 12px; font-weight: 650; line-height: 1.45; }
+body .ap-team-dialog :is(input,select) {
+  width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 10px 11px;
+  border: 1px solid #d3d3d3; border-radius: 8px; background: #fff; color: #111;
+  font: inherit; font-size: 16px; font-weight: 450; line-height: 1.4;
+}
+.ap-team-dialog :is(button,input,select,summary):focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+.ap-team-access { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #666; font-size: 12px; }
+.ap-team-role { border: 1px solid #ccc; border-radius: 5px; padding: 3px 7px; color: #111; font-size: 10px; font-weight: 800; letter-spacing: .05em; }
+.ap-team-form { display: grid; gap: 13px; margin: 0; }
+body .ap-team-dialog button.ap-team-primary { border: 1px solid #111; background: #111; color: #fff; }
+body .ap-team-dialog button.ap-team-secondary, body .ap-team-view button.ap-team-secondary { border: 1px solid #bbb; background: #fff; color: #111; }
+body .ap-team-dialog button:disabled, body .ap-team-view button:disabled { opacity: .55; cursor: wait; }
+.ap-team-password { margin: 0; padding: 0; border-top: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; }
+.ap-team-password > summary { min-height: 48px; padding: 14px 0; color: #222; cursor: pointer; font-size: 13px; font-weight: 750; }
+.ap-team-password[open] > summary { margin-bottom: 3px; }
+.ap-team-password .ap-team-form { padding-bottom: 16px; }
+.ap-team-password-fields { display: grid; gap: 13px; }
+.ap-team-hint { margin: 0; color: #666; font-size: 12px; line-height: 1.55; }
+.ap-team-open-section { display: grid; gap: 10px; }
+.ap-team-open-section > p { margin: 0; color: #666; font-size: 12px; line-height: 1.55; }
+.ap-team-status { margin: 0; padding: 11px 12px; border: 1px solid #d5d5d5; border-radius: 8px; background: #f8f8f8; color: #333; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.ap-team-status.is-error { border-color: #d7bcbc; color: #802f2f; background: #fff9f9; }
+body .ap-team-dialog button.ap-team-text-button { justify-self: start; margin: -8px 0 0; padding: 5px 0; border: 0; background: transparent; text-decoration: underline; }
+.ap-workspace .ap-team-view {
+  position: sticky; top: 0; z-index: 140; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 10px 14px; margin: 0 0 18px; padding: 12px 14px;
+  border: 1px solid #b9b9b9; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px #0000000a;
+}
+.ap-team-view-copy { min-width: 0; flex: 1 1 170px; }
+.ap-team-view-copy strong { display: block; color: #111; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.ap-team-view-status { flex-basis: 100%; margin: 0; color: #802f2f; font-size: 12px; line-height: 1.5; }
+@media (max-width: 420px) {
+  .ap-team-dialog-header { padding: 16px; }
+  .ap-team-dialog-content { gap: 14px; padding: 16px; }
+  .ap-team-dialog h2 { font-size: 21px; }
+  .ap-team-view-copy { flex-basis: 140px; }
+  body .ap-team-view button.ap-team-secondary { padding-inline: 10px; font-size: 12px; }
+}

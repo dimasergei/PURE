@@ -1,0 +1,189 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+const root = path.join(__dirname, '..');
+const authSource = fs.readFileSync(path.join(root, 'admin-auth.js'), 'utf8');
+const shellSource = fs.readFileSync(path.join(root, 'admin-experience.js'), 'utf8');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const clone = value => JSON.parse(JSON.stringify(value));
+const owner = { username: 'ownerfixture', role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory'], can_manage_team: true, impersonating: null };
+const member = { id: '11111111-1111-4111-8111-111111111111', username: 'fulfillmentfixture', email: 'team@example.test', role: 'TEAM', active: true, version: 1 };
+function apiFixture() {
+  const api = { account: clone(member), session: clone(owner), calls: [], deferList: false, releaseList: null };
+  const json = (status, body) => ({ ok: status >= 200 && status < 300, status, async json() { return clone(body); } });
+  const session = () => api.session ? { authenticated: true, csrf_token: 'csrf-fixture', expires_at: '2099-01-01T00:00:00Z', ...clone(api.session) } : { authenticated: false };
+  api.fetch = async (input, options = {}) => {
+    const url = new URL(input, 'https://getpurelabs.com'), body = options.body ? JSON.parse(options.body) : null;
+    api.calls.push({ url: url.pathname + url.search, method: options.method || 'GET', body, headers: new Headers(options.headers || {}) });
+    if (url.searchParams.get('admin_auth') === 'team_accounts') {
+      if (api.session?.role !== 'ADMIN' || !api.session.can_manage_team) return json(403, { error: 'ADMIN account required.' });
+      const reply = json(200, { accounts: [clone(api.account)] });
+      if (api.deferList) { api.deferList = false; return new Promise(resolve => { api.releaseList = () => resolve(reply); }); }
+      return reply;
+    }
+    if (!body) return json(200, session());
+    assert.equal(new Headers(options.headers).get('x-pure-admin-csrf'), 'csrf-fixture');
+    if (body.action === 'logout') { api.session = null; return json(200, { authenticated: false }); }
+    if (body.action === 'team_update') {
+      if (api.session?.role !== 'ADMIN') return json(403, { error: 'ADMIN account required.' });
+      assert.equal(body.account_id, api.account.id);
+      if (body.version !== api.account.version) return json(409, { error: 'This account changed. Reload the latest details before saving.' });
+      for (const key of ['username', 'email']) if (Object.hasOwn(body, key)) api.account[key] = body[key];
+      api.account.version++;
+      return json(200, { account: api.account });
+    }
+    if (body.action === 'team_view_start') {
+      assert.equal(body.account_id, api.account.id);
+      api.session = { username: api.account.username, role: 'TEAM', workspaces: ['orders', 'inventory'], can_manage_team: false, impersonating: { account_id: api.account.id, username: api.account.username, admin_username: owner.username } };
+      return json(200, { ...session(), return_to: '/admin-orders.html' });
+    }
+    if (body.action === 'team_view_stop') { api.session = clone(owner); return json(200, { ...session(), return_to: '/admin-orders.html' }); }
+    return json(400, { error: 'Unexpected action.' });
+  };
+  return api;
+}
+async function harness(t, { api = apiFixture(), page = 'admin-orders.html', mobile = true } = {}) {
+  const dom = new JSDOM(fs.readFileSync(path.join(root, page), 'utf8'), { url: 'https://getpurelabs.com/' + page, runScripts: 'outside-only' });
+  const { window } = dom, doc = window.document;
+  window.Headers = Headers; window.fetch = api.fetch;
+  window.matchMedia = () => ({ matches: mobile, addEventListener() {} });
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
+  window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
+  window.eval(authSource); await window.PureAdminAuth.ready();
+  window.eval(shellSource); doc.dispatchEvent(new window.Event('DOMContentLoaded')); await tick();
+  const workspace = doc.querySelector('.ap-workspace'); workspace.hidden = false;
+  t.after(() => window.close());
+  return { api, window, doc, workspace, auth: window.PureAdminAuth, async open() { doc.querySelector('.ap-sidebar-toggle').click(); doc.querySelector('.ap-account-manage').click(); await tick(); return doc.querySelector('.ap-team-dialog'); } };
+}
+function submit(window, form) { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); }
+const writes = (api, action = 'team_update') => api.calls.filter(call => call.body?.action === action);
+
+test('ADMIN menu opens a compact account dialog after dismissing the drawer; TEAM role is fixed and passwords start blank', async t => {
+  const h = await harness(t);
+  assert.equal(h.doc.querySelector('.ap-account-manage').hidden, false);
+  assert.equal(h.api.calls.filter(call => call.url.endsWith('team_accounts')).length, 0);
+  const dialog = await h.open();
+  assert.equal(dialog.open, true); assert.equal(h.workspace.classList.contains('ap-navigation-open'), false); assert.equal(h.workspace.inert, true);
+  assert.equal(dialog.getAttribute('aria-labelledby'), 'ap-team-title');
+  assert.equal(dialog.querySelector('[name=team_account]').options.length, 1);
+  assert.equal(dialog.querySelector('[name=team_username]').value, member.username);
+  assert.equal(dialog.querySelector('[name=team_email]').value, member.email);
+  assert.equal(dialog.querySelector('[name=role]'), null);
+  assert.equal(dialog.querySelector('.ap-team-role').textContent, 'TEAM');
+  assert.equal(dialog.querySelector('[name=team_password]').value, '');
+  assert.equal(dialog.querySelector('[name=team_password_confirmation]').value, '');
+  assert.equal(writes(h.api).length, 0);
+});
+
+test('login and password saves are separate and use the stable UUID plus the latest version', async t => {
+  const h = await harness(t), dialog = await h.open();
+  dialog.querySelector('[name=team_username]').value = '  NewTeamUser  ';
+  dialog.querySelector('[name=team_email]').value = 'new-team@example.test';
+  submit(h.window, dialog.querySelector('form[aria-label="Team login details"]')); await tick();
+  assert.deepEqual(writes(h.api)[0].body, { action: 'team_update', account_id: member.id, version: 1, username: 'newteamuser', email: 'new-team@example.test' });
+  assert.equal(dialog.querySelector('[name=team_account]').selectedOptions[0].textContent, 'newteamuser');
+  const password = dialog.querySelector('[name=team_password]'), confirmation = dialog.querySelector('[name=team_password_confirmation]');
+  password.value = confirmation.value = 'a private fixture passphrase';
+  submit(h.window, dialog.querySelector('form[aria-label="Set team password"]'));
+  assert.equal(password.value, ''); assert.equal(confirmation.value, ''); await tick();
+  assert.deepEqual(writes(h.api)[1].body, { action: 'team_update', account_id: member.id, version: 2, password: 'a private fixture passphrase' });
+  assert.doesNotMatch(dialog.textContent, /a private fixture passphrase/);
+  assert.equal(h.auth.username, owner.username); assert.equal(h.auth.role, 'ADMIN');
+  assert.equal(h.window.localStorage.length, 0); assert.equal(h.window.sessionStorage.length, 0);
+});
+
+test('mismatched and short passwords never reach the API and are cleared from both fields', async t => {
+  const h = await harness(t), dialog = await h.open();
+  for (const [value, confirmation, message] of [['a private fixture passphrase', 'different password', /do not match/], ['short', 'short', /12 to 128/]]) {
+    dialog.querySelector('[name=team_password]').value = value; dialog.querySelector('[name=team_password_confirmation]').value = confirmation;
+    submit(h.window, dialog.querySelector('form[aria-label="Set team password"]')); await tick();
+    assert.match(dialog.querySelector('.ap-team-status').textContent, message);
+    assert.equal(dialog.querySelector('[name=team_password]').value, ''); assert.equal(dialog.querySelector('[name=team_password_confirmation]').value, '');
+  }
+  assert.equal(writes(h.api).length, 0);
+});
+
+test('a version conflict preserves the draft and offers an explicit reload before retry', async t => {
+  const h = await harness(t), dialog = await h.open();
+  h.api.account.username = 'changedelsewhere'; h.api.account.version = 5;
+  dialog.querySelector('[name=team_username]').value = 'unsaveddraft';
+  submit(h.window, dialog.querySelector('form[aria-label="Team login details"]')); await tick();
+  assert.match(dialog.querySelector('.ap-team-status').textContent, /account changed/);
+  assert.equal(dialog.querySelector('[name=team_username]').value, 'unsaveddraft');
+  assert.equal(dialog.querySelector('.ap-team-text-button').hidden, false);
+  assert.equal(writes(h.api).length, 1);
+  dialog.querySelector('.ap-team-text-button').click(); await tick();
+  assert.equal(dialog.querySelector('[name=team_username]').value, 'changedelsewhere');
+  dialog.querySelector('[name=team_username]').value = 'reviewedchange';
+  submit(h.window, dialog.querySelector('form[aria-label="Team login details"]')); await tick();
+  assert.equal(writes(h.api)[1].body.version, 5);
+});
+
+test('closing or logging out clears password fields, removes the dialog and restores background interaction', async t => {
+  const h = await harness(t); let dialog = await h.open();
+  const password = dialog.querySelector('[name=team_password]'); password.value = 'discard this fixture password';
+  dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(password.value, ''); assert.equal(h.doc.querySelector('.ap-team-dialog'), null); assert.equal(h.workspace.inert, false);
+  assert.equal(h.doc.activeElement, h.doc.querySelector('.ap-sidebar-toggle'));
+  dialog = await h.open(); const second = dialog.querySelector('[name=team_password]'); second.value = 'another discard fixture';
+  await h.auth.logout();
+  assert.equal(second.value, ''); assert.equal(h.doc.querySelector('.ap-team-dialog'), null); assert.equal(h.workspace.inert, false);
+});
+
+test('a delayed team list cannot reopen or populate a dialog after logout', async t => {
+  const api = apiFixture(); api.deferList = true;
+  const h = await harness(t, { api }); await h.open();
+  assert.ok(api.releaseList); await h.auth.logout(); api.releaseList(); await tick();
+  assert.equal(h.doc.querySelector('.ap-team-dialog'), null); assert.equal(h.workspace.inert, false);
+});
+
+test('ADMIN can open TEAM view and return without a password login; real TEAM restrictions apply during the view', async t => {
+  const h = await harness(t), dialog = await h.open();
+  dialog.querySelector('.ap-team-open-section button').click(); await tick();
+  assert.deepEqual(writes(h.api, 'team_view_start')[0].body, { action: 'team_view_start', account_id: member.id });
+  assert.equal(h.doc.querySelector('.ap-team-dialog'), null);
+  assert.equal(h.auth.role, 'TEAM'); assert.equal(h.auth.username, member.username); assert.equal(h.auth.canManageTeam, false);
+  assert.equal(h.doc.querySelector('[data-admin-workspace=marketing]').hidden, true);
+  assert.equal(h.doc.querySelector('.ap-account-manage').hidden, true);
+  const banner = h.doc.querySelector('.ap-team-view'); assert.equal(banner.hidden, false); assert.match(banner.textContent, /Viewing as fulfillmentfixture/);
+  await assert.rejects(h.auth.teamAccounts(), /requires your ADMIN/);
+  banner.querySelector('button').click(); await tick();
+  assert.equal(writes(h.api, 'team_view_stop').length, 1);
+  assert.equal(h.auth.role, 'ADMIN'); assert.equal(h.auth.username, owner.username);
+  assert.equal(banner.hidden, true); assert.equal(h.doc.querySelector('.ap-account-manage').hidden, false);
+  assert.equal(h.doc.querySelector('[data-admin-workspace=marketing]').hidden, false);
+  assert.equal(writes(h.api, 'password_login').length, 0);
+});
+
+test('a real TEAM session gets neither management nor Return to ADMIN, even if a manager flag is incorrectly present', async t => {
+  const api = apiFixture(); api.session = { username: member.username, role: 'TEAM', workspaces: ['orders', 'inventory'], can_manage_team: true, impersonating: null };
+  const h = await harness(t, { api });
+  assert.equal(h.auth.canManageTeam, false); assert.equal(h.auth.impersonating, null);
+  assert.equal(h.doc.querySelector('.ap-account-manage').hidden, true); assert.equal(h.doc.querySelector('.ap-team-view').hidden, true);
+  await assert.rejects(h.auth.teamAccounts(), /requires your ADMIN/);
+  await assert.rejects(h.auth.updateTeamAccount({ account_id: member.id, version: 1, username: 'changed' }), /requires your ADMIN/);
+  await assert.rejects(h.auth.returnToAdmin(), /no ADMIN session/);
+  assert.equal(api.calls.filter(call => call.method === 'POST').length, 0);
+});
+
+test('TEAM view status persists on Inventory through the server session rather than browser storage', async t => {
+  const api = apiFixture(); api.session = { username: member.username, role: 'TEAM', workspaces: ['orders', 'inventory'], can_manage_team: false, impersonating: { account_id: member.id, username: member.username, admin_username: owner.username } };
+  const h = await harness(t, { api, page: 'admin-inventory.html' });
+  assert.equal(h.doc.querySelector('.ap-team-view').hidden, false);
+  assert.match(h.doc.querySelector('.ap-team-view').textContent, /Viewing as fulfillmentfixture/);
+  assert.equal(h.doc.querySelector('[data-admin-workspace=marketing]').hidden, true);
+  assert.equal(h.window.localStorage.length, 0); assert.equal(h.window.sessionStorage.length, 0);
+});
+
+test('the modal traps keyboard focus between its first and last visible controls', async t => {
+  const h = await harness(t), dialog = await h.open();
+  const first = dialog.querySelector('.ap-team-close'), last = dialog.querySelector('.ap-team-open-section button');
+  last.focus(); last.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  assert.equal(h.doc.activeElement, first);
+  first.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  assert.equal(h.doc.activeElement, last);
+});

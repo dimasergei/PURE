@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const endpoint = '/api/customer-config?admin_auth=session';
+  const teamEndpoint = '/api/customer-config?admin_auth=team_accounts';
+  const accountIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   const legacyKey = 'altapure_admin_password';
   const syncKey = 'pure_admin_session_change';
   const workspaceRoutes = Object.freeze({ orders: '/admin-orders.html', marketing: '/admin-marketing.html', inventory: '/admin-inventory.html' });
@@ -9,6 +11,7 @@
   let authenticated = false, csrf = '', expiresAt = '', readyPromise, pendingProof = '', generation = 0, initializing = false, authenticating = false;
   let passwordConfigured = null, linkError = '';
   let username = '', role = '', workspaces = Object.freeze([]), redirecting = false;
+  let canManageTeam = false, impersonating = null;
 
   // Remove credentials from the address bar before any asynchronous work or workspace requests.
   const fragment = new URLSearchParams(location.hash.slice(1));
@@ -30,12 +33,17 @@
     }
   }
   function setState(value) {
-    const previousUsername = username, previousRole = role;
+    const previousUsername = username, previousRole = role, previousViewedAccount = impersonating?.account_id;
     if (typeof value?.password_configured === 'boolean') passwordConfigured = value.password_configured;
     const signedIn = value?.authenticated === true && typeof value.csrf_token === 'string' &&
       ['ADMIN', 'TEAM'].includes(value.role) && typeof value.username === 'string' && /^[a-z0-9][a-z0-9._-]{2,31}$/.test(value.username);
     username = signedIn ? value.username : '';
     role = signedIn ? value.role : '';
+    const viewed = value?.impersonating;
+    impersonating = signedIn && role === 'TEAM' && viewed && accountIdPattern.test(viewed.account_id) &&
+      viewed.username === username && typeof viewed.admin_username === 'string' && /^[a-z0-9][a-z0-9._-]{2,31}$/.test(viewed.admin_username)
+      ? Object.freeze({ account_id: viewed.account_id, username, admin_username: viewed.admin_username }) : null;
+    canManageTeam = signedIn && role === 'ADMIN' && value.can_manage_team === true && !impersonating;
     const allowed = role === 'ADMIN' ? ['orders', 'marketing', 'inventory'] : ['orders', 'inventory'];
     workspaces = Object.freeze(signedIn && Array.isArray(value.workspaces) ? allowed.filter(name => value.workspaces.includes(name)) : []);
     redirecting = Boolean(signedIn && currentWorkspace && !workspaces.includes(currentWorkspace));
@@ -46,18 +54,18 @@
     csrf = authenticated ? value.csrf_token : '';
     expiresAt = authenticated ? value.expires_at || '' : '';
     applyAccessUI();
-    if (previousUsername && (previousUsername !== username || previousRole !== role) && authenticated) {
+    if (previousUsername && (previousUsername !== username || previousRole !== role || previousViewedAccount !== impersonating?.account_id) && authenticated) {
       authenticated = false;
-      window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, username, role, workspaces } }));
+      window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, username, role, workspaces, can_manage_team: canManageTeam, impersonating } }));
       authenticated = true;
     }
-    window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated, username, role, workspaces } }));
+    window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated, username, role, workspaces, can_manage_team: canManageTeam, impersonating } }));
     if (redirecting && workspaces.length) location.replace(workspaceRoutes[workspaces[0]]);
     return authenticated;
   }
   function broadcast() { try { localStorage.setItem(syncKey, String(Date.now())); } catch {} }
-  async function request(body, headers = {}) {
-    const response = await fetch(endpoint, {
+  async function request(body, headers = {}, target = endpoint) {
+    const response = await fetch(target, {
       method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'x-pure-admin-csrf': csrf } : {}), ...headers },
       ...(body ? { body: JSON.stringify(body) } : {})
@@ -145,6 +153,49 @@
     if (typeof password !== 'string' || [...password].length < 12 || [...password].length > 128) throw new Error('Use a password with 12 to 128 characters.');
     if (password !== confirmation) throw new Error('The passwords do not match. Enter the same password in both fields.');
     return authenticate({ action: 'set_password', token: pendingProof, password });
+  }
+
+  async function requireTeamManager() {
+    await ready();
+    if (!authenticated || !canManageTeam) {
+      const error = new Error('Team management requires your ADMIN account.'); error.status = 403; throw error;
+    }
+  }
+  function checkedAccountId(value) {
+    if (typeof value !== 'string' || !accountIdPattern.test(value)) throw new Error('Choose a team account.');
+    return value;
+  }
+  async function teamAccounts() {
+    await requireTeamManager();
+    const result = await request(null, {}, teamEndpoint);
+    if (!Array.isArray(result.accounts)) throw new Error('Team accounts could not be loaded. Try again.');
+    return result;
+  }
+  async function updateTeamAccount(changes) {
+    await requireTeamManager();
+    if (!changes || !Number.isSafeInteger(changes.version) || changes.version < 1) throw new Error('Reload this account before saving.');
+    const body = { action: 'team_update', account_id: checkedAccountId(changes.account_id), version: changes.version };
+    if (Object.hasOwn(changes, 'username')) body.username = loginUsername(changes.username);
+    if (Object.hasOwn(changes, 'email')) {
+      const email = typeof changes.email === 'string' ? changes.email.trim() : '';
+      if (!email || email.length > 254 || /[\s<>]/.test(email) || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) throw new Error('Enter a valid recovery email.');
+      body.email = email;
+    }
+    if (Object.hasOwn(changes, 'password')) {
+      if (typeof changes.password !== 'string' || [...changes.password].length < 12 || [...changes.password].length > 128) throw new Error('Use a password with 12 to 128 characters.');
+      body.password = changes.password;
+    }
+    if (Object.keys(body).length === 3) throw new Error('Enter the account details you want to change.');
+    return request(body);
+  }
+  async function openTeamAccount(accountId) {
+    await requireTeamManager();
+    return authenticate({ action: 'team_view_start', account_id: checkedAccountId(accountId) });
+  }
+  async function returnToAdmin() {
+    await ready();
+    if (!authenticated || !impersonating) throw new Error('There is no ADMIN session to return to.');
+    return authenticate({ action: 'team_view_stop' });
   }
 
   function bindForm({ form, heading, description, status, error, workspace, onAuthenticated }) {
@@ -248,6 +299,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyAccessUI, { once: true });
   window.PureAdminAuth = Object.freeze({
     ready, passwordLogin, requestSetup, setPassword, bindForm, fetch: adminFetch, logout, refresh,
+    teamAccounts, updateTeamAccount, openTeamAccount, returnToAdmin,
     get authenticated() { return authenticated; },
     get pendingSetup() { return Boolean(pendingProof); },
     get passwordConfigured() { return passwordConfigured; },
@@ -255,6 +307,8 @@
     get username() { return username; },
     get role() { return role; },
     get workspaces() { return workspaces; },
+    get canManageTeam() { return authenticated && canManageTeam; },
+    get impersonating() { return authenticated ? impersonating : null; },
     canAccess(workspace) { return authenticated && workspaces.includes(workspace); }
   });
 })();

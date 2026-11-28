@@ -39,7 +39,162 @@
     login.append(left,main);
   }
 
-  function accountPanel(sidebar){
+  function teamManagement(root,toggle,navigation){
+    let dialog=null,sequence=0,openedBy='',trigger=null;
+    function close(restoreFocus=true){
+      sequence++;
+      const previous=dialog;dialog=null;
+      if(previous){
+        for(const field of previous.querySelectorAll('input[type="password"]'))field.value='';
+        if(previous.open)previous.close();
+        previous.remove();
+      }
+      root.inert=false;
+      delete document.documentElement.dataset.teamDialogOpen;
+      if(restoreFocus&&window.PureAdminAuth?.canManageTeam){
+        const target=window.matchMedia?.('(max-width: 840px)').matches?toggle:trigger;
+        target?.focus();
+      }
+      openedBy='';trigger=null;
+    }
+    async function open(source){
+      const auth=window.PureAdminAuth;
+      if(!auth?.canManageTeam)return;
+      if(dialog?.open){dialog.querySelector('input')?.focus();return;}
+      trigger=source;openedBy=auth.username;
+      navigation.close();
+      const box=el('dialog','ap-team-dialog');dialog=box;
+      box.setAttribute('aria-labelledby','ap-team-title');box.setAttribute('aria-describedby','ap-team-description');
+      const header=el('header','ap-team-dialog-header'),heading=el('div');
+      heading.append(el('p','ap-team-eyebrow','ADMIN CONTROLS'));
+      const title=el('h2',null,'Team management');title.id='ap-team-title';heading.append(title);
+      const dismiss=el('button','ap-team-close','Close');dismiss.type='button';dismiss.setAttribute('aria-label','Close team management');
+      dismiss.onclick=()=>close();header.append(heading,dismiss);
+      const content=el('div','ap-team-dialog-content');
+      const description=el('p','ap-team-description','Manage account details and open a team member’s workspace.');description.id='ap-team-description';
+      const message=el('p','ap-team-status');message.setAttribute('role','status');message.setAttribute('aria-live','polite');message.hidden=true;
+      const reload=el('button','ap-team-text-button','Reload account');reload.type='button';reload.hidden=true;
+      function field(parent,labelText,name,type='text'){
+        const label=el('label','ap-team-field'),caption=el('span');caption.textContent=labelText;
+        const input=el('input');input.name=name;input.type=type;input.required=true;input.autocomplete='off';
+        label.append(caption,input);parent.append(label);return input;
+      }
+      const accountLabel=el('label','ap-team-field'),picker=el('select');picker.name='team_account';
+      accountLabel.append(el('span',null,'Team account'),picker);
+      const access=el('div','ap-team-access');access.append(el('span','ap-team-role','TEAM'),el('span',null,'Orders and Inventory'));
+      const profile=el('form','ap-team-form');profile.setAttribute('aria-label','Team login details');profile.append(el('h3',null,'Login details'));
+      const username=field(profile,'Username','team_username');username.maxLength=32;username.autocapitalize='none';username.spellcheck=false;username.pattern='[A-Za-z0-9][A-Za-z0-9._-]{2,31}';
+      const email=field(profile,'Recovery email','team_email','email');email.maxLength=254;
+      const saveProfile=el('button','ap-team-primary','Save login details');saveProfile.type='submit';profile.append(saveProfile);
+      const passwordSection=el('details','ap-team-password'),passwordSummary=el('summary',null,'Set a new password');passwordSection.append(passwordSummary);
+      const passwordForm=el('form','ap-team-form');passwordForm.setAttribute('aria-label','Set team password');
+      const passwordFields=el('div','ap-team-password-fields');
+      const password=field(passwordFields,'New password','team_password','password'),confirmation=field(passwordFields,'Confirm new password','team_password_confirmation','password');
+      for(const input of [password,confirmation]){input.autocomplete='new-password';input.maxLength=256;}
+      const savePassword=el('button','ap-team-primary','Save password');savePassword.type='submit';
+      passwordForm.append(passwordFields,el('p','ap-team-hint','Use 12–128 characters. The current password is never shown.'),savePassword);passwordSection.append(passwordForm);
+      const view=el('section','ap-team-open-section');view.append(el('p',null,'Open Orders and Inventory with this member’s access.'));
+      const viewButton=el('button','ap-team-secondary','Open TEAM account');viewButton.type='button';view.append(viewButton);
+      content.append(description,accountLabel,access,message,reload,profile,passwordSection,view);box.append(header,content);document.body.append(box);
+      root.inert=true;document.documentElement.dataset.teamDialogOpen='true';box.showModal();dismiss.focus();
+      let accounts=[],selectedId='',busy=false;
+      const selected=()=>accounts.find(account=>account.id===selectedId);
+      const alive=ticket=>dialog===box&&sequence===ticket&&window.PureAdminAuth?.canManageTeam&&window.PureAdminAuth.username===openedBy;
+      function notify(text,error=false){message.textContent=text;message.hidden=!text;message.classList.toggle('is-error',error);}
+      function setBusy(value){
+        busy=value;box.setAttribute('aria-busy',String(value));
+        picker.disabled=value||!accounts.length;
+        for(const control of content.querySelectorAll('input,button'))control.disabled=value||(!selected()&&control!==reload);
+        viewButton.disabled=value||!selected()?.active;
+      }
+      function populate(id=selectedId){
+        selectedId=accounts.some(account=>account.id===id)?id:accounts[0]?.id||'';
+        picker.replaceChildren();
+        for(const account of accounts){const option=el('option');option.value=account.id;option.textContent=account.username+(account.active?'':' · Inactive');picker.append(option);}
+        picker.value=selectedId;
+        username.value=selected()?.username||'';email.value=selected()?.email||'';
+        password.value=confirmation.value='';passwordSection.open=false;setBusy(false);
+      }
+      async function load(){
+        const ticket=++sequence;setBusy(true);notify('Loading team accounts…');reload.hidden=true;
+        try{
+          const result=await auth.teamAccounts();if(!alive(ticket))return;
+          accounts=result.accounts.filter(account=>account&&account.role==='TEAM'&&typeof account.id==='string'&&typeof account.username==='string'&&typeof account.email==='string'&&Number.isSafeInteger(account.version));
+          populate();notify(accounts.length?'':'There are no team accounts to manage.');
+        }catch(error){if(alive(ticket)){notify(error.message,true);reload.hidden=false;}}
+        finally{if(alive(ticket))setBusy(false);}
+      }
+      function accept(account){
+        if(!account||account.id!==selectedId||account.role!=='TEAM'||!Number.isSafeInteger(account.version))throw Error('The account response could not be read. Reload it before saving again.');
+        accounts=accounts.map(item=>item.id===account.id?account:item);populate(account.id);reload.hidden=true;
+      }
+      async function save(changes,success){
+        if(busy||!selected())return;
+        const ticket=sequence;setBusy(true);notify('');reload.hidden=true;
+        try{
+          const result=await auth.updateTeamAccount({account_id:selectedId,version:selected().version,...changes});
+          if(!alive(ticket))return;accept(result.account);notify(success);
+        }catch(error){if(alive(ticket)){notify(error.message,true);reload.hidden=error.status!==409;}}
+        finally{if(alive(ticket))setBusy(false);}
+      }
+      picker.onchange=()=>{populate(picker.value);notify('');reload.hidden=true;};
+      reload.onclick=load;
+      profile.onsubmit=event=>{event.preventDefault();username.value=username.value.trim().toLowerCase();email.value=email.value.trim();if(!profile.reportValidity())return;void save({username:username.value,email:email.value},'Login details saved.');};
+      passwordForm.onsubmit=event=>{
+        event.preventDefault();if(busy)return;
+        const value=password.value,confirmed=confirmation.value;password.value=confirmation.value='';
+        if(value!==confirmed){notify('The passwords do not match. Enter the same password in both fields.',true);password.focus();return;}
+        if([...value].length<12||[...value].length>128){notify('Use a password with 12 to 128 characters.',true);password.focus();return;}
+        void save({password:value},'Password saved. The team member can sign in with the new password.');
+      };
+      viewButton.onclick=async()=>{
+        const account=selected();if(busy||!account?.active)return;
+        if(username.value.trim().toLowerCase()!==account.username||email.value.trim()!==account.email||password.value||confirmation.value){notify('Save or clear your changes before opening this account.',true);return;}
+        const ticket=sequence;setBusy(true);notify('Opening TEAM account…');
+        try{await auth.openTeamAccount(account.id);if(dialog===box)close(false);}
+        catch(error){if(alive(ticket))notify(error.message,true);}
+        finally{if(alive(ticket))setBusy(false);}
+      };
+      box.addEventListener('cancel',event=>{event.preventDefault();close();});
+      box.addEventListener('close',()=>{if(dialog===box)close(false);});
+      box.addEventListener('keydown',event=>{
+        if(event.key!=='Tab')return;
+        const controls=[...box.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary')].filter(node=>!node.closest('[hidden]')&&(node.tagName==='SUMMARY'||!node.closest('details:not([open])'))&&node.getClientRects().length);
+        const first=controls[0],last=controls.at(-1);
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+      });
+      await load();
+    }
+    window.addEventListener('pure-admin-auth-change',()=>{
+      const auth=window.PureAdminAuth;
+      if(dialog&&(!auth?.canManageTeam||auth.username!==openedBy))close(false);
+    });
+    return {open,close};
+  }
+
+  function teamViewBanner(body,top){
+    const banner=el('section','ap-team-view');banner.setAttribute('aria-label','Team account view');banner.hidden=true;
+    const copy=el('div','ap-team-view-copy'),title=el('strong'),status=el('p','ap-team-view-status');
+    copy.append(el('span','ap-team-eyebrow','TEAM VIEW'),title);
+    const back=el('button','ap-team-secondary','Return to ADMIN');back.type='button';
+    status.setAttribute('role','status');status.hidden=true;banner.append(copy,back,status);top.after(banner);
+    function render(){
+      const auth=window.PureAdminAuth;banner.hidden=!auth?.authenticated||!auth.impersonating;
+      title.textContent=auth?.impersonating?'Viewing as '+auth.impersonating.username:'';
+      if(banner.hidden){status.hidden=true;status.textContent='';}
+    }
+    back.onclick=async()=>{
+      if(!window.PureAdminAuth?.impersonating||back.disabled)return;
+      back.disabled=true;status.hidden=true;
+      try{await window.PureAdminAuth.returnToAdmin();}
+      catch(error){status.textContent=error.message;status.hidden=false;}
+      finally{back.disabled=false;}
+    };
+    window.addEventListener('pure-admin-auth-change',render);render();
+  }
+
+  function accountPanel(sidebar,root,toggle,navigation){
     const panel=el('section','ap-account');
     panel.setAttribute('aria-label','Signed-in account');
     const identity=el('div','ap-account-identity');
@@ -47,9 +202,11 @@
     const role=el('span','ap-account-role');
     const reset=el('button','ap-account-reset','Reset password');
     reset.type='button';
+    const manage=el('button','ap-account-manage','Team management');manage.type='button';manage.hidden=true;manage.dataset.adminOnly='';
+    const manager=teamManagement(root,toggle,navigation);manage.onclick=()=>void manager.open(manage);
     const status=el('p','ap-account-status');
     status.setAttribute('role','status');status.hidden=true;
-    identity.append(name,role);panel.append(identity,reset,status);
+    identity.append(name,role);panel.append(identity,reset,manage,status);
     const nav=sidebar.querySelector('.admin-nav');
     if(nav)nav.after(panel);else sidebar.append(panel);
     function render(){
@@ -57,6 +214,7 @@
       panel.hidden=!auth?.authenticated;
       name.textContent=auth?.username||'';
       role.textContent=auth?.role||'';
+      manage.hidden=!auth?.canManageTeam;
       for(const label of document.querySelectorAll('.admin-brand-label,.ap-top-admin-label'))label.textContent=auth?.role||'Admin';
       const footer=sidebar.querySelector('.ap-sidebar-footer span:last-child');
       if(footer)footer.textContent=auth?.role==='TEAM'?'PRIVATE TEAM ACCESS':'PRIVATE ADMIN ACCESS';
@@ -117,6 +275,7 @@
     window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail?.authenticated)setOpen(false);});
     mobile?.addEventListener('change',()=>setOpen(false));
     setOpen(false);
+    return {close:(returnFocus=false)=>setOpen(false,returnFocus)};
   }
 
   function workspaceLayout(){
@@ -166,8 +325,9 @@
     toggle.append(icon);
     top.append(toggle,context,site);
     body.prepend(top);
-    accountPanel(sidebar);
-    mobileNav(root,sidebar,body,toggle);
+    const navigation=mobileNav(root,sidebar,body,toggle);
+    accountPanel(sidebar,root,toggle,navigation);
+    teamViewBanner(body,top);
     const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':'.iv-title');
     if(pageHead){
       pageHead.classList.add('ap-page-intro');

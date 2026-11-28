@@ -50,7 +50,7 @@ mockModule('../lib/admin-order-query', {
 mockModule('../lib/inventory-db', {
   inventoryDb() {
     return { async rpc(name, args) {
-      assert.equal(name, 'pure_admin_resolve_session'); calls.auth++;
+      assert.equal(name, 'pure_admin_resolve_workspace_session'); calls.auth++;
       return { data: args.p_session_hash === sessionHash ? [{ owner_hash: ownerHash,
         username: 'fixture_admin', role: 'ADMIN', expires_at: new Date(Date.now() + 60000).toISOString() }] : [] };
     } };
