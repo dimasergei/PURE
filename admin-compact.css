@@ -1,14 +1,13 @@
 /* Inventory and Marketing use the same compact workspace rhythm as Orders. */
 :is(#iv-app,#mk-app) :is(.iv-title,.mk-title) { margin:0 0 12px!important; gap:8px }
 :is(#iv-app,#mk-app) h1 {font-size:clamp(28px,3vw,40px)!important;letter-spacing:-.05em!important;text-transform:uppercase}
-.workspace-summary {margin:0 0 10px;border-block:1px solid #ddd}
-.workspace-summary>summary,.workspace-filters>summary {padding:12px 4px;cursor:pointer;font-size:14px;font-weight:700;color:#111}
+.workspace-filters>summary {padding:12px 4px;cursor:pointer;font-size:14px;font-weight:700;color:#111}
 .workspace-filters {min-width:0}
 .workspace-filters>div {display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 10px}
 .workspace-filters label {display:grid;gap:4px;min-width:0;font-size:12px}
 :is(#iv-app,#mk-app) :is(.iv-toolbar,.mk-toolbar) {display:flex!important;flex-wrap:wrap;align-items:start;gap:10px!important;padding:10px!important}
 :is(#iv-app,#mk-app) :is(.iv-toolbar,.mk-toolbar)>label:first-child {flex:1 1 140px;min-width:0}
-:is(#iv-app,#mk-app) .workspace-filters[open] {flex-basis:100%}
+#iv-app .workspace-filters[open] {flex-basis:100%}
 #mk-app .ap-metric::after {display:none}
 @media(max-width:760px){
  #mk-app .mk-header-actions,#iv-app .iv-header-actions {display:flex;flex-wrap:wrap;gap:6px}
@@ -53,18 +52,12 @@
   gap: 6px 12px;
   padding: 10px 12px 0;
 }
-#mk-app .mk-pipeline-tools .workspace-summary {
-  margin: 0 0 0 auto;
-  border: 0;
+#iv-app .iv-stock-overview {
+  margin: 0 0 10px;
 }
-#mk-app .mk-pipeline-tools .workspace-summary[open] {
-  flex-basis: 100%;
-}
-#mk-app .mk-pipeline-tools .workspace-summary > summary {
-  min-height: 44px;
-}
-#mk-app .mk-pipeline-tools .ap-marketing-overview {
-  margin-block: 0 6px!important;
+#iv-app .iv-stock-overview .iv-stats,
+#mk-app #mk-pipeline-overview .ap-marketing-overview {
+  margin: 10px 0 12px!important;
 }
 #mk-app .mk-pipeline-tools .mk-header-actions {
   width: auto!important;

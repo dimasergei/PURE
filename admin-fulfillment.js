@@ -225,12 +225,12 @@ function mountQueue() {
  const filters = el('div', undefined, 'uc-queue-filters');
  filters.id = 'uc-queue-filters';
  filters.hidden = true;
- const toggle = el('button', undefined, 'uc-filter-toggle');
+ const toggle = el('button', undefined, 'uc-filter-toggle ap-filter-control');
  toggle.type = 'button';
  toggle.setAttribute('aria-expanded', 'false');
  toggle.setAttribute('aria-controls', filters.id);
  const toggleLabel = el('span');
- toggle.append(queueIcon('M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m6 4v6'), toggleLabel);
+ toggle.append(toggleLabel);
  toggle.onclick = () => {
   filters.hidden = !filters.hidden;
   toggle.setAttribute('aria-expanded', String(!filters.hidden));
@@ -238,7 +238,7 @@ function mountQueue() {
  function updateFilters() {
   const count = Number(sort !== 'fulfillment_priority') + Number(filter !== 'all') + Number(archiveView !== 'current');
   toggleLabel.textContent = count ? 'Filters (' + count + ')' : 'Filters';
-  toggle.classList.toggle('uc-filter-active', Boolean(count));
+  toggle.classList.toggle('ap-filter-active', Boolean(count));
  }
  function filterControl(title, name, options, value, change) {
   const label = el('label', title);

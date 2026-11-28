@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const filterToggle = $('mk-filter-toggle');
+  const prospectFilters = $('mk-prospect-filters');
   const key = 'altapure_marketing_workspace_v1';
   const stages = ['New','Qualified','Drafted','Contacted','Replied','Negotiating','Partner','Dormant'];
   const fields = ['name','handle','platform','followers','views','stage','email','followup','url','niche','notes'];
@@ -153,6 +155,9 @@
     const q=$('mk-search').value.trim().toLowerCase(),stage=$('mk-filter').value;
     const leads=data.leads.filter(p=>(!stage||p.stage===stage)&&(!q||[p.name,p.handle,p.niche,p.notes,p.email].some(v=>String(v||'').toLowerCase().includes(q))));
     const sort=$('mk-sort').value;
+    const filterCount = Number(Boolean(stage)) + Number(sort !== 'followup');
+    filterToggle.textContent = filterCount ? `Filters (${filterCount})` : 'Filters';
+    filterToggle.classList.toggle('ap-filter-active', Boolean(filterCount));
     leads.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):sort==='followers'?b.followers-a.followers:sort==='recent'?(b.updated||'').localeCompare(a.updated||''):((a.followup||'9999-12-31').localeCompare(b.followup||'9999-12-31')));
     const tbody=$('mk-leads');
     tbody.replaceChildren();
@@ -488,6 +493,7 @@
 
   function switchPanel(name){
     $('mk-section-select').value=name;
+    $('mk-pipeline-overview').hidden=name!=='pipeline';
     for(const panel of ['pipeline','conversations','instagram','insights','settings'])$('mk-panel-'+panel).hidden=panel!==name;
     if(name==='insights')void loadMobileFunnel();
   }
@@ -513,6 +519,10 @@
       data.messages=data.messages.filter(x=>x.lead_id!==id);
       if(save()){render();$('mk-editor').close();notice('Prospect deleted.');}
     }
+  });
+  filterToggle.addEventListener('click', () => {
+    prospectFilters.hidden = !prospectFilters.hidden;
+    filterToggle.setAttribute('aria-expanded', String(!prospectFilters.hidden));
   });
   for(const id of ['mk-search','mk-filter','mk-sort'])$(id).addEventListener(id==='mk-search'?'input':'change',renderLeads);
   $('mk-conversation-select').addEventListener('change',()=>{selected=$('mk-conversation-select').value;renderConversations();});

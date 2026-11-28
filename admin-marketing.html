@@ -17,9 +17,9 @@
   <link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav">
   <link rel="stylesheet" href="/admin-violet.css?v=20261117b">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon-pure.svg?v=20261117b"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-pure-16.png?v=20261117b"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-pure-32.png?v=20261117b"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-pure-96.png?v=20261117b"><link rel="shortcut icon" type="image/x-icon" href="/favicon-pure-20261117b.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261117b"><meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="/admin-compact.css?v=20261128-shared-nav">
-<link rel="stylesheet" href="/admin-marketing-prospects.css?v=20261128-shared-nav">
-<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-shared-nav">
+<link rel="stylesheet" href="/admin-compact.css?v=20261128-controls">
+<link rel="stylesheet" href="/admin-marketing-prospects.css?v=20261128-controls">
+<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-controls">
 </head>
 <body class="mk-body">
 <main class="admin-page">
@@ -78,25 +78,28 @@
           <option value="insights">Analytics</option>
           <option value="settings">Settings</option>
         </select>
+        <details id="mk-pipeline-overview" class="ap-disclosure">
+          <summary>Overview</summary>
+          <div class="mk-metrics" aria-label="Marketing snapshot">
+            <article><span>Prospects</span><strong id="mk-total">0</strong><small>Tracked profiles</small></article>
+            <article><span>Contacted</span><strong id="mk-contacted">0</strong><small>Outreach recorded</small></article>
+            <article><span>Replied</span><strong id="mk-replied">0</strong><small>Interested or responded</small></article>
+            <article><span>Due follow-ups</span><strong id="mk-due">0</strong><small>Today or earlier</small></article>
+          </div>
+        </details>
       </div>
 
       <section id="mk-panel-pipeline" class="mk-panel" aria-label="Prospects">
         <div class="mk-pipeline-tools">
           <div class="mk-header-actions"><button id="mk-import-button" class="mk-button mk-outline" type="button">Import CSV</button><button id="mk-add-button" class="mk-button" type="button">+ Add prospect</button></div>
-          <details class="workspace-summary">
-            <summary>Overview</summary>
-            <div class="mk-metrics" aria-label="Marketing snapshot">
-              <article><span>Prospects</span><strong id="mk-total">0</strong><small>Tracked profiles</small></article>
-              <article><span>Contacted</span><strong id="mk-contacted">0</strong><small>Outreach recorded</small></article>
-              <article><span>Replied</span><strong id="mk-replied">0</strong><small>Interested or responded</small></article>
-              <article><span>Due follow-ups</span><strong id="mk-due">0</strong><small>Today or earlier</small></article>
-            </div>
-          </details>
         </div>
         <div class="mk-toolbar">
           <label><span class="mk-sr">Search prospects</span><input id="mk-search" type="search" placeholder="Search prospects"></label>
-          <details class="workspace-filters"><summary>Filters</summary><div><label><span>Stage</span><select id="mk-filter"><option value="">All stages</option><option>New</option><option>Qualified</option><option>Drafted</option><option>Contacted</option><option>Replied</option><option>Negotiating</option><option>Partner</option><option>Dormant</option></select></label>
-          <label><span >Sort</span><select id="mk-sort"><option value="followup">Next follow-up</option><option value="recent">Last updated</option><option value="followers">Followers</option><option value="name">Name</option></select></label></div></details>
+          <button id="mk-filter-toggle" class="ap-filter-control" type="button" aria-controls="mk-prospect-filters" aria-expanded="false">Filters</button>
+          <div id="mk-prospect-filters" class="workspace-filters" hidden>
+            <label><span>Stage</span><select id="mk-filter"><option value="">All stages</option><option>New</option><option>Qualified</option><option>Drafted</option><option>Contacted</option><option>Replied</option><option>Negotiating</option><option>Partner</option><option>Dormant</option></select></label>
+            <label><span>Sort</span><select id="mk-sort"><option value="followup">Next follow-up</option><option value="recent">Last updated</option><option value="followers">Followers</option><option value="name">Name</option></select></label>
+          </div>
         </div>
         <div class="mk-table-wrap"><table class="mk-table"><thead><tr><th>Creator</th><th>Platform</th><th>Followers</th><th>Stage</th><th>Follow-up</th><th>Actions</th></tr></thead><tbody id="mk-leads"><tr><td colspan="6">Add your first prospect or import a CSV.</td></tr></tbody></table></div>
         <div class="mk-bottom-tools"><span id="mk-count">0 records</span><button id="mk-export-csv" type="button">Export CSV</button><button id="mk-export-json" type="button">Backup JSON</button><label class="mk-text-link">Restore JSON<input id="mk-import-json" type="file" accept="application/json,.json" hidden></label><input id="mk-import-csv" type="file" accept="text/csv,.csv" hidden></div>
@@ -192,7 +195,7 @@
   </form>
 </dialog>
 <script src="/admin-auth.js?v=20261117-inventory1" defer></script>
-<script src="/admin-marketing.js?v=20261128-shared-nav" defer></script>
+<script src="/admin-marketing.js?v=20261128-controls" defer></script>
   <script src="/admin-experience.js?v=20261128-shared-nav" defer></script>
 </body>
 </html>

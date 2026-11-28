@@ -7,8 +7,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin-dashboard.css?v=20261117c"><link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav"><link rel="stylesheet" href="/admin-violet.css?v=20261117b"><link rel="stylesheet" href="/admin-inventory.css?v=20261128-shared-nav">
   <link rel="icon" type="image/svg+xml" href="/favicon-pure.svg?v=20261117b"><meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="/admin-compact.css?v=20261128-shared-nav">
-<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-shared-nav">
+<link rel="stylesheet" href="/admin-compact.css?v=20261128-controls">
+<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-controls">
 </head>
 <body class="iv-body">
 <main class="admin-page"><div class="shell">
@@ -34,7 +34,7 @@
     <div class="ap-workspace-body">
       <header class="iv-title"><div><h1>Inventory</h1><div id="iv-save-status" class="iv-save-status" role="status" aria-live="polite"><span class="iv-save-dot" aria-hidden="true"></span><span id="iv-save-text">Connecting…</span></div></div><div class="iv-header-actions"><button id="iv-export" class="iv-button" type="button" disabled>Export CSV</button><button id="iv-import" class="iv-button" type="button" disabled>Import CSV</button><button id="iv-add" class="iv-button iv-primary" type="button" disabled><span aria-hidden="true">+</span> Add item</button></div></header>
       <div id="iv-notice" class="iv-notice" role="status" aria-live="polite" hidden><span id="iv-notice-text"></span><button id="iv-retry" class="iv-text-button" type="button" hidden>Retry</button></div>
-      <details class="workspace-summary"><summary>Stock overview</summary><div class="iv-stats" aria-label="Inventory snapshot"><article><span>Tracked items</span><strong id="iv-stat-total">—</strong><small>Active stock rows</small></article><article><span>Low stock</span><strong id="iv-stat-low">—</strong><small>At or below your minimum</small></article><article><span>Out of stock</span><strong id="iv-stat-out">—</strong><small>Counted at zero</small></article><article><span>Not counted</span><strong id="iv-stat-unknown">—</strong><small>Awaiting a first count</small></article></div>
+      <details class="ap-disclosure iv-stock-overview"><summary>Stock overview</summary><div class="iv-stats" aria-label="Inventory snapshot"><article><span>Tracked items</span><strong id="iv-stat-total">—</strong><small>Active stock rows</small></article><article><span>Low stock</span><strong id="iv-stat-low">—</strong><small>At or below your minimum</small></article><article><span>Out of stock</span><strong id="iv-stat-out">—</strong><small>Counted at zero</small></article><article><span>Not counted</span><strong id="iv-stat-unknown">—</strong><small>Awaiting a first count</small></article></div>
       </details>
       <div class="iv-panel">
         <div class="iv-panel-heading"><div class="iv-tabs" role="tablist" aria-label="Inventory views"><button id="iv-stock-tab" class="iv-tab is-active" role="tab" aria-selected="true" aria-controls="iv-stock-panel" type="button">Stock list</button><button id="iv-activity-tab" class="iv-tab" role="tab" aria-selected="false" aria-controls="iv-activity-panel" tabindex="-1" type="button">Activity</button></div><button id="iv-refresh" class="iv-text-button" type="button" disabled><span aria-hidden="true">↻</span> Refresh</button></div>

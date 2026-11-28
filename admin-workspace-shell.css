@@ -30,6 +30,7 @@ body.mk-body { margin: 0; }
 }
 :is(#orders-view,#iv-app,#mk-app) .ap-workspace-store-link::after { content: none; }
 :is(#orders-view,#iv-app,#mk-app) .ap-workspace-store-link:hover { text-decoration: underline !important; }
+#orders-view .ap-sidebar-tools a.admin-icon-button { color: #fff !important; }
 #orders-view .ap-page-intro { margin-bottom: 14px !important; }
 #orders-view .ap-page-intro > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 #orders-view .ap-page-intro h1 {
@@ -75,4 +76,81 @@ body.mk-body { margin: 0; }
   }
   :is(#orders-view,#iv-app,#mk-app) .ap-page-intro { margin-bottom: 12px !important; }
   body:has(:is(#orders-view,#iv-app,#mk-app).ap-navigation-open:not([hidden])) { overflow: hidden; }
+}
+
+/* Shared full-width disclosures for supplementary admin views. */
+.ap-workspace details.ap-disclosure {
+  margin: 10px 0 0;
+  padding: 0 14px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fff;
+}
+.ap-workspace .ap-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 4px;
+  color: #111;
+  font-weight: 750;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+.ap-disclosure > summary::-webkit-details-marker { display: none; }
+.ap-disclosure > summary::after {
+  content: '';
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-right: 1.6px solid currentColor;
+  border-top: 1.6px solid currentColor;
+  transform: rotate(135deg);
+}
+.ap-disclosure[open] > summary::after { transform: rotate(-45deg); }
+.ap-disclosure[open] > summary { border-bottom: 1px solid #e5e5e5; }
+
+/* Shared filter control for the Orders and Marketing toolbars. */
+.ap-workspace .ap-filter-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  background: #fff;
+  color: #161616;
+  border: 1px solid #d6d6d6;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.55;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ap-filter-control::before {
+  --filter-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m6 4v6' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  content: '';
+  width: 18px;
+  height: 18px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--filter-icon) center / contain no-repeat;
+  mask: var(--filter-icon) center / contain no-repeat;
+}
+.ap-workspace .ap-filter-control:is([aria-expanded="true"], .ap-filter-active) {
+  background: #151515;
+  color: #fff;
+  border-color: #151515;
+}
+@media (max-width: 380px) {
+  .ap-filter-control::before { display: none; }
 }

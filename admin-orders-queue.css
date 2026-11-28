@@ -50,7 +50,7 @@ body .ap-workspace.ap-workspace-orders #fulfillment-hub {
   background-color: #f6f6f6 !important;
 }
 
-#fulfillment-hub .uc-queue-toolbar button {
+#fulfillment-hub .uc-queue-toolbar .uc-refresh-orders {
   height: 44px;
   display: inline-flex;
   align-items: center;
@@ -65,13 +65,6 @@ body .ap-workspace.ap-workspace-orders #fulfillment-hub {
   font-size: 14px;
   letter-spacing: 0;
   text-transform: none;
-}
-
-#fulfillment-hub .uc-filter-toggle[aria-expanded="true"],
-#fulfillment-hub .uc-filter-active {
-  background: #151515;
-  color: #fff;
-  border-color: #151515;
 }
 
 #fulfillment-hub .uc-queue-filters:not([hidden]) {
@@ -242,8 +235,7 @@ body .ap-workspace.ap-workspace-orders #fulfillment-hub {
   color: #282828 !important;
   font-size: 0 !important;
 }
-#fulfillment-hub .uc-open-order::before,
-#pure-admin-gifts > summary::after {
+#fulfillment-hub .uc-open-order::before {
   content: '';
   display: inline-block;
   width: 8px;
@@ -263,30 +255,6 @@ body .ap-workspace.ap-workspace-orders #fulfillment-hub {
   border-radius: 5px;
 }
 
-#pure-admin-gifts {
-  margin: 10px 0 0;
-  padding: 0 14px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: #fff;
-}
-#pure-admin-gifts > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 48px;
-  padding: 8px 4px;
-  font-weight: 750;
-  font-size: 14px;
-  letter-spacing: .035em;
-  text-transform: uppercase;
-  list-style: none;
-}
-#pure-admin-gifts > summary::-webkit-details-marker { display: none; }
-#pure-admin-gifts > summary::after { transform: rotate(135deg); }
-#pure-admin-gifts[open] > summary::after { transform: rotate(-45deg); }
-#pure-admin-gifts[open] > summary { border-bottom: 1px solid #e5e5e5; }
 #pure-admin-gifts [data-admin-gift-list] { padding: 8px 0 12px; }
 #pure-admin-gifts [data-admin-gift-list] > p { margin: 5px 0 9px; }
 #pure-admin-gifts [role=status]:empty { margin: 0; }
@@ -332,6 +300,6 @@ body .ap-workspace.ap-workspace-orders #fulfillment-hub {
 }
 
 @media (max-width: 380px) {
-  #fulfillment-hub :is(.uc-filter-toggle, .uc-queue-search) svg { display: none; }
+  #fulfillment-hub .uc-queue-search svg { display: none; }
   #fulfillment-hub .uc-queue-search input { padding-left: 10px; }
 }
