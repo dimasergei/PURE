@@ -94,7 +94,7 @@
    const form=node('form',null,'uc-action-form');form.append(node('h4','Stock receipt'));
    const grid=node('div',null,'uc-pilot-inputs');form.append(grid);
    const sku=options(grid,'Item received','sku_key',[['','Select item'],...skus]);
-   const supplier=options(grid,'Supplier on receipt','supplier_id',[['','Select supplier'],...suppliers.map(s=>[s.id,s.name]),['new','Add confirmed supplier…']]);
+   const supplier=options(grid,'Supplier on receipt','supplier_id',[['','Select supplier'],...suppliers.map(s=>[s.id,s.name]),...(window.PureAdminAuth?.role==='TEAM'?[]:[['new','Add confirmed supplier…']])]);
    const newName=input(grid,'Supplier name on invoice','new_supplier_name',120);
    function supplierMode(){newName.parentElement.hidden=supplier.value!=='new';newName.disabled=supplier.value!=='new';}
    supplierMode();supplier.onchange=supplierMode;

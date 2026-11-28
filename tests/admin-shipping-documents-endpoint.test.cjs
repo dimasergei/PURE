@@ -6,6 +6,9 @@ const { createHmac } = require('node:crypto');
 
 const password = 'shipping-endpoint-fixture-password-at-least-32-characters';
 const sessionToken = 's'.repeat(43);
+const signingKey = createHmac('sha256', password).update('PURE admin authentication v1').digest();
+const sessionHash = createHmac('sha256', signingKey).update('session-v2\n' + sessionToken).digest('hex');
+const ownerHash = createHmac('sha256', signingKey).update('owner\nowner@example.test').digest('hex');
 const id = '10000000-0000-4000-8000-000000000001';
 const labelId = '20000000-0000-4000-8000-000000000001';
 const pdf = Buffer.from('%PDF-1.4\nPURE shipping endpoint fixture\n%%EOF');
@@ -46,9 +49,10 @@ mockModule('../lib/admin-order-query', {
 });
 mockModule('../lib/inventory-db', {
   inventoryDb() {
-    return { async rpc(name) {
-      assert.equal(name, 'pure_admin_get_session'); calls.auth++;
-      return { data: { expires_at: new Date(Date.now() + 60000).toISOString() } };
+    return { async rpc(name, args) {
+      assert.equal(name, 'pure_admin_resolve_session'); calls.auth++;
+      return { data: args.p_session_hash === sessionHash ? [{ owner_hash: ownerHash,
+        username: 'fixture_admin', role: 'ADMIN', expires_at: new Date(Date.now() + 60000).toISOString() }] : [] };
     } };
   }
 });

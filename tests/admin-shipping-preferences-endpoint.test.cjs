@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
 const password = 'shipping-preferences-endpoint-fixture-at-least-32-characters';
 const sessionToken = 'p'.repeat(43);
+const signingKey = createHmac('sha256', password).update('PURE admin authentication v1').digest();
+const sessionHash = createHmac('sha256', signingKey).update('session-v2\n' + sessionToken).digest('hex');
+const ownerHash = createHmac('sha256', signingKey).update('owner\nowner@example.test').digest('hex');
 const sender = { name: 'PURE Fixture', street1: '100 Example Street', street2: 'Unit 2', city: 'Fixture City', state: 'ON', zip: 'A1A 1A1', country: 'CA', phone: '+1 416 555 0100', email: 'fixture@example.test' };
 const empty = { version: 0, sender: null, package_defaults: null, updated_at: null };
 let preferences, failure;
@@ -26,9 +29,10 @@ mock('../lib/admin-shipping-preferences', {
   }
 });
 mock('../lib/admin-order-query', { async unifiedAdminOrders(received) { assert.equal(received, db); calls.orders++; return { orders: [] }; } });
-mock('../lib/inventory-db', { inventoryDb() { return { async rpc(name) {
-  assert.equal(name, 'pure_admin_get_session'); calls.auth++;
-  return { data: { expires_at: new Date(Date.now() + 60000).toISOString() } };
+mock('../lib/inventory-db', { inventoryDb() { return { async rpc(name, args) {
+  assert.equal(name, 'pure_admin_resolve_session'); calls.auth++;
+  return { data: args.p_session_hash === sessionHash ? [{ owner_hash: ownerHash,
+    username: 'fixture_admin', role: 'ADMIN', expires_at: new Date(Date.now() + 60000).toISOString() }] : [] };
 } }; } });
 const handlerPath = require.resolve('../api/admin-orders'), savedHandler = require.cache[handlerPath];
 delete require.cache[handlerPath];

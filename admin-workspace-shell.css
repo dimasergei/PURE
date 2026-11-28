@@ -154,3 +154,27 @@ body.mk-body { margin: 0; }
 @media (max-width: 380px) {
   .ap-filter-control::before { display: none; }
 }
+
+/* Per-account identity stays consistent across all three workspaces. */
+html[data-admin-role="TEAM"] [data-admin-only],
+html[data-admin-role] body .ap-workspace-sidebar .ap-primary-nav [data-admin-workspace][hidden] { display: none !important; }
+body .admin-password-form input[data-admin-username] { width: 100%; min-height: 49px; padding: 12px 14px; font-size: 16px !important; }
+body .ap-workspace-sidebar .ap-account {
+  display: grid; gap: 7px; margin: 16px 4px 14px; padding: 14px 10px;
+  border: 1px solid #ffffff25; border-radius: 10px; color: #fff;
+}
+body .ap-workspace-sidebar .ap-account[hidden] { display: none; }
+.ap-account-identity { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ap-account-name { overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 750; }
+.ap-account-role { flex: none; padding: 3px 6px; border: 1px solid #ffffff50; border-radius: 5px; font-size: 9px; font-weight: 750; letter-spacing: .07em; }
+body .ap-workspace-sidebar button.ap-account-reset {
+  justify-self: start; min-height: 36px; margin: 0; padding: 0; border: 0; border-radius: 0;
+  color: #d5d5d5; background: transparent; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+body .ap-workspace-sidebar button.ap-account-reset:hover { color: #fff; text-decoration: underline; }
+body .ap-workspace-sidebar button.ap-account-reset:disabled { opacity: .6; cursor: wait; }
+.ap-account-status { margin: 0; color: #d5d5d5; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.ap-account-status[hidden] { display: none; }
+
+/* Fulfillment accounts keep operational controls; account administration is restricted. */
+html[data-admin-role="TEAM"] :is(.iv-archive-action,.quick-cancel,.supplier-create,#archive-selected,#restore-selected,[data-action="edit-supplier"],[data-action="archive-supplier"],[data-action="restore-supplier"],[data-action="delete-supplier"],[data-action="archive-batch"],[data-action="restore-batch"],[data-action="delete-batch"]) { display: none !important; }

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
+const { createHash, createHmac } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const auth = require('../lib/admin-auth');
@@ -12,6 +12,9 @@ const env = {
   ORDER_CONFIRMATION_FROM: 'PURE <orders@example.test>'
 };
 const hash = value => createHash('sha256').update(value).digest('hex');
+const keyedSessionHash = (value, settings = env) => createHmac('sha256',
+  createHmac('sha256', settings.ADMIN_AUTH_SIGNING_SECRET || settings.ADMIN_ORDERS_PASSWORD)
+    .update('PURE admin authentication v1').digest()).update('session-v2\n' + value).digest('hex');
 function response() { return { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; }, status(n) { this.statusCode = n; return this; }, json(value) { this.body = value; return this; } }; }
 function request(body, headers = {}) {
   return { method: body ? 'POST' : 'GET', url: '/api/customer-config?admin_auth=session',
@@ -19,8 +22,12 @@ function request(body, headers = {}) {
 }
 function store(now) {
   const requests = new Map(), sessions = new Map(), credentials = new Map(), calls = [];
-  return { requests, sessions, credentials, calls, limited: false, async rpc(name, p) {
+  const accounts = new Map([[auth.ownerHash(env), { owner_hash: auth.ownerHash(env), username: 'owner_admin', role: 'ADMIN', email: null, active: true }], [hash('team-account'), { owner_hash: hash('team-account'), username: 'fulfillment', role: 'TEAM', email: 'team@example.test', active: true }]]);
+  return { requests, sessions, credentials, accounts, calls, limited: false, async rpc(name, p) {
     calls.push({ name, p });
+    if (name === 'pure_admin_get_account') return { data: [...accounts.values()].filter(a => a.active && a.username === p.p_username) };
+    if (name === 'pure_admin_get_account_by_owner') { const a = accounts.get(p.p_owner_hash); return { data: a?.active ? [a] : [] }; }
+    if (name === 'pure_admin_resolve_session') { const s = sessions.get(p.p_session_hash), a = s && accounts.get(s.owner); return { data: s && !s.revoked && a?.active && Date.parse(s.expires_at) > now() ? [{ ...a, expires_at: s.expires_at }] : [] }; }
     if (name === 'pure_admin_request_password_setup') {
       if (this.limited) return { data: 'rate_limited' };
       requests.set(p.p_nonce_hash, { owner: p.p_owner_hash, expires: p.p_expires_at, consumed: false });
@@ -68,7 +75,7 @@ function setup() {
   let time = Date.parse('2026-11-17T12:00:00Z');
   const now = () => time, db = store(now), mail = [];
   const deps = { env, db, now, sendEmail: async (message, options) => { mail.push({ message, options }); return { id: 'test-email' }; } };
-  return { db, mail, deps, advance(ms) { time += ms; }, async call(body, headers) { const res = response(); await auth.handle(request(body, headers), res, deps); return res; } };
+  return { db, mail, deps, advance(ms) { time += ms; }, async call(body, headers) { const res = response(); await auth.handle(request(body ? { username: 'owner_admin', ...body } : body, headers), res, deps); return res; } };
 }
 async function bootstrap(ctx) {
   const res = await ctx.call({ action: 'bootstrap' }, { 'x-admin-password': env.ADMIN_ORDERS_PASSWORD });
@@ -131,7 +138,8 @@ test('one-time password setup consumes the server nonce, rejects replay and issu
   assert.match(ok.headers['Set-Cookie'], /^__Host-pure_admin=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=604800; Secure; HttpOnly; SameSite=Strict$/);
   assert.equal(ok.body.return_to, '/admin-orders.html');
   const cookieToken = ok.headers['Set-Cookie'].split(';')[0].split('=')[1];
-  assert.ok(ctx.db.sessions.has(hash(cookieToken)));
+  assert.ok(ctx.db.sessions.has(keyedSessionHash(cookieToken)));
+  assert.equal(ctx.db.sessions.has(hash(cookieToken)), false);
   assert.equal(ctx.db.sessions.size, 1);
   assert.ok(!JSON.stringify(ok.body).includes(cookieToken));
   assert.equal((await ctx.call({ action: 'set_password', token, password: 'correct horse battery staple' })).statusCode, 401);
@@ -274,13 +282,14 @@ async function setupPassword(ctx, password = 'correct horse battery staple') {
 }
 
 test('password setup recipient uses the server admin email override and never request data', async () => {
-  const ctx = setup(); ctx.deps.env = { ...env, ADMIN_AUTH_EMAIL: 'dimasrgh@gmail.com' };
+  const ctx = setup(); ctx.deps.env = { ...env, ADMIN_AUTH_EMAIL: 'override@example.test' };
+  const owner = auth.ownerHash(ctx.deps.env); ctx.db.accounts.clear(); ctx.db.accounts.set(owner, { owner_hash: owner, username: 'owner_admin', role: 'ADMIN', email: null, active: true });
   const sent = await ctx.call({ action: 'request_setup', email: 'attacker@example.test', recipient: 'attacker@example.test' });
   assert.equal(sent.statusCode, 202);
-  assert.deepEqual(ctx.mail[0].message.to, ['dimasrgh@gmail.com']);
+  assert.deepEqual(ctx.mail[0].message.to, ['override@example.test']);
   assert.equal(ctx.mail[0].message.subject, 'Set your PURE admin password');
   assert.match(ctx.mail[0].message.text, /30 minutes/);
-  assert.doesNotMatch(JSON.stringify(sent.body), /dimasrgh|attacker|v2\./);
+  assert.doesNotMatch(JSON.stringify(sent.body), /override@example|attacker|v2\./);
   for (const action of ['exchange', 'request_link']) {
     assert.equal((await ctx.call({ action, token: 'old-sign-in-proof' })).statusCode, 400);
   }
@@ -331,4 +340,163 @@ test('a concurrent reset after password verification cannot mint a session from 
   const result = await ctx.call({ action: 'password_login', password: 'correct horse battery staple' });
   assert.equal(result.statusCode, 401);
   assert.ok(!result.headers['Set-Cookie']);
+});
+
+test('named TEAM login has independent credentials and server-controlled workspace permissions', async () => {
+  const ctx = setup();
+  const { hashPassword } = require('../lib/admin-password');
+  const team = ctx.db.accounts.get(hash('team-account'));
+  ctx.db.credentials.set(team.owner_hash, await hashPassword('team test password only'));
+  await setupPassword(ctx);
+  const adminHash = ctx.db.credentials.get(auth.ownerHash(env));
+  const login = await ctx.call({ action: 'password_login', username: '  FULFILLMENT ', password: 'team test password only', role: 'ADMIN', workspaces: ['marketing'] });
+  assert.equal(login.statusCode, 200);
+  assert.equal(login.body.username, 'fulfillment');
+  assert.equal(login.body.role, 'TEAM');
+  assert.deepEqual(login.body.workspaces, ['orders', 'inventory']);
+  assert.doesNotMatch(JSON.stringify(login.body), /team@example|owner_hash|password_hash|scrypt/);
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+  const req = request(undefined, { cookie });
+  for (const workspace of ['orders', 'inventory']) {
+    assert.equal((await auth.assertAdmin(req, { ...ctx.deps, workspace })).role, 'TEAM');
+  }
+  for (const workspace of [undefined, 'marketing', 'admin', '__proto__']) {
+    await assert.rejects(auth.assertAdmin(req, { ...ctx.deps, workspace }), { status: 403 });
+  }
+  await assert.rejects(auth.assertAdmin(request({}, { cookie }), { ...ctx.deps, workspace: 'orders' }), { status: 403 });
+  assert.equal((await auth.assertAdmin(request({}, { cookie, 'x-pure-admin-csrf': login.body.csrf_token }), { ...ctx.deps, workspace: 'orders' })).role, 'TEAM');
+  assert.equal(ctx.db.credentials.get(auth.ownerHash(env)), adminHash);
+  const admin = await ctx.call({ action: 'password_login', username: 'owner_admin', password: 'correct horse battery staple' });
+  assert.equal(admin.body.role, 'ADMIN');
+  assert.deepEqual(admin.body.workspaces, ['orders', 'marketing', 'inventory']);
+  assert.equal(ctx.mail.length, 1, 'password login does not email either account');
+});
+
+test('TEAM sessions are bound to the signing key and can sign in again after key rotation', async () => {
+  const ctx = setup();
+  const { hashPassword } = require('../lib/admin-password');
+  const team = ctx.db.accounts.get(hash('team-account'));
+  const password = 'team rotation fixture password';
+  ctx.db.credentials.set(team.owner_hash, await hashPassword(password));
+  const signed = await ctx.call({ action: 'password_login', username: team.username, password });
+  assert.equal(signed.statusCode, 200);
+  const cookie = signed.headers['Set-Cookie'].split(';')[0], token = cookie.split('=')[1];
+  assert.ok(ctx.db.sessions.has(keyedSessionHash(token)));
+  assert.equal(ctx.db.sessions.has(hash(token)), false);
+  assert.equal((await auth.assertAdmin(request(undefined, { cookie }), { ...ctx.deps, workspace: 'orders' })).role, 'TEAM');
+
+  const rotated = { ...env, ADMIN_AUTH_SIGNING_SECRET: 'rotated-team-signing-key-'.repeat(4) };
+  await assert.rejects(auth.assertAdmin(request(undefined, { cookie }), { ...ctx.deps, env: rotated, workspace: 'orders' }), { status: 401 });
+  ctx.deps.env = rotated;
+  assert.equal((await ctx.call(undefined, { cookie })).body.authenticated, false);
+  const next = await ctx.call({ action: 'password_login', username: team.username, password });
+  assert.equal(next.statusCode, 200);
+  const nextCookie = next.headers['Set-Cookie'].split(';')[0], nextToken = nextCookie.split('=')[1];
+  assert.ok(ctx.db.sessions.has(keyedSessionHash(nextToken, rotated)));
+  assert.equal((await ctx.call(undefined, { cookie: nextCookie })).body.role, 'TEAM');
+  const logout = await ctx.call({ action: 'logout' }, { cookie: nextCookie, 'x-pure-admin-csrf': next.body.csrf_token });
+  assert.equal(logout.statusCode, 200);
+  assert.equal(ctx.db.sessions.get(keyedSessionHash(nextToken, rotated)).revoked, true);
+  assert.equal((await ctx.call(undefined, { cookie: nextCookie })).body.authenticated, false);
+  assert.ok(!JSON.stringify(next.body).includes(nextToken));
+  assert.ok(!JSON.stringify(logout.body).includes(nextToken));
+});
+
+test('pre-existing unkeyed ADMIN sessions remain accepted and logout revokes them', async () => {
+  const ctx = setup(), token = 'L'.repeat(43), cookie = auth.COOKIE + '=' + token;
+  ctx.db.sessions.set(hash(token), { owner: auth.ownerHash(env), expires_at: new Date(ctx.deps.now() + 60000).toISOString(), revoked: false });
+  const status = await ctx.call(undefined, { cookie });
+  assert.equal(status.body.role, 'ADMIN');
+  assert.equal(status.body.username, 'owner_admin');
+  assert.equal((await auth.assertAdmin(request(undefined, { cookie }), ctx.deps)).role, 'ADMIN');
+  assert.ok(!JSON.stringify(status.body).includes(token));
+  const done = await ctx.call({ action: 'logout' }, { cookie, 'x-pure-admin-csrf': status.body.csrf_token });
+  assert.equal(done.statusCode, 200);
+  assert.equal(ctx.db.sessions.get(hash(token)).revoked, true);
+  assert.equal((await ctx.call(undefined, { cookie })).body.authenticated, false);
+});
+
+test('unkeyed sessions can never authenticate TEAM, including downgraded legacy ADMIN accounts', async () => {
+  const ctx = setup(), token = 'U'.repeat(43), cookie = auth.COOKIE + '=' + token;
+  const legacy = { owner: hash('team-account'), expires_at: new Date(ctx.deps.now() + 60000).toISOString(), revoked: false };
+  ctx.db.sessions.set(hash(token), legacy);
+  await assert.rejects(auth.assertAdmin(request(undefined, { cookie }), { ...ctx.deps, workspace: 'orders' }), { status: 401 });
+  assert.equal((await ctx.call(undefined, { cookie })).body.authenticated, false);
+  legacy.owner = auth.ownerHash(env);
+  ctx.db.accounts.get(legacy.owner).role = 'TEAM';
+  await assert.rejects(auth.assertAdmin(request(undefined, { cookie }), { ...ctx.deps, workspace: 'inventory' }), { status: 401 });
+});
+
+test('logout revokes both keyed and supported legacy ADMIN rows for the presented cookie', async () => {
+  const ctx = setup(), session = await bootstrap(ctx), token = session.cookie.split('=')[1];
+  const keyed = ctx.db.sessions.get(keyedSessionHash(token));
+  assert.ok(keyed);
+  ctx.db.sessions.set(hash(token), { ...keyed });
+  const logout = await ctx.call({ action: 'logout' }, { cookie: session.cookie, 'x-pure-admin-csrf': session.csrf });
+  assert.equal(logout.statusCode, 200);
+  assert.equal(ctx.db.sessions.get(keyedSessionHash(token)).revoked, true);
+  assert.equal(ctx.db.sessions.get(hash(token)).revoked, true);
+  assert.equal((await ctx.call(undefined, { cookie: session.cookie })).body.authenticated, false);
+});
+
+test('TEAM reset is bound to its account, registered mailbox and workspace; ADMIN sessions remain valid', async () => {
+  const ctx = setup();
+  const admin = await setupPassword(ctx);
+  const adminCookie = admin.response.headers['Set-Cookie'].split(';')[0];
+  const adminHash = ctx.db.credentials.get(auth.ownerHash(env));
+  const requested = await ctx.call({ action: 'request_setup', username: 'fulfillment', email: 'attacker@example.test', recipient: 'attacker@example.test', return_to: 'marketing' });
+  assert.equal(requested.statusCode, 202);
+  const message = ctx.mail.at(-1).message;
+  assert.deepEqual(message.to, ['team@example.test']);
+  assert.equal(message.subject, 'Set your PURE team password');
+  assert.match(message.text, /Orders, Inventory/);
+  assert.doesNotMatch(message.text, /Marketing/);
+  const url = new URL(message.text.match(/https:\/\/[^\s]+/)[0]);
+  assert.equal(url.pathname, '/admin-orders.html');
+  const token = new URLSearchParams(url.hash.slice(1)).get('pure_admin_setup');
+  assert.match(token, /^v3\./);
+  const proof = auth.verifyLink(token, env, ctx.deps.now());
+  assert.equal(proof.owner_hash, hash('team-account'));
+  assert.throws(() => auth.verifyLink(token.replace(hash('team-account'), auth.ownerHash(env)), env, ctx.deps.now()), /invalid or expired/);
+  const changed = await ctx.call({ action: 'set_password', token, username: 'owner_admin', role: 'ADMIN', password: 'new team password only' });
+  assert.equal(changed.statusCode, 200);
+  assert.equal(changed.body.role, 'TEAM');
+  assert.equal(changed.body.return_to, '/admin-orders.html');
+  const teamCookie = changed.headers['Set-Cookie'].split(';')[0], teamToken = teamCookie.split('=')[1];
+  assert.ok(ctx.db.sessions.has(keyedSessionHash(teamToken)));
+  assert.equal(ctx.db.sessions.has(hash(teamToken)), false);
+  assert.equal((await ctx.call(undefined, { cookie: teamCookie })).body.role, 'TEAM');
+  assert.equal(ctx.db.credentials.get(auth.ownerHash(env)), adminHash);
+  assert.equal((await ctx.call(undefined, { cookie: adminCookie })).body.role, 'ADMIN');
+  assert.equal((await ctx.call({ action: 'set_password', token, password: 'attempt replay password' })).statusCode, 401);
+  assert.equal((await ctx.call({ action: 'password_login', username: 'owner_admin', password: 'new team password only' })).statusCode, 401);
+});
+
+test('unknown and disabled accounts cannot authenticate or send recovery email, and current role changes apply immediately', async () => {
+  const ctx = setup();
+  const { hashPassword } = require('../lib/admin-password');
+  const team = ctx.db.accounts.get(hash('team-account'));
+  ctx.db.credentials.set(team.owner_hash, await hashPassword('team test password only'));
+  for (const name of [undefined, '', 'ab', '__proto__', 'x'.repeat(33)]) {
+    const result = await ctx.call({ action: 'password_login', username: name, password: 'team test password only' });
+    assert.equal(result.statusCode, 400);
+  }
+  const wrong = await ctx.call({ action: 'password_login', username: 'fulfillment', password: 'wrong password only' });
+  const unknown = await ctx.call({ action: 'password_login', username: 'unregistered', password: 'team test password only' });
+  assert.equal(unknown.statusCode, 401); assert.deepEqual(unknown.body, wrong.body);
+  assert.equal((await ctx.call({ action: 'request_setup', username: 'unregistered' })).statusCode, 202);
+  assert.equal(ctx.mail.length, 0);
+  const login = await ctx.call({ action: 'password_login', username: 'fulfillment', password: 'team test password only' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+  team.active = false;
+  assert.equal((await ctx.call(undefined, { cookie })).body.authenticated, false);
+  assert.equal((await ctx.call({ action: 'password_login', username: 'fulfillment', password: 'team test password only' })).statusCode, 401);
+  assert.equal((await ctx.call({ action: 'request_setup', username: 'fulfillment' })).statusCode, 202);
+  assert.equal(ctx.mail.length, 0);
+  team.active = true;
+  const admin = await bootstrap(ctx);
+  ctx.db.accounts.get(auth.ownerHash(env)).role = 'TEAM';
+  const current = await ctx.call(undefined, { cookie: admin.cookie });
+  assert.equal(current.body.role, 'TEAM');
+  await assert.rejects(auth.assertAdmin(request(undefined, { cookie: admin.cookie }), ctx.deps), { status: 403 });
 });

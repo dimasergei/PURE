@@ -29,6 +29,7 @@
     const reviewed = action === 'notify' && order.notification_status === 'review';
     const [title, acknowledgment, referenceLabel] = reviewed ? ['Retry reviewed email','I checked with the email provider and verified that no previous gift email was accepted.'] : actions[action];
     const form = el('form'), feedback = el('p');
+    if (action !== 'notify') form.dataset.adminOnly = '';
     feedback.setAttribute('role','status');
     if (referenceLabel) {
       const reference = el('label',referenceLabel), input = el('input');

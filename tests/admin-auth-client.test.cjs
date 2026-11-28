@@ -3,16 +3,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { JSDOM, CookieJar } = require('jsdom');
 const source = fs.readFileSync(path.join(__dirname, '../admin-auth.js'), 'utf8');
 const legacy = 'browser-existing-admin-secret-'.repeat(2);
 const passphrase = 'a calm admin passphrase 🪷';
+const adminUsername = 'ownerfixture';
+const adminIdentity = { username: adminUsername, role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory'] };
 const setupToken = 'v2.1794916800.' + 'a'.repeat(43) + '.orders.' + 'b'.repeat(43);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function server() {
   const jar = new CookieJar(), calls = [], sessions = new Map(); let issued = 0;
   const json = (status, body) => ({ ok: status >= 200 && status < 300, status, async json() { return body; } });
-  const api = { jar, calls, sessions, passwordConfigured: false, password: passphrase, setupUsed: false, pendingStatus: null, deferStatus: false,
+  const api = { jar, calls, sessions, identity: adminIdentity, setupToken, passwordConfigured: false, password: passphrase, setupUsed: false, pendingStatus: null, deferStatus: false,
     async fetch(window, input, options = {}) {
       const url = new URL(input, window.location.href), headers = new Headers(options.headers || {});
       const body = options.body ? JSON.parse(options.body) : null;
@@ -25,22 +28,22 @@ function server() {
         return json(200, { ok: true });
       }
       if (!body) {
-        const result = json(200, session ? { authenticated: true, csrf_token: session.csrf, expires_at: '2026-11-24T12:00:00Z' } : { authenticated: false, password_configured: api.passwordConfigured });
+        const result = json(200, session ? { authenticated: true, csrf_token: session.csrf, expires_at: '2026-11-24T12:00:00Z', ...session.identity } : { authenticated: false, password_configured: api.passwordConfigured });
         if (api.deferStatus) { api.deferStatus = false; return new Promise(resolve => { api.pendingStatus = () => resolve(result); }); }
         return result;
       }
       if (body.action === 'request_setup') return json(202, { requested: true, message: 'A password setup link has been sent to your admin email. It expires in 30 minutes.' });
       if (['bootstrap', 'password_login', 'set_password'].includes(body.action)) {
         if (body.action === 'bootstrap' && headers.get('x-admin-password') !== legacy) return json(401, { error: 'Unauthorized.' });
-        if (body.action === 'password_login' && (!api.passwordConfigured || body.password !== api.password)) return json(401, { error: 'Incorrect admin password.' });
+        if (body.action === 'password_login' && (!api.passwordConfigured || body.password !== api.password || body.username !== api.identity.username)) return json(401, { error: 'Incorrect admin password.' });
         if (body.action === 'set_password') {
-          if (body.token !== setupToken || api.setupUsed) return json(401, { error: 'This password setup link has expired or has already been used. Request a new link.' });
+          if (body.token !== api.setupToken || api.setupUsed) return json(401, { error: 'This password setup link has expired or has already been used. Request a new link.' });
           api.setupUsed = true; api.password = body.password; api.passwordConfigured = true; sessions.clear();
         }
         const token = 'test-session-' + (++issued), csrf = 'csrf-' + issued;
-        sessions.set(token, { csrf });
+        sessions.set(token, { csrf, identity: api.identity });
         jar.setCookieSync(`__Host-pure_admin=${token}; Path=/; Secure; HttpOnly; SameSite=Strict`, url.href);
-        return json(200, { authenticated: true, csrf_token: csrf, expires_at: '2026-11-24T12:00:00Z', ...(body.action === 'set_password' ? { return_to: window.location.pathname } : {}) });
+        return json(200, { authenticated: true, csrf_token: csrf, expires_at: '2026-11-24T12:00:00Z', ...api.identity, ...(body.action === 'set_password' ? { return_to: window.location.pathname } : {}) });
       }
       if (body.action === 'logout') {
         if (session && headers.get('x-pure-admin-csrf') !== session.csrf) return json(403, { error: 'Missing CSRF' });
@@ -62,16 +65,18 @@ function browser(api, page, fragment = '', actualMarkup = false) {
   return dom;
 }
 function bindDashboard(dom, workspace) {
-  const prefix = workspace === 'marketing' ? 'mk-' : '', doc = dom.window.document;
+  const prefix = workspace === 'marketing' ? 'mk-' : workspace === 'inventory' ? 'iv-' : '', doc = dom.window.document;
   const options = {
     form: doc.getElementById(prefix + 'login-form'), heading: doc.getElementById(prefix + 'login-heading'),
     description: doc.getElementById(prefix + 'login-description'), status: doc.getElementById(prefix + 'login-status'),
     error: doc.getElementById(prefix + 'login-error'), workspace, opened: 0,
     async onAuthenticated() { options.opened++; }
   };
+  options.form.querySelector('[data-admin-username]').value = adminUsername;
   dom.window.PureAdminAuth.bindForm(options);
   return {
     ...options, options,
+    username: options.form.querySelector('[data-admin-username]'),
     password: options.form.querySelector('[data-admin-password]'),
     confirm: options.form.querySelector('[data-admin-password-confirm]'),
     confirmField: options.form.querySelector('[data-admin-confirm-field]'),
@@ -135,15 +140,15 @@ test('legacy, duplicated and invalid fragments never grant access and offer a de
       assert.equal(api.calls.length, 0);
       assert.match(form.error.textContent, /Request a new password setup link/);
       form.setup.click(); await settle();
-      assert.deepEqual(api.calls[0].body, { action: 'request_setup', return_to: 'orders' });
+      assert.deepEqual(api.calls[0].body, { action: 'request_setup', username: adminUsername, return_to: 'orders' });
       assert.equal(form.status.hidden, false);
       assert.doesNotMatch(form.status.textContent, /@/);
     } finally { dom.window.close(); }
   }
 });
 
-test('both actual dashboard forms request setup only after a click and use the correct workspace', async () => {
-  for (const workspace of ['orders', 'marketing']) {
+test('all three dashboard forms request setup only after a click and use the correct workspace', async () => {
+  for (const workspace of ['orders', 'marketing', 'inventory']) {
     const api = server(), dom = browser(api, 'admin-' + workspace + '.html', '', true);
     try {
       const form = bindDashboard(dom, workspace);
@@ -151,13 +156,13 @@ test('both actual dashboard forms request setup only after a click and use the c
       assert.equal(dom.window.PureAdminAuth.passwordConfigured, false);
       assert.equal(api.calls.length, 1);
       assert.equal(api.calls[0].method, 'GET');
-      assert.equal(form.submit.disabled, true);
-      assert.equal(form.password.disabled, true);
+      assert.equal(form.submit.disabled, false);
+      assert.equal(form.password.disabled, false);
       assert.equal(form.confirmField.hidden, true);
       assert.equal(form.confirm.disabled, true);
       assert.equal(form.setup.disabled, false);
       form.setup.click(); await settle();
-      assert.deepEqual(api.calls.at(-1).body, { action: 'request_setup', return_to: workspace });
+      assert.deepEqual(api.calls.at(-1).body, { action: 'request_setup', username: adminUsername, return_to: workspace });
       assert.match(form.status.textContent, /expires in 30 minutes/);
       assert.equal(form.options.opened, 0);
       assert.equal(dom.window.PureAdminAuth.authenticated, false);
@@ -165,8 +170,8 @@ test('both actual dashboard forms request setup only after a click and use the c
   }
 });
 
-test('both dashboard password forms reject mistakes, clear passwords, then sign in without sending email', async () => {
-  for (const workspace of ['orders', 'marketing']) {
+test('all three dashboard password forms reject mistakes, clear passwords, then sign in without sending email', async () => {
+  for (const workspace of ['orders', 'marketing', 'inventory']) {
     const api = server(); api.passwordConfigured = true;
     const dom = browser(api, 'admin-' + workspace + '.html', '', true);
     try {
@@ -236,7 +241,7 @@ test('cross-tab password sign-in unlocks an already open second workspace and lo
     const events = [];
     marketing.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
     await orders.window.PureAdminAuth.ready();
-    await orders.window.PureAdminAuth.passwordLogin(passphrase);
+    await orders.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
     marketing.window.dispatchEvent(new marketing.window.StorageEvent('storage', { key: 'pure_admin_session_change', newValue: '1' }));
     await settle();
     assert.equal(marketing.window.PureAdminAuth.authenticated, true);
@@ -256,7 +261,7 @@ test('a tab opened before password setup can still use the password form after a
   const orders = browser(api, 'admin-orders.html', '#pure_admin_setup=' + setupToken);
   try {
     const form = bindDashboard(marketing, 'marketing'); await settle();
-    assert.equal(form.submit.disabled, true);
+    assert.equal(form.submit.disabled, false);
     await orders.window.PureAdminAuth.ready();
     await orders.window.PureAdminAuth.setPassword(passphrase, passphrase);
     marketing.window.dispatchEvent(new marketing.window.StorageEvent('storage', { key: 'pure_admin_session_change', newValue: 'setup-complete' }));
@@ -286,13 +291,13 @@ test('a delayed pre-logout status response cannot restore a revoked client sessi
   } finally { dom.window.close(); }
 });
 
-test('both dashboards load shared authentication before their clients without exposing an owner email', () => {
-  for (const page of ['admin-orders.html', 'admin-marketing.html']) {
+test('all three dashboards load shared authentication before their clients without exposing an owner email', () => {
+  for (const page of ['admin-orders.html', 'admin-marketing.html', 'admin-inventory.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
     assert.match(html, /type="password" autocomplete="current-password"/);
     assert.match(html, /data-admin-request-setup type="button"/);
     assert.doesNotMatch(html, /Send sign-in link|dimasrgh@gmail\.com|#pure_admin=/);
-    assert.ok(html.indexOf('/admin-auth.js') < html.indexOf(page === 'admin-orders.html' ? '/admin-fulfillment.js' : '/admin-marketing.js'));
+    assert.ok(html.indexOf('/admin-auth.js') < html.indexOf(page === 'admin-orders.html' ? '/admin-fulfillment.js' : page === 'admin-inventory.html' ? '/admin-inventory.js' : '/admin-marketing.js'));
   }
   const orders = fs.readFileSync(path.join(__dirname, '../admin-orders.html'), 'utf8');
   const marketing = fs.readFileSync(path.join(__dirname, '../admin-marketing.js'), 'utf8');
@@ -300,4 +305,112 @@ test('both dashboards load shared authentication before their clients without ex
   assert.match(marketing, /else if\(!loggedIn\)login\(\)/);
   assert.match(orders, /Contact: support@getpurelabs\.com/);
   assert.match(marketing, /PURE\\nsupport@getpurelabs\.com/);
+});
+
+test('username is required for login and reset, normalized, and never stored in browser storage', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html', '', true);
+  try {
+    const form = bindDashboard(dom, 'orders'); await settle();
+    form.username.value = '';
+    form.password.value = passphrase; form.send(); await settle();
+    assert.match(form.error.textContent, /Enter your username/);
+    form.setup.click(); await settle();
+    assert.equal(api.calls.filter(call => call.method === 'POST').length, 0);
+    form.username.value = '  OWNERFIXTURE  ';
+    form.password.value = passphrase; form.send(); await settle();
+    assert.deepEqual(api.calls.at(-1).body, { action: 'password_login', username: adminUsername, password: passphrase });
+    assert.equal(dom.window.PureAdminAuth.username, adminUsername);
+    assert.equal(dom.window.PureAdminAuth.role, 'ADMIN');
+    assert.equal(dom.window.sessionStorage.length, 0);
+    assert.doesNotMatch(JSON.stringify(dom.window.localStorage), /ownerfixture|calm admin/);
+  } finally { dom.window.close(); }
+});
+
+test('TEAM sees only Orders and Inventory, account identity, and a reset action for that account', async () => {
+  for (const workspace of ['orders', 'inventory']) {
+    const api = server(); api.passwordConfigured = true;
+    api.identity = { username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['orders', 'inventory'] };
+    const dom = browser(api, 'admin-' + workspace + '.html', '', true);
+    try {
+      const form = bindDashboard(dom, workspace); await settle();
+      form.username.value = api.identity.username; form.password.value = passphrase; form.send(); await settle();
+      dom.window.matchMedia = () => ({ matches: false, addEventListener() {} });
+      dom.window.eval(fs.readFileSync(path.join(__dirname, '../admin-experience.js'), 'utf8'));
+      dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+      const doc = dom.window.document;
+      assert.equal(dom.window.PureAdminAuth.canAccess('marketing'), false);
+      assert.equal(dom.window.PureAdminAuth.canAccess('orders'), true);
+      assert.equal(dom.window.PureAdminAuth.canAccess('inventory'), true);
+      assert.deepEqual([...doc.querySelectorAll('.admin-nav [data-admin-workspace]')].filter(node => !node.hidden).map(node => node.textContent.trim()), ['Orders', 'Inventory']);
+      assert.equal(doc.querySelector('.ap-account-name').textContent, api.identity.username);
+      assert.equal(doc.querySelector('.ap-account-role').textContent, 'TEAM');
+      assert.equal(doc.querySelector('.ap-top-admin-label').textContent, 'TEAM');
+      assert.equal(doc.documentElement.dataset.adminRole, 'TEAM');
+      assert.equal(api.calls.filter(call => call.body?.action === 'request_setup').length, 0);
+      doc.querySelector('.ap-account-reset').click(); await settle();
+      assert.deepEqual(api.calls.at(-1).body, { action: 'request_setup', username: api.identity.username, return_to: workspace });
+      assert.equal(doc.querySelector('.ap-account-status').hidden, false);
+      await dom.window.PureAdminAuth.logout();
+      assert.equal(doc.querySelector('.ap-account').hidden, true);
+    } finally { dom.window.close(); }
+  }
+});
+
+test('a TEAM session on Marketing redirects before any workspace unlock or data request', async () => {
+  const dom = new JSDOM('<html><body><a data-admin-workspace="marketing">Marketing</a></body></html>', { url: 'https://getpurelabs.com/admin-marketing.html' });
+  const redirects = [], calls = [], events = [];
+  const location = { pathname: '/admin-marketing.html', search: '', hash: '', href: 'https://getpurelabs.com/admin-marketing.html', origin: 'https://getpurelabs.com', replace(value) { redirects.push(value); } };
+  const fetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, async json() { return { authenticated: true, csrf_token: 'csrf-team', username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['orders', 'marketing', 'inventory'] }; } };
+  };
+  dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
+  dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+  try {
+    vm.runInNewContext(source, { window: dom.window, document: dom.window.document, location, history: dom.window.history, sessionStorage: dom.window.sessionStorage, localStorage: dom.window.localStorage, URL, URLSearchParams, Headers, CustomEvent: dom.window.CustomEvent, fetch });
+    assert.equal(await dom.window.PureAdminAuth.ready(), false);
+    assert.deepEqual(redirects, ['/admin-orders.html']);
+    assert.equal(events.includes(true), false);
+    assert.equal(dom.window.PureAdminAuth.authenticated, false);
+    assert.equal(dom.window.document.querySelector('[data-admin-workspace="marketing"]').hidden, true);
+    assert.equal(dom.window.sessionStorage.getItem('altapure_admin_password'), null);
+    await assert.rejects(dom.window.PureAdminAuth.fetch('/api/customer-config?marketing=admin'), /Sign in/);
+    assert.equal(calls.length, 1, 'only the session check runs; neither bootstrap nor Marketing data can load');
+  } finally { dom.window.close(); }
+});
+
+test('a v3 account reset proof is scrubbed and can set a TEAM password without requiring a username', async () => {
+  const api = server();
+  api.identity = { username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['orders', 'inventory'] };
+  api.setupToken = 'v3.1794916800.' + 'a'.repeat(43) + '.inventory.' + 'c'.repeat(64) + '.' + 'b'.repeat(43);
+  const dom = browser(api, 'admin-inventory.html', '#pure_admin_setup=' + api.setupToken, true);
+  try {
+    const form = bindDashboard(dom, 'inventory'); await settle();
+    assert.equal(dom.window.location.hash, '');
+    assert.equal(form.username.disabled, true);
+    assert.equal(form.username.required, false);
+    form.username.value = '';
+    assert.equal(api.calls.length, 0);
+    form.password.value = passphrase; form.confirm.value = passphrase; form.send(); await settle();
+    assert.equal(dom.window.PureAdminAuth.authenticated, true);
+    assert.equal(dom.window.PureAdminAuth.role, 'TEAM');
+    assert.deepEqual(api.calls.at(-1).body, { action: 'set_password', token: api.setupToken, password: passphrase });
+  } finally { dom.window.close(); }
+});
+
+test('switching from ADMIN to TEAM clears the previous workspace state before unlocking the new account', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    await dom.window.PureAdminAuth.ready();
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    const events = [];
+    dom.window.addEventListener('pure-admin-auth-change', event => events.push({ authenticated: event.detail.authenticated, actual: dom.window.PureAdminAuth.authenticated }));
+    for (const session of api.sessions.values()) session.identity = { username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['orders', 'inventory'] };
+    await dom.window.PureAdminAuth.refresh();
+    assert.deepEqual(events, [{ authenticated: false, actual: false }, { authenticated: true, actual: true }]);
+    assert.equal(dom.window.PureAdminAuth.username, 'fulfillmentfixture');
+    assert.equal(dom.window.PureAdminAuth.canAccess('marketing'), false);
+  } finally { dom.window.close(); }
 });

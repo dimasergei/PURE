@@ -66,6 +66,7 @@
     parent.append(facts, el('p', 'This earlier request needs a final CAD total. The customer must accept the reviewed order before Interac instructions are shown.', 'pica-note'));
   }
   function mount({ host, order, api, onIssued, onRefresh }) {
+    if (window.PureAdminAuth?.role === 'TEAM') return;
     if (!host || !eligible(order) || typeof api !== 'function') return;
     const section = el('section', undefined, 'pica-panel');
     section.append(el('h4', 'Review CAD order'));

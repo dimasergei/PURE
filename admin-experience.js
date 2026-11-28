@@ -28,15 +28,51 @@
     const title=el('div','ap-auth-message');
     title.append(el('div','ap-auth-overline','PRIVATE WORKSPACE'));
     title.append(el('h2','ap-auth-hero-title','One focused place<br>to run what matters.'));
-    title.append(el('p','ap-auth-hero-copy','Orders and creator relationships, organized around the work you do every day.'));
+    title.append(el('p','ap-auth-hero-copy','Your account, your workspace. Keep daily operations organized in one place.'));
     const bottom=el('div','ap-auth-bottom');
     bottom.append(el('span','ap-auth-bottom-brand pure-wordmark','PURE'));
-    bottom.append(el('span','ap-auth-bottom-status','ADMIN CONSOLE'));
+    bottom.append(el('span','ap-auth-bottom-status','PRIVATE WORKSPACE'));
     left.append(logo,title,bottom);
     const main=el('div','ap-auth-form-panel');
     main.append(el('div','ap-auth-form-eyebrow','PURE / ADMINISTRATION'));
     main.append(contents);
     login.append(left,main);
+  }
+
+  function accountPanel(sidebar){
+    const panel=el('section','ap-account');
+    panel.setAttribute('aria-label','Signed-in account');
+    const identity=el('div','ap-account-identity');
+    const name=el('span','ap-account-name');
+    const role=el('span','ap-account-role');
+    const reset=el('button','ap-account-reset','Reset password');
+    reset.type='button';
+    const status=el('p','ap-account-status');
+    status.setAttribute('role','status');status.hidden=true;
+    identity.append(name,role);panel.append(identity,reset,status);
+    const nav=sidebar.querySelector('.admin-nav');
+    if(nav)nav.after(panel);else sidebar.append(panel);
+    function render(){
+      const auth=window.PureAdminAuth;
+      panel.hidden=!auth?.authenticated;
+      name.textContent=auth?.username||'';
+      role.textContent=auth?.role||'';
+      for(const label of document.querySelectorAll('.admin-brand-label,.ap-top-admin-label'))label.textContent=auth?.role||'Admin';
+      const footer=sidebar.querySelector('.ap-sidebar-footer span:last-child');
+      if(footer)footer.textContent=auth?.role==='TEAM'?'PRIVATE TEAM ACCESS':'PRIVATE ADMIN ACCESS';
+      if(!auth?.authenticated){status.hidden=true;status.textContent='';}
+    }
+    reset.addEventListener('click',async()=>{
+      const auth=window.PureAdminAuth;if(!auth?.authenticated)return;
+      reset.disabled=true;status.hidden=true;
+      try{
+        const result=await auth.requestSetup(auth.username,isInventory?'inventory':isMarketing?'marketing':'orders');
+        status.textContent=result.message||'A password link has been sent to your registered email.';
+      }catch(error){status.textContent=error.message;}
+      finally{reset.disabled=false;status.hidden=false;}
+    });
+    window.addEventListener('pure-admin-auth-change',render);
+    render();
   }
 
   function mobileNav(root, sidebar, body, toggle){
@@ -130,6 +166,7 @@
     toggle.append(icon);
     top.append(toggle,context,site);
     body.prepend(top);
+    accountPanel(sidebar);
     mobileNav(root,sidebar,body,toggle);
     const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':'.iv-title');
     if(pageHead){

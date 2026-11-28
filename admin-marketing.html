@@ -19,7 +19,7 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon-pure.svg?v=20261117b"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-pure-16.png?v=20261117b"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-pure-32.png?v=20261117b"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-pure-96.png?v=20261117b"><link rel="shortcut icon" type="image/x-icon" href="/favicon-pure-20261117b.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261117b"><meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="/admin-compact.css?v=20261128-controls">
 <link rel="stylesheet" href="/admin-marketing-prospects.css?v=20261128-controls">
-<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-controls">
+<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-team-accounts">
 </head>
 <body class="mk-body">
 <main class="admin-page">
@@ -27,10 +27,14 @@
     <section id="mk-login" class="mk-login panel">
       <div class="admin-login-brand"><img class="ap-brand-symbol" src="/favicon-pure-96.png?v=20261117b" alt="" width="34" height="34"><span><strong class="pure-wordmark">PURE</strong><small>ADMIN</small></span></div>
       <h1 id="mk-login-heading">Marketing access</h1>
-      <p id="mk-login-description">Enter your password to open Marketing. Your session is shared with Orders.</p>
+      <p id="mk-login-description">Sign in with your administrator username and password to open Marketing.</p>
       <form id="mk-login-form" class="admin-password-form">
+          <label class="admin-password-field" for="mk-username" data-admin-username-field>
+            <span>Username</span>
+            <input id="mk-username" name="username" data-admin-username type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </label>
         <label class="admin-password-field" for="mk-password">
-          <span data-admin-password-label>Admin password</span>
+          <span data-admin-password-label>Password</span>
           <input id="mk-password" name="password" data-admin-password type="password" autocomplete="current-password" maxlength="256" required aria-describedby="mk-password-hint">
         </label>
         <label class="admin-password-field" for="mk-password-confirm" data-admin-confirm-field hidden>
@@ -39,7 +43,7 @@
         </label>
         <p id="mk-password-hint" class="admin-password-hint" data-admin-password-hint hidden></p>
         <button class="mk-button" type="submit" disabled>Checking session…</button>
-        <button class="mk-button mk-outline admin-password-setup" data-admin-request-setup type="button" disabled>Set up / reset password</button>
+        <button class="mk-button mk-outline admin-password-setup" data-admin-request-setup type="button" disabled>Reset password</button>
       </form>
       <p id="mk-login-status" role="status" hidden></p>
       <p id="mk-login-error" class="mk-error" role="alert" hidden></p>
@@ -58,9 +62,9 @@
           </div>
         </div>
         <nav class="admin-nav" aria-label="Admin sections">
-          <a class="admin-nav-link" href="/admin-orders.html">Orders</a>
-          <a class="admin-nav-link is-active" href="/admin-marketing.html" aria-current="page">Marketing</a>
-          <a class="admin-nav-link" data-ap-icon="inventory" href="/admin-inventory.html">Inventory</a>
+          <a class="admin-nav-link" data-admin-workspace="orders" href="/admin-orders.html">Orders</a>
+          <a class="admin-nav-link is-active" data-admin-workspace="marketing" href="/admin-marketing.html" aria-current="page">Marketing</a>
+          <a class="admin-nav-link" data-ap-icon="inventory" data-admin-workspace="inventory" href="/admin-inventory.html">Inventory</a>
         </nav>
       </div>
 
@@ -194,8 +198,8 @@
     <div class="mk-dialog-actions"><button id="mk-copy" type="button" class="mk-button mk-outline">Copy text</button><button id="mk-mark-drafted" type="button" class="mk-button">Save draft & status</button></div>
   </form>
 </dialog>
-<script src="/admin-auth.js?v=20261117-inventory1" defer></script>
+<script src="/admin-auth.js?v=20261128-team-accounts" defer></script>
 <script src="/admin-marketing.js?v=20261128-controls" defer></script>
-  <script src="/admin-experience.js?v=20261128-shared-nav" defer></script>
+  <script src="/admin-experience.js?v=20261128-team-accounts" defer></script>
 </body>
 </html>

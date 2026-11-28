@@ -980,7 +980,7 @@
   <link rel="stylesheet" href="/admin-ui-polish.css?v=20261117b">
   <link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav">
   <link rel="stylesheet" href="/admin-violet.css?v=20261117b">
-  <link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-controls">
+  <link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-team-accounts">
   <link rel="stylesheet" href="/admin-orders-queue.css?v=20261128-controls">
   <link rel="stylesheet" href="/admin-order-detail.css?v=20261128-orders">
   <link rel="stylesheet" href="/admin-order-shipping.css?v=20261128-orders">
@@ -996,11 +996,15 @@
           <span><strong class="pure-wordmark">PURE</strong><small>ADMIN</small></span>
         </div>
         <h2 id="login-heading">Admin access</h2>
-        <p id="login-description">Enter your password to manage orders and fulfillment. Your session is shared with Marketing.</p>
+        <p id="login-description">Sign in with your username and password to manage orders and fulfillment.</p>
 
         <form id="login-form" class="admin-password-form">
+          <label class="admin-password-field" for="admin-username" data-admin-username-field>
+            <span>Username</span>
+            <input id="admin-username" name="username" data-admin-username type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </label>
           <label class="admin-password-field" for="admin-password">
-            <span data-admin-password-label>Admin password</span>
+            <span data-admin-password-label>Password</span>
             <input id="admin-password" name="password" data-admin-password type="password" autocomplete="current-password" maxlength="256" required aria-describedby="admin-password-hint">
           </label>
           <label class="admin-password-field" for="admin-password-confirm" data-admin-confirm-field hidden>
@@ -1009,7 +1013,7 @@
           </label>
           <p id="admin-password-hint" class="admin-password-hint" data-admin-password-hint hidden></p>
           <button id="login-button" class="primary" type="submit" disabled>Checking session…</button>
-          <button class="ghost admin-password-setup" data-admin-request-setup type="button" disabled>Set up / reset password</button>
+          <button class="ghost admin-password-setup" data-admin-request-setup type="button" disabled>Reset password</button>
           <p id="login-status" role="status" hidden></p>
           <p id="login-error" class="error" role="alert" hidden></p>
         </form>
@@ -1038,9 +1042,9 @@
             </div>
           </div>
           <nav class="admin-nav" aria-label="Admin sections">
-            <button class="admin-nav-link is-active" type="button" data-admin-view="orders" aria-current="page">Orders</button>
-            <a class="admin-nav-link" href="/admin-marketing.html">Marketing</a>
-            <a class="admin-nav-link" data-ap-icon="inventory" href="/admin-inventory.html">Inventory</a>
+            <button class="admin-nav-link is-active" type="button" data-admin-view="orders" data-admin-workspace="orders" aria-current="page">Orders</button>
+            <a class="admin-nav-link" data-admin-workspace="marketing" href="/admin-marketing.html">Marketing</a>
+            <a class="admin-nav-link" data-ap-icon="inventory" data-admin-workspace="inventory" href="/admin-inventory.html">Inventory</a>
           </nav>
         </div>
         <header class="top admin-section-heading">
@@ -1364,10 +1368,10 @@
     </div>
   </main>
 
-  <script src="/admin-auth.js?v=20261117-inventory1"></script>
-  <script src="/admin-shipping-labels.js?v=20261128-orders"></script>
+  <script src="/admin-auth.js?v=20261128-team-accounts"></script>
+  <script src="/admin-shipping-labels.js?v=20261128-team-accounts"></script>
   <script src="/admin-bulk-labels.js?v=20261126-bulk"></script>
-  <script src="/admin-fulfillment.js?v=20261128-controls"></script>
+  <script src="/admin-fulfillment.js?v=20261128-team-accounts"></script>
   <script src="/admin-unified-notifications.js"></script>
   <script>
     const $ = (selector) => document.querySelector(selector);
@@ -3878,6 +3882,6 @@
     });
 
   </script>
-  <script src="/admin-experience.js?v=20261128-shared-nav" defer></script>
+  <script src="/admin-experience.js?v=20261128-team-accounts" defer></script>
 </body>
 </html>

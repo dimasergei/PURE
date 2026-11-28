@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
     });
   }
 
-  if (!(await requireAdmin(req, res))) return;
+  if (!(await requireAdmin(req, res, { workspace: 'inventory' }))) return;
 
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST, PATCH, DELETE');
@@ -43,6 +43,7 @@ module.exports = async (req, res) => {
         return res.status(200).json(result);
       }
       if (params.get('overview') === '1') {
+        if (!(await requireAdmin(req, res))) return;
         if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
           return res.status(503).json({ error: 'Operational overview unavailable.' });
         }
@@ -66,6 +67,10 @@ module.exports = async (req, res) => {
     }
 
     const body = await parseJson(req);
+
+    const stockIntake = req.method === 'POST' &&
+      ['intake_supplier_coa_reference', 'preview_inventory_import', 'commit_inventory_intake'].includes(body.action);
+    if (!stockIntake && !(await requireAdmin(req, res))) return;
 
     if (req.method === 'POST') {
       if (body.action === 'review_coa_reject' || body.action === 'review_coa_withdraw') {

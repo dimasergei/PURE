@@ -206,6 +206,7 @@
       sender.country.maxLength = 2; sender.country.pattern = '[A-Za-z]{2}';
       const senderActions = el('div', undefined, 'psl-preference-actions');
       const saveSender = el('button', 'Save PURE return address', 'ghost'), useSender = el('button', 'Use this return address', 'ghost'), applySender = el('button', 'Use saved return address', 'ghost');
+      saveSender.dataset.adminOnly = '';
       for (const button of [saveSender, useSender, applySender]) button.type = 'button';
       senderActions.append(saveSender, useSender, applySender); senderEditor.append(senderActions, el('p', 'Save once to use this ship-from and return address on future PURE orders. Update it here when your shipping location changes.', 'uc-hint psl-preference-help'));
       senderGroup.append(senderSummary, senderEditor); form.append(senderGroup);
@@ -228,6 +229,7 @@
       const metric = draftSender.country?.trim().toUpperCase() === 'CA';
       packed.distance_unit = select(packageEditor, 'Dimension unit', [['in', 'Inches'], ['cm', 'Centimetres']], initialPackage.distance_unit || (metric ? 'cm' : 'in'));
       const packageActions = el('div', undefined, 'psl-preference-actions'), savePackage = el('button', 'Save default package', 'ghost'), applyPackage = el('button', 'Use saved package', 'ghost');
+      savePackage.dataset.adminOnly = '';
       savePackage.type = applyPackage.type = 'button'; packageActions.append(savePackage, applyPackage); packageEditor.append(packageActions);
       parcelGroup.append(packageSummary, packageEditor);
       const weightGroup = el('div', undefined, 'psl-weight-controls');

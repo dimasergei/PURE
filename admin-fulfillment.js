@@ -1,5 +1,6 @@
 (()=>{'use strict';
 const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x};
+const isTeam=()=>window.PureAdminAuth?.role==='TEAM';
 const cash=(n,c='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c||'USD'}).format((Number(n)||0)/100);
 const ref=o=>o.order_number||'AP'+String(o.id).replace(/-/g,'').slice(0,10).toUpperCase();
 const type=o=>o.source==='research_subscription'?'Research subscription':o.kind==='membership'?'Membership purchase':o.kind==='bulk'?'Bulk order':o.origin==='research_builder'?'Research Builder product order':o.source==='store'?'Earlier store order':'Product order';
@@ -123,6 +124,7 @@ function selectionBar(){
  const actions=el('div',undefined,'uc-button-row');
  const archiveCount=items.filter(o=>restoring?o.archived:o.archive_eligible).length;
  const archive=btn((restoring?'Restore':'Archive')+' eligible ('+archiveCount+')',archiveSelected);
+ archive.dataset.adminOnly='';
  archive.disabled=!archiveCount;if(!archiveCount)archive.title='Select completed, refunded or canceled orders.';
  actions.append(archive);
  if(!restoring){
@@ -185,7 +187,7 @@ function rows() {
    };
    slot.append(box);
   }
-  const title = subscription ? 'View subscription' : pendingCad ? 'Review CAD order' : 'Manage order';
+  const title = subscription ? 'View subscription' : pendingCad ? (isTeam() ? 'View order' : 'Review CAD order') : 'Manage order';
   const open = btn(title, () => detail(order), 'uc-open-order');
   open.title = title;
   open.dataset.openOrder = orderKey(order);
@@ -739,6 +741,7 @@ function fulfillmentQuote(host,id){
  });
 }
 function cardActions(pay,row,data){
+ if(isTeam())return;
  const session=orderSession;
  const order=data.order,id=order.id,version=order.version,attempt=data.card_attempt;
  const statusMessages={awaiting_payment:'Stripe reports that payment is still pending.',paid:'Stripe payment verified.',
@@ -770,10 +773,11 @@ function cardActions(pay,row,data){
 function commerceActions(host,row,data,shippingPane){const session=orderSession,o=data.order,id=o.id,allocations=data.allocations||[],job=data.jobs?.[0];
  const pay=el('section',undefined,'uc-payment');pay.append(el('h3','Payment'));
  if(interacRequest(o)){
-  if(window.PureInteracInvoiceAdmin)window.PureInteracInvoiceAdmin.mount({host:pay,order:o,api,onRefresh:()=>session.refresh(),onIssued:async()=>{await session.refresh();session.notice('CAD order total prepared. The customer must accept it before viewing Interac payment instructions.')}});
+  if(isTeam())pay.append(el('p','Awaiting administrator payment review. Fulfillment can begin after payment is confirmed.','uc-hint'));
+  else if(window.PureInteracInvoiceAdmin)window.PureInteracInvoiceAdmin.mount({host:pay,order:o,api,onRefresh:()=>session.refresh(),onIssued:async()=>{await session.refresh();session.notice('CAD order total prepared. The customer must accept it before viewing Interac payment instructions.')}});
   else pay.append(el('p','CAD order review is unavailable. Refresh the Orders page and try again.','uc-hint'));
  }
- else if(data.manual_payment_allowed){const f=form('Confirm received bank payment',pay);f.append(el('p',o.kind==='membership'?'Verify that the full amount has arrived before confirming payment and activating this prepaid membership.':'Verify that the full amount has arrived before confirming payment and preparing this order for fulfillment.','uc-hint'));
+ else if(data.manual_payment_allowed&&!isTeam()){const f=form('Confirm received bank payment',pay);f.append(el('p',o.kind==='membership'?'Verify that the full amount has arrived before confirming payment and activating this prepaid membership.':'Verify that the full amount has arrived before confirming payment and preparing this order for fulfillment.','uc-hint'));
   f.append(field('Amount to verify',cash(data.settlement?.amount_cents??o.total_cents,data.settlement?.currency??o.currency)),field('Method',data.payment_method?.label||o.payment_snapshot?.label));
   const reference=input(f,'Bank transaction reference','bank_reference','',true);reference.minLength=8;reference.maxLength=150;
   const check=el('label',undefined,'uc-check'),yes=el('input');yes.type='checkbox';yes.required=true;check.append(yes,el('span','I verified the full amount has arrived in the receiving account.'));f.append(check);
@@ -784,7 +788,7 @@ function commerceActions(host,row,data,shippingPane){const session=orderSession,
  if(o.cancellation_status==='pending')pay.append(el('p','Cancellation requested. Checkout and fulfillment are on hold while the wallet authorization expires and payment is checked automatically. Do not send payment.','uc-hint'));
  if(o.cancellation_status==='review')pay.append(el('p','A crypto transfer was received after cancellation was requested. Fulfillment remains on hold. Review the verified payment and arrange any refund before resolving this order.','uc-hint'));
  if(data.card_reversals)cardActions(pay,row,data);
- else if(o.status==='accepted'&&o.cancellation_status!=='review')pay.append(btn(o.cancellation_status==='pending'?'Check cancellation':'Cancel unpaid order',async()=>{if(!o.cancellation_status&&!window.confirm('Cancel '+ref(row)+'? Verify no payment was sent.'))return;const result=await write({action:'cancel_order',id,confirm_unpaid:true});if(result.status==='void'){await session.finish(ref(row)+' canceled. No refund was issued.')}else if(['pending','review'].includes(result.cancellation_status)){await session.refresh();session.notice(result.cancellation_status==='pending'?'Cancellation requested. Payment checks continue automatically; do not send payment.':'Payment received. Cancellation needs review; fulfillment remains on hold.')}else throw Error('Cancellation was not confirmed.')},'uc-danger'));
+ else if(!isTeam()&&o.status==='accepted'&&o.cancellation_status!=='review')pay.append(btn(o.cancellation_status==='pending'?'Check cancellation':'Cancel unpaid order',async()=>{if(!o.cancellation_status&&!window.confirm('Cancel '+ref(row)+'? Verify no payment was sent.'))return;const result=await write({action:'cancel_order',id,confirm_unpaid:true});if(result.status==='void'){await session.finish(ref(row)+' canceled. No refund was issued.')}else if(['pending','review'].includes(result.cancellation_status)){await session.refresh();session.notice(result.cancellation_status==='pending'?'Cancellation requested. Payment checks continue automatically; do not send payment.':'Payment received. Cancellation needs review; fulfillment remains on hold.')}else throw Error('Cancellation was not confirmed.')},'uc-danger'));
  host.append(pay);
  if(o.kind==='goods'){
   const shipment=el('section',undefined,'uc-shipment');
@@ -851,7 +855,7 @@ function commerceActions(host,row,data,shippingPane){const session=orderSession,
   }
   if(['paid','processing','shipped','delivered'].includes(o.status)&&!o.cancellation_status)fulfillmentQuote(shipment,id);
   shippingPane.append(shipment);window.PureShippingLabels?.mount({host:shippingPane,row,api});exportSection(shippingPane,row,o)}
- if(!data.card_reversals&&['paid','processing','shipped','delivered'].includes(o.status)){const advanced=el('details',undefined,'uc-history');advanced.append(el('summary','Refund management'));host.append(advanced);const f=form('Record a completed full refund',advanced);f.append(el('p','Complete and verify the refund with the provider first. This records it; it does not return funds.','uc-hint'));
+ if(!isTeam()&&!data.card_reversals&&['paid','processing','shipped','delivered'].includes(o.status)){const advanced=el('details',undefined,'uc-history');advanced.append(el('summary','Refund management'));host.append(advanced);const f=form('Record a completed full refund',advanced);f.append(el('p','Complete and verify the refund with the provider first. This records it; it does not return funds.','uc-hint'));
   if(data.settlement)f.append(field('Amount refunded',cash(data.settlement.amount_cents,data.settlement.currency)));
   const transaction=input(f,'Provider refund transaction ID','external_reference','',true);transaction.minLength=8;const check=el('label',undefined,'uc-check'),yes=el('input');yes.type='checkbox';yes.required=true;check.append(yes,el('span','I verified the full external refund.'));f.append(check);
   submit(f,'Record verified refund',async()=>{if(!window.confirm('Record the completed external refund? This does not send money.'))return;await write({action:'record_verified_refund',id,version:o.version,confirm_external_refund:true,external_reference:transaction.value});await session.refresh()})}
@@ -860,7 +864,7 @@ function commerceActions(host,row,data,shippingPane){const session=orderSession,
  if(o.kind==='membership'&&o.status==='paid')host.append(el('p','Membership purchase recorded. No shipping workflow applies.','uc-hint'))}
 function legacyActions(host,o){const session=orderSession;host.append(el('p','Earlier store order. Canceling fulfillment does not issue a refund or stop a provider payment.','uc-hint'));
  const transitions={unfulfilled:['processing','awaiting_supplier','canceled'],processing:['awaiting_supplier','partially_shipped','shipped'],awaiting_supplier:['processing','partially_shipped','shipped'],partially_shipped:['shipped'],shipped:['delivered']};
- const allowed=(transitions[o.fulfillment_status]||[]).filter(x=>!['processing','awaiting_supplier','partially_shipped','shipped','delivered'].includes(x)||['paid','partially_refunded'].includes(o.payment_status));
+ const allowed=(transitions[o.fulfillment_status]||[]).filter(x=>x!=='canceled'||!isTeam()).filter(x=>!['processing','awaiting_supplier','partially_shipped','shipped','delivered'].includes(x)||['paid','partially_refunded'].includes(o.payment_status));
  const f=form('Update order details',host),next=select(f,'Fulfillment status','fulfillment_status',[[o.fulfillment_status,state(o.fulfillment_status)],...allowed.map(x=>[x,state(x)])]),priority=select(f,'Priority','priority',[['low','Low'],['normal','Normal'],['high','High']],o.priority||'normal'),carrier=input(f,'Carrier','tracking_carrier',o.tracking_carrier||''),tracking=input(f,'Tracking number','tracking_number',o.tracking_number||''),notes=input(f,'Internal notes','admin_notes',o.admin_notes||'');
  submit(f,'Save order',async()=>{if(next.value==='canceled'&&!window.confirm('Cancel fulfillment for '+ref(o)+'? No refund or payment cancellation will be issued.'))return;
   const result=await send('/api/admin-orders',{action:'update',order_id:o.id,fulfillment_status:next.value,priority:priority.value,tracking_carrier:carrier.value,tracking_number:tracking.value,admin_notes:notes.value},'PATCH');await session.refresh();

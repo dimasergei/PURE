@@ -92,7 +92,7 @@ module.exports = async (req, res) => {
     });
   }
 
-  if (!(await requireAdmin(req, res))) return;
+  if (!(await requireAdmin(req, res, { workspace: 'orders' }))) return;
 
   if (!['GET', 'PATCH'].includes(req.method)) {
     res.setHeader('Allow', 'GET, PATCH');
@@ -173,6 +173,15 @@ module.exports = async (req, res) => {
     }
 
     const body = await parseJson(req);
+
+    // Fulfillment staff may operate shipments, but owner-only financial and
+    // administrative actions must remain protected even when called directly.
+    const fulfillmentAction = body.action === 'supplier_report_generated' ||
+      ['shipping_label_quote', 'shipping_label_buy', 'shipping_label_refresh',
+        'shipping_label_reconcile', 'shipping_label_bulk_file', 'shipping_label_bulk_state',
+        'shipping_label_bulk_quote', 'shipping_label_bulk_buy'].includes(body.action) ||
+      ((body.action === undefined || body.action === 'update') && body.fulfillment_status !== 'canceled');
+    if (!fulfillmentAction && !(await requireAdmin(req, res))) return;
 
     if (body.action === 'shipping_preferences_save') {
       const { savePreferences } = require('../lib/admin-shipping-preferences');

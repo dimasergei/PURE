@@ -28,6 +28,7 @@ function fixture() {
 function harness(t, options = {}) {
   const dom = new JSDOM('<!doctype html><body><div id="host"></div><div id="fulfillment-hub"></div></body>', { url: 'https://pure.example.test/admin-orders.html', runScripts: 'outside-only' });
   const { window } = dom, host = window.document.getElementById('host');
+  if (options.role) window.PureAdminAuth = { role: options.role };
   t.after(() => { window.AltaFulfillment?.clear(); window.close(); });
   const order = options.order || fixture(), calls = [], issued = [], controls = { previewGate: null };
   const methods = options.methods || [
@@ -98,6 +99,19 @@ test('only requested Interac orders mount the review; estimates and approved met
   for (const order of [{ ...fixture(), status: 'issued' }, { ...fixture(), cancellation_status: 'pending' }, { ...fixture(), request_data: { ...fixture().request_data, preferred_payment: { provider_key: 'zelle' } } }]) {
     const other = harness(t, { order }); await tick(); assert.equal(other.host.children.length, 0); assert.equal(other.calls.length, 0);
   }
+});
+
+test('TEAM can view an Interac order while payment review and receiving-method requests stay administrator-only', async t => {
+  const direct = harness(t, { role: 'TEAM' }); await tick();
+  assert.equal(direct.host.children.length, 0);
+  assert.equal(direct.calls.length, 0);
+  const h = harness(t, { fulfillment: true, role: 'TEAM' }); await tick();
+  assert.equal(h.window.document.querySelector('.uc-order-row button').textContent, 'View order');
+  await h.window.AltaFulfillment.manage(h.row()); await tick();
+  const dialog = h.window.document.querySelector('dialog');
+  assert.equal(dialog.querySelector('.pica-panel'), null);
+  assert.match(dialog.querySelector('.uc-payment').textContent, /Awaiting administrator payment review/);
+  assert.equal(h.calls.some(call => call.url.includes('commerce=admin')), false);
 });
 
 test('the existing Orders list exposes the review action and never presents an unissued CAD request as a zero-dollar total', async t => {

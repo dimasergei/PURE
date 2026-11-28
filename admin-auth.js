@@ -3,16 +3,19 @@
   const endpoint = '/api/customer-config?admin_auth=session';
   const legacyKey = 'altapure_admin_password';
   const syncKey = 'pure_admin_session_change';
-  const workspacePaths = new Set(['/admin-orders.html', '/admin-marketing.html', '/admin-inventory.html']);
+  const workspaceRoutes = Object.freeze({ orders: '/admin-orders.html', marketing: '/admin-marketing.html', inventory: '/admin-inventory.html' });
+  const workspacePaths = new Set(Object.values(workspaceRoutes));
+  const currentWorkspace = Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === location.pathname);
   let authenticated = false, csrf = '', expiresAt = '', readyPromise, pendingProof = '', generation = 0, initializing = false, authenticating = false;
   let passwordConfigured = null, linkError = '';
+  let username = '', role = '', workspaces = Object.freeze([]), redirecting = false;
 
   // Remove credentials from the address bar before any asynchronous work or workspace requests.
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (fragment.has('pure_admin_setup') || fragment.has('pure_admin')) {
     history.replaceState(null, '', location.pathname + location.search);
     const proofs = fragment.getAll('pure_admin_setup');
-    if (proofs.length === 1 && !fragment.has('pure_admin') && /^v2\.[A-Za-z0-9_.-]+$/.test(proofs[0]) && proofs[0].length <= 180) {
+    if (proofs.length === 1 && !fragment.has('pure_admin') && /^v[23]\.[A-Za-z0-9_.-]+$/.test(proofs[0]) && proofs[0].length <= 260) {
       pendingProof = proofs[0];
     } else {
       linkError = 'This link cannot sign you in. Request a new password setup link below.';
@@ -20,14 +23,36 @@
   }
 
   function clearLegacy() { try { sessionStorage.removeItem(legacyKey); } catch {} }
+  function applyAccessUI() {
+    document.documentElement.dataset.adminRole = role;
+    for (const node of document.querySelectorAll('[data-admin-workspace]')) {
+      node.hidden = Boolean(role && !workspaces.includes(node.dataset.adminWorkspace));
+    }
+  }
   function setState(value) {
+    const previousUsername = username, previousRole = role;
     if (typeof value?.password_configured === 'boolean') passwordConfigured = value.password_configured;
-    authenticated = value?.authenticated === true && typeof value.csrf_token === 'string';
+    const signedIn = value?.authenticated === true && typeof value.csrf_token === 'string' &&
+      ['ADMIN', 'TEAM'].includes(value.role) && typeof value.username === 'string' && /^[a-z0-9][a-z0-9._-]{2,31}$/.test(value.username);
+    username = signedIn ? value.username : '';
+    role = signedIn ? value.role : '';
+    const allowed = role === 'ADMIN' ? ['orders', 'marketing', 'inventory'] : ['orders', 'inventory'];
+    workspaces = Object.freeze(signedIn && Array.isArray(value.workspaces) ? allowed.filter(name => value.workspaces.includes(name)) : []);
+    redirecting = Boolean(signedIn && currentWorkspace && !workspaces.includes(currentWorkspace));
+    // Never unlock a disallowed page, even briefly, while navigation is pending.
+    authenticated = signedIn && !redirecting && workspaces.length > 0;
     // A new session in another tab may follow setup; authenticated status omits the password flag.
     if (authenticated && passwordConfigured === false && typeof value.password_configured !== 'boolean') passwordConfigured = null;
     csrf = authenticated ? value.csrf_token : '';
     expiresAt = authenticated ? value.expires_at || '' : '';
-    window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated } }));
+    applyAccessUI();
+    if (previousUsername && (previousUsername !== username || previousRole !== role) && authenticated) {
+      authenticated = false;
+      window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, username, role, workspaces } }));
+      authenticated = true;
+    }
+    window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated, username, role, workspaces } }));
+    if (redirecting && workspaces.length) location.replace(workspaceRoutes[workspaces[0]]);
     return authenticated;
   }
   function broadcast() { try { localStorage.setItem(syncKey, String(Date.now())); } catch {} }
@@ -58,6 +83,7 @@
     const ticket = ++generation, data = await request();
     if (ticket !== generation) return authenticated;
     if (setState(data)) { clearLegacy(); return true; }
+    if (redirecting) { clearLegacy(); return false; }
     let previous = '';
     try { previous = sessionStorage.getItem(legacyKey) || ''; } catch {}
     if (!previous) return false;
@@ -81,8 +107,13 @@
     }
     return readyPromise;
   }
-  async function requestSetup(returnTo) {
-    const result = await request({ action: 'request_setup', return_to: ['marketing', 'inventory'].includes(returnTo) ? returnTo : 'orders' });
+  function loginUsername(value) {
+    const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(normalized)) throw new Error('Enter your username.');
+    return normalized;
+  }
+  async function requestSetup(accountUsername, returnTo) {
+    const result = await request({ action: 'request_setup', username: loginUsername(accountUsername), return_to: ['marketing', 'inventory'].includes(returnTo) ? returnTo : 'orders' });
     pendingProof = ''; linkError = '';
     return result;
   }
@@ -95,7 +126,7 @@
       pendingProof = ''; linkError = ''; passwordConfigured = true;
       setState(data); clearLegacy(); broadcast();
       readyPromise = Promise.resolve(authenticated);
-      if (workspacePaths.has(data.return_to) && data.return_to !== location.pathname) location.replace(data.return_to);
+      if (!redirecting && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
       return authenticated;
     } catch (error) {
       if (body.action === 'set_password' && error.status === 401) pendingProof = '';
@@ -104,9 +135,10 @@
       authenticating = false;
     }
   }
-  async function passwordLogin(password) {
-    if (typeof password !== 'string' || !password || [...password].length > 128) throw new Error('Enter your admin password.');
-    return authenticate({ action: 'password_login', password });
+  async function passwordLogin(accountUsername, password) {
+    const normalized = loginUsername(accountUsername);
+    if (typeof password !== 'string' || !password || [...password].length > 128) throw new Error('Enter your password.');
+    return authenticate({ action: 'password_login', username: normalized, password });
   }
   async function setPassword(password, confirmation) {
     if (!pendingProof) throw new Error('Request a new password setup link.');
@@ -116,6 +148,8 @@
   }
 
   function bindForm({ form, heading, description, status, error, workspace, onAuthenticated }) {
+    const accountUsername = form.querySelector('[data-admin-username]');
+    const usernameField = form.querySelector('[data-admin-username-field]');
     const password = form.querySelector('[data-admin-password]');
     const passwordLabel = form.querySelector('[data-admin-password-label]');
     const confirm = form.querySelector('[data-admin-password-confirm]');
@@ -128,18 +162,21 @@
     function showError(message) { error.textContent = message; error.hidden = !message; }
     function render() {
       const creating = Boolean(pendingProof);
-      heading.textContent = creating ? 'Set your admin password' : normalHeading;
-      description.textContent = creating ? 'Choose one password for Orders and Marketing. After saving, this browser stays signed in for seven days.' : normalDescription;
-      passwordLabel.textContent = creating ? 'New password' : 'Admin password';
+      heading.textContent = creating ? 'Set your password' : normalHeading;
+      description.textContent = creating ? 'Choose a password for your account. After saving, this browser stays signed in for seven days.' : normalDescription;
+      usernameField.hidden = creating;
+      accountUsername.disabled = busy || creating;
+      accountUsername.required = !creating;
+      passwordLabel.textContent = creating ? 'New password' : 'Password';
       password.autocomplete = creating ? 'new-password' : 'current-password';
       confirmField.hidden = !creating; confirm.disabled = !creating || busy; confirm.required = creating;
-      hint.hidden = !creating && passwordConfigured !== false;
-      hint.textContent = creating ? 'Use 12–128 characters. Spaces and passphrases are welcome.' : 'Set up your admin password using the email link before signing in.';
-      password.disabled = busy || (!creating && passwordConfigured === false);
-      submit.disabled = busy || (!creating && passwordConfigured === false);
+      hint.hidden = !creating;
+      hint.textContent = 'Use 12–128 characters. Spaces and passphrases are welcome.';
+      password.disabled = busy;
+      submit.disabled = busy || redirecting;
       submit.textContent = busy ? 'Please wait…' : creating ? 'Save password and enter' : 'Sign in';
       setup.disabled = busy;
-      setup.textContent = creating ? 'Request a new setup link' : 'Set up / reset password';
+      setup.textContent = creating ? 'Back to sign in' : 'Reset password';
       form.setAttribute('aria-busy', String(busy));
       if (!creating) confirm.value = '';
     }
@@ -150,17 +187,24 @@
       const value = password.value, confirmation = confirm.value;
       busy = true; render();
       try {
-        const signedIn = pendingProof ? await setPassword(value, confirmation) : await passwordLogin(value);
+        const signedIn = pendingProof ? await setPassword(value, confirmation) : await passwordLogin(accountUsername.value, value);
         if (signedIn && onAuthenticated) await onAuthenticated();
       } catch (failure) { showError(failure.message); }
       finally { password.value = ''; confirm.value = ''; busy = false; render(); }
     });
     setup.addEventListener('click', async () => {
       if (busy) return;
+      if (pendingProof) {
+        pendingProof = ''; linkError = ''; render();
+        accountUsername.focus();
+        status.textContent = 'Enter your username to sign in or request a new password link.';
+        status.hidden = false;
+        return;
+      }
       busy = true; showError(''); status.hidden = true; render();
       try {
-        const result = await requestSetup(workspace);
-        status.textContent = result.message || 'A password setup link has been sent to your admin email. It expires in 30 minutes.';
+        const result = await requestSetup(accountUsername.value, workspace);
+        status.textContent = result.message || 'If this account exists, a password link has been sent to its registered email. It expires in 30 minutes.';
         status.hidden = false;
       } catch (failure) { showError(failure.message); }
       finally { password.value = ''; confirm.value = ''; busy = false; render(); }
@@ -201,11 +245,16 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted) { setState({ authenticated: false }); readyPromise = null; ready().catch(() => {}); }
   });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyAccessUI, { once: true });
   window.PureAdminAuth = Object.freeze({
     ready, passwordLogin, requestSetup, setPassword, bindForm, fetch: adminFetch, logout, refresh,
     get authenticated() { return authenticated; },
     get pendingSetup() { return Boolean(pendingProof); },
     get passwordConfigured() { return passwordConfigured; },
-    get expiresAt() { return expiresAt; }
+    get expiresAt() { return expiresAt; },
+    get username() { return username; },
+    get role() { return role; },
+    get workspaces() { return workspaces; },
+    canAccess(workspace) { return authenticated && workspaces.includes(workspace); }
   });
 })();

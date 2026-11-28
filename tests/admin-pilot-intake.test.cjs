@@ -3,9 +3,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('admin-pilot-intake.js','utf8'),tick=()=>new Promise(r=>setImmediate(r));
 const supplier={id:'00000000-0000-4000-8000-000000000001',name:'Approved supplier',active:true};
 const lot={id:'00000000-0000-4000-8000-000000000002',lot_number:'CT-100',sku_key:'tirzepatide-40mg',status:'quarantine',supplier_id:supplier.id,fulfillment_site:'US East'};
-async function setup(t,{suppliers=[supplier],lots=[],onWrite}={}){
+async function setup(t,{suppliers=[supplier],lots=[],onWrite,role}={}){
  const dom=new JSDOM('<body></body>',{url:'https://pure.test/admin-orders.html',runScripts:'outside-only'}),w=dom.window;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+ if(role)w.PureAdminAuth={role};
  w.eval(source);const writes=[],fetches=[];
  const api=async(url,opts)=>{
   fetches.push(url);
@@ -28,6 +29,14 @@ test('opening stock intake only reads actual active suppliers and limits selecti
  assert.deepEqual([...f.sku_key?.options||f.elements.sku_key.options].map(o=>o.value),['','tirzepatide-40mg','bac-3-3-ml']);
  assert.doesNotMatch(f.textContent,/Inactive company/);assert.deepEqual(ctx.writes,[]);
  fill(f);await submit(f);assert.deepEqual(ctx.writes,[],'explicit confirmation is required');
+});
+test('TEAM can receive existing-supplier stock without access to supplier creation',async t=>{
+ const ctx=await setup(t,{role:'TEAM'}),f=ctx.doc.querySelector('form');
+ assert.deepEqual([...f.elements.supplier_id.options].map(option=>option.value),['',supplier.id]);
+ fill(f);f.elements.confirm_receipt.checked=true;await submit(f);
+ assert.equal(ctx.writes.length,1);
+ assert.equal(ctx.writes[0].action,'commit_inventory_intake');
+ assert.equal(ctx.writes[0].rows[0].supplier_id,supplier.id);
 });
 test('report failure and retry reuse the receipted UUID and never receive stock twice',async t=>{
  let attempt=0;

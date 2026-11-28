@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
     });
   }
 
-  if (!(await requireAdmin(req, res))) return;
+  if (!(await requireAdmin(req, res, { workspace: 'orders' }))) return;
 
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST, PATCH, DELETE');
@@ -39,6 +39,11 @@ module.exports = async (req, res) => {
     }
 
     const body = await parseJson(req);
+
+    const fulfillmentChange = req.method === 'POST' ||
+      (req.method === 'PATCH' && body.archived === undefined &&
+        (body.status === undefined || ['sent', 'fulfilled'].includes(body.status)));
+    if (!fulfillmentChange && !(await requireAdmin(req, res))) return;
 
     if (req.method === 'POST') {
       return await createBatch(res, body);

@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
     });
   }
 
-  if (!(await requireAdmin(req, res))) return;
+  if (!(await requireAdmin(req, res, { workspace: 'orders' }))) return;
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');

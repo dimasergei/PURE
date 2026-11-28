@@ -101,7 +101,7 @@ input::placeholder, textarea::placeholder { color:#666 !important; }
 body .admin-password-form { display:grid; gap:14px; margin:24px 0 0; }
 body .admin-password-form .admin-password-field { display:grid; gap:8px; margin:0; font-size:12px; font-weight:700; }
 body .admin-password-form [hidden] { display:none !important; }
-body .admin-password-form input[type="password"] { width:100%; min-height:49px; padding:12px 14px; font-size:16px !important; }
+body .admin-password-form input[type="password"], body .admin-password-form input[data-admin-username] { width:100%; min-height:49px; padding:12px 14px; font-size:16px !important; }
 body .admin-password-form p { margin:0; font-size:12px; line-height:1.6; }
 body #login-view.ap-auth-layout .ap-auth-content .admin-password-form p,
 body #mk-login.ap-auth-layout .ap-auth-content .admin-password-form p { margin:0 !important; }
