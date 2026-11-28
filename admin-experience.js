@@ -7,7 +7,8 @@
   const isOrders=Boolean(document.getElementById('orders-view'));
   const isMarketing=Boolean(document.getElementById('mk-app'));
   const isInventory=Boolean(document.getElementById('iv-app'));
-  if(!isOrders&&!isMarketing&&!isInventory)return;
+  const isStudio=Boolean(document.getElementById('st-app'));
+  if(!isOrders&&!isMarketing&&!isInventory&&!isStudio)return;
 
   function authLayout(){
     const login=document.getElementById(isOrders?'login-view':'mk-login');
@@ -224,7 +225,7 @@
       const auth=window.PureAdminAuth;if(!auth?.authenticated)return;
       reset.disabled=true;status.hidden=true;
       try{
-        const result=await auth.requestSetup(auth.username,isInventory?'inventory':isMarketing?'marketing':'orders');
+        const result=await auth.requestSetup(auth.username,isStudio?'studio':isInventory?'inventory':isMarketing?'marketing':'orders');
         status.textContent=result.message||'A password link has been sent to your registered email.';
       }catch(error){status.textContent=error.message;}
       finally{reset.disabled=false;status.hidden=false;}
@@ -279,14 +280,15 @@
   }
 
   function workspaceLayout(){
-    const root=document.getElementById(isOrders?'orders-view':isMarketing?'mk-app':'iv-app');
+    const root=document.getElementById(isOrders?'orders-view':isMarketing?'mk-app':isStudio?'st-app':'iv-app');
     if(root.dataset.apEnhanced)return;
     root.dataset.apEnhanced='true';
-    root.classList.add('ap-workspace',isOrders?'ap-workspace-orders':isMarketing?'ap-workspace-marketing':'ap-workspace-inventory');
+    root.classList.add('ap-workspace',isOrders?'ap-workspace-orders':isMarketing?'ap-workspace-marketing':isStudio?'ap-workspace-studio':'ap-workspace-inventory');
     const sidebar=root.querySelector(':scope > .admin-brandbar');
     if(!sidebar)return;
-    const body=isInventory?root.querySelector('.ap-workspace-body'):el('div','ap-workspace-body');
-    if(!isInventory){
+    const prebuilt=isInventory||isStudio;
+    const body=prebuilt?root.querySelector('.ap-workspace-body'):el('div','ap-workspace-body');
+    if(!prebuilt){
       for(const node of [...root.children]){
         if(node!==sidebar)body.append(node);
       }
@@ -328,7 +330,7 @@
     const navigation=mobileNav(root,sidebar,body,toggle);
     accountPanel(sidebar,root,toggle,navigation);
     teamViewBanner(body,top);
-    const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':'.iv-title');
+    const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':isStudio?'.st-title':'.iv-title');
     if(pageHead){
       pageHead.classList.add('ap-page-intro');
     }
@@ -369,7 +371,7 @@
     }
   }
   function init(){
-    if(!isInventory)authLayout();
+    if(!isInventory&&!isStudio)authLayout();
     workspaceLayout();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});

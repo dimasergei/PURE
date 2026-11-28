@@ -1,0 +1,473 @@
+(() => {
+  'use strict';
+  const auth = window.PureAdminAuth, $ = id => document.getElementById('st-' + id);
+  if (!auth || !$('app')) return;
+  const endpoint = '/api/customer-config?studio=';
+  const focuses = { general: 'General', suppliers: 'Suppliers', logistics: 'Logistics', fulfillment: 'Fulfillment', strategy: 'Strategy' };
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
+  const state = { epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
+  const controllers = new Set(), drafts = new Map();
+  let dialogTrigger = null, modelsUpdated = '', historyLoaded = false, modelDialogRefresh = null;
+  const node = (tag, cls, text) => { const value = document.createElement(tag); if (cls) value.className = cls; if (text !== undefined) value.textContent = text; return value; };
+  const button = (text, cls, action) => { const value = node('button', cls || 'st-button', text); value.type = 'button'; if (action) value.addEventListener('click', action); return value; };
+  const allowed = () => auth.authenticated && auth.role === 'ADMIN' && !auth.impersonating && auth.canAccess('studio');
+  const alive = (epoch, selection) => epoch === state.epoch && allowed() && state.identity === auth.username && (selection === undefined || selection === state.selection);
+  const readyToSend = () => state.status?.configured === true && state.status?.connected === true;
+  const locked = () => Boolean(state.busy || state.loading || state.streaming || state.thread.active_request);
+  const currentDraftKey = () => state.thread.id || 'new';
+  const modelName = id => state.models.find(model => model.id === id)?.name || id || 'Choose a model';
+
+  function notice(message = '', error = false) { $('notice').textContent = message; $('notice').hidden = !message; $('notice').classList.toggle('is-error', error); }
+  function streamStatus(message = '') { $('stream-status').textContent = message; $('stream-status').hidden = !message; }
+  function failure(error) { return error?.message || 'This action could not be completed. Try again.'; }
+  function checkedThread(thread) {
+    if (!thread || !uuidPattern.test(thread.id) || !Number.isSafeInteger(thread.version) || !Array.isArray(thread.messages)) throw new Error('Studio could not read this conversation. Reload it to try again.');
+    return { ...thread, title: typeof thread.title === 'string' ? thread.title : 'New conversation', focus: Object.hasOwn(focuses, thread.focus) ? thread.focus : 'general', model: typeof thread.model === 'string' ? thread.model : '', context: typeof thread.context === 'string' ? thread.context : '', messages: thread.messages.filter(message => message && ['user', 'assistant'].includes(message.role) && typeof message.content === 'string') };
+  }
+  async function api(action, body, options = {}) {
+    const epoch = state.epoch;
+    if (!allowed()) throw new Error('Studio requires your ADMIN account.');
+    const controller = new AbortController(); controllers.add(controller);
+    try {
+      const response = await auth.fetch(endpoint + action, { method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: options.signal || controller.signal });
+      if (options.stream && response.ok) return response;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 403 && alive(epoch)) await auth.refresh().catch(() => {});
+        const error = new Error(typeof data.error === 'string' ? data.error : data.error?.message || data.message || 'Studio is temporarily unavailable.');
+        error.status = response.status; error.code = data.code || data.error?.code; throw error;
+      }
+      return data;
+    } finally { controllers.delete(controller); }
+  }
+  function upsert(thread) {
+    const index = state.threads.findIndex(item => item.id === thread.id);
+    const summary = { ...thread }; delete summary.messages;
+    if (index < 0) state.threads.unshift(summary); else state.threads[index] = summary;
+    state.threads.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+  }
+  function accept(thread) { state.thread = checkedThread(thread); upsert(state.thread); }
+  function preserveDraft() { drafts.set(currentDraftKey(), $('input').value); }
+  function connection() {
+    const status = state.status;
+    $('connection').hidden = readyToSend();
+    $('connect-retry').hidden = !status;
+    $('connection-title').textContent = !status ? 'Connecting to Studio…' : !status.configured ? 'Studio is ready for setup' : 'The model connection needs attention';
+    $('connection-detail').textContent = !status ? 'Loading your saved work and model catalogue.' : !status.configured ? 'An OpenRouter key has not been configured on the server. You can prepare conversations and work context now.' : status.error?.message || 'The provider could not be reached. Your saved conversations and context are still available.';
+  }
+  function controls() {
+    const busy = locked(), model = state.thread.model;
+    $('send').disabled = busy || !readyToSend() || !model || !state.models.some(item => item.id === model) || !$('input').value.trim();
+    $('send').hidden = Boolean(state.streaming); $('stop').hidden = !state.streaming;
+    $('stop').disabled = Boolean(state.streaming?.stopping);
+    $('input').disabled = Boolean(state.busy || state.loading);
+    $('new').disabled = Boolean(state.busy || state.streaming);
+    $('model-open').disabled = busy; $('context-open').disabled = busy;
+    $('thread-options').disabled = !state.thread.id || busy;
+    $('thread-title').textContent = state.thread.title;
+    $('model-label').textContent = modelName(model);
+    $('model-open').title = model || 'Choose a model';
+    $('focus-label').textContent = focuses[state.thread.focus] || focuses.general;
+    $('context-open').setAttribute('aria-label', 'Work focus: ' + (focuses[state.thread.focus] || focuses.general) + '. Edit context and instructions');
+    $('save-status').textContent = state.loading ? 'Loading conversation…' : state.busy ? 'Saving…' : state.streaming ? 'Generating a response…' : state.thread.active_request ? 'A response is running. Reload to check its status.' : state.thread.id ? 'Saved conversation' : 'Choose a model and make a start.';
+    $('input-help').textContent = !readyToSend() ? 'Prepare your message while the connection is set up.' : !model ? 'Choose a model before sending.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose an available model.' : 'Enter to send · Shift + Enter for a new line';
+    for (const row of document.querySelectorAll('.st-thread-row')) row.disabled = Boolean(state.busy || state.streaming);
+  }
+  function historyList(container, query = state.search) {
+    container.replaceChildren();
+    const term = query.trim().toLowerCase();
+    const list = state.threads.filter(thread => [thread.title, thread.focus, thread.model].join(' ').toLowerCase().includes(term));
+    if (!list.length) container.append(node('p', 'st-history-empty', !historyLoaded ? 'Loading conversations…' : term ? 'No conversations match this search.' : 'Your conversations will appear here. Start a new chat when you’re ready.'));
+    for (const thread of list) {
+      const row = button('', 'st-thread-row', () => { closeDialog(); void selectThread(thread.id); });
+      row.dataset.threadId = thread.id; row.setAttribute('aria-current', String(thread.id === state.thread.id));
+      row.append(node('strong', null, thread.title || 'New conversation'));
+      const date = new Date(thread.updated_at);
+      row.append(node('span', null, (focuses[thread.focus] || 'General') + (Number.isNaN(date.valueOf()) ? '' : ' · ' + date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))));
+      row.disabled = Boolean(state.busy || state.streaming); container.append(row);
+    }
+  }
+  function renderHistory() { $('thread-count').textContent = String(state.threads.length); historyList($('thread-list')); const list = $('dialog-content').querySelector('[data-history-list]'); if (list) historyList(list); }
+
+  // Build Markdown with text nodes only. Raw HTML and remote images remain inert text.
+  function inline(parent, text, depth = 0) {
+    if (depth > 4) { parent.append(document.createTextNode(text)); return; }
+    const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;
+    let start = 0, match;
+    while ((match = pattern.exec(text))) {
+      parent.append(document.createTextNode(text.slice(start, match.index)));
+      const token = match[0]; let element;
+      if (token.startsWith('`')) element = node('code', null, token.slice(1, -1));
+      else if (token.startsWith('**') || token.startsWith('__')) { element = node('strong'); inline(element, token.slice(2, -2), depth + 1); }
+      else if (token.startsWith('*')) { element = node('em'); inline(element, token.slice(1, -1), depth + 1); }
+      else {
+        const parts = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+        try {
+          const url = new URL(parts[2]);
+          if (!['https:', 'http:'].includes(url.protocol) || /[\u0000-\u0020]/.test(parts[2])) throw Error();
+          element = node('a', null, parts[1]); element.href = url.href; element.target = '_blank'; element.rel = 'noopener noreferrer'; element.referrerPolicy = 'no-referrer';
+        } catch { element = document.createTextNode(token); }
+      }
+      parent.append(element); start = pattern.lastIndex;
+    }
+    parent.append(document.createTextNode(text.slice(start)));
+  }
+  function markdown(target, content) {
+    target.replaceChildren();
+    const lines = content.replace(/\r\n?/g, '\n').split('\n');
+    const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(value => value.trim());
+    for (let index = 0; index < lines.length;) {
+      const line = lines[index];
+      if (!line.trim()) { index++; continue; }
+      if (/^\s*```/.test(line)) {
+        const code = []; index++;
+        while (index < lines.length && !/^\s*```/.test(lines[index])) code.push(lines[index++]);
+        index++; const pre = node('pre'); pre.append(node('code', null, code.join('\n'))); target.append(pre); continue;
+      }
+      if (index + 1 < lines.length && line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[index + 1])) {
+        const wrapper = node('div', 'st-table-wrap'), table = node('table'), head = node('thead'), row = node('tr'), body = node('tbody');
+        for (const text of cells(line)) { const th = node('th'); th.scope = 'col'; inline(th, text); row.append(th); }
+        head.append(row); table.append(head, body); index += 2;
+        while (index < lines.length && lines[index].includes('|') && lines[index].trim()) { const tr = node('tr'); for (const text of cells(lines[index++])) { const td = node('td'); inline(td, text); tr.append(td); } body.append(tr); }
+        wrapper.append(table); target.append(wrapper); continue;
+      }
+      const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+      if (heading) { const title = node('h' + Math.min(heading[1].length + 1, 4)); inline(title, heading[2]); target.append(title); index++; continue; }
+      if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) { target.append(node('hr')); index++; continue; }
+      if (/^\s*>\s?/.test(line)) { const quote = node('blockquote'); while (index < lines.length && /^\s*>/.test(lines[index])) { const p = node('p'); inline(p, lines[index++].replace(/^\s*>\s?/, '')); quote.append(p); } target.append(quote); continue; }
+      const list = /^\s*(?:[-*+] |\d+\. )/.exec(line);
+      if (list) { const ordered = /^\s*\d+\./.test(line), ul = node(ordered ? 'ol' : 'ul'); while (index < lines.length && (ordered ? /^\s*\d+\. / : /^\s*[-*+] /).test(lines[index])) { const li = node('li'); inline(li, lines[index++].replace(/^\s*(?:[-*+] |\d+\. )/, '')); ul.append(li); } target.append(ul); continue; }
+      const paragraph = node('p');
+      do { if (paragraph.childNodes.length) paragraph.append(node('br')); inline(paragraph, lines[index++]); }
+      while (index < lines.length && lines[index].trim() && !/^\s*(#{1,6} |```|>|[-*+] |\d+\. )/.test(lines[index]) && !(index + 1 < lines.length && lines[index + 1].includes('---') && lines[index].includes('|')));
+      target.append(paragraph);
+    }
+  }
+  async function copyText(text, source) {
+    const epoch = state.epoch;
+    try { await navigator.clipboard.writeText(text); if (alive(epoch) && source?.isConnected) { const previous = source.textContent; source.textContent = 'Copied'; setTimeout(() => { if (alive(epoch) && source.isConnected) source.textContent = previous; }, 1600); } }
+    catch { if (!alive(epoch)) return; const content = openDialog('Copy conversation', source); content.append(node('p', 'st-dialog-description', 'Select the text below and copy it.')); const area = node('textarea'); area.value = text; area.readOnly = true; area.rows = 12; area.className = 'st-copy-fallback'; content.append(area); area.focus(); area.select(); }
+  }
+  function retryMessage(message) {
+    if (locked()) return;
+    const index = state.thread.messages.indexOf(message), previous = state.thread.messages.slice(0, index + 1).reverse().find(item => item.role === 'user');
+    if (previous) void send(previous.content);
+  }
+  function renderMessages(scroll = false) {
+    const timeline = $('timeline'), atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
+    const messages = state.thread.messages; $('empty').hidden = messages.length > 0 || state.loading; $('messages').replaceChildren();
+    for (const [index, message] of messages.entries()) {
+      const article = node('article', 'st-message' + (message.role === 'user' ? ' is-user' : ' is-assistant')), head = node('div', 'st-message-head'), content = node('div', 'st-message-content');
+      if (message.request_id) article.dataset.requestId = message.request_id;
+      head.append(node('strong', null, message.role === 'user' ? 'You' : 'Studio'));
+      if (message.role === 'assistant' && message.model) head.append(node('span', 'st-message-model', modelName(message.model)));
+      if (message.content) { const copy = button('Copy', 'st-text-button st-message-copy'); copy.setAttribute('aria-label', 'Copy ' + (message.role === 'user' ? 'your message' : 'Studio response')); copy.onclick = () => void copyText(message.content, copy); head.append(copy); }
+      if (message.role === 'user') content.textContent = message.content; else markdown(content, message.content || (message.status === 'pending' ? 'Thinking…' : ''));
+      article.append(head, content);
+      if (['failed', 'error', 'stopped', 'interrupted'].includes(message.status)) {
+        article.append(node('p', 'st-message-note', message.status === 'stopped' ? 'Response stopped. Any partial response has been kept.' : message.error_message || 'The response was interrupted. You can try again.'));
+        if (index === messages.length - 1) { const retry = button('Retry response', 'st-button st-message-retry', () => retryMessage(message)); retry.disabled = locked() || !readyToSend(); article.append(retry); }
+      }
+      $('messages').append(article);
+    }
+    if (scroll || atBottom) timeline.scrollTop = timeline.scrollHeight;
+  }
+  function render(scroll = false) { connection(); controls(); renderHistory(); renderMessages(scroll); }
+
+  function closeDialog(restore = true) {
+    state.modal++; modelDialogRefresh = null; if ($('dialog').open) $('dialog').close(); $('dialog-content').replaceChildren(); $('app').inert = false;
+    if (restore && dialogTrigger?.isConnected && allowed()) dialogTrigger.focus(); dialogTrigger = null;
+  }
+  function openDialog(title, trigger) {
+    state.modal++; modelDialogRefresh = null; $('dialog-content').replaceChildren(); $('dialog').className = 'st-dialog'; $('dialog-title').textContent = title;
+    dialogTrigger = trigger || document.activeElement; $('app').inert = true;
+    if (!$('dialog').open) $('dialog').showModal(); $('dialog-close').focus(); return $('dialog-content');
+  }
+  function dialogError(container, error, action) {
+    let message = container.querySelector('.st-notice'); if (!message) { message = node('p', 'st-notice is-error'); message.setAttribute('role', 'status'); container.prepend(message); }
+    message.textContent = failure(error);
+    if (error.status === 409 && !container.querySelector('[data-reload]')) { const reload = button('Reload latest conversation', 'st-text-button', () => { closeDialog(); void selectThread(state.thread.id, true); }); reload.dataset.reload = ''; container.append(reload); }
+    if (action) action.disabled = false;
+  }
+  function formError(epoch, modal, content, error, action) {
+    if (!alive(epoch)) return;
+    if (state.modal === modal) dialogError(content, error, action); else notice(failure(error), true);
+  }
+  async function persist(changes = {}) {
+    const epoch = state.epoch, selection = state.selection, thread = state.thread;
+    const body = { thread_id: thread.id, version: thread.version, title: thread.title, focus: thread.focus, model: thread.model, context: thread.context, ...changes };
+    const data = await api('thread_save', body);
+    if (!alive(epoch, selection)) return null;
+    const oldKey = currentDraftKey(); accept(data.thread);
+    if (oldKey !== currentDraftKey()) { drafts.set(currentDraftKey(), drafts.get(oldKey) || $('input').value); drafts.delete(oldKey); }
+    return state.thread;
+  }
+  async function selectThread(id, reload = false) {
+    if (!id || state.busy || state.streaming || (!reload && state.thread.id === id)) return;
+    preserveDraft(); const epoch = state.epoch, selection = ++state.selection;
+    state.loading = true; state.thread = blank(); state.thread.id = id; state.thread.title = state.threads.find(item => item.id === id)?.title || 'Conversation'; $('input').value = ''; notice(); streamStatus(); render();
+    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); $('input').value = drafts.get(id) || ''; }
+    catch (error) { if (alive(epoch, selection)) { notice(failure(error), true); state.thread = blank(); } }
+    finally { if (alive(epoch, selection)) { state.loading = false; render(true); if (state.thread.active_request) showRemoteRequest(); } }
+  }
+  async function newThread() {
+    if (state.busy || state.streaming) return;
+    preserveDraft(); closeDialog(); state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
+    const epoch = state.epoch, selection = state.selection; state.busy = true; render();
+    try { await persist(); if (alive(epoch, selection)) $('input').focus(); }
+    catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
+    finally { if (alive(epoch, selection)) { state.busy = false; render(true); } }
+  }
+  function showRemoteRequest() {
+    $('stream-status').replaceChildren(document.createTextNode('A response is still running for this conversation. ')); $('stream-status').hidden = false;
+    $('stream-status').append(button('Reload conversation', 'st-text-button', () => void selectThread(state.thread.id, true)));
+  }
+  function historyDialog() {
+    const content = openDialog('Conversations', $('history-open')); $('dialog').classList.add('st-history-dialog');
+    const label = node('label', 'st-search'), input = node('input'); input.type = 'search'; input.placeholder = 'Search conversations'; input.setAttribute('aria-label', 'Search saved conversations'); input.value = state.search; label.append(input);
+    const list = node('div', 'st-thread-list'); list.dataset.historyList = ''; content.append(label, list, button('+ New conversation', 'st-button', () => void newThread()));
+    input.oninput = () => { state.search = input.value; $('history-search').value = input.value; renderHistory(); }; historyList(list); input.focus();
+  }
+  function capabilities(model) {
+    const features = ['Text chat'], params = model.supported_parameters || [], modalities = model.architecture?.input_modalities || [];
+    if (params.includes('reasoning') || params.includes('include_reasoning')) features.push('Reasoning');
+    if (params.includes('tools')) features.push('Tools'); if (modalities.includes('image')) features.push('Vision'); if (modalities.includes('audio')) features.push('Audio');
+    return features.join(' · ');
+  }
+  function price(value) { const amount = Number(value); return value === null || value === undefined || value === '' || !Number.isFinite(amount) || amount < 0 ? 'Unavailable' : '$' + (amount * 1000000).toLocaleString('en-US', { maximumFractionDigits: 4 }); }
+  function modelDialog() {
+    const content = openDialog('Choose a model', $('model-open')), modal = state.modal, epoch = state.epoch;
+    content.append(node('p', 'st-dialog-description', 'Search the live OpenRouter catalogue by model, provider, or capability. This workspace sends text; model capabilities are shown for reference.'));
+    const label = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models and providers'; search.setAttribute('aria-label', 'Search models and providers'); label.append(search);
+    const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh catalogue', 'st-text-button'); summary.append(count, refresh);
+    const list = node('div', 'st-model-list'); content.append(label, summary, list);
+    function results() {
+      list.replaceChildren(); const term = search.value.trim().toLowerCase();
+      const models = state.models.filter(model => [model.id, model.name, capabilities(model)].join(' ').toLowerCase().includes(term));
+      count.textContent = models.length + ' models' + (modelsUpdated ? ' · Live catalogue' : '');
+      if (!models.length) list.append(node('p', 'st-history-empty', state.modelError || (term ? 'No models match this search.' : 'The model catalogue is loading.')));
+      for (const model of models) {
+        const item = button('', 'st-model-option'); item.dataset.model = model.id; item.setAttribute('aria-pressed', String(state.thread.model === model.id));
+        item.append(node('strong', null, model.name || model.id), node('span', 'st-model-id', model.id.split('/')[0] + ' · ' + model.id));
+        const meta = node('div', 'st-model-meta'), context = Number(model.context_length || model.top_provider?.context_length || 0);
+        meta.append(node('span', null, context ? context.toLocaleString() + ' token context' : 'Context unavailable'));
+        if (model.pricing?.dynamic) meta.append(node('span', null, 'Dynamic pricing'));
+        else meta.append(node('span', null, 'Input ' + price(model.pricing?.prompt) + ' / 1M'), node('span', null, 'Output ' + price(model.pricing?.completion) + ' / 1M'));
+        item.append(meta, node('span', 'st-model-capabilities', capabilities(model)));
+        item.onclick = async () => {
+          if (locked()) return; state.busy = true; for (const option of list.querySelectorAll('button')) option.disabled = true; controls();
+          try { await persist({ model: model.id }); if (alive(epoch) && state.modal === modal) closeDialog(); }
+          catch (error) { formError(epoch, modal, content, error); }
+          finally { if (alive(epoch)) { state.busy = false; render(); if (state.modal === modal) results(); } }
+        }; list.append(item);
+      }
+    }
+    search.oninput = results; refresh.onclick = async () => { refresh.disabled = true; await loadModels(); if (alive(epoch) && state.modal === modal) { refresh.disabled = false; results(); } };
+    modelDialogRefresh = () => { if (alive(epoch) && state.modal === modal) results(); };
+    results(); search.focus();
+  }
+  function contextDialog() {
+    const content = openDialog('Work context', $('context-open')), modal = state.modal, epoch = state.epoch;
+    content.append(node('p', 'st-dialog-description', 'Give this conversation a focus, useful background, and instructions. Saved context is included with each message in this thread.'));
+    const form = node('form', 'st-form'), focusLabel = node('label', null, 'Work focus'), focus = node('select'); focus.name = 'focus';
+    for (const [value, name] of Object.entries(focuses)) { const option = node('option', null, name); option.value = value; focus.append(option); } focus.value = state.thread.focus; focusLabel.append(focus);
+    const contextLabel = node('label', null, 'Context and instructions'), context = node('textarea'); context.name = 'context'; context.maxLength = state.limits.context; context.rows = 8; context.value = state.thread.context; context.placeholder = 'Relevant background, constraints, tone, or how you want responses structured…'; contextLabel.append(context);
+    const actions = node('div', 'st-dialog-actions'), save = button('Save context', 'st-button st-primary'); save.type = 'submit'; actions.append(save);
+    form.append(focusLabel, contextLabel, node('p', 'st-form-help', 'Only add the information you want to share with the selected model. Studio does not pull private order data into the conversation.'), actions); content.append(form);
+    form.onsubmit = async event => {
+      event.preventDefault(); if (locked() || !form.reportValidity()) return; state.busy = true; save.disabled = true; controls();
+      try { await persist({ focus: focus.value, context: context.value }); if (alive(epoch) && state.modal === modal) closeDialog(); }
+      catch (error) { formError(epoch, modal, content, error, save); }
+      finally { if (alive(epoch)) { state.busy = false; render(); } }
+    }; focus.focus();
+  }
+  function transcript() {
+    return '# ' + state.thread.title + '\n\nWork focus: ' + focuses[state.thread.focus] + '\nModel: ' + (state.thread.model || 'Not selected') + '\n' + (state.thread.context ? '\n## Work context\n\n' + state.thread.context + '\n' : '') + state.thread.messages.map(message => '\n## ' + (message.role === 'user' ? 'You' : 'Studio') + '\n\n' + message.content + (['failed', 'stopped', 'error'].includes(message.status) ? '\n\n[' + message.status + ']' : '') + '\n').join('');
+  }
+  function exportThread() {
+    const blob = new Blob([transcript()], { type: 'text/markdown;charset=utf-8' }), url = URL.createObjectURL(blob), link = node('a');
+    link.href = url; link.download = (state.thread.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'studio-conversation') + '.md'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 0); closeDialog(); notice('Conversation exported as Markdown.');
+  }
+  function renameDialog() {
+    const content = openDialog('Rename conversation', $('thread-options')), epoch = state.epoch, modal = state.modal, form = node('form', 'st-form'), label = node('label', null, 'Conversation title'), input = node('input');
+    input.name = 'title'; input.maxLength = state.limits.title; input.required = true; input.value = state.thread.title; label.append(input);
+    const save = button('Save title', 'st-button st-primary'); save.type = 'submit'; form.append(label, save); content.append(form);
+    form.onsubmit = async event => { event.preventDefault(); if (locked() || !input.value.trim() || !form.reportValidity()) return; state.busy = true; save.disabled = true; controls(); try { await persist({ title: input.value.trim() }); if (alive(epoch) && state.modal === modal) closeDialog(); } catch (error) { formError(epoch, modal, content, error, save); } finally { if (alive(epoch)) { state.busy = false; render(); } } }; input.focus(); input.select();
+  }
+  function deleteDialog() {
+    const content = openDialog('Delete conversation?', $('thread-options')), epoch = state.epoch, modal = state.modal, id = state.thread.id;
+    content.append(node('p', 'st-dialog-description', '“' + state.thread.title + '” and its messages will be deleted. This cannot be undone.'));
+    const actions = node('div', 'st-dialog-actions'), cancel = button('Keep conversation', 'st-button', () => closeDialog()), remove = button('Delete conversation', 'st-button st-primary'); actions.append(cancel, remove); content.append(actions);
+    remove.onclick = async () => { if (locked()) return; state.busy = true; remove.disabled = true; controls(); try { await api('thread_delete', { thread_id: id, version: state.thread.version }); if (!alive(epoch)) return; state.threads = state.threads.filter(thread => thread.id !== id); drafts.delete(id); state.selection++; state.thread = blank(); $('input').value = ''; if (state.modal === modal) closeDialog(); notice('Conversation deleted.'); } catch (error) { formError(epoch, modal, content, error, remove); } finally { if (alive(epoch)) { state.busy = false; render(); } } }; cancel.focus();
+  }
+  function optionsDialog() {
+    if (!state.thread.id || locked()) return;
+    const content = openDialog('Conversation options', $('thread-options')), options = node('div', 'st-options');
+    const copy = button('Copy conversation', 'st-button'); copy.onclick = () => void copyText(transcript(), copy);
+    options.append(button('Rename conversation', 'st-button', renameDialog), copy, button('Export Markdown', 'st-button', exportThread), button('Reload conversation', 'st-button', () => { closeDialog(); void selectThread(state.thread.id, true); }), button('Delete conversation', 'st-button st-danger', deleteDialog)); content.append(options);
+  }
+
+  async function readEvents(response, callback, controller) {
+    if (!response.body?.getReader) throw new Error('Streaming is not available in this browser.');
+    const reader = response.body.getReader(), decoder = new TextDecoder(); let pending = '', finished = false;
+    try {
+      while (true) {
+        const { value, done } = await reader.read(); pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+        if (pending.length > 1048576) throw new Error('The response exceeded the streaming limit.');
+        let boundary;
+        while ((boundary = /\r?\n\r?\n/.exec(pending))) {
+          const block = pending.slice(0, boundary.index); pending = pending.slice(boundary.index + boundary[0].length);
+          let event = 'message'; const data = [];
+          for (const line of block.split(/\r?\n/)) { if (line.startsWith('event:')) event = line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trimStart()); }
+          if (data.length) callback(event, JSON.parse(data.join('\n')));
+        }
+        if (done) { finished = true; break; }
+      }
+    } finally {
+      if (!finished) { controller.abort(); await reader.cancel().catch(() => {}); }
+      reader.releaseLock();
+    }
+  }
+  async function reconcile(threadId, epoch, selection) {
+    const result = await api('thread&id=' + encodeURIComponent(threadId));
+    if (!alive(epoch, selection)) return false;
+    if (result.thread?.id !== threadId) throw new Error('The saved response did not match this conversation.');
+    accept(result.thread); return true;
+  }
+  async function send(retryText) {
+    const message = typeof retryText === 'string' ? retryText : $('input').value.trim();
+    if (!message || locked() || !allowed()) return;
+    if (!readyToSend()) { notice('Connect OpenRouter on the server before sending. You can still prepare this conversation.'); return; }
+    if (!state.models.some(model => model.id === state.thread.model)) { modelDialog(); return; }
+    if ([...message].length > state.limits.message) { notice('Keep this message within ' + state.limits.message.toLocaleString() + ' characters.', true); return; }
+    const epoch = state.epoch, selection = state.selection; state.busy = true; notice(); controls();
+    try {
+      if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: message.replace(/\s+/g, ' ').slice(0, Math.min(72, state.limits.title)) });
+    } catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error), true); render(); } return; }
+    if (!alive(epoch, selection)) return;
+    const requestId = crypto.randomUUID(), threadId = state.thread.id, model = state.thread.model, controller = new AbortController();
+    const attempt = { controller, requestId, threadId, stopping: false, done: false, error: null };
+    const body = { thread_id: threadId, version: state.thread.version, request_id: requestId, message, model };
+    const assistant = { role: 'assistant', content: '', status: 'pending', model, request_id: requestId };
+    state.busy = false; state.streaming = attempt; $('input').value = ''; drafts.delete(currentDraftKey());
+    state.thread.messages.push({ role: 'user', content: message, status: 'complete', request_id: requestId }, assistant);
+    streamStatus('Connecting to ' + modelName(model) + '…'); render(true);
+    const active = () => alive(epoch, selection) && state.streaming === attempt;
+    function paint() {
+      attempt.paint = null; if (!active()) return;
+      const target = $('messages').querySelector('.is-assistant[data-request-id="' + requestId + '"] .st-message-content');
+      const timeline = $('timeline'), atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
+      if (target) markdown(target, assistant.content); else renderMessages();
+      if (atBottom) timeline.scrollTop = timeline.scrollHeight;
+    }
+    const clearPaint = () => { if (attempt.paint) clearTimeout(attempt.paint); attempt.paint = null; };
+    try {
+      const response = await api('chat', body, { stream: true, signal: controller.signal });
+      if (!active()) { controller.abort(); return; }
+      await readEvents(response, (event, data) => {
+        if (!active()) return;
+        if (data.request_id && data.request_id !== requestId) throw new Error('The response did not match this request.');
+        if (event === 'start') { if (data.thread_id !== threadId) throw new Error('The response did not match this conversation.'); streamStatus('Writing a response…'); }
+        else if (event === 'delta') {
+          if (typeof data.text !== 'string') return;
+          if (assistant.content.length + data.text.length > state.limits.assistant * 2) throw new Error('The response reached the conversation limit.');
+          assistant.content += data.text; if (!attempt.paint) attempt.paint = setTimeout(paint, 70);
+        } else if (event === 'done') { if (data.thread?.id !== threadId) throw new Error('The response did not match this conversation.'); accept(data.thread); attempt.done = true; renderMessages(); }
+        else if (event === 'error') { if (data.thread) accept(data.thread); attempt.error = new Error(data.message || 'The model could not complete this response.'); attempt.error.code = data.code; throw attempt.error; }
+      }, controller);
+      if (!attempt.done) throw new Error('The connection ended before the response was complete.');
+      if (active()) streamStatus('Response saved.');
+    } catch (error) {
+      if (!active()) return;
+      const stopped = attempt.stopping;
+      assistant.status = stopped ? 'stopped' : 'error'; assistant.error_message = stopped ? '' : failure(error);
+      try {
+        await reconcile(threadId, epoch, selection);
+        if (!active()) return;
+        // The first read can race the server's abort cleanup. Give it one bounded retry.
+        if (stopped && state.thread.active_request) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          if (!active()) return;
+          await reconcile(threadId, epoch, selection);
+          if (!active()) return;
+        }
+        if (state.thread.active_request) showRemoteRequest();
+        else {
+          const saved = state.thread.messages.find(item => item.request_id === requestId && item.role === 'assistant');
+          if (!saved) { $('input').value = message; notice(stopped ? 'Stopped. Your message is ready if you want to try again.' : failure(error), !stopped); }
+          else if (!stopped && ['failed', 'error', 'stopped'].includes(saved.status)) notice(failure(error), true);
+          streamStatus(stopped ? 'Response stopped.' : saved && !['failed', 'error', 'stopped'].includes(saved.status) ? 'Response recovered from saved history.' : 'The response could not be completed.');
+        }
+      } catch {
+        if (!active()) return;
+        state.thread.active_request = requestId;
+        notice('The connection was interrupted. Reload this conversation to check the saved response before sending again.', true); showRemoteRequest();
+      }
+    } finally {
+      clearPaint();
+      if (active()) { state.streaming = null; render(); if (state.thread.active_request) showRemoteRequest(); }
+    }
+  }
+  function stop() { if (state.streaming && !state.streaming.stopping) { state.streaming.stopping = true; state.streaming.controller.abort(); streamStatus('Stopping and checking the saved response…'); controls(); } }
+
+  async function loadModels() {
+    const epoch = state.epoch;
+    try { const data = await api('models'); if (!alive(epoch)) return; state.models = Array.isArray(data.models) ? data.models.filter(model => model && typeof model.id === 'string') : []; state.modelError = ''; modelsUpdated = data.updated_at || ''; }
+    catch (error) { if (alive(epoch)) state.modelError = failure(error); }
+    finally { if (alive(epoch)) { controls(); modelDialogRefresh?.(); } }
+  }
+  async function loadStatus() {
+    const epoch = state.epoch; $('connect-retry').disabled = true;
+    try { const status = await api('status'); if (!alive(epoch)) return; state.status = status; for (const key of Object.keys(state.limits)) if (Number.isSafeInteger(status.limits?.[key]) && status.limits[key] > 0) state.limits[key] = status.limits[key]; $('input').maxLength = state.limits.message; }
+    catch (error) { if (alive(epoch)) state.status = { configured: true, connected: false, error: { message: failure(error) } }; }
+    finally { if (alive(epoch)) { $('connect-retry').disabled = false; connection(); controls(); } }
+  }
+  async function loadThreads() {
+    const epoch = state.epoch;
+    try { const result = await api('threads'); if (!alive(epoch)) return; state.threads = Array.isArray(result.threads) ? result.threads.filter(thread => thread && uuidPattern.test(thread.id)) : []; historyLoaded = true; renderHistory(); }
+    catch (error) { if (alive(epoch)) { historyLoaded = true; notice(failure(error), true); $('notice').append(document.createTextNode(' '), button('Retry loading conversations', 'st-text-button', () => { notice(); void loadThreads(); })); renderHistory(); } }
+  }
+  function reset() {
+    state.epoch++; state.selection++; state.streaming?.controller.abort(); state.streaming = null;
+    for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
+    state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = '';
+    $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
+  }
+  async function unlock() {
+    if (!allowed()) { if (state.identity) reset(); return; }
+    $('app').hidden = false; $('login').hidden = true;
+    if (state.identity === auth.username) return;
+    reset(); state.identity = auth.username; $('app').hidden = false; $('login').hidden = true; render();
+    await Promise.allSettled([loadStatus(), loadModels(), loadThreads()]);
+  }
+  const starters = [
+    ['suppliers', 'Compare supplier options', 'Turn quotes into a clear comparison', 'Help me compare supplier options. Ask me for the quotes, lead times, minimum quantities, and quality requirements, then build a practical comparison.'],
+    ['logistics', 'Plan a shipment', 'Work through timing and constraints', 'Help me plan a shipment. Start by asking about origin, destination, contents, timeline, and constraints. Make any assumptions explicit.'],
+    ['fulfillment', 'Improve a handoff', 'Draft a clear packing and dispatch SOP', 'Help me draft a fulfillment handoff checklist. Ask about our current packing, verification, dispatch, and exception steps before suggesting changes.'],
+    ['strategy', 'Pressure-test a plan', 'Explore tradeoffs and next steps', 'Help me pressure-test a business plan. Ask about the goal, constraints, assumptions, and how success will be measured, then identify tradeoffs and next steps.']
+  ];
+  for (const [focus, title, description, prompt] of starters) {
+    const item = button('', 'st-starter'); item.append(node('strong', null, title), node('span', null, description));
+    item.onclick = () => { if (locked()) return; $('input').value = prompt; if (!state.thread.id) state.thread.focus = focus; preserveDraft(); controls(); $('input').focus(); }; $('starters').append(item);
+  }
+  $('history-search').oninput = () => { state.search = $('history-search').value; renderHistory(); };
+  $('history-open').onclick = historyDialog; $('new').onclick = () => void newThread();
+  $('model-open').onclick = modelDialog; $('context-open').onclick = contextDialog; $('thread-options').onclick = optionsDialog;
+  $('connect-retry').onclick = () => void Promise.allSettled([loadStatus(), loadModels(), loadThreads()]);
+  $('dialog-close').onclick = () => closeDialog(); $('dialog').addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
+  $('dialog').addEventListener('close', () => { $('app').inert = false; });
+  $('dialog').addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const controls = [...$('dialog').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')].filter(item => !item.closest('[hidden]') && item.getClientRects().length), first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  });
+  $('input').oninput = () => { preserveDraft(); controls(); };
+  $('input').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); if (!$('send').disabled) void send(); } };
+  $('composer').onsubmit = event => { event.preventDefault(); void send(); }; $('stop').onclick = stop;
+  $('logout').onclick = async () => { try { await auth.logout(); } catch (error) { notice(failure(error), true); } };
+  window.addEventListener('pure-admin-auth-change', event => { if (!event.detail?.authenticated || !allowed() || (state.identity && state.identity !== auth.username)) reset(); if (allowed()) void unlock(); });
+  window.addEventListener('pagehide', () => { if (state.streaming) state.streaming.controller.abort(); });
+  auth.bindForm({ form: $('login-form'), heading: $('login-heading'), description: $('login-description'), status: $('login-status'), error: $('login-error'), workspace: 'studio', onAuthenticated: unlock });
+  render();
+})();

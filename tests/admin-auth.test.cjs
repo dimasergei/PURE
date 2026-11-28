@@ -362,7 +362,7 @@ test('named TEAM login has independent credentials and server-controlled workspa
   for (const workspace of ['orders', 'inventory']) {
     assert.equal((await auth.assertAdmin(req, { ...ctx.deps, workspace })).role, 'TEAM');
   }
-  for (const workspace of [undefined, 'marketing', 'admin', '__proto__']) {
+  for (const workspace of [undefined, 'marketing', 'studio', 'admin', '__proto__']) {
     await assert.rejects(auth.assertAdmin(req, { ...ctx.deps, workspace }), { status: 403 });
   }
   await assert.rejects(auth.assertAdmin(request({}, { cookie }), { ...ctx.deps, workspace: 'orders' }), { status: 403 });
@@ -370,8 +370,20 @@ test('named TEAM login has independent credentials and server-controlled workspa
   assert.equal(ctx.db.credentials.get(auth.ownerHash(env)), adminHash);
   const admin = await ctx.call({ action: 'password_login', username: 'owner_admin', password: 'correct horse battery staple' });
   assert.equal(admin.body.role, 'ADMIN');
-  assert.deepEqual(admin.body.workspaces, ['orders', 'marketing', 'inventory']);
+  assert.deepEqual(admin.body.workspaces, ['orders', 'marketing', 'inventory', 'studio']);
   assert.equal(ctx.mail.length, 1, 'password login does not email either account');
+});
+
+test('Studio password-setup destinations stay ADMIN-only and cannot expand TEAM access', async () => {
+  const ctx = setup();
+  const owner = ctx.db.accounts.get(auth.ownerHash(env));
+  const team = ctx.db.accounts.get(hash('team-account'));
+  const ownerLink = auth.makeAccountLink(env, owner, 'studio', ctx.deps.now());
+  assert.equal(ownerLink.return_to, '/admin-studio.html');
+  assert.equal(auth.verifyLink(ownerLink.token, env, ctx.deps.now()).return_to, '/admin-studio.html');
+  const teamLink = auth.makeAccountLink(env, team, 'studio', ctx.deps.now());
+  assert.equal(teamLink.return_to, '/admin-orders.html');
+  assert.equal(auth.verifyLink(teamLink.token, env, ctx.deps.now()).return_to, '/admin-orders.html');
 });
 
 test('TEAM sessions are bound to the signing key and can sign in again after key rotation', async () => {

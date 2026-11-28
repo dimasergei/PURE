@@ -50,11 +50,11 @@ test('site generation maintains authenticated membership routing and retires the
  try{
   for(const file of ['site-build.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
   fs.mkdirSync(path.join(temp,'config'),{recursive:true});
-  fs.copyFileSync(path.join(root,'config','display-currencies.json'),path.join(temp,'config','display-currencies.json'));
+  for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(temp,'config',file));
   const run=spawnSync(process.execPath,['site-build.cjs'],{cwd:temp,encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
   const account=fs.readFileSync(path.join(temp,'account.js'),'utf8');
-  assert.match(account,/if\(p==='\/account\/stack'\|\|p==='\/account\/subscriptions'\)return go\('\/account\/membership'\)/);
+  assert.match(account,/if\(p==='\/account\/stack'\|\|p==='\/account\/subscriptions'\)return location\.replace\('\/account\/membership'\)/);
   assert.match(account,/\['\/account\/points','\/account\/store-credit','\/account\/partner','\/account\/membership'\]\.includes\(p\)\)\{if\(!user\)return go\('\/account\/login\?returnTo='\+encodeURIComponent\(accountReturnDestination\(p\)\)\);return placeholder\(p\)/);
   assert.match(account,/window\.AltaWorkspace\.renderAccountPanel\(path,document\.getElementById\('ap-account-panel'\),auth,user\)/);
   const routing=JSON.parse(read('vercel.json'));

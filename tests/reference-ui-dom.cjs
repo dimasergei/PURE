@@ -513,7 +513,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(raw.title,d.title);
   assert.equal(raw.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/partner-program');
   assert.equal(raw.querySelector('meta[property="og:url"]').content,raw.querySelector('link[rel="canonical"]').href);
-  assert.match(raw.querySelector('meta[property="og:description"]').content,/40%.*first qualifying.*10%.*later qualifying/);
+  assert.equal(raw.querySelector('meta[property="og:description"]').content,'Review partner eligibility and terms, apply to the PURE Partner Program and access your partner account.');
   assert.equal(raw.querySelector('meta[name="description"]').content,raw.querySelector('meta[property="og:description"]').content);
   assert.equal(raw.querySelector('#ap-main').innerHTML,d.querySelector('#ap-main').innerHTML,'the public landing page is identical before and after JavaScript');
   assert.match(raw.querySelector('main').textContent,/20% off[\s\S]*at least \$100 USD in merchandise after discounts/);
@@ -524,7 +524,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.doesNotMatch(read('public-build/robots.txt'),/Disallow: \/(?:partner|$)/m);
   const termsPage=new JSDOM(read('public-build/partner-terms.html'));
   const policy=termsPage.window.document;
-  assert.equal(policy.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/partner-terms.html');
+  assert.equal(policy.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/partner-terms');
   assert.equal(policy.querySelector('meta[property="og:url"]').content,policy.querySelector('link[rel="canonical"]').href);
   assert.match(policy.querySelector('main').textContent,/discounted merchandise subtotal must be at least \$100 USD/i);
   rawPage.window.close();termsPage.window.close();

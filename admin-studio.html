@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+  <title>Studio — PURE Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin-dashboard.css?v=20261117c"><link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav"><link rel="stylesheet" href="/admin-violet.css?v=20261117b">
+  <link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-studio"><link rel="stylesheet" href="/admin-studio.css?v=20261128-studio">
+  <link rel="icon" type="image/svg+xml" href="/favicon-pure.svg?v=20261117b"><meta name="theme-color" content="#ffffff">
+</head>
+<body class="st-body">
+<main class="admin-page"><div class="shell">
+  <section id="st-login" class="st-login" aria-labelledby="st-login-heading">
+    <a class="st-login-brand" href="/" aria-label="PURE storefront"><img src="/favicon-pure-96.png?v=20261117b" alt="" width="38" height="38"><span class="pure-wordmark">PURE</span><span>ADMIN</span></a>
+    <p class="st-eyebrow">YOUR WORKSPACE</p><h1 id="st-login-heading">Studio access</h1>
+    <p id="st-login-description" class="st-muted">Sign in with your ADMIN account to open Studio.</p>
+    <form id="st-login-form" class="admin-password-form st-form">
+      <label data-admin-username-field><span>Username</span><input name="username" data-admin-username type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
+      <label><span data-admin-password-label>Password</span><input name="password" data-admin-password type="password" autocomplete="current-password" maxlength="256" required aria-describedby="st-password-hint"></label>
+      <label data-admin-confirm-field hidden><span>Confirm new password</span><input data-admin-password-confirm type="password" autocomplete="new-password" maxlength="256" disabled></label>
+      <p id="st-password-hint" class="st-muted" data-admin-password-hint hidden></p>
+      <button class="st-button st-primary" type="submit" disabled>Checking session…</button><button class="st-button" data-admin-request-setup type="button" disabled>Reset password</button>
+    </form>
+    <p id="st-login-status" class="st-notice" role="status" hidden></p><p id="st-login-error" class="st-notice is-error" role="alert" hidden></p>
+  </section>
+  <section id="st-app" class="ap-workspace ap-workspace-studio" hidden>
+    <aside id="st-sidebar" class="admin-brandbar ap-workspace-sidebar" aria-label="PURE administration navigation">
+      <div class="admin-header-left ap-sidebar-brand"><a class="admin-brand" href="/" aria-label="PURE storefront"><img class="ap-brand-symbol" src="/favicon-pure-96.png?v=20261117b" alt="" width="34" height="34"><span class="admin-brand-copy"><span class="admin-brand-name pure-wordmark">PURE</span><span class="admin-brand-label">ADMIN</span></span></a></div>
+      <p class="ap-sidebar-eyebrow">WORKSPACE</p>
+      <nav class="admin-nav ap-primary-nav" aria-label="Admin sections"><a class="admin-nav-link" data-ap-icon="orders" data-admin-workspace="orders" href="/admin-orders.html">Orders</a><a class="admin-nav-link" data-ap-icon="marketing" data-admin-workspace="marketing" href="/admin-marketing.html">Marketing</a><a class="admin-nav-link" data-ap-icon="inventory" data-admin-workspace="inventory" href="/admin-inventory.html">Inventory</a><a class="admin-nav-link is-active" data-ap-icon="studio" data-admin-workspace="studio" href="/admin-studio.html" aria-current="page">Studio</a></nav>
+      <div class="admin-utilities ap-sidebar-tools"><button id="st-logout" class="mk-quiet" type="button">Log out</button></div><div class="ap-sidebar-footer"><span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span></div>
+    </aside>
+    <div class="ap-workspace-body">
+      <header class="st-title"><div><h1>Studio</h1><p>Room to think. Space to get work done.</p></div><div class="st-title-actions"><button id="st-history-open" class="st-button st-history-toggle" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h12"/></svg> History</button><button id="st-new" class="st-button st-primary" type="button"><span aria-hidden="true">+</span> New chat</button></div></header>
+      <section id="st-connection" class="st-connection" aria-live="polite"><div><strong id="st-connection-title">Connecting to Studio…</strong><p id="st-connection-detail">Loading your saved work and model catalogue.</p></div><button id="st-connect-retry" class="st-text-button" type="button" hidden>Check again</button></section>
+      <div id="st-notice" class="st-notice" role="status" aria-live="polite" hidden></div>
+      <div class="st-workbench">
+        <aside id="st-history" class="st-history" aria-label="Saved conversations">
+          <div class="st-history-heading"><h2>Conversations</h2><span id="st-thread-count" class="st-count">0</span></div>
+          <label class="st-search"><span class="st-sr">Search conversations</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="st-history-search" type="search" placeholder="Search conversations" autocomplete="off" maxlength="160"></label>
+          <div id="st-thread-list" class="st-thread-list"></div>
+          <p class="st-history-footnote">Saved to your ADMIN account.</p>
+        </aside>
+        <section class="st-conversation" aria-label="Chat workspace">
+          <header class="st-thread-header"><div class="st-thread-heading"><h2 id="st-thread-title">New conversation</h2><span id="st-save-status" class="st-muted" role="status">Choose a model and make a start.</span></div><button id="st-thread-options" class="st-icon-button" aria-label="Conversation options" aria-haspopup="dialog" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
+          <div class="st-thread-controls"><button id="st-model-open" class="st-model-button" type="button" aria-haspopup="dialog"><span class="st-control-label">MODEL</span><span id="st-model-label">Choose a model</span><span class="st-chevron" aria-hidden="true"></span></button><button id="st-context-open" class="st-context-button" type="button" aria-haspopup="dialog"><span class="st-control-label">WORK FOCUS</span><span id="st-focus-label">General</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m6 4v6"/></svg></button></div>
+          <div id="st-timeline" class="st-timeline" tabindex="0" aria-label="Conversation messages">
+            <section id="st-empty" class="st-empty"><p class="st-eyebrow">PURE STUDIO</p><h2>What are we working on?</h2><p>Bring a question, a rough plan, or the details you want to work through.</p><div id="st-starters" class="st-starters"></div><p class="st-data-note">Studio uses the context you share here. Order and customer data are not added automatically.</p></section>
+            <div id="st-messages" class="st-messages"></div>
+          </div>
+          <div id="st-stream-status" class="st-stream-status" role="status" aria-live="polite" hidden></div>
+          <form id="st-composer" class="st-composer"><label for="st-input" class="st-sr">Message Studio</label><textarea id="st-input" name="message" rows="2" maxlength="16000" placeholder="Ask, plan, or draft something…" aria-describedby="st-input-help"></textarea><div class="st-composer-bottom"><span id="st-input-help">Enter to send · Shift + Enter for a new line</span><button id="st-stop" class="st-button" type="button" hidden><span class="st-stop-symbol" aria-hidden="true"></span> Stop</button><button id="st-send" class="st-button st-primary" type="submit" disabled>Send <span aria-hidden="true">↑</span></button></div></form>
+          <p class="st-chat-footnote">Check important details before acting on a response.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+</div></main>
+<dialog id="st-dialog" class="st-dialog" aria-labelledby="st-dialog-title"><header class="st-dialog-header"><h2 id="st-dialog-title"></h2><button id="st-dialog-close" class="st-text-button" type="button" aria-label="Close dialog">Close</button></header><div id="st-dialog-content" class="st-dialog-content"></div></dialog>
+<script src="/admin-auth.js?v=20261128-studio"></script><script src="/admin-experience.js?v=20261128-studio" defer></script><script src="/admin-studio.js?v=20261128-studio" defer></script>
+</body>
+</html>

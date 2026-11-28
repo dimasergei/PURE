@@ -140,10 +140,11 @@ test('partner dashboard labels recorded metrics, missing figures, and opt-out-aw
       const panel=[...root.querySelectorAll('section.ae-panel')].find(s=>s.querySelector('h3')?.textContent==='Last 30 days');
       assert.ok(panel);assert.deepEqual(visits,[{action:'visit',code:'LAB42',count_start:!optOut}]);
       if(performance){
-        assert.deepEqual([...panel.querySelectorAll('article strong')].map(x=>x.textContent),['4','2','$30.00']);
+        assert.deepEqual([...panel.querySelectorAll('.rd-stat-grid dt')].map(x=>x.textContent),['New link starts','Paid orders','Commissionable sales · USD']);
+        assert.deepEqual([...panel.querySelectorAll('.rd-stat-grid dd')].map(x=>x.textContent),['4','2','$30.00']);
         assert.match(panel.textContent,/2026-11-22/);assert.match(panel.textContent,/Reversals are excluded/);
       }else{
-        assert.match(panel.textContent,/temporarily unavailable/);assert.equal(panel.querySelector('article'),null);
+        assert.match(panel.textContent,/temporarily unavailable/);assert.equal(panel.querySelector('.rd-stat-grid'),null);
       }
     }finally{dom.window.close();}
   }

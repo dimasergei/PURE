@@ -62,8 +62,10 @@ jobs:
           node-version: 22
       - name: Install Node dependencies
         run: npm install --no-audit --no-fund
+      - name: Build storefront and generated test fixtures
+        run: npm run build
       - name: Run existing and admin API Node tests
-        run: node --test tests/*.test.cjs
+        run: node --test --test-concurrency=2 tests/*.test.cjs
       - name: Create disposable supplier-batch database fixture
         env:
           PGPASSWORD: postgres
@@ -118,7 +120,5 @@ jobs:
         env:
           SCHEMA_TEST_DSN: postgresql://schema_inspector:fixture-only-password@127.0.0.1:5432/postgres
         run: python -m unittest tests.test_schema_export -v
-      - name: Build storefront
-        run: npm run build
       - name: Exercise account and checkout forms with isolated DOM fixtures
         run: npm run test:account-dom

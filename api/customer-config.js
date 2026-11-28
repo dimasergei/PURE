@@ -12,6 +12,7 @@ module.exports=async(req,res)=>{
  if(url.searchParams.get('track_order')==='request')return require('../lib/track-order').handle(req,res);
  if(url.searchParams.has('display_locale'))return require('../lib/display-locale').handle(req,res,url.searchParams);
  if(url.searchParams.has('admin_auth'))return require('../lib/admin-auth').handle(req,res);
+ if(url.searchParams.has('studio'))return require('../lib/admin-studio').handle(req,res,url.searchParams);
  if(url.searchParams.has('inventory'))return require('../lib/standalone-inventory').handle(req,res);
  if(url.searchParams.has('research_builder'))return require('../lib/research-builder-handler')(req,res);
  if(url.searchParams.has('lotus'))return require('../lib/lotus-admin').handle(req,res,url.searchParams);
