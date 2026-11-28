@@ -154,21 +154,69 @@
     const leads=data.leads.filter(p=>(!stage||p.stage===stage)&&(!q||[p.name,p.handle,p.niche,p.notes,p.email].some(v=>String(v||'').toLowerCase().includes(q))));
     const sort=$('mk-sort').value;
     leads.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):sort==='followers'?b.followers-a.followers:sort==='recent'?(b.updated||'').localeCompare(a.updated||''):((a.followup||'9999-12-31').localeCompare(b.followup||'9999-12-31')));
-    const tbody=$('mk-leads');tbody.replaceChildren();
-    if(!leads.length){const tr=elem('tr'),td=elem('td',data.leads.length?'No matching creators.':'Add your first prospect or import a CSV.');td.colSpan=6;tr.append(td);tbody.append(tr);}
+    const tbody=$('mk-leads');
+    tbody.replaceChildren();
+    if(!leads.length){
+      const row=elem('tr');
+      const message=elem('td',data.leads.length?'No matching prospects.':'Add your first prospect or import a CSV.','mk-prospect-empty');
+      message.colSpan=6;
+      row.append(message);
+      tbody.append(row);
+    }
     for(const lead of leads){
-      const tr=elem('tr');
-      const name=elem('td'),strong=elem('span',lead.name||'Unnamed','mk-name'),handle=elem('small',lead.handle||lead.email||'—','mk-secondary');name.append(strong,handle);
-      const platform=elem('td',lead.platform),followers=elem('td',fmt(lead.followers));
-      const stageCell=elem('td'),pill=elem('span',lead.stage,'mk-stage-label');stageCell.append(pill);
-      const follow=elem('td',lead.followup||'—');if(lead.followup&&lead.followup<=today()&&lead.stage!=='Dormant'){follow.style.color='#111111';follow.style.fontWeight='800';follow.style.textDecoration='underline';}
-      const actions=elem('td'),wrap=elem('div',undefined,'mk-actions');
-      for(const [label,func] of [['Edit',()=>edit(lead.id)],['Draft',()=>draft(lead.id)]]){
-        const b=elem('button',label);b.type='button';b.addEventListener('click',func);wrap.append(b);
+      const row=elem('tr',undefined,'mk-prospect');
+      const name=lead.name||'Unnamed';
+      const contact=lead.handle||lead.email;
+      const count=fmt(lead.followers);
+
+      const identity=elem('td',undefined,'mk-prospect-identity');
+      identity.append(elem('span',name,'mk-name'));
+      if(contact){
+        const handle=elem('small',contact,'mk-secondary mk-prospect-contact');
+        handle.title=contact;
+        identity.append(handle);
       }
-      if(lead.url){const a=elem('a','Profile');a.href=lead.url;a.target='_blank';a.rel='noopener noreferrer';a.className='mk-secondary';wrap.append(a);}
-      platform.dataset.caption="Platform"; followers.dataset.caption="Followers"; follow.dataset.caption="Follow-up";
-      actions.append(wrap);tr.append(name,platform,followers,stageCell,follow,actions);tbody.append(tr);
+
+      const platform=elem('td',lead.platform,'mk-prospect-platform');
+      const followers=elem('td',count,'mk-prospect-followers');
+      const mobileMeta=elem('span',undefined,'mk-prospect-meta');
+      mobileMeta.append(elem('span',lead.platform),elem('span',count+' followers'));
+      identity.append(mobileMeta);
+
+      const stageCell=elem('td',undefined,'mk-prospect-stage');
+      stageCell.append(elem('span',lead.stage,'mk-stage-label'));
+      const followUp=elem('td',undefined,'mk-prospect-followup');
+      if(lead.followup){
+        const due=lead.followup<=today()&&lead.stage!=='Dormant';
+        const date=elem('time',lead.followup);
+        date.dateTime=lead.followup;
+        followUp.append(elem('span',due?'Follow-up due':'Follow-up','mk-followup-label'),date);
+        followUp.classList.toggle('is-due',due);
+      }else{
+        followUp.classList.add('is-empty');
+        followUp.textContent='—';
+      }
+
+      const actions=elem('td',undefined,'mk-prospect-actions');
+      const buttons=elem('div',undefined,'mk-actions');
+      for(const [label,action] of [['Edit',()=>edit(lead.id)],['Draft',()=>draft(lead.id)]]){
+        const button=elem('button',label);
+        button.type='button';
+        button.setAttribute('aria-label',label+' '+name);
+        button.addEventListener('click',action);
+        buttons.append(button);
+      }
+      if(lead.url){
+        const profile=elem('a','Profile');
+        profile.href=lead.url;
+        profile.target='_blank';
+        profile.rel='noopener noreferrer';
+        profile.setAttribute('aria-label','Open '+name+' profile in a new tab');
+        buttons.append(profile);
+      }
+      actions.append(buttons);
+      row.append(identity,platform,followers,stageCell,followUp,actions);
+      tbody.append(row);
     }
     $('mk-count').textContent=leads.length+' of '+data.leads.length+' records';
   }
@@ -439,7 +487,7 @@
   }
 
   function switchPanel(name){
-    for(const b of document.querySelectorAll('.mk-subtab')){const active=b.dataset.panel===name;b.classList.toggle('is-active',active);b.setAttribute('aria-selected',String(active));}
+    $('mk-section-select').value=name;
     for(const panel of ['pipeline','conversations','instagram','insights','settings'])$('mk-panel-'+panel).hidden=panel!==name;
     if(name==='insights')void loadMobileFunnel();
   }
@@ -454,7 +502,7 @@
     catch(err){notice(err.message,true);}
   });
   window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail.authenticated)showLogin();else if(!loggedIn)login();});
-  for(const b of document.querySelectorAll('.mk-subtab'))b.addEventListener('click',()=>switchPanel(b.dataset.panel));
+  $('mk-section-select').addEventListener('change',event=>switchPanel(event.currentTarget.value));
   $('mk-add-button').addEventListener('click',()=>edit());
   $('mk-lead-form').addEventListener('submit',saveLead);
   $('mk-editor-close').addEventListener('click',()=>$('mk-editor').close());

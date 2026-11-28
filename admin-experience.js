@@ -6,7 +6,8 @@
   const el=(tag,cls,html)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(html!==undefined)node.innerHTML=html;return node;};
   const isOrders=Boolean(document.getElementById('orders-view'));
   const isMarketing=Boolean(document.getElementById('mk-app'));
-  if(!isOrders&&!isMarketing)return;
+  const isInventory=Boolean(document.getElementById('iv-app'));
+  if(!isOrders&&!isMarketing&&!isInventory)return;
 
   function authLayout(){
     const login=document.getElementById(isOrders?'login-view':'mk-login');
@@ -43,17 +44,11 @@
     backdrop.type='button';
     backdrop.setAttribute('aria-label','Close admin navigation');
     root.append(backdrop);
-    if(!isOrders){
-      toggle.onclick=()=>root.classList.toggle('ap-navigation-open');
-      backdrop.onclick=()=>root.classList.remove('ap-navigation-open');
-      return;
-    }
-
     const mobile=window.matchMedia?.('(max-width: 840px)');
     const dismiss=el('button','ap-nav-dismiss','Close');
     dismiss.type='button';
     sidebar.prepend(dismiss);
-    sidebar.id='orders-navigation';
+    if(!sidebar.id)sidebar.id=isOrders?'orders-navigation':root.id+'-navigation';
     toggle.setAttribute('aria-controls',sidebar.id);
     backdrop.tabIndex=-1;
 
@@ -69,7 +64,7 @@
     toggle.onclick=()=>setOpen(true);
     backdrop.onclick=dismiss.onclick=()=>setOpen(false,true);
     sidebar.addEventListener('click',event=>{
-      if(event.target.closest('.admin-nav-link, .admin-icon-button'))setOpen(false,true);
+      if(event.target.closest('.admin-nav-link, .admin-utilities button'))setOpen(false,true);
     });
     sidebar.addEventListener('keydown',event=>{
       if(!root.classList.contains('ap-navigation-open'))return;
@@ -89,67 +84,54 @@
   }
 
   function workspaceLayout(){
-    const root=document.getElementById(isOrders?'orders-view':'mk-app');
-    if(!root||root.dataset.apEnhanced)return;
+    const root=document.getElementById(isOrders?'orders-view':isMarketing?'mk-app':'iv-app');
+    if(root.dataset.apEnhanced)return;
     root.dataset.apEnhanced='true';
-    root.classList.add('ap-workspace',isOrders?'ap-workspace-orders':'ap-workspace-marketing');
+    root.classList.add('ap-workspace',isOrders?'ap-workspace-orders':isMarketing?'ap-workspace-marketing':'ap-workspace-inventory');
     const sidebar=root.querySelector(':scope > .admin-brandbar');
     if(!sidebar)return;
-    const body=el('div','ap-workspace-body');
-    const children=[...root.children].filter(n=>n!==sidebar);
-    for(const node of children)body.append(node);
-    sidebar.classList.add('ap-workspace-sidebar');
-    sidebar.setAttribute('aria-label','PURE administration navigation');
-    root.append(sidebar,body);
-    const originalNav=sidebar.querySelector('.admin-nav');
-    if(originalNav){
-      const label=el('p','ap-sidebar-eyebrow','WORKSPACE');
-      originalNav.before(label);
-      originalNav.classList.add('ap-primary-nav');
-      for(const link of originalNav.querySelectorAll('.admin-nav-link')){
-        if(link.textContent.trim()==='Orders')link.dataset.apIcon='orders';
-        if(link.textContent.trim()==='Marketing')link.dataset.apIcon='marketing';
-        if(!isOrders)link.addEventListener('click',()=>root.classList.remove('ap-navigation-open'));
+    const body=isInventory?root.querySelector('.ap-workspace-body'):el('div','ap-workspace-body');
+    if(!isInventory){
+      for(const node of [...root.children]){
+        if(node!==sidebar)body.append(node);
       }
+      sidebar.classList.add('ap-workspace-sidebar');
+      sidebar.setAttribute('aria-label','PURE administration navigation');
+      root.append(sidebar,body);
+      const originalNav=sidebar.querySelector('.admin-nav');
+      if(originalNav){
+        originalNav.before(el('p','ap-sidebar-eyebrow','WORKSPACE'));
+        originalNav.classList.add('ap-primary-nav');
+        for(const link of originalNav.querySelectorAll('.admin-nav-link')){
+          if(link.textContent.trim()==='Orders')link.dataset.apIcon='orders';
+          if(link.textContent.trim()==='Marketing')link.dataset.apIcon='marketing';
+        }
+      }
+      sidebar.querySelector('.admin-header-left')?.classList.add('ap-sidebar-brand');
+      const utilities=sidebar.querySelector('.admin-utilities');
+      if(utilities){
+        utilities.classList.add('ap-sidebar-tools');
+        sidebar.append(utilities);
+      }
+      sidebar.append(el('div','ap-sidebar-footer','<span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span>'));
     }
-    const header=sidebar.querySelector('.admin-header-left');
-    const utilities=sidebar.querySelector('.admin-utilities');
-    if(utilities){
-      utilities.classList.add('ap-sidebar-tools');
-      sidebar.append(utilities);
-    }
-    if(header)header.classList.add('ap-sidebar-brand');
-    const foot=el('div','ap-sidebar-footer','<span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span>');
-    sidebar.append(foot);
     const top=el('div','ap-workspace-topbar');
     const context=el('div','ap-workspace-context');
-    if(isOrders){
-      const logo=el('span','orders-top-brand pure-wordmark','PURE');
-      context.append(logo,el('span','orders-admin-label','Admin'));
-    }else{
-      const crumb=el('div','ap-breadcrumb');
-      crumb.append(el('span','','ADMINISTRATION'),el('span','ap-breadcrumb-divider','/'),el('strong','','MARKETING'));
-      context.append(crumb);
-    }
-    const controls=el('div','ap-workspace-top-actions');
-    const site=document.createElement('a');
-    site.href='/';site.className='ap-workspace-store-link';
-    site.textContent=isOrders?'Storefront':'View storefront';
+    const logo=el('span','ap-top-wordmark pure-wordmark','PURE');
+    context.append(logo,el('span','ap-top-admin-label','Admin'));
+    const site=el('a','ap-workspace-store-link','Storefront');
+    site.href='/';
     site.setAttribute('aria-label','Open PURE storefront');
     const toggle=el('button','ap-sidebar-toggle');
     toggle.type='button';
     toggle.setAttribute('aria-label','Open admin navigation');
-    if(isOrders){
-      toggle.append(el('span','orders-menu-icon'));
-      top.append(toggle,context,site);
-    }else{
-      toggle.textContent='☰';
-      controls.append(site,toggle);
-      top.append(context,controls);
-    }
+    const icon=el('span','orders-menu-icon');
+    icon.setAttribute('aria-hidden','true');
+    toggle.append(icon);
+    top.append(toggle,context,site);
     body.prepend(top);
     mobileNav(root,sidebar,body,toggle);
-    const pageHead=body.querySelector(isOrders?'.admin-section-heading':'.mk-title');
+    const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':'.iv-title');
     if(pageHead){
       pageHead.classList.add('ap-page-intro');
     }
@@ -167,9 +149,8 @@
     section.classList.add('ap-orders-section');
   }
   function marketingWorkarea(body){
-    const nav=body.querySelector('.mk-subnav');
+    const nav=body.querySelector('.mk-section-picker');
     if(!nav)return;
-    nav.classList.add('ap-marketing-sections');
     const panels=[...body.querySelectorAll(':scope > .mk-panel')];
     const area=el('section','ap-marketing-workarea');
     area.setAttribute('aria-label','Marketing workspace tools');
@@ -191,7 +172,7 @@
     }
   }
   function init(){
-    authLayout();
+    if(!isInventory)authLayout();
     workspaceLayout();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});

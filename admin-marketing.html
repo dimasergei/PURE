@@ -14,10 +14,12 @@
 
 
   <link rel="stylesheet" href="/admin-ui-polish.css?v=20261117b">
-  <link rel="stylesheet" href="/admin-experience.css?v=20261117b">
+  <link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav">
   <link rel="stylesheet" href="/admin-violet.css?v=20261117b">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon-pure.svg?v=20261117b"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-pure-16.png?v=20261117b"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-pure-32.png?v=20261117b"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-pure-96.png?v=20261117b"><link rel="shortcut icon" type="image/x-icon" href="/favicon-pure-20261117b.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261117b"><meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="/admin-compact.css?v=20261128">
+<link rel="stylesheet" href="/admin-compact.css?v=20261128-shared-nav">
+<link rel="stylesheet" href="/admin-marketing-prospects.css?v=20261128-shared-nav">
+<link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-shared-nav">
 </head>
 <body class="mk-body">
 <main class="admin-page">
@@ -64,28 +66,33 @@
 
       <header class="mk-title">
         <div><h1>Marketing</h1></div>
-        <div class="mk-header-actions"><button id="mk-import-button" class="mk-button mk-outline" type="button">Import CSV</button><button id="mk-add-button" class="mk-button" type="button">+ Add prospect</button></div>
       </header>
       <p id="mk-alert" class="mk-alert" role="status" aria-live="polite"></p>
 
 
-      <details class="workspace-summary"><summary>Pipeline overview</summary><div class="mk-metrics" aria-label="Marketing snapshot">
-        <article><span>Prospects</span><strong id="mk-total">0</strong><small>Tracked profiles</small></article>
-        <article><span>Contacted</span><strong id="mk-contacted">0</strong><small>Outreach recorded</small></article>
-        <article><span>Replied</span><strong id="mk-replied">0</strong><small>Interested or responded</small></article>
-        <article><span>Due follow-ups</span><strong id="mk-due">0</strong><small>Today or earlier</small></article>
+      <div class="mk-section-picker">
+        <select id="mk-section-select" aria-label="Marketing section">
+          <option value="pipeline">Prospects</option>
+          <option value="conversations">Conversations</option>
+          <option value="instagram">Instagram Inbox</option>
+          <option value="insights">Analytics</option>
+          <option value="settings">Settings</option>
+        </select>
       </div>
 
-      </details>
-      <div class="mk-subnav" role="tablist" aria-label="Marketing sections">
-        <button type="button" class="mk-subtab is-active" role="tab" aria-selected="true" data-panel="pipeline">Prospects</button>
-        <button type="button" class="mk-subtab" role="tab" aria-selected="false" data-panel="conversations">Conversations</button>
-        <button type="button" class="mk-subtab" role="tab" aria-selected="false" data-panel="instagram">Instagram Inbox</button>
-        <button type="button" class="mk-subtab" role="tab" aria-selected="false" data-panel="insights">Analytics</button>
-        <button type="button" class="mk-subtab" role="tab" aria-selected="false" data-panel="settings">Settings</button>
-      </div>
-
-      <section id="mk-panel-pipeline" class="mk-panel">
+      <section id="mk-panel-pipeline" class="mk-panel" aria-label="Prospects">
+        <div class="mk-pipeline-tools">
+          <div class="mk-header-actions"><button id="mk-import-button" class="mk-button mk-outline" type="button">Import CSV</button><button id="mk-add-button" class="mk-button" type="button">+ Add prospect</button></div>
+          <details class="workspace-summary">
+            <summary>Overview</summary>
+            <div class="mk-metrics" aria-label="Marketing snapshot">
+              <article><span>Prospects</span><strong id="mk-total">0</strong><small>Tracked profiles</small></article>
+              <article><span>Contacted</span><strong id="mk-contacted">0</strong><small>Outreach recorded</small></article>
+              <article><span>Replied</span><strong id="mk-replied">0</strong><small>Interested or responded</small></article>
+              <article><span>Due follow-ups</span><strong id="mk-due">0</strong><small>Today or earlier</small></article>
+            </div>
+          </details>
+        </div>
         <div class="mk-toolbar">
           <label><span class="mk-sr">Search prospects</span><input id="mk-search" type="search" placeholder="Search prospects"></label>
           <details class="workspace-filters"><summary>Filters</summary><div><label><span>Stage</span><select id="mk-filter"><option value="">All stages</option><option>New</option><option>Qualified</option><option>Drafted</option><option>Contacted</option><option>Replied</option><option>Negotiating</option><option>Partner</option><option>Dormant</option></select></label>
@@ -185,7 +192,7 @@
   </form>
 </dialog>
 <script src="/admin-auth.js?v=20261117-inventory1" defer></script>
-<script src="/admin-marketing.js?v=20261128-workspace" defer></script>
-  <script src="/admin-experience.js?v=20261128-marketing" defer></script>
+<script src="/admin-marketing.js?v=20261128-shared-nav" defer></script>
+  <script src="/admin-experience.js?v=20261128-shared-nav" defer></script>
 </body>
 </html>

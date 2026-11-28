@@ -57,8 +57,8 @@ for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.ht
     html=html.replace(/<link\b[^>]*href=["']\/admin-violet\.css[^"']*["'][^>]*>/gi,'');
     html=html.replace(/href="\/(admin-dashboard|operations)\.css(?:\?[^"]*)?"/g,'href="/$1.css?v=20261117b"');
     const adminTheme='<link rel="stylesheet" href="/admin-violet.css?v=20261117b">';
-    const ordersStyles='<link rel="stylesheet" href="/admin-orders-shell.css';
-    const themeAnchor=html.includes(ordersStyles)?ordersStyles:'</head>';
+    const workspaceStyles='<link rel="stylesheet" href="/admin-workspace-shell.css';
+    const themeAnchor=html.includes(workspaceStyles)?workspaceStyles:'</head>';
     html=html.replace(themeAnchor,adminTheme+themeAnchor);
     html=html.replace('</head>',adminIconLinks+'</head>');
     fs.writeFileSync(target,html);continue;

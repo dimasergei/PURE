@@ -1,5 +1,4 @@
 /* Inventory and Marketing use the same compact workspace rhythm as Orders. */
-:is(#iv-app,#mk-app) .ap-workspace-topbar { min-height:52px; margin-bottom:14px!important; padding-block:4px!important }
 :is(#iv-app,#mk-app) :is(.iv-title,.mk-title) { margin:0 0 12px!important; gap:8px }
 :is(#iv-app,#mk-app) h1 {font-size:clamp(28px,3vw,40px)!important;letter-spacing:-.05em!important;text-transform:uppercase}
 .workspace-summary {margin:0 0 10px;border-block:1px solid #ddd}
@@ -12,17 +11,8 @@
 :is(#iv-app,#mk-app) .workspace-filters[open] {flex-basis:100%}
 #mk-app .ap-metric::after {display:none}
 @media(max-width:760px){
- :is(#iv-app,#mk-app) .ap-workspace-body {min-width:0;padding:0 12px 24px!important}
- :is(#iv-app,#mk-app) .ap-workspace-topbar {gap:8px!important;justify-content:space-between!important}
- :is(#iv-app,#mk-app) .ap-breadcrumb {font-size:11px!important}
- #mk-app .ap-breadcrumb span,#mk-app .ap-workspace-store-link::after {display:none}
- #mk-app .ap-workspace-store-link {min-height:44px;padding:6px!important;font-size:11px!important}
  #mk-app .mk-header-actions,#iv-app .iv-header-actions {display:flex;flex-wrap:wrap;gap:6px}
  #iv-app .iv-header-actions button,#mk-app .mk-header-actions button {min-height:44px;padding-inline:12px}
- #mk-app .ap-marketing-workarea {display:block!important}
- #mk-app .ap-marketing-sections {display:flex!important;flex-wrap:wrap!important;gap:4px!important;padding:4px!important;margin:0 0 8px!important}
- #mk-app .ap-marketing-sections .mk-subtab {flex:1 1 auto!important;min-height:44px!important;padding:5px 8px!important;font-size:12px!important;justify-content:center}
- #mk-app .ap-marketing-sections .mk-subtab::before {display:none}
  :is(#iv-app,#mk-app) :is(.iv-stats,.mk-metrics) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;margin-bottom:8px!important}
  :is(#iv-app,#mk-app) :is(.iv-stats,.mk-metrics) article {min-height:0!important;padding:8px!important}
  :is(#iv-app,#mk-app) :is(.iv-stats,.mk-metrics) small {display:none}
@@ -39,7 +29,76 @@
  dialog:is(.iv-dialog,.mk-dialog) {box-sizing:border-box;width:100%!important;max-width:100%!important;max-height:100dvh!important;margin:auto;padding:14px!important;overflow-y:auto}
  :is(.iv-dialog-head,.mk-dialog-head) {position:sticky;top:-14px;z-index:2;background:white;padding:8px 0}
 }
-@media(max-width:760px){
- #iv-app .ap-breadcrumb span {display:none}
- #iv-app .iv-save-status {min-width:0;white-space:normal}
+
+#mk-app .ap-marketing-workarea {
+  display: grid!important;
+  grid-template-columns: minmax(0,1fr)!important;
+  gap: 10px!important;
 }
+#mk-section-select {
+  display: block;
+  width: 100%;
+  min-height: 44px!important;
+  padding: 8px 12px;
+  background-color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 700;
+}
+#mk-app .mk-pipeline-tools {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 12px 0;
+}
+#mk-app .mk-pipeline-tools .workspace-summary {
+  margin: 0 0 0 auto;
+  border: 0;
+}
+#mk-app .mk-pipeline-tools .workspace-summary[open] {
+  flex-basis: 100%;
+}
+#mk-app .mk-pipeline-tools .workspace-summary > summary {
+  min-height: 44px;
+}
+#mk-app .mk-pipeline-tools .ap-marketing-overview {
+  margin-block: 0 6px!important;
+}
+#mk-app .mk-pipeline-tools .mk-header-actions {
+  width: auto!important;
+  gap: 6px;
+}
+#mk-app .mk-pipeline-tools .mk-header-actions button {
+  flex: none!important;
+  padding: 6px 10px!important;
+  min-height: 44px!important;
+  white-space: nowrap;
+}
+
+#iv-app .iv-title > div:first-child {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+#iv-app .iv-title h1, #mk-app .mk-title h1 { margin: 0!important }
+#iv-app .iv-panel-heading { gap: 8px; padding: 8px 10px }
+#iv-app .iv-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f1f1;
+}
+#iv-app .iv-tab {
+  min-height: 44px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 clamp(8px,2vw,14px);
+}
+#iv-app .iv-tab.is-active { background: #111; color: #fff }
+#iv-app #iv-refresh { min-height: 44px }
+#iv-app .iv-pagination:has(#iv-prev:disabled):has(#iv-next:disabled),
+#iv-app .iv-pagination:has(#iv-activity-prev:disabled):has(#iv-activity-next:disabled) { display: none }

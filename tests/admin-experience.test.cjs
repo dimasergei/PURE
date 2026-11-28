@@ -8,21 +8,23 @@ const root=path.join(__dirname,'..');
 const script=fs.readFileSync(path.join(root,'admin-experience.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'admin-experience.css'),'utf8');
 const violet=fs.readFileSync(path.join(root,'admin-violet.css'),'utf8');
-function render(filename){
+function render(filename, mobile=false){
   const source=fs.readFileSync(path.join(root,filename),'utf8');
   const dom=new JSDOM(source,{runScripts:'outside-only',url:'https://altapurelabs.com/'+filename});
+  dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
   dom.window.eval(script);
   dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded',{bubbles:true}));
   return dom;
 }
 test('admin routes load complete structural experience after all older styles',()=>{
-  for(const f of ['admin-orders.html','admin-marketing.html']){
+  for(const f of ['admin-orders.html','admin-marketing.html','admin-inventory.html']){
     const html=fs.readFileSync(path.join(root,f),'utf8');
     assert.match(html,/admin-experience\.css\?v=[A-Za-z0-9-]+/);
     assert.match(html,/admin-violet\.css\?v=[A-Za-z0-9-]+/);
     assert.match(html,/admin-experience\.js\?v=[A-Za-z0-9-]+/);
     assert.ok(html.lastIndexOf('/admin-experience.css')>html.lastIndexOf('/admin-ui-polish.css'));
     assert.ok(html.lastIndexOf('/admin-violet.css')>html.lastIndexOf('/admin-experience.css'));
+    assert.ok(html.lastIndexOf('/admin-workspace-shell.css')>html.lastIndexOf('/admin-violet.css'));
   }
 });
 test('Orders has Orders, Marketing and Inventory navigation, sidebar, main workbench and intact operational controls',()=>{
@@ -51,7 +53,11 @@ test('Marketing has a real 2-level workbench and retained interactive prospect a
   assert.ok(app);
   assert.ok(app.querySelector('.ap-workspace-sidebar .ap-primary-nav'));
   assert.ok(app.querySelector('.ap-workspace-body .ap-workspace-topbar'));
-  assert.ok(app.querySelector('.ap-marketing-workarea > .ap-marketing-sections'));
+  const sectionPicker=app.querySelector('.ap-marketing-workarea > .mk-section-picker select');
+  assert.equal(sectionPicker.value,'pipeline');
+  assert.deepEqual([...sectionPicker.options].map(option=>option.label),[
+    'Prospects','Conversations','Instagram Inbox','Analytics','Settings'
+  ]);
   const panels=[...app.querySelectorAll('.ap-marketing-panel-container > .mk-panel')].map(e=>e.id);
   assert.deepEqual(panels,['mk-panel-pipeline','mk-panel-conversations','mk-panel-instagram','mk-panel-insights','mk-panel-settings']);
   assert.ok(d.querySelector('#mk-panel-pipeline .workspace-filters #mk-filter'));
@@ -60,6 +66,30 @@ test('Marketing has a real 2-level workbench and retained interactive prospect a
     assert.ok(d.getElementById(id),id+' must be preserved');
   }
   dom.window.close();
+});
+test('all admin routes use the same mobile drawer with focus and dismissal',()=>{
+  for(const filename of ['admin-orders.html','admin-marketing.html','admin-inventory.html']){
+    const dom=render(filename,true),d=dom.window.document;
+    const workspace=d.querySelector('.ap-workspace');
+    const toggle=workspace.querySelector('.ap-workspace-topbar > .ap-sidebar-toggle:first-child');
+    const sidebar=d.getElementById(toggle.getAttribute('aria-controls'));
+    const close=sidebar.querySelector('.ap-nav-dismiss');
+    const body=workspace.querySelector('.ap-workspace-body');
+    workspace.hidden=false;
+    assert.ok(toggle.querySelector('.orders-menu-icon'));
+    assert.equal(sidebar.inert,true);
+    toggle.click();
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(workspace.classList.contains('ap-navigation-open'),true);
+    assert.equal(sidebar.inert,false);
+    assert.equal(body.inert,true);
+    assert.equal(d.activeElement,close);
+    close.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(body.inert,false);
+    assert.equal(d.activeElement,toggle);
+    dom.window.close();
+  }
 });
 test('new stylesheet replaces dark order console, keeps light form controls, supports mobile and reduced motion',()=>{
   for(const selector of ['.uc-order-row','.uc-dialog','.uc-input-field input','.ap-marketing-workarea','.ap-auth-layout','.ap-workspace-sidebar'])assert.ok(css.includes(selector),selector);

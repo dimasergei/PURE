@@ -450,11 +450,10 @@
     finally {formBusy(form,false,busyTicket);}
   }
 
-  function navigation(open) { $('iv-app').classList.toggle('iv-navigation-open',open);$('iv-nav-toggle').setAttribute('aria-expanded',String(open));$('iv-nav-backdrop').hidden=!open; }
   function showLogin(message) {
     ++epoch;loggedIn=false;loaded=false;items=[];loading=null;opening=null;activityLoaded=false;importRows=null;
     editor=null;adjustment=null;archiveRequests.clear();retryAction=null;skuTouched=false;page=0;activityOffset=0;activityMore=false;
-    $('iv-app').hidden=true;$('iv-login').hidden=false;navigation(false);
+    $('iv-app').hidden=true;$('iv-login').hidden=false;
     for(const dialog of document.querySelectorAll('.iv-dialog'))if(dialog.open)dialog.close();
     for(const id of ['iv-item-form','iv-adjust-form','iv-import-form']) {const form=$(id);formBusy(form,false);form.reset();delete form._request;}
     $('iv-items').replaceChildren();$('iv-events').replaceChildren();$('iv-import-rows').replaceChildren();
@@ -492,7 +491,5 @@
   $('iv-export').addEventListener('click',()=>{const rows=filteredItems();if(rows.length)download('PURE-inventory-'+new Date().toISOString().slice(0,10)+'.csv',csvText(rows));});
   for(const close of document.querySelectorAll('[data-close]'))close.addEventListener('click',()=>{const dialog=$(close.dataset.close);if(dialog.querySelector('form')?.dataset.busy!=='true')dialog.close();});
   for(const dialog of document.querySelectorAll('.iv-dialog'))dialog.addEventListener('cancel',event=>{if(dialog.querySelector('form')?.dataset.busy==='true')event.preventDefault();});
-  $('iv-nav-toggle').addEventListener('click',()=>navigation(!$('iv-app').classList.contains('iv-navigation-open')));$('iv-nav-backdrop').addEventListener('click',()=>navigation(false));
-  document.addEventListener('keydown',event=>{if(event.key==='Escape')navigation(false);});
   window.addEventListener('beforeunload',event=>{if(document.querySelector('.iv-form[data-busy="true"]')){event.preventDefault();event.returnValue='';}});
 })();
