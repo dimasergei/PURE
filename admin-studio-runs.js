@@ -47,6 +47,8 @@
         const id = String(data.step_id || data.name || value.seq), index = current.steps.findIndex(step => step.id === id);
         const previous = index >= 0 ? current.steps[index] : {};
         const step = { ...previous, id, name: data.name || previous.name || 'Tool', activity: activities.has(data.activity) ? data.activity : activities.has(previous.activity) ? previous.activity : 'tool', summary: typeof data.summary === 'string' ? data.summary : previous.summary || '', status: type === 'tool_started' ? 'running' : data.error ? 'failed' : 'completed', content: typeof data.content === 'string' ? data.content : previous.content || '', truncated: data.truncated === true };
+        if (type === 'tool_result' && typeof data.error?.code === 'string') step.error = { code: data.error.code };
+        else delete step.error;
         if (apps.has(data.app)) step.app = data.app;
         else if (data.app !== undefined && !apps.has(data.app)) delete step.app;
         if (index < 0) current.steps.push(step); else current.steps[index] = step;
@@ -55,9 +57,10 @@
         if (artifact.id && !current.artifacts.some(item => item.id === artifact.id)) current.artifacts.push(artifact);
         ctx.onArtifact?.(artifact);
       } else if (type === 'waiting') { current.status = 'waiting'; current.wait_reason = data.reason; current.reason = waitingMessage(data); current.retryable = data.retryable === true; current.approval = data.approval || null; }
+      else if (type === 'tool_approval' && current.approval?.step_key === data.step_key) { current.approval = null; current.status = 'queued'; current.reason = ''; current.wait_reason = null; }
       else if (['run_completed', 'run_failed', 'run_cancelled'].includes(type)) {
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
-        current.reason = ''; current.retry_at = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
+        current.reason = ''; current.retry_at = null; current.approval = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
       }
       if (type !== 'text_delta') current.activity_revision = (current.activity_revision || 0) + 1;
       notify();
@@ -150,10 +153,18 @@
       } catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket) && current) { current.cancelling = false; notify(); } }
     }
-    async function approve(decision) {
-      if (!current?.approval?.step_key || current.approving || !['approve', 'deny'].includes(decision)) return;
+    async function approve(decision, inputResponses) {
+      if (!current?.approval?.step_key || current.approving || !['approve', 'deny', 'respond'].includes(decision)) return;
+      if (current.approval.kind === 'provider' ? decision !== 'respond' : decision === 'respond') return;
+      if (decision === 'respond' && (!inputResponses || typeof inputResponses !== 'object' || Array.isArray(inputResponses))) return;
       const ticket = generation; current.approving = true; notify();
-      try { const result = await ctx.api('run_approve', { run_id: current.id, request_id: crypto.randomUUID(), step_key: current.approval.step_key, decision }); if (!live(ticket)) return; current.approval = null; accept(result.run); await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }); }
+      try {
+        const result = await ctx.api('run_approve', { run_id: current.id, request_id: crypto.randomUUID(), step_key: current.approval.step_key, decision, ...(decision === 'respond' ? { input_responses: inputResponses } : {}) });
+        if (!live(ticket)) return;
+        current.approval = null; accept(result.run);
+        if (terminal(current.status)) ctx.onFinished?.(current, result.thread || null);
+        else await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 });
+      }
       catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket) && current) { current.approving = false; notify(); } }
     }

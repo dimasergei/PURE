@@ -157,8 +157,8 @@ test('custom OAuth clients are encrypted, remain unauthorized until consent, and
   safePublic(edited);
 });
 
-test('Gmail custom OAuth handles canonical Google issuer, minimal scopes, offline refresh and permission changes', async () => {
-  const gmail = 'https://gmailmcp.googleapis.com/mcp/v1self';
+test('Gmail custom OAuth preserves the working grant until endpoint and permission upgrades complete', async () => {
+  const gmail = 'https://gmailmcp.googleapis.com/mcp/v1self', fullGmail = 'https://gmailmcp.googleapis.com/mcp/v1';
   state.resource = { resource: gmail, authorization_servers: ['https://accounts.google.com/'], scopes_supported: ['https://mail.google.com/', ...['gmail.readonly', 'gmail.modify', 'gmail.compose', 'gmail.settings.basic'].map(value => 'https://www.googleapis.com/auth/' + value)] };
   state.metadata = { issuer: 'https://accounts.google.com', authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth', token_endpoint: 'https://oauth2.googleapis.com/token', code_challenge_methods_supported: ['S256'] };
   state.json = async (url, options = {}) => {
@@ -177,9 +177,51 @@ test('Gmail custom OAuth handles canonical Google issuer, minimal scopes, offlin
   const secret = vault.open(row.value.secret, aad(row.key), env); await store.recordPut({ namespace: 'connection', key: row.key, version: row.version, value: { ...row.value, secret: cipher(row.key, { ...secret, expires_at: new Date(Date.now() - 1000).toISOString() }) } });
   await connections.toolList(saved.id, ctx()); assert.equal(new URLSearchParams(state.jsonCalls.at(-1).options.body).get('grant_type'), 'refresh_token');
   row = await store.recordGet({ namespace: 'connection', key: saved.id });
-  saved = await connections.save(config({ id: saved.id, version: row.version, endpoint: gmail, auth_type: 'oauth', allow_writes: true }), ctx()); assert.equal(saved.state, 'needs_authorization');
+  const previousSecret = row.value.secret;
+  saved = await connections.save(config({ id: saved.id, version: row.version, endpoint: fullGmail, auth_type: 'oauth', allow_writes: true }), ctx());
+  assert.equal(saved.state, 'connected'); assert.equal(saved.allow_writes, false); assert.equal(saved.requested_allow_writes, true); assert.equal(saved.authorization_pending, true);
+  assert.equal(saved.endpoint, gmail); assert.equal(saved.requested_endpoint, fullGmail);
+  assert.equal((await store.recordGet({ namespace: 'connection', key: saved.id })).value.secret, previousSecret);
+  assert.deepEqual((await connections.toolList(saved.id, ctx())).tools.map(tool => tool.name), [readTool.name]);
+  assert.equal(state.modelCalls.at(-1).endpoint, gmail); state.resource.resource = fullGmail;
   const expanded = await http('connection_authorize', { id: saved.id, version: saved.version }); assert.equal(expanded.statusCode, 200);
   const scopes = new URL(expanded.body.authorization_url).searchParams.get('scope'); assert.match(scopes, /gmail.modify/); assert.match(scopes, /gmail.compose/); assert.doesNotMatch(scopes, /mail.google.com/);
+  const upgraded = await http('oauth_callback', undefined, { query: { state: new URL(expanded.body.authorization_url).searchParams.get('state'), code: 'fixture-code' }, cookie: expanded.headers['set-cookie'].split(';')[0], override: { actor: undefined } }); assert.equal(upgraded.statusCode, 303);
+  row = await store.recordGet({ namespace: 'connection', key: saved.id }); assert.equal(row.value.allow_writes, true); assert.equal(connections.publicRecord(row).authorization_pending, false);
+  assert.equal(row.value.endpoint, fullGmail); assert.equal(row.value.pending_endpoint, undefined);
+  assert.deepEqual((await connections.toolList(saved.id, ctx())).tools.map(tool => tool.name), [readTool.name, writeTool.name]);
+  assert.equal(state.modelCalls.at(-1).endpoint, fullGmail);
+});
+
+test('Stripe permission upgrades keep the original grant read-only until a new consent callback succeeds', async () => {
+  const stripe = 'https://mcp.stripe.com/'; state.resource = { ...state.resource, resource: stripe };
+  const id = randomUUID(), oldSecret = cipher(id, { client_id: 'stripe-client', token_endpoint: issuer + '/token', access_token: 'old-stripe-read-token', refresh_token: 'old-stripe-refresh' });
+  const original = await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Stripe', endpoint: stripe, auth_type: 'oauth', allow_writes: false, cost_kind: 'free', state: 'connected', tool_count: 11, secret: oldSecret } });
+  const saved = await connections.save(config({ id, version: original.version, name: 'Stripe', endpoint: stripe, auth_type: 'oauth', allow_writes: true }), ctx());
+  assert.equal(saved.authorization_pending, true); assert.equal(saved.allow_writes, false); assert.equal(saved.requested_allow_writes, true); assert.equal(saved.state, 'connected'); assert.equal(saved.tool_count, 11);
+  assert.equal((await store.recordGet({ namespace: 'connection', key: id })).value.secret, oldSecret);
+  await assert.rejects(connections.invoke(id, writeTool.name, { id: 'fixture' }, ctx()), { code: 'TOOL_NOT_ALLOWED' }); assert.equal(state.toolCalls.length, 0);
+  const authorize = await http('connection_authorize', { id, version: saved.version }); assert.equal(authorize.statusCode, 200);
+  const cancelled = await http('oauth_callback', undefined, { query: { state: new URL(authorize.body.authorization_url).searchParams.get('state'), error: 'access_denied' }, cookie: authorize.headers['set-cookie'].split(';')[0], override: { actor: undefined } }); assert.equal(cancelled.statusCode, 409);
+  const afterCancel = await store.recordGet({ namespace: 'connection', key: id }); assert.equal(afterCancel.value.secret, oldSecret); assert.equal(afterCancel.value.allow_writes, false); assert.equal(afterCancel.value.state, 'connected');
+  const retry = await http('connection_authorize', { id, version: afterCancel.version });
+  const completed = await http('oauth_callback', undefined, { query: { state: new URL(retry.body.authorization_url).searchParams.get('state'), code: 'fixture-code' }, cookie: retry.headers['set-cookie'].split(';')[0], override: { actor: undefined } }); assert.equal(completed.statusCode, 303);
+  const after = await store.recordGet({ namespace: 'connection', key: id }); assert.equal(after.value.allow_writes, true); assert.equal(after.value.pending_allow_writes, undefined); assert.equal(after.value.state, 'connected'); assert.notEqual(after.value.secret, oldSecret);
+  assert.equal(state.toolCalls.length, 0, 'Changing account permissions never invokes a business action');
+});
+
+test('partial Gmail consent does not replace a working grant or enable writes', async () => {
+  const gmail = 'https://gmailmcp.googleapis.com/mcp/v1self';
+  const scopes = ['gmail.readonly', 'gmail.modify', 'gmail.compose', 'gmail.settings.basic'].map(value => 'https://www.googleapis.com/auth/' + value);
+  state.resource = { resource: gmail, authorization_servers: ['https://accounts.google.com/'], scopes_supported: scopes };
+  state.metadata = { issuer: 'https://accounts.google.com', authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth', token_endpoint: 'https://oauth2.googleapis.com/token', code_challenge_methods_supported: ['S256'] };
+  state.json = async url => url.includes('/.well-known/oauth-protected-resource') ? { status: 200, data: state.resource } : url.includes('/.well-known/') ? { status: 200, data: state.metadata } : { status: 200, data: { access_token: 'partial-scope-token', token_type: 'Bearer', scope: scopes[0] } };
+  const id = randomUUID(), original = await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Gmail', endpoint: gmail, auth_type: 'oauth', allow_writes: false, oauth_client_configured: true, cost_kind: 'free', state: 'connected', secret: cipher(id, { client_id: 'gmail-client', client_secret: 'gmail-secret', access_token: 'old-read-token' }) } });
+  const saved = await connections.save(config({ id, version: original.version, endpoint: gmail, auth_type: 'oauth', allow_writes: true }), ctx());
+  const authorize = await http('connection_authorize', { id, version: saved.version });
+  const completed = await http('oauth_callback', undefined, { query: { state: new URL(authorize.body.authorization_url).searchParams.get('state'), code: 'fixture-code' }, cookie: authorize.headers['set-cookie'].split(';')[0], override: { actor: undefined } });
+  assert.equal(completed.statusCode, 409); assert.match(completed.body.error, /did not grant all requested permissions/);
+  const after = await store.recordGet({ namespace: 'connection', key: id }); assert.equal(after.value.secret, original.value.secret); assert.equal(after.value.allow_writes, false); assert.equal(after.value.pending_allow_writes, true); assert.equal(state.toolCalls.length, 0);
 });
 
 test('changing a custom OAuth application invalidates tokens and rejects malformed client credentials', async () => {
@@ -204,15 +246,15 @@ test('an older connection test cannot restore authorization after changing the O
       assert.equal(value.access_token, 'old-token');
       const current = await store.recordGet({ namespace: 'connection', key: saved.id });
       const changed = await connections.save(config({ id: saved.id, version: current.version, endpoint: address, auth_type: 'oauth', ...(change === 'application' ? { oauth_client_id: 'new-client' } : { allow_writes: true }) }), ctx());
-      assert.equal(changed.state, 'needs_authorization');
+      assert.equal(changed.state, change === 'application' ? 'needs_authorization' : 'connected');
       replacement = await store.recordGet({ namespace: 'connection', key: saved.id });
       return { tools: [readTool, writeTool] };
     };
     await assert.rejects(connections.test(saved.id, ctx()), { code: 'CONFLICT' }, change);
     record = await store.recordGet({ namespace: 'connection', key: saved.id });
     assert.deepEqual(record, replacement, change + ' must preserve the newer authorization state');
-    assert.equal(record.value.state, 'needs_authorization');
-    assert.equal(vault.open(record.value.secret, aad(record.key), env).access_token, undefined);
+    assert.equal(record.value.state, change === 'application' ? 'needs_authorization' : 'connected');
+    assert.equal(vault.open(record.value.secret, aad(record.key), env).access_token, change === 'application' ? undefined : 'old-token');
   }
 });
 
@@ -328,6 +370,21 @@ test('refresh CAS preserves concurrent harmless metadata edits while persisting 
   };
   await connections.toolList(id, ctx()); const record = await store.recordGet({ namespace: 'connection', key: id });
   assert.equal(calls, 1); assert.equal(record.value.name, 'Concurrent edit'); assert.equal(record.value.allow_writes, false); assert.equal(vault.open(record.value.secret, aad(id), env).access_token, 'synthetic-new-token');
+});
+
+test('a same-endpoint grant or credential replacement cannot dispatch an earlier prepared credential', async () => {
+  for (const change of ['authorization', 'token']) {
+    const id = randomUUID(); let armed = false, reads = 0;
+    await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Fixture', endpoint, auth_type: 'oauth', allow_writes: true, cost_kind: 'free', state: 'connected', authorization_id: 'original-grant', secret: cipher(id, { access_token: 'original-token' }) } });
+    const scopedStore = { ...store, recordGet: async input => {
+      const snapshot = await store.recordGet(input);
+      if (armed && input.key === id && ++reads === 2) await store.recordPut({ namespace: 'connection', key: id, version: snapshot.version, value: { ...snapshot.value, authorization_id: change === 'authorization' ? 'replacement-grant' : snapshot.value.authorization_id, secret: cipher(id, { access_token: 'replacement-token' }) } });
+      return snapshot;
+    } };
+    state.mcp.listTools = async () => { armed = true; return { tools: [readTool, writeTool] }; };
+    await assert.rejects(connections.invoke(id, writeTool.name, { id: 'one' }, { ...ctx(), store: scopedStore }), error => error.code === 'CONFLICT' && error.effect_not_started === true);
+    assert.equal(state.toolCalls.length, 0);
+  }
 });
 
 test('current write grants, cost policy and exact argument schemas are rechecked before MCP effects', async () => {

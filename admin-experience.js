@@ -53,7 +53,8 @@
       root.inert=false;
       delete document.documentElement.dataset.teamDialogOpen;
       if(restoreFocus&&window.PureAdminAuth?.canManageTeam){
-        if(window.matchMedia?.('(max-width: 840px)').matches)navigation.open();
+        if(isStudio&&window.PureStudioNavigation)window.PureStudioNavigation.open();
+        else if(window.matchMedia?.('(max-width: 840px)').matches)navigation.open();
         trigger?.focus();
       }
       openedBy='';trigger=null;
@@ -63,7 +64,7 @@
       if(!auth?.canManageTeam)return;
       if(dialog?.open){dialog.querySelector('input')?.focus();return;}
       trigger=source;openedBy=auth.username;
-      navigation.close();
+      if(isStudio&&window.PureStudioNavigation)window.PureStudioNavigation.close();else navigation.close();
       const box=el('dialog','ap-team-dialog');dialog=box;
       box.setAttribute('aria-labelledby','ap-team-title');box.setAttribute('aria-describedby','ap-team-description');
       const header=el('header','ap-team-dialog-header'),heading=el('div');

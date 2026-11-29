@@ -36,10 +36,16 @@ successful provider response. The production build also prints a small status
 diagnostic without the key, account identifier, balances, or private records.
 
 For broader Stripe tools, use the **Stripe tools** preset and authorize the
-official `https://mcp.stripe.com` OAuth connection. Its enabled state and write
-permissions use the same controls as other connections. Stripe account rules
-and charges for business actions remain in effect. No payment is created,
-refunded, or changed by setup or access checks.
+official `https://mcp.stripe.com` OAuth connection. New presets enable Studio's
+change permission. On Stripe's authorization page, choose **Read + write** for
+the intended account and environment. An existing read connection has an
+**Enable changes** action which starts renewed consent; its working read grant
+stays active until authorization completes. Cancelling does not replace it.
+Studio's change permission permits calling the provider's available tools; it
+cannot grant a Stripe role or override the account/environment permissions
+chosen at Stripe. Tool discovery alone does not prove a financial write is
+authorized. Stripe account rules and charges for business actions remain in
+effect. No payment is created, refunded, or changed by setup or access checks.
 
 Official references:
 
@@ -49,10 +55,13 @@ Official references:
 ## Gmail
 
 Use the **Gmail** preset in Connections. It targets Google's official
-`https://gmailmcp.googleapis.com/mcp/v1self` endpoint, which is the supported
-fallback for hosts that do not implement Google MCP form elicitation. This
-endpoint exposes a limited set of tools and results. Studio discovers the
-actual tool list and does not claim access to tools that Google omits.
+`https://gmailmcp.googleapis.com/mcp/v1` endpoint. Studio supports Google's
+stateless `2026-07-28` protocol and owner confirmation forms, including the
+request-bound confirmation required for supported send/reply/forward tools.
+Studio discovers the actual tool list and uses the account's granted scopes.
+Older `/mcp/v1self` connections keep their limited tool set until the owner
+chooses **Enable changes** or **Upgrade Gmail tools** and finishes renewed
+consent. Their existing endpoint and read grant remain usable during upgrade.
 
 Google requires a registered OAuth app for this connection; it does not support
 dynamic registration or client-ID metadata documents.
@@ -75,12 +84,24 @@ dynamic registration or client-ID metadata documents.
 Read-only Gmail connections request `gmail.readonly`. When the owner enables
 changes, Studio requests `gmail.modify`, `gmail.compose`, and
 `gmail.settings.basic`. Changing that permission requires a new consent grant.
+New presets request changes by default; existing records are never silently
+upgraded. A returned partial Google scope grant cannot replace working access.
 Google's own account, organization, and form-elicitation policies still apply.
 Saving an OAuth app or discovering an anonymous tool catalog never marks the
 account connected; account authorization must complete first.
 
 No email is sent by setup, saving, authorization, or a connection test. Work
 uses only tools exposed by Google and allowed by the connection's permissions.
+Outgoing messages require the owner's requested recipients and purpose.
 
-Official reference for the fallback's limits:
+When Google asks for a confirmation, Work pauses on the existing tool step and
+shows Google's message and offered choices. Nothing is selected or approved
+automatically. The owner can submit a choice, decline, or cancel; decline and
+cancel end that task without another model attempt. Accepting resumes the same
+tool and exact arguments. The continuation is encrypted, expires after ten
+minutes, and is bound to the owner, run, step, connection, authorization grant,
+endpoint, and arguments. It is never sent to the model or browser. Unsupported
+confirmation formats stop before the action rather than being auto-accepted.
+
+Official reference for the protocol, confirmations, and endpoint differences:
 [Google MCP approvals and endpoints](https://developers.google.com/workspace/guides/mcp-elicitation).

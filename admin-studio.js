@@ -46,21 +46,23 @@
   window.visualViewport?.addEventListener('resize', fitVisualViewport);
   window.addEventListener('resize', fitVisualViewport);
   fitVisualViewport();
-  const panelKey = 'pure-studio-panels';
-  let panelPrefs = {}, historyVisible = !panelMedia?.matches, summaryVisible = false, summaryFingerprint = '';
+  const panelKey = 'pure-studio-panels-v2';
+  let panelPrefs = {}, historyVisible = false, historyPreview = false, summaryVisible = false, summaryFingerprint = '';
+  let previewTimer = null, pointerInSidebar = false, suppressPreviewFocus = false;
   try { const value = JSON.parse(localStorage.getItem(panelKey) || '{}'); if (value && typeof value === 'object') panelPrefs = value; } catch {}
-  if (!panelMedia?.matches) { historyVisible = panelPrefs.history !== false; summaryVisible = panelPrefs.summary === true; }
+  if (!panelMedia?.matches) { historyVisible = panelPrefs.history === true; summaryVisible = panelPrefs.summary === true; }
   const panelMobile = () => Boolean(panelMedia?.matches);
   function savePanels() { if (!panelMobile()) { panelPrefs = { history: historyVisible, summary: summaryVisible }; try { localStorage.setItem(panelKey, JSON.stringify(panelPrefs)); } catch {} } }
   function closeAddMenu(restore = false) { $('add-menu').hidden = true; $('add-open').setAttribute('aria-expanded', 'false'); if (restore) $('add-open').focus(); }
   function applyPanels() {
-    const mobile = panelMobile(), overlay = mobile && (historyVisible || summaryVisible);
-    $('history').hidden = !historyVisible; $('history').inert = !historyVisible;
+    const mobile = panelMobile(), historyOpen = historyVisible || (!mobile && historyPreview), overlay = mobile && (historyOpen || summaryVisible);
+    $('history').hidden = !historyOpen; $('history').inert = !historyOpen;
     $('summary').hidden = !summaryVisible; $('summary').inert = !summaryVisible;
-    $('app').classList.toggle('st-history-hidden', !historyVisible); $('app').classList.toggle('st-summary-visible', summaryVisible);
+    $('app').classList.toggle('st-history-hidden', !historyOpen); $('app').classList.toggle('st-history-pinned', !mobile && historyVisible); $('app').classList.toggle('st-history-preview', !mobile && historyPreview && !historyVisible); $('app').classList.toggle('st-summary-visible', summaryVisible);
     $('app').classList.toggle('st-panel-open', overlay);
-    $('history-open').setAttribute('aria-expanded', String(historyVisible));
-    $('history-open').setAttribute('aria-label', (historyVisible ? 'Close' : 'Open') + ' conversations sidebar');
+    $('history-open').setAttribute('aria-expanded', String(historyOpen));
+    $('history-open').setAttribute('aria-label', (historyOpen ? 'Close' : 'Open') + ' sidebar');
+    if ($('rail-toggle')) { const label = historyVisible ? 'Unpin sidebar' : 'Pin sidebar'; $('rail-toggle').setAttribute('aria-expanded', String(historyOpen)); $('rail-toggle').setAttribute('aria-label', label); $('rail-toggle').title = label; }
     $('summary-open').setAttribute('aria-expanded', String(summaryVisible));
     $('panel-backdrop').hidden = !overlay;
     $('conversation').inert = overlay; $('app').querySelector('.st-app-header').inert = overlay;
@@ -70,12 +72,63 @@
   function setPanel(which, open, focus = true, persist = true) {
     closeAddMenu();
     if (open && $('app').classList.contains('ap-navigation-open')) $('app').querySelector('.ap-nav-backdrop')?.click();
-    if (which === 'history') { historyVisible = open; if (open && panelMobile()) summaryVisible = false; }
+    if (which === 'history') { historyVisible = open; historyPreview = false; if (previewTimer) clearTimeout(previewTimer); if (open && panelMobile()) summaryVisible = false; }
     else { summaryVisible = open; if (open && panelMobile()) historyVisible = false; }
     applyPanels(); if (persist) savePanels();
-    if (focus) { if (open && panelMobile()) $(which + '-close').focus(); else if (!open) $(which + '-open').focus(); }
+    if (focus) { if (open && panelMobile()) $(which + '-close').focus(); else if (!open) { suppressPreviewFocus = true; (which === 'history' && !panelMobile() ? $('rail-toggle') || $('history-open') : $(which + '-open')).focus(); suppressPreviewFocus = false; } }
   }
-  function closeMobilePanels() { if (panelMobile()) { historyVisible = false; summaryVisible = false; applyPanels(); } closeAddMenu(); }
+  function closeMobilePanels() { if (panelMobile()) { historyVisible = false; summaryVisible = false; } historyPreview = false; applyPanels(); closeAddMenu(); }
+  function installStudioNavigation() {
+    const sidebar = $('sidebar'), rail = $('rail'), history = $('history');
+    if (!rail || !sidebar) return;
+    window.PureStudioNavigation = { open: () => setPanel('history', true, false), close: () => setPanel('history', false, false) };
+    // Keep the existing admin controls and their permission-aware handlers in
+    // the account menu. Studio has one sidebar, shared by mouse and touch.
+    const account = sidebar.querySelector('.ap-account'), navigation = sidebar.querySelector('.admin-nav'), utilities = sidebar.querySelector('.admin-utilities');
+    if (account) {
+      const actions = account.querySelector('.ap-account-actions');
+      if (navigation && actions) actions.prepend(navigation);
+      if (utilities && actions) actions.append(utilities);
+      history.insertBefore(account, $('workspace-open'));
+      account.classList.add('st-sidebar-account');
+      account.querySelector('summary')?.addEventListener('click', () => { if (!panelMobile()) { historyVisible = true; historyPreview = false; applyPanels(); savePanels(); } });
+    } else {
+      const administration = node('details', 'st-sidebar-administration');
+      administration.append(node('summary', null, 'Administration'));
+      if (navigation) administration.append(navigation);
+      if (utilities) administration.append(utilities);
+      history.insertBefore(administration, $('workspace-open'));
+    }
+    for (const link of history.querySelectorAll('.admin-nav-link')) { link.setAttribute('aria-label', link.textContent.trim()); link.title = link.textContent.trim(); }
+    sidebar.hidden = true; sidebar.inert = true;
+    const legacyToggle = $('admin-toggle-slot').querySelector('.ap-sidebar-toggle'), legacyBackdrop = $('app').querySelector('.ap-nav-backdrop');
+    $('admin-toggle-slot').hidden = true;
+    if (legacyToggle) legacyToggle.onclick = () => setPanel('history', !historyVisible);
+    if (legacyBackdrop) legacyBackdrop.hidden = true;
+    $('rail-toggle').onclick = () => setPanel('history', !historyVisible, false);
+    $('rail-new').onclick = () => void newThread();
+    $('rail-search').onclick = () => { setPanel('history', true, false); $('history-search').focus(); };
+    $('rail-files').onclick = () => filesPanel($('rail-files'));
+    for (const tab of ['projects', 'tasks', 'connections']) $('rail-' + tab).onclick = () => workspacePanel(tab, $('rail-' + tab));
+    $('rail-settings').onclick = settingsDialog;
+    $('rail-account').onclick = () => { setPanel('history', true, false); const menu = history.querySelector('.st-sidebar-account,.st-sidebar-administration'); if (menu) { menu.open = true; menu.querySelector('summary')?.focus(); } };
+    const containsFocus = () => rail.contains(document.activeElement) || history.contains(document.activeElement);
+    const preview = () => { if (panelMobile() || suppressPreviewFocus || !allowed()) return; if (previewTimer) clearTimeout(previewTimer); historyPreview = true; applyPanels(); };
+    const dismissPreview = () => { if (previewTimer) clearTimeout(previewTimer); previewTimer = setTimeout(() => { previewTimer = null; if (!panelMobile() && !pointerInSidebar && !containsFocus()) { historyPreview = false; applyPanels(); } }, 140); };
+    for (const surface of [rail, history]) {
+      surface.addEventListener('pointerenter', event => { if (event.pointerType === 'touch') return; pointerInSidebar = true; preview(); });
+      surface.addEventListener('pointerleave', event => { if (event.pointerType === 'touch') return; const next = event.relatedTarget; pointerInSidebar = Boolean(next && (rail.contains(next) || history.contains(next))); if (!pointerInSidebar) dismissPreview(); });
+      surface.addEventListener('focusin', preview);
+      surface.addEventListener('focusout', () => { if (!pointerInSidebar) dismissPreview(); });
+    }
+    history.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && account?.open && account.contains(document.activeElement)) { event.preventDefault(); event.stopPropagation(); account.open = false; account.querySelector('summary')?.focus(); }
+    });
+    document.addEventListener('pointerdown', event => {
+      if (account?.open && !account.contains(event.target) && !$('rail-account').contains(event.target)) account.open = false;
+      if (!rail.contains(event.target) && !history.contains(event.target) && historyPreview) { historyPreview = false; applyPanels(); }
+    });
+  }
   function summaryRow(label, value) { const row = node('div', 'st-summary-row'); row.append(node('dt', null, label), node('dd', null, value)); return row; }
   function renderSummary() {
     if (!summaryVisible) return;
@@ -317,7 +370,7 @@
   function closeDialog(restore = true) {
     const cleanup = dialogCleanup; dialogCleanup = null; cleanup?.();
     state.modal++; modelDialogRefresh = null; if ($('dialog').open) $('dialog').close(); $('dialog-content').replaceChildren(); $('app').inert = false;
-    if (restore && allowed()) { if (dialogTrigger?.isConnected && !dialogTrigger.closest('[hidden],[inert]')) dialogTrigger.focus(); else $('history-open').focus(); } dialogTrigger = null;
+    if (restore && allowed()) { if (dialogTrigger?.isConnected && !dialogTrigger.closest('[hidden],[inert]')) dialogTrigger.focus(); else { suppressPreviewFocus = true; (panelMobile() ? $('history-open') : $('rail-toggle') || $('history-open')).focus(); suppressPreviewFocus = false; } } dialogTrigger = null;
   }
   function openDialog(title, trigger) {
     closeAddMenu();
@@ -592,7 +645,7 @@
   }
   let runViewKey = '';
   function renderRun() {
-    const run = runs?.snapshot(), target = $('run'); if (!run) { runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
+    const run = runs?.snapshot(), target = $('run'); if (!run) { window.PureStudioModules?.confirmation?.clear(); runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
     const route = run.route || (run.selected_model ? { model: run.selected_model } : null);
     const viewKey = JSON.stringify([run.id, run.status, run.mode, run.activity_revision || 0, run.cancelling, run.cancel_requested, run.approving, run.retryable, run.wait_reason, run.reason, run.error, run.approval, route && [modelName(route.model), route.cost_kind, route.reason]]);
     // Keep focus, open results, and animation nodes stable during token streaming and identical polls.
@@ -610,30 +663,36 @@
     let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
     if (run.status === 'running' || run.status === 'waiting' && run.wait_reason === 'awaiting_tool') { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Waiting for the connected tool' : labels.running; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
-    status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(activityIcon(icon, 'st-activity-icon'), node('span', 'st-activity-label', label)); heading.append(status);
+    status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(node('span', 'st-activity-label', label)); heading.append(status);
     if (run.status === 'waiting' && run.retryable !== false && !run.approval) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
-    activity.append(heading);
-    if (route) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
+    // A completed step already tells the story; avoid a second completion label.
+    if (!(run.status === 'completed' && run.steps?.length)) activity.append(heading);
+    if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
     if (run.reason || run.error) activity.append(node('p', 'st-run-status', run.reason || run.error));
-    if (run.approval) {
+    if (run.approval?.kind === 'provider') {
+      const confirmation = window.PureStudioModules?.confirmation;
+      if (confirmation) activity.append(confirmation.render({ document, approval: run.approval, busy: Boolean(run.approving), onDecision: responses => runs.approve('respond', responses) }));
+      else activity.append(node('p', 'st-run-status', 'Refresh Studio to review this account action. It has not been approved.'));
+    } else if (run.approval) {
+      window.PureStudioModules?.confirmation?.clear();
       const review = node('section', 'st-notice'), actions = node('div', 'st-dialog-actions');
       review.append(node('strong', null, 'Review action: ' + run.approval.name), node('pre', 'st-setup-code', JSON.stringify(run.approval.args, null, 2)));
       for (const [decision, label] of [['deny', 'Skip action'], ['approve', 'Approve action']]) { const action = button(label, decision === 'approve' ? 'st-button st-primary' : 'st-button', () => void runs.approve(decision)); action.disabled = Boolean(run.approving); action.dataset.runAction = decision; actions.append(action); } review.append(actions); activity.append(review);
-    }
+    } else window.PureStudioModules?.confirmation?.clear();
     if (run.steps?.length) {
       const steps = node('div', 'st-activity-steps'); steps.setAttribute('aria-label', 'Tool activity');
       for (const [index, step] of run.steps.entries()) {
         const row = node('details', 'st-step'), stepState = activityStepState(step, run), kind = Object.hasOwn(activityLabels, step.activity) ? step.activity : 'tool', words = activityLabels[kind];
-        row.dataset.stepId = String(step.id || index); row.dataset.status = stepState.state; row.dataset.activity = kind; row.open = expandedSteps.has(row.dataset.stepId);
+        const presentation = window.PureStudioModules.activity?.present(step, stepState);
+        row.dataset.stepId = String(step.id || index); row.dataset.status = presentation?.status || stepState.state; row.dataset.activity = kind; row.open = expandedSteps.has(row.dataset.stepId);
         const summary = node('summary', 'st-step-heading'); summary.dataset.runAction = 'result-' + row.dataset.stepId;
-        const labelText = words[stepState.state === 'running' ? 0 : stepState.state === 'completed' ? 1 : 2], label = node('span', 'st-step-label'), app = window.PureStudioModules.apps?.get(step.app), logo = app ? window.PureStudioModules.apps?.icon(step.app) : null;
-        if (logo) label.append(logo); label.append(node('span', null, labelText));
-        summary.setAttribute('aria-label', labelText + (app ? ' · ' + app.name : '') + ' · ' + stepState.meta);
-        summary.append(activityIcon(kind, 'st-step-icon'), label, node('span', 'st-step-meta', stepState.meta));
-        const details = node('div', 'st-step-details'); details.append(node('strong', null, (app ? app.name + ' · ' : '') + step.name + ' · ' + stepState.meta.toLowerCase()));
-        if (step.summary) details.append(node('p', null, step.summary));
-        if (step.content) { const output = node('pre', null, step.content.slice(0, 12000)); output.tabIndex = 0; output.dataset.runAction = 'output-' + row.dataset.stepId; output.setAttribute('aria-label', 'Result from ' + step.name); details.append(output); if (step.truncated || step.content.length > 12000) details.append(node('p', 'st-muted', 'Showing the available result excerpt.')); }
-        else details.append(node('p', 'st-muted', stepState.state === 'running' ? 'Waiting for the tool result.' : stepState.state === 'completed' ? 'The tool finished without a text result.' : 'No completed result was received for this step.'));
+        const labelText = presentation?.label || words[stepState.state === 'running' ? 0 : stepState.state === 'completed' ? 1 : 2];
+        const label = node('span', 'st-step-label', labelText);
+        summary.setAttribute('aria-label', labelText);
+        summary.append(label);
+        const details = node('div', 'st-step-details');
+        const description = presentation?.description || (stepState.state === 'running' ? 'This step is in progress.' : stepState.state === 'completed' ? 'This step finished.' : stepState.state === 'failed' ? 'This step could not be completed.' : 'This step has paused.');
+        details.append(node('p', null, description));
         row.append(summary, details); steps.append(row);
       }
       activity.append(steps);
@@ -895,14 +954,15 @@
     if (event.key === 'Escape' && !$('add-menu').hidden) { event.preventDefault(); closeAddMenu(true); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setPanel('history', true, false); $('history-search').focus(); return; }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') { event.preventDefault(); void newThread(); return; }
+    if (!panelMobile() && event.key === 'Escape' && (historyVisible || historyPreview) && ($('history').contains(document.activeElement) || $('rail')?.contains(document.activeElement))) { event.preventDefault(); setPanel('history', false); return; }
     const panel = panelMobile() ? historyVisible ? 'history' : summaryVisible ? 'summary' : null : null;
     if (!panel) return;
     if (event.key === 'Escape') { event.preventDefault(); setPanel(panel, false); }
-    if (event.key === 'Tab') { const items = [...$(panel).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(item => !item.closest('[hidden]') && item.getClientRects().length), first = items[0], last = items.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }
+    if (event.key === 'Tab') { const items = [...$(panel).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],summary')].filter(item => !item.closest('[hidden]') && item.getClientRects().length), first = items[0], last = items.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }
   });
-  $('admin-toggle-slot').addEventListener('click', () => { if (panelMobile()) { historyVisible = false; summaryVisible = false; applyPanels(); } });
-  panelMedia?.addEventListener('change', () => { historyVisible = panelMobile() ? false : panelPrefs.history !== false; summaryVisible = !panelMobile() && panelPrefs.summary === true; applyPanels(); });
-  window.addEventListener('storage', event => { if (event.key !== panelKey || panelMobile()) return; try { const parsed = JSON.parse(event.newValue || '{}'); panelPrefs = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { history: parsed.history !== false, summary: parsed.summary === true } : {}; historyVisible = panelPrefs.history !== false; summaryVisible = panelPrefs.summary === true; applyPanels(); } catch {} });
+  panelMedia?.addEventListener('change', () => { historyPreview = false; pointerInSidebar = false; historyVisible = panelMobile() ? false : panelPrefs.history === true; summaryVisible = !panelMobile() && panelPrefs.summary === true; applyPanels(); });
+  window.addEventListener('storage', event => { if (event.key !== panelKey || panelMobile()) return; try { const parsed = JSON.parse(event.newValue || '{}'); panelPrefs = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { history: parsed.history === true, summary: parsed.summary === true } : {}; historyVisible = panelPrefs.history === true; summaryVisible = panelPrefs.summary === true; applyPanels(); } catch {} });
+  installStudioNavigation();
   applyPanels();
 
   auth.bindForm({ form: $('login-form'), heading: $('login-heading'), description: $('login-description'), status: $('login-status'), error: $('login-error'), workspace: 'studio', onAuthenticated: unlock });

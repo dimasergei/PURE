@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const root = path.join(__dirname, '..'), clone = value => JSON.parse(JSON.stringify(value));
-const sources = ['admin-auth.js', 'admin-experience.js', 'admin-studio-apps.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'].map(name => fs.readFileSync(path.join(root, name), 'utf8'));
+const sources = ['admin-auth.js', 'admin-experience.js', 'admin-studio-apps.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio-activity.js', 'admin-studio-confirmation.js', 'admin-studio.js'].map(name => fs.readFileSync(path.join(root, name), 'utf8'));
 const html = fs.readFileSync(path.join(root, 'admin-studio.html'), 'utf8'), tick = () => new Promise(resolve => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const id = n => '11111111-1111-4111-8111-' + String(n).padStart(12, '0');
@@ -289,7 +289,7 @@ test('project and scoped memory forms persist records and supply the project ide
   const h = await harness(t); await h.panel('Projects'); h.click('New project'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier launch'; form.elements.instructions.value = 'Compare quality and lead times.'; submit(h, form); await settle();
   assert.equal(h.api.projects[0].name, 'Supplier launch'); assert.equal(h.$('project-select').value, h.api.projects[0].id);
   h.click('Memory'); await settle(); h.click('New memory'); form = h.$('dialog-content').querySelector('form'); form.elements.title.value = 'Delivery target'; form.elements.content.value = 'Ship within two weeks.'; submit(h, form); await settle(); assert.equal(h.api.memories[0].project_id, h.api.projects[0].id);
-  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Build the plan.'); const body = calls(h.api, 'run_start')[0].body; assert.equal(body.project_id, h.api.projects[0].id); assert.equal(body.project_version, 1); assert.equal(body.mode, 'work'); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /read_file.*completed/);
+  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Build the plan.'); const body = calls(h.api, 'run_start')[0].body; assert.equal(body.project_id, h.api.projects[0].id); assert.equal(body.project_version, 1); assert.equal(body.mode, 'work'); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /Read files/); assert.doesNotMatch(h.$('run').textContent, /read_file|Completed/);
   await h.panel('Projects'); h.click('Archive'); [...h.$('dialog-content').querySelectorAll('.st-notice button')].find(item => item.textContent === 'Archive').click(); await settle(); h.$('dialog-close').click(); await h.send('Continue this work.'); assert.equal(calls(h.api, 'run_start').length, 1); assert.match(h.$('notice').textContent, /project is archived/); assert.equal(h.$('project-select').value, '');
 });
 test('uploads transfer raw bytes without session credentials and ready file IDs reach the run', async t => {
@@ -484,10 +484,30 @@ test('files can be detached in the library and scope changes hide stale rows unt
 });
 test('Gmail setup requires explicit OAuth client credentials and keeps them out of the connection listing', async t => {
   const h = await harness(t); await h.panel('Connections'); h.click('Gmail'); const form = h.$('dialog-content').querySelector('form');
-  assert.equal(form.elements.endpoint.value, 'https://gmailmcp.googleapis.com/mcp/v1self'); assert.equal(form.elements.auth_type.value, 'oauth'); assert.equal(form.elements.oauth_client_id.required, true); assert.equal(form.elements.oauth_client_secret.required, true); assert.equal(form.querySelector('details').open, true);
+  assert.equal(form.elements.endpoint.value, 'https://gmailmcp.googleapis.com/mcp/v1'); assert.equal(form.elements.auth_type.value, 'oauth'); assert.equal(form.elements.oauth_client_id.required, true); assert.equal(form.elements.oauth_client_secret.required, true); assert.equal(form.querySelector('details').open, true);
   submit(h, form); await settle(); assert.equal(calls(h.api, 'connection_save').length, 0);
   form.elements.oauth_client_id.value = 'synthetic-google-client'; form.elements.oauth_client_secret.value = 'synthetic-google-secret'; submit(h, form); assert.equal(form.elements.oauth_client_secret.value, ''); await settle();
-  const body = calls(h.api, 'connection_save')[0].body; assert.equal(body.oauth_client_id, 'synthetic-google-client'); assert.equal(body.oauth_client_secret, 'synthetic-google-secret'); assert.equal(body.allow_writes, false); assert.doesNotMatch(h.$('dialog-content').textContent, /synthetic-google-secret/); assert.match(h.$('dialog-content').textContent, /Needs authorization/);
+  const body = calls(h.api, 'connection_save')[0].body; assert.equal(body.oauth_client_id, 'synthetic-google-client'); assert.equal(body.oauth_client_secret, 'synthetic-google-secret'); assert.equal(body.allow_writes, true); assert.doesNotMatch(h.$('dialog-content').textContent, /synthetic-google-secret/); assert.match(h.$('dialog-content').textContent, /Needs authorization/);
+});
+test('enabling Stripe changes opens provider consent while its existing Work grant stays read-only', async t => {
+  const api = fixture(); api.connections = [{ id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', state: 'connected', cost_kind: 'free', allow_writes: false, tool_count: 11, version: 4 }];
+  api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
+  const h = await harness(t, api); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Read access/);
+  h.click('Enable changes'); await settle();
+  assert.equal(calls(api, 'connection_save').length, 1); assert.equal(calls(api, 'connection_save')[0].body.allow_writes, true);
+  assert.equal(api.connections[0].allow_writes, false); assert.equal(api.connections[0].state, 'connected'); assert.equal(api.connections[0].authorization_pending, true);
+  assert.equal(calls(api, 'connection_authorize').length, 1); assert.equal(calls(api, 'connection_authorize')[0].body.version, 5);
+  assert.match(h.$('dialog-content').textContent, /Changes awaiting authorization/); assert.doesNotMatch(h.$('dialog-content').textContent, /Changes enabled/);
+  const link = h.$('dialog-content').querySelector('[data-authorization-link]'); assert.equal(link.href, 'https://accounts.example.test/authorize'); assert.equal(h.doc.activeElement, link);
+  assert.equal(h.$('dialog-content').querySelector('[data-stripe-work-selection]').checked, true);
+  h.click('Edit'); const form = h.$('dialog-content').querySelector('form'); assert.equal(form.querySelector('.st-toggle-row input').checked, true); assert.match(form.textContent, /Read and write/);
+  assert.equal(calls(api, 'run_start').length, 0);
+});
+test('new connection presets enable changes and connected OAuth accounts can renew their provider grant', async t => {
+  const api = fixture(); api.connections = [{ id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', state: 'connected', cost_kind: 'free', allow_writes: true, tool_count: 11, version: 4 }];
+  const h = await harness(t, api); await h.panel('Connections'); h.click('Reconnect'); await settle(); assert.equal(calls(api, 'connection_authorize').length, 1); assert.equal(calls(api, 'connection_save').length, 0);
+  h.click('Stripe tools'); assert.equal(h.$('dialog-content').querySelector('.st-toggle-row input').checked, true);
+  h.click('Cancel'); await settle(); h.click('GitHub'); assert.equal(h.$('dialog-content').querySelector('.st-toggle-row input').checked, true);
 });
 test('configured Stripe read access is tested before the UI claims it is connected', async t => {
   const api = fixture(), fetch = api.fetch;
@@ -557,40 +577,49 @@ test('saved file rows never render NaN when their size metadata is absent or inv
 const activityEvent = (run, type, payload) => { const value = { run_id: run.id, seq: ++run.last_seq, type, payload }; run.events.push(value); run.emit?.(value); return value; };
 const paintActivity = async () => { await settle(); await new Promise(resolve => setTimeout(resolve, 90)); await settle(); };
 
-test('live activity uses actual action labels and stable icons, preserves expanded details during tokens, and replays completed work', async t => {
+test('plain activity preserves expanded details and keyboard focus during tokens and replays completed work', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Inspect the page and update the file.'); const run = api.runs[0]; await paintActivity();
   const row = key => h.$('run').querySelector('[data-step-id="' + key + '"]');
   assert.equal(row(id(90)).dataset.status, 'completed'); assert.equal(row(id(90)).querySelector('.st-step-label').textContent, 'Read files');
   activityEvent(run, 'tool_started', { step_id: id(91), name: 'computer_action', activity: 'run_commands', summary: 'Run the requested shell command.' }); await paintActivity();
-  const active = row(id(91)), glyph = active.querySelector('svg').outerHTML; assert.equal(active.dataset.status, 'running'); assert.equal(active.querySelector('.st-step-label').textContent, 'Running commands'); assert.equal(active.open, false); assert.notEqual(glyph, row(id(90)).querySelector('svg').outerHTML);
+  const active = row(id(91)); assert.equal(active.dataset.status, 'running'); assert.equal(active.querySelector('.st-step-label').textContent, 'Running commands'); assert.equal(active.open, false); assert.equal(active.querySelector('svg,img,.st-step-meta'), null);
   assert.equal(h.$('run').querySelector('.st-activity-status').dataset.hasActiveStep, 'true'); active.open = true; active.querySelector('summary').focus(); const activity = h.$('run').firstChild;
   api.delta(run, 'The page inspection is underway.'); await paintActivity(); assert.equal(h.$('run').firstChild, activity); assert.equal(row(id(91)), active); assert.equal(h.doc.activeElement, active.querySelector('summary'));
   activityEvent(run, 'tool_result', { step_id: id(91), name: 'computer_action', content: '<script>window.insecure=true</script>Command completed.' }); await paintActivity();
-  assert.equal(row(id(91)).dataset.status, 'completed'); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(91)).querySelector('svg').outerHTML, glyph); assert.equal(row(id(91)).open, true); assert.equal(h.doc.activeElement, row(id(91)).querySelector('summary')); assert.equal(row(id(91)).querySelector('script'), null);
+  assert.equal(row(id(91)).dataset.status, 'completed'); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(91)).open, true); assert.equal(h.doc.activeElement, row(id(91)).querySelector('summary')); assert.equal(row(id(91)).querySelector('script,pre,code,img,svg'), null); assert.doesNotMatch(row(id(91)).textContent, /window.insecure|computer_action/);
   activityEvent(run, 'tool_started', { step_id: id(92), name: 'computer_action', activity: 'inspect_page', app: 'chromium' }); await paintActivity();
-  assert.equal(row(id(92)).querySelector('img').getAttribute('src'), '/assets/studio-apps/chromium.svg'); assert.match(row(id(92)).querySelector('summary').getAttribute('aria-label'), /Chromium/);
+  assert.equal(row(id(92)).querySelector('summary').getAttribute('aria-label'), 'Checking a page'); assert.equal(row(id(92)).querySelector('img,svg'), null);
   activityEvent(run, 'tool_result', { step_id: id(92), name: 'computer_action', content: 'Observed the rendered page.' }); api.finish(run); await paintActivity();
-  assert.equal(row(id(92)).querySelector('.st-step-label').textContent, 'Inspected a page'); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'completed');
+  assert.equal(row(id(92)).querySelector('.st-step-label').textContent, 'Checked a page'); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status'), null); assert.doesNotMatch(h.$('run').textContent, /Completed/);
   h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
-  assert.equal(h.$('run').querySelectorAll('.st-step').length, 3); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(92)).querySelector('img').getAttribute('src'), '/assets/studio-apps/chromium.svg'); assert.equal(calls(api, 'run_start').length, 1);
+  assert.equal(h.$('run').querySelectorAll('.st-step').length, 3); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(92)).querySelector('.st-step-label').textContent, 'Checked a page'); assert.equal(row(id(92)).querySelector('img,svg'), null); assert.equal(calls(api, 'run_start').length, 1);
+});
+
+test('saved connection JSON becomes one short human summary without payloads or completion badges', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Check the connections.'); const run = api.runs[0];
+  const records = ['GitHub', 'Vercel', 'Supabase', 'Tavily', 'Gmail', 'Stripe'].map((name, index) => ({ id: id(101 + index), name, state: 'connected', allow_writes: index < 4, cost_kind: 'free', tool_count: 25 }));
+  activityEvent(run, 'tool_started', { step_id: id(99), name: 'list_connections', activity: 'connections', summary: 'Check the account connections enabled for this task.' });
+  activityEvent(run, 'tool_result', { step_id: id(99), name: 'list_connections', activity: 'connections', content: JSON.stringify(records) }); api.finish(run); await paintActivity();
+  const check = () => { const row = h.$('run').querySelector('[data-step-id="' + id(99) + '"]'); assert.ok(row); row.open = true; assert.equal(row.querySelector('summary').textContent, 'Checked connections'); assert.equal(row.querySelector('.st-step-details').textContent, 'Checked the six connected apps. Two currently allow viewing only.'); assert.equal(row.querySelector('pre,code,strong,img,svg,.st-step-meta'), null); assert.doesNotMatch(row.textContent, /list_connections|allow_writes|tool_count|11111111|GitHub|Stripe|Completed|\{\s*"/); assert.ok(row.textContent.length < 120); };
+  check(); h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity(); check(); assert.equal(calls(api, 'run_start').length, 1);
 });
 
 for (const reason of ['awaiting_tool', 'approval_required', 'PROVIDER_RATE_LIMITED']) test('activity pauses honestly for ' + reason + ' and cancellation never completes an unfinished tool', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Run the task.'); const run = api.runs[0];
   activityEvent(run, 'tool_started', { step_id: id(91), name: 'computer_action', activity: 'run_commands' }); run.status = 'waiting'; activityEvent(run, 'waiting', { reason, message: 'Waiting for the next step.', retryable: reason !== 'approval_required', ...(reason === 'approval_required' ? { approval: { step_key: 'tool:1:0', name: 'computer_action', args: { operation: 'shell' } } } : {}) }); await paintActivity();
-  const row = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(row.dataset.status, reason === 'awaiting_tool' ? 'running' : 'waiting'); assert.equal(row.querySelector('.st-step-meta').textContent, reason === 'awaiting_tool' ? 'Running' : 'Paused'); assert.doesNotMatch(row.querySelector('.st-step-label').textContent, /Ran commands/);
+  const row = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(row.dataset.status, reason === 'awaiting_tool' ? 'running' : 'waiting'); assert.equal(row.querySelector('.st-step-label').textContent, reason === 'awaiting_tool' ? 'Running commands' : 'Paused while running commands'); assert.equal(row.querySelector('.st-step-meta'), null); assert.doesNotMatch(row.querySelector('.st-step-label').textContent, /Ran commands/);
   if (reason === 'approval_required') assert.match(h.$('run').textContent, /Approve action/); else assert.ok([...h.$('run').querySelectorAll('button')].some(button => button.textContent === 'Continue'));
-  api.finish(run, 'cancelled'); await paintActivity(); const stopped = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(stopped.dataset.status, 'cancelled'); assert.equal(stopped.querySelector('.st-step-meta').textContent, 'Stopped'); assert.equal(h.$('run').querySelector('[data-status=running]'), null);
+  api.finish(run, 'cancelled'); await paintActivity(); const stopped = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(stopped.dataset.status, 'cancelled'); assert.equal(stopped.querySelector('.st-step-label').textContent, 'Stopped this step'); assert.equal(stopped.querySelector('.st-step-meta'), null); assert.equal(h.$('run').querySelector('[data-status=running]'), null);
 });
 
-test('tool errors and interrupted runs stay static without successful completion labels or invented app icons', async t => {
+test('tool errors and interrupted runs stay static with clear failure text and no successful completion claims', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Inspect the deployment.'); const run = api.runs[0];
   activityEvent(run, 'tool_started', { step_id: id(91), name: 'call_connection_tool', activity: 'read_records', app: 'vercel' });
   activityEvent(run, 'tool_result', { step_id: id(91), name: 'call_connection_tool', content: 'The service rejected the request.', error: { code: 'TOOL_REPORTED_ERROR' } });
   activityEvent(run, 'tool_started', { step_id: id(92), name: 'unknown_tool', activity: '<svg onload=alert(1)>', app: 'https://unknown.example/logo.svg' }); await paintActivity();
-  const failed = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'), unknown = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(failed.dataset.status, 'failed'); assert.equal(failed.querySelector('.st-step-meta').textContent, 'Failed'); assert.equal(failed.querySelector('img').getAttribute('src'), '/assets/studio-apps/vercel.svg'); assert.equal(unknown.dataset.activity, 'tool'); assert.equal(unknown.querySelector('img'), null);
+  const failed = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'), unknown = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(failed.dataset.status, 'failed'); assert.equal(failed.querySelector('.st-step-label').textContent, 'Could not check the records'); assert.equal(failed.querySelector('img,svg,.st-step-meta'), null); assert.equal(unknown.dataset.activity, 'tool'); assert.equal(unknown.querySelector('img'), null);
   run.status = 'failed'; api.threads[0].active_run_id = null; activityEvent(run, 'run_failed', { run: { id: run.id, thread_id: run.thread_id, status: 'failed' }, message: 'Execution was interrupted.' }); run.controller.close(); run.controller = null; run.emit = null; await paintActivity();
-  const interrupted = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(interrupted.dataset.status, 'waiting'); assert.equal(interrupted.querySelector('.st-step-meta').textContent, 'Interrupted'); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'failed'); assert.equal(h.$('run').querySelector('[onload]'), null);
+  const interrupted = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(interrupted.dataset.status, 'waiting'); assert.equal(interrupted.querySelector('.st-step-label').textContent, 'Step interrupted'); assert.equal(interrupted.querySelector('.st-step-meta'), null); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'failed'); assert.equal(h.$('run').querySelector('[onload]'), null);
 });
 
 test('one primary composer slot switches voice, send, and stop across drafts, attachments, and running tasks', async t => {

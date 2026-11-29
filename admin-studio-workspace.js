@@ -111,7 +111,7 @@
       value.row.classList.add('st-connection-card'); heading.classList.add('st-service-identity'); heading.replaceChildren(connectionIcon(appId), node('span', null, name)); return value;
     }
     function external(text, href) { const link = node('a', 'st-button', text), url = new URL(href, location.origin); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return node('span', null, 'Setup link unavailable'); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; return link; }
-    function open(tab = currentTab, trigger) {
+    function open(tab = currentTab, trigger, authorizeId = null) {
       const sections = [['projects', 'Projects'], ['memory', 'Memory'], ['tasks', 'Tasks'], ['connections', 'Connections'], ['computer', 'Computer']];
       if (!sections.some(([id]) => id === tab)) tab = 'projects';
       currentTab = tab; const content = ctx.openDialog('Workspace', trigger), ticket = ++sequence, epoch = ctx.epoch();
@@ -222,12 +222,12 @@
           }
         }).catch(error => { if (alive()) { readiness.textContent = 'Background execution status is unavailable.'; loadFailed(list, error); } });
       } else if (tab === 'connections') {
-        body.append(node('p', 'st-dialog-description', 'Connect a public HTTPS MCP server, then choose which connections Work can use. Account authorization belongs to this Studio workspace.'));
+        body.append(node('p', 'st-dialog-description', 'Connect your accounts and choose which ones Work can use. Changes are enabled by default, within the permissions you authorize with each service.'));
         const list = node('div', 'st-resource-list'); body.append(list); loading(list);
         function edit(item = null) {
           const form = node('form', 'st-form'), heading = node('h3', 'st-service-identity'), title = node('span', null, item?.id ? 'Edit connection' : 'Connect an MCP server'); body.replaceChildren(heading, form);
           const name = field(form, 'Name', 'name', item?.name || ''); name.required = true; name.maxLength = 100;
-          const endpoint = field(form, 'HTTPS MCP endpoint', 'endpoint', item?.endpoint || ''); endpoint.type = 'url'; endpoint.required = true; endpoint.placeholder = 'https://service.example/mcp';
+          const endpoint = field(form, 'HTTPS MCP endpoint', 'endpoint', item?.requested_endpoint || item?.endpoint || ''); endpoint.type = 'url'; endpoint.required = true; endpoint.placeholder = 'https://service.example/mcp';
           const auth = select(form, 'Authentication', 'auth_type', [['oauth', 'Sign in with OAuth'], ['bearer', 'Bearer token'], ['none', 'No authentication']], item?.auth_type || 'oauth');
           const secret = field(form, 'Bearer token', 'bearer_token', ''); secret.type = 'password'; secret.maxLength = 16000; secret.autocomplete = 'new-password'; secret.placeholder = item?.id ? 'Leave blank to keep the existing token' : 'Stored securely on the server';
           const oauth = node('details', 'st-connection-oauth'), oauthSummary = node('summary', null, 'OAuth client settings'); oauth.append(oauthSummary); form.append(oauth);
@@ -241,16 +241,19 @@
           const showService = () => heading.replaceChildren(connectionIcon(modules.apps?.identify(endpoint.value.trim())), title);
           auth.onchange = showSecret; endpoint.addEventListener('input', () => { showSecret(); showService(); }); showSecret(); showService();
           const cost = select(form, 'Service charges', 'cost_kind', [['unknown', 'Unknown — excluded from free runs'], ['free', 'This server’s tools are free'], ['paid', 'This server may charge']], item?.cost_kind || 'unknown');
-          const writes = toggle(form, 'Allow this connection to change external data', item?.allow_writes === true);
+          const writes = toggle(form, 'Allow this connection to change external data', item?.requested_allow_writes ?? item?.allow_writes ?? true);
+          const accessHelp = node('p', 'st-form-help'); form.append(accessHelp);
+          const explainAccess = () => { const app = modules.apps?.identify(endpoint.value.trim()); accessHelp.textContent = app === 'stripe' ? 'Choose Read and write for the intended Stripe account when you authorize. Existing access stays available until the new authorization succeeds.' : app === 'gmail' ? 'Authorize Gmail to use its available mailbox and messaging tools. Google may ask you to confirm an action before it runs.' : 'The connected account’s own permissions determine which actions Studio can perform.'; };
+          endpoint.addEventListener('input', explainAccess); explainAccess();
           const save = button('Save and test connection', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
-          form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; const payload = { id: item?.id || null, version: item?.version || null, name: name.value.trim(), endpoint: endpoint.value.trim(), auth_type: auth.value, allow_writes: writes.checked, cost_kind: cost.value }; if (secret.value && auth.value === 'bearer') payload.bearer_token = secret.value; if (auth.value === 'oauth') { if (clientId.value.trim()) payload.oauth_client_id = clientId.value.trim(); if (clientSecret.value) payload.oauth_client_secret = clientSecret.value; } secret.value = ''; clientSecret.value = ''; save.disabled = true; const result = await perform('connection_save', payload); if (alive()) { save.disabled = false; if (result) open('connections', trigger); } };
+          form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; const payload = { id: item?.id || null, version: item?.version || null, name: name.value.trim(), endpoint: endpoint.value.trim(), auth_type: auth.value, allow_writes: writes.checked, cost_kind: cost.value }; if (secret.value && auth.value === 'bearer') payload.bearer_token = secret.value; if (auth.value === 'oauth') { if (clientId.value.trim()) payload.oauth_client_id = clientId.value.trim(); if (clientSecret.value) payload.oauth_client_secret = clientSecret.value; } secret.value = ''; clientSecret.value = ''; save.disabled = true; const result = await perform('connection_save', payload); if (alive()) { save.disabled = false; if (result) open('connections', trigger, result.connection?.authorization_pending ? result.connection.id : null); } };
         }
         const preset = (appId, label, item, primary = false) => { const control = button('', 'st-button st-connection-preset' + (primary ? ' st-primary' : ''), () => edit(item)); control.append(connectionIcon(appId), node('span', null, label)); return control; };
         const presets = node('div', 'st-resource-actions st-connection-presets'); presets.append(
           preset('github', 'GitHub', { name: 'GitHub', endpoint: 'https://api.githubcopilot.com/mcp/', auth_type: 'bearer', cost_kind: 'unknown' }),
           preset('vercel', 'Vercel', { name: 'Vercel', endpoint: 'https://mcp.vercel.com/', auth_type: 'oauth', cost_kind: 'unknown' }),
-          preset('stripe', 'Stripe tools', { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
-          preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1self', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
+          preset('stripe', 'Stripe tools', { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', cost_kind: 'free', allow_writes: true }),
+          preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1', auth_type: 'oauth', cost_kind: 'free', allow_writes: true }),
           preset(null, 'Add MCP connection', null, true)); body.append(presets);
         function syncNativeServices() { syncStripeControls(); }
         function nativeServices(services) {
@@ -269,8 +272,15 @@
           if (!result) return;
           loaded(list); connections = result.connections || []; nativeServices(result.native_services);
           if (!connections.length && !list.children.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.'));
+          let authorizeAfterRender = null;
+          async function authorizeConnection(item, row) {
+            const result = await perform('connection_authorize', { id: item.id, version: item.version }, item.authorization_pending ? 'Finish authorization with the service to enable changes. Your existing access remains available.' : 'Continue authorization in the connected service.');
+            if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); }
+          }
           for (const item of connections) {
             const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state);
+            row.copy.append(node('span', 'st-state-tag', item.authorization_pending ? 'Changes awaiting authorization' : item.allow_writes ? 'Changes enabled' : 'Read access'));
+            if (item.authorization_pending) row.copy.append(node('p', 'st-form-help', 'Your existing access stays available while you finish authorization.'));
             const eligible = item.state === 'connected' && item.cost_kind === 'free', selectedStripe = officialStripeOAuth(item) && enabled.has(item.id);
             if (item.state === 'connected' || officialStripeOAuth(item)) {
               if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.'));
@@ -278,12 +288,16 @@
               if (officialStripeOAuth(item)) use.dataset.stripeWorkSelection = item.id;
               use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); if (!eligible) use.disabled = true; syncNativeServices(); preferences({ enabled_connection_ids: [...enabled] }); };
             }
-            if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => {
-              const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.');
-              if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); }
+            const gmailUpgrade = /^https:\/\/gmailmcp\.googleapis\.com\/mcp\/v1self\/?$/.test(item.endpoint || '');
+            if ((!item.allow_writes || gmailUpgrade) && !item.authorization_pending) row.actions.append(button(gmailUpgrade && item.allow_writes ? 'Upgrade Gmail tools' : 'Enable changes', 'st-button', async () => {
+              const result = await perform('connection_save', { id: item.id, version: item.version, name: item.name, endpoint: gmailUpgrade ? 'https://gmailmcp.googleapis.com/mcp/v1' : item.endpoint, auth_type: item.auth_type, allow_writes: true, cost_kind: item.cost_kind });
+              if (result?.connection) open('connections', trigger, result.connection.authorization_pending || result.connection.state === 'needs_authorization' ? item.id : null);
             }));
+            if (item.auth_type === 'oauth') row.actions.append(button(item.authorization_pending ? 'Finish authorization' : item.state === 'needs_authorization' ? 'Authorize' : 'Reconnect', 'st-button', () => authorizeConnection(item, row)));
             row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row);
+            if (item.id === authorizeId && item.auth_type === 'oauth') authorizeAfterRender = () => authorizeConnection(item, row);
           }
+          if (authorizeAfterRender) void authorizeAfterRender();
         }).catch(error => loadFailed(list, error));
       } else {
         body.append(node('p', 'st-dialog-description', 'Install the companion on your computer and explicitly choose a working folder. Devices appear online only after the installed companion connects. Shell and browser access are optional permissions.'));
