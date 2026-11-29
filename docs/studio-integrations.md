@@ -1,0 +1,77 @@
+# Studio account integrations
+
+Studio uses its own account authorization. Connections in another application
+do not transfer credentials or account sessions into PURE.
+
+## Stripe
+
+The owner's Work mode has four native read tools when the existing server
+`STRIPE_SECRET_KEY` is configured:
+
+- `stripe_account`: account identity, currency, and payment readiness.
+- `stripe_balance`: available and pending balances, with live/test mode.
+- `stripe_list`: paged payments, charges, customers, invoices, refunds,
+  subscriptions, products, and prices. Customer email matching is exact.
+- `stripe_retrieve`: a record by a previously discovered type and ID.
+
+This bridge only sends `GET` requests to `https://api.stripe.com/v1/` and pins
+API version `2026-11-18.endive`. It does not change the storefront payment
+provider, checkout feature flags, or Stripe account billing. The model cannot
+provide an API key, host, HTTP method, connected-account header, or arbitrary
+API path. Returned fields exclude client secrets, bank details, and card data.
+Each execution checks the active owner before reading provider data.
+
+**Connections → Stripe → Test access** performs a read-only account check.
+“Configured” means a supported server key is present; “connected” requires a
+successful provider response. The production build also prints a small status
+diagnostic without the key, account identifier, balances, or private records.
+
+For broader Stripe tools, use the **Stripe tools** preset and authorize the
+official `https://mcp.stripe.com` OAuth connection. Its enabled state and write
+permissions use the same controls as other connections. Stripe account rules
+and charges for business actions remain in effect. No payment is created,
+refunded, or changed by setup or access checks.
+
+Official references:
+
+- [Stripe MCP](https://docs.stripe.com/mcp)
+- [Stripe API versioning](https://docs.stripe.com/api/versioning)
+
+## Gmail
+
+Use the **Gmail** preset in Connections. It targets Google's official
+`https://gmailmcp.googleapis.com/mcp/v1self` endpoint, which is the supported
+fallback for hosts that do not implement Google MCP form elicitation. This
+endpoint exposes a limited set of tools and results. Studio discovers the
+actual tool list and does not claim access to tools that Google omits.
+
+Google requires a registered OAuth app for this connection; it does not support
+dynamic registration or client-ID metadata documents.
+
+1. Open Google's [Gmail MCP setup guide](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server)
+   and choose **Set up personal mode** for a single-owner account, or configure
+   a Google Cloud project with Gmail API and Gmail MCP API enabled.
+2. Create a **Web application** OAuth client. Select **Use this client for an
+   AI-powered agent**. Register this exact redirect URI:
+   `https://getpurelabs.com/api/customer-config?studio=oauth_callback`.
+3. In Studio's Gmail connection form, enter the generated **OAuth client ID**
+   and **OAuth client secret**, then save. These are encrypted on the server;
+   edit forms never reveal them. Blank edit fields retain saved credentials.
+4. Choose **Authorize**, continue to Google's page, and approve the requested
+   account access. OAuth uses PKCE, a browser-bound one-use state cookie,
+   server-side token exchange, and offline refresh permission.
+5. After returning to Studio, choose **Test** and enable the connected account
+   for Work.
+
+Read-only Gmail connections request `gmail.readonly`. When the owner enables
+changes, Studio requests `gmail.modify`, `gmail.compose`, and
+`gmail.settings.basic`. Changing that permission requires a new consent grant.
+Google's own account, organization, and form-elicitation policies still apply.
+Saving an OAuth app or discovering an anonymous tool catalog never marks the
+account connected; account authorization must complete first.
+
+No email is sent by setup, saving, authorization, or a connection test. Work
+uses only tools exposed by Google and allowed by the connection's permissions.
+
+Official reference for the fallback's limits:
+[Google MCP approvals and endpoints](https://developers.google.com/workspace/guides/mcp-elicitation).

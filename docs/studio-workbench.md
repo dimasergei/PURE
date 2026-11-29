@@ -10,10 +10,14 @@ delegated TEAM sessions cannot access it.
 
 Studio fills the browser viewport. Administration navigation, conversation
 history, and Summary can be toggled independently on desktop; phone panels open
-as dismissible overlays. The header contains the workspace name, New chat,
-Summary, and conversation options. The composer groups attachments and workspace
-tools under its plus menu, alongside model selection, work focus, Chat/Work,
-dictation, and voice. Summary displays saved project, routing, cost policy,
+as dismissible overlays. The header contains the workspace name, centered
+Chat/Work selector, New chat, Summary, and conversation options. The empty
+conversation shows the PURE favicon and “What are we working on?” The composer
+says “Ask anything” and groups attachments and workspace tools under its plus
+menu. The compact composer grows with the draft, keeps the shortened model
+selector on the right, and swaps its main Voice action for Send when a draft or
+attachment is present. Dictation remains separate. Conversation context is
+available in Summary and conversation options. Summary displays project, routing, cost policy,
 context, draft files, and task progress; it is not a generated synopsis.
 
 Dashboard appearance defaults to dark. The shared sidebar's Light/Dark switch
@@ -32,11 +36,11 @@ free models, Studio preserves the draft, shows the available credit-funded
 models, and waits for an explicit routing choice. An included or prepaid Venice
 credit balance does not make a priced model eligible for free-only routing.
 
-**Auto · Venice credits** is an explicit opt-in. Choose it in Models and routing,
-review the credit-use explanation, and approve a positive per-run USD budget.
-Studio then selects a compatible Venice model using task type, tool support,
-modalities, context, and published pricing. A specific credit-funded model uses
-the same budget approval. Choosing or dismissing a picker never starts a model
+**Auto · Venice credits** is an explicit opt-in in Models and routing. Studio
+then selects a compatible Venice model using task type, tool support,
+modalities, context, and published pricing. Selecting a credit-funded model or
+automatic credit routing authorizes that routing directly; no budget dialog or
+mandatory per-run spending ceiling is added. Choosing or dismissing a picker never starts a model
 request. New conversations return to Auto · Free. **Chat** handles conversation
 and uploads; **Work** can inspect sources, use tools, save files, and continue
 from results.
@@ -72,6 +76,14 @@ earlier replies incorrectly claimed that account tools were unavailable. This
 step reads connection metadata only; subsequent account operations still use
 the ordinary tool loop and current permissions.
 
+Work activity uses actual persisted tool events. Each action has a matching
+icon, the identified service's local logo where available, a present-tense
+label while running, and a past-tense label after a
+successful result. Only active lines shimmer. Failed, cancelled, and paused
+steps remain static with explicit status, and reduced-motion preferences
+disable the shimmer. Expand an action for its tool name and returned result.
+Reopening a conversation replays the same activity without repeating the tools.
+
 Projects group instructions, conversations, and files. Memory contains visible,
 editable workspace or project notes. Attachments remain available in subsequent
 turns, subject to explicit context and file limits. Deleted files are excluded
@@ -79,7 +91,7 @@ from future context. Long conversations are bounded rather than silently erased.
 
 The microphone captures speech into an editable draft. The separate Voice
 conversation control requires an explicit Start conversation action. Each
-finished spoken turn uses the current chat, model, connections, and budget;
+finished spoken turn uses the current chat, model, and connections;
 Studio reads the reply aloud before listening again. Existing drafts are
 preserved. Rate limits, failed/cancelled tasks, microphone errors, and empty turns
 pause voice without automatically retrying. Closing voice or leaving the page
@@ -109,7 +121,11 @@ Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
 history, or proprietary tools. Each service needs its own connection. Servers
 requiring a registered OAuth application report that requirement. GitHub's MCP
 endpoint supports a user-supplied token; Vercel provides its own MCP OAuth flow.
-An integration is labeled connected only after actual discovery succeeds.
+An OAuth integration is labeled connected only after account authorization and
+actual tool discovery succeed; anonymous tool listings do not prove account
+access. Registered OAuth client IDs and secrets can be saved in the connection
+editor and remain encrypted on the server. See [Stripe and Gmail setup](studio-integrations.md)
+for the native Stripe read tools and Google's supported Gmail authorization flow.
 
 The [computer setup page](https://getpurelabs.com/studio-companion-setup.html)
 and companion README explain pairing. The computer must stay awake and online.
@@ -121,9 +137,11 @@ The companion browser uses its own profile and requires the owner to sign in.
 ## Cost policy
 
 Free-only routing requires verified zero catalogue prices. Credit-funded
-automatic routing requires `auto_paid`, `allow_paid: true`, and a positive
-`budget_usd` up to $5; it does not submit a fixed model ID. Fixed credit-funded
-routing additionally names the selected model. Venice catalogue prices are
+automatic routing uses `auto_paid` and `allow_paid: true`; it does not submit
+a fixed model ID. Fixed credit-funded routing additionally names the selected
+model. The Studio UI sends no per-run budget. The API preserves an optional
+explicit caller-supplied budget, and historical tasks retain their saved
+budgets. Venice catalogue prices are
 normalized to USD per token on the server and displayed per million tokens in
 the picker. Credits are a payment balance; they do not override published prices.
 Budget reservations use the higher published USD or DIEM rate, including

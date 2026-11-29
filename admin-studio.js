@@ -8,7 +8,7 @@
   const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
   const state = { mode: 'chat', modeRevision: 0, runRevision: 0, routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
   const controllers = new Set(), drafts = new Map();
-  let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
+  let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
   const enhanced = () => ['ready', 'needs_connection', 'error'].includes(state.status?.capabilities?.agent?.state);
   const node = (tag, cls, text) => { const value = document.createElement(tag); if (cls) value.className = cls; if (text !== undefined) value.textContent = text; return value; };
@@ -24,6 +24,16 @@
   const locked = () => Boolean(state.busy || state.loading || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active());
   const currentDraftKey = () => state.thread.id || 'new';
   const modelName = id => state.models.find(model => model.id === id)?.name || id || 'Choose a model';
+  function compactModelName(id) {
+    const text = modelName(id).replace(/^[^/:]+\/(?=[^/]+$)/, '').replace(/^[^:]{1,32}:\s+/, '').replace(/\s*(?:\(free\)|:free)$/i, '').replace(/\s+/g, ' ').trim();
+    return text.length > 28 ? text.slice(0, 27).trimEnd() + '…' : text;
+  }
+  function routingDescription() {
+    if (enhanced() && state.routing.mode === 'auto_free') return 'Auto · Free';
+    if (enhanced() && state.routing.mode === 'auto_paid') return 'Auto · ' + creditLabel();
+    const id = enhanced() ? state.routing.model_id : state.thread.model, name = modelName(id);
+    return name + (id && id !== name ? ' · ' + id : '') + (enhanced() ? paidRouting() ? ' · ' + creditLabel() : ' · Free' : '');
+  }
 
   const panelMedia = window.matchMedia?.('(max-width: 1000px)');
   // Mobile keyboards resize the visual viewport even when the layout viewport
@@ -70,7 +80,7 @@
   function renderSummary() {
     if (!summaryVisible) return;
     const run = runs?.snapshot(), project = workspace?.project(), selected = files?.selected() || [];
-    const data = { title: state.thread.title, mode: state.mode, model: $('model-label').textContent, focus: focuses[state.thread.focus], project: project?.name || 'No project selected', context: state.thread.context || '', messages: state.thread.messages.length, connections: workspace?.enabledConnections?.().length || 0, files: selected.map(file => file.name), run: run ? { status: run.status, model_calls: run.model_calls, tools: run.steps?.length || run.tool_calls || 0, reason: run.reason || run.error || '' } : null, paid: paidRouting(), budget: state.routing.budget_usd || 0 };
+    const data = { title: state.thread.title, mode: state.mode, model: routingDescription(), focus: focuses[state.thread.focus], project: project?.name || 'No project selected', context: state.thread.context || '', messages: state.thread.messages.length, connections: workspace?.enabledConnections?.().length || 0, files: selected.map(file => file.name), run: run ? { status: run.status, model_calls: run.model_calls, tools: run.steps?.length || run.tool_calls || 0, reason: run.reason || run.error || '' } : null, paid: paidRouting(), budget: state.routing.budget_usd || 0 };
     const fingerprint = JSON.stringify(data); if (fingerprint === summaryFingerprint) return; summaryFingerprint = fingerprint;
     const target = $('summary-content'); target.replaceChildren();
     const details = node('dl', 'st-summary-list');
@@ -99,6 +109,7 @@
   function voiceBlockReason() {
     if (!allowed()) return 'Sign in to Studio to start a voice conversation.';
     if ($('input').value.trim()) return 'Send or clear the existing message draft before starting a voice conversation.';
+    if (files?.selected().length) return 'Send or remove the attached files before starting a voice conversation.';
     if (locked()) return 'Finish or stop the current task before starting a voice conversation.';
     if (!readyToSend()) return 'Connect Venice AI before starting a voice conversation.';
     if (unavailableFreeRouting()) return 'No verified free Venice model is available. Choose a credit-funded model before starting voice.';
@@ -146,29 +157,39 @@
     $('connection-detail').textContent = !status ? 'Loading your saved work and model catalogue.' : !status.configured ? 'Venice AI is not connected. You can prepare chats and context.' : status.error?.message || 'The provider could not be reached. Your saved conversations and context are still available.';
   }
   function resizeComposer() {
-    const input = $('input'); input.style.height = 'auto';
-    input.style.height = Math.max(40, Math.min(128, input.scrollHeight)) + 'px';
+    const input = $('input'), composer = $('composer'), hasText = Boolean(input.value);
+    composer.classList.remove('is-expanded'); input.style.height = 'auto';
+    const minimum = Number.parseFloat(getComputedStyle(input).minHeight) || 36;
+    input.style.height = minimum + 'px';
+    const expanded = hasText && (input.value.includes('\n') || input.scrollHeight > 48);
+    composer.classList.toggle('is-expanded', expanded); input.style.height = 'auto';
+    input.style.height = (hasText ? Math.max(minimum, Math.min(180, input.scrollHeight)) : minimum) + 'px';
+    input.style.overflowY = hasText && input.scrollHeight > input.clientHeight + 1 ? 'auto' : 'hidden';
   }
   function controls() {
     const busy = locked(), model = state.thread.model, modern = enhanced(), running = modern && (runs?.active() || state.thread.active_run_id);
+    const responding = Boolean(state.streaming || running), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation);
     $('send').disabled = busy || !readyToSend() || unavailableFreeRouting() || (modern && workspace?.canRun() === false) || (!modern && (!model || !state.models.some(item => item.id === model))) || (!$('input').value.trim() && !files?.selected().length) || files?.busy();
-    $('send').hidden = Boolean(state.streaming || running); $('stop').hidden = !(state.streaming || running);
+    $('send').hidden = responding || (!hasDraft && canOpenVoice); $('stop').hidden = !responding;
+    $('voice-conversation').hidden = responding || hasDraft || !canOpenVoice;
+    $('voice-conversation').disabled = !allowed() || Boolean(state.busy || state.loading);
+    $('composer').dataset.primaryAction = responding ? 'stop' : hasDraft || !canOpenVoice ? 'send' : 'voice';
     $('stop').disabled = Boolean(state.streaming?.stopping || runs?.snapshot()?.cancelling || runs?.snapshot()?.cancel_requested || (running && !runs?.snapshot()?.id));
     $('input').disabled = Boolean(state.busy || state.loading);
+    $('conversation').setAttribute('aria-busy', String(Boolean(state.loading)));
     $('new').disabled = Boolean(state.busy || state.streaming); $('new-top').disabled = $('new').disabled;
-    $('model-open').disabled = busy; $('context-open').disabled = busy;
+    $('model-open').disabled = busy;
     $('thread-options').disabled = !allowed();
     $('thread-title').textContent = state.thread.title;
     $('thread-title').title = state.thread.title;
-    $('model-label').textContent = modern ? state.routing.mode === 'auto_free' ? 'Auto · Free' : state.routing.mode === 'auto_paid' ? 'Auto · '+creditLabel() : modelName(state.routing.model_id) + (paidRouting() ? ' · '+creditLabel() : ' · Free') : modelName(model);
-    $('model-open').title = modern ? $('model-label').textContent : model || 'Choose a model';
+    $('model-label').textContent = modern ? state.routing.mode === 'auto_free' ? 'Auto · Free' : state.routing.mode === 'auto_paid' ? 'Auto · ' + (state.routing.provider_scope === 'both' ? 'Both' : providerName(state.routing.provider_scope || 'venice')) : compactModelName(state.routing.model_id) : compactModelName(model);
+    $('model-open').title = routingDescription(); $('model-open').setAttribute('aria-label', 'Models and routing. Current: ' + routingDescription());
+    $('send').title = 'Send with ' + routingDescription();
     $('mode').hidden = !modern;
     for (const item of $('mode').querySelectorAll('button')) { item.setAttribute('aria-pressed', String(item.dataset.mode === state.mode)); item.disabled = busy; }
     $('attach-open').hidden = !modern; $('attach-open').disabled = busy;
     $('workspace-open').hidden = !modern; $('mobile-workspace').hidden = !modern; $('workspace-links').hidden = !modern;
     for (const item of $('add-menu').querySelectorAll('[data-st-files],[data-st-workspace]')) item.hidden = !modern;
-    $('focus-label').textContent = focuses[state.thread.focus] || focuses.general;
-    $('context-open').setAttribute('aria-label', 'Work focus: ' + (focuses[state.thread.focus] || focuses.general) + '. Edit context and instructions');
     $('save-status').textContent = state.loading ? 'Loading…' : state.busy ? 'Saving…' : state.streaming ? 'Writing…' : state.thread.active_request ? 'Reply running' : state.thread.id ? 'Saved' : 'Draft';
     $('save-status').dataset.state = state.loading || state.busy || state.streaming || state.thread.active_request ? 'busy' : state.thread.id ? 'saved' : 'new';
     $('input-help').textContent = modern && workspace?.canRun() === false ? 'This project is archived. Start a new chat or choose another project.' : !readyToSend() ? 'Draft now. Connect Venice AI to send.' : unavailableFreeRouting() ? (dualProvider() ? 'Choose OpenAI or Venice credits to send.' : 'Choose Venice credits to send.') : modern ? state.mode === 'work' ? paidRouting() ? 'Work uses enabled tools · Provider credits' : 'Work uses enabled tools · Free by default' : 'Chat uses no external tools' : !model ? 'Choose a model to send.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose another model.' : 'Enter sends · Shift + Enter adds a line';
@@ -283,14 +304,16 @@
   }
   function openDialog(title, trigger) {
     closeAddMenu();
+    const candidate = trigger || document.activeElement;
+    const returnFocus = candidate && $('dialog').contains(candidate) ? dialogTrigger : candidate;
     const cleanup = dialogCleanup; dialogCleanup = null; cleanup?.();
-    state.modal++; modelDialogRefresh = null; $('dialog-content').replaceChildren(); $('dialog').className = 'st-dialog'; $('dialog-title').textContent = title;
-    dialogTrigger = trigger || document.activeElement; $('app').inert = true;
+    state.modal++; modelDialogRefresh = null; $('dialog-content').replaceChildren(); $('dialog-content').scrollTop = 0; $('dialog').className = 'st-dialog'; $('dialog-title').textContent = title;
+    dialogTrigger = returnFocus; $('app').inert = true;
     if (!$('dialog').open) $('dialog').showModal(); $('dialog-close').focus(); return $('dialog-content');
   }
   function dialogError(container, error, action) {
-    let message = container.querySelector('.st-notice'); if (!message) { message = node('p', 'st-notice is-error'); message.setAttribute('role', 'status'); container.prepend(message); }
-    message.textContent = failure(error);
+    let message = container.querySelector('[data-dialog-error]'); if (!message) { message = node('p', 'st-notice is-error'); message.dataset.dialogError = ''; message.setAttribute('role', 'alert'); container.prepend(message); }
+    message.hidden = false; message.textContent = failure(error);
     if (error.status === 409 && !container.querySelector('[data-reload]')) { const reload = button('Reload latest conversation', 'st-text-button', () => { closeDialog(); void selectThread(state.thread.id, true); }); reload.dataset.reload = ''; container.append(reload); }
     if (action) action.disabled = false;
   }
@@ -318,10 +341,10 @@
   async function newThread() {
     if (state.busy || state.streaming) return;
     voice?.stop(); closeMobilePanels(); preserveDraft(); closeDialog(); runs?.detach(); files?.clearSelection(); state.routing = { mode: 'auto_free' }; state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
-    const epoch = state.epoch, selection = state.selection; state.busy = true; render();
-    try { await persist(); if (alive(epoch, selection)) $('input').focus(); }
+    const epoch = state.epoch, selection = state.selection; let created = false; state.busy = true; render();
+    try { await persist(); created = alive(epoch, selection); }
     catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
-    finally { if (alive(epoch, selection)) { state.busy = false; render(true); } }
+    finally { if (alive(epoch, selection)) { state.busy = false; render(true); if (created) $('input').focus(); } }
   }
   function showRemoteRequest() {
     $('stream-status').replaceChildren(document.createTextNode('A response is still running for this conversation. ')); $('stream-status').hidden = false;
@@ -348,6 +371,7 @@
     const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh catalogue', 'st-text-button'); summary.append(count, refresh);
     const list = node('div', 'st-model-list'); content.append(label, summary, list);
     function results() {
+      refresh.disabled = modelsLoading || locked(); refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh catalogue';
       list.replaceChildren(); const term = search.value.trim().toLowerCase();
       const models = state.models.filter(model => [model.id, model.name, capabilities(model)].join(' ').toLowerCase().includes(term));
       count.textContent = models.length + ' models' + (modelsUpdated ? ' · Live catalogue' : '');
@@ -373,7 +397,7 @@
     results(); search.focus();
   }
   function contextDialog() {
-    const content = openDialog('Work context', $('context-open')), modal = state.modal, epoch = state.epoch;
+    const content = openDialog('Work context', document.activeElement), modal = state.modal, epoch = state.epoch;
     content.append(node('p', 'st-dialog-description', 'Give this conversation a focus, useful background, and instructions. Saved context is included with each message in this thread.'));
     const form = node('form', 'st-form'), focusLabel = node('label', null, 'Work focus'), focus = node('select'); focus.name = 'focus';
     for (const [value, name] of Object.entries(focuses)) { const option = node('option', null, name); option.value = value; focus.append(option); } focus.value = state.thread.focus; focusLabel.append(focus);
@@ -408,7 +432,7 @@
   }
   function optionsDialog() {
     if (!allowed()) return;
-    const content = openDialog('Conversation options', $('thread-options')), options = node('div', 'st-options');
+    const content = openDialog('Conversation options', $('thread-options')), options = node('div', 'st-options'); $('dialog').classList.add('st-options-dialog');
     const copy = button('Copy conversation', 'st-button'); copy.onclick = () => void copyText(transcript(), copy);
     const rename = button('Rename conversation', 'st-button', renameDialog), reload = button('Reload conversation', 'st-button', () => { closeDialog(); void selectThread(state.thread.id, true); }), remove = button('Delete conversation', 'st-button st-danger', deleteDialog), exportButton = button('Export Markdown', 'st-button', exportThread);
     for (const item of [rename, reload, remove]) item.disabled = !state.thread.id || locked();
@@ -426,10 +450,11 @@
   function paidRouting() { return ['fixed_paid', 'auto_paid'].includes(state.routing.mode); }
   function unavailableFreeRouting() { return Boolean(enhanced() && modelConnectionReady() && state.routing.mode === 'auto_free' && modelsUpdated && !state.models.some(isFree)); }
   async function chooseRouting(routing) {
-    const epoch = state.epoch, selection = state.selection; state.busy = true; controls();
-    try { await persist({ model: routing.model_id || '' }); if (!alive(epoch, selection)) return; state.routing = routing; closeDialog(); }
-    catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
-    finally { if (alive(epoch, selection)) { state.busy = false; render(); } }
+    if (locked()) return;
+    const epoch = state.epoch, selection = state.selection, modal = state.modal, content = $('dialog-content'); let selectionClosedDialog = false; state.busy = true; controls(); modelDialogRefresh?.();
+    try { await persist({ model: routing.model_id || '' }); if (!alive(epoch, selection)) return; state.routing = routing; if (state.modal === modal) { closeDialog(false); selectionClosedDialog = true; } }
+    catch (error) { if (alive(epoch, selection)) formError(epoch, modal, content, error); }
+    finally { if (alive(epoch, selection)) { state.busy = false; render(); if (state.modal === modal) modelDialogRefresh?.(); if (selectionClosedDialog && state.modal === modal + 1 && !$('dialog').open) $('model-open').focus(); } }
   }
   function selectPaidModel(model = null, scope = null) {
     if (locked() || !modelConnectionReady()) return;
@@ -443,25 +468,34 @@
   }
   function routingDialog() {
     const content = openDialog('Models and routing', $('model-open'));
+    $('dialog').classList.add('st-model-dialog');
     const description = node('p', 'st-dialog-description'); content.append(description);
     const auto = button('Auto · Free', 'st-model-option', () => void chooseRouting({ mode: 'auto_free' })); auto.dataset.routing = 'auto_free'; auto.setAttribute('aria-pressed', String(state.routing.mode === 'auto_free'));
     const creditAuto = button('Auto · Venice credits', 'st-model-option', () => { if (!locked()) selectPaidModel(); }); creditAuto.dataset.routing = 'auto_paid'; creditAuto.setAttribute('aria-pressed', String(state.routing.mode === 'auto_paid'));
     const openaiAuto = button('Auto · OpenAI credits', 'st-model-option', () => { if (!locked()) selectPaidModel(null,'openai'); }); openaiAuto.dataset.routing='auto_openai';
     const bothAuto = button('Auto · OpenAI + Venice credits', 'st-model-option', () => { if (!locked()) selectPaidModel(null,'both'); }); bothAuto.dataset.routing='auto_both';
-    const providerStatus = node('div','st-dialog-description'); providerStatus.hidden=true;
-    const availability = node('p', 'st-notice'); availability.setAttribute('role', 'status'); availability.hidden = true; content.append(providerStatus,auto,creditAuto,openaiAuto,bothAuto,availability);
+    const providerStatus = node('div','st-provider-status'); providerStatus.hidden=true;
+    const automatic = node('div', 'st-routing-presets'); automatic.setAttribute('role', 'group'); automatic.setAttribute('aria-label', 'Automatic model routing'); automatic.append(auto, creditAuto, openaiAuto, bothAuto);
+    const availability = node('p', 'st-notice'); availability.setAttribute('role', 'status'); availability.hidden = true; content.append(providerStatus, automatic, availability);
     const filter = node('label', 'st-field', 'Browse models'), category = node('select');
     for (const [value, text] of [['free', 'Free models'], ['all', 'All models, including paid'], ...(dualProvider()?[['openai','OpenAI'],['venice','Venice AI']]:[])]) { const option = node('option', null, text); option.value = value; category.append(option); } filter.append(category);
     const searchLabel = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models and providers'; search.setAttribute('aria-label', 'Search models and providers'); searchLabel.append(search);
-    const list = node('div', 'st-model-list'); content.append(filter, searchLabel, list); let categoryChosen = false;
+    const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh catalogue', 'st-text-button', () => { if (!modelsLoading) void loadModels(); });
+    count.setAttribute('role', 'status'); summary.append(count, refresh);
+    const catalogueError = node('p', 'st-notice is-error'); catalogueError.setAttribute('role', 'status'); catalogueError.hidden = true;
+    const list = node('div', 'st-model-list'); content.append(filter, searchLabel, summary, catalogueError, list); let categoryChosen = false;
+    if (paidRouting()) category.value = state.routing.provider_scope === 'openai' ? 'openai' : 'all';
     function results() {
       list.replaceChildren(); const term = search.value.trim().toLowerCase();
-      const connected = modelConnectionReady(), noFree = Boolean(connected && modelsUpdated && !state.models.some(isFree));
-      description.textContent = connected ? 'Auto · Free uses verified zero-price Venice models. Auto · Venice credits chooses a compatible credit-funded model. Work mode also requires tool support. Provider usage is billed to your account.' : 'Connect Venice AI to load available models.';
+      const connected = modelConnectionReady(), noFree = Boolean(connected && modelsUpdated && !state.models.some(isFree)), busy = locked();
+      refresh.disabled = modelsLoading || busy; refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh catalogue';
+      catalogueError.hidden = !state.modelError; catalogueError.textContent = state.modelError ? 'Catalogue could not be refreshed. ' + state.modelError : '';
+      list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy; search.disabled = busy;
+      description.textContent = connected ? 'Let Studio choose a compatible model, or select one below. Work mode uses models with tool support.' : 'Connect Venice AI to load available models.';
       const dual=dualProvider(); providerStatus.hidden=!dual;
-      if(dual){providerStatus.replaceChildren();for(const p of state.status.providers){const line=node('p',null,p.name+': '+(p.connected?(p.id==='openai'?'Model catalogue verified':'Inference access verified'):p.configured?(p.error?.message||'Unavailable'):'Not configured'));providerStatus.append(line);}description.textContent=connected?'Choose a provider or let Studio select a compatible model. Credit-funded options use your provider balance and billing limits.':'Neither provider is ready. Check the connection status above.';}
-      auto.disabled = noFree; creditAuto.disabled = !connected || !providerReady('venice');
-      openaiAuto.hidden=!dual;openaiAuto.disabled=!connected||!providerReady('openai');bothAuto.hidden=!dual;bothAuto.disabled=!connected||!providerReady('openai')||!providerReady('venice');
+      if (dual) { providerStatus.replaceChildren(); for (const p of state.status.providers) { const line = node('span', 'st-provider-chip', p.name + ' · ' + (p.connected ? 'Connected' : p.configured ? 'Unavailable' : 'Not configured')); line.dataset.state = p.connected ? 'ready' : 'unavailable'; if (p.error?.message) line.title = p.error.message; providerStatus.append(line); } if (!connected) description.textContent = 'No model provider is ready. Check the connection status below.'; }
+      auto.disabled = busy || noFree; creditAuto.disabled = busy || !connected || !providerReady('venice');
+      openaiAuto.hidden=!dual;openaiAuto.disabled=busy||!connected||!providerReady('openai');bothAuto.hidden=!dual;bothAuto.disabled=busy||!connected||!providerReady('openai')||!providerReady('venice');
       creditAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&(!state.routing.provider_scope||state.routing.provider_scope==='venice')));
       openaiAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&state.routing.provider_scope==='openai'));bothAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&state.routing.provider_scope==='both'));
       availability.hidden = !noFree;
@@ -469,36 +503,127 @@
       if (dual && noFree) availability.textContent='These API models consume credits. Choose OpenAI or Venice credits to continue. No paid inference starts automatically.';
       if (!categoryChosen && noFree) category.value = 'all';
       const choices = state.models.filter(model => (category.value === 'all' || category.value === 'free' && isFree(model) || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/')) && [model.id, model.name, model.provider, capabilities(model)].join(' ').toLowerCase().includes(term));
+      count.textContent = modelsLoading ? 'Loading models…' : choices.length + (choices.length === 1 ? ' model' : ' models');
       if (!choices.length) list.append(node('p', 'st-history-empty', !connected ? 'Your draft and saved conversations are still available.' : state.modelError || (term ? 'No models match this search.' : !modelsUpdated ? 'The Venice catalogue is loading.' : category.value === 'free' ? 'No verified zero-price models are available. Browse all models to choose a credit-funded route.' : 'No eligible models are available. Refresh the catalogue to check again.')));
       for (const model of choices) {
         const free = isFree(model), option = button('', 'st-model-option', () => { if (locked()) return; if (free) void chooseRouting({ mode: 'fixed_free', model_id: model.id }); else selectPaidModel(model); }); option.dataset.model = model.id;
-        option.disabled = !free && !connected;
+        option.disabled = busy || !free && (!connected || !providerReady(model.id.startsWith('openai/') ? 'openai' : 'venice'));
+        option.setAttribute('aria-pressed', String(['fixed_free', 'fixed_paid'].includes(state.routing.mode) && state.routing.model_id === model.id));
         option.append(node('strong', null, model.name || model.id), node('span', 'st-model-id', model.id + ' · ' + (free ? 'Free' : model.id.startsWith('openai/')?'OpenAI credits':'Venice credits')), node('span', 'st-model-capabilities', capabilities(model)), node('span', 'st-model-meta', Number(model.context_length || 0).toLocaleString() + ' token context · Input ' + price(model.pricing?.prompt) + ' / 1M · Output ' + price(model.pricing?.completion) + ' / 1M')); list.append(option);
       }
     }
     search.oninput = results; category.onchange = () => { categoryChosen = true; results(); }; modelDialogRefresh = results;
-    content.append(button('Refresh catalogue', 'st-text-button', () => void loadModels())); results();
+    results(); search.focus();
   }
 
+  const activityLabels = {
+    read_files: ['Reading files', 'Read files', 'Read files'],
+    edit_file: ['Editing a file', 'Edited a file', 'Edit a file'],
+    run_commands: ['Running commands', 'Ran commands', 'Run commands'],
+    inspect_page: ['Inspecting a page', 'Inspected a page', 'Inspect a page'],
+    browser_action: ['Using the browser', 'Used the browser', 'Browser action'],
+    search: ['Searching', 'Searched', 'Search'],
+    connections: ['Checking connections', 'Checked connections', 'Check connections'],
+    tools: ['Finding tools', 'Found tools', 'Find tools'],
+    create_file: ['Creating a file', 'Created a file', 'Create a file'],
+    generate_image: ['Generating an image', 'Generated an image', 'Generate an image'],
+    inspect_image: ['Inspecting an image', 'Inspected an image', 'Inspect an image'],
+    analyze: ['Analyzing', 'Analyzed', 'Analysis'],
+    read_records: ['Reading records', 'Read records', 'Read records'],
+    update_records: ['Updating records', 'Updated records', 'Update records'],
+    schedule: ['Managing scheduled tasks', 'Managed scheduled tasks', 'Scheduled tasks'],
+    memory: ['Working with memory', 'Worked with memory', 'Memory'],
+    computer: ['Using the computer', 'Used the computer', 'Computer action'],
+    tool: ['Running a tool', 'Tool completed', 'Tool execution']
+  };
+  const activityPaths = {
+    read_files: ['M14 2H6v20h14V8zM14 2v6h6M8 12h8M8 16h6'],
+    edit_file: ['M12 3H3v18h18v-9M16 3a2 2 0 0 1 3 3l-9 9-4 1 1-4zM14 5l3 3'],
+    run_commands: ['M3 4h18v16H3z', 'm7 8 4 4-4 4m7 0h3'],
+    inspect_page: ['M3 4h18v16H3zM3 8h18M7 6h.01M10 6h.01M7 12h10v5H7zM10 12v5'],
+    browser_action: ['M10 20H3V4h18v7M3 8h18M7 6h.01', 'm13 12 8 5-4 1-2 4z'],
+    search: ['M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0M14.5 14.5 21 21'],
+    connections: ['M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'],
+    tools: ['M14 6a5 5 0 0 0-6 6L3 17a3 3 0 0 0 4 4l5-5a5 5 0 0 0 6-6l-3 3-4-4z'],
+    create_file: ['M14 2H6v20h14V8zM14 2v6h6M12 11v7m-3-3.5h6'],
+    generate_image: ['M19 12v8H3V4h9M3 17l5-5 4 4 3-3 4 4', 'm18 2 1.5 3.5L23 7l-3.5 1.5L18 12l-1.5-3.5L13 7l3.5-1.5z'],
+    inspect_image: ['M10 21H3V3h18v7M3 16l5-5 4 4M8 7h.01', 'M20 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0m-1 3 3 3'],
+    analyze: ['M4 3v17h17M8 14l4-5 4 3 5-7'],
+    read_records: ['M20 6c0 2-3.6 3-8 3S4 8 4 6s3.6-3 8-3 8 1 8 3zM4 6v12c0 2 3.6 3 8 3s8-1 8-3V6M4 12c0 2 3.6 3 8 3s8-1 8-3'],
+    update_records: ['M14 5H3v15h11M6 9h5M6 13h4M6 17h3', 'm18 3 3 3-9 9-4 1 1-4z'],
+    schedule: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2'],
+    memory: ['M5 3h14v19l-7-4-7 4zM9 7h6M9 11h6'],
+    computer: ['M3 3h18v13H3zM12 16v5M7 21h10'],
+    tool: ['m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z'],
+    completed: ['m5 12 4 4L19 6'], failed: ['m12 3 10 18H2zM12 9v5m0 3h.01'], waiting: ['M9 5v14M15 5v14'], cancelled: ['M5 5h14v14H5z']
+  };
+  function activityIcon(activity, className) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [name, value] of Object.entries({ class: className, viewBox: '0 0 24 24', width: '18', height: '18', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(name, value);
+    for (const value of activityPaths[activity] || activityPaths.tool) { const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', value); svg.append(path); }
+    return svg;
+  }
+  function activityStepState(step, run) {
+    if (step.status === 'completed') return { state: 'completed', meta: 'Completed' };
+    if (step.status === 'failed') return { state: 'failed', meta: 'Failed' };
+    if (['cancelled', 'stopped'].includes(run.status)) return { state: 'cancelled', meta: 'Stopped' };
+    if (['completed', 'failed'].includes(run.status)) return { state: 'waiting', meta: 'Interrupted' };
+    if (run.cancelling || run.cancel_requested) return { state: 'waiting', meta: 'Stopping' };
+    if (run.status === 'waiting' && run.wait_reason !== 'awaiting_tool') return { state: 'waiting', meta: 'Paused' };
+    if (run.status === 'queued' || run.status === 'starting') return { state: 'waiting', meta: 'Waiting' };
+    return { state: 'running', meta: 'Running' };
+  }
+  let runViewKey = '';
   function renderRun() {
-    const run = runs?.snapshot(), target = $('run'); if (!run) { target.hidden = true; target.replaceChildren(); return; }
-    const expanded = target.querySelector('details')?.open || false; target.hidden = false; target.replaceChildren();
-    const heading = node('div', 'st-run-heading'), labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: 'Waiting', completed: 'Completed', failed: 'Could not finish', cancelled: 'Stopped' };
-    heading.append(node('strong', null, (run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled'].includes(run.status) ? 'Stopping…' : labels[run.status] || run.status || 'Working'));
-    if (run.status === 'waiting' && run.retryable !== false && !run.approval) heading.append(button('Continue', 'st-text-button', () => void runs.resume()));
-    target.append(heading);
+    const run = runs?.snapshot(), target = $('run'); if (!run) { runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
     const route = run.route || (run.selected_model ? { model: run.selected_model } : null);
-    if (route) target.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
-    if (run.reason || run.error) target.append(node('p', 'st-run-status', run.reason || run.error));
+    const viewKey = JSON.stringify([run.id, run.status, run.mode, run.activity_revision || 0, run.cancelling, run.cancel_requested, run.approving, run.retryable, run.wait_reason, run.reason, run.error, run.approval, route && [modelName(route.model), route.cost_kind, route.reason]]);
+    // Keep focus, open results, and animation nodes stable during token streaming and identical polls.
+    if (viewKey === runViewKey && target.firstChild) return;
+    runViewKey = viewKey;
+    const sameRun = target.dataset.runId === run.id;
+    const expandedSteps = new Set(sameRun ? [...target.querySelectorAll('details[data-step-id][open]')].map(item => item.dataset.stepId) : []);
+    const focused = sameRun && target.contains(document.activeElement) ? document.activeElement.dataset.runAction : null;
+    const previousScroll = target.querySelector('.st-activity-steps')?.scrollTop || 0;
+    target.hidden = false; target.dataset.runId = run.id || ''; target.replaceChildren();
+    const activity = node('div', 'st-activity'); activity.style.setProperty('--st-activity-phase', '-' + (Date.now() % 1600) + 'ms');
+    const heading = node('div', 'st-run-heading'), status = node('div', 'st-activity-status');
+    const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: 'Completed', failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
+    const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
+    let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
+    if (run.status === 'running' || run.status === 'waiting' && run.wait_reason === 'awaiting_tool') { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Waiting for the connected tool' : labels.running; }
+    if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
+    status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(activityIcon(icon, 'st-activity-icon'), node('span', 'st-activity-label', label)); heading.append(status);
+    if (run.status === 'waiting' && run.retryable !== false && !run.approval) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
+    activity.append(heading);
+    if (route) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
+    if (run.reason || run.error) activity.append(node('p', 'st-run-status', run.reason || run.error));
     if (run.approval) {
       const review = node('section', 'st-notice'), actions = node('div', 'st-dialog-actions');
       review.append(node('strong', null, 'Review action: ' + run.approval.name), node('pre', 'st-setup-code', JSON.stringify(run.approval.args, null, 2)));
-      for (const [decision, label] of [['deny', 'Skip action'], ['approve', 'Approve action']]) { const action = button(label, decision === 'approve' ? 'st-button st-primary' : 'st-button', () => void runs.approve(decision)); action.disabled = Boolean(run.approving); actions.append(action); } review.append(actions); target.append(review);
+      for (const [decision, label] of [['deny', 'Skip action'], ['approve', 'Approve action']]) { const action = button(label, decision === 'approve' ? 'st-button st-primary' : 'st-button', () => void runs.approve(decision)); action.disabled = Boolean(run.approving); action.dataset.runAction = decision; actions.append(action); } review.append(actions); activity.append(review);
     }
     if (run.steps?.length) {
-      const details = node('details'), summary = node('summary', null, run.steps.length + ' tool ' + (run.steps.length === 1 ? 'step' : 'steps')); details.open = expanded; details.append(summary);
-      for (const step of run.steps) { const row = node('div', 'st-step'); row.append(node('strong', null, step.name + ' · ' + step.status)); if (step.summary) row.append(node('p', null, step.summary)); if (step.content) { const result = node('details'); result.append(node('summary', null, 'Result'), node('pre', null, step.content.slice(0, 12000))); row.append(result); } details.append(row); } target.append(details);
+      const steps = node('div', 'st-activity-steps'); steps.setAttribute('aria-label', 'Tool activity');
+      for (const [index, step] of run.steps.entries()) {
+        const row = node('details', 'st-step'), stepState = activityStepState(step, run), kind = Object.hasOwn(activityLabels, step.activity) ? step.activity : 'tool', words = activityLabels[kind];
+        row.dataset.stepId = String(step.id || index); row.dataset.status = stepState.state; row.dataset.activity = kind; row.open = expandedSteps.has(row.dataset.stepId);
+        const summary = node('summary', 'st-step-heading'); summary.dataset.runAction = 'result-' + row.dataset.stepId;
+        const labelText = words[stepState.state === 'running' ? 0 : stepState.state === 'completed' ? 1 : 2], label = node('span', 'st-step-label'), app = window.PureStudioModules.apps?.get(step.app), logo = app ? window.PureStudioModules.apps?.icon(step.app) : null;
+        if (logo) label.append(logo); label.append(node('span', null, labelText));
+        summary.setAttribute('aria-label', labelText + (app ? ' · ' + app.name : '') + ' · ' + stepState.meta);
+        summary.append(activityIcon(kind, 'st-step-icon'), label, node('span', 'st-step-meta', stepState.meta));
+        const details = node('div', 'st-step-details'); details.append(node('strong', null, (app ? app.name + ' · ' : '') + step.name + ' · ' + stepState.meta.toLowerCase()));
+        if (step.summary) details.append(node('p', null, step.summary));
+        if (step.content) { const output = node('pre', null, step.content.slice(0, 12000)); output.tabIndex = 0; output.dataset.runAction = 'output-' + row.dataset.stepId; output.setAttribute('aria-label', 'Result from ' + step.name); details.append(output); if (step.truncated || step.content.length > 12000) details.append(node('p', 'st-muted', 'Showing the available result excerpt.')); }
+        else details.append(node('p', 'st-muted', stepState.state === 'running' ? 'Waiting for the tool result.' : stepState.state === 'completed' ? 'The tool finished without a text result.' : 'No completed result was received for this step.'));
+        row.append(summary, details); steps.append(row);
+      }
+      activity.append(steps);
     }
+    target.append(activity);
+    if (sameRun && previousScroll) { const steps = target.querySelector('.st-activity-steps'); if (steps) steps.scrollTop = previousScroll; }
+    if (focused) [...target.querySelectorAll('[data-run-action]')].find(item => item.dataset.runAction === focused && !item.disabled)?.focus({ preventScroll: true });
   }
   async function restoreRun(threadId) {
     if (!enhanced() || !runs) return;
@@ -638,10 +763,11 @@
   function stop() { if (enhanced() && runs?.active()) { void runs.cancel(); return; } if (state.streaming && !state.streaming.stopping) { state.streaming.stopping = true; state.streaming.controller.abort(); streamStatus('Stopping and checking the saved response…'); controls(); } }
 
   async function loadModels() {
-    const epoch = state.epoch;
-    try { const data = await api('models'); if (!alive(epoch)) return; state.models = Array.isArray(data.models) ? data.models.filter(model => model && typeof model.id === 'string') : []; state.modelError = ''; modelsUpdated = data.updated_at || ''; modelsConfigured = typeof data.configured === 'boolean' ? data.configured : null; }
-    catch (error) { if (alive(epoch)) state.modelError = failure(error); }
-    finally { if (alive(epoch)) { controls(); modelDialogRefresh?.(); } }
+    const epoch = state.epoch, revision = ++modelsRevision; modelsLoading = true; modelDialogRefresh?.();
+    const current = () => alive(epoch) && revision === modelsRevision;
+    try { const data = await api('models'); if (!current()) return; state.models = Array.isArray(data.models) ? data.models.filter(model => model && typeof model.id === 'string') : []; state.modelError = ''; modelsUpdated = data.updated_at || ''; modelsConfigured = typeof data.configured === 'boolean' ? data.configured : null; }
+    catch (error) { if (current()) state.modelError = failure(error); }
+    finally { if (current()) { modelsLoading = false; controls(); modelDialogRefresh?.(); } }
   }
   async function loadStatus() {
     const epoch = state.epoch; $('connect-retry').disabled = true;
@@ -658,7 +784,7 @@
     if (runPaint) clearTimeout(runPaint); runPaint = null; spokenRuns.clear(); $('run').replaceChildren(); $('run').hidden = true;
     state.epoch++; state.selection++; voice?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = { mode: 'auto_free' }; state.mode = 'chat'; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
     for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
-    state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null;
+    state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
     closeMobilePanels(); summaryFingerprint = ''; $('summary-content').replaceChildren(); $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
   }
   async function unlock() {
@@ -684,7 +810,7 @@
     latestReply: () => [...state.thread.messages].reverse().find(message => message.role === 'assistant')?.content || '',
     canSendVoice: () => !voiceBlockReason(), voiceBlockReason,
     sendVoice: async text => { if (voiceBlockReason() || typeof text !== 'string' || !text.trim()) return false; return await send(text) === true; },
-    onState: value => { $('voice-stop').hidden = !(value.listening || value.speaking); $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; }
+    onState: value => { $('voice-stop').hidden = !(value.listening || value.speaking); $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; controls(); }
   });
   if (window.PureStudioModules?.files) files = window.PureStudioModules.files({ ...moduleContext, attachments: $('attachments'), artifacts: $('artifacts') });
   if (window.PureStudioModules?.workspace) workspace = window.PureStudioModules.workspace({ ...moduleContext, projectField: $('project-field'), projectSelect: $('project-select'), openFiles: trigger => files?.open(trigger) });
@@ -697,7 +823,7 @@
       if (!message) { message = { role: 'assistant', content: '', status: 'pending', request_id: run.request_id }; state.thread.messages.push(message); renderMessages(); }
       message.content = text; message.model = run.route?.model || run.selected_model || '';
       const article = [...$('messages').querySelectorAll('.is-assistant')].findLast(item => item.dataset.requestId === run.request_id);
-      if (article) markdown(article.querySelector('.st-message-content'), text);
+      if (article) { const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100; markdown(article.querySelector('.st-message-content'), text); if (follow) timeline.scrollTop = timeline.scrollHeight; }
     },
     onArtifact: artifact => files?.addArtifact(artifact),
     onError: error => { voice?.settle?.({ status: 'failed', message: failure(error) }); notice(failure(error), true); void selectThread(state.thread.id, true); },
@@ -708,7 +834,8 @@
     }
   });
   $('voice-open').hidden = !voice; $('voice-open').onclick = () => voice?.open($('voice-open')); $('voice-stop').onclick = () => voice?.stop();
-  $('voice-conversation').hidden = !voice?.openConversation; $('voice-conversation').onclick = () => voice?.openConversation?.($('voice-conversation'));
+  $('voice-conversation').onclick = () => voice?.openConversation?.($('voice-conversation'));
+  $('dictate-menu').hidden = !voice; $('dictate-menu').onclick = () => voice?.open($('dictate-menu'));
   $('attach-open').onclick = () => filesPanel($('attach-open'));
   $('workspace-open').onclick = settingsDialog;
   $('mobile-workspace').onclick = () => workspacePanel('projects', $('mobile-workspace'));
@@ -716,24 +843,18 @@
   for (const item of document.querySelectorAll('[data-st-files]')) item.onclick = () => filesPanel(item);
   for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked()) { state.modeRevision++; state.mode = item.dataset.mode; controls(); } };
 
-  const starters = [
-    ['suppliers', 'Compare supplier options', 'Turn quotes into a clear comparison', 'Help me compare supplier options. Ask me for the quotes, lead times, minimum quantities, and quality requirements, then build a practical comparison.'],
-    ['logistics', 'Plan a shipment', 'Work through timing and constraints', 'Help me plan a shipment. Start by asking about origin, destination, contents, timeline, and constraints. Make any assumptions explicit.'],
-    ['fulfillment', 'Improve a handoff', 'Draft a clear packing and dispatch SOP', 'Help me draft a fulfillment handoff checklist. Ask about our current packing, verification, dispatch, and exception steps before suggesting changes.'],
-    ['strategy', 'Pressure-test a plan', 'Explore tradeoffs and next steps', 'Help me pressure-test a business plan. Ask about the goal, constraints, assumptions, and how success will be measured, then identify tradeoffs and next steps.']
-  ];
-  for (const [focus, title, description, prompt] of starters) {
-    const item = button('', 'st-starter'); item.append(node('strong', null, title), node('span', null, description));
-    item.onclick = () => { if (locked()) return; $('input').value = prompt; if (!state.thread.id) state.thread.focus = focus; preserveDraft(); controls(); $('input').focus(); }; $('starters').append(item);
-  }
   $('history-search').oninput = () => { state.search = $('history-search').value; renderHistory(); };
   $('history-open').onclick = () => setPanel('history', !historyVisible); $('history-close').onclick = () => setPanel('history', false);
   $('summary-open').onclick = () => setPanel('summary', !summaryVisible); $('summary-close').onclick = () => setPanel('summary', false);
   $('panel-backdrop').onclick = () => setPanel(historyVisible ? 'history' : 'summary', false);
   $('new').onclick = $('new-top').onclick = () => void newThread();
-  $('model-open').onclick = modelDialog; $('context-open').onclick = contextDialog; $('thread-options').onclick = optionsDialog;
+  $('model-open').onclick = modelDialog; $('thread-options').onclick = optionsDialog;
   $('connect-retry').onclick = () => void Promise.allSettled([loadStatus(), loadModels(), loadThreads()]);
   $('dialog-close').onclick = () => closeDialog(); $('dialog').addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
+  let backdropPress = false;
+  const outsideDialog = event => { const rect = $('dialog').getBoundingClientRect(); return event.target === $('dialog') && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom); };
+  $('dialog').addEventListener('pointerdown', event => { backdropPress = outsideDialog(event); });
+  $('dialog').addEventListener('click', event => { if (backdropPress && outsideDialog(event)) closeDialog(); backdropPress = false; });
   $('dialog').addEventListener('close', () => { $('app').inert = false; });
   $('dialog').addEventListener('keydown', event => {
     if (event.key !== 'Tab') return;
@@ -748,10 +869,13 @@
   window.addEventListener('pagehide', () => { voice?.stop(); runs?.detach(false); if (state.streaming) state.streaming.controller.abort(); });
   window.addEventListener('resize', resizeComposer);
   $('add-open').onclick = () => { const open = $('add-menu').hidden; $('add-menu').hidden = !open; $('add-open').setAttribute('aria-expanded', String(open)); if (open) $('add-menu').querySelector('button:not([hidden]):not(:disabled)')?.focus(); };
-  $('add-menu').addEventListener('keydown', event => { const items = [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')]; if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); const delta = event.key === 'ArrowDown' ? 1 : -1, current = items.indexOf(document.activeElement); items[(current + delta + items.length) % items.length]?.focus(); } else if (event.key === 'Escape') { event.preventDefault(); closeAddMenu(true); } });
+  $('add-open').addEventListener('keydown', event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); if ($('add-menu').hidden) $('add-open').click(); if (event.key === 'ArrowUp') [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')].at(-1)?.focus(); } });
+  $('add-menu').addEventListener('keydown', event => { const items = [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')]; if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const current = items.indexOf(document.activeElement), index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items[index]?.focus(); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAddMenu(true); } else if (event.key === 'Tab') { event.preventDefault(); closeAddMenu(); (event.shiftKey ? $('add-open') : $('input')).focus(); } });
+  $('mode').addEventListener('keydown', event => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || locked()) return; const items = [...$('mode').querySelectorAll('button:not(:disabled)')], current = items.indexOf(document.activeElement); if (current < 0) return; event.preventDefault(); const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length; items[index]?.click(); items[index]?.focus(); });
   document.addEventListener('pointerdown', event => { if (!event.target.closest('.st-add-container')) closeAddMenu(); });
   document.addEventListener('keydown', event => {
     if (!allowed() || $('dialog').open) return;
+    if (event.key === 'Escape' && !$('add-menu').hidden) { event.preventDefault(); closeAddMenu(true); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setPanel('history', true, false); $('history-search').focus(); return; }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') { event.preventDefault(); void newThread(); return; }
     const panel = panelMobile() ? historyVisible ? 'history' : summaryVisible ? 'summary' : null : null;

@@ -47,45 +47,83 @@
     }
     function toggle(form, label, value) { const wrapper = node('label', 'st-toggle-row'), input = node('input'); input.type = 'checkbox'; input.checked = value; wrapper.append(input, node('span', null, label)); form.append(wrapper); return input; }
     function resource(name, description) { const row = node('div', 'st-resource-row'), copy = node('div', 'st-resource-copy'), actions = node('div', 'st-resource-actions'); copy.append(node('strong', null, name), node('p', null, description)); row.append(copy, actions); return { row, copy, actions }; }
+    function connectionIcon(id) {
+      const branded = modules.apps?.icon(id); if (branded) return branded;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'st-service-icon st-service-icon--generic'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+      path.setAttribute('d', 'm10 13 4-4M8 15l-2 2a3 3 0 0 1-4-4l5-5a3 3 0 0 1 4 0m2 1 2-2a3 3 0 0 1 4 4l-5 5a3 3 0 0 1-4 0'); svg.append(path); return svg;
+    }
+    function connectionResource(name, description, appId) {
+      const value = resource(name, description), heading = value.copy.querySelector('strong');
+      value.row.classList.add('st-connection-card'); heading.classList.add('st-service-identity'); heading.replaceChildren(connectionIcon(appId), node('span', null, name)); return value;
+    }
     function external(text, href) { const link = node('a', 'st-button', text), url = new URL(href, location.origin); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return node('span', null, 'Setup link unavailable'); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; return link; }
     function open(tab = currentTab, trigger) {
+      const sections = [['projects', 'Projects'], ['memory', 'Memory'], ['tasks', 'Tasks'], ['connections', 'Connections'], ['computer', 'Computer']];
+      if (!sections.some(([id]) => id === tab)) tab = 'projects';
       currentTab = tab; const content = ctx.openDialog('Workspace', trigger), ticket = ++sequence, epoch = ctx.epoch();
       const alive = () => ticket === sequence && ctx.alive(epoch), tabs = node('div', 'st-workspace-tabs'), body = node('section');
-      for (const [id, label] of [['projects', 'Projects'], ['memory', 'Memory'], ['tasks', 'Tasks'], ['connections', 'Connections'], ['computer', 'Computer']]) { const item = button(label, '', () => open(id, trigger)); item.setAttribute('aria-pressed', String(id === tab)); tabs.append(item); }
+      tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Workspace sections');
+      body.id = 'st-workspace-panel'; body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', 'st-workspace-tab-' + tab);
+      const navigate = id => { open(id, trigger); queueMicrotask(() => document.getElementById('st-workspace-tab-' + id)?.focus({ preventScroll: true })); };
+      for (const [id, label] of sections) { const item = button(label, '', () => navigate(id)); item.id = 'st-workspace-tab-' + id; item.setAttribute('role', 'tab'); item.setAttribute('aria-controls', body.id); item.setAttribute('aria-pressed', String(id === tab)); item.setAttribute('aria-selected', String(id === tab)); item.tabIndex = id === tab ? 0 : -1; tabs.append(item); }
+      tabs.onkeydown = event => { const index = sections.findIndex(([id]) => id === tab); let next; if (event.key === 'ArrowRight') next = (index + 1) % sections.length; else if (event.key === 'ArrowLeft') next = (index + sections.length - 1) % sections.length; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = sections.length - 1; else return; event.preventDefault(); navigate(sections[next][0]); };
       const message = node('p', 'st-notice'); message.hidden = true; message.setAttribute('role', 'status'); content.append(tabs, message, body);
+      const resetScroll = () => { for (const element of [content.closest('dialog'), content, body]) if (element) { element.scrollTop = 0; element.scrollLeft = 0; } };
+      resetScroll();
       const say = (text, error = false) => { if (!alive()) return; message.textContent = text; message.hidden = !text; message.classList.toggle('is-error', error); };
       async function request(action, payload) { const result = await api(action, payload); if (!alive()) return null; return result; }
-      async function perform(action, payload, success) { say('Saving…'); try { const result = await request(action, payload); if (!result) return; say(success || 'Saved.'); return result; } catch (error) { say(error.message, true); return null; } }
-      function confirm(label, action, verb = 'Delete') { const box = node('div', 'st-notice'), actions = node('div', 'st-dialog-actions'); box.append(node('p', null, label)); actions.append(button('Keep', 'st-button', () => box.remove()), button(verb, 'st-button st-danger', async () => { if (await action()) { box.remove(); open(tab, trigger); } })); box.append(actions); body.prepend(box); }
+      let pendingAction = false, confirmation = null;
+      async function perform(action, payload, success) {
+        if (pendingAction || !alive()) return null;
+        pendingAction = true; body.setAttribute('aria-busy', 'true');
+        const controls = [...body.querySelectorAll('button, input, select, textarea')].map(input => [input, input.disabled]);
+        for (const [input] of controls) input.disabled = true;
+        say(action.endsWith('_test') ? 'Checking connection…' : action.endsWith('_authorize') ? 'Preparing authorization…' : action.endsWith('_delete') ? 'Removing…' : 'Saving…');
+        try { const result = await request(action, payload); if (!result) return null; say(success || 'Saved.'); return result; }
+        catch (error) { say(error.message, true); return null; }
+        finally { pendingAction = false; if (alive()) { body.removeAttribute('aria-busy'); for (const [input, disabled] of controls) if (input.isConnected) input.disabled = disabled; } }
+      }
+      function confirm(label, action, verb = 'Delete') {
+        confirmation?.remove();
+        const previous = document.activeElement, box = node('div', 'st-notice st-inline-confirm'), actions = node('div', 'st-dialog-actions'); confirmation = box;
+        box.setAttribute('role', 'alert'); box.append(node('p', null, label));
+        const keep = button('Keep', 'st-button', () => { box.remove(); if (previous?.isConnected) previous.focus(); });
+        actions.append(keep, button(verb, 'st-button st-danger', async () => { if (await action()) { box.remove(); open(tab, trigger); } })); box.append(actions); body.prepend(box); keep.focus();
+      }
+      function formActions(form, save) { const actions = node('div', 'st-dialog-actions'); actions.append(button('Cancel', 'st-button', () => open(tab, trigger)), save); form.append(actions); resetScroll(); queueMicrotask(() => { if (alive() && form.isConnected) form.querySelector('input, textarea, select')?.focus({ preventScroll: true }); }); }
+      function loading(list) { list.setAttribute('aria-busy', 'true'); list.replaceChildren(node('p', 'st-muted', 'Loading…')); }
+      function loaded(list) { list.removeAttribute('aria-busy'); list.replaceChildren(); }
+      function loadFailed(list, error) { if (!alive()) return; loaded(list); list.append(node('p', 'st-muted', 'This section could not be loaded.'), button('Try again', 'st-button', () => open(tab, trigger))); say(error.message, true); }
       ctx.setDialogCleanup(() => { sequence++; for (const input of content.querySelectorAll('input[type=password]')) input.value = ''; });
       if (tab === 'projects') {
         body.append(node('p', 'st-dialog-description', 'Keep conversations, instructions, and files together. Select a project before starting work.'));
-        const list = node('div', 'st-resource-list'); body.append(list);
+        const list = node('div', 'st-resource-list'); body.append(list); loading(list);
         function edit(item = null) {
           const form = node('form', 'st-form'); body.replaceChildren(node('h3', null, item ? 'Edit project' : 'New project'), form);
           const name = field(form, 'Project name', 'name', item?.name || ''); name.maxLength = 120; name.required = true;
           const instructions = field(form, 'Project instructions', 'instructions', item?.instructions || '', 'textarea'); instructions.maxLength = 12000;
-          const save = button('Save project', 'st-button st-primary'); save.type = 'submit'; form.append(save);
+          const save = button('Save project', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; save.disabled = true; const result = await perform('project_save', { id: item?.id || null, version: item?.version || null, name: name.value.trim(), instructions: instructions.value, archived: item?.archived || false }); if (!alive()) return; save.disabled = false; if (result) { await load(); if (!alive()) return; if (result.project?.id) useProject(result.project.id); open('projects', trigger); } };
         }
         body.append(button('New project', 'st-button st-primary', () => edit()), button('Files', 'st-button', () => ctx.openFiles(trigger)));
-        void request('projects').then(result => { if (!result) return; projects = result.projects || []; projectsLoaded = true; options(); if (!projects.length) list.append(node('p', 'st-muted', 'No projects yet. Create one to organize your work.')); for (const item of projects) { const row = resource(item.name, item.instructions || 'No project instructions.'); row.actions.append(button('Use', 'st-button', () => { useProject(item.id); ctx.closeDialog(); }), button('Edit', 'st-text-button', () => edit(item)), button('Archive', 'st-text-button', () => confirm('Archive “' + item.name + '”? Its conversations and files stay saved.', async () => { const result = await perform('project_delete', { id: item.id, version: item.version }, 'Project archived.'); if (result && ctx.projectId() === item.id) useProject(null); return result; }, 'Archive'))); list.append(row.row); } }).catch(error => say(error.message, true));
+        void request('projects').then(result => { if (!result) return; loaded(list); projects = result.projects || []; projectsLoaded = true; options(); if (!projects.length) list.append(node('p', 'st-muted', 'No projects yet. Create one to organize your work.')); for (const item of projects) { const row = resource(item.name, item.instructions || 'No project instructions.'); row.actions.append(button('Use', 'st-button', () => { useProject(item.id); ctx.closeDialog(); }), button('Edit', 'st-text-button', () => edit(item)), button('Archive', 'st-text-button', () => confirm('Archive “' + item.name + '”? Its conversations and files stay saved.', async () => { const result = await perform('project_delete', { id: item.id, version: item.version }, 'Project archived.'); if (result && ctx.projectId() === item.id) useProject(null); return result; }, 'Archive'))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else if (tab === 'memory') {
         body.append(node('p', 'st-dialog-description', 'Save reusable facts and instructions. Notes belong to the whole workspace or the selected project, and can be edited or deleted.'));
-        const list = node('div', 'st-resource-list'); body.append(list);
+        const list = node('div', 'st-resource-list'); body.append(list); loading(list);
         function edit(item = null) {
           const form = node('form', 'st-form'); body.replaceChildren(node('h3', null, item ? 'Edit memory' : 'New memory'), form);
           const title = field(form, 'Title', 'title', item?.title || ''); title.maxLength = 120; title.required = true;
           const scope = select(form, 'Scope', 'project_id', [['', 'Workspace'], ...projects.map(value => [value.id, value.name])], item?.project_id || ctx.projectId() || '');
           const text = field(form, 'Memory', 'content', item?.content || '', 'textarea'); text.maxLength = 4000; text.required = true;
-          const save = button('Save memory', 'st-button st-primary'); save.type = 'submit'; form.append(save);
+          const save = button('Save memory', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; save.disabled = true; const result = await perform('memory_save', { id: item?.id || null, version: item?.version || null, project_id: scope.value || null, title: title.value.trim(), content: text.value }); if (alive()) { save.disabled = false; if (result) open('memory', trigger); } };
         }
         body.append(button('New memory', 'st-button st-primary', () => edit()));
-        void request('memories' + (ctx.projectId() ? '&project_id=' + encodeURIComponent(ctx.projectId()) : '')).then(result => { if (!result) return; const entries = result.memories || []; if (!entries.length) list.append(node('p', 'st-muted', 'No saved memory in this scope.')); for (const item of entries) { const row = resource(item.title, item.content); row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete this saved memory?', () => perform('memory_delete', { id: item.id, version: item.version }, 'Memory deleted.')))); list.append(row.row); } }).catch(error => say(error.message, true));
+        void request('memories' + (ctx.projectId() ? '&project_id=' + encodeURIComponent(ctx.projectId()) : '')).then(result => { if (!result) return; loaded(list); const entries = result.memories || []; if (!entries.length) list.append(node('p', 'st-muted', 'No saved memory in this scope.')); for (const item of entries) { const row = resource(item.title, item.content); row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete this saved memory?', () => perform('memory_delete', { id: item.id, version: item.version }, 'Memory deleted.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else if (tab === 'tasks') {
         body.append(node('p', 'st-dialog-description', 'Schedule free-only Work tasks once or at a fixed interval. Execution requires a verified zero-price Venice model; scheduled tasks cannot use your credit balance. Each run saves its conversation, progress, and files.'));
-        const readiness = node('p', 'st-notice', 'Checking background execution…'), list = node('div', 'st-resource-list'); body.append(readiness, list);
+        const readiness = node('p', 'st-notice', 'Checking background execution…'), list = node('div', 'st-resource-list'); body.append(readiness, list); loading(list);
         function localTime(value) { const date = new Date(value || Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
         function edit(item = null) {
           const form = node('form', 'st-form'); body.replaceChildren(node('h3', null, item ? 'Edit task' : 'New task'), readiness, form);
@@ -103,7 +141,7 @@
           if (!available.length) connectionFields.append(node('p', 'st-form-help', 'No free connections are enabled. Built-in free tools remain available.'));
           for (const item of available) { const use = toggle(connectionFields, item.name, selected.has(item.id)); use.onchange = () => { if (use.checked) selected.add(item.id); else selected.delete(item.id); }; }
           form.append(connectionFields, node('p', 'st-form-help', 'Scheduled tasks always use Auto Free and pause if Venice has no verified zero-price model. Connections with paid or unknown charges are excluded. Actions that need approval pause for your review.'));
-          const enabledTask = toggle(form, 'Enable this task', item ? item.enabled === true : true), save = button('Save task', 'st-button st-primary'); save.type = 'submit'; form.append(save);
+          const enabledTask = toggle(form, 'Enable this task', item ? item.enabled === true : true), save = button('Save task', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           const requestId = crypto.randomUUID();
           form.onsubmit = async event => {
             event.preventDefault(); if (!form.reportValidity()) return;
@@ -118,6 +156,7 @@
         body.append(button('New task', 'st-button st-primary', () => edit()), button('Refresh tasks', 'st-text-button', () => open('tasks', trigger)));
         void request('schedules').then(result => {
           if (!result) return;
+          loaded(list);
           readiness.textContent = result.background_ready ? 'Background execution is ready. Enabled tasks can run while Studio is closed.' : 'Background execution needs setup. You can save tasks now; they can run after the server worker connects.';
           const entries = result.schedules || [];
           if (!entries.length) list.append(node('p', 'st-muted', 'No scheduled tasks yet.'));
@@ -128,32 +167,59 @@
             if (item.last_run_id) row.actions.append(button('Open latest run', 'st-button', async () => { try { await ctx.openRun(item.last_run_id); } catch (error) { say(error.message, true); } }));
             row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete the scheduled task “' + item.name + '”?', () => perform('schedule_delete', { id: item.id, version: item.version }, 'Task deleted.')))); list.append(row.row);
           }
-        }).catch(error => { if (alive()) { readiness.textContent = 'Background execution status is unavailable.'; say(error.message, true); } });
+        }).catch(error => { if (alive()) { readiness.textContent = 'Background execution status is unavailable.'; loadFailed(list, error); } });
       } else if (tab === 'connections') {
         body.append(node('p', 'st-dialog-description', 'Connect a public HTTPS MCP server, then choose which connections Work can use. Account authorization belongs to this Studio workspace.'));
-        const list = node('div', 'st-resource-list'); body.append(list);
+        const list = node('div', 'st-resource-list'); body.append(list); loading(list);
         function edit(item = null) {
-          const form = node('form', 'st-form'); body.replaceChildren(node('h3', null, item?.id ? 'Edit connection' : 'Connect an MCP server'), form);
+          const form = node('form', 'st-form'), heading = node('h3', 'st-service-identity'), title = node('span', null, item?.id ? 'Edit connection' : 'Connect an MCP server'); body.replaceChildren(heading, form);
           const name = field(form, 'Name', 'name', item?.name || ''); name.required = true; name.maxLength = 100;
           const endpoint = field(form, 'HTTPS MCP endpoint', 'endpoint', item?.endpoint || ''); endpoint.type = 'url'; endpoint.required = true; endpoint.placeholder = 'https://service.example/mcp';
           const auth = select(form, 'Authentication', 'auth_type', [['oauth', 'Sign in with OAuth'], ['bearer', 'Bearer token'], ['none', 'No authentication']], item?.auth_type || 'oauth');
-          const secret = field(form, 'Bearer token', 'bearer_token', ''); secret.type = 'password'; secret.maxLength = 16000; secret.autocomplete = 'new-password'; secret.placeholder = item?.id ? 'Leave blank to keep the existing token' : 'Stored securely on the server'; const showSecret = () => { secret.parentElement.hidden = auth.value !== 'bearer'; }; auth.onchange = showSecret; showSecret();
+          const secret = field(form, 'Bearer token', 'bearer_token', ''); secret.type = 'password'; secret.maxLength = 16000; secret.autocomplete = 'new-password'; secret.placeholder = item?.id ? 'Leave blank to keep the existing token' : 'Stored securely on the server';
+          const oauth = node('details', 'st-connection-oauth'), oauthSummary = node('summary', null, 'OAuth client settings'); oauth.append(oauthSummary); form.append(oauth);
+          const clientId = field(oauth, 'OAuth client ID', 'oauth_client_id', ''), clientSecret = field(oauth, 'OAuth client secret', 'oauth_client_secret', ''); clientId.autocomplete = 'off'; clientId.maxLength = 2048; clientSecret.type = 'password'; clientSecret.autocomplete = 'new-password'; clientSecret.maxLength = 16000;
+          clientId.placeholder = item?.oauth_client_configured ? 'Saved · leave blank to keep' : 'Provided by your service'; clientSecret.placeholder = item?.oauth_client_configured ? 'Saved · leave blank to keep' : 'Stored securely on the server';
+          const guidance = node('p', 'st-form-help'), callback = node('code', 'st-oauth-callback', location.origin + '/api/customer-config?studio=oauth_callback'), google = node('div', 'st-connection-setup');
+          google.append(node('p', 'st-form-help', 'Gmail needs a Google OAuth web client configured for AI-powered agents. Add this redirect URL in Google Cloud:'), callback, external('Gmail setup guide', 'https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server'));
+          oauth.append(guidance, google);
+          const isGmail = () => { try { return new URL(endpoint.value).hostname === 'gmailmcp.googleapis.com'; } catch { return false; } };
+          const showSecret = () => { const custom = auth.value === 'oauth', gmail = custom && isGmail(); secret.parentElement.hidden = auth.value !== 'bearer'; secret.disabled = auth.value !== 'bearer'; secret.required = auth.value === 'bearer' && !item?.id; oauth.hidden = !custom; clientId.disabled = clientSecret.disabled = !custom; clientId.required = clientSecret.required = gmail && !item?.oauth_client_configured; google.hidden = !gmail; guidance.textContent = gmail ? 'Enter the client ID and secret from your Google Cloud OAuth client, then authorize Gmail. Studio shows the tools your account actually allows.' : 'Most services handle OAuth automatically. Only add credentials when the service requires your own OAuth client.'; if (gmail) oauth.open = true; };
+          const showService = () => heading.replaceChildren(connectionIcon(modules.apps?.identify(endpoint.value.trim())), title);
+          auth.onchange = showSecret; endpoint.addEventListener('input', () => { showSecret(); showService(); }); showSecret(); showService();
           const cost = select(form, 'Service charges', 'cost_kind', [['unknown', 'Unknown — excluded from free runs'], ['free', 'This server’s tools are free'], ['paid', 'This server may charge']], item?.cost_kind || 'unknown');
           const writes = toggle(form, 'Allow this connection to change external data', item?.allow_writes === true);
-          const save = button('Save and test connection', 'st-button st-primary'); save.type = 'submit'; form.append(save);
-          form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; const payload = { id: item?.id || null, version: item?.version || null, name: name.value.trim(), endpoint: endpoint.value.trim(), auth_type: auth.value, allow_writes: writes.checked, cost_kind: cost.value }; if (secret.value && auth.value === 'bearer') payload.bearer_token = secret.value; secret.value = ''; save.disabled = true; const result = await perform('connection_save', payload); if (alive()) { save.disabled = false; if (result) open('connections', trigger); } };
+          const save = button('Save and test connection', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
+          form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; const payload = { id: item?.id || null, version: item?.version || null, name: name.value.trim(), endpoint: endpoint.value.trim(), auth_type: auth.value, allow_writes: writes.checked, cost_kind: cost.value }; if (secret.value && auth.value === 'bearer') payload.bearer_token = secret.value; if (auth.value === 'oauth') { if (clientId.value.trim()) payload.oauth_client_id = clientId.value.trim(); if (clientSecret.value) payload.oauth_client_secret = clientSecret.value; } secret.value = ''; clientSecret.value = ''; save.disabled = true; const result = await perform('connection_save', payload); if (alive()) { save.disabled = false; if (result) open('connections', trigger); } };
         }
-        const presets = node('div', 'st-resource-actions'); presets.append(button('GitHub', 'st-button', () => edit({ name: 'GitHub', endpoint: 'https://api.githubcopilot.com/mcp/', auth_type: 'bearer', cost_kind: 'unknown' })), button('Vercel', 'st-button', () => edit({ name: 'Vercel', endpoint: 'https://mcp.vercel.com/', auth_type: 'oauth', cost_kind: 'unknown' })), button('Add MCP connection', 'st-button st-primary', () => edit())); body.append(presets);
-        void request('connections').then(result => { if (!result) return; connections = result.connections || []; if (!connections.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.')); for (const item of connections) { const row = resource(item.name, item.error || item.endpoint), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state); if (item.state === 'connected') { if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.')); const use = toggle(row.copy, 'Enable for Work', item.cost_kind === 'free' && enabled.has(item.id)); use.disabled = item.cost_kind !== 'free'; use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); preferences({ enabled_connection_ids: [...enabled] }); }; } if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => { const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.'); if (result?.authorization_url) { const link = external('Continue authorization', result.authorization_url); row.actions.append(link); } })); row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row); } }).catch(error => say(error.message, true));
+        const preset = (appId, label, item, primary = false) => { const control = button('', 'st-button st-connection-preset' + (primary ? ' st-primary' : ''), () => edit(item)); control.append(connectionIcon(appId), node('span', null, label)); return control; };
+        const presets = node('div', 'st-resource-actions st-connection-presets'); presets.append(
+          preset('github', 'GitHub', { name: 'GitHub', endpoint: 'https://api.githubcopilot.com/mcp/', auth_type: 'bearer', cost_kind: 'unknown' }),
+          preset('vercel', 'Vercel', { name: 'Vercel', endpoint: 'https://mcp.vercel.com/', auth_type: 'oauth', cost_kind: 'unknown' }),
+          preset('stripe', 'Stripe tools', { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
+          preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1self', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
+          preset(null, 'Add MCP connection', null, true)); body.append(presets);
+        function nativeServices(services) {
+          for (const service of services || []) {
+            if (service.id !== 'stripe' || !service.configured) continue;
+            const row = connectionResource('Stripe', 'Read account, balance, payment, and customer details in Work using your existing Stripe connection.', 'stripe'), state = node('span', 'st-state-tag', 'Read access configured'); row.copy.append(state);
+            row.actions.append(button('Test access', 'st-text-button', async () => {
+              const result = await perform('native_service_test', { service: 'stripe' }, 'Stripe access checked.'); if (!result?.service) return;
+              state.textContent = result.service.connected ? 'Connected · read only · ' + (result.service.mode === 'test' ? 'test account' : 'live account') : 'Needs attention';
+              if (!result.service.connected) say(result.service.error || 'Stripe access could not be verified.', true);
+            })); list.append(row.row);
+          }
+        }
+        void request('connections').then(result => { if (!result) return; loaded(list); nativeServices(result.native_services); connections = result.connections || []; if (!connections.length && !list.children.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.')); for (const item of connections) { const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state); if (item.state === 'connected') { if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.')); const use = toggle(row.copy, 'Enable for Work', item.cost_kind === 'free' && enabled.has(item.id)); use.disabled = item.cost_kind !== 'free'; use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); preferences({ enabled_connection_ids: [...enabled] }); }; } if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => { const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.'); if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); } })); row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else {
         body.append(node('p', 'st-dialog-description', 'Install the companion on your computer and explicitly choose a working folder. Devices appear online only after the installed companion connects. Shell and browser access are optional permissions.'));
-        const setup = node('div', 'st-resource-actions'), list = node('div', 'st-resource-list'); body.append(setup, list);
+        const setup = node('div', 'st-resource-actions'), list = node('div', 'st-resource-list'); body.append(setup, list); loading(list);
         const form = node('form', 'st-form'), name = field(form, 'Computer name', 'name', 'My computer'); name.required = true; name.maxLength = 100;
         const shell = toggle(form, 'Allow shell commands as your computer’s signed-in user', false), browser = toggle(form, 'Allow a separate local browser profile', false);
         const pair = button('Create pairing code', 'st-button st-primary'); pair.type = 'submit'; form.append(pair); body.append(form);
         form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; pair.disabled = true; const result = await perform('device_pair_start', { name: name.value.trim(), allow_files: true, allow_shell: shell.checked, allow_browser: browser.checked }, 'Pairing code created. Run the command on your own computer.'); if (!alive()) return; pair.disabled = false; if (!result) return; const instruction = node('div', 'st-notice'); instruction.append(node('strong', null, 'Pairing code: ' + result.pairing_code), node('p', null, 'One use · Expires ' + new Date(result.expires_at).toLocaleTimeString()), node('pre', 'st-setup-code', result.command)); instruction.append(button('Copy command', 'st-button', async () => { try { await navigator.clipboard.writeText(result.command); say('Command copied.'); } catch { say('Select and copy the command above.'); } })); form.replaceChildren(instruction); };
         body.append(button('Refresh devices', 'st-text-button', () => open('computer', trigger)));
-        void request('devices').then(result => { if (!result) return; setup.append(external('Download companion', result.download_url), external('Setup instructions', result.setup_url)); const devices = result.devices || []; if (!devices.length) list.append(node('p', 'st-muted', 'No paired computer. Download and install the companion, then use a pairing code.')); for (const item of devices) { const row = resource(item.name, (item.platform || 'Computer') + ' · ' + item.state + ' · ' + (item.capabilities || []).join(', ')); if (item.roots?.length) row.copy.append(node('p', null, 'Folders: ' + item.roots.join(', '))); row.actions.append(button('Unpair', 'st-text-button', () => confirm('Unpair “' + item.name + '”?', () => perform('device_delete', { id: item.id, version: item.version }, 'Computer unpaired.')))); list.append(row.row); } }).catch(error => say(error.message, true));
+        void request('devices').then(result => { if (!result) return; loaded(list); setup.append(external('Download companion', result.download_url), external('Setup instructions', result.setup_url)); const devices = result.devices || []; if (!devices.length) list.append(node('p', 'st-muted', 'No paired computer. Download and install the companion, then use a pairing code.')); for (const item of devices) { const row = resource(item.name, (item.platform || 'Computer') + ' · ' + item.state + ' · ' + (item.capabilities || []).join(', ')); if (item.roots?.length) row.copy.append(node('p', null, 'Folders: ' + item.roots.join(', '))); row.actions.append(button('Unpair', 'st-text-button', () => confirm('Unpair “' + item.name + '”?', () => perform('device_delete', { id: item.id, version: item.version }, 'Computer unpaired.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       }
     }
     return { load, open, reset, project, canRun, useProject, enabledConnections, prepareRun };

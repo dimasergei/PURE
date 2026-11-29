@@ -160,3 +160,71 @@ test('voice pauses when a completed task cannot reload its saved conversation', 
   assert.equal(api.recognitions.length, 1); assert.equal(api.spoken.length, 0);
   assert.match(h.$('notice').textContent, /saved response|saved conversation/i);
 });
+
+test('plus-menu boundary keys and Tab restore the intended composer control without dispatching a task', async t => {
+  const h = await harness(t), trigger = h.$('add-open');
+  trigger.focus(); h.key(trigger, 'ArrowUp');
+  const items = [...h.$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')];
+  assert.equal(h.$('add-menu').hidden, false); assert.equal(h.doc.activeElement, items.at(-1));
+  h.key(h.doc.activeElement, 'Home'); assert.equal(h.doc.activeElement, items[0]);
+  h.key(h.doc.activeElement, 'End'); assert.equal(h.doc.activeElement, items.at(-1));
+  h.key(h.doc.activeElement, 'Tab'); assert.equal(h.$('add-menu').hidden, true); assert.equal(h.doc.activeElement, h.$('input'));
+  h.key(trigger, 'ArrowDown'); h.key(h.doc.activeElement, 'Tab', { shiftKey: true });
+  assert.equal(h.$('add-menu').hidden, true); assert.equal(h.doc.activeElement, trigger);
+  h.key(trigger, 'ArrowDown'); h.$('input').focus(); h.key(h.doc.activeElement, 'Escape');
+  assert.equal(h.$('add-menu').hidden, true); assert.equal(h.doc.activeElement, trigger);
+  assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('mode keyboard selection changes the next run without starting work on navigation', async t => {
+  const h = await harness(t), chat = h.doc.querySelector('[data-mode=chat]'), work = h.doc.querySelector('[data-mode=work]');
+  chat.focus(); h.key(chat, 'ArrowRight');
+  assert.equal(h.doc.activeElement, work); assert.equal(work.getAttribute('aria-pressed'), 'true'); assert.equal(chat.getAttribute('aria-pressed'), 'false');
+  h.key(work, 'Home'); assert.equal(h.doc.activeElement, chat); assert.equal(chat.getAttribute('aria-pressed'), 'true');
+  h.key(chat, 'End'); assert.equal(h.doc.activeElement, work); assert.equal(modelCalls(h.api).length, 0);
+  h.$('input').value = 'Review this work item.'; h.$('input').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('composer').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true })); await settle();
+  assert.equal(h.api.calls.find(call => call.action === 'run_start').body.mode, 'work');
+});
+
+test('nested conversation customization restores focus to More and new chat focuses its enabled composer', async t => {
+  const h = await harness(t), more = h.$('thread-options');
+  more.focus(); more.click();
+  const customize = [...h.$('dialog-content').querySelectorAll('button')].find(button => button.textContent === 'Customize conversation');
+  customize.focus(); customize.click();
+  assert.equal(h.$('dialog-title').textContent, 'Work context');
+  h.$('dialog-close').click(); assert.equal(h.doc.activeElement, more); assert.equal(h.$('app').inert, false);
+  h.$('new-top').click(); await settle();
+  assert.equal(h.$('input').disabled, false); assert.equal(h.doc.activeElement, h.$('input')); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('failed model selection remains visible and retry restores focus without generating inference', async t => {
+  const api = fixture(), fetch = api.fetch; let failSave = true;
+  api.fetch = async (input, options) => {
+    if (failSave && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'thread_save') return new Response(JSON.stringify({ error: 'Fixture model preference could not be saved.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    return fetch(input, options);
+  };
+  const h = await harness(t, { api }); h.$('model-open').focus(); h.$('model-open').click();
+  h.$('dialog-content').querySelector('[data-model="test/free"]').click(); await settle();
+  assert.equal(h.$('dialog').open, true);
+  const visibleError = [...h.$('dialog-content').querySelectorAll('.st-notice')].find(item => !item.hidden && /Fixture model preference/.test(item.textContent));
+  assert.ok(visibleError, 'failed preference saves must not be hidden by model availability notices');
+  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  failSave = false; h.$('dialog-content').querySelector('[data-model="test/free"]').click(); await settle();
+  assert.equal(h.$('dialog').open, false); assert.equal(h.$('model-open').disabled, false); assert.equal(h.doc.activeElement, h.$('model-open'));
+  assert.equal(modelCalls(api).length, 0);
+});
+
+test('expanded tool results and keyboard focus survive streaming activity updates', async t => {
+  const api = fixture(); api.mode = 'stream'; const h = await harness(t, { api });
+  h.doc.querySelector('[data-mode=work]').click(); h.$('input').value = 'Review the attached work.';
+  h.$('input').dispatchEvent(new h.window.Event('input', { bubbles: true })); h.$('composer').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(); await new Promise(resolve => setTimeout(resolve, 100));
+  const run = api.runs[0], outer = h.$('run').querySelector('details'), result = h.$('run').querySelector('details[data-step-id]');
+  assert.ok(outer && result); outer.open = true; result.open = true; result.querySelector('summary').focus();
+  const focusedAction = h.doc.activeElement.dataset.runAction;
+  api.delta(run, 'Working through the saved information.'); await settle(); await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(h.$('run').querySelector('details').open, true); assert.equal(h.$('run').querySelector('details[data-step-id]').open, true);
+  assert.equal(h.doc.activeElement.dataset.runAction, focusedAction);
+  api.finish(run); await settle();
+});

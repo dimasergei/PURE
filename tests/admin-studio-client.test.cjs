@@ -105,11 +105,11 @@ test('missing provider setup honestly disables generation while models, saved th
   const h = await harness(t, api);
   assert.equal(h.$('app').hidden, false); assert.match(h.$('connection-detail').textContent, /Venice AI is not connected/);
   await h.choose(models[3].id);
-  h.$('context-open').click(); const form = h.$('dialog-content').querySelector('form'); form.elements.focus.value = 'suppliers'; form.elements.context.value = 'Compare lead times and payment terms.'; submit(h, form); await settle();
+  await h.option('Customize conversation'); const form = h.$('dialog-content').querySelector('form'); form.elements.focus.value = 'suppliers'; form.elements.context.value = 'Compare lead times and payment terms.'; submit(h, form); await settle();
   await h.submit('Prepare this draft.');
   assert.equal(calls(api, 'chat').length, 0); assert.equal(h.$('send').disabled, true);
   assert.equal([...api.threads.values()][0].context, 'Compare lead times and payment terms.');
-  assert.equal(h.$('focus-label').textContent, 'Suppliers');
+  assert.equal(h.$('context-open'), null); await h.option('Customize conversation'); assert.equal(h.$('dialog-content').querySelector('select[name=focus]').value, 'suppliers'); h.$('dialog-close').click();
   assert.equal(h.doc.querySelector('input[name*=key]'), null);
   assert.equal(h.window.localStorage.length, 0); assert.equal(h.window.sessionStorage.length, 0);
 });
@@ -137,9 +137,9 @@ test('saved conversation CRUD uses stable IDs and optimistic versions, and searc
 
 test('version conflicts preserve context edits and offer an explicit reload without overwriting newer work', async t => {
   const api = fixture(); api.threads.set(one, thread(one, 'Plan')); const h = await harness(t, api); await h.select(one);
-  h.$('context-open').click(); const form = h.$('dialog-content').querySelector('form'); form.elements.context.value = 'My unsaved context'; api.threads.get(one).version = 7; api.threads.get(one).context = 'Changed elsewhere'; submit(h, form); await settle();
+  await h.option('Customize conversation'); const form = h.$('dialog-content').querySelector('form'); form.elements.context.value = 'My unsaved context'; api.threads.get(one).version = 7; api.threads.get(one).context = 'Changed elsewhere'; submit(h, form); await settle();
   assert.match(h.$('dialog-content').textContent, /conversation changed/); assert.equal(form.elements.context.value, 'My unsaved context'); assert.equal(api.threads.get(one).context, 'Changed elsewhere');
-  h.$('dialog-content').querySelector('[data-reload]').click(); await settle(); h.$('context-open').click(); assert.equal(h.$('dialog-content').querySelector('textarea').value, 'Changed elsewhere');
+  h.$('dialog-content').querySelector('[data-reload]').click(); await settle(); await h.option('Customize conversation'); assert.equal(h.$('dialog-content').querySelector('textarea').value, 'Changed elsewhere');
 });
 
 test('late conversation and history responses cannot overwrite a newer selection or repopulate after logout', async t => {
@@ -199,7 +199,7 @@ test('New chat supersedes a delayed thread load without leaving the composer per
   const api = fixture(); api.threads.set(one, thread(one, 'Delayed thread')); const h = await harness(t, api), gate = {}; api.defer.set('thread:' + one, gate);
   h.doc.querySelector(`[data-thread-id="${one}"]`).click(); await settle(); assert.equal(h.$('input').disabled, true);
   h.$('new').click(); await settle(); gate.release(); await settle();
-  assert.equal(h.$('input').disabled, false); assert.equal(h.$('context-open').disabled, false); assert.equal(h.$('thread-title').textContent, 'New conversation');
+  assert.equal(h.$('input').disabled, false); assert.equal(h.$('model-open').disabled, false); assert.equal(h.$('thread-title').textContent, 'New conversation');
   assert.equal(calls(api, 'thread_save').length, 1);
 });
 

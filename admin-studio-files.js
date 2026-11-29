@@ -3,13 +3,13 @@
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   modules.files = ctx => {
     const { node, button, api } = ctx;
-    let records = [], picked = new Map(), uploading = 0, generation = 0, loadSequence = 0, scope = 'conversation', refreshDialog = null;
+    let records = [], picked = new Map(), uploading = 0, generation = 0, loadSequence = 0, scope = 'conversation', refreshDialog = null, loading = false, loadError = null;
     const controllers = new Set();
     const imageFile = file => /^image\/(png|jpeg|webp)$/.test(file.mime);
     const htmlFile = file => file.mime === 'text/html';
     const previewable = file => imageFile(file) || htmlFile(file);
     const readable = file => file.status === 'ready' && (file.extraction?.status === 'ready' || imageFile(file));
-    const bytes = value => value >= 1048576 ? (value / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(value / 1024)) + ' KB';
+    const bytes = value => { const size = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN; return !Number.isFinite(size) || size < 0 ? 'Size unavailable' : size === 0 ? '0 B' : size >= 1048576 ? (size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(size / 1024)) + ' KB'; };
     const summary = file => file.status === 'pending' ? 'Uploading / processing' : file.status === 'failed' ? 'Upload or processing failed' : readable(file) ? (file.extraction?.truncated ? 'Ready · extraction truncated' : 'Ready') : 'Stored · this format cannot be read by the available tools';
     function render() {
       ctx.attachments.replaceChildren(); ctx.attachments.hidden = !picked.size;
@@ -19,18 +19,21 @@
       for (const file of artifacts) { const row = node('div', 'st-artifact'), copy = node('div', 'st-resource-copy'), actions = node('div', 'st-resource-actions'); copy.append(node('strong', null, file.name), node('p', null, file.mime + ' · ' + bytes(file.size))); if (previewable(file)) actions.append(button('Preview', 'st-button', event => void preview(file, event.currentTarget))); actions.append(button('Download', 'st-button', () => void download(file))); row.append(copy, actions); ctx.artifacts.append(row); }
       ctx.controls(); refreshDialog?.();
     }
-    function reset() { generation++; for (const controller of controllers) controller.abort(); controllers.clear(); uploading = 0; scope = 'conversation'; records = []; picked.clear(); refreshDialog = null; ctx.attachments.replaceChildren(); ctx.attachments.hidden = true; ctx.artifacts.replaceChildren(); ctx.artifacts.hidden = true; }
-    function clearSelection() { generation++; for (const controller of controllers) controller.abort(); controllers.clear(); uploading = 0; scope = 'conversation'; picked.clear(); render(); }
+    function reset() { generation++; for (const controller of controllers) controller.abort(); controllers.clear(); uploading = 0; loading = false; loadError = null; scope = 'conversation'; records = []; picked.clear(); refreshDialog = null; ctx.attachments.replaceChildren(); ctx.attachments.hidden = true; ctx.artifacts.replaceChildren(); ctx.artifacts.hidden = true; }
+    function clearSelection() { generation++; for (const controller of controllers) controller.abort(); controllers.clear(); uploading = 0; loading = false; loadError = null; scope = 'conversation'; picked.clear(); render(); }
     async function load() {
       const ticket = generation, loadTicket = ++loadSequence, epoch = ctx.epoch(), thread = ctx.thread().id, project = ctx.projectId();
+      const current = () => ticket === generation && loadTicket === loadSequence && ctx.alive(epoch) && ctx.thread().id === thread && ctx.projectId() === project;
+      loading = true; loadError = null; refreshDialog?.();
       ctx.artifacts.replaceChildren(); ctx.artifacts.hidden = true;
       const query = scope === 'workspace' ? '' : scope === 'project' && project ? '&project_id=' + encodeURIComponent(project) : thread ? '&thread_id=' + encodeURIComponent(thread) : project ? '&project_id=' + encodeURIComponent(project) : '';
       try {
-        const result = await api('files' + query); if (ticket !== generation || loadTicket !== loadSequence || !ctx.alive(epoch) || ctx.thread().id !== thread || ctx.projectId() !== project) return;
+        const result = await api('files' + query); if (!current()) return;
+        loading = false;
         records = result.files || [];
         for (const [id] of picked) { const saved = records.find(file => file.id === id); if (saved) picked.set(id, saved); }
         render();
-      } catch (error) { if (ticket === generation && ctx.alive(epoch)) ctx.notice('Files could not be loaded. ' + error.message, true); }
+      } catch (error) { if (current()) { loading = false; loadError = error.message; refreshDialog?.(); ctx.notice('Files could not be loaded. ' + error.message, true); } }
     }
     async function download(file) {
       const epoch = ctx.epoch();
@@ -103,17 +106,30 @@
       scopeInput.value = scope; if (!scopeInput.value) scope = scopeInput.value = 'conversation'; scopeInput.onchange = () => { scope = scopeInput.value; void load(); }; scopeField.append(scopeInput); content.append(scopeField);
       const input = node('input'); input.type = 'file'; input.multiple = true; input.setAttribute('aria-label', 'Upload files'); input.className = 'st-file-input';
       const status = node('p', 'st-notice'); status.hidden = true; status.setAttribute('role', 'status');
-      input.onchange = async () => { const values = [...input.files]; input.value = ''; status.hidden = false; input.disabled = true; for (const file of values) { if (!ctx.alive(epoch)) break; await upload(file, status); } if (ctx.alive(epoch)) input.disabled = false; };
+      input.onchange = async () => { const values = [...input.files], batch = generation; input.value = ''; if (!values.length) return; status.hidden = false; input.disabled = true; for (const file of values) { if (!ctx.alive(epoch) || batch !== generation) break; await upload(file, status); } if (ctx.alive(epoch)) input.disabled = false; };
       const list = node('div', 'st-resource-list'); content.append(input, status, list, button('Refresh files', 'st-text-button', () => void load()));
       function results() {
         if (!content.isConnected || !ctx.alive(epoch)) return; list.replaceChildren();
+        list.setAttribute('aria-busy', String(loading));
+        if (loading) { list.append(node('p', 'st-muted', 'Loading files…')); return; }
+        if (loadError) { list.append(node('p', 'st-notice is-error', 'Files could not be loaded. ' + loadError), button('Try again', 'st-button', () => void load())); return; }
         if (!records.length) list.append(node('p', 'st-muted', 'No files saved in this scope yet.'));
         for (const file of records) {
           const row = node('div', 'st-resource-row'), copy = node('div', 'st-resource-copy'), actions = node('div', 'st-resource-actions');
           copy.append(node('strong', null, file.name), node('p', null, bytes(file.size) + ' · ' + summary(file)));
-          const attach = button(picked.has(file.id) ? 'Attached' : 'Attach', 'st-button', () => { picked.set(file.id, file); render(); }); attach.disabled = !readable(file) || picked.has(file.id) || ctx.locked();
-          actions.append(attach); if (previewable(file) && file.status === 'ready') actions.append(button('Preview', 'st-text-button', event => void preview(file, event.currentTarget))); actions.append(button('Download', 'st-text-button', () => void download(file)));
-          const remove = button('Delete', 'st-text-button', () => { const warning = node('div', 'st-notice'); warning.append(node('p', null, 'Delete “' + file.name + '” from Studio?'), button('Delete file', 'st-button st-danger', async () => { try { await api('file_delete', { id: file.id, version: file.version }); if (!ctx.alive(epoch)) return; picked.delete(file.id); warning.remove(); await load(); } catch (error) { status.hidden = false; status.textContent = error.message; } }), button('Keep', 'st-text-button', () => warning.remove())); row.append(warning); }); actions.append(remove);
+          const selected = picked.has(file.id), attach = button(selected ? 'Detach' : 'Attach', 'st-button', () => { if (picked.has(file.id)) picked.delete(file.id); else picked.set(file.id, file); render(); }); attach.disabled = (!readable(file) && !selected) || ctx.locked(); attach.setAttribute('aria-pressed', String(selected)); attach.setAttribute('aria-label', (selected ? 'Detach ' : 'Attach ') + file.name);
+          actions.append(attach); if (previewable(file) && file.status === 'ready') actions.append(button('Preview', 'st-text-button', event => void preview(file, event.currentTarget)));
+          const downloadFile = button('Download', 'st-text-button', () => void download(file)); downloadFile.disabled = file.status !== 'ready'; if (downloadFile.disabled) downloadFile.title = 'Available when this file is ready'; actions.append(downloadFile);
+          const remove = button('Delete', 'st-text-button', () => {
+            list.querySelector('.st-inline-confirm')?.remove();
+            const warning = node('div', 'st-notice st-inline-confirm'), controls = node('div', 'st-dialog-actions'); warning.setAttribute('role', 'alert');
+            const keep = button('Keep', 'st-button', () => { warning.remove(); remove.focus(); }), confirm = button('Delete file', 'st-button st-danger', async () => {
+              if (confirm.disabled) return; confirm.disabled = true; keep.disabled = true; confirm.textContent = 'Deleting…';
+              try { await api('file_delete', { id: file.id, version: file.version }); if (!ctx.alive(epoch)) return; picked.delete(file.id); warning.remove(); await load(); }
+              catch (error) { if (ctx.alive(epoch)) { status.hidden = false; status.textContent = error.message; confirm.disabled = false; keep.disabled = false; confirm.textContent = 'Delete file'; } }
+            });
+            controls.append(keep, confirm); warning.append(node('p', null, 'Delete “' + file.name + '” from Studio?'), controls); row.append(warning); keep.focus();
+          }); actions.append(remove);
           row.append(copy, actions); list.append(row);
         }
       }

@@ -6,13 +6,14 @@
     const speech = window.speechSynthesis;
     const preferenceKey = 'pure-studio-read-aloud';
     const preference = () => { try { return localStorage.getItem(preferenceKey) === 'true'; } catch { return false; } };
-    let recognition = null, sequence = 0, readReplies = preference(), speaking = false, conversation = null;
-    const notify = () => ctx.onState?.({ listening: Boolean(recognition), speaking, readReplies, conversation: Boolean(conversation?.active), phase: conversation?.phase || 'idle' });
+    let recognition = null, sequence = 0, readReplies = preference(), speaking = false, conversation = null, dictationReset = null, readButton = null;
+    const notify = () => { if (readButton?.isConnected) { readButton.textContent = speaking ? 'Stop reading' : 'Read latest reply'; readButton.disabled = !speaking && !ctx.latestReply(); readButton.setAttribute('aria-pressed', String(speaking)); } ctx.onState?.({ listening: Boolean(recognition), speaking, readReplies, conversation: Boolean(conversation?.active), phase: conversation?.phase || 'idle' }); };
     const supported = () => ({ capture: typeof Recognition === 'function', readback: Boolean(speech && window.SpeechSynthesisUtterance) });
     function stop() {
       if (conversation) { conversation.active = false; conversation.paint('paused', 'Voice has ended.'); conversation = null; }
       sequence++;
       if (recognition) { const current = recognition; recognition = null; current.onresult = current.onerror = current.onend = null; try { current.abort(); } catch {} }
+      dictationReset?.(); dictationReset = null;
       if (speech) speech.cancel(); speaking = false; notify();
     }
     function reset() { stop(); readReplies = preference(); notify(); }
@@ -22,6 +23,7 @@
       speech.cancel();
       const ticket = ++sequence, epoch = ctx.epoch();
       const clean = String(text).replace(/```[\s\S]*?```/g, ' Code is available in the conversation. ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[#*_`>|]/g, '').trim().slice(0, 24000);
+      if (!clean) { speaking = false; notify(); done?.(false); return; }
       const utterance = new window.SpeechSynthesisUtterance(clean);
       utterance.lang = navigator.language || 'en-US';
       let finished = false;
@@ -38,7 +40,7 @@
         label.append(input, ctx.node('span', null, 'Read completed replies aloud'));
         input.onchange = () => { readReplies = input.checked; try { localStorage.setItem(preferenceKey, String(readReplies)); } catch {} if (!readReplies) { if (!recognition) sequence++; speech.cancel(); speaking = false; } notify(); };
         content.append(label);
-        const read = ctx.button('Read latest reply', 'st-button', () => speak(ctx.latestReply())); read.disabled = !ctx.latestReply(); content.append(read);
+        readButton = ctx.button('Read latest reply', 'st-button', () => { if (speaking) { sequence++; speech.cancel(); speaking = false; notify(); } else speak(ctx.latestReply()); }); readButton.disabled = !ctx.latestReply(); readButton.setAttribute('aria-pressed', 'false'); content.append(readButton);
       }
       if (!features.capture) {
         content.append(ctx.node('p', 'st-notice', 'Speech capture is unavailable in this browser. Type a message or use your device keyboard’s dictation.'));
@@ -51,20 +53,24 @@
       transcript.oninput = () => { use.disabled = !transcript.value.trim(); };
       use.onclick = () => { const value = transcript.value.trim(); if (!value || !ctx.alive(epoch)) return; stop(); ctx.onTranscript(value); ctx.closeDialog(); };
       capture.onclick = () => {
-        if (recognition) { try { recognition.stop(); } catch {} return; }
-        speech?.cancel(); const current = new Recognition(); recognition = current; const ticket = ++sequence;
+        if (recognition) { capture.disabled = true; status.textContent = 'Finishing dictation…'; try { recognition.stop(); } catch { stop(); } return; }
+        speech?.cancel(); speaking = false;
+        let current; try { current = new Recognition(); } catch { status.textContent = 'Speech capture could not start. Check your microphone and browser permissions.'; notify(); return; }
+        recognition = current; const ticket = ++sequence;
         current.lang = navigator.language || 'en-US'; current.interimResults = true; current.continuous = false;
-        let original = transcript.value.trim(), final = '';
+        const original = transcript.value.trim(), results = new Map();
         const active = () => recognition === current && ticket === sequence && ctx.alive(epoch);
-        capture.textContent = 'Stop listening'; status.textContent = 'Listening…'; ctx.onState?.({ listening: true, speaking: false, readReplies });
+        dictationReset = () => { capture.disabled = false; capture.textContent = 'Start listening'; status.textContent = 'Microphone is off. Review your transcript.'; };
+        capture.textContent = 'Stop listening'; status.textContent = 'Listening…'; notify();
         current.onresult = event => {
-          if (!active()) return; let pending = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) { const text = event.results[i][0]?.transcript || ''; if (event.results[i].isFinal) final += text + ' '; else pending += text; }
-          transcript.value = [original, final.trim(), pending.trim()].filter(Boolean).join(' ').slice(0, 16000); use.disabled = !transcript.value.trim();
+          if (!active()) return;
+          for (let i = event.resultIndex; i < event.results.length; i++) results.set(i, event.results[i][0]?.transcript || '');
+          for (const index of results.keys()) if (index >= event.results.length) results.delete(index);
+          transcript.value = [original, ...[...results].sort((a, b) => a[0] - b[0]).map(item => item[1].trim())].filter(Boolean).join(' ').slice(0, 16000); use.disabled = !transcript.value.trim();
         };
         current.onerror = event => { if (!active()) return; status.textContent = ({ 'not-allowed': 'Microphone permission was denied. Allow it in browser settings, then try again.', 'service-not-allowed': 'This browser’s speech service is unavailable.', 'audio-capture': 'No microphone is available.', 'no-speech': 'No speech was detected. Try again.', network: 'The browser’s speech service could not connect.' })[event.error] || 'Speech capture stopped. You can edit or type your message.'; };
-        current.onend = () => { if (!active()) return; recognition = null; capture.textContent = 'Start listening'; if (status.textContent === 'Listening…') status.textContent = 'Microphone is off. Review your transcript.'; ctx.onState?.({ listening: false, speaking: false, readReplies }); };
-        try { current.start(); } catch { recognition = null; capture.textContent = 'Start listening'; status.textContent = 'Speech capture could not start. Check your microphone and browser permissions.'; ctx.onState?.({ listening: false, speaking: false, readReplies }); }
+        current.onend = () => { if (!active()) return; recognition = null; dictationReset = null; capture.disabled = false; capture.textContent = 'Start listening'; if (['Listening…', 'Finishing dictation…'].includes(status.textContent)) status.textContent = 'Microphone is off. Review your transcript.'; notify(); };
+        try { current.start(); } catch { recognition = null; dictationReset = null; capture.disabled = false; capture.textContent = 'Start listening'; status.textContent = 'Speech capture could not start. Check your microphone and browser permissions.'; notify(); }
       };
       actions.append(capture, use); content.append(transcriptLabel, status, actions); ctx.setDialogCleanup(stop);
     }

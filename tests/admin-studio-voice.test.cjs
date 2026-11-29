@@ -95,3 +95,15 @@ test('playback failure pauses voice instead of recording over an inaudible reply
 test('unsupported browser capabilities disable voice conversation without starting work', t => {
   for (const options of [{ capture: false }, { playback: false }]) { const h = harness(t, options); h.voice.openConversation(h.trigger); assert.equal(h.button('Start conversation').disabled, true); assert.match(h.content.textContent, /unavailable in this browser/); assert.equal(h.state.recognitions.length, 0); assert.equal(h.state.sent.length, 0); }
 });
+
+test('repeated browser final results do not duplicate dictated words', t => {
+  const h = harness(t); h.voice.open(h.trigger); h.button('Start listening').click(); const capture = h.state.recognitions[0];
+  h.result(capture, 'Review the delivery schedule.'); h.result(capture, 'Review the delivery schedule.'); capture.onend();
+  assert.equal(h.content.querySelector('textarea').value, 'Review the delivery schedule.');
+});
+test('reading a saved reply stops capture, updates microphone controls, and can be stopped explicitly', t => {
+  const h = harness(t); h.voice.open(h.trigger); h.button('Start listening').click(); const capture = h.state.recognitions[0];
+  h.button('Read latest reply').click(); assert.equal(capture.aborted, true); assert.equal(h.button('Start listening').disabled, false); assert.equal(h.state.current.listening, false);
+  assert.equal(h.button('Stop reading').getAttribute('aria-pressed'), 'true'); assert.equal(h.state.current.speaking, true);
+  h.button('Stop reading').click(); assert.equal(h.state.current.speaking, false); assert.equal(h.button('Read latest reply').getAttribute('aria-pressed'), 'false');
+});
