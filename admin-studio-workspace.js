@@ -3,10 +3,24 @@
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   modules.workspace = ctx => {
     const { node, button, api } = ctx;
-    let projects = [], projectsLoaded = false, connections = [], enabled = new Set(), sequence = 0, currentTab = 'projects', settings = { value: {}, version: 0 }, chosen = false, saving = Promise.resolve(), preferenceError = null, preferenceRevision = 0, loadSequence = 0;
+    let projects = [], projectsLoaded = false, connections = [], enabled = new Set(), sequence = 0, currentTab = 'projects', settings = { value: {}, version: 0 }, chosen = false, saving = Promise.resolve(), preferenceError = null, preferenceRevision = 0, loadSequence = 0, desiredPreferences = {}, unconfirmedVersion = null;
     const project = () => projects.find(item => item.id === (ctx.projectId() || ctx.thread().project_id) && !item.archived) || null;
     const canRun = () => !projectsLoaded || !ctx.thread().project_id || Boolean(project());
-    function reset() { sequence++; loadSequence++; preferenceRevision++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; saving = Promise.resolve(); preferenceError = null; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations')); ctx.projectField.hidden = true; }
+    function reset() { sequence++; loadSequence++; preferenceRevision++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; saving = Promise.resolve(); preferenceError = null; desiredPreferences = {}; unconfirmedVersion = null; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations')); ctx.projectField.hidden = true; }
+    const preferenceValues = () => ({ ...(settings.value || {}), ...desiredPreferences });
+    function acceptSettings(value) {
+      if (!Number.isSafeInteger(value?.version) || value.version < settings.version) return;
+      settings = value;
+      // Matching an old version cannot prove a newer opposite selection while
+      // an earlier write can still commit using that expected version.
+      if (unconfirmedVersion !== null && settings.version > unconfirmedVersion) unconfirmedVersion = null;
+      if (unconfirmedVersion === null) {
+        for (const [key, desired] of Object.entries(desiredPreferences)) {
+          if (JSON.stringify(settings.value?.[key]) === JSON.stringify(desired)) delete desiredPreferences[key];
+        }
+      }
+      if (!Object.keys(desiredPreferences).length && unconfirmedVersion === null) preferenceError = null;
+    }
     function options() {
       const selected = ctx.projectId(); ctx.projectSelect.replaceChildren();
       const all = node('option', null, 'All conversations'); all.value = ''; ctx.projectSelect.append(all);
@@ -16,17 +30,20 @@
     async function load({ throwOnError = false } = {}) {
       const epoch = ctx.epoch(), ticket = ++loadSequence, revision = preferenceRevision;
       const current = () => ctx.alive(epoch) && ticket === loadSequence && revision === preferenceRevision;
-      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!current()) return false; projects = result.projects || []; projectsLoaded = true; settings = preferences.settings || { value: {}, version: 0 }; connections = linked.connections || []; enabled = new Set(Array.isArray(settings.value?.enabled_connection_ids) ? settings.value.enabled_connection_ids : []); preferenceError = null; if (!chosen && projects.some(item => item.id === settings.value?.default_project_id)) ctx.onProject(settings.value.default_project_id); options(); return true; }
+      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!current()) return false; projects = result.projects || []; projectsLoaded = true; acceptSettings(preferences.settings || { value: {}, version: 0 }); connections = linked.connections || []; const values = preferenceValues(); enabled = new Set(Array.isArray(values.enabled_connection_ids) ? values.enabled_connection_ids : []); if (!chosen && projects.some(item => item.id === values.default_project_id)) ctx.onProject(values.default_project_id); options(); return true; }
       catch (error) { if (current()) { ctx.notice('Workspace settings could not be loaded. ' + error.message, true); if (throwOnError) throw error; } return false; }
     }
     function preferences(changes) {
       const epoch = ctx.epoch();
       preferenceRevision++;
+      desiredPreferences = { ...desiredPreferences, ...changes };
       saving = saving.catch(() => {}).then(async () => {
         if (!ctx.alive(epoch)) return;
+        const version = settings.version, value = preferenceValues();
+        unconfirmedVersion = Math.max(unconfirmedVersion ?? -1, version);
         try {
-          const result = await api('settings_save', { version: settings.version, value: { ...(settings.value || {}), ...changes } });
-          if (ctx.alive(epoch)) { settings = result.settings; preferenceError = null; }
+          const result = await api('settings_save', { version, value });
+          if (ctx.alive(epoch)) acceptSettings(result.settings);
         } catch (error) {
           // A lost write response is not proof that the write failed. Read back
           // its value/version before the next queued edit; never repeat it blindly.
@@ -34,10 +51,8 @@
             try {
               const result = await api('settings');
               if (!ctx.alive(epoch)) return;
-              if (Number.isSafeInteger(result.settings?.version) && result.settings.version >= 0) {
-                settings = result.settings;
-                if (Object.entries(changes).every(([key, value]) => JSON.stringify(settings.value?.[key]) === JSON.stringify(value))) { preferenceError = null; return; }
-              }
+              acceptSettings(result.settings);
+              if (!Object.keys(desiredPreferences).length && unconfirmedVersion === null) return;
             } catch {}
           }
           throw error;
@@ -67,9 +82,8 @@
       try {
         do { pendingSave = saving; await Promise.race([pendingSave, deadline]); if (!ctx.alive(epoch)) return null; } while (pendingSave !== saving);
       } finally { clearTimeout(timer); }
-      const failedSave = preferenceError;
       if (!await load({ throwOnError: true })) throw new Error('Workspace settings changed while this task was preparing. Try sending again.');
-      if (failedSave) throw new Error('Workspace preferences could not be saved. Review your enabled connections and try again.');
+      if (preferenceError || Object.keys(desiredPreferences).length || unconfirmedVersion !== null) throw new Error('Workspace preferences could not be saved. Review your enabled connections and try again.');
       if (stripeOAuthUnavailable()) throw new Error('Your selected Stripe connection needs attention. Reconnect it or turn off Enable for Work in Connections before continuing.');
       if (!canRun()) throw new Error('This project is archived. Start a new chat or choose another project to continue.');
       return { enabled_connection_ids: enabledConnections(), project: project() };

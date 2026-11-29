@@ -135,6 +135,69 @@ for (const applied of [true, false]) test('a timed-out queued preference write i
   await h.send(h.$('input').value); assert.equal(calls(api, 'run_start').length, 2); assert.deepEqual(calls(api, 'run_start')[1].body.enabled_connection_ids, [id(81), id(82)]);
   releaseFirst(); await settle(); assert.equal(calls(api, 'run_start').length, 2); assert.equal(calls(api, 'settings_save').length, 2); assert.equal(clock.pending.size, 0);
 });
+for (const selectAgain of [false, true]) test('an unresolved Stripe selection survives a queued project edit' + (selectAgain ? ' and its latest same-field choice wins' : ''), async t => {
+  const api = fixture(), fetch = api.fetch; let writes = 0, releaseFirst;
+  api.projects.push({ id: id(80), name: 'Operations', version: 1 });
+  api.connections.push({ id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 2 });
+  api.settings = { value: { enabled_connection_ids: [id(81)], default_project_id: null }, version: 1 };
+  api.fetch = async (input, options) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'), previous = clone(api.settings), response = await fetch(input, options);
+    if (action !== 'settings_save' || ++writes !== 1) return response;
+    api.settings = previous; return new Promise(resolve => { releaseFirst = () => resolve(response); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Earlier completed task.');
+  const clock = preparationClock(h); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('[data-stripe-work-selection]');
+  use.checked = false; use.dispatchEvent(new h.window.Event('change')); await settle();
+  h.$('project-select').value = id(80); h.$('project-select').dispatchEvent(new h.window.Event('change'));
+  if (selectAgain) { use.checked = true; use.dispatchEvent(new h.window.Event('change')); }
+  h.$('dialog-close').click(); await h.send('Use only my confirmed settings.'); assert.equal(calls(api, 'run_start').length, 1);
+  clock.expire(); await settle();
+  const expected = selectAgain ? [id(81)] : [], saves = calls(api, 'settings_save');
+  assert.equal(saves.length, selectAgain ? 3 : 2); assert.equal(saves[1].body.version, 1);
+  for (const saved of saves.slice(1)) { assert.deepEqual(saved.body.value.enabled_connection_ids, expected); assert.equal(saved.body.value.default_project_id, id(80)); }
+  assert.deepEqual(api.settings.value.enabled_connection_ids, expected); assert.equal(api.settings.value.default_project_id, id(80));
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('input').disabled, false);
+  await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start')[1].body.enabled_connection_ids, expected); assert.equal(calls(api, 'run_start')[1].body.project_id, id(80));
+  releaseFirst(); await settle(); assert.equal(calls(api, 'run_start').length, 2); assert.deepEqual(api.settings.value.enabled_connection_ids, expected);
+});
+test('an unresolved connection selection stays visible and blocks every retry until persistence is proven', async t => {
+  const api = fixture(), fetch = api.fetch; let releaseFirst;
+  api.connections.push({ id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 2 });
+  api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
+  api.fetch = async (input, options) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'), previous = clone(api.settings), response = await fetch(input, options);
+    if (action !== 'settings_save') return response;
+    api.settings = previous; return new Promise(resolve => { releaseFirst = () => resolve(response); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Earlier completed task.');
+  const clock = preparationClock(h); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('[data-stripe-work-selection]');
+  use.checked = false; use.dispatchEvent(new h.window.Event('change')); await settle(); h.$('dialog-close').click();
+  await h.send('Keep Stripe out of this task.'); clock.expire(); await settle();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await h.send(h.$('input').value); assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('input').value, 'Keep Stripe out of this task.');
+    assert.match(h.$('notice').textContent, /preferences could not be saved/); assert.equal(h.$('input').disabled, false);
+  }
+  await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('[data-stripe-work-selection]').checked, false); h.$('dialog-close').click();
+  assert.equal(calls(api, 'settings_save').length, 1, 'retrying a task does not silently repeat the uncertain preference write');
+  api.settings = { value: { enabled_connection_ids: [] }, version: 2 };
+  await h.send(h.$('input').value); assert.equal(calls(api, 'run_start').length, 2); assert.deepEqual(calls(api, 'run_start')[1].body.enabled_connection_ids, []);
+  releaseFirst(); await settle(); assert.equal(calls(api, 'run_start').length, 2);
+});
+test('a pending new-thread save retains its original lifecycle without a preparation deadline or duplicate send', async t => {
+  const api = fixture(), fetch = api.fetch; let releaseSave;
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options);
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'thread_save') return response;
+    return new Promise(resolve => { releaseSave = () => resolve(response); });
+  };
+  const h = await harness(t, api), clock = preparationClock(h); h.doc.querySelector('[data-mode=work]').click();
+  await h.send('Preserve the original unsaved-conversation request.');
+  assert.equal(calls(api, 'thread_save').length, 1); assert.equal(calls(api, 'run_start').length, 0); assert.equal(clock.pending.size, 0);
+  clock.expire(); await h.send('A duplicate submit must stay blocked.'); assert.equal(calls(api, 'thread_save').length, 1); assert.equal(calls(api, 'run_start').length, 0);
+  assert.equal(calls(api, 'thread_save')[0].signal.aborted, false);
+  releaseSave(); await settle(); assert.equal(calls(api, 'run_start').length, 1); assert.equal(api.threads.length, 1);
+  assert.equal(calls(api, 'run_start')[0].body.message.text, 'Preserve the original unsaved-conversation request.');
+});
 test('preparation deadlines do not abort an active model stream and Stop remains functional', async t => {
   const api = fixture(), h = await harness(t, api), clock = preparationClock(h); api.mode = 'hold';
   h.doc.querySelector('[data-mode=work]').click(); await h.send('Work until I stop you.');
@@ -157,7 +220,7 @@ test('a rejected connection preference save is visible and cannot silently start
   const h = await harness(t, api); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('input[type=checkbox]'); use.checked = true; use.dispatchEvent(new h.window.Event('change')); await settle();
   h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Use the newly enabled account.');
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('input').value, 'Use the newly enabled account.'); assert.match(h.$('notice').textContent, /preferences could not be saved/);
-  await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, false);
+  await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, true);
 });
 test('choosing a paid model selects it directly without a spending form', async t => {
   const h = await harness(t); h.$('model-open').click(); assert.equal(h.doc.querySelector('[data-model="test/paid"]'), null);

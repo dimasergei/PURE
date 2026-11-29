@@ -131,7 +131,9 @@
     const controller = new AbortController(); controllers.add(controller);
     // Preparation must not hold the composer indefinitely. Streaming inference
     // and file upload/extraction have separate lifecycles and are not capped here.
-    const bounded = !options.stream && ['projects', 'settings', 'connections', 'settings_save', 'thread_save'].includes(action.split('&')[0]);
+    // thread_save intentionally keeps its original lifecycle: an uncertain save
+    // needs retry-safe reconciliation before a deadline can safely release it.
+    const bounded = !options.stream && ['projects', 'settings', 'connections', 'settings_save'].includes(action.split('&')[0]);
     const expired = Object.assign(new Error('Studio did not respond in time. Check the connection and try again.'), { code: 'REQUEST_TIMEOUT', retryable: true });
     let timer = null, timedOut = false;
     const abort = () => controller.abort();
