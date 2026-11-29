@@ -234,26 +234,13 @@ test('a Venice catalogue without zero-price models exposes credit choices but pr
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
   assert.equal(h.$('model-label').textContent, 'Auto · Free');
   h.$('model-open').click(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all');
-  assert.ok(h.doc.querySelector('[data-model="test/paid"]')); assert.equal(h.doc.querySelector('[data-routing="auto_free"]').disabled, true);
-  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.match(h.$('dialog-content').textContent, /Included account credits/);
+  assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
   h.$('dialog-close').click(); await h.send('Keep this draft until I approve a budget.');
   assert.equal(h.$('input').value, 'Keep this draft until I approve a budget.'); assert.equal(h.$('send').disabled, true);
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
   assert.match(h.$('notice').textContent, /choose a credit-funded model/);
 });
-test('automatic Venice credits select immediately without a dollar limit or fixed model ID', async t => {
-  const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
-  h.$('model-open').click(); h.doc.querySelector('[data-routing="auto_paid"]').click(); await settle();
-  assert.equal(h.$('dialog').open,false);
-  assert.equal(h.$('model-label').textContent, 'Auto · Venice'); assert.equal(calls(api, 'thread_save')[0].body.model, '');
-  h.$('summary-open').click(); assert.match(h.$('summary-content').textContent, /Venice credits · provider billing/); h.$('summary-close').click();
-  await h.send('Use automatic Venice routing for this task.');
-  const routing = calls(api, 'run_start')[0].body.routing;
-  assert.deepEqual(routing, { mode: 'auto_paid', allow_paid: true }); assert.equal(Object.hasOwn(routing, 'model_id'), false);
-  assert.equal(api.runs[0].selected_model, 'test/paid'); assert.match(h.$('messages').textContent, /A useful result/);
-  h.$('new').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Auto · Free', 'new conversations require a fresh credit choice');
-});
-test('OpenAI automatic routing is a single click with no budget input even when Venice is unavailable', async t => {
+test('OpenAI filter shows paid models without authorizing a run or changing routing', async t => {
   const api=fixture(), fetch=api.fetch;
   api.models=[{...models[1],id:'openai/gpt-6-luna',name:'GPT-6 Luna',provider:'OpenAI'}];
   api.fetch=async(input,options)=> {
@@ -262,11 +249,20 @@ test('OpenAI automatic routing is a single click with no budget input even when 
     return fetch(input,options);
   };
   const h=await harness(t,api);
-  h.$('model-open').click(); assert.equal(h.doc.querySelector('[data-routing="auto_paid"]').disabled,true);
-  h.doc.querySelector('[data-routing="auto_openai"]').click(); await settle();
-  assert.equal(h.$('dialog').open,false); assert.equal(h.$('model-label').textContent,'Auto · OpenAI');
+  h.$('model-open').click();
+  const select = h.$('dialog-content').querySelector('select');
+  assert.deepEqual(Array.from(select.options, option => option.textContent), ['Free', 'All', 'OpenAI', 'Venice']);
+  assert.equal(h.$('dialog-content').querySelector('[data-routing], .st-provider-status, input'), null);
+  for (const [category, visible] of [['free', false], ['venice', false], ['openai', true]]) {
+    select.value = category; select.dispatchEvent(new h.window.Event('change'));
+    assert.equal(Boolean(h.doc.querySelector('[data-model="openai/gpt-6-luna"]')), visible);
+  }
+  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(calls(api, 'thread_save').length, 0);
+  assert.equal(calls(api, 'run_start').length, 0);
+  h.doc.querySelector('[data-model="openai/gpt-6-luna"]').click(); await settle();
   await h.send('Hello.');
-  assert.deepEqual(calls(api,'run_start')[0].body.routing,{mode:'auto_paid',provider_scope:'openai',allow_paid:true});
+  assert.deepEqual(calls(api,'run_start')[0].body.routing,{mode:'fixed_paid',model_id:'openai/gpt-6-luna',allow_paid:true});
 });
 test('a late Venice catalogue updates an open picker without approving credit use', async t => {
   const api = fixture(), fetch = api.fetch; api.models = [models[1]]; let release;
@@ -276,7 +272,7 @@ test('a late Venice catalogue updates an open picker without approving credit us
   };
   const h = await harness(t, api); h.$('model-open').click(); assert.match(h.$('dialog-content').textContent, /catalogue is loading/);
   release(); await settle(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all'); assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
-  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('model-label').textContent, 'Auto · Free');
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
 test('voice cannot start credit-funded inference until a paid route is selected', async t => {
@@ -397,16 +393,16 @@ test('legacy route labels reflect the saved routing policy during live updates a
 test('missing model setup leaves projects/files/connections available while generation stays disabled', async t => {
   const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('mobile-workspace').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
 });
-test('an unconfigured timestamped empty catalogue shows connection guidance and cannot approve credits or lose the draft', async t => {
+test('an unconfigured timestamped empty catalogue shows an empty picker and cannot approve credits or lose the draft', async t => {
   const api = fixture(), fetch = api.fetch; api.configured = false; api.models = [];
   api.fetch = async (input, options) => {
     const response = await fetch(input, options);
     return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Response(JSON.stringify({ models: [], configured: false, updated_at: '2026-11-29T12:00:00Z' }), { headers: { 'content-type': 'application/json' } }) : response;
   };
   const h = await harness(t, api); await h.send('Keep this draft while I connect Venice.'); h.$('model-open').click();
-  assert.match(h.$('dialog-content').textContent, /Connect Venice AI to load available models/);
+  assert.match(h.$('dialog-content').textContent, /No models in this category/);
   assert.doesNotMatch(h.$('dialog-content').textContent, /no verified zero-price|approve|credit-funded route/i);
-  const credits = h.$('dialog-content').querySelector('[data-routing="auto_paid"]'); assert.equal(credits.disabled, true); credits.click();
+  assert.equal(h.$('dialog-content').querySelector('[data-routing], [data-model]'), null);
   assert.equal(h.$('dialog-content').querySelector('form'), null); assert.equal(h.$('model-label').textContent, 'Auto · Free');
   h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep this draft while I connect Venice.'); assert.equal(h.$('send').disabled, true);
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);

@@ -262,7 +262,7 @@
     for (const item of $('add-menu').querySelectorAll('[data-st-files],[data-st-workspace]')) item.hidden = !modern;
     $('save-status').textContent = state.loading ? 'Loading…' : state.busy ? 'Saving…' : state.streaming ? 'Writing…' : state.thread.active_request ? 'Reply running' : state.thread.id ? 'Saved' : 'Draft';
     $('save-status').dataset.state = state.loading || state.busy || state.streaming || state.thread.active_request ? 'busy' : state.thread.id ? 'saved' : 'new';
-    $('input-help').textContent = modern && workspace?.canRun() === false ? 'This project is archived. Start a new chat or choose another project.' : !readyToSend() ? 'Draft now. Connect Venice AI to send.' : unavailableFreeRouting() ? (dualProvider() ? 'Choose OpenAI or Venice credits to send.' : 'Choose Venice credits to send.') : modern ? state.mode === 'work' ? paidRouting() ? 'Work uses enabled tools · Provider credits' : 'Work uses enabled tools · Free by default' : 'Chat uses no external tools' : !model ? 'Choose a model to send.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose another model.' : 'Enter sends · Shift + Enter adds a line';
+    $('input-help').textContent = modern && workspace?.canRun() === false ? 'This project is archived. Start a new chat or choose another project.' : !readyToSend() ? 'Draft now. Connect Venice AI to send.' : unavailableFreeRouting() ? 'Choose a credit-funded model to send.' : modern ? state.mode === 'work' ? paidRouting() ? 'Work uses enabled tools · Provider credits' : 'Work uses enabled tools · Free by default' : 'Chat uses no external tools' : !model ? 'Choose a model to send.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose another model.' : 'Enter sends · Shift + Enter adds a line';
     for (const row of document.querySelectorAll('.st-thread-row')) row.disabled = Boolean(state.busy || state.streaming);
     resizeComposer(); renderSummary();
   }
@@ -526,55 +526,32 @@
     catch (error) { if (alive(epoch, selection)) formError(epoch, modal, content, error); }
     finally { if (alive(epoch, selection)) { state.busy = false; render(); if (state.modal === modal) modelDialogRefresh?.(); if (selectionClosedDialog && state.modal === modal + 1 && !$('dialog').open) $('model-open').focus(); } }
   }
-  function selectPaidModel(model = null, scope = null) {
-    if (locked() || !modelConnectionReady()) return;
-    const selectedScope = model ? (model.id.startsWith('openai/') ? 'openai' : 'venice') : scope || 'venice';
-    if (selectedScope === 'both' ? !providerReady('openai') || !providerReady('venice') : !providerReady(selectedScope)) return;
-    // The explicit credit-funded model selection is the authorization. No
-    // additional modal, dollar input, or local per-run ceiling is imposed.
-    void chooseRouting({ mode: model ? 'fixed_paid' : 'auto_paid',
-      ...(model ? { model_id: model.id } : (dualProvider() ? { provider_scope: selectedScope } : {})),
-      allow_paid: true });
+  function selectPaidModel(model) {
+    if (locked() || !modelConnectionReady() || !providerReady(model.id.startsWith('openai/') ? 'openai' : 'venice')) return;
+    void chooseRouting({ mode: 'fixed_paid', model_id: model.id, allow_paid: true });
   }
   function routingDialog() {
     const content = openDialog('Models and routing', $('model-open'));
     $('dialog').classList.add('st-model-dialog');
-    const description = node('p', 'st-dialog-description'); content.append(description);
-    const auto = button('Auto · Free', 'st-model-option', () => void chooseRouting({ mode: 'auto_free' })); auto.dataset.routing = 'auto_free'; auto.setAttribute('aria-pressed', String(state.routing.mode === 'auto_free'));
-    const creditAuto = button('Auto · Venice credits', 'st-model-option', () => { if (!locked()) selectPaidModel(); }); creditAuto.dataset.routing = 'auto_paid'; creditAuto.setAttribute('aria-pressed', String(state.routing.mode === 'auto_paid'));
-    const openaiAuto = button('Auto · OpenAI credits', 'st-model-option', () => { if (!locked()) selectPaidModel(null,'openai'); }); openaiAuto.dataset.routing='auto_openai';
-    const bothAuto = button('Auto · OpenAI + Venice credits', 'st-model-option', () => { if (!locked()) selectPaidModel(null,'both'); }); bothAuto.dataset.routing='auto_both';
-    const providerStatus = node('div','st-provider-status'); providerStatus.hidden=true;
-    const automatic = node('div', 'st-routing-presets'); automatic.setAttribute('role', 'group'); automatic.setAttribute('aria-label', 'Automatic model routing'); automatic.append(auto, creditAuto, openaiAuto, bothAuto);
-    const availability = node('p', 'st-notice'); availability.setAttribute('role', 'status'); availability.hidden = true; content.append(providerStatus, automatic, availability);
-    const filter = node('label', 'st-field', 'Browse models'), category = node('select');
-    for (const [value, text] of [['free', 'Free models'], ['all', 'All models, including paid'], ...(dualProvider()?[['openai','OpenAI'],['venice','Venice AI']]:[])]) { const option = node('option', null, text); option.value = value; category.append(option); } filter.append(category);
-    const searchLabel = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models and providers'; search.setAttribute('aria-label', 'Search models and providers'); searchLabel.append(search);
-    const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh catalogue', 'st-text-button', () => { if (!modelsLoading) void loadModels(); });
-    count.setAttribute('role', 'status'); summary.append(count, refresh);
-    const catalogueError = node('p', 'st-notice is-error'); catalogueError.setAttribute('role', 'status'); catalogueError.hidden = true;
-    const list = node('div', 'st-model-list'); content.append(filter, searchLabel, summary, catalogueError, list); let categoryChosen = false;
+    const filter = node('label', 'st-field'), category = node('select');
+    category.setAttribute('aria-label', 'Filter models');
+    for (const [value, text] of [['free', 'Free'], ['all', 'All'], ['openai', 'OpenAI'], ['venice', 'Venice']]) {
+      const option = node('option', null, text); option.value = value; category.append(option);
+    }
+    filter.append(category);
+    const list = node('div', 'st-model-list'); content.append(filter, list);
+    let categoryChosen = false;
     if (paidRouting()) category.value = state.routing.provider_scope === 'openai' ? 'openai' : 'all';
     function results() {
-      list.replaceChildren(); const term = search.value.trim().toLowerCase();
-      const connected = modelConnectionReady(), noFree = Boolean(connected && modelsUpdated && !state.models.some(isFree)), busy = locked();
-      refresh.disabled = modelsLoading || busy; refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh catalogue';
-      catalogueError.hidden = !state.modelError; catalogueError.textContent = state.modelError ? 'Catalogue could not be refreshed. ' + state.modelError : '';
-      list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy; search.disabled = busy;
-      description.textContent = connected ? 'Let Studio choose a compatible model, or select one below. Work mode uses models with tool support.' : 'Connect Venice AI to load available models.';
-      const dual=dualProvider(); providerStatus.hidden=!dual;
-      if (dual) { providerStatus.replaceChildren(); for (const p of state.status.providers) { const line = node('span', 'st-provider-chip', p.name + ' · ' + (p.connected ? 'Connected' : p.configured ? 'Unavailable' : 'Not configured')); line.dataset.state = p.connected ? 'ready' : 'unavailable'; if (p.error?.message) line.title = p.error.message; providerStatus.append(line); } if (!connected) description.textContent = 'No model provider is ready. Check the connection status below.'; }
-      auto.disabled = busy || noFree; creditAuto.disabled = busy || !connected || !providerReady('venice');
-      openaiAuto.hidden=!dual;openaiAuto.disabled=busy||!connected||!providerReady('openai');bothAuto.hidden=!dual;bothAuto.disabled=busy||!connected||!providerReady('openai')||!providerReady('venice');
-      creditAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&(!state.routing.provider_scope||state.routing.provider_scope==='venice')));
-      openaiAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&state.routing.provider_scope==='openai'));bothAuto.setAttribute('aria-pressed',String(state.routing.mode==='auto_paid'&&state.routing.provider_scope==='both'));
-      availability.hidden = !noFree;
-      availability.textContent = noFree ? 'This Venice catalogue has no verified zero-price models. Choose Auto · Venice credits or a specific credit-funded model to continue. Included account credits do not change a model’s published price.' : '';
-      if (dual && noFree) availability.textContent='These API models consume credits. Choose OpenAI or Venice credits to continue. No paid inference starts automatically.';
-      if (!categoryChosen && noFree) category.value = 'all';
-      const choices = state.models.filter(model => (category.value === 'all' || category.value === 'free' && isFree(model) || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/')) && [model.id, model.name, model.provider, capabilities(model)].join(' ').toLowerCase().includes(term));
-      count.textContent = modelsLoading ? 'Loading models…' : choices.length + (choices.length === 1 ? ' model' : ' models');
-      if (!choices.length) list.append(node('p', 'st-history-empty', !connected ? 'Your draft and saved conversations are still available.' : state.modelError || (term ? 'No models match this search.' : !modelsUpdated ? 'The Venice catalogue is loading.' : category.value === 'free' ? 'No verified zero-price models are available. Browse all models to choose a credit-funded route.' : 'No eligible models are available. Refresh the catalogue to check again.')));
+      list.replaceChildren();
+      const connected = modelConnectionReady(), busy = locked();
+      list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy;
+      if (!categoryChosen && category.value === 'free' && connected && modelsUpdated && !state.models.some(isFree)) category.value = 'all';
+      const choices = state.models.filter(model => category.value === 'all' || category.value === 'free' && isFree(model) || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/'));
+      if (!choices.length) {
+        const empty = node('p', 'st-history-empty', modelsLoading ? 'The model catalogue is loading.' : state.modelError ? 'Could not load the model catalogue.' : 'No models in this category.');
+        empty.setAttribute('role', 'status'); list.append(empty);
+      }
       for (const model of choices) {
         const free = isFree(model), option = button('', 'st-model-option', () => { if (locked()) return; if (free) void chooseRouting({ mode: 'fixed_free', model_id: model.id }); else selectPaidModel(model); }); option.dataset.model = model.id;
         option.disabled = busy || !free && (!connected || !providerReady(model.id.startsWith('openai/') ? 'openai' : 'venice'));
@@ -582,8 +559,8 @@
         option.append(node('strong', null, model.name || model.id), node('span', 'st-model-id', model.id + ' · ' + (free ? 'Free' : model.id.startsWith('openai/')?'OpenAI credits':'Venice credits')), node('span', 'st-model-capabilities', capabilities(model)), node('span', 'st-model-meta', Number(model.context_length || 0).toLocaleString() + ' token context · Input ' + price(model.pricing?.prompt) + ' / 1M · Output ' + price(model.pricing?.completion) + ' / 1M')); list.append(option);
       }
     }
-    search.oninput = results; category.onchange = () => { categoryChosen = true; results(); }; modelDialogRefresh = results;
-    results(); search.focus();
+    category.onchange = () => { categoryChosen = true; results(); }; modelDialogRefresh = results;
+    results(); category.focus();
   }
 
   const activityLabels = {
