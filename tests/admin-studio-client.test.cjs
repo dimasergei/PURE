@@ -45,6 +45,7 @@ function fixture() {
     if (action === 'models') return reply('models', json(200, { models, updated_at: '2026-11-28T12:00:00Z' }));
     if (action === 'threads') return reply('threads', json(200, { threads: [...api.threads.values()].map(({ messages, ...value }) => value) }));
     if (action === 'thread') { const id = url.searchParams.get('id'); return reply('thread:' + id, api.threads.has(id) ? json(200, { thread: clone(api.threads.get(id)) }) : json(404, { error: 'Conversation not found.' })); }
+    if(action==='thread_branch'){ const parent=api.threads.get(body.thread_id); const child=thread(two,'Branch · '+parent.title,{messages:clone(parent.messages.slice(0,body.index+1)),branch_info:{id:parent.id,title:parent.title,count:body.index+1,mode:body.mode}}); api.threads.set(two,child); return json(200,{thread:child}); }
     if (action === 'thread_save') {
       let saved = body.thread_id && api.threads.get(body.thread_id);
       if (saved && saved.version !== body.version) return json(409, { error: 'This conversation changed. Reload it before saving.' });
@@ -237,4 +238,11 @@ test('a delayed clipboard failure after logout cannot reopen a dialog containing
   h.window.navigator.clipboard.writeText = () => new Promise((resolve, failure) => { reject = failure; });
   await h.option('Copy conversation'); await h.auth.logout(); reject(new Error('Clipboard unavailable')); await settle();
   assert.equal(h.$('dialog').open, false); assert.equal(h.$('dialog-content').textContent, ''); assert.equal(h.$('app').hidden, true);
+});
+
+test('inline title commits once on Enter or blur, Escape cancels; branch opens the prefix and links back',async t=>{
+ const api=fixture(); api.threads.set(one,thread(one,'Setup',{messages:[{role:'user',content:'first'},{role:'assistant',content:'one',model:'private-model',created_at:'2026-11-28T12:00:00Z'},{role:'user',content:'later'}]})); const h=await harness(t,api); await h.select(one);
+ const input=h.$('inline-title'); for(const [key,title] of [['Enter','Renamed'],['blur','Updated'],['Escape','Discard']]){h.$('thread-title').click(); input.value=title; if(key==='blur') input.blur(); else input.dispatchEvent(new h.window.KeyboardEvent('keydown',{key})); await settle();}
+ assert.equal(calls(api,'thread_save').length,2); assert.equal(h.$('thread-title').textContent,'Updated');
+ const row=h.doc.querySelector('.is-assistant'); assert.equal(row.querySelector('.st-message-head,.st-message-model'),null); row.querySelector('.st-reply-more').click(); assert.equal(row.querySelector('.st-reply-menu').hidden,false); row.querySelector('.st-branch-trigger').click(); row.querySelector('.st-branch-submenu button').click(); await settle(); assert.equal(h.$('thread-title').textContent,'Branch · Updated'); assert.equal(h.doc.querySelectorAll('.st-message').length,2); assert.equal(calls(api,'chat').length,0); h.doc.querySelector('.st-branch-origin button').click(); await settle(); assert.equal(h.doc.querySelectorAll('.st-message').length,3);
 });

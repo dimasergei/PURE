@@ -338,7 +338,7 @@
   }
   async function copyText(text, source) {
     const epoch = state.epoch;
-    try { await navigator.clipboard.writeText(text); if (alive(epoch) && source?.isConnected) { const previous = source.textContent; source.textContent = 'Copied'; setTimeout(() => { if (alive(epoch) && source.isConnected) source.textContent = previous; }, 1600); } }
+    try { await navigator.clipboard.writeText(text); if (alive(epoch) && source?.isConnected) { if (source.querySelector('svg')) { const label=source.getAttribute('aria-label'); source.title='Copied'; source.dataset.copied='true'; setTimeout(()=>{if(source.isConnected){source.title=label; delete source.dataset.copied;}},1600); } else { const previous = source.textContent; source.textContent = 'Copied'; setTimeout(() => { if (alive(epoch) && source.isConnected) source.textContent = previous; }, 1600); } } }
     catch { if (!alive(epoch)) return; const content = openDialog('Copy conversation', source); content.append(node('p', 'st-dialog-description', 'Select the text below and copy it.')); const area = node('textarea'); area.value = text; area.readOnly = true; area.rows = 12; area.className = 'st-copy-fallback'; content.append(area); area.focus(); area.select(); }
   }
   function retryMessage(message) {
@@ -346,22 +346,59 @@
     const index = state.thread.messages.indexOf(message), previous = state.thread.messages.slice(0, index + 1).reverse().find(item => item.role === 'user');
     if (previous) void send(previous.content);
   }
+  async function branchReply(index, mode) {
+    if (locked() || !state.thread.id) return;
+    const epoch = state.epoch, selection = state.selection;
+    state.busy = true; controls();
+    try {
+      const { thread } = await api('thread_branch', { thread_id: state.thread.id, version: state.thread.version, index, mode });
+      if (!alive(epoch, selection)) return;
+      checkedThread(thread); preserveDraft(); voice?.stop(); runs?.detach(); files?.clearSelection();
+      state.selection++; state.modeRevision++; state.mode = mode; state.routing = { mode:'auto_free' };
+      accept(thread); workspace?.useProject(thread.project_id || null,false); files?.load(); $('input').value = ''; notice(); streamStatus();
+    } catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
+    finally { if (alive(epoch)) { state.busy = false; render(true); } }
+  }
+  function replyActions(article, message, index) {
+    const bar = node('div','st-reply-actions');
+    const icon = (label, cls, paths) => {
+      const item = button('', cls); item.setAttribute('aria-label',label); item.title = label;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
+      const path = document.createElementNS(svg.namespaceURI,'path'); path.setAttribute('d',paths); svg.append(path); item.append(svg); return item;
+    };
+    if (message.content) { const copy = icon(message.role === 'user' ? 'Copy your message' : 'Copy Studio response','st-message-copy','M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2 M5 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'); copy.onclick = () => void copyText(message.content,copy); bar.append(copy); }
+    if (message.role === 'assistant' && message.status !== 'pending') {
+      const more = icon('More reply options','st-reply-more','M4 12h1m6 0h1m6 0h1');
+      const menu = node('div','st-reply-menu'); menu.hidden = true;
+      const date = message.created_at && new Date(message.created_at);
+      menu.append(node('small',null,date && Number.isFinite(date.getTime()) ? date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : 'Timestamp unavailable'));
+      const retry = button('Retry','st-message-retry',() => { menu.hidden=true; more.setAttribute('aria-expanded','false'); if (locked()) return; if (state.mode === 'work') { const prompt=state.thread.messages.slice(0,index).reverse().find(m=>m.role==='user'); if(prompt && !$('input').value.trim()) { $('input').value=prompt.content; controls(); $('input').focus(); notice('Review the prompt before sending. Earlier tool actions have not been repeated.'); } else notice('Keep or clear the current draft before retrying.'); } else retryMessage(message); }); retry.disabled=locked() || !readyToSend();
+      const group=node('div','st-branch-group'), sub=node('div','st-branch-submenu'), branch=button('Branch conversation ›','st-branch-trigger'); sub.hidden=true;
+      const reveal = show => { sub.hidden=!show; branch.setAttribute('aria-expanded',String(show)); }; reveal(false);
+      branch.disabled=locked() || !state.thread.id; branch.onclick=()=>reveal(true); group.onpointerenter=e=>{ if(e.pointerType==='mouse' && !branch.disabled) reveal(true); }; group.onpointerleave=e=>{ if(e.pointerType==='mouse' && !group.contains(document.activeElement)) reveal(false); };
+      if (enhanced() && state.mode==='chat') sub.append(button('Branch into Work mode','',()=>void branchReply(index,'work')));
+      sub.append(button('Branch in new chat','',()=>void branchReply(index,'chat'))); group.append(branch,sub); menu.append(retry,group);
+      more.setAttribute('aria-expanded','false'); more.onclick=()=>{ const show=menu.hidden; closeReplyMenus(); menu.hidden=!show; more.setAttribute('aria-expanded',String(show)); if(show) menu.scrollIntoView?.({block:'nearest'}); }; bar.append(more,menu);
+    }
+    if(bar.childElementCount) article.append(bar);
+  }
+  function closeReplyMenus() { for(const menu of document.querySelectorAll('.st-reply-menu:not([hidden])')) { menu.hidden=true; menu.previousElementSibling?.setAttribute('aria-expanded','false'); const sub=menu.querySelector('.st-branch-submenu'); if(sub) sub.hidden=true; menu.querySelector('.st-branch-trigger')?.setAttribute('aria-expanded','false'); } }
+  document.addEventListener('click',e=>{ if(!e.target.closest?.('.st-reply-actions')) closeReplyMenus(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const menu=document.querySelector('.st-reply-menu:not([hidden])'); if(menu){ closeReplyMenus(); menu.previousElementSibling.focus(); } } });
   function renderMessages(scroll = false) {
     const timeline = $('timeline'), atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
     const messages = state.thread.messages; $('empty').hidden = messages.length > 0 || state.loading; $('messages').replaceChildren();
     for (const [index, message] of messages.entries()) {
-      const article = node('article', 'st-message' + (message.role === 'user' ? ' is-user' : ' is-assistant')), head = node('div', 'st-message-head'), content = node('div', 'st-message-content');
+      const article = node('article', 'st-message' + (message.role === 'user' ? ' is-user' : ' is-assistant')), content = node('div', 'st-message-content');
       if (message.request_id) article.dataset.requestId = message.request_id;
-      head.append(node('strong', null, message.role === 'user' ? 'You' : 'Studio'));
-      if (message.role === 'assistant' && message.model) head.append(node('span', 'st-message-model', modelName(message.model)));
-      if (message.content) { const copy = button('Copy', 'st-text-button st-message-copy'); copy.setAttribute('aria-label', 'Copy ' + (message.role === 'user' ? 'your message' : 'Studio response')); copy.onclick = () => void copyText(message.content, copy); head.append(copy); }
       if (message.role === 'user') content.textContent = message.content; else markdown(content, message.content || (message.status === 'pending' ? 'Thinking…' : ''));
-      article.append(head, content);
+      article.append(content);
       if (['failed', 'error', 'stopped', 'interrupted'].includes(message.status)) {
         article.append(node('p', 'st-message-note', message.status === 'stopped' ? 'Response stopped. Any partial response has been kept.' : message.error_message || 'The response was interrupted. You can try again.'));
-        if (index === messages.length - 1) { const retry = button('Retry response', 'st-button st-message-retry', () => retryMessage(message)); retry.disabled = locked() || !readyToSend(); article.append(retry); }
+
       }
-      $('messages').append(article);
+      replyActions(article,message,index); $('messages').append(article);
+      const origin=state.thread.branch_info; if(origin && origin.count===index+1){ const divider=node('div','st-branch-origin','Continued from '); divider.append(button(origin.title,'',()=>void selectThread(origin.id))); $('messages').append(divider); }
     }
     if (scroll || atBottom) timeline.scrollTop = timeline.scrollHeight;
   }
@@ -404,7 +441,7 @@
     if (!id || state.busy || state.streaming || (!reload && state.thread.id === id)) return;
     voice?.stop(); preserveDraft(); runs?.detach(); files?.clearSelection(); const epoch = state.epoch, selection = ++state.selection;
     state.loading = true; state.thread = blank(); state.thread.id = id; state.thread.title = state.threads.find(item => item.id === id)?.title || 'Conversation'; $('input').value = ''; notice(); streamStatus(); render();
-    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = { mode: 'auto_free' }; workspace?.useProject(state.thread.project_id || null, false); void restoreRun(id); files?.load(); } }
+    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = { mode: 'auto_free' }; workspace?.useProject(state.thread.project_id || null, false); void restoreRun(id); files?.load(); } }
     catch (error) { if (alive(epoch, selection)) { notice(failure(error), true); state.thread = blank(); } }
     finally { if (alive(epoch, selection)) { state.loading = false; render(true); if (state.thread.active_request) showRemoteRequest(); } }
   }
@@ -488,6 +525,16 @@
     const blob = new Blob([transcript()], { type: 'text/markdown;charset=utf-8' }), url = URL.createObjectURL(blob), link = node('a');
     link.href = url; link.download = (state.thread.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'studio-conversation') + '.md'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 0); closeDialog(); notice('Conversation exported as Markdown.');
   }
+  const titleControl=$('thread-title'), titleInput=$('inline-title');
+  let editingTitle=null;
+  titleControl.onclick=()=>{ if(locked()) return; editingTitle={epoch:state.epoch,selection:state.selection}; titleInput.value=state.thread.title; titleInput.maxLength=state.limits.title; titleControl.hidden=true; titleInput.hidden=false; titleInput.focus(); titleInput.select(); };
+  async function finishTitle(save) {
+    const editing=editingTitle; if(!editing) return; editingTitle=null;
+    const title=titleInput.value.trim(); titleInput.hidden=true; titleControl.hidden=false;
+    if(!save || !alive(editing.epoch,editing.selection) || locked() || !title || title===state.thread.title) return;
+    state.busy=true; controls(); try { await persist({title}); } catch(error){ if(alive(editing.epoch,editing.selection)) notice(failure(error),true); } finally { if(alive(editing.epoch)){ state.busy=false; render(); } }
+  }
+  titleInput.onblur=()=>void finishTitle(true); titleInput.onkeydown=e=>{ if(!e.isComposing && ['Enter','Escape'].includes(e.key)){e.preventDefault(); void finishTitle(e.key==='Enter'); titleControl.focus();} };
   function renameDialog() {
     const content = openDialog('Rename conversation', $('thread-options')), epoch = state.epoch, modal = state.modal, form = node('form', 'st-form'), label = node('label', null, 'Conversation title'), input = node('input');
     input.name = 'title'; input.maxLength = state.limits.title; input.required = true; input.value = state.thread.title; label.append(input);
