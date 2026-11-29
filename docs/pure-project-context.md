@@ -440,16 +440,26 @@ GitHub, Vercel, Supabase, Tavily, Gmail, and other account integrations need
 their own Studio authorization. Connections or browser sessions established
 inside ChatGPT do not transfer automatically.
 
-- **Stripe:** four native read tools use the existing supported server key for
-  account, balance, paged resource lists, and record retrieval. Configuration
-  alone is not a successful account test. They cannot create charges or refunds.
-  Broader Stripe MCP tools require a separately authorized connection.
+- **Stripe:** a selected official Stripe OAuth connection supplies its actual
+  permitted tools and takes priority over the separate native server-key
+  fallback. Four native read tools are available only when that route is not
+  selected: account, balance, paged resource lists, and record retrieval.
+  Configuration alone is not a successful account test. Expired selected OAuth
+  access requires reauthorization rather than a silent credential/account switch.
 - **Gmail:** the official Google MCP fallback requires a registered OAuth client
   and consent. Read versus change scopes follow the connection permission and
   may require renewed consent. Saving or testing the connection sends no email.
 - **GitHub/Vercel/Supabase:** use their actual discovered tools to check current
   repository, deployment, or database facts. This handbook cannot establish
   current tokens, roles, or granted scopes.
+
+On 29 November 2026, the owner completed read-only Gmail and live Stripe OAuth
+authorization. Both passed fresh Studio Tests and actual Work calls: Gmail
+`list_labels` and Stripe `list_available_accounts_or_orgs`. Six saved connections
+were enabled: GitHub, Vercel, Supabase, Tavily, Gmail, and Stripe. See the latest
+[integration acceptance](studio-integration-status.md#latest-connection-acceptance--29-november-2026)
+for the specific scope and remaining device/workflow checks. These dated results
+do not replace a current connection check.
 
 The credential-generation and callback details belong in
 [Studio integrations](studio-integrations.md); do not copy secret values into

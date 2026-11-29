@@ -1,10 +1,30 @@
 # PURE Studio integration status and owner handoff
 
-**Audit date:** 29 November 2026. Live metadata was checked between approximately **12:01 and 12:05 UTC**. This is a dated snapshot, not a continuous health check. This document preserves the pre-release audit. Final source, deployment and provider-check evidence is recorded in [release PR #144](https://github.com/dimasergei/PURE/pull/144) after deployment; consult that record and the current production tools for release status.
+**Audit date:** 29 November 2026. The initial metadata audit ran between approximately **12:01 and 12:05 UTC**. Later owner-authorized connection setup and live Work acceptance are recorded immediately below and supersede the earlier Gmail, Stripe, companion, and model-readiness entries. These are dated observations, not a continuous health check. Final source, deployment and provider-check evidence is recorded in [release PR #144](https://github.com/dimasergei/PURE/pull/144); consult that record and the current production tools for release status.
 
-**Scope:** Read-only account, deployment, database, configuration-name, connection, worker, and device metadata. No secret values were inspected, decrypted, or saved; no customer records were exported; no payments, emails, inventory changes, model inference, image generation, or local computer commands were executed for this audit. A saved connection's previous successful test is recorded separately from a fresh check through that connection.
+## Latest connection acceptance — 29 November 2026
 
-## What is verified now
+The owner approved Google client creation and read-only Gmail/Stripe authorization. Google's personal-mode **PURE Studio Gmail** web client uses the exact PURE callback documented in [Studio integrations](studio-integrations.md). Its generated credentials were transferred directly into Studio's encrypted connection configuration; no credential values are included in source, documentation, project memory, or this evidence record.
+
+| Integration | Latest observed acceptance |
+| --- | --- |
+| Gmail | Official `gmailmcp.googleapis.com/mcp/v1self` OAuth connection saved, consent completed, fresh Test passed, and enabled for Work. The provider advertised 25 tools; Studio filters execution according to the read-only grant. A real Venice Work run executed `list_labels` successfully. No message subjects/bodies were read and no mail was sent. |
+| Stripe | Official `https://mcp.stripe.com/` OAuth connection authorized for the intended live account with **Read** permissions, fresh Test passed, and enabled for Work. The provider advertised 11 tools. A real Venice Work run executed `list_available_accounts_or_orgs` successfully and returned the intended live account identity. No balance, customer list, transaction, payment or refund operation was needed. |
+| Legacy Stripe server key | The native account probe rejected the configured key or its read permissions. The working route is the separately authorized official Stripe OAuth connection. The key was not replaced and no checkout setting changed. Current source prefers the selected official OAuth connection, suppresses the duplicate native fallback, and requires reauthorization if the selected connection becomes unavailable rather than switching account credentials silently. |
+| GitHub / Vercel / Supabase / Tavily | All four passed fresh Test actions inside the signed-in production Studio after the initial audit, using Studio's own saved credentials. They remain enabled alongside Gmail and Stripe. |
+| Venice and project context | Real Work inference completed using automatically selected Mistral Small 3.2 24B Instruct. `project_reference` retrieved the deployed handoff document and its SHA256 matched the source file. Additional Work calls performed the actual Gmail and Stripe reads above. These small acceptance runs used the owner's selected Venice credits. |
+| OpenAI | Catalog/access diagnostics connected and listed seven models; direct OpenAI inference was not exercised. |
+| Mac companion | Fresh metadata at **12:24:41 UTC** showed the paired Mac online with files, shell and browser grants, with a heartbeat four seconds earlier. This supersedes the initial offline snapshot. A local command/file/browser operation was not executed during these connection checks. |
+
+Live testing also exposed two client/runtime reliability issues: an indefinitely pending preparation request could leave the composer on **Saving…**, and literal phrase matching could miss existing tools for queries such as “read label.” The repair bounds preparation requests, preserves unsent drafts, reconciles uncertain preference saves, and ranks real tool-name/description matches without inventing capabilities. The release record identifies the deployed revision and tests for these repairs.
+
+The supported Gmail endpoint still omits send/reply/forward. The read-only grants do not authorize account mutations. Stripe's official OAuth documentation currently describes a maximum 14-day session from initial authorization; reconnect when Stripe requests it. See [Stripe MCP authentication](https://docs.stripe.com/mcp). Provider tool counts are catalog snapshots, not a promise that every advertised tool is enabled by the current grant.
+
+## Original metadata audit
+
+**Initial scope:** Read-only account, deployment, database, configuration-name, connection, worker, and device metadata. No secret values were inspected, decrypted, or saved during the initial audit; no customer records were exported; no payments, emails, inventory changes, model inference, image generation, or local computer commands were executed for that initial snapshot. A saved connection's previous successful test is recorded separately from a fresh check through that connection.
+
+### What the initial audit verified
 
 - The GitHub account connection can read repository metadata for `dimasergei/PURE`, whose default branch is `main`. A fresh `git ls-remote` resolved `main` to `3ad6c567152f130b20facfaa845b3de4050640f3` at audit time.
 - Vercel project `pure` has a **READY production deployment** at that same commit, with `getpurelabs.com` among its aliases. This was the existing production release, **not verification of the forthcoming handoff release**.
@@ -144,7 +164,7 @@ This inventory prevents a configured name from being mistaken for a fully accept
 
 The audit above deliberately retains the prior production SHA and its original timestamps. The UI/context release is tracked in [PR #144](https://github.com/dimasergei/PURE/pull/144). Its release record contains the final source SHA, CI result, READY deployment and domain assignment, plus the observed Venice/OpenAI/Stripe diagnostics. Read that immutable release evidence and current Vercel state before claiming this pre-release snapshot describes today's production.
 
-The remaining owner-side acceptance items are independent of deployment: fresh Studio-token connection reads, actual iPhone files/voice, Gmail consent, an online companion and the first requested scheduled task. The main checklist explains the exact action and proof needed. No passing metadata check is substituted for paid inference, an email, payment, shipment or local command.
+The latest acceptance section supersedes the initial pending Gmail/Stripe reads and offline-companion entries. Remaining owner-side acceptance includes actual iPhone files/voice, a harmless local companion operation, and the first requested scheduled task when needed. The main checklist explains the exact proof required. No successful account read is substituted for an email, payment, shipment, local command, or enterprise availability/load test.
 
 ## Evidence register and limits
 

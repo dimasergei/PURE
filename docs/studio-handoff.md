@@ -108,7 +108,7 @@ Use the dated integration register. Do not report partial checks as full passes.
 | Models | Authentication/catalog succeeds and a real owner task receives a reply on its selected route. Free-only never silently becomes paid. |
 | GitHub/Vercel/Supabase | Intended repo/deployment/project reads, exact production SHA and successful DB probe. |
 | Search | Real Tavily results with usable sources, not just a saved label. |
-| Stripe | Native Test access succeeds for the intended account; sanitized reads work. Financial mutations have separate verification. |
+| Stripe | The selected official OAuth connection passes Test and an actual authorized account read; use the native key fallback only when deliberately selected instead. Financial mutations have separate verification. |
 | Gmail | Client/callback/consent completed; Test shows actual supported tools. The fallback is not represented as send/reply/forward. |
 | Files | A private synthetic file uploads, extracts/retrieves and downloads correctly. |
 | Voice | Owner's Safari/device permission, recognition, editable transcript, spoken reply and Stop verified. |
@@ -124,9 +124,14 @@ workflow. Do not send incidental email, transact or change stock to test layout.
 
 ## Dependencies requiring attention
 
-At the November 29 audit, Gmail had no saved grant and the paired Mac was
-offline. See the integration register for exact observations. Follow
-[Gmail setup](studio-integrations.md) and [companion setup/recovery](../companion/README.md).
+The initial November 29 audit's missing Gmail grant and offline Mac were
+superseded later that day: Gmail and Stripe OAuth passed real Studio Work reads,
+and the Mac reported online with files/shell/browser grants. See the latest
+[integration acceptance](studio-integration-status.md#latest-connection-acceptance--29-november-2026)
+for exact evidence. The local companion still needs a harmless operation for
+device acceptance, and actual iPhone voice/file behavior remains a device check.
+Use [connection recovery](studio-integrations.md) and
+[companion recovery](../companion/README.md) when a live check requires them.
 Cloud Work remains usable from the phone while the Mac is unavailable.
 
 Scheduled/delegated runs require compatible free capacity. Browser speech is

@@ -5,8 +5,17 @@ do not transfer credentials or account sessions into PURE.
 
 ## Stripe
 
-The owner's Work mode has four native read tools when the existing server
-`STRIPE_SECRET_KEY` is configured:
+Studio prefers the official `https://mcp.stripe.com` OAuth connection when it is
+selected for Work. Its discovered tools run through the normal connection
+bridge and current permissions. The duplicate native fallback card and four
+server-key tools are then hidden. If that selected OAuth connection expires or
+needs attention, Studio asks for reconnection; it does not silently switch the
+task to the legacy server key or a different account. The owner can explicitly
+turn off **Enable for Work** to stop selecting that connection.
+
+When no official Stripe OAuth connection is selected, the owner's Work mode
+has four native read tools if the existing server `STRIPE_SECRET_KEY` is
+configured:
 
 - `stripe_account`: account identity, currency, and payment readiness.
 - `stripe_balance`: available and pending balances, with live/test mode.
@@ -21,7 +30,7 @@ provide an API key, host, HTTP method, connected-account header, or arbitrary
 API path. Returned fields exclude client secrets, bank details, and card data.
 Each execution checks the active owner before reading provider data.
 
-**Connections → Stripe → Test access** performs a read-only account check.
+**Connections → Stripe fallback → Test access** performs a read-only account check.
 “Configured” means a supported server key is present; “connected” requires a
 successful provider response. The production build also prints a small status
 diagnostic without the key, account identifier, balances, or private records.
