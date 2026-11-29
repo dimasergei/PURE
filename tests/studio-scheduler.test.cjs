@@ -1,0 +1,49 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+const {fixture}=require('./helpers/studio-storage-fixture.cjs');
+const {ownerHash}=require('../lib/admin-auth');
+const {createStudioStore}=require('../lib/studio-store');
+const scheduler=require('../lib/studio-scheduler');
+const env={SITE_URL:'https://getpurelabs.com',ADMIN_AUTH_EMAIL:'schedule-fixture@example.test',ADMIN_AUTH_SIGNING_SECRET:'synthetic-schedule-fixture-signing-secret'.repeat(3),STUDIO_WORKER_SECRET:'s'.repeat(43)};
+let f,deps;
+test.before(async()=>{f=await fixture({actorOwnerHash:ownerHash(env)});});
+test.beforeEach(async()=>{await f.reset();deps={db:f.db,env,actor:f.actor};});
+test.after(async()=>{await f?.pg.close();});
+function input(extra={}){return{request_id:randomUUID(),id:null,version:null,name:'Synthetic supplier review',prompt:'Compare the synthetic supplier inputs.',next_run_at:new Date(Date.now()-1000).toISOString(),interval_minutes:null,enabled:true,project_id:null,enabled_connection_ids:[],...extra};}
+function response(){return{headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};}
+async function api(action,body,actor=f.actor){const res=response();await scheduler.handle({method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body},res,new URLSearchParams({studio:action}),{...deps,actor});return res;}
+async function run(extra={}){const t=await f.thread(),created=await f.store.startRun({threadId:t.id,expectedThreadVersion:t.version,requestId:randomUUID(),mode:'work',text:'Synthetic queued work',routing:{mode:'auto_free'},...extra});return created.run;}
+test('schedules persist owner-scoped settings with stable create IDs and optimistic edits',async()=>{
+const payload=input(),first=await scheduler.save(payload,deps);assert.equal((await scheduler.save(payload,deps)).id,first.id);await assert.rejects(scheduler.save({...payload,prompt:'Changed task'},deps),{code:'REQUEST_CONFLICT'});
+const edited=await scheduler.save({...payload,id:first.id,version:first.version,request_id:randomUUID(),name:'Edited task'},deps);assert.equal(edited.version,2);await assert.rejects(scheduler.save({...payload,id:first.id,version:first.version,request_id:randomUUID()},deps),{code:'CONFLICT'});
+assert.deepEqual(await createStudioStore({db:f.db,ownerHash:f.other}).recordList({namespace:'schedule'}),[]);assert.equal((await api('schedules')).body.background_ready,false);
+for(const actor of [null,{...f.actor,role:'TEAM'},{...f.actor,impersonating:true},{...f.actor,method:'header'}])assert.equal((await api('schedules',undefined,actor)).statusCode,403);
+const unknown={...payload,id:randomUUID(),version:1};await assert.rejects(scheduler.save(unknown,deps),{code:'CONFLICT'});
+});
+test('concurrent due enqueue creates exactly one deterministic conversation and run, always free',async()=>{
+const saved=await scheduler.save(input(),deps),row=await f.store.recordGet({namespace:'schedule',key:saved.id});const results=await Promise.all([scheduler.enqueue(row,deps),scheduler.enqueue(row,deps)]);assert.equal(results.filter(Boolean).length,1);
+const state=await f.store.recordGet({namespace:'schedule',key:saved.id});assert.equal(state.value.enabled,false);assert.equal(state.value.next_run_at,null);const runs=await f.store.listRuns();assert.equal(runs.length,1);assert.deepEqual(runs[0].routing,{mode:'auto_free'});assert.equal(runs[0].thread_id,scheduler.stableUuid('schedule-thread:'+saved.id));assert.equal((await f.pg.query('select count(*)::int count from pure_admin.studio_threads')).rows[0].count,1);assert.equal(await scheduler.enqueue(state,deps),null);
+});
+test('crash after run creation recovers the same occurrence even after its project is edited',async()=>{
+const project=await f.store.saveProject({name:'Synthetic project',instructions:'Original instructions.'}),saved=await scheduler.save(input({project_id:project.id}),deps);let fail=true;
+const store={...f.store,async recordPut(args){if(args.namespace==='schedule'&&args.value.last_run_id&&fail){fail=false;throw Error('Synthetic interrupted acknowledgement');}return f.store.recordPut(args);}};
+assert.equal(await scheduler.enqueue(await f.store.recordGet({namespace:'schedule',key:saved.id}),{...deps,store}),null);const initial=(await f.store.listRuns())[0];assert.ok(initial);await f.store.saveProject({id:project.id,version:project.version,name:project.name,instructions:'Changed instructions.'});
+await f.pg.query("update pure_admin.studio_records set value=jsonb_set(value,'{lease_until}',to_jsonb((now()-interval '1 second')::text)) where owner_hash=$1 and namespace='schedule' and key=$2",[f.owner,saved.id]);
+const recovered=await scheduler.enqueue(await f.store.recordGet({namespace:'schedule',key:saved.id}),deps);assert.equal(recovered.id,initial.id);assert.equal((await f.store.listRuns()).length,1);assert.equal((await f.store.getRun({runId:initial.id})).context.project_instructions,'Original instructions.');assert.equal((await f.store.recordGet({namespace:'schedule',key:saved.id})).value.last_run_id,initial.id);
+});
+test('recurring schedules skip missed occurrences instead of generating a backlog',async()=>{
+const saved=await scheduler.save(input({interval_minutes:15}),deps);await f.pg.query("update pure_admin.studio_records set value=jsonb_set(value,'{next_run_at}',to_jsonb((now()-interval '2 hours')::text)) where owner_hash=$1 and namespace='schedule' and key=$2",[f.owner,saved.id]);const row=await f.store.recordGet({namespace:'schedule',key:saved.id});await scheduler.enqueue(row,deps);const updated=await f.store.recordGet({namespace:'schedule',key:saved.id});assert.equal(updated.value.enabled,true);assert.ok(Date.parse(updated.value.next_run_at)>Date.now());assert.ok(Date.parse(updated.value.next_run_at)<=Date.now()+16*60000);assert.equal((await f.store.listRuns()).length,1);
+});
+test('edits and deletes cannot race an occurrence holding its schedule lease',async()=>{
+const payload=input(),saved=await scheduler.save(payload,deps),row=await f.store.recordGet({namespace:'schedule',key:saved.id}),claimed=await f.store.recordPut({namespace:'schedule',key:row.key,version:row.version,value:{...row.value,lease_until:new Date(Date.now()+120000).toISOString()}});
+await assert.rejects(scheduler.save({...payload,id:row.key,version:claimed.version},deps),{code:'SCHEDULE_BUSY'});assert.equal((await api('schedule_delete',{id:row.key,version:claimed.version})).statusCode,409);
+await f.pg.query("update pure_admin.studio_records set value=value-'lease_until' where owner_hash=$1 and namespace='schedule' and key=$2",[f.owner,row.key]);assert.equal((await api('schedule_delete',{id:row.key,version:claimed.version})).body.deleted,true);
+});
+test('worker authentication, runnable filtering and ADMIN revalidation use real storage',async()=>{
+let executed=0;const queued=await run(),live=await run(),waiting=await run();await f.store.claimRun({runId:live.id,workerId:randomUUID()});const waitClaim=await f.store.claimRun({runId:waiting.id,workerId:randomUUID()});await f.store.checkpointRun({runId:waiting.id,leaseToken:waitClaim.lease_token,leaseEpoch:waitClaim.lease_epoch,state:'waiting',checkpoint:{pending_approval:{step_key:'test'}}});
+const executeSlice=async({run_id},options)=>{executed++;assert.equal(run_id,queued.id);assert.ok(options.sliceTimeoutMs<=190000);const c=await f.store.claimRun({runId:run_id,workerId:randomUUID()});assert.equal(c.claimed,true);return f.store.checkpointRun({runId:run_id,leaseToken:c.lease_token,leaseEpoch:c.lease_epoch,state:'completed'});};
+const denied=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+'x'.repeat(43)}},denied,{...deps,executeSlice});assert.equal(denied.statusCode,401);assert.equal(executed,0);
+const res=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+env.STUDIO_WORKER_SECRET}},res,{...deps,executeSlice});assert.equal(res.statusCode,200);assert.equal(res.body.processed,1);assert.equal(executed,1);assert.equal((await api('schedules')).body.background_ready,true);
+await f.pg.query('update pure_admin.accounts set active=false where owner_hash=$1',[f.owner]);const disabled=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+env.STUDIO_WORKER_SECRET}},disabled,{...deps,executeSlice});assert.equal(disabled.statusCode,503);assert.equal(disabled.body.error,'ACCESS_DENIED');assert.equal(executed,1);
+});

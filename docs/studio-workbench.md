@@ -1,0 +1,153 @@
+# PURE Studio workbench
+
+Studio is the private owner workspace at
+[getpurelabs.com/admin-studio.html](https://getpurelabs.com/admin-studio.html).
+It shares Orders' navigation, mobile drawer, and account session. Private routes
+require the configured owner's actual and effective ADMIN identity. TEAM and
+delegated TEAM sessions cannot access it.
+
+## Using the workspace
+
+**Auto · Free** chooses a compatible zero-priced free model from OpenRouter's
+live catalogue using task type, tool support, modalities, and context. Failed
+providers can fall back to another verified free model before returning output.
+There is no automatic paid fallback. **Chat** handles conversation and uploads;
+**Work** can inspect sources, use tools, save files, and continue from results.
+
+Projects group instructions, conversations, and files. Memory contains visible,
+editable workspace or project notes. Attachments remain available in subsequent
+turns, subject to explicit context and file limits. Deleted files are excluded
+from future context. Long conversations are bounded rather than silently erased.
+
+The microphone captures speech into an editable draft. Read-aloud uses browser
+speech synthesis. Support depends on the browser, OS, microphone permissions,
+and its speech service. These are dictation/readback features, not ChatGPT's
+proprietary real-time voice, camera, or screen-sharing protocol.
+
+| Capability | Implementation |
+| --- | --- |
+| Model choice | Task-aware automatic free routing and explicit fixed free/paid choices |
+| Work | Durable runs, tool steps, progress, cancellation, bounded continuation |
+| Files | Private uploads, extraction, text search, compatible image/audio input |
+| Deliverables | PDF, DOCX, XLSX, PPTX, Markdown, text, CSV, JSON, HTML |
+| Images | Live image-endpoint discovery; verified free or explicitly budgeted paid creation |
+| Web | Public HTTPS pages and Wikipedia reference search; general search through connected tools or the paired browser |
+| Business | PURE orders, inventory, inquiries, and marketing reads; validated inventory changes, internal notes, and customer-visible inquiry replies |
+| Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |
+| Computer | Paired folders, optional commands, separate persistent browser |
+| Delegation | Up to three free-model analyses of supplied material, without external tools |
+| Tasks | One-off or elapsed-interval scheduling, always free-only |
+
+Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
+history, or proprietary tools. Each service needs its own connection. Servers
+requiring a registered OAuth application report that requirement. GitHub's MCP
+endpoint supports a user-supplied token; Vercel provides its own MCP OAuth flow.
+An integration is labeled connected only after actual discovery succeeds.
+
+The [computer setup page](https://getpurelabs.com/studio-companion-setup.html)
+and companion README explain pairing. The computer must stay awake and online.
+Commands run with the OS user's permissions; selected folders determine the
+starting directory and do not sandbox shell commands. Native desktop UI drivers
+are not included. Installed local command tools can operate supported apps.
+The companion browser uses its own profile and requires the owner to sign in.
+
+## Cost policy
+
+Automatic routing requires both a free-route identifier and zero catalogue
+prices, with zero provider price ceilings. Paid web, PDF/OCR and other provider
+plugins are disabled in model requests. Documents are extracted locally; a
+scanned PDF may require supplying pages to a compatible vision model.
+
+Paid use requires explicit model selection and a positive per-task budget up to
+$5. Reservations cover model requests and supported paid tools. Paid image
+creation reserves at most $0.50 and only accepts pricing whose units can be
+bounded. Submitted image calls are never automatically retried. Free-image
+availability differs from free chat-model availability.
+
+Remote tools with unbounded or unknown fees remain unavailable. Existing account
+subscriptions and business transactions are separate from inference pricing.
+Scheduled work always uses automatic free models. Rate limits, unavailable
+capacity, and account credit policies may pause work; they never enable a paid
+fallback. Provider-reported charges remain authoritative and discrepancies are
+reported rather than hidden.
+
+## Storage and execution
+
+`api/customer-config.js?studio=...` dispatches through `lib/admin-studio.js`.
+Private handlers verify the owner session and same-origin CSRF. Narrow public
+handlers implement OAuth metadata/callback, paired-device exchange/poll/results,
+and the separate secret-authenticated worker.
+
+Private `pure_admin` tables store projects, memory, settings, records, runs,
+messages, events, steps, files, and extracted text. RLS is enabled. Invoker RPCs
+are service-role-only and check an active ADMIN actor, owner scope, versions,
+quotas, leases, and idempotent request IDs. Existing conversation APIs remain
+compatible with normalized tool transcripts.
+
+The private `pure-studio-private` bucket uses signed upload/download URLs. Limits
+are 20 MiB per file, 500 file records and 250 MiB per owner, and 250,000 extracted
+characters per file with explicit truncation. ZIP formats have expansion limits.
+WAV/MP3 input is capped at 10 MiB and requires a compatible model. Artifacts are
+private downloads; creating a document does not publish or send it.
+
+Provider/tool steps persist request fingerprints and results. Completed steps
+replay saved results. An interrupted external action with uncertain effects
+pauses for inspection instead of being repeated. Inventory operations, computer
+jobs, artifacts and scheduled occurrences have stable identifiers. The companion
+journal redelivers completed results without rerunning an operation. Fenced
+leases and atomic device claims reject revoked grants and cancelled runs.
+
+Runs are bounded at 24 model calls and 64 tool calls. The server checkpoints at
+clean boundaries before its 300-second function deadline. Local commands have a
+90-second limit per operation. Stop requests durable cancellation; leaving the
+page only detaches its view. The worker continues eligible work, and reopening
+Studio replays saved progress. Already completed changes require a separate undo.
+
+## Server configuration
+
+Production Vercel sensitive variables:
+
+| Key | Purpose |
+| --- | --- |
+| `OPENROUTER_API_KEY` | Server-only provider requests |
+| `STUDIO_ENCRYPTION_KEY` | Base64url 32-byte AES-GCM key for connection credentials |
+| `STUDIO_WORKER_SECRET` | Separate base64url 32-byte worker bearer token |
+
+Do not commit values or expose them to browser storage. Rotating encryption keys
+requires migrating existing encrypted credentials. Envelopes bind owner and
+purpose using authenticated data.
+
+The cron dispatcher reads `pure_studio_worker_secret` from Supabase Vault and
+calls a fixed Studio worker URL every minute. It creates no user task by itself.
+Deterministic occurrence IDs prevent duplicate scheduled runs. Worker heartbeat
+distinguishes active background execution from configuration alone. Intervals
+use elapsed minutes rather than a timezone-specific wall-clock calendar.
+
+OAuth uses PKCE, one-use state, a browser-binding cookie, resource/issuer checks,
+and encrypted tokens. Public HTTPS requests reject private addresses, pin DNS,
+and revalidate redirect destinations. Source documents and tool results cannot
+grant account or computer permissions.
+
+## Verification and release
+
+Use disposable PGlite databases and synthetic providers/storage for tests.
+Exercise RPC authorization, leases, cancellation, step replay, quotas, files,
+artifact round trips, attachment continuity, OAuth, device grants, and scheduler
+crash recovery. Companion tests use temporary folders and synthetic commands.
+Do not implicitly test real payments, emails, paid generation, or stock changes.
+
+Run the build, full Node suite, account DOM checks, and the exact built Studio
+UI at 320px, 390px and desktop widths. CI must pass for the exact candidate before
+an explicit production deployment. Live checks use a temporary owner session,
+synthetic free-only work, a private file and cleanup. Verify worker heartbeat,
+cron delivery, role denial, and the companion integrity manifest.
+
+## References
+
+- [OpenRouter models](https://openrouter.ai/docs/api-reference/models)
+- [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+- [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+- [GitHub MCP server](https://github.com/github/github-mcp-server)
+- [Vercel MCP](https://vercel.com/docs/mcp/vercel-mcp)
+- [Supabase Cron](https://supabase.com/docs/guides/cron/quickstart)
+- [Supabase Vault](https://supabase.com/docs/guides/database/vault)

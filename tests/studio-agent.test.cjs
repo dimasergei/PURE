@@ -1,0 +1,343 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const { createHmac, createHash, randomUUID } = require('node:crypto');
+const { PGlite } = require('@electric-sql/pglite');
+const auth = require('../lib/admin-auth');
+const agent = require('../lib/studio-agent');
+const provider = require('../lib/studio-provider');
+const { createStudioStore } = require('../lib/studio-store');
+
+// Real PostgreSQL leases, authentication, checkpoints, tool loop and SSE parser.
+// Only the external model and tool boundaries use synthetic fixtures.
+const env = {
+  SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'agent-owner@example.test',
+  ADMIN_ORDERS_PASSWORD: 'synthetic-agent-owner-password-'.repeat(3),
+  ADMIN_AUTH_SIGNING_SECRET: 'synthetic-agent-signing-secret-'.repeat(3),
+  OPENROUTER_API_KEY: 'synthetic-agent-openrouter-key'
+};
+const owner = auth.ownerHash(env), team = createHash('sha256').update('agent-team').digest('hex');
+const actor = { method: 'session', role: 'ADMIN', actor_role: 'ADMIN', owner_hash: owner, username: 'agent_owner', impersonating: null };
+const token = 'r'.repeat(43), teamToken = 's'.repeat(43);
+const signing = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
+const sessionHash = value => createHmac('sha256', signing).update('session-v2\n' + value).digest('hex');
+const csrf = value => createHmac('sha256', signing).update('csrf\n' + value).digest('base64url');
+let pg, posts, fetches, generation, toolCalls, toolDefinitions, executeTool, prepareContext, models;
+const db = {
+  async rpc(name, args) {
+    assert.match(name, /^pure_admin_[a-z_]+$/);
+    const entries = Object.entries(args); entries.forEach(([key]) => assert.match(key, /^p_[a-z0-9_]+$/));
+    try {
+      const result = await pg.query(`select * from public.${name}(${entries.map(([key], index) => `${key} => $${index + 1}`).join(',')})`, entries.map(([key, value]) =>
+        ['p_attachment_ids', 'p_connection_ids'].includes(key) ? '{' + value.join(',') + '}' : value && typeof value === 'object' ? JSON.stringify(value) : value));
+      const rows = JSON.parse(JSON.stringify(result.rows));
+      return { data: name.startsWith('pure_admin_studio_') ? rows[0]?.[name] : rows };
+    } catch (caught) { return { error: { code: caught.code, message: caught.message } }; }
+  }
+};
+const store = agent.storeFor(db, actor), publicStore = createStudioStore({ db, ownerHash: owner });
+const registry = {
+  list: async () => structuredClone(toolDefinitions),
+  execute: async ctx => { toolCalls.push(ctx); return executeTool(ctx); },
+  prepareContext: async ctx => prepareContext(ctx)
+};
+function model(id = 'fixture/free-a:free', pricing = { prompt: '0', completion: '0' }, changes = {}) {
+  return { id, name: id, context_length: 131072, supported_parameters: ['max_tokens', 'tools', 'reasoning'],
+    architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
+    top_provider: { max_completion_tokens: 8192 }, pricing, ...changes };
+}
+function tool(changes = {}) {
+  return { id: 'fixture_read', name: 'fixture_read', description: 'Read a synthetic supplier record.', read_only: true, cost_kind: 'free',
+    input_schema: { type: 'object', properties: { query: { type: 'string', maxLength: 1000 } }, required: ['query'], additionalProperties: false }, ...changes };
+}
+const callTool = (name = 'fixture_read', args = { query: 'lead time' }, id = 'call_fixture') => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
+function stream({ content = '', calls = [], reasoning, usage = { prompt_tokens: 10, completion_tokens: 5, cost: 0 }, done = true } = {}) {
+  const delta = { ...(content ? { content } : {}), ...(calls.length ? { tool_calls: calls.map((call, index) => ({ index, ...call })) } : {}), ...(reasoning ? { reasoning_details: reasoning } : {}) };
+  const frames = [{ id: 'fixture-generation', choices: [{ delta, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: calls.length ? 'tool_calls' : 'stop' }] }, { choices: [], usage }];
+  return new Response(frames.map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join('') + (done ? 'data: [DONE]\n\n' : ''), { headers: { 'content-type': 'text/event-stream' } });
+}
+async function fetchImpl(input, options = {}) {
+  const url = new URL(input); assert.equal(url.origin, 'https://openrouter.ai');
+  assert.equal(options.headers.Authorization, 'Bearer ' + env.OPENROUTER_API_KEY); fetches.push(url.pathname);
+  if (url.pathname === '/api/v1/models/user') return new Response(JSON.stringify({ data: models, total_count: models.length }), { headers: { 'content-type': 'application/json' } });
+  assert.equal(url.pathname, '/api/v1/chat/completions'); const payload = JSON.parse(options.body); posts.push(payload); return generation(payload, options);
+}
+const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 50 });
+
+test.before(async () => {
+  pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
+  const directory = path.join(__dirname, '../supabase/migrations');
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql']) {
+    const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
+  }
+});
+test.beforeEach(async () => {
+  await pg.exec('reset role; truncate pure_admin.accounts cascade; truncate pure_admin.studio_threads cascade;');
+  await pg.query("insert into pure_admin.accounts(owner_hash,username,role,email) values($1,'agent_owner','ADMIN',null),($2,'agent_team','TEAM','team@example.test')", [owner, team]);
+  await pg.query("insert into pure_admin.sessions(session_hash,owner_hash,expires_at) values($1,$2,now()+interval '1 hour'),($3,$4,now()+interval '1 hour')", [sessionHash(token), owner, sessionHash(teamToken), team]);
+  await pg.exec('set role service_role'); posts = []; fetches = []; toolCalls = []; models = [model()]; toolDefinitions = [tool()];
+  generation = async () => stream({ content: 'The synthetic task is complete.' });
+  executeTool = async () => ({ content: 'Supplier alpha lead time is seven days.' });
+  prepareContext = async () => ({ context_text: 'Saved project instruction: compare the actual lead times.', attachment_parts: [] });
+});
+test.after(async () => { await pg?.close(); });
+async function thread() {
+  return (await pg.query('select public.pure_admin_studio_save_thread($1,null,null,$2,$3,$4,$5) result', [owner, 'Agent test', 'general', 'fixture/free-a:free', 'Use verified supplier records.'])).rows[0].result;
+}
+async function start(changes = {}) {
+  const t = changes.thread || await thread();
+  return store.start({ p_thread_id: t.id, p_expected_thread_version: t.version, p_request_id: randomUUID(), p_mode: 'work', p_text: 'Compare supplier lead times.',
+    p_attachment_ids: [], p_routing: provider.normalizeRouting({}), p_project_id: null, p_project_version: null, p_connection_ids: [], ...Object.fromEntries(Object.entries(changes).filter(([key]) => key !== 'thread')) });
+}
+async function slice(run, extra = {}) { return agent.executeSlice({ run_id: run.id, actor }, { ...deps(), ...extra }); }
+async function steps(id) { return (await pg.query('select key as step_key,kind,name,status,result,reserved_usd,actual_usd from pure_admin.studio_run_steps where run_id=$1 order by created_at,key', [id])).rows; }
+function request(action, body, options = {}) {
+  const value = options.token === undefined ? token : options.token;
+  return Object.assign(new EventEmitter(), { method: body === undefined ? 'GET' : 'POST', body, url: '/api/customer-config?' + new URLSearchParams({ studio: action, ...(options.query || {}) }),
+    headers: { origin: env.SITE_URL, 'sec-fetch-site': 'same-origin', ...(value ? { cookie: '__Host-pure_admin=' + value } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json', 'x-pure-admin-csrf': csrf(value || '') }), ...(options.headers || {}) } });
+}
+function response(onWrite) {
+  return Object.assign(new EventEmitter(), { statusCode: 200, headers: {}, chunks: [], headersSent: false, writableEnded: false, destroyed: false,
+    status(value) { this.statusCode = value; return this; }, setHeader(key, value) { this.headers[key.toLowerCase()] = value; }, flushHeaders() { this.headersSent = true; },
+    json(value) { this.body = value; this.headersSent = true; this.writableEnded = true; return this; }, write(value) { this.chunks.push(String(value)); onWrite?.(value, this); return true; }, end() { this.writableEnded = true; } });
+}
+async function http(action, body, options = {}) {
+  const req = request(action, body, options), res = response((chunk, output) => options.onWrite?.(chunk, req, output));
+  await agent.handle(req, res, new URL(req.url, env.SITE_URL).searchParams, deps()); return res;
+}
+function publicSafe(value) {
+  const text = JSON.stringify(value);
+  for (const secret of [env.OPENROUTER_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
+  assert.doesNotMatch(text, /"(?:owner_hash|session_hash|reasoning_details|lease_token)"/);
+}
+
+test('real streamed model/tool/model work persists private reasoning, actual results and replay without repeated effects', async () => {
+  const artifact = randomUUID(); executeTool = async () => ({ content: 'Verified lead time: seven days.', artifact_ids: [artifact] });
+  generation = async payload => posts.length === 1 ? stream({ content: 'I will check the record.', calls: [callTool()], reasoning: [{ type: 'reasoning.encrypted', index: 0, data: 'private-reasoning-signature' }] }) : (() => {
+    const continuation = payload.messages.find(message => message.tool_calls);
+    assert.equal(continuation.reasoning_details[0].data, 'private-reasoning-signature');
+    assert.equal(payload.messages.at(-1).role, 'tool'); assert.equal(payload.messages.at(-1).content, 'Verified lead time: seven days.');
+    assert.match(payload.messages[0].content, /Saved project instruction/); return stream({ content: 'Use supplier alpha: its verified lead time is seven days.' });
+  })();
+  const { run } = await start(), completed = await slice(run);
+  assert.equal(completed.run.status, 'completed'); assert.equal(completed.run.model_calls, 2); assert.equal(completed.run.tool_calls, 1);
+  assert.equal(toolCalls.length, 1); assert.equal(toolCalls[0].args.query, 'lead time'); assert.match(toolCalls[0].idempotency_key, /^[a-zA-Z0-9:_-]+$/);
+  assert.equal((await steps(run.id)).every(row => row.status === 'completed'), true);
+  const saved = await store.get(run.id); assert.equal(saved.messages.length, 4); assert.equal(saved.messages[1].reasoning_details[0].data, 'private-reasoning-signature');
+  const replay = await http('run_continue', { run_id: run.id, request_id: randomUUID(), after_seq: 0 });
+  assert.equal(replay.statusCode, 200); assert.match(replay.chunks.join(''), /event: run_completed/); assert.match(replay.chunks.join(''), new RegExp(artifact));
+  publicSafe({ messages: completed.messages, chunks: replay.chunks });
+  assert.equal((await slice(run)).claimed, false); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
+});
+
+test('start idempotency and a detached browser never duplicate or cancel a task', async () => {
+  const t = await thread(), requestId = randomUUID();
+  const body = { request_id: requestId, thread_id: t.id, thread_version: t.version, mode: 'chat', message: { text: 'Draft a short plan.', attachment_ids: [] }, routing: { mode: 'auto_free' } };
+  const first = await http('run_start', body, { onWrite(chunk, req, res) { req.emit('close'); res.destroyed = true; res.emit('close'); } }); assert.equal(first.statusCode, 200);
+  const runs = await store.list(t.id); assert.equal(runs.length, 1); assert.equal(runs[0].status, 'completed');
+  const replay = await http('run_start', body); assert.equal(replay.statusCode, 200); assert.match(replay.chunks.join(''), /run_completed/);
+  assert.equal(posts.length, 1); assert.equal(toolCalls.length, 0);
+});
+
+test('partial tool arguments never execute, and a later free continuation uses a new durable model step', async () => {
+  generation = async () => new Response('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'incomplete', type: 'function', function: { name: 'fixture_read', arguments: '{"query":' } }] } }] }) + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  const { run } = await start(), paused = await slice(run);
+  assert.equal(paused.run.status, 'waiting'); assert.equal(paused.error.code, 'STREAM_INTERRUPTED'); assert.equal(toolCalls.length, 0);
+  generation = async () => stream({ content: 'The retry completed safely.' }); assert.equal((await slice(run)).run.status, 'completed');
+  assert.deepEqual((await steps(run.id)).map(row => [row.step_key, row.status]), [['model:0', 'failed'], ['model:1', 'completed']]);
+  assert.equal(toolCalls.length, 0); assert.equal(posts.length, 2);
+});
+
+test('pending companion work polls the same durable effect instead of queuing it again', async () => {
+  toolDefinitions = [tool({ read_only: false })]; const job = randomUUID();
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'The device finished the requested task.' });
+  executeTool = async ctx => ctx.job_id ? { content: 'Device job completed.' } : { pending: true, job_id: job };
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(toolCalls.length, 1);
+  const pendingStep = (await steps(run.id)).find(row => row.kind === 'tool'); assert.equal(pendingStep.status, 'started');
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 2);
+  assert.equal(toolCalls[1].job_id, job); assert.equal(toolCalls[1].step_id, toolCalls[0].step_id); assert.equal(toolCalls[1].idempotency_key, toolCalls[0].idempotency_key);
+  assert.equal((await steps(run.id)).filter(row => row.kind === 'tool').length, 1); assert.equal(posts.length, 2);
+});
+
+test('an exact, CSRF-authenticated approval releases a pending tool while stale approvals do not claim the run', async () => {
+  toolDefinitions = [tool({ read_only: false, requires_approval: true })];
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'The approved action completed.' });
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(toolCalls.length, 0);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  assert.equal((await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'approve' }, { headers: { 'x-pure-admin-csrf': 'wrong' } })).statusCode, 403);
+  assert.equal((await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: 'stale', decision: 'approve' })).statusCode, 409);
+  assert.equal((await store.get(run.id)).run.status, 'waiting');
+  const approved = await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'approve' });
+  assert.equal(approved.statusCode, 200); assert.equal(approved.body.run.status, 'queued');
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 1); assert.equal(toolCalls[0].approved, true);
+});
+
+test('an inaccessible read becomes a safe tool result so the model can adapt', async () => {
+  executeTool = async () => { throw new provider.StudioError(502, 'FETCH_UNAVAILABLE', 'This page is unavailable.', true); };
+  generation = async payload => {
+    if (posts.length === 1) return stream({ calls: [callTool()] });
+    const failure = JSON.parse(payload.messages.at(-1).content); assert.equal(failure.error.code, 'FETCH_UNAVAILABLE'); return stream({ content: 'The source is unavailable; here is the next useful step.' });
+  };
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 2);
+  assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'failed');
+  assert.equal((await store.events(run.id)).events.find(event => event.type === 'tool_result').payload.error.code, 'FETCH_UNAVAILABLE');
+});
+
+test('a server-verified preflight rejection can recover without treating a mutation as dispatched', async () => {
+  toolDefinitions = [tool({ read_only: false })];
+  executeTool = async () => { throw Object.assign(new provider.StudioError(403, 'TOOL_NOT_ALLOWED', 'The connection write grant was revoked.'), { effect_not_started: true }); };
+  generation = async payload => {
+    if (posts.length === 1) return stream({ calls: [callTool()] });
+    assert.equal(JSON.parse(payload.messages.at(-1).content).error.code, 'TOOL_NOT_ALLOWED'); return stream({ content: 'The grant was revoked, so I left the service unchanged.' });
+  };
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'completed');
+  const recorded = (await steps(run.id)).find(row => row.kind === 'tool'); assert.equal(recorded.status, 'failed'); assert.equal(recorded.result.effect_not_started, true);
+});
+
+test('a bounded read timeout lets the model recover without an unknown side effect', async () => {
+  toolDefinitions = [tool({ timeout_ms: 15 })]; executeTool = async () => new Promise(() => {});
+  generation = async payload => {
+    if (posts.length === 1) return stream({ calls: [callTool()] });
+    assert.equal(JSON.parse(payload.messages.at(-1).content).error.code, 'TOOL_TIMEOUT'); return stream({ content: 'The read timed out. I can use another source.' });
+  };
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'completed'); assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'failed');
+});
+
+test('an uncertain mutation pauses permanently instead of dispatching the effect twice', async () => {
+  toolDefinitions = [tool({ read_only: false })]; generation = async () => stream({ calls: [callTool()] });
+  executeTool = async () => { throw new Error('Raw upstream token must stay private: ' + env.OPENROUTER_API_KEY); };
+  const { run } = await start(), outcome = await slice(run);
+  assert.equal(outcome.run.status, 'waiting'); assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'unknown');
+  assert.equal((await slice(run)).claimed, false); assert.equal(toolCalls.length, 1); assert.equal(posts.length, 1);
+  publicSafe(agent.sanitizedEvents((await store.events(run.id)).events));
+});
+
+test('a rate-limited automatic route retries only another compatible free model', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => posts.length === 1 ? new Response('{}', { status: 429 }) : stream({ content: 'The second free provider completed the task.' });
+  const { run } = await start(), result = await slice(run);
+  assert.equal(result.run.status, 'completed'); assert.deepEqual(posts.map(row => row.model), ['fixture/free-a:free', 'fixture/free-b:free']);
+  assert.equal(Number(result.run.spent_usd), 0); assert.ok(posts.every(row => row.provider.max_price.prompt === 0 && row.provider.max_price.completion === 0));
+  assert.deepEqual((await steps(run.id)).map(row => row.status), ['failed', 'completed']);
+});
+
+test('paid routing needs explicit consent and a sufficient reserved budget before any generation', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  const t = await thread(), body = { request_id: randomUUID(), thread_id: t.id, thread_version: t.version, mode: 'chat', message: { text: 'Draft a plan.' }, routing: { mode: 'fixed_paid', model_id: 'fixture/paid', budget_usd: 1 } };
+  assert.equal((await http('run_start', body)).statusCode, 400); assert.equal(fetches.length, 0);
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.000001 }) });
+  const outcome = await slice(run); assert.equal(outcome.run.status, 'waiting'); assert.equal(outcome.error.code, 'BUDGET_EXCEEDED'); assert.equal(posts.length, 0); assert.equal((await steps(run.id)).length, 0);
+});
+
+test('a paid network failure holds its reservation and cannot be repeated automatically', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })]; generation = async () => { throw new Error('socket closed after upstream accepted'); };
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 1 }) });
+  const outcome = await slice(run); assert.equal(outcome.run.status, 'waiting'); assert.ok(Number(outcome.run.reserved_usd) > 0);
+  assert.equal((await steps(run.id))[0].status, 'unknown'); assert.equal((await slice(run)).claimed, false); assert.equal(posts.length, 1);
+});
+
+test('the cumulative paid budget blocks the next model round after a useful first tool step', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => stream({ calls: [callTool()], usage: { cost: 0.015 } });
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.03 }) });
+  const outcome = await slice(run); assert.equal(outcome.run.status, 'waiting'); assert.equal(outcome.error.code, 'BUDGET_EXCEEDED');
+  assert.equal(posts.length, 1); assert.equal(toolCalls.length, 1); assert.equal(Number(outcome.run.spent_usd), 0.015); assert.equal(Number(outcome.run.reserved_usd), 0);
+});
+
+test('unexpected billed usage on a free route stops before any tool or follow-up model request', async () => {
+  generation = async () => stream({ content: 'Saved answer.', calls: [callTool()], usage: { cost: 0.001 } });
+  const { run } = await start(), outcome = await slice(run);
+  assert.equal(outcome.run.status, 'failed'); assert.equal(outcome.error.code, 'UNEXPECTED_PROVIDER_COST'); assert.equal(Number(outcome.run.spent_usd), 0.001);
+  assert.equal(posts.length, 1); assert.equal(toolCalls.length, 0); assert.equal((await slice(run)).claimed, false);
+});
+
+test('large Unicode output and private reasoning fit durable message and event limits', async () => {
+  const answer = '漢'.repeat(20000), privateData = 'private-reasoning-signature' + 'a'.repeat(110000);
+  generation = async () => stream({ content: answer, reasoning: [{ index: 0, type: 'reasoning.encrypted', data: privateData }] });
+  const { run } = await start(), outcome = await slice(run);
+  assert.equal(outcome.run.status, 'completed'); assert.equal((await store.get(run.id)).messages.at(-1).reasoning_details[0].data, privateData);
+  const events = agent.sanitizedEvents((await store.events(run.id)).events); publicSafe(events); assert.equal(events.find(row => row.type === 'run_completed').payload.output_text, answer);
+});
+
+test('a completed provider step survives checkpoint failure and JSONB key reordering without paying again', async () => {
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()], reasoning: [{ index: 0, type: 'reasoning.encrypted', data: 'private-reasoning-signature' }] }) : stream({ content: 'Durable final answer.' });
+  const { run } = await start(); let failOnce = true;
+  const interrupted = { ...store, checkpoint: async args => {
+    if (args.p_state === 'completed' && failOnce) { failOnce = false; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic storage interruption.', true); }
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: interrupted })).run.status, 'waiting'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
+  const resumed = await slice(run); assert.equal(resumed.run.status, 'completed'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
+  const saved = await store.get(run.id); assert.equal(saved.messages.length, 4); assert.equal(saved.messages.at(-1).content, 'Durable final answer.');
+});
+
+test('explicit cancellation interrupts generation and saves the partial answer', async () => {
+  const { run } = await start();
+  generation = async () => new Response(new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Saved partial answer.' } }] }) + '\n\n'));
+    setTimeout(() => { store.cancel(run.id, randomUUID()).catch(() => {}); }, 5);
+  } }), { headers: { 'content-type': 'text/event-stream' } });
+  const outcome = await slice(run); assert.equal(outcome.run.status, 'cancelled'); assert.equal(posts.length, 1);
+  assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved partial answer.'); assert.equal((await steps(run.id))[0].status, 'failed');
+});
+
+test('Work can exceed eight model rounds while concurrent workers still claim only once', async () => {
+  generation = async () => posts.length < 10 ? stream({ calls: [callTool('fixture_read', { query: 'pass ' + posts.length }, 'call_' + posts.length)] }) : stream({ content: 'Ten model rounds completed.' });
+  const { run } = await start(), outcomes = await Promise.all([slice(run), slice(run)]);
+  assert.equal(outcomes.filter(row => row.claimed === false).length, 1); assert.equal(outcomes.find(row => row.run.status === 'completed').run.model_calls, 10);
+  assert.equal(posts.length, 10); assert.equal(toolCalls.length, 9);
+});
+
+test('a clean execution boundary queues durable work for the next background slice', async () => {
+  const { run } = await start();
+  const queued = await slice(run, { sliceTimeoutMs: 190000, minimumStepWindowMs: 200000 });
+  assert.equal(queued.run.status, 'queued'); assert.equal(posts.length, 0); assert.equal((await steps(run.id)).length, 0);
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 1);
+});
+
+test('an explicitly long tool gets a fresh slice with room for its full timeout', async () => {
+  toolDefinitions = [tool({ timeout_ms: 120000 })];
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'The longer tool completed.' });
+  const { run } = await start(), queued = await slice(run, { sliceTimeoutMs: 100000 });
+  assert.equal(queued.run.status, 'queued'); assert.equal(posts.length, 1); assert.equal(toolCalls.length, 0);
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
+});
+
+test('real uploaded file ownership and model-ready content enter a chat prompt', async () => {
+  const t = await thread(), file = await publicStore.reserveFile({ requestId: randomUUID(), name: 'diagram.png', mime: 'image/png', size: 80, threadId: t.id });
+  await publicStore.completeFile({ id: file.id, size: 80, mime: 'image/png', sha256: 'a'.repeat(64), extractionStatus: 'ready' });
+  const image = 'data:image/png;base64,' + 'A'.repeat(500000);
+  prepareContext = async ctx => { assert.deepEqual(ctx.attachment_ids, [file.id]); return { context_text: 'File caption: supplier diagram.', attachment_parts: [{ type: 'image_url', image_url: { url: image } }] }; };
+  generation = async payload => { assert.equal(payload.messages.at(-1).content[1].image_url.url, image); assert.match(payload.messages[0].content, /supplier diagram/); return stream({ content: 'I can see the supplier diagram.' }); };
+  const { run } = await start({ thread: t, p_mode: 'chat', p_attachment_ids: [file.id] });
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 1); assert.equal(toolCalls.length, 0);
+  const reloaded = (await pg.query('select public.pure_admin_studio_get_thread($1,$2) result', [owner, t.id])).rows[0].result;
+  const followup = await start({ thread: reloaded, p_mode: 'chat', p_text: 'Now describe the same diagram again.', p_attachment_ids: [] });
+  assert.equal((await slice(followup.run)).run.status, 'completed'); assert.equal(posts.length, 2);
+  assert.equal(posts[1].messages.at(-1).content[1].image_url.url, image);
+});
+
+test('agent HTTP endpoints enforce current owner sessions, CSRF and origins', async () => {
+  for (const options of [{ token: null }, { token: null, headers: { 'x-admin-password': env.ADMIN_ORDERS_PASSWORD } }, { token: teamToken }]) {
+    const denied = await http('runs', undefined, options); assert.ok([401, 403].includes(denied.statusCode)); publicSafe(denied.body);
+  }
+  const { run } = await start();
+  for (const headers of [{ 'x-pure-admin-csrf': '' }, { origin: 'https://untrusted.example' }]) assert.equal((await http('run_cancel', { run_id: run.id, request_id: randomUUID() }, { headers })).statusCode, 403);
+  await pg.query('update pure_admin.sessions set revoked_at=now() where session_hash=$1', [sessionHash(token)]);
+  assert.equal((await http('run', undefined, { query: { id: run.id } })).statusCode, 401); assert.equal(fetches.length, 0);
+});
+
+test('event replay returns every persisted page without restarting a completed run', async () => {
+  const { run } = await start(), claim = await store.claim(run.id, randomUUID());
+  await store.checkpoint({ p_run_id: run.id, p_lease_token: claim.lease_token, p_lease_epoch: claim.lease_epoch, p_state: 'running', p_checkpoint: {}, p_messages: [],
+    p_events: Array.from({ length: 100 }, (_, index) => ({ type: 'text_delta', payload: { text: String(index) } })) });
+  await store.checkpoint({ p_run_id: run.id, p_lease_token: claim.lease_token, p_lease_epoch: claim.lease_epoch, p_state: 'completed', p_checkpoint: { output_text: 'Done.' }, p_messages: [{ role: 'assistant', content: 'Done.' }],
+    p_events: [...Array.from({ length: 20 }, (_, index) => ({ type: 'text_delta', payload: { text: String(index + 100) } })), { type: 'run_completed', payload: { output_text: 'Done.' } }] });
+  const replay = await http('run_continue', { run_id: run.id, request_id: randomUUID() });
+  assert.equal(replay.statusCode, 200); assert.match(replay.chunks.join(''), /event: run_completed/); assert.equal(replay.chunks.filter(chunk => chunk.includes('event: text_delta')).length, 120); assert.equal(fetches.length, 0);
+});

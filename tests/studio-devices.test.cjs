@@ -1,0 +1,60 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+const {fixture}=require('./helpers/studio-storage-fixture.cjs');
+const {ownerHash}=require('../lib/admin-auth');
+const devices=require('../lib/studio-devices');
+const {createStudioStore}=require('../lib/studio-store');
+const env={SITE_URL:'https://getpurelabs.com',ADMIN_AUTH_EMAIL:'device-fixture@example.test',ADMIN_AUTH_SIGNING_SECRET:'synthetic-device-fixture-signing-secret'.repeat(3)};
+let f,deps;
+test.before(async()=>{f=await fixture({actorOwnerHash:ownerHash(env)});});
+test.beforeEach(async()=>{await f.reset();deps={db:f.db,env,actor:f.actor};});
+test.after(async()=>{await f?.pg.close();});
+async function paired(capabilities=['files','browser']){const started=await devices.pairStart({name:'Fixture computer',allow_files:capabilities.includes('files'),allow_shell:capabilities.includes('shell'),allow_browser:capabilities.includes('browser')},deps);const exchange=await devices.exchange({pairing_code:started.pairing_code,roots:['/synthetic/work'],capabilities,platform:'fixture'},deps);const req={headers:{authorization:'Bearer '+exchange.device_token}},device=await devices.authenticate(req,{db:f.db,env});return{started,exchange,req,device};}
+async function running(){const thread=await f.thread(),created=await f.store.startRun({threadId:thread.id,expectedThreadVersion:thread.version,requestId:randomUUID(),mode:'work',text:'Synthetic local work.',routing:{mode:'auto_free'}});return{thread,run:created.run};}
+function command(p,r,extra={}){return{device_id:p.device.key,operation:'read_file',args:{path:'supplier.txt',offset:0},run_id:r.run.id,thread_id:r.thread.id,idempotency_key:randomUUID(),...extra};}
+async function handle(action,body={},options={}){const res={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};await devices.handle({method:options.method||'POST',headers:{'content-type':'application/json',...(options.token?{authorization:'Bearer '+options.token}:{})},body},res,new URLSearchParams({studio:action}),{db:f.db,env,...(Object.hasOwn(options,'actor')?{actor:options.actor}:{}),...(options.deps||{})});return res;}
+test('pairing consumes one code and stores only a token hash with narrowed permissions',async()=>{
+const p=await paired(['files']);assert.deepEqual(p.exchange.device.capabilities,['files']);assert.ok(!JSON.stringify(p.exchange.device).includes('token_hash'));assert.ok(!JSON.stringify(p.device.value).includes(p.exchange.device_token.split('.')[1]));
+await assert.rejects(devices.exchange({pairing_code:p.started.pairing_code,roots:['/synthetic/work'],capabilities:['files']},deps),{code:'PAIRING_INVALID'});
+await assert.rejects(devices.authenticate({headers:{authorization:'Bearer '+p.device.key+'.'+'x'.repeat(43)}},{db:f.db,env}),{code:'DEVICE_UNAUTHORIZED'});
+assert.equal((await handle('devices',undefined,{method:'GET',actor:f.actor})).body.devices.length,1);
+for(const actor of [null,{...f.actor,role:'TEAM'},{...f.actor,impersonating:true},{...f.actor,method:'header'}])assert.equal((await handle('device_pair_start',{allow_files:true},{actor})).statusCode,403);
+});
+test('job creation and claims are once-only across concurrent retries and JSONB argument ordering',async()=>{
+const p=await paired(),r=await running(),args=command(p,r,{args:{z:1,path:'supplier.txt',nested:{z:2,a:3}}});const queued=await Promise.all([devices.queue(args,deps),devices.queue({...args,args:{nested:{a:3,z:2},path:'supplier.txt',z:1}},deps)]);assert.equal(queued[0].job_id,queued[1].job_id);assert.equal((await f.store.recordList({namespace:'job'})).length,1);
+const responses=await Promise.all([devices.poll(p.device,deps),devices.poll(p.device,deps)]);assert.equal(responses.filter(v=>v.job).length,1);assert.equal((await devices.poll(p.device,deps)).job,null);
+await assert.rejects(devices.queue({...args,args:{path:'changed'}},deps),{code:'JOB_CONFLICT'});
+const unauthorized=createStudioStore({db:f.db,ownerHash:f.other});assert.equal(await unauthorized.recordGet({namespace:'job',key:queued[0].job_id}),null);
+const acl=(await f.pg.query("select has_function_privilege('anon','public.pure_admin_studio_device_claim_job(text,uuid,text,integer,text)','execute') anon,has_function_privilege('authenticated','public.pure_admin_studio_device_claim_job(text,uuid,text,integer,text)','execute') authenticated")).rows[0];assert.deepEqual(acl,{anon:false,authenticated:false});
+});
+test('atomic dispatch fences cancellation and device revocation immediately before claim',async()=>{
+const p=await paired(),r=await running(),queued=await devices.queue(command(p,r),deps);const wrapped={...f.store,async claimDeviceJob(args){await f.store.cancelRun({runId:r.run.id,requestId:randomUUID()});return f.store.claimDeviceJob(args);}};
+assert.equal((await devices.poll(p.device,{...deps,store:wrapped})).job,null);assert.equal((await f.store.recordGet({namespace:'job',key:queued.job_id})).value.status,'cancelled');
+const next=await running();await devices.queue(command(p,next),deps);const revoked={...f.store,async claimDeviceJob(args){const row=await f.store.recordGet({namespace:'device',key:p.device.key});await f.store.recordDelete({namespace:'device',key:row.key,version:row.version});return f.store.claimDeviceJob(args);}};
+await assert.rejects(devices.poll(p.device,{...deps,store:revoked}),{code:'ACCESS_DENIED'});await assert.rejects(devices.authenticate(p.req,{db:f.db,env}),{code:'DEVICE_UNAUTHORIZED'});
+});
+test('busy jobs receive cancellation; real current ADMIN role is checked on bearer operations',async()=>{
+const p=await paired(),r=await running(),queued=await devices.queue(command(p,r),deps),claim=await devices.poll(p.device,deps);assert.ok(claim.job);
+await f.store.cancelRun({runId:r.run.id,requestId:randomUUID()});assert.equal((await devices.poll(p.device,deps,{busy_job_id:queued.job_id})).cancel_job_id,queued.job_id);
+await f.pg.query("update pure_admin.accounts set role='TEAM',email='demoted@example.test' where owner_hash=$1",[f.owner]);const denied=await handle('device_poll',{}, {token:p.exchange.device_token});assert.equal(denied.statusCode,403);assert.equal(denied.body.code,'ACCESS_DENIED');
+});
+test('result and artifact delivery recover an interrupted commit without duplicate uploads or substituted output',async()=>{
+const p=await paired(),r=await running(),args=command(p,r),queued=await devices.queue(args,deps),claim=(await devices.poll(p.device,deps)).job;
+const value={job_id:queued.job_id,claim_token:claim.claim_token,status:'completed',result:{text:'Read a synthetic file.'},artifacts:[{name:'result.txt',mime:'text/plain',base64:Buffer.from('Synthetic artifact.').toString('base64')}]};
+await assert.rejects(devices.result(p.device,{...value,claim_token:'invalid'},deps),{code:'DEVICE_FORBIDDEN'});
+f.state.failComplete=true;await assert.rejects(devices.result(p.device,value,deps),{code:'STORAGE_UNAVAILABLE'});assert.equal((await f.store.recordGet({namespace:'job',key:queued.job_id})).value.status,'finishing');assert.equal(f.state.uploads.length,1);
+assert.equal((await devices.result(p.device,value,deps)).accepted,true);assert.equal(f.state.uploads.length,1);assert.equal((await devices.result(p.device,value,deps)).replayed,true);
+await assert.rejects(devices.result(p.device,{...value,result:{text:'Substituted'}},deps),{code:'JOB_CONFLICT'});
+const replay=await devices.queue({...args,args:{offset:0,path:'supplier.txt'}},deps);assert.equal(replay.content.text,'Read a synthetic file.');assert.equal(replay.artifact_ids.length,1);
+const device=await f.store.recordGet({namespace:'device',key:p.device.key});await f.store.recordDelete({namespace:'device',key:p.device.key,version:device.version});await assert.rejects(devices.result(p.device,value,deps),{code:'DEVICE_UNAUTHORIZED'});
+});
+test('large command plus large result stays within the bounded record by retaining an argument hash',async()=>{
+const p=await paired(),r=await running(),args=command(p,r,{operation:'write_file',args:{path:'out.txt',content:'x'.repeat(39000)}});const queued=await devices.queue(args,deps),claim=(await devices.poll(p.device,deps)).job;await devices.result(p.device,{job_id:queued.job_id,claim_token:claim.claim_token,status:'completed',result:{text:'y'.repeat(47000)}},deps);
+const saved=await f.store.recordGet({namespace:'job',key:queued.job_id});assert.equal(saved.value.args,undefined);assert.equal(saved.value.args_hash.length,64);assert.equal((await devices.queue(args,deps)).content.text.length,47000);
+});
+test('browser operations validate bounded arguments, issued-ref syntax and combined file/browser grants',async()=>{
+const browser=await paired(['browser']),r=await running();await assert.rejects(devices.queue(command(browser,r,{operation:'browser_upload',args:{selector:'[data-pure-studio-ref="1"]',path:'in.txt'}}),deps),{code:'DEVICE_FORBIDDEN'});
+for(const [operation,args] of [['browser_select',{index:20}],['browser_scroll',{direction:'sideways',pixels:100}],['browser_scroll',{direction:'down',pixels:2001}],['browser_tabs',{extra:true}],['browser_click',{selector:'#invented'}]])await assert.rejects(devices.queue(command(browser,r,{operation,args}),deps),{code:'INVALID_DEVICE_TOOL'});
+const full=await paired(['browser','files']);for(const [operation,args] of [['browser_tabs',{}],['browser_select',{index:0}],['browser_back',{}],['browser_scroll',{direction:'down',pixels:400}],['browser_upload',{selector:'[data-pure-studio-ref="1"]',path:'in.txt'}],['browser_download',{selector:'[data-pure-studio-ref="2"]',path:'out.pdf'}]])assert.equal((await devices.queue(command(full,r,{operation,args}),deps)).pending,true);
+});

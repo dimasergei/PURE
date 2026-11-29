@@ -1,5 +1,8 @@
 # PURE Studio
 
+For the expanded agent workspace, current tool capabilities, computer setup,
+cost controls, and background execution, see [Studio workbench](studio-workbench.md).
+
 Studio is the private AI workspace at `/admin-studio.html`. It uses the same
 cookie session, workspace navigation, account menu, and mobile drawer as the
 other administration pages. Only the configured owner's effective ADMIN session
@@ -20,11 +23,12 @@ list. The authenticated catalog reflects the key's available chat models and
 OpenRouter account restrictions. A configured key also needs sufficient credit
 or an eligible free-model allowance.
 
-The workspace supports text conversations with chat-capable models. It does not
-send messages to suppliers, modify orders, purchase shipping, or run business
-actions. Operational context is supplied deliberately through the conversation
-and its work-context field; existing customer and order records are not silently
-inserted into model requests.
+Chat supports conversation and uploads. Work can use native business tools,
+private files, connected MCP tools, and a paired computer. Native tools read
+orders, inventory, inquiries, and marketing data, update inventory, and save
+internal notes or customer-visible inquiry replies. Additional actions depend on the permissions
+granted to an actual connection or computer. Existing payment processing remains
+outside the native Studio tools.
 
 ## Conversations and work context
 

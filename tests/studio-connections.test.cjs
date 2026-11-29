@@ -1,0 +1,165 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { createHash, randomUUID } = require('node:crypto');
+const { fixture } = require('./helpers/studio-storage-fixture.cjs');
+const { createStudioStore } = require('../lib/studio-store');
+const auth = require('../lib/admin-auth'), connections = require('../lib/studio-connections'), vault = require('../lib/studio-crypto'), network = require('../lib/studio-network');
+const env = { SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'connector-fixture@example.test', ADMIN_AUTH_SIGNING_SECRET: 'synthetic-connector-signing-'.repeat(3), ADMIN_ORDERS_PASSWORD: 'synthetic-connector-password-'.repeat(3), STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 31).toString('base64url') };
+const owner = auth.ownerHash(env), actor = { method: 'session', role: 'ADMIN', actor_role: 'ADMIN', owner_hash: owner, username: 'connector_owner', impersonating: false };
+const endpoint = 'https://tools.fixture.com/mcp', issuer = 'https://auth.fixture.com';
+const readTool = { name: 'read.records', input_schema: { type: 'object', properties: { id: { type: 'string', minLength: 1 } }, required: ['id'], additionalProperties: false }, read_only: true };
+const writeTool = { ...readTool, name: 'update.records', read_only: false };
+let f, store, state;
+const ctx = () => ({ env, actor, db: f.db, store, mcp: state.mcp, json: state.json });
+const aad = id => owner + ':connection:' + id;
+const cipher = (id, secret) => vault.seal(secret, aad(id), env);
+function response() { return { statusCode: 200, headers: {}, status(code) { this.statusCode = code; return this; }, setHeader(key, value) { this.headers[key.toLowerCase()] = value; }, json(body) { this.body = body; return this; }, end() { this.ended = true; } }; }
+function request(body, cookie) { return { method: body === undefined ? 'GET' : 'POST', body, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) } }; }
+async function http(action, body, { query = {}, cookie, override = {} } = {}) {
+  const res = response(); await connections.handle(request(body, cookie), res, new URLSearchParams({ studio: action, ...query }), { ...ctx(), ...override }); return res;
+}
+function safePublic(value) {
+  const text = JSON.stringify(value);
+  for (const secret of ['synthetic-access-token', 'synthetic-refresh-token', 'synthetic-new-token', 'synthetic-query-secret', env.STUDIO_ENCRYPTION_KEY, owner]) assert.ok(!text.includes(secret), 'No account token, encryption key or private owner identifier in public output');
+  assert.doesNotMatch(text, /"(?:secret|access_token|refresh_token|client_secret|code_verifier)"/);
+}
+function config(changes = {}) { return { id: null, version: null, name: 'Fixture connection', endpoint, auth_type: 'none', allow_writes: false, cost_kind: 'free', ...changes }; }
+test.before(async () => { f = await fixture(); store = createStudioStore({ db: f.db, ownerHash: owner }); });
+test.beforeEach(async () => {
+  await f.reset(); await f.pg.query("insert into pure_admin.accounts(owner_hash,username,role,email) values($1,'connector_owner','ADMIN',null)", [owner]);
+  state = { modelCalls: [], toolCalls: [], jsonCalls: [], authPublic: false, resource: { resource: endpoint, authorization_servers: [issuer], scopes_supported: ['records:read'] }, metadata: { issuer, authorization_endpoint: issuer + '/authorize', token_endpoint: issuer + '/token', code_challenge_methods_supported: ['S256'], client_id_metadata_document_supported: true } };
+  state.mcp = {
+    listTools: async value => {
+      state.modelCalls.push(value);
+      if (state.authPublic && !value.access_token) { const caught = network.problem('CONNECTION_AUTH_REQUIRED', 'Connect this service.', 409); caught.authenticate = 'Bearer resource_metadata="https://tools.fixture.com/.well-known/oauth-protected-resource"'; throw caught; }
+      return { tools: [readTool, writeTool] };
+    },
+    callTool: async (value, name, args) => { state.toolCalls.push({ value, name, args }); return { content: [{ type: 'text', text: 'Actual service result.' }] }; }
+  };
+  state.json = async (url, options = {}) => {
+    state.jsonCalls.push({ url, options });
+    if (url.includes('/.well-known/oauth-protected-resource')) return { status: 200, data: state.resource };
+    if (url.includes('/.well-known/')) return { status: 200, data: state.metadata };
+    assert.equal(url, issuer + '/token');
+    return { status: 200, data: { access_token: 'synthetic-access-token', refresh_token: 'synthetic-refresh-token', expires_in: 3600, token_type: 'Bearer' } };
+  };
+});
+test.after(async () => { await f?.pg.close(); });
+async function oauth() {
+  state.authPublic = true; const saved = await connections.save(config({ auth_type: 'oauth' }), ctx());
+  const res = await http('connection_authorize', { id: saved.id, version: saved.version }); assert.equal(res.statusCode, 200);
+  const url = new URL(res.body.authorization_url), cookie = res.headers['set-cookie'].split(';')[0]; return { saved, url, cookie };
+}
+async function expiredConnection() {
+  const id = randomUUID(), secret = { access_token: 'expired-token', refresh_token: 'synthetic-refresh-token', expires_at: new Date(Date.now() - 1000).toISOString(), client_id: 'fixture-client', token_endpoint: issuer + '/token' };
+  await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Expired account', endpoint, auth_type: 'oauth', allow_writes: true, cost_kind: 'free', state: 'connected', secret: cipher(id, secret) } }); return id;
+}
+
+test('bearer credentials are encrypted and owner-scoped; public forms use CAS without echoing the secret', async () => {
+  const saved = await connections.save(config({ auth_type: 'bearer', bearer_token: 'synthetic-access-token' }), ctx()); safePublic(saved);
+  const record = await store.recordGet({ namespace: 'connection', key: saved.id }); assert.ok(!JSON.stringify(record).includes('synthetic-access-token')); assert.equal(vault.open(record.value.secret, aad(saved.id), env).access_token, 'synthetic-access-token');
+  assert.equal(state.modelCalls[0].access_token, 'synthetic-access-token');
+  const other = createStudioStore({ db: f.db, ownerHash: f.other }); assert.equal(await other.recordGet({ namespace: 'connection', key: saved.id }), null);
+  const edited = await connections.save(config({ id: saved.id, version: saved.version, name: 'Updated name', auth_type: 'bearer' }), ctx()); safePublic(edited);
+  assert.equal((await store.recordGet({ namespace: 'connection', key: saved.id })).value.secret, record.value.secret);
+  await assert.rejects(connections.save(config({ id: saved.id, version: saved.version, auth_type: 'bearer' }), ctx()), { code: 'CONFLICT' });
+  const listed = await http('connections'); assert.equal(listed.statusCode, 200); safePublic(listed.body);
+});
+
+test('credential query parameters are encrypted, redacted in forms and preserved during harmless edits', async () => {
+  const url = endpoint + '?api_key=synthetic-query-secret&mode=fast';
+  const saved = await connections.save(config({ endpoint: url }), ctx()); safePublic(saved); assert.ok(saved.endpoint.includes('%5Bsaved%5D')); assert.equal(state.modelCalls[0].endpoint, url);
+  const row = await store.recordGet({ namespace: 'connection', key: saved.id }); assert.ok(!JSON.stringify(row).includes('synthetic-query-secret')); assert.equal(vault.open(row.value.secret, aad(saved.id), env).endpoint, url);
+  const edited = await connections.save(config({ id: saved.id, version: saved.version, endpoint: saved.endpoint, name: 'Updated' }), ctx()); safePublic(edited); assert.equal(state.modelCalls.at(-1).endpoint, url);
+  await assert.rejects(connections.save(config({ endpoint: url, auth_type: 'oauth' }), ctx()), { code: 'INVALID_CONNECTION' });
+});
+
+test('OAuth state is browser-bound, one-use and PKCE-bound without an ADMIN cookie on callback', async () => {
+  const flow = await oauth(), stateValue = flow.url.searchParams.get('state');
+  assert.equal(flow.url.searchParams.get('code_challenge_method'), 'S256'); assert.equal(flow.url.searchParams.get('resource'), endpoint);
+  assert.match(flow.cookie, /^__Host-pure_studio_oauth=[a-f0-9]{64}$/); assert.equal(flow.cookie.split('=')[1], vault.digest(stateValue));
+  const storedState = await store.recordGet({ namespace: 'oauth', key: vault.digest(stateValue) }), secret = vault.open(storedState.value.secret, aad(flow.saved.id) + ':oauth', env);
+  assert.equal(flow.url.searchParams.get('code_challenge'), createHash('sha256').update(secret.verifier).digest('base64url')); safePublic({ authorization_url: flow.url.href });
+  const wrong = await http('oauth_callback', undefined, { query: { state: stateValue, code: 'fixture-code' }, cookie: '__Host-pure_studio_oauth=' + 'a'.repeat(64), override: { actor: undefined } }); assert.equal(wrong.statusCode, 403);
+  assert.ok(await store.recordGet({ namespace: 'oauth', key: vault.digest(stateValue) }));
+  const done = await http('oauth_callback', undefined, { query: { state: stateValue, code: 'fixture-code' }, cookie: flow.cookie, override: { actor: undefined } });
+  assert.equal(done.statusCode, 303); assert.equal(done.headers.location, '/admin-studio.html#connections'); safePublic(done);
+  const tokenCall = state.jsonCalls.find(row => row.url.endsWith('/token')), form = new URLSearchParams(tokenCall.options.body);
+  assert.equal(form.get('code_verifier'), secret.verifier); assert.equal(form.get('resource'), endpoint); assert.equal(form.get('code'), 'fixture-code'); assert.equal(form.get('grant_type'), 'authorization_code');
+  const replay = await http('oauth_callback', undefined, { query: { state: stateValue, code: 'fixture-code' }, cookie: flow.cookie, override: { actor: undefined } }); assert.equal(replay.statusCode, 409); assert.equal(state.jsonCalls.filter(row => row.url.endsWith('/token')).length, 1);
+  const connection = await store.recordGet({ namespace: 'connection', key: flow.saved.id }); assert.equal(vault.open(connection.value.secret, aad(connection.key), env).access_token, 'synthetic-access-token');
+});
+
+test('OAuth validates resource audience, issuer and PKCE before returning any authorization URL', async () => {
+  state.authPublic = true;
+  for (const variant of ['resource', 'issuer', 'pkce']) {
+    const resource = state.resource, metadata = state.metadata;
+    if (variant === 'resource') state.resource = { ...resource, resource: 'https://other.fixture.com/mcp' };
+    if (variant === 'issuer') state.metadata = { ...metadata, issuer: 'https://other.fixture.com' };
+    if (variant === 'pkce') state.metadata = { ...metadata, code_challenge_methods_supported: ['plain'] };
+    await assert.rejects(connections.discovery(endpoint, ctx()), { code: 'OAUTH_DISCOVERY_UNAVAILABLE' }); state.resource = resource; state.metadata = metadata;
+  }
+  assert.equal(state.jsonCalls.filter(row => row.url.endsWith('/token')).length, 0);
+});
+
+test('OAuth callbacks reject expired state, changed connections and inactive owners before token exchange', async () => {
+  const expired = await oauth(); await f.pg.query("update pure_admin.studio_records set expires_at=now()-interval '1 second' where owner_hash=$1 and namespace='oauth'", [owner]);
+  assert.equal((await http('oauth_callback', undefined, { query: { state: expired.url.searchParams.get('state'), code: 'fixture' }, cookie: expired.cookie, override: { actor: undefined } })).statusCode, 409);
+  const changed = await oauth(), record = await store.recordGet({ namespace: 'connection', key: changed.saved.id });
+  await store.recordPut({ namespace: 'connection', key: record.key, version: record.version, value: { ...record.value, name: 'Changed during login' } });
+  assert.equal((await http('oauth_callback', undefined, { query: { state: changed.url.searchParams.get('state'), code: 'fixture' }, cookie: changed.cookie, override: { actor: undefined } })).statusCode, 409);
+  const inactive = await oauth(); await f.pg.query('update pure_admin.accounts set active=false where owner_hash=$1', [owner]);
+  assert.equal((await http('oauth_callback', undefined, { query: { state: inactive.url.searchParams.get('state'), code: 'fixture' }, cookie: inactive.cookie, override: { actor: undefined } })).statusCode, 403);
+  assert.equal(state.jsonCalls.filter(row => row.url.endsWith('/token')).length, 0);
+});
+
+test('concurrent OAuth refreshes claim the rotating token before network dispatch', async () => {
+  const id = await expiredConnection(); let release, entered, calls = 0;
+  const gate = new Promise(resolve => { release = resolve; }), began = new Promise(resolve => { entered = resolve; });
+  state.json = async (url, options) => { calls++; assert.equal(url, issuer + '/token'); assert.equal(new URLSearchParams(options.body).get('refresh_token'), 'synthetic-refresh-token'); entered(); await gate; return { status: 200, data: { access_token: 'synthetic-new-token', refresh_token: 'new-refresh-token', expires_in: '3600', token_type: 'Bearer' } }; };
+  const first = connections.toolList(id, ctx()); await began;
+  await assert.rejects(connections.toolList(id, ctx()), { code: 'CONNECTION_REFRESHING' }); release();
+  await first; await connections.toolList(id, ctx()); assert.equal(calls, 1); assert.equal(state.modelCalls.at(-1).access_token, 'synthetic-new-token');
+  safePublic(connections.publicRecord(await store.recordGet({ namespace: 'connection', key: id })));
+});
+
+test('a refresh CAS race never sends a replacement credential to the previous endpoint', async () => {
+  const id = await expiredConnection();
+  state.json = async () => {
+    const record = await store.recordGet({ namespace: 'connection', key: id });
+    await store.recordPut({ namespace: 'connection', key: id, version: record.version, value: { ...record.value, endpoint: 'https://replacement.fixture.com/mcp', secret: cipher(id, { access_token: 'synthetic-new-token', expires_at: new Date(Date.now() + 3600000).toISOString() }) } });
+    return { status: 200, data: { access_token: 'old-destination-new-token', refresh_token: 'rotated-old-destination', expires_in: 3600, token_type: 'Bearer' } };
+  };
+  await assert.rejects(connections.invoke(id, readTool.name, { id: 'one' }, ctx()), error => error.code === 'CONFLICT' && error.effect_not_started === true);
+  assert.equal(state.modelCalls.length, 0); assert.equal(state.toolCalls.length, 0);
+});
+
+test('refresh CAS preserves concurrent harmless metadata edits while persisting the rotated token', async () => {
+  const id = await expiredConnection(); let calls = 0;
+  state.json = async () => {
+    calls++; const record = await store.recordGet({ namespace: 'connection', key: id });
+    await store.recordPut({ namespace: 'connection', key: id, version: record.version, value: { ...record.value, name: 'Concurrent edit', allow_writes: false } });
+    return { status: 200, data: { access_token: 'synthetic-new-token', refresh_token: 'rotated-refresh-token', expires_in: 3600, token_type: 'Bearer' } };
+  };
+  await connections.toolList(id, ctx()); const record = await store.recordGet({ namespace: 'connection', key: id });
+  assert.equal(calls, 1); assert.equal(record.value.name, 'Concurrent edit'); assert.equal(record.value.allow_writes, false); assert.equal(vault.open(record.value.secret, aad(id), env).access_token, 'synthetic-new-token');
+});
+
+test('current write grants, cost policy and exact argument schemas are rechecked before MCP effects', async () => {
+  const saved = await connections.save(config({ allow_writes: true }), ctx()), original = state.mcp.listTools;
+  state.mcp.listTools = async value => { const result = await original(value), record = await store.recordGet({ namespace: 'connection', key: saved.id }); await store.recordPut({ namespace: 'connection', key: saved.id, version: record.version, value: { ...record.value, allow_writes: false } }); return result; };
+  await assert.rejects(connections.invoke(saved.id, writeTool.name, { id: 'one' }, ctx()), error => error.code === 'TOOL_NOT_ALLOWED' && error.effect_not_started === true); assert.equal(state.toolCalls.length, 0);
+  state.mcp.listTools = original;
+  await assert.rejects(connections.invoke(saved.id, readTool.name, { id: 'one', owner_hash: owner }, ctx()), error => error.code === 'INVALID_TOOL_ARGUMENTS' && error.effect_not_started === true); assert.equal(state.toolCalls.length, 0);
+  await connections.invoke(saved.id, readTool.name, { id: 'one' }, ctx()); assert.equal(state.toolCalls.length, 1);
+  const latest = await store.recordGet({ namespace: 'connection', key: saved.id }); await store.recordPut({ namespace: 'connection', key: saved.id, version: latest.version, value: { ...latest.value, cost_kind: 'paid' } });
+  await assert.rejects(connections.invoke(saved.id, readTool.name, { id: 'one' }, ctx()), { code: 'TOOL_COST_NOT_AUTHORIZED' }); assert.equal(state.toolCalls.length, 1);
+});
+
+test('connection handlers deny TEAM, delegated, header and unrelated ADMIN actors and sanitize failures', async () => {
+  for (const value of [undefined, { ...actor, role: 'TEAM' }, { ...actor, impersonating: { account_id: randomUUID() } }, { ...actor, method: 'header' }, { ...actor, owner_hash: f.other }]) assert.equal((await http('connections', undefined, { override: { actor: value } })).statusCode, 403);
+  state.mcp.listTools = async () => { throw new Error('upstream contains synthetic-access-token'); };
+  const failed = await http('connection_save', config({ auth_type: 'bearer', bearer_token: 'synthetic-access-token' })); assert.equal(failed.statusCode, 200); assert.equal(failed.body.connection.state, 'error'); safePublic(failed.body);
+  const invalid = await http('connection_save', { ...config(), owner_hash: owner }); assert.equal(invalid.statusCode, 400); safePublic(invalid.body);
+  for (const token of ['', 'a\u0000b', 'has spaces']) assert.throws(() => connections.tokens({ status: 200, data: { access_token: token } }), { code: 'CONNECTION_AUTH_REQUIRED' });
+});

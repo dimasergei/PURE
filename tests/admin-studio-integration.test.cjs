@@ -25,11 +25,11 @@ const ownerId = '11111111-1111-4111-8111-111111111111';
 const teamId = '22222222-2222-4222-8222-222222222222';
 const otherId = '33333333-3333-4333-8333-333333333333';
 const ownerToken = 'a'.repeat(43), teamToken = 'b'.repeat(43), otherToken = 'c'.repeat(43);
-const model = 'fixture/planning-model';
+const model = 'fixture/planning-model:free';
 const signingKey = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
 const keyedHash = token => createHmac('sha256', signingKey).update('session-v2\n' + token).digest('hex');
 const csrf = token => createHmac('sha256', signingKey).update('csrf\n' + token).digest('base64url');
-const usage = { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60, cost: 0.00012 };
+const usage = { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60, cost: 0 };
 const answer = 'Check supplier lead times. Then confirm the fulfillment schedule.';
 let pg, providerCalls, rpcCalls, generation;
 
@@ -69,7 +69,7 @@ async function fetchImpl(input, options = {}) {
     assert.equal(call.method, 'GET');
     return jsonResponse({ data: [{ id: model, name: 'Fixture planning model', context_length: 32000,
       architecture: { input_modalities: ['text'], output_modalities: ['text'] },
-      supported_parameters: ['max_tokens'], pricing: { prompt: '0.000001', completion: '0.000002' },
+      supported_parameters: ['max_tokens'], pricing: { prompt: '0', completion: '0' },
       top_provider: { max_completion_tokens: 4096, context_length: 32000 } }], total_count: 1 });
   }
   assert.equal(url.pathname, '/api/v1/chat/completions');

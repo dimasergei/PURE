@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const { createHash, randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const STATE = path.join(os.homedir(), '.pure-studio');
+const CONFIG = path.join(STATE, 'device.json');
+const hash = value => createHash('sha256').update(value).digest('hex');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+let activeAbort;
+function options(argv) { const out = { _: [] }; for (let i = 0; i < argv.length; i++) { if (argv[i].startsWith('--')) { const k = argv[i].slice(2); out[k] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true; } else out._.push(argv[i]); } return out; }
+function siteUrl(value) { const u = new URL(value); if (u.protocol !== 'https:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash) throw Error('Use your Studio HTTPS site origin.'); return u.origin; }
+async function api(config, action, body, timeoutMs = 120000) {
+  const response = await fetch(config.site + '/api/customer-config?studio=' + action, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs), headers: { 'Content-Type': 'application/json', ...(config.device_token ? { Authorization: 'Bearer ' + config.device_token } : {}) }, body: JSON.stringify(body) });
+  const text = await response.text(); if (text.length > 4194304) throw Error('Studio returned an oversized response.');
+  let data; try { data = JSON.parse(text); } catch { throw Error('Studio did not return JSON.'); }
+  if (!response.ok) { const error = Error(data.error || 'Studio request failed.'); error.status = response.status; throw error; }
+  return data;
+}
+async function writePrivate(file, value) { await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 }); const temporary = file + '.' + randomUUID(); await fs.writeFile(temporary, JSON.stringify(value), { mode: 0o600 }); await fs.rename(temporary, file); }
+function within(root, target) { const rel = path.relative(root, target); return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel)); }
+async function scoped(config, value = '.', { create = false } = {}) {
+  if (typeof value !== 'string' || value.length > 4096 || value.includes('\0')) throw Error('Invalid local path.');
+  const candidate = path.resolve(config.roots[0], value);
+  let canonical;
+  try { canonical = await fs.realpath(candidate); }
+  catch (error) {
+    if (!create || error.code !== 'ENOENT') throw error;
+    canonical = path.join(await fs.realpath(path.dirname(candidate)), path.basename(candidate));
+  }
+  if (!config.roots.some(root => within(root, canonical))) throw Error('This path is outside the paired work folders.');
+  return canonical;
+}
+function killTree(child) {
+  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  else { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } }
+}
+async function shell(config, args, signal) {
+  if (!config.capabilities.includes('shell')) throw Error('Commands are not enabled for this computer.');
+  if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 16000) throw Error('Provide a command.');
+  const cwd = await scoped(config, args.cwd || '.');
+  return new Promise((resolve, reject) => {
+    const child = spawn(args.command, { shell: true, cwd, env: { ...process.env }, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '', truncated = false, stopped = false;
+    const receive = buffer => { const text = buffer.toString('utf8'), remaining = 30000 - output.length; if (text.length > remaining) truncated = true; if (remaining > 0) output += text.slice(0, remaining); };
+    child.stdout.on('data', receive); child.stderr.on('data', receive);
+    const cancel = () => { stopped = true; killTree(child); };
+    const timer = setTimeout(cancel, Math.min(Number(args.timeout_ms) || 90000, 90000));
+    signal?.addEventListener('abort', cancel, { once: true });
+    if (signal?.aborted) cancel();
+    child.on('error', error => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); reject(error); });
+    child.on('close', (code, termSignal) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve({ exit_code: code, signal: termSignal, stopped, output, truncated, cwd }); });
+  });
+}
+let browserContext, selectedPage;
+const issuedSnapshots = new WeakMap();
+async function browser(config) {
+  if (!config.capabilities.includes('browser')) throw Error('Browser access is not enabled for this computer.');
+  if (!browserContext) {
+    let chromium; try { ({ chromium } = require('playwright')); } catch { throw Error('Install the companion browser with npm install, then npm run browser:install.'); }
+    browserContext = await chromium.launchPersistentContext(path.join(STATE, 'browser-profile'), { headless: false, viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+    browserContext.setDefaultTimeout(15000);
+    selectedPage = browserContext.pages()[0] || await browserContext.newPage();
+  }
+  if (!selectedPage || selectedPage.isClosed()) selectedPage = await browserContext.newPage();
+  return selectedPage;
+}
+async function snapshot(page) {
+  const previous=issuedSnapshots.get(page); if(previous) await Promise.all([...previous.refs.values()].map(handle=>handle.dispose().catch(()=>{})));
+  const handles=(await page.locator('a,button,input:not([type=hidden]),textarea,select,[role=button]').elementHandles()).slice(0,120),refs=new Map(),elements=[];
+  for(let index=0;index<handles.length;index++) {
+    const handle=handles[index],ref='[data-pure-studio-ref="'+index+'"]';
+    if(!await handle.isVisible()){await handle.dispose();continue;}
+    elements.push(await handle.evaluate((el,{index,ref})=>{el.setAttribute('data-pure-studio-ref',String(index));return {ref,tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),label:(el.getAttribute('aria-label')||el.innerText||el.getAttribute('placeholder')||el.getAttribute('name')||'').slice(0,140),type:el.getAttribute('type'),disabled:Boolean(el.disabled)};},{index,ref}));
+    refs.set(ref,handle);
+  }
+  issuedSnapshots.set(page,{url:page.url(),refs});
+  return {url:page.url(),title:await page.title(),text:(await page.locator('body').innerText()).slice(0,18000),elements};
+}
+async function targetFor(page,selector) {
+  const issued=issuedSnapshots.get(page),handle=issued?.refs.get(selector);
+  if(!handle||issued.url!==page.url()||!await handle.evaluate(el=>el.isConnected).catch(()=>false))throw Error('This control is not in the current browser snapshot. Read a fresh snapshot first.');
+  return handle;
+}
+async function execute(config, operation, args, signal) {
+  if (signal?.aborted) throw Error('Task cancelled.');
+  if (operation === 'run_command') return { result: await shell(config, args, signal) };
+  if (operation.startsWith('browser_')) {
+    let page = await browser(config);
+    const target=['browser_click','browser_fill','browser_upload','browser_download'].includes(operation)?await targetFor(page,args.selector):null;
+    if (operation === 'browser_tabs') return { result: { tabs: await Promise.all(browserContext.pages().slice(0,20).map(async (item,index) => ({ index, url:item.url(), title:await item.title(), selected:item === selectedPage }))) } };
+    if (operation === 'browser_select') { const pages=browserContext.pages(); if (!Number.isInteger(args.index)||args.index<0||args.index>=Math.min(20,pages.length)) throw Error('Choose a tab index from browser_tabs.'); selectedPage=pages[args.index]; page=selectedPage; await page.bringToFront(); }
+    if (operation === 'browser_back') await page.goBack({ waitUntil:'domcontentloaded',timeout:45000 });
+    if (operation === 'browser_scroll') { const pixels=Math.max(1,Math.min(2000,Number(args.pixels)||600)); if (!['up','down'].includes(args.direction)) throw Error('Choose up or down.'); await page.mouse.wheel(0,args.direction==='up'?-pixels:pixels); }
+    if (operation === 'browser_open') { const url = new URL(args.url); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw Error('Use an HTTP or HTTPS page.'); await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 45000 }); }
+    if (operation === 'browser_upload' || operation === 'browser_download') {
+      if (!config.capabilities.includes('files')) throw Error('File access is required for browser uploads and downloads.');
+      const filename=await scoped(config,args.path,{create:operation==='browser_download'});
+      if (operation === 'browser_upload') { const stat=await fs.stat(filename); if (!stat.isFile()||stat.size>20971520) throw Error('Choose a file up to 20 MB.'); await target.setInputFiles(filename); }
+      else {
+        try { await fs.access(filename); throw Error('Choose a new download filename; existing files will not be replaced.'); } catch (error) { if (error.code!=='ENOENT') throw error; }
+        const [download]=await Promise.all([page.waitForEvent('download',{timeout:45000}),target.click()]);
+        const temporary=filename+'.studio-'+randomUUID();
+        try { await download.saveAs(temporary); const stat=await fs.stat(temporary); if (stat.size>20971520) throw Error('Downloads are limited to 20 MB.'); await fs.link(temporary,filename); return {result:{path:filename,size:stat.size,downloaded:true,url:download.url()}}; }
+        finally { await fs.rm(temporary,{force:true}); await download.delete().catch(()=>{}); }
+      }
+    }
+    if (operation === 'browser_click') await target.click();
+    if (operation === 'browser_fill') await target.fill(String(args.text || ''));
+    if (operation === 'browser_key') await page.keyboard.press(String(args.key));
+    if (operation === 'browser_screenshot') { const bytes = await page.screenshot({ type: 'jpeg', quality: 65, fullPage: false }); return { result: { url: page.url(), title: await page.title(), screenshot: 'Attached' }, artifacts: [{ name: 'browser-screenshot.jpg', mime: 'image/jpeg', base64: bytes.toString('base64') }] }; }
+    return { result: await snapshot(page) };
+  }
+  if (!config.capabilities.includes('files')) throw Error('File access is not enabled for this computer.');
+  const filename = await scoped(config, args.path || '.', { create: operation === 'write_file' });
+  if (operation === 'list_files') { const entries = await fs.readdir(filename, { withFileTypes: true }); return { result: { path: filename, entries: entries.slice(0, 300).map(e => ({ name: e.name, type: e.isDirectory() ? 'directory' : e.isSymbolicLink() ? 'symlink' : 'file' })), truncated: entries.length > 300 } }; }
+  if (operation === 'read_file') {
+    const stat = await fs.stat(filename); if (!stat.isFile() || stat.size > 20971520) throw Error('Choose a file up to 20 MB.');
+    const bytes = await fs.readFile(filename), offset = Math.max(0, Math.min(Number(args.offset) || 0, bytes.length));
+    if (bytes.subarray(0, 8192).includes(0)) throw Error('This file is binary. Use a command to inspect or convert it.');
+    return { result: { path: filename, content: bytes.subarray(offset, offset + 28000).toString('utf8'), offset, next_offset: offset + 28000 < bytes.length ? offset + 28000 : null, size: bytes.length, sha256: hash(bytes) } };
+  }
+  if (operation === 'write_file') {
+    if (typeof args.content !== 'string' || Buffer.byteLength(args.content) > 30000) throw Error('File content must be text up to 30 KB per write.');
+    let previous; try { previous = await fs.readFile(filename); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if ((previous && args.expected_sha256 !== hash(previous)) || (!previous && args.expected_sha256)) throw Error('The file changed. Read it first and supply its current SHA-256, or null for a new file.');
+    const temporary = filename + '.studio-' + randomUUID();
+    try {
+      await fs.writeFile(temporary, args.content, { flag:'wx',mode:0o600 });
+      if (!previous) await fs.link(temporary,filename);
+      else { if (hash(await fs.readFile(filename))!==args.expected_sha256) throw Error('The file changed while this write was prepared. Read it again.'); await fs.rename(temporary,filename); }
+    } finally { await fs.rm(temporary,{force:true}); }
+    return { result: { path: filename, bytes: Buffer.byteLength(args.content), sha256: hash(args.content), written: true } };
+  }
+  throw Error('Unsupported computer operation.');
+}
+async function pair(opts) {
+  if (!opts.site || !opts.code || !opts.root) throw Error('Provide --site, --code, and --root.');
+  const roots = await Promise.all(String(opts.root).split(path.delimiter).map(p => fs.realpath(path.resolve(p))));
+  for (const root of roots) if (!(await fs.stat(root)).isDirectory()) throw Error('Each work folder must be a directory.');
+  const config = { site: siteUrl(opts.site), roots, capabilities: ['files', ...(opts.shell ? ['shell'] : []), ...(opts.browser ? ['browser'] : [])] };
+  const result = await api(config, 'device_exchange', { pairing_code: opts.code, roots, capabilities: config.capabilities, platform: process.platform + ' ' + os.release() });
+  await writePrivate(CONFIG, { ...config, capabilities: result.device.capabilities, device_token: result.device_token, device_id: result.device.id, name: result.device.name });
+  process.stdout.write('Paired ' + result.device.name + '. Start it with: node companion.cjs start\n');
+}
+async function runJob(config, job) {
+  const filename = path.join(STATE, 'journal', hash(job.id) + '.json');
+  let journal; try { journal = JSON.parse(await fs.readFile(filename, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (journal?.finished) { await api(config, 'device_result', journal.payload); return; }
+  if (journal?.started) {
+    await api(config, 'device_result', { job_id: job.id, claim_token: job.claim_token, status: 'failed', result: { error: 'The companion restarted during this command. Its effect is uncertain; inspect the computer before trying again.' } }); return;
+  }
+  await writePrivate(filename, { started: true, job_id: job.id, at: new Date().toISOString() });
+  const controller = new AbortController(); activeAbort=controller; let busy = false;
+  const heartbeat = setInterval(async () => {
+    if (busy) return; busy = true;
+    try { const status = await api(config, 'device_poll', { busy_job_id: job.id }, 20000); if (status.cancel_job_id === job.id) controller.abort(); }
+    catch (error) { if ([401, 403].includes(error.status)) controller.abort(); }
+    finally { busy = false; }
+  }, 10000);
+  const timer = setTimeout(() => controller.abort(), 95000);
+  let payload;
+  try { const result = await execute(config, job.operation, job.args || {}, controller.signal); payload = { job_id: job.id, claim_token: job.claim_token, status: 'completed', ...result }; }
+  catch (error) { payload = { job_id: job.id, claim_token: job.claim_token, status: 'failed', result: { error: String(error.message || 'Command failed.').slice(0, 2000), cancelled: controller.signal.aborted } }; }
+  finally { clearInterval(heartbeat); clearTimeout(timer); activeAbort=undefined; }
+  await writePrivate(filename, { started: true, finished: true, payload });
+  // Results can safely be delivered again; execution is never retried here.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try { await api(config, 'device_result', payload); await fs.unlink(filename); return; }
+    catch (error) { if ([401, 403].includes(error.status) || attempt === 5) throw error; await delay(Math.min(1000 * 2 ** attempt, 16000)); }
+  }
+}
+async function start() {
+  const config = JSON.parse(await fs.readFile(CONFIG, 'utf8')); config.site = siteUrl(config.site);
+  config.roots = await Promise.all(config.roots.map(root => fs.realpath(root)));
+  process.stdout.write('PURE Studio companion online: ' + config.name + '\nFolders: ' + config.roots.join(', ') + '\nCapabilities: ' + config.capabilities.join(', ') + '\nPress Ctrl+C to stop access.\n');
+  if (config.capabilities.includes('browser')) await browser(config);
+  let stopped = false;
+  process.once('SIGINT', () => { stopped = true; activeAbort?.abort(); browserContext?.close().catch(() => {}); });
+  process.once('SIGTERM', () => { stopped = true; activeAbort?.abort(); browserContext?.close().catch(() => {}); });
+  // Deliver completed results from a prior network outage without re-executing.
+  await fs.mkdir(path.join(STATE, 'journal'), { recursive: true, mode: 0o700 });
+  for (const name of await fs.readdir(path.join(STATE, 'journal'))) {
+    if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+    const file = path.join(STATE, 'journal', name), record = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (record.finished) { try { await api(config, 'device_result', record.payload); await fs.unlink(file); } catch {} }
+  }
+  while (!stopped) {
+    try { const response = await api(config, 'device_poll', {}, 25000); if (response.job) await runJob(config, response.job); else await delay(response.poll_interval_ms || 4000); }
+    catch (error) { if ([401, 403].includes(error.status)) throw Error('This computer was disconnected. Pair it again from Studio.'); process.stderr.write('Connection interrupted; reconnecting.\n'); await delay(8000); }
+  }
+}
+async function main() {
+  const opts = options(process.argv.slice(2)), command = opts._[0];
+  if (command === 'pair') return pair(opts);
+  if (command === 'start') return start();
+  if (command === 'status') { const c = JSON.parse(await fs.readFile(CONFIG, 'utf8')); process.stdout.write(JSON.stringify({ site: c.site, name: c.name, roots: c.roots, capabilities: c.capabilities }, null, 2) + '\n'); return; }
+  if (command === 'forget') { await fs.rm(CONFIG, { force: true }); process.stdout.write('Local pairing removed. Also disconnect this computer in Studio.\n'); return; }
+  process.stdout.write('PURE Studio companion\n\nPair: node companion.cjs pair --site https://getpurelabs.com --code CODE --root /your/work/folder [--shell] [--browser]\nRun:  node companion.cjs start\nInfo: node companion.cjs status\n\nShell access executes commands with your operating-system user permissions.\nBrowser access uses a separate persistent profile; sign into services in that window.\n');
+}
+if (require.main === module) main().catch(error => { process.stderr.write(String(error.message || error) + '\n'); process.exitCode = 1; });
+module.exports = { options, siteUrl, scoped, within, execute, shell, runJob, snapshot, targetFor };
