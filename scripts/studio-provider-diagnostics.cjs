@@ -10,3 +10,11 @@ if(process.env.VERCEL_ENV==='production'&&process.env.OPENAI_API_KEY){
     }catch{console.log('[Studio provider diagnostics] unavailable; check the owner-only Studio status.');}
   })();
 }
+if(process.env.VERCEL_ENV==='production'&&process.env.STRIPE_SECRET_KEY){
+  (async()=>{
+    try{
+      const result=await require('../lib/studio-stripe').status();
+      console.log('[Studio Stripe diagnostics]',JSON.stringify({configured:result.configured,connected:result.connected,access:result.access,mode:result.mode||null}));
+    }catch{console.log('[Studio Stripe diagnostics] unavailable; check the owner-only Studio Connections panel.');}
+  })();
+}

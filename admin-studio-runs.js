@@ -2,6 +2,8 @@
   'use strict';
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   const terminal = status => ['completed', 'failed', 'cancelled', 'stopped'].includes(status);
+  const activities = new Set(['read_files', 'edit_file', 'run_commands', 'inspect_page', 'browser_action', 'search', 'connections', 'tools', 'create_file', 'generate_image', 'inspect_image', 'analyze', 'read_records', 'update_records', 'schedule', 'memory', 'computer', 'tool']);
+  const apps = new Set(['github', 'vercel', 'supabase', 'gmail', 'stripe', 'tavily', 'chrome', 'chromium', 'venice', 'openai']);
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   modules.runs = ctx => {
     let current = null, generation = 0, controller = null, timer = null, pending = false, hydrating = false;
@@ -43,7 +45,10 @@
         current.text += data.text; if (!hydrating) ctx.onText?.(current.text, current);
       } else if (type === 'tool_started' || type === 'tool_result') {
         const id = String(data.step_id || data.name || value.seq), index = current.steps.findIndex(step => step.id === id);
-        const step = { ...(index >= 0 ? current.steps[index] : {}), id, name: data.name || 'Tool', summary: data.summary || '', status: type === 'tool_started' ? 'running' : data.error ? 'failed' : 'completed', content: typeof data.content === 'string' ? data.content : '' };
+        const previous = index >= 0 ? current.steps[index] : {};
+        const step = { ...previous, id, name: data.name || previous.name || 'Tool', activity: activities.has(data.activity) ? data.activity : activities.has(previous.activity) ? previous.activity : 'tool', summary: typeof data.summary === 'string' ? data.summary : previous.summary || '', status: type === 'tool_started' ? 'running' : data.error ? 'failed' : 'completed', content: typeof data.content === 'string' ? data.content : previous.content || '', truncated: data.truncated === true };
+        if (apps.has(data.app)) step.app = data.app;
+        else if (data.app !== undefined && !apps.has(data.app)) delete step.app;
         if (index < 0) current.steps.push(step); else current.steps[index] = step;
       } else if (type === 'artifact') {
         const artifact = data.artifact || data;
@@ -54,6 +59,7 @@
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
         current.reason = ''; current.retry_at = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
       }
+      if (type !== 'text_delta') current.activity_revision = (current.activity_revision || 0) + 1;
       notify();
     }
     async function stream(response, ticket) {
