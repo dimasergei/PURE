@@ -122,8 +122,8 @@ test('workspace dialogs reached from mobile history restore focus outside the co
 test('More exposes usable settings on a new conversation and appearance changes stay local', async t => {
   const h = await harness(t); h.$('thread-options').click();
   const find = text => [...h.$('dialog-content').querySelectorAll('button')].find(button => button.textContent === text);
-  assert.equal(find('Rename conversation').disabled, true); assert.equal(find('Delete conversation').disabled, true); assert.equal(find('Export Markdown').disabled, true);
-  find('Settings').click(); assert.equal(h.$('dialog-title').textContent, 'Studio settings');
+  const rows=[...h.doc.querySelectorAll('.st-chat-item')]; assert.deepEqual(rows.map(b=>b.childNodes[1].textContent),['Pin','Rename','Move to project','Archive','Delete']); assert.ok(rows.every(b=>b.disabled));
+  h.$('rail-settings').click(); assert.equal(h.$('dialog-title').textContent, 'Studio settings');
   find('Light').click(); assert.equal(h.doc.documentElement.dataset.adminTheme, 'light'); assert.equal(h.window.localStorage.getItem('pure-admin-theme'), 'light');
   find('Projects and instructions').click(); await settle(); assert.match(h.$('dialog-content').textContent, /New project/);
   assert.equal(modelCalls(h.api).length, 0); assert.equal(h.api.calls.filter(call => call.action === 'settings_save').length, 0);
@@ -225,7 +225,7 @@ test('mode keyboard selection changes the next run without starting work on navi
 
 test('nested conversation customization restores focus to More and new chat focuses its enabled composer', async t => {
   const h = await harness(t), more = h.$('thread-options');
-  more.focus(); more.click();
+  h.$('rail-settings').click(); [...h.$('dialog-content').querySelectorAll('button')].find(b=>b.textContent==='Conversation tools').click();
   const customize = [...h.$('dialog-content').querySelectorAll('button')].find(button => button.textContent === 'Customize conversation');
   customize.focus(); customize.click();
   assert.equal(h.$('dialog-title').textContent, 'Work context');
