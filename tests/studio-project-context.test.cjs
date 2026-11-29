@@ -89,6 +89,7 @@ test('reference tool is a free bounded read that revalidates the current owner a
 
 test('every allowlisted reference is included in the Vercel function document bundle', () => {
   const pattern = require('../vercel.json').functions['api/customer-config.js'].includeFiles;
+  assert.ok(pattern.length <= 256, 'Vercel includeFiles must fit its 256-character configuration limit');
   for (const source of context.PATHS) assert.equal(path.matchesGlob(source, pattern), true, source + ' must be packaged with the function');
 });
 
