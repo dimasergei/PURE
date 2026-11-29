@@ -20,6 +20,7 @@ const env = {
   SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'agent-owner@example.test',
   ADMIN_ORDERS_PASSWORD: 'synthetic-agent-owner-password-'.repeat(3),
   ADMIN_AUTH_SIGNING_SECRET: 'synthetic-agent-signing-secret-'.repeat(3),
+  STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 47).toString('base64url'),
   VENICE_API_KEY: 'synthetic-agent-venice-key'
 };
 const owner = auth.ownerHash(env), team = createHash('sha256').update('agent-team').digest('hex');
@@ -75,7 +76,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_provider_approvals.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -122,7 +123,7 @@ async function http(action, body, options = {}) {
 }
 function publicSafe(value) {
   const text = JSON.stringify(value);
-  for (const secret of [env.VENICE_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
+  for (const secret of [env.VENICE_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, env.STUDIO_ENCRYPTION_KEY, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
   assert.doesNotMatch(text, /"(?:owner_hash|session_hash|reasoning_details|reasoning_content|thought_signature|extra_content|lease_token)"/);
 }
 
@@ -536,6 +537,211 @@ test('an exact, CSRF-authenticated approval releases a pending tool while stale 
   const approved = await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'approve' });
   assert.equal(approved.statusCode, 200); assert.equal(approved.body.run.status, 'queued');
   assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 1); assert.equal(toolCalls[0].approved, true);
+});
+
+function serviceChallenge(state = 'private-provider-request-state') {
+  return { resultType: 'input_required', requestState: state, inputRequests: { consent: { method: 'elicitation/create', params: {
+    mode: 'form', message: 'Confirm this exact account action.', requestedSchema: { type: 'object',
+      properties: { confirmed: { type: 'boolean' }, note: { type: 'string', maxLength: 300 } }, required: ['confirmed'], additionalProperties: false }
+  } } } };
+}
+function useProviderForms(execute) {
+  toolDefinitions = [structuredClone(nativeTools.DEFINITIONS.find(row => row.name === 'call_connection_tool'))];
+  const args = { connection_id: randomUUID(), tool_name: 'change_record', arguments: { record_id: 'fixture-record' } };
+  generation = async payload => {
+    assert.ok(!JSON.stringify(payload).includes('private-provider-request-state'));
+    assert.ok(!JSON.stringify(payload).includes('owner-only-form-note'));
+    return posts.length === 1 ? stream({ calls: [callTool('call_connection_tool', args)] }) : stream({ content: 'The service returned the saved result.' });
+  };
+  executeTool = execute || (async ctx => ctx.mcpContinuation ? { content: 'The confirmed account action completed.' }
+    : { input_required: true, challenge: serviceChallenge(), connection_binding: 'b'.repeat(64), provider: 'gmail' });
+  return args;
+}
+async function answerService(run, pending, input_responses, options = {}) {
+  return http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, nonce: pending.nonce, input_responses }, options);
+}
+
+test('provider forms park an existing step, encrypt continuation state and resume only after a nonce-bound owner response', async () => {
+  const args = useProviderForms(), { run } = await start();
+  assert.equal((await slice(run)).run.status, 'waiting');
+  let saved = await store.get(run.id), pending = saved.checkpoint.pending_approval;
+  assert.equal(pending.kind, 'mcp_input'); assert.equal(pending.provider, 'gmail'); assert.deepEqual(pending.args, args);
+  assert.equal(pending.forms[0].id, 'consent'); assert.equal(saved.checkpoint.pending_tool.state, 'awaiting_input');
+  assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'started');
+  assert.ok(!JSON.stringify(saved).includes('private-provider-request-state'));
+  const events = await http('run_events', undefined, { query: { id: run.id } }); publicSafe(events.body);
+  assert.ok(!JSON.stringify(events.body).includes('private-provider-request-state'));
+  assert.ok(!JSON.stringify(events.body).includes('connection_binding'));
+  assert.ok(!JSON.stringify(saved.messages).includes('Confirm this exact account action.'));
+  for (let attempt = 0; attempt < 2; attempt++) assert.equal((await slice(run)).claimed, false);
+  assert.equal(toolCalls.length, 1); assert.equal(posts.length, 1);
+  assert.equal((await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: true } } }, { headers: { 'x-pure-admin-csrf': 'wrong' } })).statusCode, 403);
+  assert.equal((await answerService(run, { ...pending, nonce: randomUUID() }, { consent: { action: 'decline' } })).statusCode, 409);
+  assert.equal((await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: 'yes' } } })).statusCode, 400);
+  assert.equal((await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'approve' })).statusCode, 409);
+  assert.equal((await store.get(run.id)).run.status, 'waiting');
+  const responses = { consent: { action: 'accept', content: { confirmed: true, note: 'owner-only-form-note' } } };
+  const submitted = await answerService(run, pending, responses);
+  assert.equal(submitted.statusCode, 200); assert.equal(submitted.body.input_submitted, true); assert.equal(submitted.body.run.status, 'waiting');
+  saved = await store.get(run.id); assert.equal(saved.checkpoint.pending_approval, undefined); assert.equal(saved.checkpoint.pending_tool.state, 'ready');
+  assert.ok(!JSON.stringify(saved).includes('owner-only-form-note'));
+  assert.equal((await answerService(run, pending, responses)).statusCode, 409);
+  assert.equal((await answerService(run, pending, { consent: { action: 'decline' } })).statusCode, 409);
+  assert.equal((await slice(run, { maxToolCalls: 1 })).run.status, 'completed', 'Resuming the last allowed tool is not a new tool step');
+  assert.equal(toolCalls.length, 2); assert.equal(toolCalls[1].step_id, toolCalls[0].step_id);
+  assert.equal(toolCalls[1].idempotency_key, toolCalls[0].idempotency_key); assert.deepEqual(toolCalls[1].args, args);
+  assert.equal(toolCalls[1].mcpContinuation.requestState, serviceChallenge().requestState);
+  assert.deepEqual(toolCalls[1].mcpContinuation.inputResponses, responses);
+  assert.equal((await steps(run.id)).filter(row => row.kind === 'tool').length, 1);
+  saved = await store.get(run.id); assert.equal(saved.run.tool_calls, 1);
+  assert.equal(saved.messages.filter(row => row.role === 'tool').length, 1);
+  assert.equal(saved.checkpoint.pending_tool, undefined);
+});
+
+test('provider decline and cancel responses resume the same suspended request without converting them into acceptance', async () => {
+  for (const action of ['decline', 'cancel']) {
+    posts = []; toolCalls = [];
+    useProviderForms(async ctx => {
+      if (!ctx.mcpContinuation) return { input_required: true, challenge: serviceChallenge(), connection_binding: 'b'.repeat(64) };
+      assert.deepEqual(ctx.mcpContinuation.inputResponses, { consent: { action } });
+      return { content: 'The provider acknowledged ' + action + '. No new change was made.' };
+    });
+    const { run } = await start(); await slice(run);
+    const pending = (await store.get(run.id)).checkpoint.pending_approval;
+    assert.equal((await answerService(run, pending, { consent: { action } })).statusCode, 200);
+    assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 2);
+    assert.equal(toolCalls[1].step_id, toolCalls[0].step_id);
+  }
+});
+
+test('concurrent opposite answers consume a provider form once and preserve the accepted response', async () => {
+  useProviderForms(); const { run } = await start(); await slice(run);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  const choices = [{ consent: { action: 'accept', content: { confirmed: true } } }, { consent: { action: 'decline' } }];
+  const outcomes = await Promise.all(choices.map(choice => answerService(run, pending, choice)));
+  assert.equal(outcomes.filter(outcome => outcome.statusCode === 200).length, 1);
+  assert.equal(outcomes.filter(outcome => outcome.statusCode === 409).length, 1);
+  assert.equal((await slice(run)).run.status, 'completed');
+  assert.deepEqual(toolCalls[1].mcpContinuation.inputResponses, choices[outcomes.findIndex(outcome => outcome.statusCode === 200)]);
+  assert.equal(toolCalls.length, 2);
+});
+
+test('a further provider challenge has a new nonce and never reuses an earlier form answer', async () => {
+  useProviderForms(async ctx => {
+    if (!ctx.mcpContinuation) return { input_required: true, challenge: serviceChallenge(), connection_binding: 'b'.repeat(64) };
+    if (ctx.mcpContinuation.requestState === 'private-provider-request-state') return { input_required: true, challenge: serviceChallenge('private-provider-request-state-round-two'), connection_binding: 'b'.repeat(64) };
+    return { content: 'Both explicit responses were received.' };
+  });
+  const { run } = await start(); await slice(run);
+  const first = (await store.get(run.id)).checkpoint.pending_approval;
+  const response = { consent: { action: 'accept', content: { confirmed: true } } };
+  assert.equal((await answerService(run, first, response)).statusCode, 200);
+  assert.equal((await slice(run)).run.status, 'waiting');
+  const second = (await store.get(run.id)).checkpoint.pending_approval;
+  assert.notEqual(second.nonce, first.nonce); assert.equal(second.step_key, first.step_key);
+  assert.equal((await answerService(run, first, response)).statusCode, 409);
+  assert.equal((await slice(run)).claimed, false); assert.equal(toolCalls.length, 2);
+  const changedAnswer = { consent: { action: 'accept', content: { confirmed: false } } };
+  assert.equal((await answerService(run, second, changedAnswer)).statusCode, 200);
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 3);
+  assert.equal(toolCalls[2].mcpContinuation.requestState, 'private-provider-request-state-round-two');
+  assert.deepEqual(toolCalls[2].mcpContinuation.inputResponses, changedAnswer);
+  assert.equal((await store.get(run.id)).run.tool_calls, 1);
+});
+
+test('distinct provider rounds retain prior validated answers privately while each new form still needs its own response', async () => {
+  let issued = 0;
+  useProviderForms(async () => {
+    if (issued === 5) return { content: 'The provider completed the single suspended invocation.' };
+    const index = issued++, next = serviceChallenge('private-provider-request-state-' + index);
+    next.inputRequests = { ['stage_' + index]: next.inputRequests.consent };
+    return { input_required: true, challenge: next, connection_binding: 'b'.repeat(64), provider: 'gmail' };
+  });
+  const { run } = await start(); await slice(run);
+  const accumulated = {};
+  for (let index = 0; index < 5; index++) {
+    const saved = await store.get(run.id), pending = saved.checkpoint.pending_approval, id = 'stage_' + index;
+    assert.deepEqual(pending.forms.map(form => form.id), [id]); assert.equal((await slice(run)).claimed, false);
+    if (index) {
+      assert.equal((await answerService(run, pending, accumulated)).statusCode, 400, 'Earlier answers cannot answer a newly displayed form');
+      assert.ok(!JSON.stringify(saved).includes('owner-only-form-note'));
+    }
+    const answer = { action: 'accept', content: { confirmed: index % 2 === 0, ...(index === 0 ? { note: 'owner-only-form-note' } : {}) } };
+    accumulated[id] = answer;
+    assert.equal((await answerService(run, pending, { [id]: answer })).statusCode, 200);
+    assert.equal((await slice(run)).run.status, index === 4 ? 'completed' : 'waiting');
+    const dispatched = toolCalls.at(-1).mcpContinuation;
+    assert.deepEqual(dispatched.inputResponses, accumulated);
+    assert.deepEqual(Object.keys(dispatched.inputRequests).sort(), Object.keys(accumulated).sort());
+    assert.equal(dispatched.requestState, 'private-provider-request-state-' + index);
+  }
+  assert.equal(toolCalls.length, 6); assert.equal(posts.length, 2);
+  assert.equal((await store.get(run.id)).run.tool_calls, 1);
+  const events = await http('run_events', undefined, { query: { id: run.id } });
+  assert.ok(!JSON.stringify(events.body).includes('owner-only-form-note'));
+  assert.ok(!JSON.stringify(events.body).includes('private-provider-request-state'));
+});
+
+test('an uncertain resumed provider write is fenced as unknown and is never submitted twice', async () => {
+  useProviderForms(async ctx => {
+    if (!ctx.mcpContinuation) return { input_required: true, challenge: serviceChallenge(), connection_binding: 'b'.repeat(64) };
+    throw new provider.StudioError(503, 'LOST_ACKNOWLEDGEMENT', 'The service response was interrupted.', true);
+  });
+  const { run } = await start(); await slice(run);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  assert.equal((await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: true } } })).statusCode, 200);
+  assert.equal((await slice(run)).run.status, 'waiting');
+  assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'unknown');
+  assert.equal((await store.get(run.id)).checkpoint.reconciliation_required, true);
+  assert.equal((await store.get(run.id)).checkpoint.pending_tool, undefined);
+  assert.ok(!(await publicStore.listRuns({ runnable: true })).some(row => row.id === run.id), 'Unknown provider requests cannot crowd the runnable queue');
+  assert.equal((await slice(run)).claimed, false); assert.equal((await slice(run)).claimed, false);
+  assert.equal(toolCalls.length, 2); assert.equal(posts.length, 1);
+});
+
+test('a rejected continuation preflight reports no response submitted while preserving review of the original invocation', async () => {
+  useProviderForms(async ctx => {
+    if (!ctx.mcpContinuation) return { input_required: true, challenge: serviceChallenge(), connection_binding: 'b'.repeat(64) };
+    throw Object.assign(new provider.StudioError(409, 'CONFLICT', 'The account permissions changed. No approval response was submitted.'), { response_not_submitted: true, effect_not_started: true });
+  });
+  const { run } = await start(); await slice(run);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: true } } });
+  const result = await slice(run);
+  assert.equal(result.run.status, 'waiting'); assert.equal(result.error.response_not_submitted, true);
+  assert.match(result.error.message, /No approval response was submitted/);
+  const step = (await steps(run.id)).find(row => row.kind === 'tool');
+  assert.equal(step.status, 'unknown'); assert.equal(step.result.error.response_not_submitted, true);
+  assert.equal((await slice(run)).claimed, false); assert.equal(toolCalls.length, 2);
+  assert.equal((await store.events(run.id)).events.filter(event => event.type === 'tool_result').length, 0);
+});
+
+test('a changed pending call cannot reuse a service form and stopping a parked form never resumes it', async () => {
+  useProviderForms(); const { run } = await start(); await slice(run);
+  const saved = await store.get(run.id), pending = saved.checkpoint.pending_approval;
+  saved.checkpoint.pending_calls[0].function.arguments = JSON.stringify({ ...pending.args, arguments: { record_id: 'different-record' } });
+  await pg.query('update pure_admin.studio_runs set checkpoint=$2 where id=$1', [run.id, JSON.stringify(saved.checkpoint)]);
+  assert.equal((await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: true } } })).statusCode, 409);
+  assert.equal((await store.get(run.id)).run.status, 'waiting'); assert.equal(toolCalls.length, 1);
+  assert.equal((await http('run_cancel', { run_id: run.id, request_id: randomUUID() })).statusCode, 200);
+  assert.equal((await slice(run)).run.status, 'cancelled'); assert.equal(toolCalls.length, 1);
+});
+
+test('a completed resumed effect is replayed after checkpoint interruption without another provider continuation', async () => {
+  useProviderForms(); const { run } = await start(); await slice(run);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  assert.equal((await answerService(run, pending, { consent: { action: 'accept', content: { confirmed: true } } })).statusCode, 200);
+  let interrupted = false;
+  const faultedStore = { ...store, checkpoint: async args => {
+    if (!interrupted && args.p_messages.some(message => message.role === 'tool')) {
+      interrupted = true; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'A synthetic checkpoint was interrupted.', true);
+    }
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: faultedStore })).run.status, 'waiting');
+  assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'completed');
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 2);
+  assert.equal((await store.get(run.id)).messages.filter(message => message.role === 'tool').length, 1);
 });
 
 test('an inaccessible read becomes a safe tool result so the model can adapt', async () => {

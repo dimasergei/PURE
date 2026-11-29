@@ -109,7 +109,7 @@ Use the dated integration register. Do not report partial checks as full passes.
 | GitHub/Vercel/Supabase | Intended repo/deployment/project reads, exact production SHA and successful DB probe. |
 | Search | Real Tavily results with usable sources, not just a saved label. |
 | Stripe | The selected official OAuth connection passes Test and an actual authorized account read; use the native key fallback only when deliberately selected instead. Financial mutations have separate verification. |
-| Gmail | Client/callback/consent completed; Test shows actual supported tools. The fallback is not represented as send/reply/forward. |
+| Gmail | Full `/mcp/v1` client/callback/management consent completed; Test shows actual supported tools and provider forms pause/resume the exact requested action. A remaining `/mcp/v1self` grant must not be represented as send/reply/forward. |
 | Files | A private synthetic file uploads, extracts/retrieves and downloads correctly. |
 | Voice | Owner's Safari/device permission, recognition, editable transcript, spoken reply and Stop verified. |
 | Computer | Companion online, roots/grants correct, independent browser session and harmless read complete. Recovery avoids duplicate effects. |

@@ -239,9 +239,14 @@
           const isGmail = () => { try { return new URL(endpoint.value).hostname === 'gmailmcp.googleapis.com'; } catch { return false; } };
           const showSecret = () => { const custom = auth.value === 'oauth', gmail = custom && isGmail(); secret.parentElement.hidden = auth.value !== 'bearer'; secret.disabled = auth.value !== 'bearer'; secret.required = auth.value === 'bearer' && !item?.id; oauth.hidden = !custom; clientId.disabled = clientSecret.disabled = !custom; clientId.required = clientSecret.required = gmail && !item?.oauth_client_configured; google.hidden = !gmail; guidance.textContent = gmail ? 'Enter the client ID and secret from your Google Cloud OAuth client, then authorize Gmail. Studio shows the tools your account actually allows.' : 'Most services handle OAuth automatically. Only add credentials when the service requires your own OAuth client.'; if (gmail) oauth.open = true; };
           const showService = () => heading.replaceChildren(connectionIcon(modules.apps?.identify(endpoint.value.trim())), title);
-          auth.onchange = showSecret; endpoint.addEventListener('input', () => { showSecret(); showService(); }); showSecret(); showService();
+          showSecret(); showService();
           const cost = select(form, 'Service charges', 'cost_kind', [['unknown', 'Unknown — excluded from free runs'], ['free', 'This server’s tools are free'], ['paid', 'This server may charge']], item?.cost_kind || 'unknown');
-          const writes = toggle(form, 'Allow this connection to change external data', item?.allow_writes === true);
+          const writes = toggle(form, 'Allow read & write access', item?.allow_writes === true), accessHelp = node('p', 'st-form-help'); writes.name = 'allow_writes'; accessHelp.id = 'st-connection-access-help'; writes.setAttribute('aria-describedby', accessHelp.id); form.append(accessHelp);
+          const showAccess = () => {
+            const service = modules.apps?.identify(endpoint.value.trim());
+            accessHelp.textContent = !writes.checked ? 'Read only: Work can inspect this account without changing it.' : service === 'gmail' ? 'Authorize Gmail to create and send drafts, change messages, and manage basic mailbox settings. Google may ask you to confirm an action inside Studio.' : service === 'stripe' ? 'On Stripe’s authorization page, choose Read & Write for the account and environment you want to manage. Save permission changes, then authorize again.' : 'Your provider must also grant write permissions. Save changes, then reauthorize the account if its permissions need updating.';
+          };
+          writes.addEventListener('change', showAccess); auth.onchange = () => { showSecret(); showAccess(); }; endpoint.addEventListener('input', () => { showSecret(); showService(); showAccess(); }); showAccess();
           const save = button('Save and test connection', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; const payload = { id: item?.id || null, version: item?.version || null, name: name.value.trim(), endpoint: endpoint.value.trim(), auth_type: auth.value, allow_writes: writes.checked, cost_kind: cost.value }; if (secret.value && auth.value === 'bearer') payload.bearer_token = secret.value; if (auth.value === 'oauth') { if (clientId.value.trim()) payload.oauth_client_id = clientId.value.trim(); if (clientSecret.value) payload.oauth_client_secret = clientSecret.value; } secret.value = ''; clientSecret.value = ''; save.disabled = true; const result = await perform('connection_save', payload); if (alive()) { save.disabled = false; if (result) open('connections', trigger); } };
         }
@@ -250,7 +255,7 @@
           preset('github', 'GitHub', { name: 'GitHub', endpoint: 'https://api.githubcopilot.com/mcp/', auth_type: 'bearer', cost_kind: 'unknown' }),
           preset('vercel', 'Vercel', { name: 'Vercel', endpoint: 'https://mcp.vercel.com/', auth_type: 'oauth', cost_kind: 'unknown' }),
           preset('stripe', 'Stripe tools', { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
-          preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1self', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
+          preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
           preset(null, 'Add MCP connection', null, true)); body.append(presets);
         function syncNativeServices() { syncStripeControls(); }
         function nativeServices(services) {
@@ -270,7 +275,7 @@
           loaded(list); connections = result.connections || []; nativeServices(result.native_services);
           if (!connections.length && !list.children.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.'));
           for (const item of connections) {
-            const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state);
+            const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'), access = node('span', 'st-state-tag st-access-tag', item.allow_writes === true ? 'Read & write' : 'Read only'), badges = node('div', 'st-connection-badges'); access.dataset.connectionAccess = item.allow_writes === true ? 'read_write' : 'read_only'; access.title = 'Studio access. The connected service also enforces its authorized permissions.'; badges.append(state, access); row.copy.append(badges);
             const eligible = item.state === 'connected' && item.cost_kind === 'free', selectedStripe = officialStripeOAuth(item) && enabled.has(item.id);
             if (item.state === 'connected' || officialStripeOAuth(item)) {
               if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.'));
@@ -278,8 +283,8 @@
               if (officialStripeOAuth(item)) use.dataset.stripeWorkSelection = item.id;
               use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); if (!eligible) use.disabled = true; syncNativeServices(); preferences({ enabled_connection_ids: [...enabled] }); };
             }
-            if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => {
-              const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.');
+            if (item.auth_type === 'oauth') row.actions.append(button(item.state === 'connected' ? 'Reauthorize' : 'Authorize', 'st-button', async () => {
+              const result = await perform('connection_authorize', { id: item.id, version: item.version }, item.allow_writes === true ? 'Continue authorization in the connected service and grant read & write access to the account you want to manage.' : 'Continue authorization in the connected service. Studio will use read-only tools.');
               if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); }
             }));
             row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row);

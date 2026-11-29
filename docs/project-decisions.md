@@ -54,11 +54,16 @@ role, session and versions through the server.
 | Shared primary control | Voice when empty, Send when a draft/attachment exists, Stop while active; dictation remains available. |
 | Remove redundant composer context control | Instructions remain available in Summary/conversation options. |
 | Show meaningful work activity | Real persisted events with truthful action labels/icons, identified service logos and active-only shimmer. No fabricated “Ran commands” or completed steps. |
+| Activity details use ordinary language | Collapsed rows contain an icon, action label and nearby disclosure arrow. Hover changes the text only; there is no card, full-row highlight or duplicate right-hand status. Expanded details are short, bounded summaries of known results; never show raw JSON, internal IDs or command output in the activity UI. |
+| Service logos float on the background | Use transparent brand artwork without white or gray tiles in activity, menus and connection controls. Preserve the recognizability of the actual service. |
+| Keep model selection minimal | The picker has Free, All, OpenAI and Venice filters, search and a Refresh action. Show only matching models and a compact selected model name in the composer; remove provider-status clutter, automatic credit buttons and repeated credit-selection prompts. A selected model must still retain its exact provider and explicit spending choice. |
 | Same organized quality as Orders and the reference workspace | Consistent menus, dialog sizing, focus, loading, errors, keyboard/touch behavior, contrast and reduced-motion handling. Visual polish alone is not enterprise capacity certification. |
 | Venice replaces OpenRouter | Venice is primary; old OpenRouter history is retained without treating its key/IDs as current access. Optional direct OpenAI is separately configured. |
 | Free selection unless the owner chooses paid use | Default Auto Free needs verified zero pricing. Credits/prepaid balances are paid funding; explicit credit routing permits it. No silent paid fallback. |
 | Remove mandatory per-run spending ceiling | No Studio UI budget dialog/cap is restored. Provider limits, optional caller-supplied historical/API budgets and specific tool constraints remain separate. |
 | Broad connected operational work | Use actual enabled account tools and paired computer grants. More models alone do not provide missing integrations or sessions. |
+| Gmail and Stripe management access, clarified November 29 | Use provider-authorized read/write access rather than the initial read-only setup. Full Gmail `/mcp/v1` supports provider approval forms; Stripe requires Read and write consent. A local setting never substitutes for a provider grant. |
+| Darker Studio and persistent icon navigation, November 29 | Deep neutral conversation background, black desktop icon rail, gray expanded navigation on hover/focus, deliberate pin/toggle controls, and a tap-operated mobile drawer. Keep actual features, keyboard access and reduced-motion behavior functional. |
 
 The requested capability target includes voice, files, account integrations,
 coding and local work. Current limitations are explicit in the handbook and

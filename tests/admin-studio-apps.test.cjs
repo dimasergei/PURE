@@ -21,8 +21,10 @@ test('service icons use vetted local assets and never use an arbitrary supplied 
   const { dom, apps } = setup();
   try {
     for (const id of ['github', 'vercel', 'supabase', 'gmail', 'stripe', 'tavily', 'chrome', 'chromium', 'venice', 'openai']) {
-      const app = apps.get(id), image = apps.icon(id), source = fs.readFileSync(path.join(root, app.icon), 'utf8');
-      assert.equal(image.getAttribute('src'), '/assets/studio-apps/' + id + '.svg');
+      const app = apps.get(id), image = apps.icon(id), iconUrl = new URL(app.icon, 'https://getpurelabs.com'), source = fs.readFileSync(path.join(root, iconUrl.pathname), 'utf8');
+      assert.equal(image.getAttribute('src'), '/assets/studio-apps/' + id + '.svg?v=20261129-transparent');
+      assert.equal(iconUrl.pathname, '/assets/studio-apps/' + id + '.svg');
+      assert.equal(iconUrl.searchParams.get('v'), '20261129-transparent');
       assert.equal(image.alt, ''); assert.equal(image.getAttribute('aria-hidden'), 'true');
       assert.equal(image.width, 20); assert.ok(Object.isFrozen(app));
       const svg = new JSDOM(source, { contentType: 'image/svg+xml' });

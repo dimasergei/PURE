@@ -119,7 +119,7 @@ test('the searchable live model picker includes unprefixed Venice IDs, context, 
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 4);
   const search = h.$('dialog-content').querySelector('input'); search.value = 'venice-example'; search.dispatchEvent(new h.window.Event('input'));
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 1);
-  const option = h.doc.querySelector('.st-model-option'); assert.match(option.textContent, /1,000,000 token context/); assert.match(option.textContent, /Input \$0.2 \/ 1M/); assert.match(option.textContent, /Audio/);
+  const option = h.doc.querySelector('.st-model-option'); assert.match(option.title, /1,000,000 token context/); assert.match(option.textContent, /Input \$0.2 \/ 1M/); assert.match(option.title, /Audio/);
   assert.equal(option.querySelector('.st-model-id').textContent, models[3].id);
   option.click(); await settle(); assert.equal(h.$('model-label').textContent, models[3].name);
   const saved = calls(h.api, 'thread_save')[0].body; assert.equal(saved.model, models[3].id); assert.equal(saved.thread_id, null); assert.equal(saved.version, null);

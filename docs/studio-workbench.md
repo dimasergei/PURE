@@ -8,9 +8,13 @@ delegated TEAM sessions cannot access it.
 
 ## Layout and appearance
 
-Studio fills the browser viewport. Administration navigation, conversation
-history, and Summary can be toggled independently on desktop; phone panels open
-as dismissible overlays. The header contains the workspace name, centered
+Studio fills the browser viewport. A black desktop icon rail stays visible;
+hovering it or moving keyboard focus into it opens the gray conversation
+sidebar. Pinning keeps the sidebar open and reserves its width; temporary
+previews overlay the conversation. Administration navigation, conversation
+history, and Summary can be toggled independently; phone panels open as
+dismissible tap-operated overlays. Settings stays visible below the sidebar's
+scrolling content. The header contains the workspace name, centered
 Chat/Work selector, New chat, Summary, and conversation options. The empty
 conversation shows the PURE favicon and “What are we working on?” The composer
 says “Ask anything” and groups attachments and workspace tools under its plus
@@ -36,14 +40,26 @@ free models, Studio preserves the draft, shows the available credit-funded
 models, and waits for an explicit routing choice. An included or prepaid Venice
 credit balance does not make a priced model eligible for free-only routing.
 
-**Auto · Venice credits** is an explicit opt-in in Models and routing. Studio
-then selects a compatible Venice model using task type, tool support,
-modalities, context, and published pricing. Selecting a credit-funded model or
-automatic credit routing authorizes that routing directly; no budget dialog or
-mandatory per-run spending ceiling is added. Choosing or dismissing a picker never starts a model
-request. New conversations return to Auto · Free. **Chat** handles conversation
+The model picker contains a **Free / All / OpenAI / Venice** filter, a search
+field, matching models and **Refresh**. It omits automatic-credit buttons,
+connection-status badges and repeated credit-selection notices. Filters and
+search only browse the catalog. Selecting a model saves its full identity and
+uses that provider; a priced selection explicitly authorizes its usage. The
+composer shows a short readable name, with the full name available through its
+accessible label and tooltip. Existing saved automatic routing policies remain
+compatible, but are not new buttons in the picker. No budget dialog or mandatory
+per-run spending ceiling is added. Selecting or dismissing a picker never starts
+a model request. New conversations return to Auto · Free. **Chat** handles conversation
 and uploads; **Work** can inspect sources, use tools, save files, and continue
 from results.
+
+The page retains explicit model selections while switching conversations. A
+saved model name alone does not prove the latest paid/free choice, because the
+thread record does not store a separate selection-policy revision. After a full
+reload, an unconfirmed priced choice remains visible and Send opens the picker
+for a direct selection while preserving the draft. An existing saved run keeps
+its original routing for continuation. A former free choice never becomes paid
+just because the catalog price changed.
 
 Venice account limits, exhausted credit, and provider availability can pause a
 saved task. Studio preserves a validated retry time when available and displays
@@ -79,9 +95,13 @@ the ordinary tool loop and current permissions.
 Work activity uses actual persisted tool events. Each action has a matching
 icon, the identified service's local logo where available, a present-tense
 label while running, and a past-tense label after a
-successful result. Only active lines shimmer. Failed, cancelled, and paused
-steps remain static with explicit status, and reduced-motion preferences
-disable the shimmer. Expand an action for its tool name and returned result.
+successful result. Logos use transparent artwork without white square tiles.
+Only active lines shimmer. Failed, cancelled, and paused steps remain static,
+and reduced-motion preferences disable the shimmer. Rows sit directly on the
+conversation background with a nearby disclosure arrow, text-only hover and
+no duplicate right-hand completion label. Expand an action for a short
+plain-language description of the result or current operation. Raw JSON, tool
+identifiers and command output are not displayed in this activity disclosure.
 Reopening a conversation replays the same activity without repeating the tools.
 
 Projects group instructions, conversations, and files. Memory contains visible,
@@ -105,7 +125,7 @@ real-time audio, camera, or screen-sharing protocol.
 
 | Capability | Implementation |
 | --- | --- |
-| Model choice | Task-aware automatic free or explicitly selected credit-funded routing; fixed model choices |
+| Model choice | Free/All/OpenAI/Venice catalog filters, search and fixed model choices; new conversations start with task-aware automatic free routing |
 | Work | Durable runs, tool steps, progress, cancellation, bounded continuation |
 | Files | Private uploads, extraction, text search, compatible image/audio input |
 | Deliverables | PDF, DOCX, XLSX, PPTX, Markdown, text, CSV, JSON, HTML |

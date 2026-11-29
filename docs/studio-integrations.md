@@ -41,6 +41,16 @@ permissions use the same controls as other connections. Stripe account rules
 and charges for business actions remain in effect. No payment is created,
 refunded, or changed by setup or access checks.
 
+For management access, edit the connection and enable **Allow this connection
+to change external data**, save, then authorize **Read and write** for the
+intended live account on Stripe's consent screen. Changing the local access
+mode now clears the previous OAuth grant and requests fresh consent. Checking
+the local toggle alone cannot expand a provider's read-only token. A connected
+OAuth card also offers **Reauthorize** when the provider grant needs renewal or
+different account access. Discover the real `stripe_api_write` schema before a
+requested mutation; account roles and Stripe's supported API methods still
+determine which operations are available.
+
 Official references:
 
 - [Stripe MCP](https://docs.stripe.com/mcp)
@@ -49,10 +59,11 @@ Official references:
 ## Gmail
 
 Use the **Gmail** preset in Connections. It targets Google's official
-`https://gmailmcp.googleapis.com/mcp/v1self` endpoint, which is the supported
-fallback for hosts that do not implement Google MCP form elicitation. This
-endpoint exposes a limited set of tools and results. Studio discovers the
-actual tool list and does not claim access to tools that Google omits.
+`https://gmailmcp.googleapis.com/mcp/v1` endpoint. Studio supports Google's
+stateless form-elicitation protocol so the full toolset can expose sending,
+replying, forwarding, drafts, labels, filters and mailbox organization according
+to the owner's Google grant. Tool discovery alone does not establish that a
+particular action has been authorized or completed.
 
 Google requires a registered OAuth app for this connection; it does not support
 dynamic registration or client-ID metadata documents.
@@ -66,6 +77,10 @@ dynamic registration or client-ID metadata documents.
 3. In Studio's Gmail connection form, enter the generated **OAuth client ID**
    and **OAuth client secret**, then save. These are encrypted on the server;
    edit forms never reveal them. Blank edit fields retain saved credentials.
+   Enable **Allow this connection to change external data** for management
+   access. For an existing `/mcp/v1self` connection, change its endpoint to
+   `/mcp/v1`; Studio retains the custom Google client and requires fresh consent
+   for the new resource and scopes. Credentials never transfer to another host.
 4. Choose **Authorize**, continue to Google's page, and approve the requested
    account access. OAuth uses PKCE, a browser-bound one-use state cookie,
    server-side token exchange, and offline refresh permission.
@@ -82,5 +97,25 @@ account connected; account authorization must complete first.
 No email is sent by setup, saving, authorization, or a connection test. Work
 uses only tools exposed by Google and allowed by the connection's permissions.
 
-Official reference for the fallback's limits:
+### Provider approval forms
+
+When Google returns an `input_required` result, Studio pauses that exact Work
+step and displays the provider's requested form in the conversation. The owner
+can approve, decline or cancel. Required fields must be answered explicitly;
+the model cannot manufacture an approval response. Studio preserves the form
+across refreshes and pauses the background worker while a response is pending.
+
+The continuation is tied to the original run, tool, arguments, connection and
+OAuth grant. Opaque provider state and approval answers are encrypted in the
+private checkpoint rather than being supplied to the model. Resume sends the
+same tool request with the owner's validated response. Expired, changed or
+uncertain operations require review instead of automatically repeating a write.
+Google's own user-review and administrator policies remain in effect.
+
+The older `/mcp/v1self` endpoint remains compatible, but it omits tools that
+normally require approval, including send/reply/forward. Use `/mcp/v1` for the
+full supported Gmail toolset. Neither endpoint grants unrelated Google Workspace
+administrator privileges or capabilities absent from Google's API.
+
+Official reference for provider approvals and endpoint capabilities:
 [Google MCP approvals and endpoints](https://developers.google.com/workspace/guides/mcp-elicitation).

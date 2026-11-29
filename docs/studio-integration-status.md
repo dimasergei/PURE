@@ -4,6 +4,15 @@
 
 ## Latest connection acceptance — 29 November 2026
 
+**Later owner direction:** Gmail and Stripe must support management actions,
+not remain limited to the initial read-only setup. Current source upgrades the
+Gmail preset to the full `/mcp/v1` endpoint, implements Google's durable form
+approvals, and requires new provider consent when Google/Stripe access changes.
+The access settings and actual provider grant must both permit writes. The
+initial acceptance evidence below remains dated; use the current connection
+state and the later release record for renewed-consent evidence. A successful
+catalog test is not evidence that a message or financial mutation was executed.
+
 The owner approved Google client creation and read-only Gmail/Stripe authorization. Google's personal-mode **PURE Studio Gmail** web client uses the exact PURE callback documented in [Studio integrations](studio-integrations.md). Its generated credentials were transferred directly into Studio's encrypted connection configuration; no credential values are included in source, documentation, project memory, or this evidence record.
 
 | Integration | Latest observed acceptance |
@@ -18,7 +27,15 @@ The owner approved Google client creation and read-only Gmail/Stripe authorizati
 
 Live testing also exposed two client/runtime reliability issues: an indefinitely pending preparation request could leave the composer on **Saving…**, and literal phrase matching could miss existing tools for queries such as “read label.” The repair bounds preparation requests, preserves unsent drafts, reconciles uncertain preference saves, and ranks real tool-name/description matches without inventing capabilities. The release record identifies the deployed revision and tests for these repairs.
 
-The supported Gmail endpoint still omits send/reply/forward. The read-only grants do not authorize account mutations. Stripe's official OAuth documentation currently describes a maximum 14-day session from initial authorization; reconnect when Stripe requests it. See [Stripe MCP authentication](https://docs.stripe.com/mcp). Provider tool counts are catalog snapshots, not a promise that every advertised tool is enabled by the current grant.
+The initial Gmail `/mcp/v1self` grant omitted send/reply/forward. The full
+`/mcp/v1` integration now supports those provider tools and their required
+approval forms; switching an existing connection still requires new Google
+consent. Initial read-only grants do not authorize account mutations. Stripe's
+official OAuth documentation currently describes a maximum 14-day session from
+initial authorization; reconnect when Stripe requests it. See
+[Stripe MCP authentication](https://docs.stripe.com/mcp). Provider tool counts
+are catalog snapshots, not a promise that every advertised tool is enabled by
+the current grant.
 
 ## Original metadata audit
 

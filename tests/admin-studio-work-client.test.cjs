@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const root = path.join(__dirname, '..'), clone = value => JSON.parse(JSON.stringify(value));
-const sources = ['admin-auth.js', 'admin-experience.js', 'admin-studio-apps.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'].map(name => fs.readFileSync(path.join(root, name), 'utf8'));
+const sources = ['admin-auth.js', 'admin-experience.js', 'admin-studio-apps.js', 'admin-studio-activity.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'].map(name => fs.readFileSync(path.join(root, name), 'utf8'));
 const html = fs.readFileSync(path.join(root, 'admin-studio.html'), 'utf8'), tick = () => new Promise(resolve => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const id = n => '11111111-1111-4111-8111-' + String(n).padStart(12, '0');
@@ -26,6 +26,11 @@ async function harness(t, api = fixture(), speech = false) {
 }
 const calls = (api, action) => api.calls.filter(call => call.action === action);
 const submit = (h, form) => form.dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+async function chooseModel(h, modelId) {
+  if (!h.$('dialog').open) h.$('model-open').click();
+  const filter = h.$('dialog-content').querySelector('select'); filter.value = 'all'; filter.dispatchEvent(new h.window.Event('change'));
+  const row = h.$('dialog-content').querySelector('[data-model="' + modelId + '"]'); assert.ok(row); row.click(); await settle();
+}
 function preparationClock(h) {
   const set = h.window.setTimeout.bind(h.window), clear = h.window.clearTimeout.bind(h.window), pending = new Map(); let id = 1000000;
   h.window.setTimeout = (callback, delay, ...args) => {
@@ -230,66 +235,50 @@ test('choosing a paid model selects it directly without a spending form', async 
   await h.send('Use this paid model.');
   assert.deepEqual(calls(h.api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
 });
-test('a Venice catalogue without zero-price models exposes credit choices but preserves the free-only default and draft', async t => {
+test('the compact picker keeps Free empty when no free model exists and preserves the draft without credit notices', async t => {
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
-  assert.equal(h.$('model-label').textContent, 'Auto · Free');
-  h.$('model-open').click(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all');
-  assert.ok(h.doc.querySelector('[data-model="test/paid"]')); assert.equal(h.doc.querySelector('[data-routing="auto_free"]').disabled, true);
-  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.match(h.$('dialog-content').textContent, /Included account credits/);
-  h.$('dialog-close').click(); await h.send('Keep this draft until I approve a budget.');
-  assert.equal(h.$('input').value, 'Keep this draft until I approve a budget.'); assert.equal(h.$('send').disabled, true);
-  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
-  assert.match(h.$('notice').textContent, /choose a credit-funded model/);
+  h.$('model-open').click(); const content = h.$('dialog-content'), category = content.querySelector('select');
+  assert.deepEqual([...category.options].map(option => option.textContent), ['Free', 'All', 'OpenAI', 'Venice']); assert.equal(category.value, 'free'); assert.equal(content.querySelector('[data-model]'), null); assert.equal(content.querySelector('[data-routing]'), null);
+  assert.match(content.textContent, /No free models available/); assert.doesNotMatch(content.textContent, /credits|Connected|compatible model|Auto ·|Browse models/);
+  assert.equal(content.firstElementChild, category.parentElement); assert.equal(content.children[1].querySelector('input').type, 'search'); assert.ok([...content.querySelectorAll('button')].some(button => button.textContent === 'Refresh'));
+  h.$('dialog-close').click(); h.$('input').value = 'Keep this draft until I choose a model.'; h.$('input').dispatchEvent(new h.window.Event('input')); assert.equal(h.$('send').disabled, false); assert.equal(h.$('send').title, 'Select a model to send'); h.$('send').click(); await settle(); assert.equal(h.$('input').value, 'Keep this draft until I choose a model.'); assert.equal(h.$('dialog').open, true);
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0); assert.doesNotMatch(h.$('notice').textContent + h.$('input-help').textContent, /credits/i);
 });
-test('automatic Venice credits select immediately without a dollar limit or fixed model ID', async t => {
-  const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
-  h.$('model-open').click(); h.doc.querySelector('[data-routing="auto_paid"]').click(); await settle();
-  assert.equal(h.$('dialog').open,false);
-  assert.equal(h.$('model-label').textContent, 'Auto · Venice'); assert.equal(calls(api, 'thread_save')[0].body.model, '');
-  h.$('summary-open').click(); assert.match(h.$('summary-content').textContent, /Venice credits · provider billing/); h.$('summary-close').click();
-  await h.send('Use automatic Venice routing for this task.');
-  const routing = calls(api, 'run_start')[0].body.routing;
-  assert.deepEqual(routing, { mode: 'auto_paid', allow_paid: true }); assert.equal(Object.hasOwn(routing, 'model_id'), false);
-  assert.equal(api.runs[0].selected_model, 'test/paid'); assert.match(h.$('messages').textContent, /A useful result/);
-  h.$('new').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Auto · Free', 'new conversations require a fresh credit choice');
+test('four model filters and search show exact provider subsets without changing the selected route', async t => {
+  const api = fixture(), fetch = api.fetch, openai = { ...models[1], id: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'OpenAI' };
+  api.models = [{ ...models[0], provider: 'Venice AI' }, { ...models[1], name: 'Fable 5.2', provider: 'Venice AI' }, openai];
+  api.fetch = (input, options) => new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'status' ? Promise.resolve(new Response(JSON.stringify({ configured: true, connected: true, providers: [{ id: 'venice', connected: true }, { id: 'openai', connected: true }], capabilities: { agent: { state: 'ready' } } }), { headers: { 'Content-Type': 'application/json' } })) : fetch(input, options);
+  const h = await harness(t, api); h.$('model-open').click(); const category = h.$('dialog-content').querySelector('select'), search = h.$('dialog-content').querySelector('input'), ids = () => [...h.$('dialog-content').querySelectorAll('[data-model]')].map(item => item.dataset.model), filter = value => { category.value = value; category.dispatchEvent(new h.window.Event('change')); };
+  assert.deepEqual(ids(), ['test/free']); filter('all'); assert.deepEqual(ids(), ['test/free', 'test/paid', openai.id]); filter('openai'); assert.deepEqual(ids(), [openai.id]); filter('venice'); assert.deepEqual(ids(), ['test/free', 'test/paid']);
+  search.value = 'gpt-6.2'; search.dispatchEvent(new h.window.Event('input')); assert.deepEqual(ids(), []); filter('openai'); assert.deepEqual(ids(), [openai.id]); assert.equal(calls(api, 'thread_save').length, 0); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  h.$('dialog-content').querySelector('[data-model]').click(); await settle(); assert.equal(h.$('model-label').textContent, '6.2 Sol'); assert.equal(calls(api, 'thread_save')[0].body.model, openai.id);
+  h.$('model-open').click(); const next = h.$('dialog-content').querySelector('select'); next.value = 'free'; next.dispatchEvent(new h.window.Event('change')); h.$('dialog-close').click(); assert.equal(h.$('model-label').textContent, '6.2 Sol');
+  await h.send('Use the selected OpenAI model.'); assert.deepEqual(calls(api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: openai.id, allow_paid: true });
+  h.$('model-open').click(); const provider = h.$('dialog-content').querySelector('select'); provider.value = 'venice'; provider.dispatchEvent(new h.window.Event('change')); h.$('dialog-content').querySelector('[data-model="test/paid"]').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Fable 5.2');
 });
-test('OpenAI automatic routing is a single click with no budget input even when Venice is unavailable', async t => {
-  const api=fixture(), fetch=api.fetch;
-  api.models=[{...models[1],id:'openai/gpt-6-luna',name:'GPT-6 Luna',provider:'OpenAI'}];
-  api.fetch=async(input,options)=> {
-    if(new URL(input,'https://getpurelabs.com').searchParams.get('studio')==='status')
-      return new Response(JSON.stringify({configured:true,connected:true,providers:[{id:'venice',name:'Venice AI',configured:true,connected:false,error:{message:'Inference denied'}},{id:'openai',name:'OpenAI',configured:true,connected:true}],capabilities:{agent:{state:'ready'}}}),{headers:{'content-type':'application/json'}});
-    return fetch(input,options);
-  };
-  const h=await harness(t,api);
-  h.$('model-open').click(); assert.equal(h.doc.querySelector('[data-routing="auto_paid"]').disabled,true);
-  h.doc.querySelector('[data-routing="auto_openai"]').click(); await settle();
-  assert.equal(h.$('dialog').open,false); assert.equal(h.$('model-label').textContent,'Auto · OpenAI');
-  await h.send('Hello.');
-  assert.deepEqual(calls(api,'run_start')[0].body.routing,{mode:'auto_paid',provider_scope:'openai',allow_paid:true});
+test('an explicit OpenAI model remains usable when Venice is unavailable without any automatic paid choice', async t => {
+  const api = fixture(), fetch = api.fetch; api.models = [{ ...models[1], id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', provider: 'OpenAI' }, { ...models[1], provider: 'Venice AI' }];
+  api.fetch = (input, options) => new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'status' ? Promise.resolve(new Response(JSON.stringify({ configured: true, connected: true, providers: [{ id: 'venice', configured: true, connected: false }, { id: 'openai', configured: true, connected: true }], capabilities: { agent: { state: 'ready' } } }), { headers: { 'Content-Type': 'application/json' } })) : fetch(input, options);
+  const h = await harness(t, api); h.$('model-open').click(); const category = h.$('dialog-content').querySelector('select'); category.value = 'all'; category.dispatchEvent(new h.window.Event('change')); assert.equal(h.$('dialog-content').querySelector('[data-routing]'), null); assert.equal(h.doc.querySelector('[data-model="test/paid"]').disabled, true);
+  h.doc.querySelector('[data-model="openai/gpt-6-luna"]').click(); await settle(); assert.equal(h.$('model-label').textContent, '6 Luna'); await h.send('Hello.'); assert.deepEqual(calls(api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: 'openai/gpt-6-luna', allow_paid: true });
 });
-test('a late Venice catalogue updates an open picker without approving credit use', async t => {
+test('a late catalogue refresh preserves the chosen filter and never authorizes a paid model', async t => {
   const api = fixture(), fetch = api.fetch; api.models = [models[1]]; let release;
-  api.fetch = async (input, options) => {
-    const response = await fetch(input, options);
-    return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Promise(resolve => { release = () => resolve(response); }) : response;
-  };
-  const h = await harness(t, api); h.$('model-open').click(); assert.match(h.$('dialog-content').textContent, /catalogue is loading/);
-  release(); await settle(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all'); assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
-  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.equal(h.$('model-label').textContent, 'Auto · Free');
-  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
+  api.fetch = async (input, options) => { const response = await fetch(input, options); return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Promise(resolve => { release = () => resolve(response); }) : response; };
+  const h = await harness(t, api); h.$('model-open').click(); assert.match(h.$('dialog-content').textContent, /Loading models/); release(); await settle(); assert.equal(h.$('dialog-content').querySelector('select').value, 'free'); assert.equal(h.doc.querySelector('[data-model="test/paid"]'), null); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  const category = h.$('dialog-content').querySelector('select'); category.value = 'all'; category.dispatchEvent(new h.window.Event('change')); assert.ok(h.doc.querySelector('[data-model="test/paid"]')); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
 test('voice cannot start credit-funded inference until a paid route is selected', async t => {
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api, true);
   h.$('voice-conversation').click(); h.click('Start conversation'); await settle();
-  assert.match(h.$('dialog-content').textContent, /Choose a credit-funded model before starting voice/);
+  assert.match(h.$('dialog-content').textContent, /Select an available model before starting voice/);
   assert.equal(api.recognitions.length, 0); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
 test('project and scoped memory forms persist records and supply the project identity to Work', async t => {
   const h = await harness(t); await h.panel('Projects'); h.click('New project'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier launch'; form.elements.instructions.value = 'Compare quality and lead times.'; submit(h, form); await settle();
   assert.equal(h.api.projects[0].name, 'Supplier launch'); assert.equal(h.$('project-select').value, h.api.projects[0].id);
   h.click('Memory'); await settle(); h.click('New memory'); form = h.$('dialog-content').querySelector('form'); form.elements.title.value = 'Delivery target'; form.elements.content.value = 'Ship within two weeks.'; submit(h, form); await settle(); assert.equal(h.api.memories[0].project_id, h.api.projects[0].id);
-  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Build the plan.'); const body = calls(h.api, 'run_start')[0].body; assert.equal(body.project_id, h.api.projects[0].id); assert.equal(body.project_version, 1); assert.equal(body.mode, 'work'); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /read_file.*completed/);
+  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Build the plan.'); const body = calls(h.api, 'run_start')[0].body; assert.equal(body.project_id, h.api.projects[0].id); assert.equal(body.project_version, 1); assert.equal(body.mode, 'work'); await new Promise(resolve => setTimeout(resolve, 85)); assert.equal(h.$('run').querySelector('.st-step').dataset.status, 'completed'); assert.match(h.$('run').textContent, /Read files/); assert.equal(h.$('run').querySelector('.st-step-details pre'), null); assert.match(h.$('run').querySelector('.st-step-description').textContent, /selected files/);
   await h.panel('Projects'); h.click('Archive'); [...h.$('dialog-content').querySelectorAll('.st-notice button')].find(item => item.textContent === 'Archive').click(); await settle(); h.$('dialog-close').click(); await h.send('Continue this work.'); assert.equal(calls(h.api, 'run_start').length, 1); assert.match(h.$('notice').textContent, /project is archived/); assert.equal(h.$('project-select').value, '');
 });
 test('uploads transfer raw bytes without session credentials and ready file IDs reach the run', async t => {
@@ -404,9 +393,9 @@ test('an unconfigured timestamped empty catalogue shows connection guidance and 
     return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Response(JSON.stringify({ models: [], configured: false, updated_at: '2026-11-29T12:00:00Z' }), { headers: { 'content-type': 'application/json' } }) : response;
   };
   const h = await harness(t, api); await h.send('Keep this draft while I connect Venice.'); h.$('model-open').click();
-  assert.match(h.$('dialog-content').textContent, /Connect Venice AI to load available models/);
+  assert.match(h.$('dialog-content').textContent, /No models available/);
   assert.doesNotMatch(h.$('dialog-content').textContent, /no verified zero-price|approve|credit-funded route/i);
-  const credits = h.$('dialog-content').querySelector('[data-routing="auto_paid"]'); assert.equal(credits.disabled, true); credits.click();
+  assert.equal(h.$('dialog-content').querySelector('[data-routing]'), null); assert.equal(h.$('dialog-content').querySelector('[data-model]'), null);
   assert.equal(h.$('dialog-content').querySelector('form'), null); assert.equal(h.$('model-label').textContent, 'Auto · Free');
   h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep this draft while I connect Venice.'); assert.equal(h.$('send').disabled, true);
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
@@ -415,9 +404,77 @@ test('an unconfigured timestamped empty catalogue shows connection guidance and 
 test('a tool action presents its exact arguments and only the chosen decision resumes the run', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Prepare the file.');
   api.wait(api.runs[0], { step_key: 'tool:0:0', name: 'write_file', args: { path: 'plan.md', content: '<script>untrusted text</script>' } }); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
-  assert.match(h.$('run').textContent, /plan.md/); assert.equal(h.$('run').querySelector('script'), null); assert.equal(calls(api, 'run_approve').length, 0);
+  assert.match(h.$('run').textContent, /plan.md/); assert.doesNotMatch(h.$('run').textContent, /approval_required/); assert.equal(h.$('run').querySelector('script'), null); assert.equal(calls(api, 'run_approve').length, 0);
   [...h.$('run').querySelectorAll('button')].find(item => item.textContent === 'Skip action').click(); await settle();
   assert.equal(calls(api, 'run_approve')[0].body.step_key, 'tool:0:0'); assert.equal(calls(api, 'run_approve')[0].body.decision, 'deny'); assert.equal(calls(api, 'run_continue').length, 1); assert.match(h.$('messages').textContent, /reviewed work is complete/);
+});
+
+test('provider forms show untrusted text safely, require explicit choices, and preserve typed JSON values', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Prepare a Gmail change.');
+  const approval = { kind: 'mcp_input', step_key: 'tool:1:0', nonce: id(301), provider: 'gmail', name: 'call_connection_tool', args: {}, forms: [{ id: 'confirm', message: '<img src=x onerror="alert(1)"> Review the message.', schema: { type: 'object', properties: { decision: { type: 'string', enum: ['once', 'always'], enumNames: ['This request', 'Future requests'], default: 'always' }, remember: { type: 'boolean', default: true }, quantity: { type: 'integer', minimum: 1, maximum: 3 }, note: { type: 'string', minLength: 3, maxLength: 24 }, labels: { type: 'array', items: { type: 'string', enum: ['INBOX', 'IMPORTANT'], enumNames: ['Inbox', 'Important'] }, minItems: 1, maxItems: 1 } }, required: ['decision', 'remember', 'quantity', 'note', 'labels'], additionalProperties: false } }] };
+  api.wait(api.runs[0], approval); await settle(); await paintActivity();
+  const form = h.$('run').querySelector('form'), field = name => form.querySelector('[data-provider-field="' + name + '"]');
+  assert.ok(form); assert.match(h.$('run').textContent, /Gmail needs your confirmation/); assert.equal(form.querySelector('.st-provider-message img'), null); assert.match(form.textContent, /<img src=x/);
+  assert.equal(field('decision').value, ''); assert.equal(field('remember').value, ''); assert.equal(form.querySelector('input[type=checkbox]').checked, false); assert.equal(calls(api, 'run_approve').length, 0);
+  submit(h, form); await settle(); assert.equal(calls(api, 'run_approve').length, 0); assert.equal(h.doc.activeElement, field('decision'));
+  field('decision').value = '0'; field('remember').value = '1'; field('quantity').value = '1.5'; field('note').value = 'Approved';
+  submit(h, form); await settle(); assert.equal(calls(api, 'run_approve').length, 0); assert.equal(h.doc.activeElement, field('quantity'));
+  field('quantity').value = '2'; submit(h, form); await settle(); assert.equal(calls(api, 'run_approve').length, 0); assert.match(form.querySelector('[role=alert]').textContent, /labels/);
+  field('labels').querySelector('input').checked = true;
+  const enter = new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); field('note').dispatchEvent(enter); assert.equal(enter.defaultPrevented, true); assert.equal(calls(api, 'run_approve').length, 0);
+  submit(h, form); await settle();
+  const body = calls(api, 'run_approve')[0].body; assert.equal(body.step_key, approval.step_key); assert.equal(body.nonce, approval.nonce); assert.equal(Object.hasOwn(body, 'decision'), false);
+  assert.deepEqual(body.input_responses, { confirm: { action: 'accept', content: { decision: 'once', remember: false, quantity: 2, note: 'Approved', labels: ['INBOX'] } } }); assert.equal(calls(api, 'run_continue').length, 1);
+});
+
+for (const [label, action] of [['Decline', 'decline'], ['Cancel request', 'cancel']]) test('provider ' + action + ' sends every form without answers or a tool approval bypass', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Review the provider request.');
+  const forms = ['first', 'second'].map(id => ({ id, message: 'Confirm this action.', schema: { type: 'object', properties: { confirm: { type: 'boolean' } }, required: ['confirm'], additionalProperties: false } }));
+  api.wait(api.runs[0], { kind: 'mcp_input', step_key: 'tool:1:0', nonce: id(302), provider: 'gmail', name: 'call_connection_tool', args: {}, forms }); await settle(); await paintActivity();
+  assert.equal([...h.$('run').querySelectorAll('button')].some(button => button.textContent === 'Approve action'), false);
+  [...h.$('run').querySelectorAll('button')].find(button => button.textContent === label).click(); await settle();
+  assert.deepEqual(calls(api, 'run_approve')[0].body.input_responses, { first: { action }, second: { action } }); assert.equal(calls(api, 'run_continue').length, 1);
+});
+
+test('provider form submission prevents duplicate clicks and preserves the form after an API error', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let release, hold = true;
+  api.fetch = async (input, options = {}) => { const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'); if (action !== 'run_approve' || !hold) return fetch(input, options); api.calls.push({ action, body: JSON.parse(options.body) }); return new Promise(resolve => { release = () => resolve(new Response('{"error":"The provider response could not be saved."}', { status: 503, headers: { 'Content-Type': 'application/json' } })); }); };
+  const h = await harness(t, api); await h.send('Review a provider form.');
+  api.wait(api.runs[0], { kind: 'mcp_input', step_key: 'tool:1:0', nonce: id(303), provider: 'gmail', name: 'call_connection_tool', args: {}, forms: [{ id: 'confirm', message: 'Review this response.', schema: { type: 'object', properties: { note: { type: 'string', maxLength: 100 } }, required: ['note'], additionalProperties: false } }] }); await settle(); await paintActivity();
+  const form = h.$('run').querySelector('form'), input = form.querySelector('input'); input.value = 'Keep this exact response'; submit(h, form); submit(h, form); await settle(); await paintActivity();
+  assert.equal(calls(api, 'run_approve').length, 1); assert.equal(h.$('run').querySelector('form'), form); assert.equal(h.$('run').querySelector('input'), input); assert.equal(input.disabled, true); assert.match(form.textContent, /Sending your response/);
+  release(); await settle(); await paintActivity(); assert.equal(input.disabled, false); assert.equal(input.value, 'Keep this exact response'); assert.equal(h.$('run').querySelector('form'), form); assert.equal(calls(api, 'run_continue').length, 0); assert.match(h.$('notice').textContent, /could not be saved/);
+  hold = false; submit(h, form); await settle(); assert.equal(calls(api, 'run_approve').length, 2); assert.equal(calls(api, 'run_continue').length, 1);
+});
+
+test('a lost provider-answer acknowledgement reconciles its durable event without submitting answers again', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'), response = await fetch(input, options);
+    if (action !== 'run_approve') return response;
+    const body = JSON.parse(options.body), run = api.runs[0]; run.events.push({ run_id: run.id, seq: ++run.last_seq, type: 'tool_approval', payload: { kind: 'mcp_input', step_key: body.step_key, nonce: body.nonce, name: 'call_connection_tool', decision: 'submitted' } });
+    throw new Error('The acknowledgement was lost.');
+  };
+  const h = await harness(t, api); await h.send('Review the Gmail request.');
+  api.wait(api.runs[0], { kind: 'mcp_input', step_key: 'tool:1:0', nonce: id(304), provider: 'gmail', name: 'call_connection_tool', args: {}, forms: [{ id: 'confirm', message: 'Allow this action?', schema: { type: 'object', properties: {}, additionalProperties: false } }] }); await settle(); await paintActivity();
+  submit(h, h.$('run').querySelector('form')); await settle(); await paintActivity();
+  assert.equal(calls(api, 'run_approve').length, 1); assert.equal(calls(api, 'run_events').length, 1); assert.equal(calls(api, 'run_continue').length, 1); assert.equal(api.runs[0].status, 'completed'); assert.equal(h.$('run').querySelector('.st-provider-approval'), null); assert.match(h.$('messages').textContent, /reviewed work is complete/);
+});
+
+test('approval recovery follows event pages and a fresh nonce cannot reuse an earlier form response', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; api.pageSize = 1;
+  const challenge = nonce => ({ kind: 'mcp_input', step_key: 'tool:1:0', nonce, provider: 'gmail', name: 'call_connection_tool', args: {}, forms: [{ id: 'confirm', message: '**Review** the recipient. <script>unsafe()</script> [unsafe](javascript:alert) ![remote](https://images.example.test/pixel)', schema: { type: 'object', properties: { note: { type: 'string', maxLength: 100 } }, required: ['note'], additionalProperties: false } }] });
+  api.fetch = async (input, options = {}) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'), response = await fetch(input, options);
+    if (action !== 'run_approve') return response;
+    const body = JSON.parse(options.body), run = api.runs[0]; run.status = 'waiting'; activityEvent(run, 'tool_approval', { kind: 'mcp_input', step_key: body.step_key, nonce: body.nonce, name: 'call_connection_tool', decision: 'submitted' }); activityEvent(run, 'waiting', { reason: 'provider_input_required', retryable: false, approval: challenge(id(306)) });
+    throw new Error('The first response was lost.');
+  };
+  const h = await harness(t, api); await h.send('Review both requests.'); api.wait(api.runs[0], challenge(id(305))); await settle(); await paintActivity();
+  const oldForm = h.$('run').querySelector('form'), preview = oldForm.querySelector('.st-provider-message'); assert.equal(preview.querySelector('strong').textContent, 'Review'); assert.equal(preview.querySelector('script,img,a[href^="javascript:"]'), null);
+  oldForm.querySelector('input').value = 'Only for the first request'; submit(h, oldForm); await settle(); await paintActivity();
+  const freshForm = h.$('run').querySelector('form'); assert.notEqual(freshForm, oldForm); assert.equal(freshForm.querySelector('input').value, ''); assert.equal(calls(api, 'run_events').length, 2); assert.equal(calls(api, 'run_continue').length, 0);
+  submit(h, oldForm); await settle(); assert.equal(calls(api, 'run_approve').length, 1);
 });
 
 test('saved event replay deduplicates sequence numbers and does not speak old replies again', async t => {
@@ -484,10 +541,17 @@ test('files can be detached in the library and scope changes hide stale rows unt
 });
 test('Gmail setup requires explicit OAuth client credentials and keeps them out of the connection listing', async t => {
   const h = await harness(t); await h.panel('Connections'); h.click('Gmail'); const form = h.$('dialog-content').querySelector('form');
-  assert.equal(form.elements.endpoint.value, 'https://gmailmcp.googleapis.com/mcp/v1self'); assert.equal(form.elements.auth_type.value, 'oauth'); assert.equal(form.elements.oauth_client_id.required, true); assert.equal(form.elements.oauth_client_secret.required, true); assert.equal(form.querySelector('details').open, true);
+  assert.equal(form.elements.endpoint.value, 'https://gmailmcp.googleapis.com/mcp/v1'); assert.equal(form.elements.auth_type.value, 'oauth'); assert.equal(form.elements.oauth_client_id.required, true); assert.equal(form.elements.oauth_client_secret.required, true); assert.equal(form.querySelector('details').open, true);
   submit(h, form); await settle(); assert.equal(calls(h.api, 'connection_save').length, 0);
   form.elements.oauth_client_id.value = 'synthetic-google-client'; form.elements.oauth_client_secret.value = 'synthetic-google-secret'; submit(h, form); assert.equal(form.elements.oauth_client_secret.value, ''); await settle();
-  const body = calls(h.api, 'connection_save')[0].body; assert.equal(body.oauth_client_id, 'synthetic-google-client'); assert.equal(body.oauth_client_secret, 'synthetic-google-secret'); assert.equal(body.allow_writes, false); assert.doesNotMatch(h.$('dialog-content').textContent, /synthetic-google-secret/); assert.match(h.$('dialog-content').textContent, /Needs authorization/);
+  const body = calls(h.api, 'connection_save')[0].body; assert.equal(body.endpoint, 'https://gmailmcp.googleapis.com/mcp/v1'); assert.equal(body.oauth_client_id, 'synthetic-google-client'); assert.equal(body.oauth_client_secret, 'synthetic-google-secret'); assert.equal(body.allow_writes, false); assert.doesNotMatch(h.$('dialog-content').textContent, /synthetic-google-secret/); assert.match(h.$('dialog-content').textContent, /Needs authorization/);
+});
+test('connected OAuth accounts expose their Studio permission and can reauthorize without silently enabling writes', async t => {
+  const api = fixture(); api.connections = [{ id: id(81), name: 'Stripe account', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', state: 'connected', cost_kind: 'free', allow_writes: false, tool_count: 10, version: 2 }];
+  const h = await harness(t, api); await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('[data-connection-access]').textContent, 'Read only');
+  assert.equal(calls(api, 'connection_save').length, 0); h.click('Reauthorize'); await settle(); assert.deepEqual(calls(api, 'connection_authorize')[0].body, { id: id(81), version: 2 }); assert.ok(h.$('dialog-content').querySelector('[data-authorization-link]')); assert.equal(api.connections[0].allow_writes, false);
+  h.click('Edit'); const form = h.$('dialog-content').querySelector('form'), writes = form.elements.allow_writes; assert.equal(writes.checked, false); writes.checked = true; writes.dispatchEvent(new h.window.Event('change')); assert.match(form.textContent, /Stripe’s authorization page.*Read & Write/);
+  submit(h, form); await settle(); assert.equal(calls(api, 'connection_save')[0].body.allow_writes, true); assert.equal(h.$('dialog-content').querySelector('[data-connection-access]').textContent, 'Read & write'); h.click('Authorize'); await settle(); assert.equal(calls(api, 'connection_authorize')[1].body.version, 3);
 });
 test('configured Stripe read access is tested before the UI claims it is connected', async t => {
   const api = fixture(), fetch = api.fetch;
@@ -568,19 +632,19 @@ test('live activity uses actual action labels and stable icons, preserves expand
   activityEvent(run, 'tool_result', { step_id: id(91), name: 'computer_action', content: '<script>window.insecure=true</script>Command completed.' }); await paintActivity();
   assert.equal(row(id(91)).dataset.status, 'completed'); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(91)).querySelector('svg').outerHTML, glyph); assert.equal(row(id(91)).open, true); assert.equal(h.doc.activeElement, row(id(91)).querySelector('summary')); assert.equal(row(id(91)).querySelector('script'), null);
   activityEvent(run, 'tool_started', { step_id: id(92), name: 'computer_action', activity: 'inspect_page', app: 'chromium' }); await paintActivity();
-  assert.equal(row(id(92)).querySelector('img').getAttribute('src'), '/assets/studio-apps/chromium.svg'); assert.match(row(id(92)).querySelector('summary').getAttribute('aria-label'), /Chromium/);
+  assert.equal(row(id(92)).querySelector('img').getAttribute('src').split('?')[0], '/assets/studio-apps/chromium.svg'); assert.match(row(id(92)).querySelector('summary').getAttribute('aria-label'), /Chromium/);
   activityEvent(run, 'tool_result', { step_id: id(92), name: 'computer_action', content: 'Observed the rendered page.' }); api.finish(run); await paintActivity();
   assert.equal(row(id(92)).querySelector('.st-step-label').textContent, 'Inspected a page'); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'completed');
   h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
-  assert.equal(h.$('run').querySelectorAll('.st-step').length, 3); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(92)).querySelector('img').getAttribute('src'), '/assets/studio-apps/chromium.svg'); assert.equal(calls(api, 'run_start').length, 1);
+  assert.equal(h.$('run').querySelectorAll('.st-step').length, 3); assert.equal(row(id(91)).querySelector('.st-step-label').textContent, 'Ran commands'); assert.equal(row(id(92)).querySelector('img').getAttribute('src').split('?')[0], '/assets/studio-apps/chromium.svg'); assert.equal(calls(api, 'run_start').length, 1);
 });
 
 for (const reason of ['awaiting_tool', 'approval_required', 'PROVIDER_RATE_LIMITED']) test('activity pauses honestly for ' + reason + ' and cancellation never completes an unfinished tool', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Run the task.'); const run = api.runs[0];
   activityEvent(run, 'tool_started', { step_id: id(91), name: 'computer_action', activity: 'run_commands' }); run.status = 'waiting'; activityEvent(run, 'waiting', { reason, message: 'Waiting for the next step.', retryable: reason !== 'approval_required', ...(reason === 'approval_required' ? { approval: { step_key: 'tool:1:0', name: 'computer_action', args: { operation: 'shell' } } } : {}) }); await paintActivity();
-  const row = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(row.dataset.status, reason === 'awaiting_tool' ? 'running' : 'waiting'); assert.equal(row.querySelector('.st-step-meta').textContent, reason === 'awaiting_tool' ? 'Running' : 'Paused'); assert.doesNotMatch(row.querySelector('.st-step-label').textContent, /Ran commands/);
+  const row = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(row.dataset.status, reason === 'awaiting_tool' ? 'running' : 'waiting'); assert.ok(row.querySelector('summary').getAttribute('aria-label').endsWith(reason === 'awaiting_tool' ? 'Running' : 'Paused')); assert.equal(row.querySelector('.st-step-meta'), null); assert.doesNotMatch(row.querySelector('.st-step-label').textContent, /Ran commands/);
   if (reason === 'approval_required') assert.match(h.$('run').textContent, /Approve action/); else assert.ok([...h.$('run').querySelectorAll('button')].some(button => button.textContent === 'Continue'));
-  api.finish(run, 'cancelled'); await paintActivity(); const stopped = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(stopped.dataset.status, 'cancelled'); assert.equal(stopped.querySelector('.st-step-meta').textContent, 'Stopped'); assert.equal(h.$('run').querySelector('[data-status=running]'), null);
+  api.finish(run, 'cancelled'); await paintActivity(); const stopped = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'); assert.equal(stopped.dataset.status, 'cancelled'); assert.ok(stopped.querySelector('summary').getAttribute('aria-label').endsWith('Stopped')); assert.equal(h.$('run').querySelector('[data-status=running]'), null);
 });
 
 test('tool errors and interrupted runs stay static without successful completion labels or invented app icons', async t => {
@@ -588,9 +652,9 @@ test('tool errors and interrupted runs stay static without successful completion
   activityEvent(run, 'tool_started', { step_id: id(91), name: 'call_connection_tool', activity: 'read_records', app: 'vercel' });
   activityEvent(run, 'tool_result', { step_id: id(91), name: 'call_connection_tool', content: 'The service rejected the request.', error: { code: 'TOOL_REPORTED_ERROR' } });
   activityEvent(run, 'tool_started', { step_id: id(92), name: 'unknown_tool', activity: '<svg onload=alert(1)>', app: 'https://unknown.example/logo.svg' }); await paintActivity();
-  const failed = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'), unknown = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(failed.dataset.status, 'failed'); assert.equal(failed.querySelector('.st-step-meta').textContent, 'Failed'); assert.equal(failed.querySelector('img').getAttribute('src'), '/assets/studio-apps/vercel.svg'); assert.equal(unknown.dataset.activity, 'tool'); assert.equal(unknown.querySelector('img'), null);
+  const failed = h.$('run').querySelector('[data-step-id="' + id(91) + '"]'), unknown = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(failed.dataset.status, 'failed'); assert.ok(failed.querySelector('summary').getAttribute('aria-label').endsWith('Failed')); assert.equal(failed.querySelector('img').getAttribute('src').split('?')[0], '/assets/studio-apps/vercel.svg'); assert.equal(unknown.dataset.activity, 'tool'); assert.equal(unknown.querySelector('img'), null);
   run.status = 'failed'; api.threads[0].active_run_id = null; activityEvent(run, 'run_failed', { run: { id: run.id, thread_id: run.thread_id, status: 'failed' }, message: 'Execution was interrupted.' }); run.controller.close(); run.controller = null; run.emit = null; await paintActivity();
-  const interrupted = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(interrupted.dataset.status, 'waiting'); assert.equal(interrupted.querySelector('.st-step-meta').textContent, 'Interrupted'); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'failed'); assert.equal(h.$('run').querySelector('[onload]'), null);
+  const interrupted = h.$('run').querySelector('[data-step-id="' + id(92) + '"]'); assert.equal(interrupted.dataset.status, 'waiting'); assert.ok(interrupted.querySelector('summary').getAttribute('aria-label').endsWith('Interrupted')); assert.equal(h.$('run').querySelector('[data-status=running]'), null); assert.equal(h.$('run').querySelector('.st-activity-status').dataset.state, 'failed'); assert.equal(h.$('run').querySelector('[onload]'), null);
 });
 
 test('one primary composer slot switches voice, send, and stop across drafts, attachments, and running tasks', async t => {
@@ -623,4 +687,42 @@ test('composer expands from the compact text width and collapses again when clea
 test('empty Enter never starts voice or inference and narrow-screen dictation remains reachable from the plus menu', async t => {
   const h = await harness(t, fixture(), true); h.$('input').dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await settle(); assert.equal(h.api.recognitions.length, 0); assert.equal(calls(h.api, 'run_start').length, 0);
   h.$('add-open').click(); h.$('dictate-menu').click(); assert.equal(h.$('add-menu').hidden, true); assert.equal(h.$('dialog-title').textContent, 'Dictation'); h.click('Start listening'); const capture = h.api.recognitions[0]; capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'My editable draft.' }, isFinal: true }] }); h.click('Use transcript'); assert.equal(h.$('input').value, 'My editable draft.'); assert.equal(h.$('composer').dataset.primaryAction, 'send'); assert.equal(h.$('voice-conversation').hidden, true); assert.equal(calls(h.api, 'run_start').length, 0);
+});
+
+test('an unsent explicit model policy survives conversation switches within the current session', async t => {
+  const api = fixture(), h = await harness(t, api); await chooseModel(h, 'test/paid'); const threadId = api.threads[0].id;
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle();
+  assert.equal(h.$('model-label').textContent, 'Paid model'); await h.send('Use my explicit session selection.');
+  assert.deepEqual(calls(api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
+});
+test('a cached paid model cannot override a different model saved by another tab', async t => {
+  const api = fixture(), h = await harness(t, api); await chooseModel(h, 'test/paid'); const thread = api.threads[0];
+  h.$('new').click(); await settle(); thread.model = 'test/free'; thread.version++;
+  h.doc.querySelector('[data-thread-id="' + thread.id + '"]').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Free model');
+  await h.send('Keep the model changed in another tab.'); assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('dialog').open, true); assert.equal(h.$('input').value, 'Keep the model changed in another tab.');
+  await chooseModel(h, 'test/free'); await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start')[0].body.routing, { mode: 'fixed_free', model_id: 'test/free' });
+});
+test('a saved model without a matching run policy requires a new explicit selection', async t => {
+  const api = fixture(), first = await harness(t, api); await chooseModel(first, 'test/free'); await first.send('Save a free policy.'); await chooseModel(first, 'test/paid'); const threadId = api.threads[0].id;
+  const h = await harness(t, api); h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Paid model');
+  await h.send('Retain this draft until I confirm the model.'); assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('dialog').open, true); assert.equal(h.$('send').title, 'Select a model to send');
+  await chooseModel(h, 'test/paid'); await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
+});
+test('restoring a saved free policy never authorizes its model after it becomes paid', async t => {
+  const api = fixture(), first = await harness(t, api); await chooseModel(first, 'test/free'); await first.send('Save a free policy.'); const threadId = api.threads[0].id;
+  api.models[0] = { ...api.models[0], free_eligible: false, cost_kind: 'paid', pricing: { prompt: '0.000001', completion: '0.000002' } };
+  const h = await harness(t, api); h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle(); await h.send('Do not change the saved free policy.');
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('input').value, 'Do not change the saved free policy.'); assert.equal(h.$('dialog').open, true); assert.equal(h.$('dialog-content').querySelector('select').value, 'free'); assert.equal(h.$('dialog-content').querySelector('[data-model]'), null);
+});
+test('a late saved run policy cannot replace a newer explicit model selection', async t => {
+  const api = fixture(), first = await harness(t, api); await chooseModel(first, 'test/free'); await first.send('Save this free policy.'); const threadId = api.threads[0].id;
+  const h = await harness(t, api); api.holdRunsList = true; h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle(); assert.ok(api.releaseRunsList);
+  await chooseModel(h, 'test/paid'); api.releaseRunsList(); await settle(); assert.equal(h.$('model-label').textContent, 'Paid model');
+  await h.send('Use the model I just selected.'); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
+});
+test('a saved paid run retains its model label but cannot authorize new inference after a fresh reload', async t => {
+  const api = fixture(), first = await harness(t, api); await chooseModel(first, 'test/paid'); await first.send('Finish this explicitly paid run.'); const threadId = api.threads[0].id;
+  const h = await harness(t, api); h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Paid model');
+  await h.send('Keep my next task until I select a model.'); assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('dialog').open, true); assert.equal(h.$('input').value, 'Keep my next task until I select a model.');
+  await chooseModel(h, 'test/paid'); await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
 });

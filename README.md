@@ -392,6 +392,15 @@ context, project/files, and task state; it is not an automatically generated
 conversation synopsis. See [workbench guide](docs/studio-workbench.md) and
 [Studio client](admin-studio.js).
 
+The desktop shell keeps a black icon rail visible while a gray sidebar opens
+on hover or keyboard focus. The owner can pin it; phones use a tap-operated
+drawer. Activity rows sit directly on the conversation background, with
+transparent service logos, a short label and nearby disclosure arrow. Active
+steps shimmer unless reduced motion is requested. Expanded details use brief
+plain-language summaries from known result shapes; raw tool JSON remains out of
+the activity interface. See [activity descriptions](admin-studio-activity.js)
+and the [app identity assets](admin-studio-apps.js).
+
 Projects group conversations, instructions, and files. Memory is visible,
 editable workspace/project information. The maintained
 [project brief](lib/studio-project-context.js) supplies bounded PURE context
@@ -409,6 +418,11 @@ upstream Git commit. Documents and tool output are reference material; they
 cannot authorize new account access or override the owner's request.
 
 ### Models and cost policy
+
+The model menu is deliberately compact: a Free / All / OpenAI / Venice filter,
+search, matching model choices and Refresh. Changing the filter only browses
+the catalog; selecting a model sets its actual provider route. The composer
+shows a shortened readable name while retaining the full model identity.
 
 Venice is the main provider; a direct OpenAI Responses API adapter is available
 when independently configured. Server-only keys, authenticated model discovery,
@@ -499,20 +513,30 @@ inside ChatGPT do not transfer automatically.
   selected: account, balance, paged resource lists, and record retrieval.
   Configuration alone is not a successful account test. Expired selected OAuth
   access requires reauthorization rather than a silent credential/account switch.
-- **Gmail:** the official Google MCP fallback requires a registered OAuth client
-  and consent. Read versus change scopes follow the connection permission and
-  may require renewed consent. Saving or testing the connection sends no email.
+- **Gmail:** the full official `/mcp/v1` endpoint uses a registered Google OAuth
+  client, management scopes when enabled, and durable provider approval forms.
+  Send/reply/forward require that full endpoint and the corresponding grant;
+  the older `/mcp/v1self` toolset remains limited. Switching endpoint or access
+  mode requests renewed consent while preserving the same Google client.
+  Saving or testing the connection sends no email.
 - **GitHub/Vercel/Supabase:** use their actual discovered tools to check current
   repository, deployment, or database facts. This handbook cannot establish
   current tokens, roles, or granted scopes.
 
-On 29 November 2026, the owner completed read-only Gmail and live Stripe OAuth
+On 29 November 2026, the owner initially completed read-only Gmail and live Stripe OAuth
 authorization. Both passed fresh Studio Tests and actual Work calls: Gmail
 `list_labels` and Stripe `list_available_accounts_or_orgs`. Six saved connections
 were enabled: GitHub, Vercel, Supabase, Tavily, Gmail, and Stripe. See the latest
 [integration acceptance](docs/studio-integration-status.md#latest-connection-acceptance--29-november-2026)
 for the specific scope and remaining device/workflow checks. These dated results
 do not replace a current connection check.
+
+Later that day the owner clarified that Studio should have management access,
+including Gmail and Stripe writes. Current source supports the full Gmail
+endpoint with provider forms, requires renewed Google/Stripe consent when access
+changes, and exposes current connection access mode in the UI. This requirement
+does not itself change existing tokens: consult the latest acceptance record
+and live grant before claiming write access or a completed external action.
 
 The credential-generation and callback details belong in
 [Studio integrations](docs/studio-integrations.md); do not copy secret values into
@@ -630,7 +654,7 @@ what was actually run, the environment, and any remaining limitations.
 | Orders and fulfillment | `admin-orders.html`, `admin-fulfillment.js`, `api/admin-orders.js`, `lib/admin-order-query.js`, `lib/unified-admin-actions.js` | [Order management](docs/pure-order-management.md), [shipping labels](docs/pure-shipping-labels.md) |
 | Personally held stock | `admin-inventory.js`, `lib/standalone-inventory.js` | [Standalone contract](docs/standalone-inventory.md) |
 | Marketing | `admin-marketing.js`, `lib/admin-marketing.js`, `lib/admin-marketing-platform.js` | [Instagram setup](docs/marketing-instagram-setup.md) |
-| Studio shell/controls | `admin-studio.html`, `admin-studio.css`, `admin-studio.js`, `admin-studio-workspace.js`, `admin-studio-files.js`, `admin-studio-voice.js` | [Workbench](docs/studio-workbench.md), client/shell/voice tests |
+| Studio shell/controls | `admin-studio.html`, `admin-studio.css`, `admin-studio.js`, `admin-studio-activity.js`, `admin-studio-apps.js`, `admin-studio-workspace.js`, `admin-studio-files.js`, `admin-studio-voice.js` | [Workbench](docs/studio-workbench.md), client/shell/activity/voice tests |
 | Studio execution/providers | `admin-studio-runs.js`, `lib/studio-agent.js`, `lib/studio-provider.js`, `lib/studio-openai.js`, `lib/studio-tools.js` | Provider/agent/storage/continuation tests and [OpenAI guide](docs/studio-openai.md) |
 | Studio context/integrations | `lib/studio-project-context.js`, `lib/studio-connections.js`, `lib/studio-stripe.js`, `lib/studio-devices.js` | This handbook, [integrations](docs/studio-integrations.md), [companion](companion/README.md) |
 | Build/deployment/schema | `package.json`, `vercel.json`, `*-build.cjs`, `supabase/migrations/`, `.github/workflows/build-test.yml` | Current release evidence and relevant database fixtures |

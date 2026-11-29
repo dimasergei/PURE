@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { fixture, id } = require('./helpers/admin-studio-work-fixture.cjs');
 const root = path.join(__dirname, '..');
-const sourceNames = ['admin-theme.js', 'admin-auth.js', 'admin-experience.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'];
+const sourceNames = ['admin-theme.js', 'admin-auth.js', 'admin-experience.js', 'admin-studio-activity.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'];
 const sources = sourceNames.map(name => fs.readFileSync(path.join(root, name), 'utf8'));
 const html = fs.readFileSync(path.join(root, 'admin-studio.html'), 'utf8');
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -50,7 +50,7 @@ test('mobile history and Summary panels trap focus, dismiss, and make no model r
 });
 
 test('desktop panels toggle independently and restore their preference after a mobile viewport', async t => {
-  const h = await harness(t, { width: 1440 }); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, true);
+  const h = await harness(t, { width: 1440, storage: { 'pure-studio-panels': '{"history":true,"summary":false}' } }); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, true);
   h.$('summary-open').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, false); assert.equal(h.$('conversation').inert, false);
   h.$('history-open').click(); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, false);
   assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')), { history: false, summary: true });
@@ -58,6 +58,30 @@ test('desktop panels toggle independently and restore their preference after a m
   h.$('history-open').click(); h.$('history-close').click();
   assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')), { history: false, summary: true }, 'mobile overlays do not overwrite desktop layout');
   h.resize(1440); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, false); assert.equal(h.$('conversation').inert, false); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('desktop icon rail previews without saving a layout and gives pointer travel a dismissal grace period', async t => {
+  const h = await harness(t, { width: 1440 }), rail = h.$('rail'), history = h.$('history'), pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  assert.equal(rail.hidden, false); assert.equal(history.hidden, true); assert.equal(h.$('history-open').hidden, true); assert.equal(h.$('history-pin').hidden, false);
+  rail.dispatchEvent(new h.window.Event('pointerenter')); await pause(150); assert.equal(history.hidden, false); assert.equal(h.$('app').classList.contains('st-history-preview'), true); assert.equal(h.$('app').classList.contains('st-history-pinned'), false); assert.equal(h.window.localStorage.getItem('pure-studio-panels'), null);
+  rail.dispatchEvent(new h.window.Event('pointerleave')); await pause(80); history.dispatchEvent(new h.window.Event('pointerenter')); await pause(200); assert.equal(history.hidden, false);
+  history.dispatchEvent(new h.window.Event('pointerleave')); await pause(270); assert.equal(history.hidden, true); assert.equal(rail.hidden, false); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('keyboard rail preview, Escape, explicit pinning, and settings keep focus and saved preferences coherent', async t => {
+  const h = await harness(t, { width: 1440 }); h.$('rail-new').focus(); assert.equal(h.$('history').hidden, false);
+  h.key(h.doc.activeElement, 'ArrowDown'); assert.equal(h.doc.activeElement, h.$('rail-search')); h.key(h.doc.activeElement, 'ArrowRight'); assert.equal(h.doc.activeElement, h.$('history-search'));
+  h.key(h.doc.activeElement, 'Escape'); assert.equal(h.$('history').hidden, true); assert.equal(h.doc.activeElement, h.$('rail-history')); assert.equal(h.window.localStorage.getItem('pure-studio-panels'), null);
+  h.$('rail-history').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('app').classList.contains('st-history-pinned'), true); assert.equal(h.$('history-pin').getAttribute('aria-pressed'), 'true'); assert.equal(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')).history, true);
+  h.$('history-pin').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('app').classList.contains('st-history-preview'), true); assert.equal(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')).history, false);
+  h.$('input').dispatchEvent(new h.window.Event('pointerdown', { bubbles: true })); h.$('input').focus(); assert.equal(h.$('history').hidden, true);
+  h.$('rail-settings').click(); await settle(); assert.equal(h.$('dialog').open, true); assert.equal(h.$('dialog-title').textContent, 'Studio settings'); assert.equal(h.api.calls.filter(call => call.action === 'settings_save').length, 0); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('phone navigation remains tap-only with no rail hover behavior', async t => {
+  const h = await harness(t, { width: 390 }); assert.equal(h.$('rail').hidden, true); assert.equal(h.$('history-pin').hidden, true); assert.equal(h.$('history-open').hidden, false);
+  h.$('rail').dispatchEvent(new h.window.Event('pointerenter')); await new Promise(resolve => setTimeout(resolve, 160)); assert.equal(h.$('history').hidden, true);
+  h.$('history-open').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('history').getAttribute('aria-modal'), 'true'); assert.equal(h.doc.activeElement, h.$('history-close')); h.$('history-close').click(); assert.equal(h.$('history').hidden, true); assert.equal(modelCalls(h.api).length, 0);
 });
 
 test('keyboard search closes the admin drawer before opening Studio history', async t => {

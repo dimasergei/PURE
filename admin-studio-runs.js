@@ -26,7 +26,8 @@
     function waitingMessage(data) {
       const value = data.retry_at, time = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) ? Date.parse(value) : NaN;
       current.retry_at = Number.isFinite(time) ? new Date(time).toISOString() : null;
-      const message = data.message || data.reason || 'This run is waiting for the next step.';
+      const reasons = { approval_required: 'Review the request below to continue.', awaiting_tool: 'Waiting for the connected tool to finish this step.', execution_window: 'Your saved progress is queued to continue.', SLICE_LIMIT: 'Your saved progress is queued to continue.', trying_another_free_model: 'Trying another compatible free model.', model_limit: 'This task reached its model-call limit. Review the saved progress before starting another task.' };
+      const message = data.message || reasons[data.reason] || 'Your task is saved and waiting for the next step.';
       if (!current.retry_at) return message;
       const local = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(time));
       return message + ' Retry after ' + local + '.';
@@ -55,6 +56,7 @@
         if (artifact.id && !current.artifacts.some(item => item.id === artifact.id)) current.artifacts.push(artifact);
         ctx.onArtifact?.(artifact);
       } else if (type === 'waiting') { current.status = 'waiting'; current.wait_reason = data.reason; current.reason = waitingMessage(data); current.retryable = data.retryable === true; current.approval = data.approval || null; }
+      else if (type === 'tool_approval' && data.kind === 'mcp_input' && current.approval?.kind === 'mcp_input' && current.approval.nonce === data.nonce) { current.approval = null; }
       else if (['run_completed', 'run_failed', 'run_cancelled'].includes(type)) {
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
         current.reason = ''; current.retry_at = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
@@ -151,12 +153,48 @@
       finally { if (live(ticket) && current) { current.cancelling = false; notify(); } }
     }
     async function approve(decision) {
-      if (!current?.approval?.step_key || current.approving || !['approve', 'deny'].includes(decision)) return;
+      if (!current?.approval?.step_key || current.approval.kind === 'mcp_input' || current.approving || !['approve', 'deny'].includes(decision)) return;
       const ticket = generation; current.approving = true; notify();
       try { const result = await ctx.api('run_approve', { run_id: current.id, request_id: crypto.randomUUID(), step_key: current.approval.step_key, decision }); if (!live(ticket)) return; current.approval = null; accept(result.run); await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }); }
       catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket) && current) { current.approving = false; notify(); } }
     }
-    return { snapshot, active, detach, reset: detach, load, cancel, approve, start: body => execute('run_start', body), resume: () => current?.id && execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }) };
+    async function respondElicitation(inputResponses, nonce) {
+      const approval = current?.approval;
+      if (!ctx.allowed() || current?.status !== 'waiting' || approval?.kind !== 'mcp_input' || approval.nonce !== nonce || current.approving || current.cancelling || current.cancel_requested) return;
+      const ids = (approval.forms || []).map(form => form.id);
+      if (!inputResponses || !ids.length || Object.keys(inputResponses).length !== ids.length || ids.some(id => !Object.hasOwn(inputResponses, id) || !['accept', 'decline', 'cancel'].includes(inputResponses[id]?.action))) return;
+      const ticket = generation; current.approving = true; notify();
+      try {
+        const result = await ctx.api('run_approve', { run_id: current.id, request_id: crypto.randomUUID(), step_key: approval.step_key, nonce, input_responses: inputResponses });
+        if (!live(ticket)) return;
+        current.approval = null; accept(result.run);
+        if (!terminal(current.status) && !current.cancelling && !current.cancel_requested) await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 });
+      } catch (error) {
+        if (!live(ticket)) return;
+        // A saved answer and its acknowledgement event commit together. Read
+        // them back after a lost HTTP response; never resend answers blindly.
+        let reconciled = false, finishedEvent = false;
+        try {
+          for (let page = 0; page < 10 && live(ticket); page++) {
+            const before = current.seq || 0, result = await ctx.api('run_events&id=' + encodeURIComponent(current.id) + '&after_seq=' + before);
+            if (!live(ticket)) return;
+            for (const item of result.events || []) { event(item, ticket); if (['run_completed', 'run_failed', 'run_cancelled'].includes(item.type)) finishedEvent = true; }
+            if (result.run) accept(result.run);
+            if (current.seq <= before || current.seq >= (current.advertised_seq || 0)) break;
+          }
+          reconciled = current.approval?.nonce !== nonce || terminal(current.status);
+          if (reconciled) {
+            notify();
+            if (terminal(current.status)) { if (!finishedEvent) ctx.onFinished?.(current, null); }
+            else if (!current.approval && !current.cancelling && !current.cancel_requested && ['waiting', 'queued'].includes(current.status)) await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 });
+            else if (!current.approval) void updates(ticket);
+          }
+        } catch {}
+        if (live(ticket) && !reconciled) ctx.onNotice?.(error.message || 'Your response could not be saved. Try again.', true);
+      }
+      finally { if (live(ticket) && current) { current.approving = false; notify(); } }
+    }
+    return { snapshot, active, detach, reset: detach, load, cancel, approve, respondElicitation, start: body => execute('run_start', body), resume: () => current?.id && execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }) };
   };
 })();

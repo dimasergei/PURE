@@ -10,7 +10,7 @@
     venice: ['Venice AI'], openai: ['OpenAI', true]
   };
   const apps = Object.fromEntries(Object.entries(names).map(([id, [name, monochrome]]) =>
-    [id, Object.freeze({ id, name, icon: '/assets/studio-apps/' + id + '.svg', monochrome: monochrome === true })]));
+    [id, Object.freeze({ id, name, icon: '/assets/studio-apps/' + id + '.svg?v=20261129-transparent', monochrome: monochrome === true })]));
   const hosts = Object.freeze({
     'api.githubcopilot.com': 'github', 'mcp.github.com': 'github', 'api.github.com': 'github',
     'mcp.vercel.com': 'vercel', 'mcp.supabase.com': 'supabase',

@@ -105,6 +105,28 @@ test('fair runnable ordering preserves newest-first history, thread filters, and
   assert.ok((await f.store.listRuns({ runnable: true })).every(run => run.id !== foreign.id));
 });
 
+test('provider approval waits stay visible in history but are parked until an owner response', async () => {
+  const parked = await start(), claim = await f.store.claimRun({ runId: parked.id, workerId: randomUUID() });
+  const step = await f.store.beginStep({ ...fence(claim), stepKey: 'gmail-send', kind: 'tool', name: 'call_connection_tool', request: { name: 'send_message' }, effectMode: 'non_idempotent' });
+  const pendingTool = { kind: 'mcp_input', step_key: 'gmail-send', continuation: 'sealed-synthetic-challenge' };
+  await f.store.checkpointRun({ ...fence(claim), state: 'waiting', checkpoint: { pending_tool: pendingTool, pending_approval: { kind: 'mcp_input', step_key: 'gmail-send', nonce: randomUUID() } } });
+  const queued = await start();
+  assert.deepEqual((await f.store.listRuns({ runnable: true })).map(row => row.id), [queued.id]);
+  assert.ok((await f.store.listRuns()).some(row => row.id === parked.id));
+  assert.equal((await f.store.getRun({ runId: parked.id })).run.status, 'waiting');
+
+  // The owner approval handler claims and seals a response before clearing the
+  // pending form. The same started step then becomes runnable, not a fresh call.
+  const approved = await f.store.claimRun({ runId: parked.id, workerId: randomUUID() });
+  assert.equal(approved.claimed, true);
+  await f.store.checkpointRun({ ...fence(approved), state: 'waiting', checkpoint: { pending_tool: { ...pendingTool, continuation: 'sealed-synthetic-response' } } });
+  assert.ok((await f.store.listRuns({ runnable: true })).some(row => row.id === parked.id));
+  const resumed = await f.store.claimRun({ runId: parked.id, workerId: randomUUID() });
+  const same = await f.store.beginStep({ ...fence(resumed), stepKey: 'gmail-send', kind: 'tool', name: 'call_connection_tool', request: { name: 'send_message' }, effectMode: 'non_idempotent' });
+  assert.equal(same.execute, false);
+  assert.equal(same.step.idempotency_key, step.step.idempotency_key);
+});
+
 test('replacement listing remains service-only and rechecks the current active ADMIN role', async () => {
   await start();
   const info = (await f.pg.query("select prosecdef,has_function_privilege('anon',oid,'execute') anon,has_function_privilege('authenticated',oid,'execute') authenticated,has_function_privilege('service_role',oid,'execute') service_role from pg_proc where oid='public.pure_admin_studio_run_list(text,uuid,integer,boolean)'::regprocedure")).rows[0];

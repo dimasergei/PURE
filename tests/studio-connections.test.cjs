@@ -103,6 +103,8 @@ test('issuer-advertised offline access obtains a refresh token and renews the fi
   const done = await http('oauth_callback', undefined, { query: { state: flow.url.searchParams.get('state'), code: 'fixture-code' }, cookie: flow.cookie, override: { actor: undefined } });
   assert.equal(done.statusCode, 303);
   let record = await store.recordGet({ namespace: 'connection', key: flow.saved.id });
+  const authorizationId = record.value.authorization_id;
+  assert.match(authorizationId, /^[a-f0-9-]{36}$/);
   const secret = vault.open(record.value.secret, aad(record.key), env);
   assert.equal(secret.refresh_token, 'synthetic-refresh-token');
   await store.recordPut({ namespace: 'connection', key: record.key, version: record.version, value: {
@@ -121,6 +123,7 @@ test('issuer-advertised offline access obtains a refresh token and renews the fi
   assert.equal(renewed.tools.length, 1); assert.equal(state.modelCalls.at(-1).access_token, 'synthetic-new-token');
   await connections.toolList(flow.saved.id, ctx()); assert.equal(refreshes, 1);
   record = await store.recordGet({ namespace: 'connection', key: flow.saved.id });
+  assert.equal(record.value.authorization_id, authorizationId, 'token refresh preserves the exact provider grant identity');
   const rotated = vault.open(record.value.secret, aad(record.key), env);
   assert.equal(rotated.refresh_token, 'rotated-refresh-token'); assert.ok(Date.parse(rotated.expires_at) > Date.now() + 3000000);
   safePublic({ renewed, record: connections.publicRecord(record) });
@@ -191,6 +194,68 @@ test('changing a custom OAuth application invalidates tokens and rejects malform
   row = await store.recordGet({ namespace: 'connection', key: saved.id }); assert.deepEqual(vault.open(row.value.secret, aad(row.key), env), { client_id: 'new-client' });
   for (const extra of [{ oauth_client_id: 'has spaces' }, { oauth_client_secret: 'orphan-secret' }, { oauth_client_id: 'valid', oauth_client_secret: 'line\nbreak' }, { oauth_client_id: 'valid', oauth_client_secret: 'ends-in-newline\n' }, { oauth_client_id: 42 }]) await assert.rejects(connections.save(config({ auth_type: 'oauth', ...extra }), ctx()), { code: 'INVALID_OAUTH_CLIENT' });
   await assert.rejects(connections.save(config({ oauth_client_id: 'not-oauth' }), ctx()), { code: 'INVALID_OAUTH_CLIENT' });
+});
+
+test('Stripe access-mode changes require provider consent instead of retaining an old read or write grant', async () => {
+  for (const custom of [false, true]) {
+    for (const allowWrites of [false, true]) {
+      const id = randomUUID(), oldGrant = randomUUID();
+      const secret = { client_id: 'stripe-client', ...(custom ? { client_secret: 'synthetic-stripe-client-secret' } : {}), access_token: 'old-stripe-token', refresh_token: 'old-stripe-refresh', token_endpoint: issuer + '/token' };
+      let row = await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Stripe', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', cost_kind: 'free', allow_writes: !allowWrites, state: 'connected', authorization_id: oldGrant, oauth_client_configured: custom, secret: cipher(id, secret) } });
+      const saved = await connections.save(config({ id, version: row.version, name: 'Stripe', endpoint: row.value.endpoint, auth_type: 'oauth', allow_writes: allowWrites }), ctx());
+      assert.equal(saved.state, 'needs_authorization');
+      assert.equal(saved.tool_count, 0);
+      row = await store.recordGet({ namespace: 'connection', key: id });
+      assert.equal(row.value.authorization_id, null);
+      assert.deepEqual(row.value.secret ? vault.open(row.value.secret, aad(id), env) : {}, custom ? { client_id: secret.client_id, client_secret: secret.client_secret } : {});
+      await assert.rejects(connections.toolList(id, ctx()), { code: 'CONNECTION_AUTH_REQUIRED' });
+      safePublic(saved);
+    }
+  }
+});
+
+test('moving between official Gmail toolsets preserves only the custom client and requires a new resource grant', async () => {
+  const id = randomUUID(), previous = 'https://gmailmcp.googleapis.com/mcp/v1self', next = 'https://gmailmcp.googleapis.com/mcp/v1';
+  const client = { client_id: 'fixture-client.apps.googleusercontent.com', client_secret: 'synthetic-google-secret' };
+  let row = await store.recordPut({ namespace: 'connection', key: id, value: { name: 'Gmail', endpoint: previous, auth_type: 'oauth', cost_kind: 'free', allow_writes: false, state: 'connected', authorization_id: randomUUID(), oauth_client_configured: true, secret: cipher(id, { ...client, access_token: 'old-gmail-token', refresh_token: 'old-gmail-refresh' }) } });
+  let saved = await connections.save(config({ id, version: row.version, name: 'Gmail', endpoint: next, auth_type: 'oauth', allow_writes: true }), ctx());
+  assert.equal(saved.oauth_client_configured, true);
+  assert.equal(saved.state, 'needs_authorization');
+  row = await store.recordGet({ namespace: 'connection', key: id });
+  assert.deepEqual(vault.open(row.value.secret, aad(id), env), client);
+  assert.equal(row.value.authorization_id, null);
+  state.resource = { resource: next, authorization_servers: ['https://accounts.google.com/'], scopes_supported: ['gmail.readonly','gmail.modify','gmail.compose','gmail.settings.basic'].map(v => 'https://www.googleapis.com/auth/' + v) };
+  state.metadata = { issuer: 'https://accounts.google.com', authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth', token_endpoint: 'https://oauth2.googleapis.com/token', code_challenge_methods_supported: ['S256'] };
+  const authResult = await http('connection_authorize', { id, version: saved.version });
+  assert.equal(authResult.statusCode, 200);
+  const url = new URL(authResult.body.authorization_url);
+  assert.equal(url.searchParams.get('resource'), next);
+  assert.equal(url.searchParams.get('client_id'), client.client_id);
+  assert.equal(url.searchParams.get('scope'), ['gmail.modify','gmail.compose','gmail.settings.basic'].map(v => 'https://www.googleapis.com/auth/' + v).join(' '));
+  assert.ok(!url.href.includes(client.client_secret));
+  // A different host must never inherit the Google client's secret.
+  saved = await connections.save(config({ id, version: saved.version, endpoint: 'https://other.fixture.com/mcp/v1', auth_type: 'oauth', allow_writes: true }), ctx());
+  row = await store.recordGet({ namespace: 'connection', key: id });
+  assert.equal(saved.oauth_client_configured, false);
+  assert.equal(row.value.secret, null);
+});
+
+test('a harmless OAuth edit keeps its grant identity while reauthorization creates a new one', async () => {
+  const flow = await oauth();
+  let result = await http('oauth_callback', undefined, { query: { state: flow.url.searchParams.get('state'), code: 'fixture-code' }, cookie: flow.cookie, override: { actor: undefined } });
+  assert.equal(result.statusCode, 303);
+  let row = await store.recordGet({ namespace: 'connection', key: flow.saved.id });
+  const grant = row.value.authorization_id;
+  const edited = await connections.save(config({ id: row.key, version: row.version, name: 'Renamed account', auth_type: 'oauth' }), ctx());
+  row = await store.recordGet({ namespace: 'connection', key: row.key });
+  assert.equal(row.value.authorization_id, grant);
+  assert.equal(Object.hasOwn(edited, 'authorization_id'), false);
+  const authorization = await http('connection_authorize', { id: row.key, version: row.version });
+  const url = new URL(authorization.body.authorization_url);
+  result = await http('oauth_callback', undefined, { query: { state: url.searchParams.get('state'), code: 'fixture-code' }, cookie: authorization.headers['set-cookie'].split(';')[0], override: { actor: undefined } });
+  assert.equal(result.statusCode, 303);
+  row = await store.recordGet({ namespace: 'connection', key: row.key });
+  assert.notEqual(row.value.authorization_id, grant);
 });
 
 test('an older connection test cannot restore authorization after changing the OAuth app or Gmail permissions', async () => {
