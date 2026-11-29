@@ -71,7 +71,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -224,6 +224,112 @@ test('a rate-limited automatic route retries only another compatible free model'
   assert.equal(result.run.status, 'completed'); assert.deepEqual(posts.map(row => row.model), ['fixture/free-a:free', 'fixture/free-b:free']);
   assert.equal(Number(result.run.spent_usd), 0); assert.ok(posts.every(row => row.provider.max_price.prompt === 0 && row.provider.max_price.completion === 0));
   assert.deepEqual((await steps(run.id)).map(row => row.status), ['failed', 'completed']);
+});
+
+const routingRejections = [
+  ['PROVIDER_ROUTING_FILTERS', 'No endpoints found under the current routing settings.'],
+  ['PROVIDER_PRICE_CAP', 'No endpoints match the max_price filter.'],
+  ['PROVIDER_PARAMETER_MISMATCH', 'No endpoints support the requested parameters.']
+];
+for (const [code, message] of routingRejections) test('automatic free work recovers from a classified ' + code + ' rejection', async () => {
+  models = [model('fixture/free-00-no-tools:free', undefined, { supported_parameters: ['max_tokens', 'reasoning'] }),
+    model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => posts.length === 1 ? new Response(JSON.stringify({ error: { code: 404, message } }), { status: 404 })
+    : posts.length === 2 ? stream({ calls: [callTool()] }) : stream({ content: 'The available free model completed the verified work.' });
+  const { run } = await start(), result = await slice(run), savedSteps = await steps(run.id);
+  assert.equal(result.run.status, 'completed');
+  assert.deepEqual(posts.map(row => row.model), ['fixture/free-a:free', 'fixture/free-b:free', 'fixture/free-b:free']);
+  assert.equal(savedSteps.filter(row => row.kind === 'model')[0].result.error.code, code);
+  assert.equal(savedSteps.filter(row => row.status === 'failed').length, 1); assert.equal(toolCalls.length, 1);
+  assert.equal(Number(result.run.spent_usd), 0); assert.equal(Number(result.run.reserved_usd), 0);
+  assert.ok(posts.every(row => row.provider.require_parameters === true && Object.values(row.provider.max_price).every(price => price === 0)));
+  publicSafe(agent.sanitizedEvents((await store.events(run.id)).events));
+});
+
+for (const mode of ['chat', 'work']) test(mode + ' can reach the eleventh compatible free model without a paid fallback', async () => {
+  const free = Array.from({ length: 11 }, (_, index) => model('fixture/free-' + String(index + 1).padStart(2, '0') + ':free'));
+  models = [...free, model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => posts.length < 11
+    ? new Response(JSON.stringify({ error: { code: 404, message: routingRejections[(posts.length - 1) % routingRejections.length][1] } }), { status: 404 })
+    : stream({ content: 'The eleventh free model is available.' });
+  const { run } = await start({ p_mode: mode }), result = await slice(run);
+  assert.equal(result.run.status, 'completed'); assert.equal(result.run.model_calls, 11);
+  assert.deepEqual(posts.map(row => row.model), free.map(row => row.id)); assert.equal(toolCalls.length, 0);
+  assert.equal((await steps(run.id)).filter(row => row.status === 'failed').length, 10);
+  assert.ok(posts.every(row => Object.values(row.provider.max_price).every(price => price === 0)));
+  assert.equal(Number(result.run.spent_usd), 0); assert.equal(Number(result.run.reserved_usd), 0);
+});
+
+test('one fallback sequence stops after eleven distinct free model attempts', async () => {
+  models = Array.from({ length: 12 }, (_, index) => model('fixture/free-' + String(index + 1).padStart(2, '0') + ':free'));
+  generation = async () => new Response(JSON.stringify({ error: { code: 404, message: routingRejections[0][1] } }), { status: 404 });
+  const { run } = await start(), result = await slice(run);
+  assert.equal(result.run.status, 'failed'); assert.equal(result.error.code, 'PROVIDER_ROUTING_FILTERS');
+  assert.equal(posts.length, 11); assert.equal(new Set(posts.map(row => row.model)).size, 11);
+  assert.equal(result.run.model_calls, 11); assert.equal((await slice(run)).claimed, false); assert.equal(posts.length, 11);
+});
+
+test('privacy, authorization and credit rejections remain terminal with other free models available', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free')];
+  for (const [status, code, message] of [
+    [404, 'PROVIDER_PRIVACY_POLICY', 'No endpoints found under the account data privacy policy.'],
+    [401, 'PROVIDER_AUTH', 'Invalid credentials.'],
+    [403, 'PROVIDER_ACCESS', 'Access denied.'],
+    [402, 'PROVIDER_CREDITS', 'Insufficient credits.']
+  ]) {
+    const before = posts.length;
+    generation = async () => new Response(JSON.stringify({ error: { code: status, message } }), { status });
+    const { run } = await start(), result = await slice(run);
+    assert.equal(result.run.status, 'failed'); assert.equal(result.error.code, code);
+    assert.equal(posts.length - before, 1); assert.equal(result.run.model_calls, 1);
+    assert.equal((await slice(run)).claimed, false); assert.equal(posts.length - before, 1);
+  }
+  assert.equal(toolCalls.length, 0);
+});
+
+test('fixed free and paid selections do not retry or switch after a classified routing rejection', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  for (const mode of ['fixed_free', 'fixed_paid']) for (const [code, message] of routingRejections) {
+    const before = posts.length, paid = mode === 'fixed_paid';
+    generation = async () => new Response(JSON.stringify({ error: { code: 404, message } }), { status: 404 });
+    const { run } = await start({ p_routing: provider.normalizeRouting({ mode, model_id: paid ? 'fixture/paid' : 'fixture/free-a:free',
+      ...(paid ? { allow_paid: true, budget_usd: 1 } : {}) }) }), result = await slice(run);
+    assert.equal(result.run.status, 'failed'); assert.equal(result.error.code, code);
+    assert.equal(posts.length - before, 1); assert.equal(Number(result.run.reserved_usd), 0); assert.equal(Number(result.run.spent_usd), 0);
+    assert.equal((await steps(run.id))[0].status, 'failed');
+    assert.equal((await slice(run)).claimed, false); assert.equal(posts.length - before, 1);
+  }
+});
+
+test('a classified stream failure keeps partial text and never automatically retries a free or paid request', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  for (const paid of [false, true]) {
+    const before = posts.length;
+    generation = async () => new Response([
+      { id: 'fixture-partial-generation', choices: [{ delta: { content: 'Saved partial progress.' } }] },
+      { error: { code: 404, message: routingRejections[1][1] } }
+    ].map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join(''), { headers: { 'content-type': 'text/event-stream' } });
+    const { run } = await start({ p_routing: provider.normalizeRouting(paid ? { mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 1 } : {}) });
+    const result = await slice(run);
+    assert.equal(result.error.code, 'PROVIDER_PRICE_CAP'); assert.equal(posts.length - before, 1);
+    assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved partial progress.');
+    assert.equal((await steps(run.id))[0].status, paid ? 'unknown' : 'failed');
+    assert.equal(Number(result.run.reserved_usd) > 0, paid);
+    assert.equal((await slice(run)).claimed, false); assert.equal(posts.length - before, 1);
+  }
+  assert.equal(toolCalls.length, 0);
+});
+
+test('free fallback attempts count toward the durable twenty-four model-call ceiling', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free')];
+  generation = async () => posts.length < 24
+    ? stream({ calls: [callTool('fixture_read', { query: 'pass ' + posts.length }, 'call_' + posts.length)] })
+    : new Response(JSON.stringify({ error: { code: 404, message: routingRejections[2][1] } }), { status: 404 });
+  const { run } = await start(), result = await slice(run);
+  assert.equal(result.run.status, 'waiting'); assert.equal(result.run.model_calls, 24);
+  assert.equal(posts.length, 24); assert.equal(toolCalls.length, 23); assert.equal((await steps(run.id)).length, 47);
+  assert.equal((await store.get(run.id)).checkpoint.wait_reason, 'model_limit');
+  assert.equal((await slice(run)).run.model_calls, 24); assert.equal(posts.length, 24);
 });
 
 test('paid routing needs explicit consent and a sufficient reserved budget before any generation', async () => {
