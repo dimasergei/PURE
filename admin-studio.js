@@ -129,17 +129,32 @@
     const epoch = state.epoch;
     if (!allowed()) throw new Error('Studio requires your ADMIN account.');
     const controller = new AbortController(); controllers.add(controller);
+    // Preparation must not hold the composer indefinitely. Streaming inference
+    // and file upload/extraction have separate lifecycles and are not capped here.
+    const bounded = !options.stream && ['projects', 'settings', 'connections', 'settings_save', 'thread_save'].includes(action.split('&')[0]);
+    const expired = Object.assign(new Error('Studio did not respond in time. Check the connection and try again.'), { code: 'REQUEST_TIMEOUT', retryable: true });
+    let timer = null, timedOut = false;
+    const abort = () => controller.abort();
+    if (!options.stream && options.signal) { if (options.signal.aborted) abort(); else options.signal.addEventListener('abort', abort, { once: true }); }
     try {
-      const response = await auth.fetch(endpoint + action, { method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: options.signal || controller.signal });
-      if (options.stream && response.ok) return response;
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (response.status === 403 && alive(epoch)) await auth.refresh().catch(() => {});
-        const error = new Error(typeof data.error === 'string' ? data.error : data.error?.message || data.message || 'Studio is temporarily unavailable.');
-        error.status = response.status; error.code = data.code || data.error?.code; throw error;
-      }
-      return data;
-    } finally { controllers.delete(controller); }
+      const request = (async () => {
+        const response = await auth.fetch(endpoint + action, { method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: options.stream ? options.signal || controller.signal : controller.signal });
+        if (timedOut) throw expired;
+        if (options.stream && response.ok) return response;
+        const data = await response.json().catch(() => ({}));
+        if (timedOut) throw expired;
+        if (!response.ok) {
+          if (response.status === 403 && alive(epoch)) await auth.refresh().catch(() => {});
+          const error = new Error(typeof data.error === 'string' ? data.error : data.error?.message || data.message || 'Studio is temporarily unavailable.');
+          error.status = response.status; error.code = data.code || data.error?.code; throw error;
+        }
+        return data;
+      })();
+      if (!bounded) return await request;
+      const deadline = new Promise((_, reject) => { timer = setTimeout(() => { timedOut = true; controller.abort(); reject(expired); }, 20000); });
+      return await Promise.race([request, deadline]);
+    } catch (error) { if (timedOut) throw expired; throw error; }
+    finally { if (timer !== null) clearTimeout(timer); if (!options.stream) options.signal?.removeEventListener('abort', abort); controllers.delete(controller); }
   }
   function upsert(thread) {
     const index = state.threads.findIndex(item => item.id === thread.id);
@@ -648,7 +663,7 @@
       }
       if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: (message || attachments[0].name).replace(/\s+/g, ' ').slice(0, 72) });
     }
-    catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error), true); controls(); } return false; }
+    catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error) + (error.code === 'REQUEST_TIMEOUT' ? ' Your message was not submitted; your draft is still here.' : ''), true); controls(); } return false; }
     if (!alive(epoch, selection)) return false;
     const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: { ...state.routing }, enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
     const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }

@@ -26,6 +26,15 @@ async function harness(t, api = fixture(), speech = false) {
 }
 const calls = (api, action) => api.calls.filter(call => call.action === action);
 const submit = (h, form) => form.dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+function preparationClock(h) {
+  const set = h.window.setTimeout.bind(h.window), clear = h.window.clearTimeout.bind(h.window), pending = new Map(); let id = 1000000;
+  h.window.setTimeout = (callback, delay, ...args) => {
+    if (delay >= 10000 && delay <= 30000) { const key = ++id; pending.set(key, () => callback(...args)); return key; }
+    return set(callback, delay, ...args);
+  };
+  h.window.clearTimeout = key => { if (!pending.delete(key)) clear(key); };
+  return { pending, expire() { const callbacks = [...pending.values()]; pending.clear(); for (const callback of callbacks) callback(); } };
+}
 
 test('Auto Free sends without manual selection; Chat has no external tools and shows the actual route', async t => {
   const h = await harness(t); assert.equal(h.$('model-label').textContent, 'Auto · Free'); await h.send('Plan this task.');
@@ -62,6 +71,27 @@ test('Work waits for fresh connection settings and an older initial load cannot 
   pendingSettings[1](); await settle(); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [id(81)]);
   pendingSettings[0](); await settle(); await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, true);
 });
+for (const phase of ['headers', 'body']) test('a stalled follow-up Work preflight ' + phase + ' times out without losing its draft or submitting twice', async t => {
+  const api = fixture(), fetch = api.fetch; let hold = false, release, signal;
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options);
+    if (!hold || new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'connections') return response;
+    signal = options.signal;
+    if (phase === 'headers') return new Promise(resolve => { release = () => resolve(response); });
+    return { ok: true, status: 200, json: () => new Promise(resolve => { release = async () => resolve(await response.json()); }) };
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Complete the first task.');
+  assert.equal(api.runs[0].status, 'completed'); const clock = preparationClock(h); hold = true;
+  await h.send('Keep this follow-up exactly as written.');
+  assert.equal(h.$('save-status').textContent, 'Saving…'); assert.equal(h.$('input').disabled, true); assert.equal(calls(api, 'run_start').length, 1);
+  assert.equal(clock.pending.size, 1); clock.expire(); await settle();
+  assert.equal(signal.aborted, true); assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('input').value, 'Keep this follow-up exactly as written.');
+  assert.equal(h.$('input').disabled, false); assert.equal(h.$('new-top').disabled, false); assert.equal(h.doc.querySelector('[data-mode=work]').disabled, false); assert.equal(h.$('send').disabled, false);
+  assert.match(h.$('notice').textContent, /message was not submitted.*draft is still here/); assert.equal(h.$('stop').hidden, true);
+  hold = false; await h.send(h.$('input').value); assert.equal(calls(api, 'run_start').length, 2); assert.equal(api.runs[1].status, 'completed');
+  await release(); await settle(); assert.equal(calls(api, 'run_start').length, 2); assert.equal(clock.pending.size, 0);
+  assert.equal(api.threads[0].messages.filter(item => item.role === 'user').length, 2);
+});
 test('Work refreshes connections authorized in another tab and preserves free connected scope', async t => {
   const api = fixture(); api.connections = [{ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }]; api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
   const h = await harness(t, api);
@@ -79,6 +109,39 @@ test('Work waits for queued Enable for Work preference saves before preparing it
   await h.panel('Connections'); const second = h.$('dialog-content').querySelectorAll('input[type=checkbox]')[1]; second.checked = true; second.dispatchEvent(new h.window.Event('change')); h.$('dialog-close').click();
   releaseSaves[0](); await settle(); assert.equal(releaseSaves.length, 2); assert.equal(calls(api, 'run_start').length, 0);
   releaseSaves[1](); await settle(); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [id(81), id(82)]);
+});
+for (const applied of [true, false]) test('a timed-out queued preference write is reconciled when its server effect is ' + (applied ? 'saved' : 'absent'), async t => {
+  const api = fixture(), fetch = api.fetch; let writes = 0, releaseFirst;
+  api.connections.push({ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }, { id: id(82), name: 'Vercel', state: 'connected', cost_kind: 'free' });
+  api.settings = { value: { enabled_connection_ids: [] }, version: 1 };
+  api.fetch = async (input, options) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'), previous = clone(api.settings), response = await fetch(input, options);
+    if (action !== 'settings_save' || ++writes !== 1) return response;
+    if (!applied) api.settings = previous;
+    return new Promise(resolve => { releaseFirst = () => resolve(response); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Complete the first task.');
+  const clock = preparationClock(h); await h.panel('Connections');
+  const toggles = h.$('dialog-content').querySelectorAll('input[type=checkbox]');
+  toggles[0].checked = true; toggles[0].dispatchEvent(new h.window.Event('change')); await settle();
+  toggles[1].checked = true; toggles[1].dispatchEvent(new h.window.Event('change')); h.$('dialog-close').click();
+  await h.send('Use both accounts after their settings are confirmed.'); assert.equal(calls(api, 'run_start').length, 1);
+  assert.equal(clock.pending.size, 2); clock.expire(); await settle();
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('input').disabled, false); assert.equal(h.$('new-top').disabled, false);
+  assert.equal(h.$('input').value, 'Use both accounts after their settings are confirmed.');
+  const saves = calls(api, 'settings_save'); assert.equal(saves.length, 2, 'the uncertain first write is not submitted again');
+  assert.equal(saves[0].signal.aborted, true); assert.equal(saves[1].body.version, applied ? 2 : 1, 'the next queued edit uses the read-back version');
+  assert.deepEqual(api.settings.value.enabled_connection_ids, [id(81), id(82)]);
+  await h.send(h.$('input').value); assert.equal(calls(api, 'run_start').length, 2); assert.deepEqual(calls(api, 'run_start')[1].body.enabled_connection_ids, [id(81), id(82)]);
+  releaseFirst(); await settle(); assert.equal(calls(api, 'run_start').length, 2); assert.equal(calls(api, 'settings_save').length, 2); assert.equal(clock.pending.size, 0);
+});
+test('preparation deadlines do not abort an active model stream and Stop remains functional', async t => {
+  const api = fixture(), h = await harness(t, api), clock = preparationClock(h); api.mode = 'hold';
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Work until I stop you.');
+  const request = calls(api, 'run_start')[0]; assert.equal(api.runs[0].status, 'running'); assert.equal(clock.pending.size, 0);
+  clock.expire(); await settle(); assert.equal(request.signal.aborted, false); assert.equal(h.$('stop').hidden, false);
+  api.delta(api.runs[0], 'Still working.'); await settle(); assert.match(h.$('messages').textContent, /Still working/);
+  h.$('stop').click(); await settle(); assert.equal(calls(api, 'run_cancel').length, 1); assert.equal(api.runs[0].status, 'cancelled');
 });
 test('a failed Work connection refresh preserves the draft and starts no partial task', async t => {
   const api = fixture(), fetch = api.fetch; let failConnections = false;
@@ -366,9 +429,52 @@ test('Gmail setup requires explicit OAuth client credentials and keeps them out 
 test('configured Stripe read access is tested before the UI claims it is connected', async t => {
   const api = fixture(), fetch = api.fetch;
   api.fetch = async (input, options) => { const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio'); if (action === 'connections') return new Response(JSON.stringify({ connections: [], native_services: [{ id: 'stripe', name: 'Stripe', configured: true, access: 'read_only', tool_count: 4 }] }), { headers: { 'content-type': 'application/json' } }); if (action === 'native_service_test') { api.nativeProbe = JSON.parse(options.body); return new Response(JSON.stringify({ service: { id: 'stripe', name: 'Stripe', configured: true, connected: true, access: 'read_only', mode: 'live' } }), { headers: { 'content-type': 'application/json' } }); } return fetch(input, options); };
-  const h = await harness(t, api); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Read access configured/); assert.doesNotMatch(h.$('dialog-content').textContent, /Connected · read only/);
+  const h = await harness(t, api); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Server key configured/); assert.doesNotMatch(h.$('dialog-content').textContent, /Connected · read only/);
   h.click('Test access'); await settle(); assert.deepEqual(api.nativeProbe, { service: 'stripe' }); assert.match(h.$('dialog-content').textContent, /Connected · read only · live account/);
   h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Inspect the account.'); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, []);
+});
+
+test('selected official Stripe OAuth hides the duplicate native card and follows explicit Work selection changes', async t => {
+  const api = fixture(), fetch = api.fetch, connection = { id: id(81), name: 'Billing account', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 11, version: 1 };
+  api.connections = [connection]; api.settings = { value: { enabled_connection_ids: [connection.id] }, version: 1 };
+  api.fetch = async (input, options) => { if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'connections') return new Response(JSON.stringify({ connections: api.connections, native_services: [{ id: 'stripe', name: 'Stripe', configured: true, access: 'read_only', tool_count: 4 }] }), { headers: { 'content-type': 'application/json' } }); return fetch(input, options); };
+  const h = await harness(t, api); await h.panel('Connections');
+  const fallback = h.$('dialog-content').querySelector('[data-native-service="stripe"]'), account = [...h.$('dialog-content').querySelectorAll('.st-connection-card')].find(row => row.querySelector('strong')?.textContent === 'Billing account'), use = account.querySelector('input[type=checkbox]');
+  assert.equal(fallback.hidden, true); assert.equal(use.checked, true); assert.equal(use.disabled, false);
+  assert.equal([...h.$('dialog-content').querySelectorAll('.st-connection-card')].filter(row => !row.hidden).length, 1);
+  use.checked = false; use.dispatchEvent(new h.window.Event('change')); await settle(); assert.equal(fallback.hidden, false); assert.deepEqual(api.settings.value.enabled_connection_ids, []);
+  use.checked = true; use.dispatchEvent(new h.window.Event('change')); await settle(); assert.equal(fallback.hidden, true); assert.deepEqual(api.settings.value.enabled_connection_ids, [connection.id]);
+  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Inspect Stripe through the connected account.');
+  assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [connection.id]); assert.equal(calls(api, 'native_service_test').length, 0);
+});
+
+test('an expired selected Stripe OAuth account blocks silent fallback but can be explicitly removed from Work', async t => {
+  const api = fixture(), fetch = api.fetch, connection = { id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', state: 'needs_authorization', cost_kind: 'free', tool_count: 0, version: 1 };
+  api.connections = [connection]; api.settings = { value: { enabled_connection_ids: [connection.id] }, version: 1 };
+  api.fetch = async (input, options) => { if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'connections') return new Response(JSON.stringify({ connections: api.connections, native_services: [{ id: 'stripe', name: 'Stripe', configured: true, access: 'read_only', tool_count: 4 }] }), { headers: { 'content-type': 'application/json' } }); return fetch(input, options); };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Read Stripe account status.');
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('input').value, 'Read Stripe account status.'); assert.match(h.$('notice').textContent, /Stripe connection needs attention/);
+  await h.panel('Connections');
+  const fallback = h.$('dialog-content').querySelector('[data-native-service="stripe"]'), use = h.$('dialog-content').querySelector('.st-connection-card:not([data-native-service]) input[type=checkbox]');
+  assert.equal(fallback.hidden, true); assert.equal(use.checked, true); assert.equal(use.disabled, false);
+  use.checked = false; use.dispatchEvent(new h.window.Event('change')); await settle(); assert.equal(fallback.hidden, false); assert.equal(use.disabled, true); assert.deepEqual(api.settings.value.enabled_connection_ids, []);
+  assert.equal(calls(api, 'native_service_test').length, 0);
+});
+
+test('OAuth return view reconciles the Stripe card and checkbox when saved preferences arrive after connections', async t => {
+  const api = fixture(), fetch = api.fetch, releases = [];
+  api.initialHash = '#connections'; api.connections = [{ id: id(81), name: 'Stripe', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 11, version: 1 }];
+  api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
+  api.fetch = async (input, options) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio');
+    if (action === 'connections') return new Response(JSON.stringify({ connections: api.connections, native_services: [{ id: 'stripe', name: 'Stripe', configured: true, access: 'read_only', tool_count: 4 }] }), { headers: { 'content-type': 'application/json' } });
+    const response = await fetch(input, options);
+    return action === 'settings' ? new Promise(resolve => releases.push(() => resolve(response))) : response;
+  };
+  const h = await harness(t, api), fallback = h.$('dialog-content').querySelector('[data-native-service="stripe"]'), use = h.$('dialog-content').querySelector('[data-stripe-work-selection]');
+  assert.ok(fallback && use); assert.ok(releases.length); assert.equal(use.checked, false);
+  releases.forEach(release => release()); await settle();
+  assert.equal(use.checked, true); assert.equal(fallback.hidden, true); assert.equal(calls(api, 'settings_save').length, 0);
 });
 
 test('workspace editor and tab transitions reset modal scroll without changing it after asynchronous data arrives', async t => {

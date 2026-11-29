@@ -15,6 +15,35 @@ test('native Stripe tools are discoverable only with a supported server key and 
   assert.equal((await tools.list({ actor, env: {} })).some(item => item.id.startsWith('stripe_')), false);
   assert.doesNotMatch(JSON.stringify(stripe.descriptor(env)), /syntheticStripe/);
 });
+test('selected official Stripe OAuth takes precedence without switching back to the server key after authorization expires', async () => {
+  const id = '11111111-1111-4111-8111-111111111111', { ctx, calls } = fixture({ id: 'acct_native_must_not_run' }), reads = [];
+  let value = { name: 'Renamed billing account', endpoint: 'https://mcp.stripe.com/', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 11 };
+  const selected = { ...ctx, run: { connection_ids: [id] }, store: { ...ctx.store, recordGet: async query => { reads.push(query); return { key: id, value }; } } };
+  assert.equal((await tools.list(selected)).filter(item => item.id.startsWith('stripe_')).length, 0);
+  await assert.rejects(tools.execute({ ...selected, tool_id: 'stripe_account', args: {} }), { code: 'STRIPE_CONNECTION_PREFERRED' });
+  for (const state of ['needs_authorization', 'error']) {
+    value = { ...value, state, tool_count: 0 };
+    assert.equal((await tools.list(selected)).some(item => item.id.startsWith('stripe_')), false);
+    await assert.rejects(tools.execute({ ...selected, tool_id: 'stripe_balance', args: {} }), { code: 'STRIPE_CONNECTION_PREFERRED' });
+  }
+  assert.equal(calls.length, 0, 'Selecting OAuth must never probe or execute the legacy server key');
+  assert.ok(reads.every(query => query.namespace === 'connection' && query.key === id));
+  const count = reads.length;
+  assert.equal((await tools.list({ ...selected, enabled_connection_ids: [] })).filter(item => item.id.startsWith('stripe_')).length, 4);
+  assert.equal(reads.length, count, 'An explicit empty run selection is respected without reading other connections');
+});
+test('Stripe OAuth precedence uses the official endpoint and enabled owner record, never a connection name or lookalike', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const base = { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', state: 'connected', cost_kind: 'free', tool_count: 11 };
+  assert.equal(stripe.officialOAuth(base), true);
+  for (const changes of [{ endpoint: 'https://mcp.stripe.com.attacker.test' }, { endpoint: 'https://mcp.stripe.com@attacker.test' }, { endpoint: 'https://user:secret@mcp.stripe.com' }, { endpoint: 'https://mcp.stripe.com/other' }, { endpoint: 'https://mcp.stripe.com/?token=secret' }, { endpoint: 'http://mcp.stripe.com' }, { endpoint: 'https://mcp.stripe.com:8443' }, { auth_type: 'none' }, { auth_type: 'bearer' }]) {
+    const value = { ...base, ...changes };
+    assert.equal(stripe.officialOAuth(value), false);
+    const ctx = { actor, env, enabled_connection_ids: [id], store: { recordGet: async () => ({ key: id, value }) } };
+    assert.equal((await tools.list(ctx)).filter(item => item.id.startsWith('stripe_')).length, 4);
+  }
+  assert.equal((await tools.list({ actor, env, enabled_connection_ids: [id], store: { recordGet: async () => null } })).filter(item => item.id.startsWith('stripe_')).length, 4);
+});
 test('account read is a fixed-origin GET and returns only account readiness, never external bank data', async () => {
   const { calls, ctx } = fixture({ id: 'acct_fixture', country: 'CA', charges_enabled: true, payouts_enabled: false, business_profile: { name: 'Fixture Company' }, external_accounts: { data: [{ account_number: 'secret-bank-number' }] }, api_key: 'never-return' });
   const result = await tools.execute({ ...ctx, tool_id: 'stripe_account', args: {} });

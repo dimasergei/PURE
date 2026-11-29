@@ -11,7 +11,7 @@
       const selected = ctx.projectId(); ctx.projectSelect.replaceChildren();
       const all = node('option', null, 'All conversations'); all.value = ''; ctx.projectSelect.append(all);
       for (const item of projects.filter(item => !item.archived)) { const option = node('option', null, item.name); option.value = item.id; ctx.projectSelect.append(option); }
-      ctx.projectSelect.value = selected || ''; ctx.projectField.hidden = false; ctx.controls(); if (!canRun()) ctx.notice('This project is archived. Start a new chat or choose another project to continue.');
+      ctx.projectSelect.value = selected || ''; ctx.projectField.hidden = false; syncStripeControls(); ctx.controls(); if (!canRun()) ctx.notice('This project is archived. Start a new chat or choose another project to continue.');
     }
     async function load({ throwOnError = false } = {}) {
       const epoch = ctx.epoch(), ticket = ++loadSequence, revision = preferenceRevision;
@@ -22,16 +22,55 @@
     function preferences(changes) {
       const epoch = ctx.epoch();
       preferenceRevision++;
-      saving = saving.catch(() => {}).then(async () => { if (!ctx.alive(epoch)) return; const result = await api('settings_save', { version: settings.version, value: { ...(settings.value || {}), ...changes } }); if (ctx.alive(epoch)) { settings = result.settings; preferenceError = null; } }).catch(error => { if (ctx.alive(epoch)) { preferenceError = error; ctx.notice('Workspace preferences could not be saved. ' + error.message, true); } });
+      saving = saving.catch(() => {}).then(async () => {
+        if (!ctx.alive(epoch)) return;
+        try {
+          const result = await api('settings_save', { version: settings.version, value: { ...(settings.value || {}), ...changes } });
+          if (ctx.alive(epoch)) { settings = result.settings; preferenceError = null; }
+        } catch (error) {
+          // A lost write response is not proof that the write failed. Read back
+          // its value/version before the next queued edit; never repeat it blindly.
+          if (error.code === 'REQUEST_TIMEOUT' && ctx.alive(epoch)) {
+            try {
+              const result = await api('settings');
+              if (!ctx.alive(epoch)) return;
+              if (Number.isSafeInteger(result.settings?.version) && result.settings.version >= 0) {
+                settings = result.settings;
+                if (Object.entries(changes).every(([key, value]) => JSON.stringify(settings.value?.[key]) === JSON.stringify(value))) { preferenceError = null; return; }
+              }
+            } catch {}
+          }
+          throw error;
+        }
+      }).catch(error => { if (ctx.alive(epoch)) { preferenceError = error; ctx.notice('Workspace preferences could not be saved. ' + error.message, true); } });
     }
     const enabledConnections = () => [...enabled].filter(id => connections.some(item => item.id === id && item.state === 'connected' && item.cost_kind === 'free'));
+    function officialStripeOAuth(item) {
+      if (item.auth_type !== 'oauth') return false;
+      try { const url = new URL(item.endpoint); return url.origin === 'https://mcp.stripe.com' && url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash; } catch { return false; }
+    }
+    const stripeOAuthEnabled = () => connections.some(item => enabled.has(item.id) && officialStripeOAuth(item));
+    const stripeOAuthUnavailable = () => connections.some(item => enabled.has(item.id) && officialStripeOAuth(item) && (item.state !== 'connected' || item.cost_kind !== 'free' || !Number.isSafeInteger(item.tool_count) || item.tool_count < 1));
+    function syncStripeControls() {
+      for (const row of document.querySelectorAll('[data-native-service="stripe"]')) row.hidden = stripeOAuthEnabled();
+      for (const control of document.querySelectorAll('[data-stripe-work-selection]')) {
+        const item = connections.find(value => value.id === control.dataset.stripeWorkSelection);
+        if (!item) continue;
+        control.checked = enabled.has(item.id);
+        control.disabled = !(item.state === 'connected' && item.cost_kind === 'free') && !control.checked;
+      }
+    }
     async function prepareRun() {
       const epoch = ctx.epoch();
-      let pendingSave;
-      do { pendingSave = saving; await pendingSave; if (!ctx.alive(epoch)) return null; } while (pendingSave !== saving);
+      let pendingSave, timer;
+      const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('Workspace preferences are still being checked. Try again after they finish.'), { code: 'REQUEST_TIMEOUT' })), 20000); });
+      try {
+        do { pendingSave = saving; await Promise.race([pendingSave, deadline]); if (!ctx.alive(epoch)) return null; } while (pendingSave !== saving);
+      } finally { clearTimeout(timer); }
       const failedSave = preferenceError;
       if (!await load({ throwOnError: true })) throw new Error('Workspace settings changed while this task was preparing. Try sending again.');
       if (failedSave) throw new Error('Workspace preferences could not be saved. Review your enabled connections and try again.');
+      if (stripeOAuthUnavailable()) throw new Error('Your selected Stripe connection needs attention. Reconnect it or turn off Enable for Work in Connections before continuing.');
       if (!canRun()) throw new Error('This project is archived. Start a new chat or choose another project to continue.');
       return { enabled_connection_ids: enabledConnections(), project: project() };
     }
@@ -199,18 +238,39 @@
           preset('stripe', 'Stripe tools', { name: 'Stripe', endpoint: 'https://mcp.stripe.com', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
           preset('gmail', 'Gmail', { name: 'Gmail', endpoint: 'https://gmailmcp.googleapis.com/mcp/v1self', auth_type: 'oauth', cost_kind: 'free', allow_writes: false }),
           preset(null, 'Add MCP connection', null, true)); body.append(presets);
+        function syncNativeServices() { syncStripeControls(); }
         function nativeServices(services) {
           for (const service of services || []) {
             if (service.id !== 'stripe' || !service.configured) continue;
-            const row = connectionResource('Stripe', 'Read account, balance, payment, and customer details in Work using your existing Stripe connection.', 'stripe'), state = node('span', 'st-state-tag', 'Read access configured'); row.copy.append(state);
+            const row = connectionResource('Stripe fallback', 'Read-only access through the server key when no Stripe OAuth account is selected for Work.', 'stripe'), state = node('span', 'st-state-tag', 'Server key configured'); row.row.dataset.nativeService = 'stripe'; row.copy.append(state);
             row.actions.append(button('Test access', 'st-text-button', async () => {
               const result = await perform('native_service_test', { service: 'stripe' }, 'Stripe access checked.'); if (!result?.service) return;
               state.textContent = result.service.connected ? 'Connected · read only · ' + (result.service.mode === 'test' ? 'test account' : 'live account') : 'Needs attention';
               if (!result.service.connected) say(result.service.error || 'Stripe access could not be verified.', true);
             })); list.append(row.row);
           }
+          syncNativeServices();
         }
-        void request('connections').then(result => { if (!result) return; loaded(list); nativeServices(result.native_services); connections = result.connections || []; if (!connections.length && !list.children.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.')); for (const item of connections) { const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state); if (item.state === 'connected') { if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.')); const use = toggle(row.copy, 'Enable for Work', item.cost_kind === 'free' && enabled.has(item.id)); use.disabled = item.cost_kind !== 'free'; use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); preferences({ enabled_connection_ids: [...enabled] }); }; } if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => { const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.'); if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); } })); row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
+        void request('connections').then(result => {
+          if (!result) return;
+          loaded(list); connections = result.connections || []; nativeServices(result.native_services);
+          if (!connections.length && !list.children.length) list.append(node('p', 'st-muted', 'No connected accounts. Add an MCP endpoint to begin its real authorization flow.'));
+          for (const item of connections) {
+            const row = connectionResource(item.name, item.error || item.endpoint, modules.apps?.identify(item.endpoint)), state = node('span', 'st-state-tag', item.state === 'connected' ? 'Connected · ' + item.tool_count + ' tools' : item.state === 'needs_authorization' ? 'Needs authorization' : 'Connection error'); row.copy.append(state);
+            const eligible = item.state === 'connected' && item.cost_kind === 'free', selectedStripe = officialStripeOAuth(item) && enabled.has(item.id);
+            if (item.state === 'connected' || officialStripeOAuth(item)) {
+              if (item.cost_kind !== 'free') row.copy.append(node('p', null, 'Tool execution is paused: paid or unknown service fees need a verified cost policy.'));
+              const use = toggle(row.copy, 'Enable for Work', selectedStripe || eligible && enabled.has(item.id)); use.disabled = !eligible && !selectedStripe;
+              if (officialStripeOAuth(item)) use.dataset.stripeWorkSelection = item.id;
+              use.onchange = () => { if (use.checked) enabled.add(item.id); else enabled.delete(item.id); if (!eligible) use.disabled = true; syncNativeServices(); preferences({ enabled_connection_ids: [...enabled] }); };
+            }
+            if (item.state === 'needs_authorization' && item.auth_type === 'oauth') row.actions.append(button('Authorize', 'st-button', async () => {
+              const result = await perform('connection_authorize', { id: item.id, version: item.version }, 'Continue authorization in the connected service.');
+              if (result?.authorization_url) { row.actions.querySelector('[data-authorization-link]')?.remove(); const link = external('Continue authorization', result.authorization_url); link.setAttribute('data-authorization-link', ''); row.actions.append(link); link.focus(); }
+            }));
+            row.actions.append(button('Test', 'st-text-button', async () => { if (await perform('connection_test', { id: item.id }, 'Connection checked.')) open('connections', trigger); }), button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Disconnect “' + item.name + '”?', () => perform('connection_delete', { id: item.id, version: item.version }, 'Disconnected.')))); list.append(row.row);
+          }
+        }).catch(error => loadFailed(list, error));
       } else {
         body.append(node('p', 'st-dialog-description', 'Install the companion on your computer and explicitly choose a working folder. Devices appear online only after the installed companion connects. Shell and browser access are optional permissions.'));
         const setup = node('div', 'st-resource-actions'), list = node('div', 'st-resource-list'); body.append(setup, list); loading(list);
