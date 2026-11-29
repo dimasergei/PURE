@@ -105,11 +105,11 @@ real-time audio, camera, or screen-sharing protocol.
 
 | Capability | Implementation |
 | --- | --- |
-| Model choice | Task-aware automatic free or explicitly budgeted Venice-credit routing; fixed model choices |
+| Model choice | Task-aware automatic free or explicitly selected credit-funded routing; fixed model choices |
 | Work | Durable runs, tool steps, progress, cancellation, bounded continuation |
 | Files | Private uploads, extraction, text search, compatible image/audio input |
 | Deliverables | PDF, DOCX, XLSX, PPTX, Markdown, text, CSV, JSON, HTML |
-| Images | Live image-endpoint discovery; verified free or explicitly budgeted paid creation |
+| Images | Live image-endpoint discovery; verified free or explicitly authorized paid creation |
 | Web | Public HTTPS pages and Wikipedia reference search; general search through connected tools or the paired browser |
 | Business | PURE orders, inventory, inquiries, and marketing reads; validated inventory changes, internal notes, and customer-visible inquiry replies |
 | Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |

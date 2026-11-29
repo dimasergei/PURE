@@ -1,5 +1,38 @@
 # PURE memberships and Auto-Stack™
 
+## Current source status — November 29, 2026
+
+The older Auto-Stack preview and recurring-provider investigation below are
+historical. They do **not** describe the current monthly invoice implementation.
+The current public builder is **Subscribe & Save** at `/subscribe-and-save`,
+with checkout and plan management at `/monthly-orders`; older research-builder
+URLs redirect to the current routes in [vercel.json](../vercel.json).
+
+- PURE WHITE and PURE BLACK remain **prepaid membership terms without automatic
+  renewal**. [Membership validation](../lib/membership-payment.js) requires
+  `billing_mode: prepaid` and `automatic_renewal: false`.
+- [Repeat orders](../lib/repeat-orders.js) implements monthly invoices that the
+  customer pays separately, with payment choice and current method eligibility
+  checked for each invoice. This is not automatic card collection.
+- Product plans use `pure-monthly-invoice-v1`. New builder plans use
+  `pure-monthly-invoice-v2`, a **three-delivery term**, with eligible changes to
+  future selections after the first shipment and completion after delivery
+  three. Existing records retain their accepted terms. Cancellation and editing
+  must follow the server's returned `can_cancel` and `can_edit` state.
+- [The current client](../monthly-orders.js) submits quotes and enrollment to
+  `repeat_orders`, rather than presenting only a non-purchasable preview.
+  Availability still requires the database readiness check and suitable active
+  payment methods; this source review is not a live activation test.
+
+The relevant forward migrations are
+[`20261126180000_monthly_order_invoices.sql`](../supabase/migrations/20261126180000_monthly_order_invoices.sql),
+[`20261126185640_monthly_invoice_payment_choice.sql`](../supabase/migrations/20261126185640_monthly_invoice_payment_choice.sql), and
+[`20261126192352_subscribe_three_delivery_term.sql`](../supabase/migrations/20261126192352_subscribe_three_delivery_term.sql).
+Regression coverage includes
+[`tests/monthly-order-invoices.test.cjs`](../tests/monthly-order-invoices.test.cjs)
+and [`tests/monthly-order-form.test.cjs`](../tests/monthly-order-form.test.cjs).
+Use [the project handbook](pure-project-context.md) for the current architecture.
+
 ## Public experience
 
 The shared desktop/mobile navigation, homepage, account navigation, and checkout link to the restored programs. Paid tier IDs remain `vip` and `elite` for database compatibility; their customer-facing names are PURE WHITE and PURE BLACK.
@@ -22,14 +55,19 @@ The monthly credit threshold uses merchandise after discounts and before redempt
 ## Payment and entitlement boundaries
 
 - Memberships are **prepaid terms without automatic renewal**. An account with an active term cannot purchase another until that term expires.
-- Current routes are hosted Rampex and Polygon USDC for USD, and the existing Canadian Interac checkout for a fixed CAD amount. Current method scope, account configuration, country, pricing contract, and receipt are checked.
+- Eligible routes are selected by the current [payment policy](../lib/pure-payment-policy.js) and [membership validator](../lib/membership-payment.js), including supported USD card/USDC and Canadian CAD Interac paths. Current method scope, account configuration, country, pricing contract, and receipt are checked; this document does not establish which provider is active.
 - A paid source invoice, matching customer/tier, exact payment receipt, and supported pricing version are required for membership activation. One month/year is measured from verified payment, with exact dates shown in the account.
 - Unpaid, expired-but-unresolved, and legacy pending membership purchases are surfaced for continuation, cancellation, or support review. They do not activate benefits or permit another uncertain purchase.
 - A full verified membership refund revokes that entitlement. Goods checkout snapshots the membership at acceptance; natural expiry does not remove benefits during its normal 24-hour payment window. Revocation before payment requires reconciliation.
 - BLACK gift and priority handling use the paid order's stored entitlement and the generic manual fulfillment queue. No supplier dispatch is added.
 - A refunded qualifying goods order reverses its US$50 reward when sufficient credit remains. If the reward has already been spent, `platinum_credit_reconciliation_required` records the need for manual reconciliation. The original monthly grant key remains reserved to prevent duplicate awards.
 
-## Auto-Stack™
+## Historical Auto-Stack™ preview
+
+This section records the earlier preview release. The current invoice-based
+plans described above supersede it for new enrollment; these paragraphs are
+retained to explain legacy routes, records, and the unimplemented automatic
+recurring-billing proposal.
 
 Auto-Stack™ is the customer-facing brand. The existing `/research-builder` and `/research-checkout` URLs, API parameters, schema names, contract versions, and saved-selection keys remain unchanged.
 
@@ -43,9 +81,11 @@ Connecting real recurring billing requires a separately verified processor capab
 
 The original subscription migration, `supabase/migrations/20261115090000_research_subscriptions.sql`, still defaults `minimum_paid_cycles` to `3` and constrains it to `3`; its provider field permits only `null` or `nmi`. No schema change is part of the v3 preview update. Before actual enrollment is enabled, add a forward migration for the revised terms and verified provider while preserving historical records. Implement accepted recurring consent, cycle-to-order mapping, editable snapshots for future orders, cancellation of future renewals, and idempotent activation from verified payments. The new public terms fields alone do not implement subscription edits, cancellation, or automatic charges.
 
-## Requested renewal model and connection blocker
+## Historical recurring-billing request and connection blocker
 
-The requested recurring model is explicit, but **is not activated by this release**:
+The earlier recurring proposal below was not activated by that release. It is
+not the current three-delivery invoice contract. Automatic collection still
+requires a separately verified provider capability:
 
 | Offering | Required renewal behavior |
 | --- | --- |
