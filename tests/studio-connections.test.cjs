@@ -90,6 +90,58 @@ test('OAuth state is browser-bound, one-use and PKCE-bound without an ADMIN cook
   const connection = await store.recordGet({ namespace: 'connection', key: flow.saved.id }); assert.equal(vault.open(connection.value.secret, aad(connection.key), env).access_token, 'synthetic-access-token');
 });
 
+test('issuer-advertised offline access obtains a refresh token and renews the first expired CIMD grant', async () => {
+  state.resource.scopes_supported = ['openid'];
+  state.metadata.scopes_supported = ['openid', 'email', 'profile', 'offline_access', 'ema_issuer:manage'];
+  state.metadata.grant_types_supported = ['authorization_code', 'refresh_token'];
+  const flow = await oauth();
+  assert.equal(flow.url.searchParams.get('scope'), 'openid offline_access');
+  assert.equal(flow.url.searchParams.get('prompt'), 'consent');
+  assert.equal(flow.url.searchParams.get('client_id'), env.SITE_URL + '/api/customer-config?studio=oauth_metadata');
+  const metadata = await http('oauth_metadata');
+  assert.deepEqual(metadata.body.grant_types, ['authorization_code', 'refresh_token']);
+  const done = await http('oauth_callback', undefined, { query: { state: flow.url.searchParams.get('state'), code: 'fixture-code' }, cookie: flow.cookie, override: { actor: undefined } });
+  assert.equal(done.statusCode, 303);
+  let record = await store.recordGet({ namespace: 'connection', key: flow.saved.id });
+  const secret = vault.open(record.value.secret, aad(record.key), env);
+  assert.equal(secret.refresh_token, 'synthetic-refresh-token');
+  await store.recordPut({ namespace: 'connection', key: record.key, version: record.version, value: {
+    ...record.value, secret: cipher(record.key, { ...secret, expires_at: new Date(Date.now() - 1000).toISOString() })
+  } });
+  let refreshes = 0;
+  state.json = async (url, options) => {
+    refreshes++; assert.equal(url, issuer + '/token');
+    const body = new URLSearchParams(options.body);
+    assert.equal(body.get('grant_type'), 'refresh_token'); assert.equal(body.get('refresh_token'), 'synthetic-refresh-token');
+    assert.equal(body.get('client_id'), flow.url.searchParams.get('client_id')); assert.equal(body.get('resource'), endpoint);
+    assert.equal(body.has('client_secret'), false);
+    return { status: 200, data: { access_token: 'synthetic-new-token', refresh_token: 'rotated-refresh-token', expires_in: 3600, token_type: 'Bearer' } };
+  };
+  const renewed = await connections.toolList(flow.saved.id, ctx());
+  assert.equal(renewed.tools.length, 1); assert.equal(state.modelCalls.at(-1).access_token, 'synthetic-new-token');
+  await connections.toolList(flow.saved.id, ctx()); assert.equal(refreshes, 1);
+  record = await store.recordGet({ namespace: 'connection', key: flow.saved.id });
+  const rotated = vault.open(record.value.secret, aad(record.key), env);
+  assert.equal(rotated.refresh_token, 'rotated-refresh-token'); assert.ok(Date.parse(rotated.expires_at) > Date.now() + 3000000);
+  safePublic({ renewed, record: connections.publicRecord(record) });
+});
+
+test('OAuth scope selection is advertised, deduplicated and bounded without importing unrelated issuer permissions', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => 'resource:' + i);
+  for (const row of [
+    { resource: ['records:read'], issuer: ['openid', 'email', 'profile', 'ema_issuer:manage'], expected: ['records:read'] },
+    { resource: ['records:read'], issuer: 'offline_access', expected: ['records:read'] },
+    { resource: ['records:read'], issuer: undefined, expected: ['records:read'] },
+    { resource: ['records:read', 'records:read', 'offline_access', 'offline_access', 'bad scope', 'x'.repeat(201)], issuer: ['offline_access', 'email'], expected: ['records:read', 'offline_access'] },
+    { resource: [...many, ...many], issuer: ['offline_access', 'profile'], expected: [...many.slice(0, 30), 'offline_access'] }
+  ]) {
+    state.resource.scopes_supported = row.resource; state.metadata.scopes_supported = row.issuer;
+    const flow = await oauth(), scopes = flow.url.searchParams.get('scope').split(' ');
+    assert.deepEqual(scopes, row.expected); assert.equal(new Set(scopes).size, scopes.length); assert.ok(scopes.length <= 31);
+    assert.equal(flow.url.searchParams.get('prompt'), scopes.includes('offline_access') ? 'consent' : null);
+  }
+});
+
 test('OAuth validates resource audience, issuer and PKCE before returning any authorization URL', async () => {
   state.authPublic = true;
   for (const variant of ['resource', 'issuer', 'pkce']) {

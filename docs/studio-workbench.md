@@ -138,7 +138,10 @@ distinguishes active background execution from configuration alone. Intervals
 use elapsed minutes rather than a timezone-specific wall-clock calendar.
 
 OAuth uses PKCE, one-use state, a browser-binding cookie, resource/issuer checks,
-and encrypted tokens. Public HTTPS requests reject private addresses, pin DNS,
+and encrypted tokens. Authorization requests preserve the resource scopes and
+request `offline_access` with consent when the authorization server advertises
+it. Existing grants that lack a refresh token need a new authorization before
+Studio can renew them automatically. Public HTTPS requests reject private addresses, pin DNS,
 and revalidate redirect destinations. Source documents and tool results cannot
 grant account or computer permissions.
 
