@@ -188,3 +188,16 @@ html[data-admin-theme] body .ap-team-view :is(strong,p) { color: var(--ap-text);
 html[data-admin-theme="light"] body .admin-brand img.ap-brand-symbol,
 html[data-admin-theme="light"] body .admin-login-brand img.ap-brand-symbol { filter: invert(1) !important; }
 @media (prefers-reduced-motion: reduce) { html[data-admin-theme] * { scroll-behavior: auto !important; } }
+
+/* The legacy white fulfillment wrapper sits inside the themed Orders console. */
+html[data-admin-theme="dark"] body #orders-view #fulfillment-hub {
+  background: var(--ap-panel) !important;
+  color: var(--ap-text) !important;
+}
+html[data-admin-theme="dark"] body #orders-view #fulfillment-hub :is(.uc-select-page, .uc-row-meta span, .uc-row-meta time, .uc-queue-search svg) {
+  color: var(--ap-muted) !important;
+}
+html[data-admin-theme="dark"] body #orders-view #fulfillment-hub input[type="checkbox"] {
+  color-scheme: dark;
+  accent-color: var(--ap-accent);
+}
