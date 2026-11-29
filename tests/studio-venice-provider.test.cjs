@@ -110,11 +110,13 @@ test('malformed extended tiers and unknown extra rates cannot be selected as bou
   }
 });
 
-test('auto_paid requires explicit consent and a finite bounded budget, and never pins a model ID', () => {
+test('auto_paid requires explicit credit selection, supports an optional limit, and never pins a model ID', () => {
   for (const routing of [{ mode: 'auto_paid' }, { mode: 'auto_paid', allow_paid: false, budget_usd: 1 }, { mode: 'auto_paid', allow_paid: true, budget_usd: '1' },
-    ...[0, -1, NaN, Infinity, 5.01].map(budget_usd => ({ mode: 'auto_paid', allow_paid: true, budget_usd }))
+    ...[0, -1, NaN, Infinity].map(budget_usd => ({ mode: 'auto_paid', allow_paid: true, budget_usd }))
   ]) assert.throws(() => provider.normalizeRouting(routing), { code: 'PAID_CONSENT_REQUIRED' });
   assert.deepEqual(provider.normalizeRouting({ mode: 'auto_paid', allow_paid: true, budget_usd: 0.1234567, model_id: 'ignored-old-provider/model' }), { mode: 'auto_paid', allow_paid: true, budget_usd: 0.123456 });
+  assert.deepEqual(provider.normalizeRouting({ mode: 'auto_paid', allow_paid: true }), { mode: 'auto_paid', allow_paid: true, budget_usd: null });
+  assert.equal(provider.normalizeRouting({ mode: 'auto_paid', allow_paid: true, budget_usd: 25 }).budget_usd,25);
   assert.deepEqual(provider.normalizeRouting({}), { mode: 'auto_free', allow_paid: false, budget_usd: 0 });
   assert.throws(() => provider.normalizeRouting({ mode: 'auto_free', allow_paid: true, budget_usd: 1 }), { code: 'INVALID_ROUTING' });
 });

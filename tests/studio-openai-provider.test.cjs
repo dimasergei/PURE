@@ -24,6 +24,7 @@ test('provider scope never spends OpenAI credits on an old Venice auto route',()
   assert.throws(()=>provider.selectRoute({models,routing:{mode:'auto_paid',allow_paid:true,budget_usd:1}}),{code:'BUDGET_EXCEEDED'});
   assert.throws(()=>provider.selectRoute({models,routing:{mode:'auto_free'}}),{code:'FREE_CAPACITY_UNAVAILABLE'});
   assert.equal(provider.selectRoute({models,routing:{mode:'auto_paid',allow_paid:true,budget_usd:1,provider_scope:'openai'}}).provider,'openai');
+  const uncapped=provider.selectRoute({models,routing:{mode:'auto_paid',allow_paid:true,provider_scope:'openai'}});assert.equal(uncapped.provider,'openai');assert.equal(uncapped.policy.budget_usd,null);assert.equal(openai.requestBody({route:uncapped,messages:[{role:'user',content:'Hello'}]}).model,'gpt-6-luna');
 });
 test('direct OpenAI Responses requests stream replies and conservatively account for tokens',async()=>{
   const messages=[{role:'system',content:'Answer briefly.'},{role:'user',content:'Say hello.'}];

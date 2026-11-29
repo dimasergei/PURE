@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -676,6 +676,13 @@ test('paid routing needs explicit consent and a sufficient reserved budget befor
   assert.equal((await http('run_start', body)).statusCode, 400); assert.equal(fetches.length, 0);
   const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.000001 }) });
   const outcome = await slice(run); assert.equal(outcome.run.status, 'waiting'); assert.equal(outcome.error.code, 'BUDGET_EXCEEDED'); assert.equal(posts.length, 0); assert.equal((await steps(run.id)).length, 0);
+});
+
+test('credit-funded task runs without a spending limit and records usage', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => stream({ content: 'Task complete.', usage: { cost: 0.015 } });
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'auto_paid', allow_paid: true }) });
+  const result=await slice(run); assert.equal(result.run.status,'completed');assert.equal(result.run.budget_usd,null);assert.equal(Number(result.run.spent_usd),0.015);assert.equal(posts.length,1);
 });
 
 test('automatic Venice credit routing selects an eligible model and preserves the shared model and tool budget', async () => {
