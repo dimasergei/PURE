@@ -69,14 +69,39 @@
     return null;
   }
 
-  function errorDescription(error, words) {
+  // Translate recognized diagnostic markers to fixed copy. Never echo shell
+  // output: even a single line can contain credentials or customer data.
+  function commandDescription(data, failed) {
+    if (own(data, 'stopped') === true) return 'The computer stopped the command before it could report a successful exit.';
+    const exit = own(data, 'exit_code'), output = own(data, 'output');
+    const code = Number.isInteger(exit) && exit >= 0 && exit <= 255 ? exit : null;
+    if (failed) {
+      const hint = typeof output === 'string' ? [
+        [/\bcommand not found\b/i, 'The shell reported that a command was unavailable.'],
+        [/\bpermission denied\b/i, 'The output reported a permission denial.'],
+        [/\bno such file or directory\b/i, 'The output reported a missing file or directory.'],
+        [/\b(?:ENOTFOUND|EAI_AGAIN|could not resolve host)\b/i, 'The output reported a hostname lookup failure.'],
+        [/^fatal: not a git repository/m, 'Git did not find a repository in the working directory.']
+      ].find(([pattern]) => pattern.test(output))?.[1] : null;
+      return (code !== null && code !== 0 ? 'Exit code ' + code + '. ' : '') + (hint || 'No specific failure reason was recorded.');
+    }
+    if (code === 0) {
+      const tests = typeof output === 'string' && output.match(/^ℹ pass (\d{1,6})\s*$/m);
+      if (tests && /^ℹ fail 0\s*$/m.test(output)) return 'The test runner reported ' + noun(Number(tests[1]), 'passing test') + ' and no failures.';
+      return 'Exited with code 0. ' + (typeof output !== 'string' ? 'No output was recorded.' : output.trim() ? 'The command returned output, but no specific outcome could be summarized.' : 'The command produced no output.');
+    }
+    return 'The computer returned a result, but no exit code or verifiable outcome was recorded.';
+  }
+
+  function errorDescription(error, step, kind, data) {
     const code = typeof error === 'string' ? error : own(error, 'code');
     if (['CONNECTION_AUTH_REQUIRED', 'PROVIDER_AUTH', 'CONNECTION_NOT_ENABLED'].includes(code)) return 'Reconnect the app to continue this step.';
     if (['TOOL_NOT_ALLOWED', 'ACCESS_DENIED', 'PROVIDER_ACCESS'].includes(code)) return 'The connected account does not allow this action.';
     if (['TOOL_TIMEOUT', 'PROVIDER_TIMEOUT'].includes(code)) return 'This step took too long and did not finish.';
     if (['PROVIDER_RATE_LIMITED', 'RATE_LIMITED'].includes(code)) return 'The service is busy. Try this step again shortly.';
-    if (code === 'COMMAND_FAILED') return 'The command finished with a problem.';
-    return 'Could not ' + words[2] + '.';
+    if (kind === 'run_commands' && own(step, 'name') === 'computer_action') return commandDescription(data, true);
+    const app = appFor(step);
+    return (app ? app + ' did not confirm a result.' : 'No result was confirmed.') + ' No specific failure reason was recorded.';
   }
 
   function connectionsDescription(data) {
@@ -93,7 +118,8 @@
 
   function completedDescription(step, kind, data, words) {
     const name = own(step, 'name'), app = appFor(step);
-    if (kind === 'connections') return connectionsDescription(data) || words[4];
+    if (kind === 'run_commands' && name === 'computer_action') return commandDescription(data, false);
+    if (kind === 'connections') return connectionsDescription(data) || 'No verified connection count was recorded.';
     if (kind === 'tools' && Array.isArray(own(data, 'tools'))) {
       const total = own(data, 'total'), rows = own(data, 'tools');
       const size = Number.isSafeInteger(total) && total >= rows.length && total <= 10000 ? total : rows.length;
@@ -114,9 +140,20 @@
     if (name === 'schedule_task' && own(data, 'background_ready') === false) return 'Saved the schedule. Background execution still needs setup.';
     if (name === 'list_computers' && Array.isArray(data)) return data.length ? 'Found ' + noun(data.length, 'paired computer') + '.' : 'No computers are paired yet.';
     if (name === 'computer_action' && own(data, 'written') === true) return 'Saved the requested file changes.';
-    if (kind === 'read_records' && app) return 'Checked the requested information in ' + app + '.';
-    if (kind === 'tool' && app) return 'Finished this step in ' + app + '.';
-    return words[4];
+    if (name === 'call_connection_tool' && app === 'Vercel') {
+      const rows = own(data, 'content');
+      let record = own(data, 'structuredContent');
+      if (!record && Array.isArray(rows) && rows.length === 1 && own(rows[0], 'type') === 'text' && typeof own(rows[0], 'text') === 'string') {
+        try { record = JSON.parse(own(rows[0], 'text')); } catch { /* Connector did not return structured details. */ }
+      }
+      const deployment = own(own(record, 'result'), 'deployment');
+      const deploymentState = own(deployment, 'readyState');
+      if (['READY', 'BUILDING', 'QUEUED', 'ERROR', 'CANCELED'].includes(deploymentState)) {
+        const state = { READY: 'ready', BUILDING: 'still building', QUEUED: 'queued', ERROR: 'failed', CANCELED: 'canceled' }[deploymentState];
+        return 'Vercel reported that the ' + (own(deployment, 'target') === 'production' ? 'production ' : '') + 'deployment was ' + state + '.';
+      }
+    }
+    return (app ? app + ' returned a response.' : 'The tool returned a response.') + ' No specific outcome could be verified from the saved details.';
   }
 
   function present(step = {}, suppliedState) {
@@ -124,7 +161,7 @@
     const requested = typeof suppliedState === 'string' ? suppliedState : own(suppliedState, 'state') || own(step, 'status');
     let status = ['running', 'completed', 'failed', 'cancelled', 'waiting', 'stopped', 'queued', 'starting'].includes(requested) ? requested : 'waiting';
     if (error && status === 'completed') status = 'failed';
-    if (status === 'failed') return { kind, status, label: 'Could not ' + words[2], description: errorDescription(error, words) };
+    if (status === 'failed') return { kind, status, label: 'Could not ' + words[2], description: errorDescription(error, step, kind, data) };
     if (['cancelled', 'stopped'].includes(status)) return { kind, status: 'cancelled', label: 'Stopped this step', description: 'Stopped before this step finished.' };
     if (['waiting', 'queued', 'starting'].includes(status)) {
       const meta = own(suppliedState, 'meta');

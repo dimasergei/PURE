@@ -902,3 +902,15 @@ body.st-body .st-empty h2 { font-weight:500; letter-spacing:-.035em; }
 .st-confirmation-status { margin:0; color:var(--st-muted); font-size:14px; line-height:1.6; }
 .st-provider-confirmation .st-dialog-actions { justify-content:flex-start; margin-top:4px; }
 .st-provider-confirmation .st-button { font-size:14px; font-weight:500; }
+
+/* One disclosure per run. Waiting notices and approval controls stay outside. */
+.st-activity-disclosure { min-width:0; }
+.st-activity-toggle { display:flex; align-items:center; gap:10px; width:fit-content; max-width:100%; min-height:44px; padding:4px 6px 4px 0; cursor:pointer; list-style:none; color:var(--st-muted); }
+.st-activity-toggle::-webkit-details-marker { display:none; }
+.st-activity-toggle::after { content:""; width:6px; height:6px; flex:none; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(-45deg); }
+.st-activity-disclosure[open]>.st-activity-toggle::after { transform:rotate(45deg); }
+.st-activity-toggle:focus-visible, .st-activity .st-step-heading:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:4px; }
+.st-activity-count { flex:none; font-size:12px; }
+.st-activity-disclosure:not([open])>.st-activity-steps { display:none; }
+.st-activity-disclosure>.st-activity-steps { border-inline-start:1px solid var(--st-line,currentColor); margin:0 0 8px 4px; padding-inline-start:14px; }
+.st-activity-disclosure:not([open]) .st-activity-status[data-state=running]>.st-activity-label { opacity:1; }

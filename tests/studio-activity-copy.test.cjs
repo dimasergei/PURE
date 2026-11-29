@@ -24,7 +24,7 @@ test('only verified returned counts appear and paginated actions are described a
   assert.equal(activity.describe(completed('workspace_files', [{ name: 'secret-file' }])), 'Found one file in the workspace.');
   assert.equal(activity.describe(completed('read_file', { file: { name: 'secret-file' }, text: 'private', offset: 0, next_offset: 20 })), 'Read part of the selected file.');
   assert.equal(activity.describe(completed('read_file', { file: {}, text: '', offset: 0, next_offset: null })), 'Opened the file; no readable text was available.');
-  assert.equal(activity.describe(completed('list_connections', [{ id: 'id', state: 'connected' }], { truncated: true })), 'Checked the connected apps.', 'Incomplete output does not imply a complete count');
+  assert.equal(activity.describe(completed('list_connections', [{ id: 'id', state: 'connected' }], { truncated: true })), 'No verified connection count was recorded.', 'Incomplete output does not imply a complete count');
   assert.equal(activity.describe(completed('find_connection_tools', { tools: [{}, {}], total: -1 })), 'Found two available actions.');
 });
 
@@ -39,13 +39,13 @@ test('running, waiting, stopped and failed steps never claim successful completi
   assert.equal(activity.label(step, 'failed'), 'Could not check connections');
   assert.equal(activity.describe({ ...step, status: 'failed', error: { code: 'CONNECTION_AUTH_REQUIRED', message: 'private data' } }), 'Reconnect the app to continue this step.');
   assert.equal(activity.describe({ ...step, status: 'failed', content: JSON.stringify({ error: { code: 'TOOL_TIMEOUT', message: 'private data' } }) }), 'This step took too long and did not finish.');
-  assert.equal(activity.describe({ ...step, status: 'failed', error: { code: 'secret-token', message: 'private' } }), 'Could not check connections.');
+  assert.equal(activity.describe({ ...step, status: 'failed', error: { code: 'secret-token', message: 'private' } }), 'No result was confirmed. No specific failure reason was recorded.');
 });
 
 test('explicit failure and no-change receipts cannot be mistaken for completed external changes', () => {
   const command = completed('computer_action', { exit_code: 2, output: 'private diagnostic' }, { activity: 'run_commands' });
   assert.equal(activity.present(command).status, 'failed');
-  assert.equal(activity.describe(command), 'The command finished with a problem.');
+  assert.equal(activity.describe(command), 'Exit code 2. No specific failure reason was recorded.');
   assert.equal(activity.present(completed('call_connection_tool', { isError: true, content: [{ type: 'text', text: 'Private error' }] })).status, 'failed');
   const unchanged = completed('inventory_command', { changed: false });
   assert.equal(activity.label(unchanged), 'Checked the update');
@@ -62,11 +62,11 @@ test('unexpected prose, JSON, function names, inherited fields and getters never
   const privateText = '**fake_fn · completed**\n{"access_token":"credential-private","id":"private-id"}\n<script>alert(1)</script>';
   for (const content of [privateText, JSON.stringify({ unexpected: privateText }), JSON.stringify({ tools: privateText }), '{unfinished', '', 'x'.repeat(65537)]) {
     const step = { name: 'fake_fn', summary: privateText, content, status: 'completed', activity: privateText, app: privateText };
-    assert.deepEqual(activity.present(step), { kind: 'tool', status: 'completed', label: 'Finished a step', description: 'Finished this step.' });
+    assert.deepEqual(activity.present(step), { kind: 'tool', status: 'completed', label: 'Finished a step', description: 'The tool returned a response. No specific outcome could be verified from the saved details.' });
     assert.doesNotMatch(JSON.stringify(activity.present(step)), /fake_fn|access_token|credential-private|private-id|<script>|\*\*/);
   }
   const hostile = Object.defineProperty({ status: 'completed' }, 'content', { get() { assert.fail('Must not invoke arbitrary getters'); } });
-  assert.equal(activity.describe(hostile), 'Finished this step.');
+  assert.equal(activity.describe(hostile), 'The tool returned a response. No specific outcome could be verified from the saved details.');
   assert.equal(activity.label({ name: 'constructor', activity: '__proto__', status: 'completed' }), 'Finished a step');
   assert.equal(activity.label(Object.create({ name: 'list_connections', status: 'completed' })), 'Waiting to finish this step');
 });
@@ -85,4 +85,17 @@ test('server categorization covers connected account operations and recognizes e
   }
   assert.equal(activityError('read_file', { content: { exit_code: 1, error: 'source material' } }), null);
   assert.equal(activityError('computer_action', { content: { exit_code: 0 } }), null);
+});
+
+test('command details translate trusted exit codes and known output markers without exposing output', () => {
+  const make = data => completed('computer_action', data, { activity: 'run_commands' });
+  assert.equal(activity.describe(make({exit_code: 127, output: 'private-name: command not found'})), 'Exit code 127. The shell reported that a command was unavailable.');
+  assert.equal(activity.describe(make({exit_code: 0, output: 'private-token\nℹ pass 107\nℹ fail 0'})), 'The test runner reported 107 passing tests and no failures.');
+  assert.equal(activity.describe(make({exit_code: 0, output: ''})), 'Exited with code 0. The command produced no output.');
+});
+
+test('Vercel deployment activity reports the verified state without exposing hosts', () => {
+  const text = JSON.stringify({ result: { deployment: { readyState: 'READY', target: 'production', url: 'private-host' } } });
+  const step = completed('call_connection_tool', { content: [{ type: 'text', text }] }, { app: 'vercel', activity: 'read_records' });
+  assert.equal(activity.describe(step), 'Vercel reported that the production deployment was ready.');
 });

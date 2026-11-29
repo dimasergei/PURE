@@ -629,21 +629,29 @@
     if (viewKey === runViewKey && target.firstChild) return;
     runViewKey = viewKey;
     const sameRun = target.dataset.runId === run.id;
+    const expandedActivity = sameRun && Boolean(target.querySelector('.st-activity-disclosure[open]'));
     const expandedSteps = new Set(sameRun ? [...target.querySelectorAll('details[data-step-id][open]')].map(item => item.dataset.stepId) : []);
     const focused = sameRun && target.contains(document.activeElement) ? document.activeElement.dataset.runAction : null;
     const previousScroll = target.querySelector('.st-activity-steps')?.scrollTop || 0;
     target.hidden = false; target.dataset.runId = run.id || ''; target.replaceChildren();
     const activity = node('div', 'st-activity'); activity.style.setProperty('--st-activity-phase', '-' + (Date.now() % 1600) + 'ms');
     const heading = node('div', 'st-run-heading'), status = node('div', 'st-activity-status');
-    const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: 'Completed', failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
+    const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: 'Work activity', failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
     const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
     let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
     if (run.status === 'running' || run.status === 'waiting' && run.wait_reason === 'awaiting_tool') { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Waiting for the connected tool' : labels.running; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
     status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(node('span', 'st-activity-label', label)); heading.append(status);
+    const disclosure = run.steps?.length ? node('details', 'st-activity-disclosure') : null;
+    if (disclosure) {
+      disclosure.open = expandedActivity;
+      const toggle = node('summary', 'st-activity-toggle');
+      toggle.dataset.runAction = 'activity';
+      toggle.append(status, node('span', 'st-activity-count', run.steps.length + (run.steps.length === 1 ? ' step' : ' steps')));
+      disclosure.append(toggle); activity.append(disclosure);
+    }
     if (run.status === 'waiting' && run.retryable !== false && !run.approval) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
-    // A completed step already tells the story; avoid a second completion label.
-    if (!(run.status === 'completed' && run.steps?.length)) activity.append(heading);
+    if (heading.childElementCount) activity.append(heading);
     if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
     if (run.reason || run.error) activity.append(node('p', 'st-run-status', run.reason || run.error));
     if (run.approval?.kind === 'provider') {
@@ -672,7 +680,7 @@
         details.append(node('p', null, description));
         row.append(summary, details); steps.append(row);
       }
-      activity.append(steps);
+      disclosure.append(steps);
     }
     target.append(activity);
     if (sameRun && previousScroll) { const steps = target.querySelector('.st-activity-steps'); if (steps) steps.scrollTop = previousScroll; }
