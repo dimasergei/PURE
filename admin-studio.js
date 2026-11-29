@@ -91,6 +91,7 @@
       if (utilities && actions) actions.append(utilities);
       history.insertBefore(account, $('workspace-open'));
       account.classList.add('st-sidebar-account');
+      const identity=account.querySelector('summary'); if(identity){identity.setAttribute('aria-label','Account and administration');identity.prepend($('rail-account').querySelector('svg').cloneNode(true));}
       account.querySelector('summary')?.addEventListener('click', () => { if (!panelMobile()) { historyVisible = true; historyPreview = false; applyPanels(); savePanels(); } });
     } else {
       const administration = node('details', 'st-sidebar-administration');
@@ -111,7 +112,7 @@
     $('rail-files').onclick = () => filesPanel($('rail-files'));
     for (const tab of ['projects', 'tasks', 'connections']) $('rail-' + tab).onclick = () => workspacePanel(tab, $('rail-' + tab));
     $('rail-settings').onclick = settingsDialog;
-    $('rail-account').onclick = () => { setPanel('history', true, false); const menu = history.querySelector('.st-sidebar-account,.st-sidebar-administration'); if (menu) { menu.open = true; menu.querySelector('summary')?.focus(); } };
+    $('rail-account').onclick = () => { setPanel('history', true, false); const menu = history.querySelector('.st-sidebar-account,.st-sidebar-administration'); if (menu) { menu.open = true; (menu.querySelector('.admin-nav-link') || menu.querySelector('summary'))?.focus(); } };
     const containsFocus = () => rail.contains(document.activeElement) || history.contains(document.activeElement);
     const preview = () => { if (panelMobile() || suppressPreviewFocus || !allowed()) return; if (previewTimer) clearTimeout(previewTimer); historyPreview = true; applyPanels(); };
     const dismissPreview = () => { if (previewTimer) clearTimeout(previewTimer); previewTimer = setTimeout(() => { previewTimer = null; if (!panelMobile() && !pointerInSidebar && !containsFocus()) { historyPreview = false; applyPanels(); } }, 140); };
@@ -148,7 +149,7 @@
   function filesPanel(trigger) { if (!enhanced() || !files) return; closeMobilePanels(); files.open(trigger); }
   function settingsDialog() {
     closeMobilePanels();
-    const content = openDialog('Studio settings', $('workspace-open'));
+    const content = openDialog('Studio settings', panelMobile() ? $('workspace-open') : $('rail-settings'));
     const appearance = node('section', 'st-settings-section'); appearance.append(node('h3', null, 'Appearance'), node('p', 'st-dialog-description', 'Choose the appearance for every PURE dashboard tab.'));
     const themes = node('div', 'st-theme-choices');
     for (const [value, title] of [['light', 'Light'], ['dark', 'Dark']]) { const choice = button(title, 'st-button', () => { window.PureAdminTheme?.set(value); for (const item of themes.children) item.setAttribute('aria-pressed', String(item.dataset.theme === value)); }); choice.dataset.theme = value; choice.setAttribute('aria-pressed', String((window.PureAdminTheme?.get() || document.documentElement.dataset.adminTheme || 'dark') === value)); themes.append(choice); }
@@ -281,7 +282,7 @@
       row.disabled = Boolean(state.busy || state.streaming); container.append(row);
     }
   }
-  function renderHistory() { $('thread-count').textContent = String(state.threads.length); historyList($('thread-list')); const list = $('dialog-content').querySelector('[data-history-list]'); if (list) historyList(list); }
+  function renderHistory() { historyList($('thread-list')); const list = $('dialog-content').querySelector('[data-history-list]'); if (list) historyList(list); }
 
   // Build Markdown with text nodes only. Raw HTML and remote images remain inert text.
   function inline(parent, text, depth = 0) {
@@ -952,7 +953,7 @@
     onState: value => { $('voice-stop').hidden = !(value.listening || value.speaking); $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; controls(); }
   });
   if (window.PureStudioModules?.files) files = window.PureStudioModules.files({ ...moduleContext, attachments: $('attachments'), artifacts: $('artifacts') });
-  if (window.PureStudioModules?.workspace) workspace = window.PureStudioModules.workspace({ ...moduleContext, projectField: $('project-field'), projectSelect: $('project-select'), openFiles: trigger => files?.open(trigger) });
+  if (window.PureStudioModules?.workspace) workspace = window.PureStudioModules.workspace({ ...moduleContext, projectSelect: node('select'), openFiles: trigger => files?.open(trigger) });
   let runPaint = null; const spokenRuns = new Set();
   if (window.PureStudioModules?.runs) runs = window.PureStudioModules.runs({ ...moduleContext,
     onChange: run => { if (['waiting', 'failed', 'cancelled'].includes(run?.status)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },

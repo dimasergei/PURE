@@ -6,7 +6,7 @@
     let projects = [], projectsLoaded = false, connections = [], enabled = new Set(), sequence = 0, currentTab = 'projects', settings = { value: {}, version: 0 }, chosen = false, saving = Promise.resolve(), preferenceError = null, preferenceRevision = 0, loadSequence = 0, desiredPreferences = {}, unconfirmedVersion = null;
     const project = () => projects.find(item => item.id === (ctx.projectId() || ctx.thread().project_id) && !item.archived) || null;
     const canRun = () => !projectsLoaded || !ctx.thread().project_id || Boolean(project());
-    function reset() { sequence++; loadSequence++; preferenceRevision++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; saving = Promise.resolve(); preferenceError = null; desiredPreferences = {}; unconfirmedVersion = null; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations')); ctx.projectField.hidden = true; }
+    function reset() { sequence++; loadSequence++; preferenceRevision++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; saving = Promise.resolve(); preferenceError = null; desiredPreferences = {}; unconfirmedVersion = null; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations'));  }
     const preferenceValues = () => ({ ...(settings.value || {}), ...desiredPreferences });
     function acceptSettings(value) {
       if (!Number.isSafeInteger(value?.version) || value.version < settings.version) return;
@@ -25,7 +25,7 @@
       const selected = ctx.projectId(); ctx.projectSelect.replaceChildren();
       const all = node('option', null, 'All conversations'); all.value = ''; ctx.projectSelect.append(all);
       for (const item of projects.filter(item => !item.archived)) { const option = node('option', null, item.name); option.value = item.id; ctx.projectSelect.append(option); }
-      ctx.projectSelect.value = selected || ''; ctx.projectField.hidden = false; syncStripeControls(); ctx.controls(); if (!canRun()) ctx.notice('This project is archived. Start a new chat or choose another project to continue.');
+      ctx.projectSelect.value = selected || '';  syncStripeControls(); ctx.controls(); if (!canRun()) ctx.notice('This project is archived. Start a new chat or choose another project to continue.');
     }
     async function load({ throwOnError = false } = {}) {
       const epoch = ctx.epoch(), ticket = ++loadSequence, revision = preferenceRevision;
@@ -159,6 +159,7 @@
           const save = button('Save project', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           form.onsubmit = async event => { event.preventDefault(); if (!form.reportValidity()) return; save.disabled = true; const result = await perform('project_save', { id: item?.id || null, version: item?.version || null, name: name.value.trim(), instructions: instructions.value, archived: item?.archived || false }); if (!alive()) return; save.disabled = false; if (result) { await load(); if (!alive()) return; if (result.project?.id) useProject(result.project.id); open('projects', trigger); } };
         }
+        body.prepend(ctx.projectSelect); ctx.projectSelect.setAttribute('aria-label','Current project');ctx.projectSelect.id='st-project-select';
         body.append(button('New project', 'st-button st-primary', () => edit()), button('Files', 'st-button', () => ctx.openFiles(trigger)));
         void request('projects').then(result => { if (!result) return; loaded(list); projects = result.projects || []; projectsLoaded = true; options(); if (!projects.length) list.append(node('p', 'st-muted', 'No projects yet. Create one to organize your work.')); for (const item of projects) { const row = resource(item.name, item.instructions || 'No project instructions.'); row.actions.append(button('Use', 'st-button', () => { useProject(item.id); ctx.closeDialog(); }), button('Edit', 'st-text-button', () => edit(item)), button('Archive', 'st-text-button', () => confirm('Archive “' + item.name + '”? Its conversations and files stay saved.', async () => { const result = await perform('project_delete', { id: item.id, version: item.version }, 'Project archived.'); if (result && ctx.projectId() === item.id) useProject(null); return result; }, 'Archive'))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else if (tab === 'memory') {

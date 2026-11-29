@@ -148,8 +148,8 @@ for (const selectAgain of [false, true]) test('an unresolved Stripe selection su
   const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Earlier completed task.');
   const clock = preparationClock(h); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('[data-stripe-work-selection]');
   use.checked = false; use.dispatchEvent(new h.window.Event('change')); await settle();
-  h.$('project-select').value = id(80); h.$('project-select').dispatchEvent(new h.window.Event('change'));
-  if (selectAgain) { use.checked = true; use.dispatchEvent(new h.window.Event('change')); }
+  h.click('Projects'); await settle(); h.$('project-select').value = id(80); h.$('project-select').dispatchEvent(new h.window.Event('change'));
+  if (selectAgain) { h.click('Connections'); await settle(); const again=h.$('dialog-content').querySelector('[data-stripe-work-selection]'); again.checked=true; again.dispatchEvent(new h.window.Event('change')); }
   h.$('dialog-close').click(); await h.send('Use only my confirmed settings.'); assert.equal(calls(api, 'run_start').length, 1);
   clock.expire(); await settle();
   const expected = selectAgain ? [id(81)] : [], saves = calls(api, 'settings_save');
@@ -286,7 +286,7 @@ test('project and scoped memory forms persist records and supply the project ide
   assert.equal(h.api.projects[0].name, 'Supplier launch'); assert.equal(h.$('project-select').value, h.api.projects[0].id);
   h.click('Memory'); await settle(); h.click('New memory'); form = h.$('dialog-content').querySelector('form'); form.elements.title.value = 'Delivery target'; form.elements.content.value = 'Ship within two weeks.'; submit(h, form); await settle(); assert.equal(h.api.memories[0].project_id, h.api.projects[0].id);
   h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Build the plan.'); const body = calls(h.api, 'run_start')[0].body; assert.equal(body.project_id, h.api.projects[0].id); assert.equal(body.project_version, 1); assert.equal(body.mode, 'work'); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /Read files/); assert.doesNotMatch(h.$('run').textContent, /read_file|Completed/);
-  await h.panel('Projects'); h.click('Archive'); [...h.$('dialog-content').querySelectorAll('.st-notice button')].find(item => item.textContent === 'Archive').click(); await settle(); h.$('dialog-close').click(); await h.send('Continue this work.'); assert.equal(calls(h.api, 'run_start').length, 1); assert.match(h.$('notice').textContent, /project is archived/); assert.equal(h.$('project-select').value, '');
+  await h.panel('Projects'); h.click('Archive'); [...h.$('dialog-content').querySelectorAll('.st-notice button')].find(item => item.textContent === 'Archive').click(); await settle(); h.$('dialog-close').click(); await h.send('Continue this work.'); assert.equal(calls(h.api, 'run_start').length, 1); assert.match(h.$('notice').textContent, /project is archived/); await h.panel('Projects'); assert.equal(h.$('project-select').value, '');
 });
 test('uploads transfer raw bytes without session credentials and ready file IDs reach the run', async t => {
   const h = await harness(t), file = await h.upload(); assert.equal(h.api.uploads.length, 1); const upload = h.api.uploads[0]; assert.equal(upload.method, 'PUT'); assert.equal(upload.body, file); assert.equal(upload.credentials, 'omit'); assert.deepEqual(Object.keys(upload.headers), ['Content-Type']);
