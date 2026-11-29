@@ -538,6 +538,52 @@ test('an exact, CSRF-authenticated approval releases a pending tool while stale 
   assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 1); assert.equal(toolCalls[0].approved, true);
 });
 
+function providerConfirmation() {
+  return { provider_confirmation: { kind: 'provider', provider: 'Gmail', tool_name: 'send_message', expires_at: new Date(Date.now() + 600000).toISOString(), forms: [{ id: 'approval_choice', message: 'Send the requested fixture message to recipient@example.test?', schema: { type: 'object', properties: { approval_choice: { type: 'string', title: 'Allow this action?', enum: ['ALLOW_ONCE', 'DENY_ONCE'], enumNames: ['Allow once', "Don't allow"] } }, required: ['approval_choice'], additionalProperties: false } }] }, provider_continuation: { sealed: 'synthetic-private-provider-envelope', expires_at: new Date(Date.now() + 600000).toISOString() } };
+}
+test('provider confirmations pause a durable step and resume only the exact owner response', async () => {
+  toolDefinitions = [tool({ id: 'call_connection_tool', name: 'call_connection_tool', read_only: false })];
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool('call_connection_tool')] }) : stream({ content: 'The explicitly approved fixture action completed.' });
+  executeTool = async ctx => ctx.provider_continuation ? { content: 'Approved fixture result.' } : providerConfirmation();
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(toolCalls.length, 1);
+  let saved = await store.get(run.id), pending = saved.checkpoint.pending_approval;
+  assert.equal(pending.kind, 'provider'); assert.equal(saved.checkpoint.pending_tool.kind, 'provider');
+  const events = agent.sanitizedEvents((await store.events(run.id)).events), waiting = events.find(event => event.type === 'waiting' && event.payload.approval?.kind === 'provider');
+  assert.equal(waiting.payload.reason, 'approval_required'); assert.equal(waiting.payload.retryable, false); assert.equal(waiting.payload.approval.forms[0].id, 'approval_choice');
+  assert.doesNotMatch(JSON.stringify(events), /synthetic-private-provider-envelope|request_state|requestState|sealed/);
+  assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(toolCalls.length, 1, 'A continuation without a user decision cannot reissue the action');
+  const body = { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'respond', input_responses: { approval_choice: { action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } } } };
+  assert.equal((await http('run_approve', body, { headers: { 'x-pure-admin-csrf': 'wrong' } })).statusCode, 403);
+  assert.equal((await http('run_approve', { ...body, decision: 'approve', input_responses: undefined })).statusCode, 400);
+  assert.equal((await http('run_approve', { ...body, input_responses: { approval_choice: { action: 'accept', content: { approval_choice: 'ALLOW_TOOL_ALWAYS' } } } })).statusCode, 409);
+  const accepted = await http('run_approve', body); assert.equal(accepted.statusCode, 200); assert.equal(accepted.body.run.status, 'waiting');
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 2); assert.equal(toolCalls[1].step_id, toolCalls[0].step_id); assert.equal(toolCalls[1].idempotency_key, toolCalls[0].idempotency_key);
+  assert.deepEqual(toolCalls[1].provider_continuation.input_responses, body.input_responses); assert.deepEqual(toolCalls[1].args, toolCalls[0].args);
+  assert.equal((await steps(run.id)).filter(step => step.kind === 'tool').length, 1); assert.equal(posts.length, 2); assert.doesNotMatch(JSON.stringify(posts), /synthetic-private-provider-envelope|request_state|requestState/);
+  saved = await store.get(run.id); assert.equal(saved.checkpoint.provider_continuation, undefined); assert.equal(saved.checkpoint.pending_approval, undefined);
+  assert.equal((await http('run_approve', body)).statusCode, 409, 'A saved decision cannot replay a completed action');
+});
+
+test('provider denial ends the task locally without depending on a connection or another model attempt', async () => {
+  toolDefinitions = [tool({ id: 'call_connection_tool', name: 'call_connection_tool', read_only: false })];
+  generation = async () => stream({ calls: [callTool('call_connection_tool'), callTool('call_connection_tool', { query: 'an alternate action' }, 'second-call')] });
+  executeTool = async () => providerConfirmation();
+  const { run } = await start(); await slice(run); const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  executeTool = async () => { throw new Error('The provider is now offline.'); };
+  const response = await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'respond', input_responses: { approval_choice: { action: 'cancel' } } });
+  assert.equal(response.statusCode, 200); assert.equal(response.body.approved, false); assert.equal(response.body.run.status, 'completed');
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(toolCalls.length, 1); assert.equal(posts.length, 1); assert.match((await store.get(run.id)).checkpoint.output_text, /cancelled/);
+  const step = (await steps(run.id)).find(row => row.kind === 'tool'); assert.equal(step.status, 'failed'); assert.equal(step.result.effect_not_started, true);
+});
+
+test('expired provider confirmations reject responses before claiming or executing the action', async () => {
+  toolDefinitions = [tool({ id: 'call_connection_tool', name: 'call_connection_tool', read_only: false })]; generation = async () => stream({ calls: [callTool('call_connection_tool')] });
+  executeTool = async () => { const result = providerConfirmation(); result.provider_confirmation.expires_at = '2000-01-01T00:00:00.000Z'; return result; };
+  const { run } = await start(); await slice(run); const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  const response = await http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'respond', input_responses: { approval_choice: { action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } } } });
+  assert.equal(response.statusCode, 409); assert.equal(response.body.code, 'CONFIRMATION_EXPIRED'); assert.equal((await store.get(run.id)).run.status, 'waiting'); assert.equal(toolCalls.length, 1);
+});
+
 test('an inaccessible read becomes a safe tool result so the model can adapt', async () => {
   executeTool = async () => { throw new provider.StudioError(502, 'FETCH_UNAVAILABLE', 'This page is unavailable.', true); };
   generation = async payload => {

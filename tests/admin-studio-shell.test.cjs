@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { fixture, id } = require('./helpers/admin-studio-work-fixture.cjs');
 const root = path.join(__dirname, '..');
-const sourceNames = ['admin-theme.js', 'admin-auth.js', 'admin-experience.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio.js'];
+const sourceNames = ['admin-theme.js', 'admin-auth.js', 'admin-experience.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio-activity.js', 'admin-studio-confirmation.js', 'admin-studio.js'];
 const sources = sourceNames.map(name => fs.readFileSync(path.join(root, name), 'utf8'));
 const html = fs.readFileSync(path.join(root, 'admin-studio.html'), 'utf8');
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -49,23 +49,59 @@ test('mobile history and Summary panels trap focus, dismiss, and make no model r
   }
 });
 
-test('desktop panels toggle independently and restore their preference after a mobile viewport', async t => {
-  const h = await harness(t, { width: 1440 }); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, true);
+test('desktop starts with an icon rail and pinning the sidebar restores across viewports', async t => {
+  const h = await harness(t, { width: 1440 }); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, true);
+  h.$('rail-toggle').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('app').classList.contains('st-history-pinned'), true);
   h.$('summary-open').click(); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, false); assert.equal(h.$('conversation').inert, false);
-  h.$('history-open').click(); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, false);
-  assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')), { history: false, summary: true });
+  assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels-v2')), { history: true, summary: true });
   h.resize(390); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, true); assert.equal(h.$('conversation').inert, false);
   h.$('history-open').click(); h.$('history-close').click();
-  assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels')), { history: false, summary: true }, 'mobile overlays do not overwrite desktop layout');
-  h.resize(1440); assert.equal(h.$('history').hidden, true); assert.equal(h.$('summary').hidden, false); assert.equal(h.$('conversation').inert, false); assert.equal(modelCalls(h.api).length, 0);
+  assert.deepEqual(JSON.parse(h.window.localStorage.getItem('pure-studio-panels-v2')), { history: true, summary: true }, 'mobile overlays do not overwrite desktop layout');
+  h.resize(1440); assert.equal(h.$('history').hidden, false); assert.equal(h.$('summary').hidden, false); assert.equal(h.$('conversation').inert, false);
+  h.$('rail-toggle').click(); assert.equal(h.$('history').hidden, true); assert.equal(h.$('app').classList.contains('st-history-pinned'), false); assert.equal(modelCalls(h.api).length, 0);
 });
 
-test('keyboard search closes the admin drawer before opening Studio history', async t => {
-  const h = await harness(t), toggle = h.$('admin-toggle-slot').querySelector('.ap-sidebar-toggle'), body = h.$('app').querySelector('.ap-workspace-body');
-  toggle.click(); assert.equal(body.inert, true); assert.equal(h.$('app').classList.contains('ap-navigation-open'), true);
+test('hover opens a temporary sidebar and leaving it never overwrites the pin preference', async t => {
+  const h = await harness(t, { width: 1440 });
+  h.$('rail').dispatchEvent(new h.window.Event('pointerenter'));
+  assert.equal(h.$('history').hidden, false); assert.equal(h.$('app').classList.contains('st-history-preview'), true);
+  assert.equal(h.window.localStorage.getItem('pure-studio-panels-v2'), null);
+  h.$('rail').dispatchEvent(new h.window.Event('pointerleave'));
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal(h.$('history').hidden, true); assert.equal(h.window.localStorage.getItem('pure-studio-panels-v2'), null);
+  h.$('rail-toggle').click(); h.$('rail').dispatchEvent(new h.window.Event('pointerleave'));
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal(h.$('history').hidden, false); assert.equal(h.$('app').classList.contains('st-history-pinned'), true); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('keyboard navigation opens the drawer and Escape returns to its visible rail control', async t => {
+  const h = await harness(t, { width: 1440 });
+  h.$('rail-search').focus(); assert.equal(h.$('history').hidden, false);
+  h.$('rail-search').click(); assert.equal(h.doc.activeElement, h.$('history-search'));
+  h.key(h.doc.activeElement, 'Escape'); assert.equal(h.$('history').hidden, true); assert.equal(h.doc.activeElement, h.$('rail-toggle'));
+  assert.equal(h.$('rail-toggle').getAttribute('aria-expanded'), 'false'); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('mobile uses one sidebar for history and administration, with searchable keyboard access', async t => {
+  const h = await harness(t);
+  assert.equal(h.$('sidebar').hidden, true); assert.equal(h.$('admin-toggle-slot').hidden, true);
+  h.$('history-open').click(); assert.equal(h.$('conversation').inert, true); assert.equal(h.$('app').classList.contains('ap-navigation-open'), false);
   h.key(h.doc.activeElement, 'k', { ctrlKey: true });
-  assert.equal(body.inert, false); assert.equal(h.$('app').classList.contains('ap-navigation-open'), false); assert.equal(h.$('history').hidden, false); assert.equal(h.doc.activeElement, h.$('history-search'));
+  assert.equal(h.$('history').hidden, false); assert.equal(h.doc.activeElement, h.$('history-search'));
+  const account = h.$('history').querySelector('.st-sidebar-account'); assert.ok(account);
+  assert.equal(account.querySelectorAll('.admin-nav-link').length, 4); assert.ok(account.querySelector('.ap-account-manage')); assert.ok(account.querySelector('#st-logout'));
   h.key(h.doc.activeElement, 'Escape'); assert.equal(h.$('conversation').inert, false); assert.equal(h.$('app').querySelector('.st-app-header').inert, false); assert.equal(modelCalls(h.api).length, 0);
+});
+
+test('team management returns to the usable Studio drawer on mobile', async t => {
+  const h = await harness(t);
+  h.$('history-open').click(); const account = h.$('history').querySelector('.st-sidebar-account'); account.open = true; await settle();
+  account.querySelector('.ap-account-manage').click(); await settle();
+  const dialog = h.doc.querySelector('.ap-team-dialog'); assert.ok(dialog?.open); assert.equal(h.$('history').hidden, true); assert.equal(h.$('app').inert, true);
+  dialog.querySelector('.ap-team-close').click(); await settle();
+  assert.equal(h.$('history').hidden, false); assert.equal(h.$('history').inert, false); assert.equal(h.$('app').inert, false);
+  assert.equal(h.$('app').querySelector('.ap-workspace-body').inert, false); assert.equal(h.$('app').classList.contains('ap-navigation-open'), false);
+  assert.equal(h.doc.activeElement, account.querySelector('summary')); assert.equal(modelCalls(h.api).length, 0);
 });
 
 test('the plus menu supports keyboard dismissal and attaches files through the real file dialog', async t => {
@@ -103,7 +139,7 @@ test('Summary presents saved context without generating a model summary and clea
 
 test('malformed synchronized panel preferences cannot break later viewport changes', async t => {
   const h = await harness(t, { width: 1440 });
-  h.window.dispatchEvent(new h.window.StorageEvent('storage', { key: 'pure-studio-panels', newValue: 'null' }));
+  h.window.dispatchEvent(new h.window.StorageEvent('storage', { key: 'pure-studio-panels-v2', newValue: 'null' }));
   h.resize(390); h.resize(1440);
   assert.equal(h.$('conversation').inert, false); assert.equal(h.$('panel-backdrop').hidden, true); assert.deepEqual(h.errors, []); assert.equal(modelCalls(h.api).length, 0);
 });
