@@ -17,7 +17,7 @@ const models = [
   { id: 'provider-a/fast-chat', name: 'Fast Chat', context_length: 128000, pricing: { prompt: '0.000001', completion: '0.000003' }, supported_parameters: ['tools'], architecture: { input_modalities: ['text'], output_modalities: ['text'] } },
   { id: 'provider-b/deep-reasoning', name: 'Deep Reasoning', context_length: 200000, pricing: { prompt: '0.000003', completion: '0.000015' }, supported_parameters: ['reasoning', 'tools'], architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] } },
   { id: 'provider-c/open-chat:free', name: 'Open Chat', context_length: 64000, pricing: { prompt: '0', completion: '0' }, supported_parameters: [], architecture: { input_modalities: ['text'], output_modalities: ['text'] } },
-  { id: 'new-provider/new-model', name: 'A newly available model', context_length: 1000000, pricing: { prompt: '0.0000002', completion: '0.0000004' }, supported_parameters: ['tools'], architecture: { input_modalities: ['text', 'audio'], output_modalities: ['text'] } }
+  { id: 'venice-example-text', name: 'A newly available model', context_length: 1000000, pricing: { prompt: '0.0000002', completion: '0.0000004' }, supported_parameters: ['tools'], architecture: { input_modalities: ['text', 'audio'], output_modalities: ['text'] } }
 ];
 const thread = (id, title, extra = {}) => ({ id, title, focus: 'general', model: models[0].id, context: '', messages: [], version: 1, active_request: null, lease_expires_at: null, created_at: '2026-11-28T12:00:00Z', updated_at: '2026-11-28T12:00:00Z', ...extra });
 function fixture() {
@@ -103,7 +103,7 @@ test('Studio is gated before requests for true TEAM and delegated TEAM even with
 test('missing provider setup honestly disables generation while models, saved threads and work context remain usable', async t => {
   const api = fixture(); api.configured = false; api.connected = false;
   const h = await harness(t, api);
-  assert.equal(h.$('app').hidden, false); assert.match(h.$('connection-detail').textContent, /OpenRouter is not connected/);
+  assert.equal(h.$('app').hidden, false); assert.match(h.$('connection-detail').textContent, /Venice AI is not connected/);
   await h.choose(models[3].id);
   h.$('context-open').click(); const form = h.$('dialog-content').querySelector('form'); form.elements.focus.value = 'suppliers'; form.elements.context.value = 'Compare lead times and payment terms.'; submit(h, form); await settle();
   await h.submit('Prepare this draft.');
@@ -114,12 +114,13 @@ test('missing provider setup honestly disables generation while models, saved th
   assert.equal(h.window.localStorage.length, 0); assert.equal(h.window.sessionStorage.length, 0);
 });
 
-test('the searchable live model picker includes every supplied model with provider, context, prices and capabilities', async t => {
+test('the searchable live model picker includes unprefixed Venice IDs, context, prices and capabilities', async t => {
   const h = await harness(t); h.$('model-open').click();
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 4);
-  const search = h.$('dialog-content').querySelector('input'); search.value = 'new-provider'; search.dispatchEvent(new h.window.Event('input'));
+  const search = h.$('dialog-content').querySelector('input'); search.value = 'venice-example'; search.dispatchEvent(new h.window.Event('input'));
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 1);
   const option = h.doc.querySelector('.st-model-option'); assert.match(option.textContent, /1,000,000 token context/); assert.match(option.textContent, /Input \$0.2 \/ 1M/); assert.match(option.textContent, /Audio/);
+  assert.equal(option.querySelector('.st-model-id').textContent, models[3].id);
   option.click(); await settle(); assert.equal(h.$('model-label').textContent, models[3].name);
   const saved = calls(h.api, 'thread_save')[0].body; assert.equal(saved.model, models[3].id); assert.equal(saved.thread_id, null); assert.equal(saved.version, null);
 });

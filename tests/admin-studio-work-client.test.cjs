@@ -104,6 +104,51 @@ test('paid routing requires an explicit priced choice and a positive bounded bud
   form.elements.budget_usd.value = '0.50'; submit(h, form); await settle(); await h.send('Use this paid model.');
   assert.deepEqual(calls(h.api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true, budget_usd: 0.5 });
 });
+test('a Venice catalogue without zero-price models exposes credit choices but preserves the free-only default and draft', async t => {
+  const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
+  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  h.$('model-open').click(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all');
+  assert.ok(h.doc.querySelector('[data-model="test/paid"]')); assert.equal(h.doc.querySelector('[data-routing="auto_free"]').disabled, true);
+  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.match(h.$('dialog-content').textContent, /Included account credits/);
+  h.$('dialog-close').click(); await h.send('Keep this draft until I approve a budget.');
+  assert.equal(h.$('input').value, 'Keep this draft until I approve a budget.'); assert.equal(h.$('send').disabled, true);
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
+  assert.match(h.$('notice').textContent, /approve a credit budget/);
+});
+test('automatic Venice credits require explicit positive per-run approval and never submit a fixed model ID', async t => {
+  const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
+  h.$('model-open').click(); h.doc.querySelector('[data-routing="auto_paid"]').click();
+  assert.match(h.$('dialog-content').textContent, /included or prepaid balance/); assert.equal(calls(api, 'thread_save').length, 0);
+  h.$('dialog-close').click(); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  h.$('model-open').click(); h.doc.querySelector('[data-routing="auto_paid"]').click();
+  const form = h.$('dialog-content').querySelector('form');
+  for (const invalid of ['0', '-1', '6', '']) { form.elements.budget_usd.value = invalid; submit(h, form); await settle(); assert.equal(calls(api, 'thread_save').length, 0); }
+  form.elements.budget_usd.value = '0.25'; submit(h, form); await settle();
+  assert.equal(h.$('model-label').textContent, 'Auto · Venice credits'); assert.equal(calls(api, 'thread_save')[0].body.model, '');
+  h.$('summary-open').click(); assert.match(h.$('summary-content').textContent, /Venice credits · up to \$0.25 per run/); h.$('summary-close').click();
+  await h.send('Use automatic Venice routing for this task.');
+  const routing = calls(api, 'run_start')[0].body.routing;
+  assert.deepEqual(routing, { mode: 'auto_paid', allow_paid: true, budget_usd: 0.25 }); assert.equal(Object.hasOwn(routing, 'model_id'), false);
+  assert.equal(api.runs[0].selected_model, 'test/paid'); assert.match(h.$('messages').textContent, /A useful result/);
+  h.$('new').click(); await settle(); assert.equal(h.$('model-label').textContent, 'Auto · Free', 'new conversations require a fresh credit choice');
+});
+test('a late Venice catalogue updates an open picker without approving credit use', async t => {
+  const api = fixture(), fetch = api.fetch; api.models = [models[1]]; let release;
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options);
+    return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Promise(resolve => { release = () => resolve(response); }) : response;
+  };
+  const h = await harness(t, api); h.$('model-open').click(); assert.match(h.$('dialog-content').textContent, /catalogue is loading/);
+  release(); await settle(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all'); assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
+  assert.match(h.$('dialog-content').textContent, /no verified zero-price models/); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
+});
+test('voice cannot start credit-funded inference before the owner approves a Venice budget', async t => {
+  const api = fixture(); api.models = [models[1]]; const h = await harness(t, api, true);
+  h.$('voice-conversation').click(); h.click('Start conversation'); await settle();
+  assert.match(h.$('dialog-content').textContent, /approve its budget before starting voice/);
+  assert.equal(api.recognitions.length, 0); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
+});
 test('project and scoped memory forms persist records and supply the project identity to Work', async t => {
   const h = await harness(t); await h.panel('Projects'); h.click('New project'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier launch'; form.elements.instructions.value = 'Compare quality and lead times.'; submit(h, form); await settle();
   assert.equal(h.api.projects[0].name, 'Supplier launch'); assert.equal(h.$('project-select').value, h.api.projects[0].id);
@@ -215,6 +260,20 @@ test('legacy route labels reflect the saved routing policy during live updates a
 });
 test('missing model setup leaves projects/files/connections available while generation stays disabled', async t => {
   const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('mobile-workspace').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
+});
+test('an unconfigured timestamped empty catalogue shows connection guidance and cannot approve credits or lose the draft', async t => {
+  const api = fixture(), fetch = api.fetch; api.configured = false; api.models = [];
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options);
+    return new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models' ? new Response(JSON.stringify({ models: [], configured: false, updated_at: '2026-11-29T12:00:00Z' }), { headers: { 'content-type': 'application/json' } }) : response;
+  };
+  const h = await harness(t, api); await h.send('Keep this draft while I connect Venice.'); h.$('model-open').click();
+  assert.match(h.$('dialog-content').textContent, /Connect Venice AI to load available models/);
+  assert.doesNotMatch(h.$('dialog-content').textContent, /no verified zero-price|approve|credit-funded route/i);
+  const credits = h.$('dialog-content').querySelector('[data-routing="auto_paid"]'); assert.equal(credits.disabled, true); credits.click();
+  assert.equal(h.$('dialog-content').querySelector('form'), null); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep this draft while I connect Venice.'); assert.equal(h.$('send').disabled, true);
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
 
 test('a tool action presents its exact arguments and only the chosen decision resumes the run', async t => {

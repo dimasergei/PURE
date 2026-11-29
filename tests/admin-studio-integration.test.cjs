@@ -11,12 +11,12 @@ const auth = require('../lib/admin-auth');
 const studio = require('../lib/admin-studio');
 
 // Exercise the real authentication, HTTP handler and PostgreSQL functions together.
-// Only outbound OpenRouter HTTP requests are replaced with local Response fixtures.
+// Only outbound Venice AI HTTP requests are replaced with local Response fixtures.
 const env = {
   SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'studio-owner@example.test',
   ADMIN_ORDERS_PASSWORD: 'studio-integration-legacy-secret-'.repeat(3),
   ADMIN_AUTH_SIGNING_SECRET: 'studio-integration-signing-secret-'.repeat(3),
-  OPENROUTER_API_KEY: 'synthetic-studio-provider-key'
+  VENICE_API_KEY: 'synthetic-studio-provider-key'
 };
 const otherEnv = { ...env, ADMIN_AUTH_EMAIL: 'studio-other-owner@example.test' };
 const ownerHash = auth.ownerHash(env), otherHash = auth.ownerHash(otherEnv);
@@ -25,7 +25,7 @@ const ownerId = '11111111-1111-4111-8111-111111111111';
 const teamId = '22222222-2222-4222-8222-222222222222';
 const otherId = '33333333-3333-4333-8333-333333333333';
 const ownerToken = 'a'.repeat(43), teamToken = 'b'.repeat(43), otherToken = 'c'.repeat(43);
-const model = 'fixture/planning-model:free';
+const model = 'fixture-planning-model';
 const signingKey = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
 const keyedHash = token => createHmac('sha256', signingKey).update('session-v2\n' + token).digest('hex');
 const csrf = token => createHmac('sha256', signingKey).update('csrf\n' + token).digest('base64url');
@@ -54,23 +54,22 @@ function jsonResponse(body, status = 200) {
 }
 function providerStream(parts = ['Check supplier lead times.', ' Then confirm the fulfillment schedule.'], counts = usage) {
   const frames = parts.map(content => ({ choices: [{ delta: { content }, finish_reason: null }] }));
-  frames.push({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: counts });
+  const { cost, ...tokenCounts } = counts;
+  frames.push({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: tokenCounts, ...(typeof cost === 'number' ? { cost: { usd: cost, diem: 0 } } : {}) });
   return new Response(frames.map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join('') + 'data: [DONE]\n\n',
     { headers: { 'content-type': 'text/event-stream; charset=utf-8' } });
 }
 async function fetchImpl(input, options = {}) {
   const url = new URL(input);
-  assert.equal(url.origin, 'https://openrouter.ai', 'the only replaced network boundary is OpenRouter');
+  assert.equal(url.origin, 'https://api.venice.ai', 'the only replaced network boundary is Venice AI');
   const call = { url: url.href, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null, options };
   providerCalls.push(call);
-  assert.equal(options.headers.Authorization, 'Bearer ' + env.OPENROUTER_API_KEY);
-  if (url.pathname === '/api/v1/key') return jsonResponse({ data: { is_management_key: false } });
-  if (url.pathname === '/api/v1/models/user') {
+  assert.equal(options.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
+  if (url.pathname === '/api/v1/api_keys/rate_limits') return jsonResponse({ data: { accessPermitted: true, apiTier: { id: 'paid', isCharged: true }, balances: { USD: 10, DIEM: 0, BUNDLED_CREDITS: 0 } } });
+  if (url.pathname === '/api/v1/models') {
     assert.equal(call.method, 'GET');
-    return jsonResponse({ data: [{ id: model, name: 'Fixture planning model', context_length: 32000,
-      architecture: { input_modalities: ['text'], output_modalities: ['text'] },
-      supported_parameters: ['max_tokens'], pricing: { prompt: '0', completion: '0' },
-      top_provider: { max_completion_tokens: 4096, context_length: 32000 } }], total_count: 1 });
+    return jsonResponse({ data: [{ id: model, type: 'text', model_spec: { name: 'Fixture planning model', availableContextTokens: 32000,
+      capabilities: {}, pricing: { input: { usd: 0, diem: 0 }, output: { usd: 0, diem: 0 } } } }] });
   }
   assert.equal(url.pathname, '/api/v1/chat/completions');
   assert.equal(call.method, 'POST');
@@ -139,7 +138,7 @@ function events(res) {
 function safePublic(res) {
   const serialized = JSON.stringify({ body: res.body, chunks: res.chunks });
   assert.doesNotMatch(serialized, /owner_hash|session_hash|password_hash|scrypt-v1/);
-  for (const secret of [env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, env.OPENROUTER_API_KEY,
+  for (const secret of [env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, env.VENICE_API_KEY,
     ownerHash, teamHash, otherHash, ownerToken, teamToken, otherToken]) assert.ok(!serialized.includes(secret), 'private credentials and account hashes stay server-side');
 }
 function metadata(thread, changes = {}) {

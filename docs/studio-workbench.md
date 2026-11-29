@@ -25,24 +25,38 @@ actions on the page; the menu retains account controls, appearance, and logout.
 
 ## Using the workspace
 
-**Auto · Free** chooses a compatible zero-priced free model from OpenRouter's
-live catalogue using task type, tool support, modalities, and context. Failed
-providers can fall back to another verified free model before returning output.
-There is no automatic paid fallback. **Chat** handles conversation and uploads;
-**Work** can inspect sources, use tools, save files, and continue from results.
+Studio uses Venice AI for model requests and reads the available models from
+Venice's live catalogue. **Auto · Free** remains the default: it can only select
+a compatible model with verified zero pricing. If the catalogue has no eligible
+free models, Studio preserves the draft, shows the available credit-funded
+models, and waits for an explicit routing choice. An included or prepaid Venice
+credit balance does not make a priced model eligible for free-only routing.
 
-Free requests still share OpenRouter account quotas. A confirmed daily or
-per-minute account limit pauses the saved task instead of cycling through more
-free models; a confirmed upstream provider limit can use another compatible
-free model. An unidentified 429 pauses conservatively. Studio preserves the
-validated retry time, displays it in the browser's local time zone, and makes
-no new model request when Continue is pressed before that time. Completed
-steps can still replay, and pending tools and cancellation remain available.
-Automatic routing stays labelled automatic when continuing the selected model.
-The owner-only `GET /api/customer-config?studio=provider_limits` reads the
-account's daily free-request counters and next UTC reset without exposing its
-API key, monetary balance, or other account metadata. This quota read does not
-generate model output or purchase credits.
+**Auto · Venice credits** is an explicit opt-in. Choose it in Models and routing,
+review the credit-use explanation, and approve a positive per-run USD budget.
+Studio then selects a compatible Venice model using task type, tool support,
+modalities, context, and published pricing. A specific credit-funded model uses
+the same budget approval. Choosing or dismissing a picker never starts a model
+request. New conversations return to Auto · Free. **Chat** handles conversation
+and uploads; **Work** can inspect sources, use tools, save files, and continue
+from results.
+
+Venice account limits, exhausted credit, and provider availability can pause a
+saved task. Studio preserves a validated retry time when available and displays
+it in the browser's local time zone. Continue does not make a new model request
+before that time. Completed steps can still replay, and pending tools and
+cancellation remain available. Old conversation messages retain their saved
+model attribution; moving the workspace to Venice does not rewrite history.
+An unfinished task from the previous provider stops at the provider boundary;
+start a new task in that conversation to continue with its saved messages.
+Completed external actions are not repeated during this transition.
+
+The owner-only `GET /api/customer-config?studio=provider_limits` returns sanitized
+Venice access and balance information without making an inference request. Its
+fields are `provider`, `access_permitted`, `api_tier`, `is_charged`,
+`balances: {usd, diem, bundled_credits}`, `next_reset_at`, and `checked_at`.
+Unavailable values remain unavailable rather than being treated as zero.
+The endpoint never returns the API key or invents a daily free-request allowance.
 
 Chat supplies no execution tools. Work refreshes the enabled account connections
 before submitting a task, and a newer Chat/Work selection takes precedence over
@@ -79,7 +93,7 @@ real-time audio, camera, or screen-sharing protocol.
 
 | Capability | Implementation |
 | --- | --- |
-| Model choice | Task-aware automatic free routing and explicit fixed free/paid choices |
+| Model choice | Task-aware automatic free or explicitly budgeted Venice-credit routing; fixed model choices |
 | Work | Durable runs, tool steps, progress, cancellation, bounded continuation |
 | Files | Private uploads, extraction, text search, compatible image/audio input |
 | Deliverables | PDF, DOCX, XLSX, PPTX, Markdown, text, CSV, JSON, HTML |
@@ -106,20 +120,33 @@ The companion browser uses its own profile and requires the owner to sign in.
 
 ## Cost policy
 
-Automatic routing requires both a free-route identifier and zero catalogue
-prices, with zero provider price ceilings. Paid web, PDF/OCR and other provider
-plugins are disabled in model requests. Documents are extracted locally; a
-scanned PDF may require supplying pages to a compatible vision model.
+Free-only routing requires verified zero catalogue prices. Credit-funded
+automatic routing requires `auto_paid`, `allow_paid: true`, and a positive
+`budget_usd` up to $5; it does not submit a fixed model ID. Fixed credit-funded
+routing additionally names the selected model. Venice catalogue prices are
+normalized to USD per token on the server and displayed per million tokens in
+the picker. Credits are a payment balance; they do not override published prices.
+Budget reservations use the higher published USD or DIEM rate, including
+applicable cache-write and extended-context rates. Actual usage uses Venice's
+reported USD and DIEM totals; an omitted cost retains the reservation.
+Documents are extracted locally; a scanned PDF may require supplying pages to
+a compatible vision model.
 
-Paid use requires explicit model selection and a positive per-task budget up to
-$5. Reservations cover model requests and supported paid tools. Paid image
+E2EE-capable text models use Venice's documented TEE-only request mode. Studio
+does not implement or claim client-side end-to-end encryption for model calls.
+
+Reservations cover model requests and supported paid tools. Paid image
 creation reserves at most $0.50 and only accepts pricing whose units can be
 bounded. Submitted image calls are never automatically retried. Free-image
-availability differs from free chat-model availability.
+availability differs from free chat-model availability. Venice image generation
+uses its native generation endpoint. Reference-image edits are not supported;
+background transparency requires a model that advertises it. Unsupported
+requests are rejected before any charged request is submitted.
 
 Remote tools with unbounded or unknown fees remain unavailable. Existing account
 subscriptions and business transactions are separate from inference pricing.
-Scheduled work always uses automatic free models. Rate limits, unavailable
+Scheduled work and delegated analyses remain free-only. They pause or report
+unavailable capacity if Venice has no compatible zero-price model. Rate limits, unavailable
 capacity, and account credit policies may pause work; they never enable a paid
 fallback. Provider-reported charges remain authoritative and discrepancies are
 reported rather than hidden.
@@ -162,13 +189,21 @@ Production Vercel sensitive variables:
 
 | Key | Purpose |
 | --- | --- |
-| `OPENROUTER_API_KEY` | Server-only provider requests |
+| `VENICE_API_KEY` | Server-only Venice inference requests |
 | `STUDIO_ENCRYPTION_KEY` | Base64url 32-byte AES-GCM key for connection credentials |
 | `STUDIO_WORKER_SECRET` | Separate base64url 32-byte worker bearer token |
 
 Do not commit values or expose them to browser storage. Rotating encryption keys
 requires migrating existing encrypted credentials. Envelopes bind owner and
 purpose using authenticated data.
+
+Create the Venice key under **Settings → API → Generate New API Key** and choose
+**Inference Only**. Set any desired key limits or expiry, generate the key, and
+copy the full value when it is shown. Configure it as `VENICE_API_KEY` in the
+production server environment and redeploy. Studio does not need a Venice admin
+key. The provider connection is considered ready only after the server validates
+access with Venice; having an existing website subscription alone is not a
+successful API connection.
 
 The cron dispatcher reads `pure_studio_worker_secret` from Supabase Vault and
 calls a fixed Studio worker URL every minute. It creates no user task by itself.
@@ -200,7 +235,11 @@ cron delivery, role denial, and the companion integrity manifest.
 
 ## References
 
-- [OpenRouter models](https://openrouter.ai/docs/api-reference/models)
+- [Venice API keys](https://docs.venice.ai/guides/getting-started/generating-api-key)
+- [Venice models](https://docs.venice.ai/api-reference/endpoint/models/list)
+- [Venice chat completions](https://docs.venice.ai/api-reference/endpoint/chat/completions)
+- [Venice key limits](https://docs.venice.ai/api-reference/endpoint/api_keys/rate_limits)
+- [Venice API pricing](https://docs.venice.ai/pricing)
 - [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 - [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [GitHub MCP server](https://github.com/github/github-mcp-server)

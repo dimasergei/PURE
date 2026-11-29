@@ -61,12 +61,12 @@ test('explicit voice start sends final turn once and listens again only after pl
   assert.doesNotMatch(h.state.utterances[0].text, /\*\*|https:\/\/|##/); assert.equal(h.state.recognitions.length, 1, 'recognition is off during playback');
   h.state.utterances[0].onend(); await settle(); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.sent.length, 1);
 });
-test('a daily quota wait pauses voice without another submission or microphone retry', async t => {
-  const h = harness(t), capture = h.start(); h.result(capture, 'Review this task.'); capture.onend(); await settle(); h.state.canSend = false; h.state.blockReason = 'OpenRouter daily free allowance is exhausted.';
-  h.voice.settle({ status: 'waiting', message: 'OpenRouter daily free allowance is exhausted. Retry after 7:00 PM EST.' }); await settle();
+test('a provider rate-limit wait pauses voice without another submission or microphone retry', async t => {
+  const h = harness(t), capture = h.start(); h.result(capture, 'Review this task.'); capture.onend(); await settle(); h.state.canSend = false; h.state.blockReason = 'Venice API rate limit was reached.';
+  h.voice.settle({ status: 'waiting', message: 'Venice API rate limit was reached. Retry after 7:00 PM EST.' }); await settle();
   assert.equal(h.state.current.conversation, false); assert.equal(h.state.current.phase, 'paused'); assert.match(h.content.textContent, /Retry after 7:00 PM EST/);
   assert.equal(h.state.sent.length, 1); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.utterances.length, 0);
-  h.button('Resume voice').click(); await settle(); assert.equal(h.state.sent.length, 1); assert.equal(h.state.recognitions.length, 1); assert.match(h.content.textContent, /daily free allowance is exhausted/);
+  h.button('Resume voice').click(); await settle(); assert.equal(h.state.sent.length, 1); assert.equal(h.state.recognitions.length, 1); assert.match(h.content.textContent, /API rate limit was reached/);
 });
 test('microphone permission failure pauses once and ignores late browser callbacks', async t => {
   const h = harness(t), capture = h.start(), lateResult = capture.onresult, lateEnd = capture.onend; capture.onerror({ error: 'not-allowed' });

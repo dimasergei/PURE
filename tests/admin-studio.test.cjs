@@ -5,9 +5,10 @@ const { EventEmitter } = require('node:events');
 const { createHmac } = require('node:crypto');
 const studio = require('../lib/admin-studio');
 const auth = require('../lib/admin-auth');
+const venice = require('./helpers/studio-venice-fixture.cjs');
 const env = { SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'owner@example.test',
   ADMIN_AUTH_SIGNING_SECRET: 'studio-test-signing-secret-'.repeat(3), ADMIN_ORDERS_PASSWORD: 'studio-test-legacy-password-'.repeat(3),
-  OPENROUTER_API_KEY: 'sk-or-v1-synthetic-studio-secret' };
+  VENICE_API_KEY: 'synthetic-venice-studio-secret' };
 const token = 's'.repeat(43), threadId = '11111111-1111-4111-8111-111111111111', requestId = '22222222-2222-4222-8222-222222222222';
 const signing = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
 const sessionHash = createHmac('sha256', signing).update('session-v2\n' + token).digest('hex');
@@ -49,7 +50,7 @@ function fixture(options = {}) {
       return { data: { started: true, status: 'running', thread: clone(state.thread) } };
     }
     if (name.endsWith('_finish_turn')) {
-      if (state.finishError) return { error: { code: '08006', message: env.OPENROUTER_API_KEY } };
+      if (state.finishError) return { error: { code: '08006', message: env.VENICE_API_KEY } };
       if (state.requests.get(args.p_request_id)?.status !== 'running') return { data: clone(state.thread) };
       state.thread.messages.push({ role: 'assistant', content: args.p_content, model: args.p_model, status: args.p_status, usage: args.p_usage, request_id: args.p_request_id });
       state.thread.version++; state.thread.active_request = null;
@@ -59,10 +60,10 @@ function fixture(options = {}) {
     throw new Error('Unexpected fixture RPC');
   } };
   const deps = { env: { ...env, ...options.env }, db, ...options.deps, fetchImpl: async (url, init) => {
-    state.network.push({ url, init }); assert.equal(new URL(url).origin, 'https://openrouter.ai'); assert.equal(init.redirect, 'error');
+    state.network.push({ url, init }); assert.equal(new URL(url).origin, 'https://api.venice.ai'); assert.equal(init.redirect, 'error');
     if (options.fetch) return options.fetch(url, init, state);
-    if (new URL(url).pathname === '/api/v1/key') return json({ data: { label: env.OPENROUTER_API_KEY, secret: 'hidden-provider-detail' } });
-    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [model], total_count: 1 });
+    if (new URL(url).pathname === '/api/v1/api_keys/rate_limits') return json(venice.limits({ label: env.VENICE_API_KEY, secret: 'hidden-provider-detail' }));
+    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     return stream(normalStream('A practical plan.'));
   } };
   return { state, deps };
@@ -87,11 +88,11 @@ const chatBody = { thread_id: threadId, version: 1, request_id: requestId, messa
 const paidCalls = value => value.state.network.filter(row => new URL(row.url).pathname === '/api/v1/chat/completions');
 function noSecrets(response) {
   const text = JSON.stringify({ body: response.res.body, events: response.events });
-  for (const secret of [env.OPENROUTER_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
+  for (const secret of [env.VENICE_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
 }
 
 test('missing key is an honest setup state; saved drafts work and generation never starts', async () => {
-  const f = fixture({ env: { OPENROUTER_API_KEY: '' } });
+  const f = fixture({ env: { VENICE_API_KEY: '' } });
   const status = await call(f, 'status');
   assert.equal(status.res.statusCode, 200); assert.equal(status.res.body.configured, false); assert.equal(status.res.body.connected, false);
   assert.equal(status.res.body.error.code, 'NOT_CONFIGURED'); assert.equal(f.state.network.length, 0);
@@ -103,26 +104,26 @@ test('missing key is an honest setup state; saved drafts work and generation nev
 
 test('status exposes only connection state and safe errors, never key details or raw upstream errors', async () => {
   const connected = await call(fixture(), 'status'); assert.equal(connected.res.body.connected, true); noSecrets(connected);
-  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.OPENROUTER_API_KEY } }, 401) }), 'status');
+  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_API_KEY } }, 401) }), 'status');
   assert.equal(failed.res.statusCode, 200); assert.equal(failed.res.body.configured, true); assert.equal(failed.res.body.connected, false);
   assert.equal(failed.res.body.error.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
 
-test('owner quota diagnostics expose only free-request counters and no provider secrets or spending data', async () => {
+test('owner provider diagnostics expose sanitized Venice access and credits without secrets', async () => {
   const f = fixture({ fetch: async (url, init) => {
-    assert.equal(new URL(url).pathname, '/api/v1/key'); assert.equal(init.method, 'GET');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.OPENROUTER_API_KEY);
-    return json({ data: { is_free_tier: true, free_model_daily_requests: { used: 50, limit: 50, remaining: 0 },
-      label: env.OPENROUTER_API_KEY, secret: 'hidden-provider-detail', usage: 31, limit_remaining: 100, budgets: [{ secret: 'hidden-provider-detail' }] } });
+    assert.equal(new URL(url).pathname, '/api/v1/api_keys/rate_limits'); assert.equal(init.method, 'GET');
+    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
+    return json(venice.limits({ label: env.VENICE_API_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
   } });
   const result = await call(f, 'provider_limits'); assert.equal(result.res.statusCode, 200);
-  assert.deepEqual(Object.keys(result.res.body).sort(), ['checked_at', 'free_model_daily_requests', 'free_model_daily_resets_at', 'is_free_tier']);
-  assert.equal(result.res.body.is_free_tier, true); assert.deepEqual(result.res.body.free_model_daily_requests, { used: 50, limit: 50, remaining: 0 });
-  assert.ok(Number.isFinite(Date.parse(result.res.body.checked_at))); assert.ok(Number.isFinite(Date.parse(result.res.body.free_model_daily_resets_at)));
+  assert.deepEqual(Object.keys(result.res.body).sort(), ['access_permitted', 'api_tier', 'balances', 'checked_at', 'is_charged', 'next_reset_at', 'provider']);
+  assert.equal(result.res.body.provider, 'venice'); assert.equal(result.res.body.access_permitted, true);
+  assert.deepEqual(result.res.body.balances, { usd: 10, diem: 0, bundled_credits: 1 });
+  assert.ok(Number.isFinite(Date.parse(result.res.body.checked_at))); assert.ok(Number.isFinite(Date.parse(result.res.body.next_reset_at)));
   assert.equal(f.state.network.length, 1); assert.equal(paidCalls(f).length, 0); noSecrets(result);
 });
 
-test('quota diagnostics require the real owner session before calling OpenRouter', async () => {
+test('account diagnostics require the real owner session before calling Venice AI', async () => {
   for (const setup of [f => { f.state.role = 'TEAM'; }, f => { f.state.acting = true; }]) {
     const f = fixture(); setup(f); const denied = await call(f, 'provider_limits');
     assert.equal(denied.res.statusCode, 403); assert.equal(f.state.network.length, 0); noSecrets(denied);
@@ -131,50 +132,56 @@ test('quota diagnostics require the real owner session before calling OpenRouter
     const f = fixture(), denied = await call(f, 'provider_limits', undefined, { headers });
     assert.equal(denied.res.statusCode, 401); assert.equal(f.state.network.length, 0); noSecrets(denied);
   }
-  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.OPENROUTER_API_KEY } }, 401) }), 'provider_limits');
-  assert.equal(failed.res.statusCode, 502); assert.equal(failed.res.body.code, 'PROVIDER_AUTH'); noSecrets(failed);
+  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_API_KEY } }, 401) }), 'provider_limits');
+  assert.equal(failed.res.statusCode, 401); assert.equal(failed.res.body.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
 
-test('catalog includes new vendors, free variants and dynamic routers while filtering non-chat outputs', async () => {
-  const f = fixture({ env: { OPENROUTER_API_KEY: '' }, fetch: async (url, init) => {
-    assert.equal(new URL(url).pathname, '/api/v1/models'); assert.equal(init.headers.Authorization, undefined);
-    assert.equal(new URL(url).searchParams.get('endpoints'), '/api/v1/chat/completions');
-    return json({ data: [model, { ...model, id: '~vendor/rolling:free', pricing: { prompt: '0', completion: '0' } },
-      { ...model, id: 'openrouter/auto', pricing: { prompt: '-1', completion: '-1' } },
-      { ...model, id: 'vendor/image', architecture: { input_modalities: ['text'], output_modalities: ['image'] } },
-      { ...model, id: 'vendor/embedding', endpoints: ['/api/v1/embeddings'] }], total_count: 5 });
+test('Venice account catalogue displays supported text models with normalized pricing', async () => {
+  const f = fixture({ fetch: async (url, init) => {
+    assert.equal(new URL(url).pathname, '/api/v1/models'); assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
+    assert.equal(new URL(url).searchParams.get('type'), 'text');
+    return json({ data: [venice.model(model), venice.model({ ...model, id: 'fixture-paid', pricing: { prompt: '0.000001', completion: '0.000002' } }),
+      venice.model({ ...model, id: 'fixture-image', architecture: { input_modalities: ['text'], output_modalities: ['image'] } }),
+      venice.model({ ...model, id: 'fixture-embedding', endpoints: ['/api/v1/embeddings'] })] });
   } });
   const result = await call(f, 'models'); assert.equal(result.res.statusCode, 200);
-  assert.equal(result.res.body.models.length, 3); assert.equal(result.res.body.catalog, 'public');
-  assert.equal(result.res.body.models.find(row => row.id === 'openrouter/auto').pricing.dynamic, true);
-  assert.deepEqual(result.res.body.models.find(row => row.id === modelId).supported_parameters, model.supported_parameters); noSecrets(result);
+  assert.equal(result.res.body.models.length, 2); assert.equal(result.res.body.catalog, 'account');
+  assert.equal(result.res.body.provider.id, 'venice'); assert.equal(result.res.body.models.find(row => row.id === 'fixture-paid').pricing.prompt, '0.000001');
+  assert.equal(result.res.body.models.find(row => row.id === modelId).free_eligible, true); noSecrets(result);
 });
 
-test('account catalog pagination uses the filtered total and preserves every returned model', async () => {
-  const f = fixture({ fetch: async (url, init) => {
-    const address = new URL(url); assert.equal(address.pathname, '/api/v1/models/user'); assert.equal(init.headers.Authorization, 'Bearer ' + env.OPENROUTER_API_KEY);
-    return json({ data: address.searchParams.get('offset') === '0' ? [model, { ...model, id: 'new/second' }] : [{ ...model, id: 'new/third' }], total_count: 3 });
-  } });
-  const result = await call(f, 'models'); assert.equal(result.res.body.models.length, 3);
-  assert.deepEqual(f.state.network.map(row => new URL(row.url).searchParams.get('offset')), ['0', '2']);
+test('an old provider key does not configure Venice and its catalogue makes no unauthenticated request', async () => {
+  const f = fixture({ env: { VENICE_API_KEY: '', OPENROUTER_API_KEY: 'old-provider-secret' } });
+  const status = await call(f, 'status'), catalog = await call(f, 'models');
+  assert.equal(status.res.body.configured, false); assert.equal(status.res.body.provider.id, 'venice');
+  assert.deepEqual(catalog.res.body.models, []); assert.equal(catalog.res.body.configured, false); assert.equal(f.state.network.length, 0);
 });
 function withStream(payload, width) {
-  return fixture({ fetch: async url => new URL(url).pathname.startsWith('/api/v1/models') ? json({ data: [model] }) : stream(payload, width) });
+  return fixture({ fetch: async url => new URL(url).pathname.startsWith('/api/v1/models') ? json({ data: [venice.model(model)] }) : stream(payload, width) });
 }
 test('SSE survives split UTF-8 and CRLF, ignores comments/reasoning and reads usage-only terminal chunks', async () => {
   const answer = 'Plan café deliveries 🚚 safely.';
-  const payload = ': OPENROUTER PROCESSING\r\n\r\n' +
+  const payload = ': VENICE PROCESSING\r\n\r\n' +
     frame({ choices: [{ delta: { content: answer, reasoning: 'hidden-provider-detail' } }] }).replace(/\n/g, '\r\n') +
     frame({ choices: [{ delta: {}, finish_reason: 'stop' }] }).replace(/\n/g, '\r\n') +
-    frame({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, cost: 0.002, secret: env.OPENROUTER_API_KEY } }).replace(/\n/g, '\r\n') + 'data: [DONE]\r\n\r\n';
+    frame({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, secret: env.VENICE_API_KEY }, cost: { usd: 0, diem: 0 } }).replace(/\n/g, '\r\n') + 'data: [DONE]\r\n\r\n';
   const f = withStream(payload, 1), result = await call(f, 'chat', chatBody);
   assert.deepEqual(result.events.map(row => row.event), ['start', 'delta', 'done']);
   assert.equal(result.events[1].data.text, answer); assert.equal(result.events[2].data.thread.messages.at(-1).content, answer);
-  assert.deepEqual(result.events[2].data.usage, { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, cost: 0.002 });
+  assert.deepEqual(result.events[2].data.usage, { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, cost: 0 });
   assert.equal(paidCalls(f).length, 1); noSecrets(result);
   const sent = JSON.parse(paidCalls(f)[0].init.body);
   assert.equal(sent.model, modelId); assert.equal(sent.tools, undefined); assert.equal(sent.messages.length, 2);
   assert.match(sent.messages[0].content, /Dispatch on weekdays/); assert.equal(sent.messages[1].content, chatBody.message);
+});
+
+test('legacy chat stops on an unexpected free-route charge and persists the sanitized native usage', async () => {
+  const f = withStream(frame({ choices: [{ delta: { content: 'Saved reply.' }, finish_reason: 'stop' }] }) +
+    frame({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 4 }, cost: { usd: 0.001, diem: 0 } }) + 'data: [DONE]\n\n');
+  const result = await call(f, 'chat', chatBody);
+  assert.equal(result.events.at(-1).data.code, 'UNEXPECTED_PROVIDER_COST');
+  assert.equal(f.state.thread.messages.at(-1).content, 'Saved reply.'); assert.equal(f.state.thread.messages.at(-1).status, 'failed');
+  assert.equal(f.state.thread.messages.at(-1).usage.cost, 0.001); assert.equal(paidCalls(f).length, 1); noSecrets(result);
 });
 
 test('a completed request replays its saved result with no second provider request', async () => {
@@ -185,7 +192,7 @@ test('a completed request replays its saved result with no second provider reque
 });
 
 test('provider errors after HTTP 200 save partial text and return only meaningful fixed errors', async () => {
-  const f = withStream(frame({ choices: [{ delta: { content: 'A partial plan.' } }] }) + frame({ error: { code: 402, message: env.OPENROUTER_API_KEY }, choices: [{ finish_reason: 'error' }] }));
+  const f = withStream(frame({ choices: [{ delta: { content: 'A partial plan.' } }] }) + frame({ error: { code: 402, message: env.VENICE_API_KEY }, choices: [{ finish_reason: 'error' }] }));
   const result = await call(f, 'chat', chatBody);
   assert.equal(result.events.at(-1).event, 'error'); assert.equal(result.events.at(-1).data.code, 'PROVIDER_CREDITS');
   assert.equal(result.events.at(-1).data.thread.messages.at(-1).content, 'A partial plan.');
@@ -220,7 +227,7 @@ test('client disconnect aborts the provider and stores only the partial stopped 
 test('normal request close does not abort generation', async () => {
   let request;
   const f = fixture({ fetch: async (url, init) => {
-    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [model] });
+    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     request.emit('close'); assert.equal(init.signal.aborted, false); return stream(normalStream('Completed normally.'));
   } });
   const result = await call(f, 'chat', chatBody, { prepare(req) { request = req; } });
@@ -229,10 +236,10 @@ test('normal request close does not abort generation', async () => {
 
 test('generation timeout aborts a waiting provider and persists stopped state', async () => {
   const f = fixture({ deps: { timeoutMs: 20 }, fetch: async (url, init) => {
-    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [model] });
+    if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     return new Promise((resolve, reject) => {
       const hold = setTimeout(() => reject(new Error('Fixture timeout')), 500);
-      init.signal.addEventListener('abort', () => { clearTimeout(hold); reject(new Error(env.OPENROUTER_API_KEY)); }, { once: true });
+      init.signal.addEventListener('abort', () => { clearTimeout(hold); reject(new Error(env.VENICE_API_KEY)); }, { once: true });
     });
   } });
   const result = await call(f, 'chat', chatBody);
@@ -280,5 +287,5 @@ test('a follow-up can continue a stopped partial answer using its saved prompt a
   const sent = JSON.parse(paidCalls(f)[0].init.body);
   assert.deepEqual(sent.messages.slice(1), [{ role: 'user', content: 'Give a detailed dispatch plan.' },
     { role: 'assistant', content: 'First, assign packing stations. Next,' }, { role: 'user', content: 'Continue.' }]);
-  assert.equal(sent.max_tokens, 8192);
+  assert.equal(sent.max_completion_tokens, 8192);
 });
