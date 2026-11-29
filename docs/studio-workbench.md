@@ -6,6 +6,23 @@ It shares Orders' navigation, mobile drawer, and account session. Private routes
 require the configured owner's actual and effective ADMIN identity. TEAM and
 delegated TEAM sessions cannot access it.
 
+## Layout and appearance
+
+Studio fills the browser viewport. Administration navigation, conversation
+history, and Summary can be toggled independently on desktop; phone panels open
+as dismissible overlays. The header contains the workspace name, New chat,
+Summary, and conversation options. The composer groups attachments and workspace
+tools under its plus menu, alongside model selection, work focus, Chat/Work,
+dictation, and voice. Summary displays saved project, routing, cost policy,
+context, draft files, and task progress; it is not a generated synopsis.
+
+Dashboard appearance defaults to dark. The shared sidebar's Light/Dark switch
+applies to Orders, Inventory, Marketing, and Studio for both ADMIN and TEAM.
+Appearance and desktop panel preferences persist in the current browser and
+sync across its tabs. These preferences contain no conversations or credentials.
+The storefront retains its own appearance. Orders keeps refresh and storefront
+actions on the page; the menu retains account controls, appearance, and logout.
+
 ## Using the workspace
 
 **Auto · Free** chooses a compatible zero-priced free model from OpenRouter's
@@ -46,10 +63,19 @@ editable workspace or project notes. Attachments remain available in subsequent
 turns, subject to explicit context and file limits. Deleted files are excluded
 from future context. Long conversations are bounded rather than silently erased.
 
-The microphone captures speech into an editable draft. Read-aloud uses browser
-speech synthesis. Support depends on the browser, OS, microphone permissions,
-and its speech service. These are dictation/readback features, not ChatGPT's
-proprietary real-time voice, camera, or screen-sharing protocol.
+The microphone captures speech into an editable draft. The separate Voice
+conversation control requires an explicit Start conversation action. Each
+finished spoken turn uses the current chat, model, connections, and budget;
+Studio reads the reply aloud before listening again. Existing drafts are
+preserved. Rate limits, failed/cancelled tasks, microphone errors, and empty turns
+pause voice without automatically retrying. Closing voice or leaving the page
+stops capture and playback.
+
+Read-aloud uses browser speech synthesis and saves its explicit preference in
+the current browser. Read latest reply tests playback without a model request.
+Support depends on the browser, OS, microphone permission, and speech service.
+This turn-by-turn browser voice does not implement ChatGPT's proprietary
+real-time audio, camera, or screen-sharing protocol.
 
 | Capability | Implementation |
 | --- | --- |

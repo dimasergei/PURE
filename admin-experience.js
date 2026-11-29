@@ -257,37 +257,66 @@
     if(!sidebar.id)sidebar.id=isOrders?'orders-navigation':root.id+'-navigation';
     toggle.setAttribute('aria-controls',sidebar.id);
     backdrop.tabIndex=-1;
+    const preference='pure-studio-admin-nav';
+    let desktopCollapsed=isStudio;
+    if(isStudio){try{const saved=localStorage.getItem(preference);if(saved==='open'||saved==='closed')desktopCollapsed=saved==='closed';}catch{}}
 
     function setOpen(requested, returnFocus=false){
-      const open=Boolean(requested && mobile?.matches);
-      root.classList.toggle('ap-navigation-open',open);
-      toggle.setAttribute('aria-expanded',String(open));
-      sidebar.inert=Boolean(mobile?.matches && !open);
-      body.inert=open;
-      if(open)dismiss.focus();
-      else if(returnFocus && mobile?.matches)toggle.focus();
+      const narrow=Boolean(mobile?.matches),open=Boolean(requested);
+      if(!narrow&&isStudio)desktopCollapsed=!open;
+      root.classList.toggle('ap-navigation-open',narrow&&open);
+      root.classList.toggle('ap-navigation-collapsed',!narrow&&isStudio&&desktopCollapsed);
+      const visible=narrow?open:!isStudio||!desktopCollapsed;
+      toggle.setAttribute('aria-expanded',String(visible));
+      toggle.setAttribute('aria-label',visible?'Close admin navigation':'Open admin navigation');
+      sidebar.inert=!visible;
+      body.inert=narrow&&open;
+      if(narrow&&open)dismiss.focus();
+      else if(returnFocus)toggle.focus();
     }
-    toggle.onclick=()=>setOpen(true);
-    backdrop.onclick=dismiss.onclick=()=>setOpen(false,true);
+    toggle.onclick=()=>{
+      setOpen(mobile?.matches?true:desktopCollapsed);
+      if(isStudio&&!mobile?.matches){try{localStorage.setItem(preference,desktopCollapsed?'closed':'open');}catch{}}
+    };
+    backdrop.onclick=dismiss.onclick=()=>{setOpen(false,true);if(isStudio&&!mobile?.matches){try{localStorage.setItem(preference,'closed');}catch{}}};
     sidebar.addEventListener('click',event=>{
       if(event.target.closest('.admin-nav-link, .admin-utilities button'))setOpen(false,true);
     });
     sidebar.addEventListener('keydown',event=>{
-      if(!root.classList.contains('ap-navigation-open'))return;
+      const visible=mobile?.matches?root.classList.contains('ap-navigation-open'):isStudio&&!desktopCollapsed;
+      if(!visible)return;
       if(event.key==='Escape'){
         event.preventDefault();
         setOpen(false,true);
-      }else if(event.key==='Tab'){
+        if(isStudio&&!mobile?.matches){try{localStorage.setItem(preference,'closed');}catch{}}
+      }else if(event.key==='Tab'&&mobile?.matches){
         const controls=[...sidebar.querySelectorAll('button:not(:disabled),a[href],summary')].filter(node=>!node.closest('[hidden]')&&node.getClientRects().length);
         const first=controls[0],last=controls[controls.length-1];
         if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
         if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
       }
     });
-    window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail?.authenticated)setOpen(false);});
-    mobile?.addEventListener('change',()=>setOpen(false));
-    setOpen(false);
+    window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail?.authenticated&&mobile?.matches)setOpen(false);});
+    mobile?.addEventListener('change',()=>setOpen(mobile.matches?false:!desktopCollapsed));
+    setOpen(mobile?.matches?false:!desktopCollapsed);
     return {open:()=>setOpen(true),close:(returnFocus=false)=>setOpen(false,returnFocus)};
+  }
+
+  function appearanceControls(sidebar){
+    const section=el('section','ap-appearance');section.setAttribute('aria-label','Dashboard appearance');
+    section.append(el('span','ap-appearance-label','Appearance'));
+    const group=el('div','ap-theme-switch');group.setAttribute('role','group');group.setAttribute('aria-label','Color theme');
+    const sun='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>';
+    const moon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.7 8.7 0 0 1 9.9 3.5a8.8 8.8 0 1 0 10.6 10.6Z"/></svg>';
+    for(const [value,label,icon] of [['light','Light',sun],['dark','Dark',moon]]){
+      const control=el('button','ap-theme-option',icon);control.type='button';control.dataset.adminThemeOption=value;
+      control.append(el('span','',label));control.onclick=()=>window.PureAdminTheme?.set(value);group.append(control);
+    }
+    section.append(group);
+    const utilities=sidebar.querySelector('.ap-sidebar-tools');
+    if(utilities)utilities.before(section);else sidebar.append(section);
+    function render(){const theme=window.PureAdminTheme?.get()||document.documentElement.dataset.adminTheme||'dark';for(const control of group.children)control.setAttribute('aria-pressed',String(control.dataset.adminThemeOption===theme));}
+    window.addEventListener('pure-admin-theme-change',render);render();
   }
 
   function workspaceLayout(){
@@ -323,8 +352,22 @@
       }
       sidebar.append(el('div','ap-sidebar-footer','<span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span>'));
     }
+    if(isOrders){
+      // The queue already supplies the visible Refresh action. Keep this legacy
+      // action node and its existing handler out of navigation and the tab order.
+      const refresh=sidebar.querySelector('#refresh-button');
+      if(refresh){const legacy=el('div','ap-legacy-actions');legacy.hidden=true;legacy.append(refresh);body.append(legacy);}
+      sidebar.querySelector('.admin-utilities > a[href="/"]')?.remove();
+    }
     // Preserve existing handlers and links while giving icon utilities one readable row each.
     for(const control of sidebar.querySelectorAll('.admin-utilities > button,.admin-utilities > a')){
+      if(/logout/.test(control.id)){
+        control.classList.add('ap-logout');
+        const icon=control.querySelector('svg')||el('span');
+        if(!icon.matches('svg'))icon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>';
+        const label=el('span','ap-sidebar-tool-label','Log out');control.replaceChildren(icon,label);
+        control.setAttribute('aria-label','Log out');
+      }
       if(!control.textContent.trim()){
         const label=el('span','ap-sidebar-tool-label');label.textContent=control.getAttribute('aria-label')||control.title||'';
         control.append(label);
@@ -346,7 +389,9 @@
     top.append(toggle,context,site);
     body.prepend(top);
     const navigation=mobileNav(root,sidebar,body,toggle);
+    if(isStudio){const slot=root.querySelector('#st-admin-toggle-slot');if(slot){slot.append(toggle);top.hidden=true;}}
     accountPanel(sidebar,root,navigation);
+    appearanceControls(sidebar);
     teamViewBanner(body,top);
     const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':isStudio?'.st-title':'.iv-title');
     if(pageHead){

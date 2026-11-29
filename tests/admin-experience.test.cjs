@@ -75,7 +75,9 @@ test('all admin routes use the same mobile drawer with focus and dismissal',()=>
   for(const filename of ['admin-orders.html','admin-marketing.html','admin-inventory.html','admin-studio.html']){
     const dom=render(filename,true),d=dom.window.document;
     const workspace=d.querySelector('.ap-workspace');
-    const toggle=workspace.querySelector('.ap-workspace-topbar > .ap-sidebar-toggle:first-child');
+    const toggle=workspace.querySelector('.ap-sidebar-toggle');
+    if(filename==='admin-studio.html'&&workspace.querySelector('#st-admin-toggle-slot'))assert.equal(toggle.parentElement.id,'st-admin-toggle-slot');
+    else assert.equal(toggle.parentElement.classList.contains('ap-workspace-topbar'),true);
     const sidebar=d.getElementById(toggle.getAttribute('aria-controls'));
     const close=sidebar.querySelector('.ap-nav-dismiss');
     const body=workspace.querySelector('.ap-workspace-body');
