@@ -197,7 +197,7 @@ body .st-dialog { width: min(630px,calc(100vw - 28px)); max-width: 630px; max-he
 .st-file-chip { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; padding: 5px 8px; border: 1px solid var(--st-line); border-radius: 7px; background: var(--st-soft); color: var(--st-muted); font-size: 11px; }
 .st-file-chip span { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-file-chip button { border: 0; background: transparent; min-height: 28px; min-width: 28px; padding: 0; color: var(--st-muted); }
-.st-run { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--st-line); border-radius: 9px; background: var(--st-soft); font-size: 12px; }
+.st-run { margin: 0 0 18px; padding: 12px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 12px; }
 .st-run-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }.st-run-heading strong { font-size: 12px; }
 .st-run-route, .st-run-status { margin: 7px 0 0; color: var(--st-muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .st-run details { margin-top: 9px; }.st-run summary { cursor: pointer; min-height: 32px; padding: 6px 0; color: var(--st-muted); font-weight: 650; }
@@ -291,7 +291,7 @@ body.st-body #st-app .st-app-name h1 { margin:0; color:var(--st-text)!important;
 .st-panel-backdrop { position:absolute; inset:0; z-index:40; width:100%; height:100%; border:0; background:#0008; cursor:default; }
 .st-connection { flex:none; margin:8px 24px; padding:12px 15px; border:1px solid var(--st-line); border-radius:12px; background:var(--st-surface); }.st-connection strong { font-size:14px; }.st-connection p { font-size:12px; line-height:1.6; }#st-notice { flex:none; margin:8px 24px; }.st-stream-status { flex:none; width:100%; max-width:860px; margin:0 auto; padding:0 24px 10px; font-size:12px; }
 .st-notice { border-color:var(--st-line); background:var(--st-soft); color:var(--st-text); font-size:13px; line-height:1.7; }.st-notice.is-error { border-color:#b76c6c70; background:var(--st-soft); color:var(--st-text); }
-.st-run { padding:14px 16px; border-radius:12px; font-size:13px; }.st-run-heading strong { font-size:13px; }.st-run-route,.st-run-status { font-size:12px; line-height:1.7; }.st-step strong,.st-step pre { font-size:12px; }
+.st-run { padding:14px 0; font-size:13px; }.st-run-heading strong { font-size:13px; }.st-run-route,.st-run-status { font-size:12px; line-height:1.7; }.st-step strong,.st-step pre { font-size:12px; }
 .st-file-chip { font-size:12px; border-radius:9px; }.st-artifact,.st-resource-row { padding:14px; border-radius:12px; }.st-resource-copy strong { font-size:14px; }.st-resource-copy p { font-size:13px; line-height:1.7; }
 .st-body .st-dialog { position:fixed; width:min(620px,calc(100vw - 32px)); max-width:620px; max-height:min(86dvh,900px); margin:auto; padding:0; overflow:auto; border:1px solid var(--st-line); border-radius:20px; background:var(--st-surface); color:var(--st-text); box-shadow:0 24px 90px #0005; }.st-dialog::backdrop { background:#0008; backdrop-filter:blur(4px); }.st-dialog-header { position:sticky; top:0; z-index:1; padding:17px 22px; border-color:var(--st-line); background:var(--st-surface); }.st-dialog h2 { color:var(--st-text); font-size:19px; font-weight:650; letter-spacing:-.03em; }.st-dialog-content { padding:22px; }.st-dialog-description { margin-bottom:18px; color:var(--st-muted); font-size:14px; line-height:1.75; }
 .st-form label,.st-field { color:var(--st-text); font-size:14px; font-weight:550; }.st-body :is(.st-form,.st-field) :is(input,select,textarea),.st-copy-fallback { border-color:var(--st-line); border-radius:10px; background:var(--st-input); color:var(--st-text); font-size:15px; line-height:1.7; }.st-form-help { font-size:12px; }.st-model-option strong { font-size:14px; }.st-model-id,.st-model-capabilities { font-size:12px; }.st-model-meta { font-size:11px; }.st-model-summary { font-size:12px; }
@@ -733,7 +733,6 @@ html[data-admin-theme=dark] .st-body .st-service-icon--monochrome { filter:brigh
 @keyframes st-activity-shimmer { from { background-position:150% 0; } to { background-position:-150% 0; } }
 @keyframes st-activity-pulse { 0%,100% { opacity:1; } 50% { opacity:.5; } }
 @media (max-width:620px) {
-  .st-activity { padding:12px; }
   .st-activity-steps { max-height:min(44dvh,380px); margin-inline:-3px; }
   .st-activity .st-step-heading { min-height:44px; column-gap:7px; padding:9px 5px; }
   .st-step-label { font-size:13px; }
