@@ -847,7 +847,7 @@ body.st-body #st-history :is(.admin-nav-link,.ap-account-reset,.ap-account-manag
 body.st-body #st-history :is(.admin-nav-link,.ap-account-reset,.ap-account-manage,.ap-logout):hover { background:var(--st-hover)!important; }
 body.st-body #st-history .admin-nav-link.is-active { background:var(--st-selected)!important; }
 body.st-body #st-history .admin-utilities { display:flex; margin:4px 0 0; padding:4px 0 0; border:0; border-top:1px solid var(--st-line); }
-body.st-body #st-history .ap-logout { color:var(--st-danger)!important; }
+body.st-body #st-history .ap-logout { background:transparent!important; color:var(--st-danger)!important; }
 body.st-body #st-history .ap-logout svg { width:17px; height:17px; }
 body.st-body #st-history .ap-account-status { margin:4px 10px; color:var(--st-muted); font-size:12px; }
 body.st-body .st-sidebar-administration { flex:none; padding:8px 11px; color:var(--st-text); font-size:14px; }
