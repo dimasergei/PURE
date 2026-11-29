@@ -103,7 +103,7 @@ test('Studio is gated before requests for true TEAM and delegated TEAM even with
 test('missing provider setup honestly disables generation while models, saved threads and work context remain usable', async t => {
   const api = fixture(); api.configured = false; api.connected = false;
   const h = await harness(t, api);
-  assert.equal(h.$('app').hidden, false); assert.match(h.$('connection-detail').textContent, /not been configured on the server/);
+  assert.equal(h.$('app').hidden, false); assert.match(h.$('connection-detail').textContent, /OpenRouter is not connected/);
   await h.choose(models[3].id);
   h.$('context-open').click(); const form = h.$('dialog-content').querySelector('form'); form.elements.focus.value = 'suppliers'; form.elements.context.value = 'Compare lead times and payment terms.'; submit(h, form); await settle();
   await h.submit('Prepare this draft.');

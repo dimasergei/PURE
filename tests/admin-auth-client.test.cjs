@@ -348,6 +348,10 @@ test('TEAM sees only Orders and Inventory, account identity, and a reset action 
       assert.equal(doc.querySelector('.ap-top-admin-label').textContent, 'TEAM');
       assert.equal(doc.documentElement.dataset.adminRole, 'TEAM');
       assert.equal(api.calls.filter(call => call.body?.action === 'request_setup').length, 0);
+      assert.equal(doc.querySelector('.ap-account').open, false);
+      assert.equal(doc.querySelector('.ap-account-actions').hidden, true);
+      doc.querySelector('.ap-account-identity').click(); await new Promise(resolve => dom.window.setTimeout(resolve, 5));
+      assert.equal(doc.querySelector('.ap-account-actions').hidden, false);
       doc.querySelector('.ap-account-reset').click(); await settle();
       assert.deepEqual(api.calls.at(-1).body, { action: 'request_setup', username: api.identity.username, return_to: workspace });
       assert.equal(doc.querySelector('.ap-account-status').hidden, false);

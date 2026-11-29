@@ -53,8 +53,12 @@
     const status = state.status;
     $('connection').hidden = readyToSend();
     $('connect-retry').hidden = !status;
-    $('connection-title').textContent = !status ? 'Connecting to Studio…' : !status.configured ? 'Studio is ready for setup' : 'The model connection needs attention';
-    $('connection-detail').textContent = !status ? 'Loading your saved work and model catalogue.' : !status.configured ? 'An OpenRouter key has not been configured on the server. You can prepare conversations and work context now.' : status.error?.message || 'The provider could not be reached. Your saved conversations and context are still available.';
+    $('connection-title').textContent = !status ? 'Connecting to Studio…' : !status.configured ? 'Connect OpenRouter' : 'The model connection needs attention';
+    $('connection-detail').textContent = !status ? 'Loading your saved work and model catalogue.' : !status.configured ? 'OpenRouter is not connected. You can prepare chats and context.' : status.error?.message || 'The provider could not be reached. Your saved conversations and context are still available.';
+  }
+  function resizeComposer() {
+    const input = $('input'); input.style.height = 'auto';
+    input.style.height = Math.max(40, Math.min(128, input.scrollHeight)) + 'px';
   }
   function controls() {
     const busy = locked(), model = state.thread.model;
@@ -66,13 +70,16 @@
     $('model-open').disabled = busy; $('context-open').disabled = busy;
     $('thread-options').disabled = !state.thread.id || busy;
     $('thread-title').textContent = state.thread.title;
+    $('thread-title').title = state.thread.title;
     $('model-label').textContent = modelName(model);
     $('model-open').title = model || 'Choose a model';
     $('focus-label').textContent = focuses[state.thread.focus] || focuses.general;
     $('context-open').setAttribute('aria-label', 'Work focus: ' + (focuses[state.thread.focus] || focuses.general) + '. Edit context and instructions');
-    $('save-status').textContent = state.loading ? 'Loading conversation…' : state.busy ? 'Saving…' : state.streaming ? 'Generating a response…' : state.thread.active_request ? 'A response is running. Reload to check its status.' : state.thread.id ? 'Saved conversation' : 'Choose a model and make a start.';
-    $('input-help').textContent = !readyToSend() ? 'Prepare your message while the connection is set up.' : !model ? 'Choose a model before sending.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose an available model.' : 'Enter to send · Shift + Enter for a new line';
+    $('save-status').textContent = state.loading ? 'Loading…' : state.busy ? 'Saving…' : state.streaming ? 'Writing…' : state.thread.active_request ? 'Reply running' : state.thread.id ? 'Saved' : 'Draft';
+    $('save-status').dataset.state = state.loading || state.busy || state.streaming || state.thread.active_request ? 'busy' : state.thread.id ? 'saved' : 'new';
+    $('input-help').textContent = !readyToSend() ? 'Draft now. Connect OpenRouter to send.' : !model ? 'Choose a model to send.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose another model.' : 'Enter sends · Shift + Enter adds a line';
     for (const row of document.querySelectorAll('.st-thread-row')) row.disabled = Boolean(state.busy || state.streaming);
+    resizeComposer();
   }
   function historyList(container, query = state.search) {
     container.replaceChildren();
@@ -468,6 +475,7 @@
   $('logout').onclick = async () => { try { await auth.logout(); } catch (error) { notice(failure(error), true); } };
   window.addEventListener('pure-admin-auth-change', event => { if (!event.detail?.authenticated || !allowed() || (state.identity && state.identity !== auth.username)) reset(); if (allowed()) void unlock(); });
   window.addEventListener('pagehide', () => { if (state.streaming) state.streaming.controller.abort(); });
+  window.addEventListener('resize', resizeComposer);
   auth.bindForm({ form: $('login-form'), heading: $('login-heading'), description: $('login-description'), status: $('login-status'), error: $('login-error'), workspace: 'studio', onAuthenticated: unlock });
   render();
 })();

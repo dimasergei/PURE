@@ -43,7 +43,7 @@
     impersonating = signedIn && role === 'TEAM' && viewed && accountIdPattern.test(viewed.account_id) &&
       viewed.username === username && typeof viewed.admin_username === 'string' && /^[a-z0-9][a-z0-9._-]{2,31}$/.test(viewed.admin_username)
       ? Object.freeze({ account_id: viewed.account_id, username, admin_username: viewed.admin_username }) : null;
-    canManageTeam = signedIn && role === 'ADMIN' && value.can_manage_team === true && !impersonating;
+    canManageTeam = signedIn && value.can_manage_team === true && (role === 'ADMIN' || Boolean(impersonating));
     const allowed = role === 'ADMIN' ? ['orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'];
     workspaces = Object.freeze(signedIn && Array.isArray(value.workspaces) ? allowed.filter(name => value.workspaces.includes(name)) : []);
     redirecting = Boolean(signedIn && currentWorkspace && !workspaces.includes(currentWorkspace));

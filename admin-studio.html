@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin-dashboard.css?v=20261117c"><link rel="stylesheet" href="/admin-experience.css?v=20261128-shared-nav"><link rel="stylesheet" href="/admin-violet.css?v=20261117b">
-  <link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-studio"><link rel="stylesheet" href="/admin-studio.css?v=20261128-studio">
+  <link rel="stylesheet" href="/admin-workspace-shell.css?v=20261128-account-menu"><link rel="stylesheet" href="/admin-studio.css?v=20261128-studio-compact">
   <link rel="icon" type="image/svg+xml" href="/favicon-pure.svg?v=20261117b"><meta name="theme-color" content="#ffffff">
 </head>
 <body class="st-body">
@@ -32,32 +32,29 @@
       <div class="admin-utilities ap-sidebar-tools"><button id="st-logout" class="mk-quiet" type="button">Log out</button></div><div class="ap-sidebar-footer"><span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span></div>
     </aside>
     <div class="ap-workspace-body">
-      <header class="st-title"><div><h1>Studio</h1><p>Room to think. Space to get work done.</p></div><div class="st-title-actions"><button id="st-history-open" class="st-button st-history-toggle" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h12"/></svg> History</button><button id="st-new" class="st-button st-primary" type="button"><span aria-hidden="true">+</span> New chat</button></div></header>
+      <header class="st-title"><h1>Studio</h1><div class="st-title-actions"><button id="st-history-open" class="st-button st-history-toggle" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h12"/></svg> History</button><button id="st-new" class="st-button st-primary" type="button"><span aria-hidden="true">+</span> New chat</button></div></header>
       <section id="st-connection" class="st-connection" aria-live="polite"><div><strong id="st-connection-title">Connecting to Studio…</strong><p id="st-connection-detail">Loading your saved work and model catalogue.</p></div><button id="st-connect-retry" class="st-text-button" type="button" hidden>Check again</button></section>
       <div id="st-notice" class="st-notice" role="status" aria-live="polite" hidden></div>
       <div class="st-workbench">
         <aside id="st-history" class="st-history" aria-label="Saved conversations">
           <div class="st-history-heading"><h2>Conversations</h2><span id="st-thread-count" class="st-count">0</span></div>
-          <label class="st-search"><span class="st-sr">Search conversations</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="st-history-search" type="search" placeholder="Search conversations" autocomplete="off" maxlength="160"></label>
+          <label class="st-search"><span class="st-sr">Search conversations</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="st-history-search" type="search" placeholder="Search" autocomplete="off" maxlength="160"></label>
           <div id="st-thread-list" class="st-thread-list"></div>
-          <p class="st-history-footnote">Saved to your ADMIN account.</p>
         </aside>
         <section class="st-conversation" aria-label="Chat workspace">
-          <header class="st-thread-header"><div class="st-thread-heading"><h2 id="st-thread-title">New conversation</h2><span id="st-save-status" class="st-muted" role="status">Choose a model and make a start.</span></div><button id="st-thread-options" class="st-icon-button" aria-label="Conversation options" aria-haspopup="dialog" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
-          <div class="st-thread-controls"><button id="st-model-open" class="st-model-button" type="button" aria-haspopup="dialog"><span class="st-control-label">MODEL</span><span id="st-model-label">Choose a model</span><span class="st-chevron" aria-hidden="true"></span></button><button id="st-context-open" class="st-context-button" type="button" aria-haspopup="dialog"><span class="st-control-label">WORK FOCUS</span><span id="st-focus-label">General</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m6 4v6"/></svg></button></div>
+          <header class="st-thread-header"><div class="st-thread-heading"><h2 id="st-thread-title">New conversation</h2><span id="st-save-status" class="st-muted" data-state="new" role="status">Draft</span></div><div class="st-thread-controls"><button id="st-model-open" class="st-model-button" type="button" aria-haspopup="dialog"><span class="st-control-label st-sr">Model</span><span id="st-model-label">Choose a model</span><span class="st-chevron" aria-hidden="true"></span></button><button id="st-context-open" class="st-context-button" type="button" aria-haspopup="dialog"><span class="st-control-label st-sr">Work focus</span><span id="st-focus-label">General</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h7m4 0h7M3 17h11m4 0h3M10 4v6m6 4v6"/></svg></button></div><button id="st-thread-options" class="st-icon-button" aria-label="Conversation options" aria-haspopup="dialog" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
           <div id="st-timeline" class="st-timeline" tabindex="0" aria-label="Conversation messages">
-            <section id="st-empty" class="st-empty"><p class="st-eyebrow">PURE STUDIO</p><h2>What are we working on?</h2><p>Bring a question, a rough plan, or the details you want to work through.</p><div id="st-starters" class="st-starters"></div><p class="st-data-note">Studio uses the context you share here. Order and customer data are not added automatically.</p></section>
+            <section id="st-empty" class="st-empty"><h2>Start a conversation</h2><p>Plan the next step, compare options, or work through an idea.</p><div id="st-starters" class="st-starters"></div><p class="st-data-note">Models see the messages and context you share.</p></section>
             <div id="st-messages" class="st-messages"></div>
           </div>
           <div id="st-stream-status" class="st-stream-status" role="status" aria-live="polite" hidden></div>
-          <form id="st-composer" class="st-composer"><label for="st-input" class="st-sr">Message Studio</label><textarea id="st-input" name="message" rows="2" maxlength="16000" placeholder="Ask, plan, or draft something…" aria-describedby="st-input-help"></textarea><div class="st-composer-bottom"><span id="st-input-help">Enter to send · Shift + Enter for a new line</span><button id="st-stop" class="st-button" type="button" hidden><span class="st-stop-symbol" aria-hidden="true"></span> Stop</button><button id="st-send" class="st-button st-primary" type="submit" disabled>Send <span aria-hidden="true">↑</span></button></div></form>
-          <p class="st-chat-footnote">Check important details before acting on a response.</p>
+          <form id="st-composer" class="st-composer"><label for="st-input" class="st-sr">Message Studio</label><textarea id="st-input" name="message" rows="1" maxlength="16000" placeholder="Message Studio…" aria-describedby="st-input-help"></textarea><div class="st-composer-bottom"><span id="st-input-help">Enter sends · Shift + Enter adds a line</span><button id="st-stop" class="st-button" type="button" hidden><span class="st-stop-symbol" aria-hidden="true"></span> Stop</button><button id="st-send" class="st-button st-primary" type="submit" disabled>Send <span aria-hidden="true">↑</span></button></div></form>
         </section>
       </div>
     </div>
   </section>
 </div></main>
 <dialog id="st-dialog" class="st-dialog" aria-labelledby="st-dialog-title"><header class="st-dialog-header"><h2 id="st-dialog-title"></h2><button id="st-dialog-close" class="st-text-button" type="button" aria-label="Close dialog">Close</button></header><div id="st-dialog-content" class="st-dialog-content"></div></dialog>
-<script src="/admin-auth.js?v=20261128-studio"></script><script src="/admin-experience.js?v=20261128-studio" defer></script><script src="/admin-studio.js?v=20261128-studio" defer></script>
+<script src="/admin-auth.js?v=20261128-account-menu"></script><script src="/admin-experience.js?v=20261128-account-menu" defer></script><script src="/admin-studio.js?v=20261128-studio-compact" defer></script>
 </body>
 </html>

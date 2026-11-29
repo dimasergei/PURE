@@ -43,6 +43,10 @@ test('Orders has Orders, Marketing, Inventory and Studio navigation, sidebar, ma
   for(const id of ['refresh-button','logout-button','admin-batches-section','admin-notifications-section','admin-lotus-section']){
     assert.ok(d.getElementById(id),id+' must be preserved');
   }
+  for(const control of root.querySelectorAll('.admin-utilities > button,.admin-utilities > a')){
+    assert.ok(control.querySelector('svg'));
+    assert.equal(control.querySelector('.ap-sidebar-tool-label')?.textContent,control.getAttribute('aria-label'));
+  }
   assert.equal(d.querySelector('#admin-batches-section').hidden,true);
   dom.window.close();
 });

@@ -40,7 +40,7 @@
     login.append(left,main);
   }
 
-  function teamManagement(root,toggle,navigation){
+  function teamManagement(root,navigation){
     let dialog=null,sequence=0,openedBy='',trigger=null;
     function close(restoreFocus=true){
       sequence++;
@@ -53,8 +53,8 @@
       root.inert=false;
       delete document.documentElement.dataset.teamDialogOpen;
       if(restoreFocus&&window.PureAdminAuth?.canManageTeam){
-        const target=window.matchMedia?.('(max-width: 840px)').matches?toggle:trigger;
-        target?.focus();
+        if(window.matchMedia?.('(max-width: 840px)').matches)navigation.open();
+        trigger?.focus();
       }
       openedBy='';trigger=null;
     }
@@ -195,26 +195,35 @@
     window.addEventListener('pure-admin-auth-change',render);render();
   }
 
-  function accountPanel(sidebar,root,toggle,navigation){
-    const panel=el('section','ap-account');
+  function accountPanel(sidebar,root,navigation){
+    const panel=el('details','ap-account');
     panel.setAttribute('aria-label','Signed-in account');
-    const identity=el('div','ap-account-identity');
+    const identity=el('summary','ap-account-identity');
     const name=el('span','ap-account-name');
     const role=el('span','ap-account-role');
+    const actions=el('div','ap-account-actions');actions.id=root.id+'-account-actions';actions.hidden=true;
+    identity.setAttribute('aria-controls',actions.id);
+    identity.setAttribute('aria-expanded','false');
     const reset=el('button','ap-account-reset','Reset password');
     reset.type='button';
-    const manage=el('button','ap-account-manage','Team management');manage.type='button';manage.hidden=true;manage.dataset.adminOnly='';
-    const manager=teamManagement(root,toggle,navigation);manage.onclick=()=>void manager.open(manage);
+    const manage=el('button','ap-account-manage','Team management');manage.type='button';manage.hidden=true;
+    const manager=teamManagement(root,navigation);manage.onclick=()=>void manager.open(identity);
     const status=el('p','ap-account-status');
     status.setAttribute('role','status');status.hidden=true;
-    identity.append(name,role);panel.append(identity,reset,manage,status);
+    identity.append(name,role);actions.append(reset,manage,status);panel.append(identity,actions);
+    let identityKey='',generation=0;
+    function syncDisclosure(){actions.hidden=!panel.open;identity.setAttribute('aria-expanded',String(panel.open));}
+    panel.addEventListener('toggle',syncDisclosure);
     const nav=sidebar.querySelector('.admin-nav');
     if(nav)nav.after(panel);else sidebar.append(panel);
     function render(){
       const auth=window.PureAdminAuth;
+      const nextIdentity=auth?.authenticated?[auth.username,auth.role,auth.impersonating?.account_id||''].join('\n'):'';
+      if(nextIdentity!==identityKey){identityKey=nextIdentity;generation++;panel.open=false;syncDisclosure();status.hidden=true;status.textContent='';reset.disabled=false;}
       panel.hidden=!auth?.authenticated;
       name.textContent=auth?.username||'';
       role.textContent=auth?.role||'';
+      identity.setAttribute('aria-label',auth?.authenticated?auth.username+' '+auth.role+' account options':'Account options');
       manage.hidden=!auth?.canManageTeam;
       for(const label of document.querySelectorAll('.admin-brand-label,.ap-top-admin-label'))label.textContent=auth?.role||'Admin';
       const footer=sidebar.querySelector('.ap-sidebar-footer span:last-child');
@@ -223,12 +232,14 @@
     }
     reset.addEventListener('click',async()=>{
       const auth=window.PureAdminAuth;if(!auth?.authenticated)return;
+      const ticket=generation;
       reset.disabled=true;status.hidden=true;
       try{
         const result=await auth.requestSetup(auth.username,isStudio?'studio':isInventory?'inventory':isMarketing?'marketing':'orders');
+        if(ticket!==generation)return;
         status.textContent=result.message||'A password link has been sent to your registered email.';
-      }catch(error){status.textContent=error.message;}
-      finally{reset.disabled=false;status.hidden=false;}
+      }catch(error){if(ticket===generation)status.textContent=error.message;}
+      finally{if(ticket===generation){reset.disabled=false;status.hidden=false;}}
     });
     window.addEventListener('pure-admin-auth-change',render);
     render();
@@ -267,7 +278,7 @@
         event.preventDefault();
         setOpen(false,true);
       }else if(event.key==='Tab'){
-        const controls=[...sidebar.querySelectorAll('button:not(:disabled),a[href]')].filter(node=>node.getClientRects().length);
+        const controls=[...sidebar.querySelectorAll('button:not(:disabled),a[href],summary')].filter(node=>!node.closest('[hidden]')&&node.getClientRects().length);
         const first=controls[0],last=controls[controls.length-1];
         if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
         if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
@@ -276,7 +287,7 @@
     window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail?.authenticated)setOpen(false);});
     mobile?.addEventListener('change',()=>setOpen(false));
     setOpen(false);
-    return {close:(returnFocus=false)=>setOpen(false,returnFocus)};
+    return {open:()=>setOpen(true),close:(returnFocus=false)=>setOpen(false,returnFocus)};
   }
 
   function workspaceLayout(){
@@ -312,6 +323,13 @@
       }
       sidebar.append(el('div','ap-sidebar-footer','<span class="ap-status-dot" aria-hidden="true"></span><span>PRIVATE ADMIN ACCESS</span>'));
     }
+    // Preserve existing handlers and links while giving icon utilities one readable row each.
+    for(const control of sidebar.querySelectorAll('.admin-utilities > button,.admin-utilities > a')){
+      if(!control.textContent.trim()){
+        const label=el('span','ap-sidebar-tool-label');label.textContent=control.getAttribute('aria-label')||control.title||'';
+        control.append(label);
+      }
+    }
     const top=el('div','ap-workspace-topbar');
     const context=el('div','ap-workspace-context');
     const logo=el('span','ap-top-wordmark pure-wordmark','PURE');
@@ -328,7 +346,7 @@
     top.append(toggle,context,site);
     body.prepend(top);
     const navigation=mobileNav(root,sidebar,body,toggle);
-    accountPanel(sidebar,root,toggle,navigation);
+    accountPanel(sidebar,root,navigation);
     teamViewBanner(body,top);
     const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':isStudio?'.st-title':'.iv-title');
     if(pageHead){
