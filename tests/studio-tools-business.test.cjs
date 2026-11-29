@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {randomUUID,createHash}=require('node:crypto');
 const {fixture}=require('./helpers/studio-storage-fixture.cjs');
 const tools=require('../lib/studio-tools');
+const {createStudioStore}=require('../lib/studio-store');
 let f,db,tables,queries,rpcCalls,base;
 const sqlTables=new Set(['pure_stock_items','pure_stock_events','enterprise_customer_requests','enterprise_customer_request_events']);
 function projected(row,columns){if(columns==='*')return{...row};let depth=0,token='',names=[];for(const char of columns+','){if(char==='(')depth++;if(char===')')depth--;if(char===','&&!depth){const match=/^\s*([a-z_]+)/.exec(token);if(match)names.push(match[1]);token='';}else token+=char;}return Object.fromEntries(names.filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]));}
@@ -18,6 +19,31 @@ test('native business tools revalidate current ADMIN and expose the actual memor
 const definitions=await tools.list(base);assert.equal(definitions.find(row=>row.name==='remember').input_schema.properties.content.maxLength,4000);assert.match(definitions.find(row=>row.name==='update_request').description,/visible in the customer account/);
 await assert.rejects(execute('list_inventory',{}, {actor:{...f.actor,role:'TEAM'}}),{code:'ACCESS_DENIED'});assert.equal(queries.length,0);
 await f.pg.query('update pure_admin.accounts set active=false where owner_hash=$1',[f.owner]);await assert.rejects(execute('list_inventory'),{code:'ACCESS_DENIED'});assert.equal(queries.length,0);
+});
+test('Work connection context is owner-scoped, run-scoped and reflects current grants and cost without secret fields',async()=>{
+const enabled=randomUUID(),disabled=randomUUID(),foreign=randomUUID(),missing=randomUUID();
+const value={name:'Enabled fixture',endpoint:'https://tools.fixture.com/mcp?token=never-expose-query',auth_type:'bearer',state:'connected',allow_writes:true,cost_kind:'free',tool_count:46,secret:{ciphertext:'never-expose-envelope'},error:'never-expose-error'};
+let row=await f.store.recordPut({namespace:'connection',key:enabled,value});
+await f.store.recordPut({namespace:'connection',key:disabled,value:{...value,name:'Disabled fixture'}});
+await createStudioStore({db:f.db,ownerHash:f.other}).recordPut({namespace:'connection',key:foreign,value:{...value,name:'Another owner fixture'}});
+const ctx={...base,run:{...base.run,connection_ids:[enabled,foreign,missing,enabled]},enabled_connection_ids:[disabled]};
+const prepared=await tools.prepareContext(ctx);
+assert.deepEqual(prepared.enabled_connections,[{id:enabled,name:'Enabled fixture',state:'connected',allow_writes:true,cost_kind:'free',tool_count:46},
+...([foreign,missing].map(id=>({id,name:null,state:'unavailable',allow_writes:false,cost_kind:'unknown',tool_count:0})))]);
+assert.ok(!JSON.stringify(prepared).includes('never-expose'));assert.ok(!JSON.stringify(prepared).includes('Another owner fixture'));assert.ok(!JSON.stringify(prepared).includes(disabled));
+assert.deepEqual(rpcCalls.filter(call=>call.name.endsWith('_record_get')).map(call=>call.args.p_key).sort(),[enabled,foreign,missing].sort());
+row=await f.store.recordPut({namespace:'connection',key:enabled,version:row.version,value:{...value,name:'Current fixture',state:'needs_authorization',allow_writes:false,cost_kind:'paid',tool_count:12}});
+const current=(await tools.prepareContext(ctx)).enabled_connections[0];assert.deepEqual(current,{id:enabled,name:'Current fixture',state:'needs_authorization',allow_writes:false,cost_kind:'paid',tool_count:12});
+await f.store.recordDelete({namespace:'connection',key:enabled,version:row.version});
+assert.equal((await tools.prepareContext(ctx)).enabled_connections[0].state,'unavailable');
+await f.pg.query('update pure_admin.accounts set active=false where owner_hash=$1',[f.owner]);await assert.rejects(tools.prepareContext(ctx),{code:'ACCESS_DENIED'});
+});
+test('Chat context does not expose saved connection records or claim web execution access',async()=>{
+const id=randomUUID();await f.store.recordPut({namespace:'connection',key:id,value:{name:'Chat-hidden fixture',state:'connected',allow_writes:true,cost_kind:'free'}});
+const prepared=await tools.prepareContext({...base,run:{...base.run,mode:'chat',connection_ids:[id]},enabled_connection_ids:[id]});
+assert.deepEqual(prepared.enabled_connections,[]);assert.match(prepared.context_text,/No execution tools are available/);
+assert.doesNotMatch(prepared.context_text,/Public page fetching and encyclopedia reference search are available/);
+assert.ok(!JSON.stringify(prepared).includes('Chat-hidden fixture'));assert.equal(rpcCalls.some(call=>call.name.endsWith('_record_get')),false);
 });
 test('orders use actual unified source filters, bounded summaries and source-bound details',async()=>{
 const rows=orderData(),active=(await execute('list_orders')).content;assert.equal(active.pagination.total,2);assert.ok(active.orders.some(row=>row.id===rows.research.id));assert.ok(!JSON.stringify(active).includes('internal_status_history'));

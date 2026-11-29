@@ -32,6 +32,70 @@ test('Auto Free sends without manual selection; Chat has no external tools and s
   const body = calls(h.api, 'run_start')[0].body; assert.deepEqual(body.routing, { mode: 'auto_free' }); assert.equal(body.mode, 'chat'); assert.deepEqual(body.enabled_connection_ids, []);
   assert.match(h.$('messages').textContent, /A useful result/); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /Free model.*free.*Eligible for this task/); assert.equal(calls(h.api, 'chat').length, 0);
 });
+test('an explicit Work selection wins over a late saved Chat run response', async t => {
+  const api = fixture(), h = await harness(t, api); await h.send('Saved Chat task.'); const threadId = api.runs[0].thread_id;
+  h.$('new').click(); await settle(); api.holdRunsList = true; h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle();
+  assert.ok(api.releaseRunsList); h.doc.querySelector('[data-mode=work]').click(); assert.equal(h.doc.querySelector('[data-mode=work]').getAttribute('aria-pressed'), 'true');
+  api.releaseRunsList(); await settle(); assert.equal(h.doc.querySelector('[data-mode=work]').getAttribute('aria-pressed'), 'true');
+  await h.send('Run the requested Work task.'); assert.equal(calls(api, 'run_start').at(-1).body.mode, 'work');
+});
+for (const phase of ['preparing', 'active']) test('old saved activity cannot replace a newer Work run while it is ' + phase, async t => {
+  const api = fixture(), fetch = api.fetch; let holdSettings = false, releaseSettings;
+  api.fetch = async (input, options) => { const response = await fetch(input, options); if (holdSettings && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings') return new Promise(resolve => { releaseSettings = () => resolve(response); }); return response; };
+  const h = await harness(t, api); await h.send('Earlier Chat task.'); const previous = api.runs[0];
+  h.$('new').click(); await settle(); api.holdRunsList = true; h.doc.querySelector('[data-thread-id="' + previous.thread_id + '"]').click(); await settle(); assert.ok(api.releaseRunsList);
+  h.doc.querySelector('[data-mode=work]').click(); api.mode = 'hold'; holdSettings = phase === 'preparing'; await h.send('Continue with a new live Work task.');
+  if (phase === 'preparing') { assert.ok(releaseSettings); assert.equal(calls(api, 'run_start').length, 1); api.holdRunRead = true; }
+  api.releaseRunsList(); await settle();
+  if (phase === 'preparing') { assert.equal(api.releaseRunRead, undefined); releaseSettings(); await settle(); }
+  const active = api.runs.at(-1), request = calls(api, 'run_start').at(-1); assert.notEqual(active.id, previous.id); assert.equal(active.mode, 'work');
+  assert.equal(request.signal.aborted, false); assert.equal(h.$('stop').hidden, false); assert.equal(h.$('send').hidden, true); assert.equal(h.doc.querySelector('[data-mode=work]').getAttribute('aria-pressed'), 'true');
+  api.delta(active, 'Fresh progress from the current Work task.'); await settle(); assert.match(h.$('messages').textContent, /Fresh progress from the current Work task/);
+  h.$('stop').click(); await settle(); assert.equal(calls(api, 'run_cancel')[0].body.run_id, active.id); assert.equal(active.status, 'cancelled');
+});
+test('Work waits for fresh connection settings and an older initial load cannot overwrite them', async t => {
+  const api = fixture(), fetch = api.fetch, pendingSettings = []; api.connections.push({ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' });
+  api.fetch = async (input, options) => { const response = await fetch(input, options); if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings') return new Promise(resolve => pendingSettings.push(() => resolve(response))); return response; };
+  const h = await harness(t, api); assert.equal(pendingSettings.length, 1);
+  api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 }; h.doc.querySelector('[data-mode=work]').click(); await h.send('Verify the connected repository.');
+  assert.equal(pendingSettings.length, 2); assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('input').value, 'Verify the connected repository.');
+  pendingSettings[1](); await settle(); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [id(81)]);
+  pendingSettings[0](); await settle(); await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, true);
+});
+test('Work refreshes connections authorized in another tab and preserves free connected scope', async t => {
+  const api = fixture(); api.connections = [{ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }]; api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
+  const h = await harness(t, api);
+  api.connections.push({ id: id(82), name: 'Vercel', state: 'connected', cost_kind: 'free' }, { id: id(83), name: 'Supabase', state: 'connected', cost_kind: 'free' }, { id: id(84), name: 'Paid service', state: 'connected', cost_kind: 'paid' }, { id: id(85), name: 'Unverified fees', state: 'connected', cost_kind: 'unknown' }, { id: id(86), name: 'Disconnected', state: 'error', cost_kind: 'free' });
+  api.settings = { value: { enabled_connection_ids: [81, 82, 83, 84, 85, 86].map(id) }, version: 2 };
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Check the three connected services.');
+  const body = calls(api, 'run_start')[0].body; assert.equal(body.mode, 'work'); assert.deepEqual(body.routing, { mode: 'auto_free' }); assert.deepEqual(body.enabled_connection_ids, [81, 82, 83].map(id));
+});
+test('Work waits for queued Enable for Work preference saves before preparing its connections', async t => {
+  const api = fixture(), fetch = api.fetch, releaseSaves = [];
+  api.connections.push({ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }, { id: id(82), name: 'Vercel', state: 'connected', cost_kind: 'free' }); api.settings = { value: { enabled_connection_ids: [] }, version: 1 };
+  api.fetch = (input, options) => new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings_save' ? new Promise(resolve => { releaseSaves.push(() => resolve(fetch(input, options))); }) : fetch(input, options);
+  const h = await harness(t, api); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('input[type=checkbox]'); use.checked = true; use.dispatchEvent(new h.window.Event('change')); await settle(); assert.equal(releaseSaves.length, 1);
+  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Use the account I just enabled.'); assert.equal(calls(api, 'run_start').length, 0);
+  await h.panel('Connections'); const second = h.$('dialog-content').querySelectorAll('input[type=checkbox]')[1]; second.checked = true; second.dispatchEvent(new h.window.Event('change')); h.$('dialog-close').click();
+  releaseSaves[0](); await settle(); assert.equal(releaseSaves.length, 2); assert.equal(calls(api, 'run_start').length, 0);
+  releaseSaves[1](); await settle(); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [id(81), id(82)]);
+});
+test('a failed Work connection refresh preserves the draft and starts no partial task', async t => {
+  const api = fixture(), fetch = api.fetch; let failConnections = false;
+  api.connections.push({ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }); api.settings = { value: { enabled_connection_ids: [id(81)] }, version: 1 };
+  api.fetch = (input, options) => failConnections && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'connections' ? Promise.resolve(new Response(JSON.stringify({ error: 'Connections temporarily unavailable.' }), { status: 503 })) : fetch(input, options);
+  const h = await harness(t, api); failConnections = true; h.doc.querySelector('[data-mode=work]').click(); await h.send('Keep this exact task draft.');
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0); assert.equal(h.$('input').value, 'Keep this exact task draft.'); assert.match(h.$('notice').textContent, /Connections temporarily unavailable/);
+  failConnections = false; await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start')[0].body.enabled_connection_ids, [id(81)]);
+});
+test('a rejected connection preference save is visible and cannot silently start a task with old grants', async t => {
+  const api = fixture(), fetch = api.fetch; api.connections.push({ id: id(81), name: 'GitHub', state: 'connected', cost_kind: 'free' }); api.settings = { value: { enabled_connection_ids: [] }, version: 1 };
+  api.fetch = (input, options) => new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings_save' ? Promise.resolve(new Response(JSON.stringify({ error: 'Preferences changed in another tab.' }), { status: 409 })) : fetch(input, options);
+  const h = await harness(t, api); await h.panel('Connections'); const use = h.$('dialog-content').querySelector('input[type=checkbox]'); use.checked = true; use.dispatchEvent(new h.window.Event('change')); await settle();
+  h.$('dialog-close').click(); h.doc.querySelector('[data-mode=work]').click(); await h.send('Use the newly enabled account.');
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('input').value, 'Use the newly enabled account.'); assert.match(h.$('notice').textContent, /preferences could not be saved/);
+  await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, false);
+});
 test('paid routing requires an explicit priced choice and a positive bounded budget', async t => {
   const h = await harness(t); h.$('model-open').click(); assert.equal(h.doc.querySelector('[data-model="test/paid"]'), null);
   const select = h.$('dialog-content').querySelector('select'); select.value = 'all'; select.dispatchEvent(new h.window.Event('change')); h.doc.querySelector('[data-model="test/paid"]').click();

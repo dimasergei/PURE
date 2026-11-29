@@ -6,7 +6,7 @@
   const focuses = { general: 'General', suppliers: 'Suppliers', logistics: 'Logistics', fulfillment: 'Fulfillment', strategy: 'Strategy' };
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
-  const state = { mode: 'chat', routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
+  const state = { mode: 'chat', modeRevision: 0, runRevision: 0, routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
@@ -386,9 +386,10 @@
   }
   async function restoreRun(threadId) {
     if (!enhanced() || !runs) return;
-    const epoch = state.epoch, selection = state.selection;
-    try { const result = await api('runs&thread_id=' + encodeURIComponent(threadId)); if (!alive(epoch, selection)) return; const list = result.runs || []; const run = list.find(item => !['completed', 'failed', 'cancelled'].includes(item.status)) || list[0]; if (run) { if (['chat', 'work'].includes(run.mode)) state.mode = run.mode; await runs.load(run.id); } else renderRun(); }
-    catch (error) { if (alive(epoch, selection)) notice('Saved work activity could not be loaded. ' + failure(error), true); }
+    const epoch = state.epoch, selection = state.selection, modeRevision = state.modeRevision, runRevision = state.runRevision;
+    const current = () => alive(epoch, selection) && state.runRevision === runRevision;
+    try { const result = await api('runs&thread_id=' + encodeURIComponent(threadId)); if (!current()) return; const list = result.runs || []; const run = list.find(item => !['completed', 'failed', 'cancelled'].includes(item.status)) || list[0]; if (run) { if (state.modeRevision === modeRevision && ['chat', 'work'].includes(run.mode)) state.mode = run.mode; await runs.load(run.id); } else renderRun(); }
+    catch (error) { if (current()) notice('Saved work activity could not be loaded. ' + failure(error), true); }
   }
   async function sendRun(retryText) {
     const entered = typeof retryText === 'string' ? retryText : $('input').value.trim(), attachments = files?.selected() || [];
@@ -396,12 +397,19 @@
     if (workspace?.canRun() === false) { notice('This project is archived. Start a new chat or choose another project to continue.', true); return; }
     const message = entered || 'Please review the attached ' + (attachments.length === 1 ? 'file.' : 'files.');
     if ([...message].length > state.limits.message) { notice('Keep this message within ' + state.limits.message.toLocaleString() + ' characters.', true); return; }
-    const epoch = state.epoch, selection = state.selection; state.busy = true; notice(); controls();
-    try { if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: (message || attachments[0].name).replace(/\s+/g, ' ').slice(0, 72) }); }
+    const epoch = state.epoch, selection = state.selection, mode = state.mode; let workContext = null; state.runRevision++; state.busy = true; notice(); controls();
+    try {
+      if (mode === 'work') {
+        if (!workspace?.prepareRun) throw new Error('Workspace connection settings are unavailable. Reload Studio before starting work.');
+        workContext = await workspace.prepareRun();
+        if (!alive(epoch, selection)) return;
+      }
+      if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: (message || attachments[0].name).replace(/\s+/g, ' ').slice(0, 72) });
+    }
     catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error), true); controls(); } return; }
     if (!alive(epoch, selection)) return;
-    const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode: state.mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: { ...state.routing }, enabled_connection_ids: state.mode === 'work' ? workspace?.enabledConnections() || [] : [] };
-    const project = workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
+    const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: { ...state.routing }, enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
+    const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
     state.busy = false; $('input').value = ''; drafts.delete(currentDraftKey()); files?.clearSelection();
     state.thread.messages.push({ role: 'user', content: message || 'Attached: ' + attachments.map(file => file.name).join(', '), request_id: requestId, status: 'completed' }, { role: 'assistant', content: '', status: 'pending', request_id: requestId }); render(true);
     await runs.start(body);
@@ -583,7 +591,7 @@
   $('attach-open').onclick = () => files?.open($('attach-open'));
   $('workspace-open').onclick = () => workspace?.open('projects', $('workspace-open'));
   $('mobile-workspace').onclick = () => workspace?.open('projects', $('mobile-workspace'));
-  for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked()) { state.mode = item.dataset.mode; controls(); } };
+  for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked()) { state.modeRevision++; state.mode = item.dataset.mode; controls(); } };
 
   const starters = [
     ['suppliers', 'Compare supplier options', 'Turn quotes into a clear comparison', 'Help me compare supplier options. Ask me for the quotes, lead times, minimum quantities, and quality requirements, then build a practical comparison.'],

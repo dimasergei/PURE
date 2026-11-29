@@ -14,6 +14,13 @@ providers can fall back to another verified free model before returning output.
 There is no automatic paid fallback. **Chat** handles conversation and uploads;
 **Work** can inspect sources, use tools, save files, and continue from results.
 
+Chat supplies no execution tools. Work refreshes the enabled account connections
+before submitting a task, and a newer Chat/Work selection takes precedence over
+an older conversation's delayed load. Each model request receives the current
+mode, actual tool names, and a bounded summary of the connections enabled for
+that run. Earlier assistant claims about tool access do not describe the new
+run's capabilities.
+
 Projects group instructions, conversations, and files. Memory contains visible,
 editable workspace or project notes. Attachments remain available in subsequent
 turns, subject to explicit context and file limits. Deleted files are excluded

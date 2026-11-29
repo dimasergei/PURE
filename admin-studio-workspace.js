@@ -3,24 +3,37 @@
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   modules.workspace = ctx => {
     const { node, button, api } = ctx;
-    let projects = [], projectsLoaded = false, connections = [], enabled = new Set(), sequence = 0, currentTab = 'projects', settings = { value: {}, version: 0 }, chosen = false, saving = Promise.resolve();
+    let projects = [], projectsLoaded = false, connections = [], enabled = new Set(), sequence = 0, currentTab = 'projects', settings = { value: {}, version: 0 }, chosen = false, saving = Promise.resolve(), preferenceError = null, preferenceRevision = 0, loadSequence = 0;
     const project = () => projects.find(item => item.id === (ctx.projectId() || ctx.thread().project_id) && !item.archived) || null;
     const canRun = () => !projectsLoaded || !ctx.thread().project_id || Boolean(project());
-    function reset() { sequence++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations')); ctx.projectField.hidden = true; }
+    function reset() { sequence++; loadSequence++; preferenceRevision++; projects = []; projectsLoaded = false; connections = []; enabled.clear(); settings = { value: {}, version: 0 }; chosen = false; saving = Promise.resolve(); preferenceError = null; ctx.projectSelect.replaceChildren(node('option', null, 'All conversations')); ctx.projectField.hidden = true; }
     function options() {
       const selected = ctx.projectId(); ctx.projectSelect.replaceChildren();
       const all = node('option', null, 'All conversations'); all.value = ''; ctx.projectSelect.append(all);
       for (const item of projects.filter(item => !item.archived)) { const option = node('option', null, item.name); option.value = item.id; ctx.projectSelect.append(option); }
       ctx.projectSelect.value = selected || ''; ctx.projectField.hidden = false; ctx.controls(); if (!canRun()) ctx.notice('This project is archived. Start a new chat or choose another project to continue.');
     }
-    async function load() {
-      const epoch = ctx.epoch();
-      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!ctx.alive(epoch)) return; projects = result.projects || []; projectsLoaded = true; settings = preferences.settings || { value: {}, version: 0 }; connections = linked.connections || []; enabled = new Set(Array.isArray(settings.value?.enabled_connection_ids) ? settings.value.enabled_connection_ids : []); if (!chosen && projects.some(item => item.id === settings.value?.default_project_id)) ctx.onProject(settings.value.default_project_id); options(); }
-      catch (error) { if (ctx.alive(epoch)) ctx.notice('Workspace settings could not be loaded. ' + error.message, true); }
+    async function load({ throwOnError = false } = {}) {
+      const epoch = ctx.epoch(), ticket = ++loadSequence, revision = preferenceRevision;
+      const current = () => ctx.alive(epoch) && ticket === loadSequence && revision === preferenceRevision;
+      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!current()) return false; projects = result.projects || []; projectsLoaded = true; settings = preferences.settings || { value: {}, version: 0 }; connections = linked.connections || []; enabled = new Set(Array.isArray(settings.value?.enabled_connection_ids) ? settings.value.enabled_connection_ids : []); preferenceError = null; if (!chosen && projects.some(item => item.id === settings.value?.default_project_id)) ctx.onProject(settings.value.default_project_id); options(); return true; }
+      catch (error) { if (current()) { ctx.notice('Workspace settings could not be loaded. ' + error.message, true); if (throwOnError) throw error; } return false; }
     }
     function preferences(changes) {
       const epoch = ctx.epoch();
-      saving = saving.catch(() => {}).then(async () => { if (!ctx.alive(epoch)) return; const result = await api('settings_save', { version: settings.version, value: { ...(settings.value || {}), ...changes } }); if (ctx.alive(epoch)) settings = result.settings; }).catch(error => { if (ctx.alive(epoch)) ctx.notice('Workspace preferences could not be saved. ' + error.message, true); });
+      preferenceRevision++;
+      saving = saving.catch(() => {}).then(async () => { if (!ctx.alive(epoch)) return; const result = await api('settings_save', { version: settings.version, value: { ...(settings.value || {}), ...changes } }); if (ctx.alive(epoch)) { settings = result.settings; preferenceError = null; } }).catch(error => { if (ctx.alive(epoch)) { preferenceError = error; ctx.notice('Workspace preferences could not be saved. ' + error.message, true); } });
+    }
+    const enabledConnections = () => [...enabled].filter(id => connections.some(item => item.id === id && item.state === 'connected' && item.cost_kind === 'free'));
+    async function prepareRun() {
+      const epoch = ctx.epoch();
+      let pendingSave;
+      do { pendingSave = saving; await pendingSave; if (!ctx.alive(epoch)) return null; } while (pendingSave !== saving);
+      const failedSave = preferenceError;
+      if (!await load({ throwOnError: true })) throw new Error('Workspace settings changed while this task was preparing. Try sending again.');
+      if (failedSave) throw new Error('Workspace preferences could not be saved. Review your enabled connections and try again.');
+      if (!canRun()) throw new Error('This project is archived. Start a new chat or choose another project to continue.');
+      return { enabled_connection_ids: enabledConnections(), project: project() };
     }
     function useProject(id, persist = true) { chosen = true; ctx.onProject(id); options(); if (persist) preferences({ default_project_id: id || null }); }
     ctx.projectSelect.onchange = () => useProject(ctx.projectSelect.value || null);
@@ -143,6 +156,6 @@
         void request('devices').then(result => { if (!result) return; setup.append(external('Download companion', result.download_url), external('Setup instructions', result.setup_url)); const devices = result.devices || []; if (!devices.length) list.append(node('p', 'st-muted', 'No paired computer. Download and install the companion, then use a pairing code.')); for (const item of devices) { const row = resource(item.name, (item.platform || 'Computer') + ' · ' + item.state + ' · ' + (item.capabilities || []).join(', ')); if (item.roots?.length) row.copy.append(node('p', null, 'Folders: ' + item.roots.join(', '))); row.actions.append(button('Unpair', 'st-text-button', () => confirm('Unpair “' + item.name + '”?', () => perform('device_delete', { id: item.id, version: item.version }, 'Computer unpaired.')))); list.append(row.row); } }).catch(error => say(error.message, true));
       }
     }
-    return { load, open, reset, project, canRun, useProject, enabledConnections: () => [...enabled].filter(id => connections.some(item => item.id === id && item.state === 'connected' && item.cost_kind === 'free')) };
+    return { load, open, reset, project, canRun, useProject, enabledConnections, prepareRun };
   };
 })();

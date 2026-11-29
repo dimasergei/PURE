@@ -10,6 +10,7 @@ const { PGlite } = require('@electric-sql/pglite');
 const auth = require('../lib/admin-auth');
 const agent = require('../lib/studio-agent');
 const provider = require('../lib/studio-provider');
+const nativeTools = require('../lib/studio-tools');
 const { createStudioStore } = require('../lib/studio-store');
 
 // Real PostgreSQL leases, authentication, checkpoints, tool loop and SSE parser.
@@ -94,7 +95,7 @@ async function start(changes = {}) {
     p_attachment_ids: [], p_routing: provider.normalizeRouting({}), p_project_id: null, p_project_version: null, p_connection_ids: [], ...Object.fromEntries(Object.entries(changes).filter(([key]) => key !== 'thread')) });
 }
 async function slice(run, extra = {}) { return agent.executeSlice({ run_id: run.id, actor }, { ...deps(), ...extra }); }
-async function steps(id) { return (await pg.query('select key as step_key,kind,name,status,result,reserved_usd,actual_usd from pure_admin.studio_run_steps where run_id=$1 order by created_at,key', [id])).rows; }
+async function steps(id) { return (await pg.query('select key as step_key,kind,name,status,request,result,reserved_usd,actual_usd from pure_admin.studio_run_steps where run_id=$1 order by created_at,key', [id])).rows; }
 function request(action, body, options = {}) {
   const value = options.token === undefined ? token : options.token;
   return Object.assign(new EventEmitter(), { method: body === undefined ? 'GET' : 'POST', body, url: '/api/customer-config?' + new URLSearchParams({ studio: action, ...(options.query || {}) }),
@@ -115,6 +116,69 @@ function publicSafe(value) {
   for (const secret of [env.OPENROUTER_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
   assert.doesNotMatch(text, /"(?:owner_hash|session_hash|reasoning_details|lease_token)"/);
 }
+
+function capabilityManifest(payload) {
+  const match = /\nCurrent run capabilities:\n([^\n]+)\n/.exec(payload.messages[0].content);
+  assert.ok(match, 'Every provider request includes its current capability manifest');
+  return JSON.parse(match[1]);
+}
+
+test('Chat-to-Work supplies the full native tool manifest and three owner connections despite stale capability claims', async () => {
+  const accounts = [];
+  for (const [name, tool_count] of [['GitHub', 46], ['Vercel', 287], ['Supabase', 27]]) {
+    const id = randomUUID(); accounts.push({ id, name, state: 'connected', allow_writes: true, cost_kind: 'free', tool_count });
+    await publicStore.recordPut({ namespace: 'connection', key: id, value: { name, endpoint: 'https://' + name.toLowerCase() + '.fixture.com/mcp',
+      state: 'connected', auth_type: 'bearer', allow_writes: true, cost_kind: 'free', tool_count, secret: { ciphertext: 'private-connection-envelope' } } });
+  }
+  generation = async payload => {
+    assert.deepEqual(capabilityManifest(payload), { mode: 'chat', tool_names: [], enabled_connections: [] });
+    assert.equal(payload.tools, undefined); assert.match(payload.messages[0].content, /Chat: no execution tools are supplied/);
+    assert.doesNotMatch(payload.messages[0].content, /Public page fetching and encyclopedia reference search are available/);
+    return stream({ content: 'Earlier incorrect claim: no account connectors or list_connections tool are available.' });
+  };
+  const initial = await start({ p_mode: 'chat', p_text: 'Which accounts are available?' });
+  assert.equal((await slice(initial.run, { toolRegistry: nativeTools })).run.status, 'completed');
+  const t = (await pg.query('select public.pure_admin_studio_get_thread($1,$2) result', [owner, initial.run.thread_id])).rows[0].result;
+  generation = async payload => {
+    const manifest = capabilityManifest(payload);
+    assert.equal(manifest.mode, 'work'); assert.deepEqual(manifest.tool_names, payload.tools.map(row => row.function.name));
+    assert.deepEqual(manifest.enabled_connections, accounts);
+    for (const name of ['list_connections', 'find_connection_tools', 'call_connection_tool', 'list_orders', 'computer_action']) assert.ok(manifest.tool_names.includes(name));
+    assert.equal(manifest.tool_names.length, 28); assert.ok(!manifest.tool_names.includes('generate_image_paid'));
+    assert.match(payload.messages[0].content, /supersede earlier assistant claims/);
+    assert.match(payload.messages[0].content, /discover their tools before claiming a service or operation is unavailable/);
+    assert.ok(payload.messages.some(row => row.role === 'assistant' && row.content?.startsWith('Earlier incorrect claim:')));
+    assert.ok(!JSON.stringify(payload).includes('private-connection-envelope')); assert.notEqual(payload.tool_choice, 'required');
+    if (posts.length === 2) return stream({ calls: [callTool('list_connections', {}, 'call_connections')] });
+    const actual = JSON.parse(payload.messages.at(-1).content);
+    assert.deepEqual(actual.map(row => row.id).sort(), accounts.map(row => row.id).sort());
+    return stream({ content: 'GitHub, Vercel and Supabase are enabled; their saved connections were verified.' });
+  };
+  const followup = await start({ thread: t, p_mode: 'work', p_connection_ids: accounts.map(row => row.id), p_text: 'Call list_connections to verify GitHub, Vercel and Supabase.' });
+  const result = await slice(followup.run, { toolRegistry: nativeTools });
+  assert.equal(result.run.status, 'completed'); assert.equal(result.run.tool_calls, 1);
+  assert.equal((await steps(followup.run.id)).find(row => row.kind === 'tool').name, 'list_connections');
+  assert.deepEqual((await steps(initial.run.id))[0].request.tool_names, []);
+  for (const step of (await steps(followup.run.id)).filter(row => row.kind === 'model')) {
+    assert.deepEqual(step.request.tool_names, posts[1].tools.map(row => row.function.name));
+    assert.match(step.request.tools_hash, /^[a-f0-9]{64}$/); assert.match(step.request.prompt_hash, /^[a-f0-9]{64}$/);
+    assert.ok(!JSON.stringify(step.request).includes('private-connection-envelope'));
+  }
+});
+
+test('the capability manifest and audit include only tools actually provided under the paid policy', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  toolDefinitions = [tool(), tool({ id: 'paid_fixture', name: 'paid_fixture', cost_kind: 'paid', max_cost_usd: 0.1 }),
+    tool({ id: 'unbounded_fixture', name: 'unbounded_fixture', cost_kind: 'paid' }), tool({ id: 'invalid/tool', name: 'invalid/tool' })];
+  generation = async payload => {
+    assert.deepEqual(capabilityManifest(payload).tool_names, ['fixture_read', 'paid_fixture']);
+    assert.deepEqual(payload.tools.map(row => row.function.name), ['fixture_read', 'paid_fixture']);
+    return stream({ content: 'A conversational response requires no external action.', usage: { cost: 0.001 } });
+  };
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 1 }) });
+  const result = await slice(run); assert.equal(result.run.status, 'completed'); assert.equal(result.run.tool_calls, 0);
+  assert.deepEqual((await steps(run.id))[0].request.tool_names, ['fixture_read', 'paid_fixture']);
+});
 
 test('real streamed model/tool/model work persists private reasoning, actual results and replay without repeated effects', async () => {
   const artifact = randomUUID(); executeTool = async () => ({ content: 'Verified lead time: seven days.', artifact_ids: [artifact] });
@@ -380,6 +444,62 @@ test('a completed provider step survives checkpoint failure and JSONB key reorde
   assert.equal((await slice(run, { store: interrupted })).run.status, 'waiting'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
   const resumed = await slice(run); assert.equal(resumed.run.status, 'completed'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
   const saved = await store.get(run.id); assert.equal(saved.messages.length, 4); assert.equal(saved.messages.at(-1).content, 'Durable final answer.');
+});
+
+test('completed model replay preserves its audited request when current connection metadata changes', async () => {
+  const id = randomUUID(), connection = await publicStore.recordPut({ namespace: 'connection', key: id, value: {
+    name: 'Original fixture', endpoint: 'https://tools.fixture.com/mcp', state: 'connected', allow_writes: true, cost_kind: 'free', tool_count: 3
+  } });
+  generation = async () => stream({ content: 'Saved conversational answer.' });
+  const { run } = await start({ p_connection_ids: [id] }); let failOnce = true;
+  const interrupted = { ...store, checkpoint: async args => {
+    if (args.p_state === 'completed' && failOnce) { failOnce = false; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic storage interruption.', true); }
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: interrupted, toolRegistry: nativeTools })).run.status, 'waiting');
+  const original = (await steps(run.id))[0].request;
+  await publicStore.recordPut({ namespace: 'connection', key: id, version: connection.version, value: {
+    ...connection.value, name: 'Changed fixture', allow_writes: false, cost_kind: 'unknown', state: 'needs_authorization'
+  } });
+  assert.equal((await slice(run, { toolRegistry: nativeTools })).run.status, 'completed');
+  assert.equal(posts.length, 1); assert.deepEqual((await steps(run.id))[0].request, original);
+  assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved conversational answer.');
+});
+
+test('paid completed replay restores the original step name and reserve despite changed estimates, exhausted call budget and unavailable catalogue', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  const routing = provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.05 });
+  const route = provider.selectRoute({ models: models.map(provider.normalizeModel), routing, requirements: { tools: true } });
+  const id = randomUUID(), connection = await publicStore.recordPut({ namespace: 'connection', key: id, value: {
+    name: 'Original paid fixture', endpoint: 'https://tools.fixture.com/mcp', state: 'connected', allow_writes: true, cost_kind: 'free', tool_count: 3
+  } });
+  generation = async payload => stream({ content: 'Already paid and completed.', usage: { cost: provider.estimateCost(route, payload.messages, payload.tools) } });
+  const { run } = await start({ p_connection_ids: [id], p_routing: routing }); let failOnce = true;
+  const interrupted = { ...store, checkpoint: async args => {
+    if (args.p_state === 'completed' && failOnce) { failOnce = false; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic storage interruption.', true); }
+    return store.checkpoint(args);
+  } };
+  const paused = await slice(run, { store: interrupted, toolRegistry: nativeTools });
+  assert.equal(paused.run.status, 'waiting'); assert.equal(posts.length, 1);
+  const original = (await steps(run.id))[0], reserve = Number(original.reserved_usd);
+  assert.ok(reserve > 0); assert.equal(Number(paused.run.spent_usd), reserve); assert.equal(Number(paused.run.reserved_usd), 0);
+  await publicStore.recordPut({ namespace: 'connection', key: id, version: connection.version, value: {
+    ...connection.value, name: 'A substantially changed connection label', allow_writes: false, cost_kind: 'unknown', state: 'needs_authorization'
+  } });
+  const current = await nativeTools.prepareContext({ actor, db, env, run });
+  const previousManifest = capabilityManifest(posts[0]), changedPrompt = structuredClone(posts[0].messages);
+  changedPrompt[0].content = changedPrompt[0].content.replace(JSON.stringify(previousManifest), JSON.stringify({ ...previousManifest, enabled_connections: current.enabled_connections }));
+  const changedReserve = provider.estimateCost(route, changedPrompt, posts[0].tools);
+  assert.ok(changedReserve > 0); assert.notEqual(changedReserve, reserve);
+  assert.ok(changedReserve + Number(paused.run.spent_usd) > Number(run.budget_usd), 'A fresh request would exceed the remaining budget');
+  const requestsBefore = fetches.length; let catalogCalls = 0;
+  const noCatalogue = { ...provider, catalog: async () => { catalogCalls++; throw new provider.StudioError(503, 'PROVIDER_UNAVAILABLE', 'Synthetic catalogue outage.', true); } };
+  const resumed = await slice(run, { toolRegistry: nativeTools, provider: noCatalogue, maxModelCalls: 1 });
+  assert.equal(resumed.run.status, 'completed'); assert.equal(resumed.run.model_calls, 1);
+  assert.equal(catalogCalls, 0); assert.equal(fetches.length, requestsBefore); assert.equal(posts.length, 1);
+  assert.equal(Number(resumed.run.spent_usd), reserve); assert.equal(Number(resumed.run.reserved_usd), 0);
+  assert.deepEqual(await steps(run.id), [original]);
+  assert.equal((await store.get(run.id)).messages.at(-1).content, 'Already paid and completed.');
 });
 
 test('explicit cancellation interrupts generation and saves the partial answer', async () => {
