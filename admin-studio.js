@@ -689,10 +689,18 @@
         const labelText = presentation?.label || words[stepState.state === 'running' ? 0 : stepState.state === 'completed' ? 1 : 2];
         const label = node('span', 'st-step-label', labelText);
         summary.setAttribute('aria-label', labelText);
-        summary.append(label);
+        const service = window.PureStudioModules.apps?.get(step.app);
+        const glyph = window.PureStudioModules.apps?.icon(step.app, 'st-step-icon') || activityIcon(presentation?.kind || kind, 'st-step-icon');
+        const copy = node('span', 'st-step-copy');
+        if (service) label.textContent = service.name + ' · ' + labelText;
+        copy.append(label);
+        if (presentation?.description && presentation.description !== labelText + '.') copy.append(node('span', 'st-step-caption', presentation.description));
+        summary.setAttribute('aria-label', [label.textContent, presentation?.description].filter(Boolean).join('. '));
+        summary.append(glyph, copy);
         const details = node('div', 'st-step-details');
         const description = presentation?.description || (stepState.state === 'running' ? 'This step is in progress.' : stepState.state === 'completed' ? 'This step finished.' : stepState.state === 'failed' ? 'This step could not be completed.' : 'This step has paused.');
         details.append(node('p', null, description));
+        if (step.error?.code) details.append(node('code', null, step.error.code));
         row.append(summary, details); steps.append(row);
       }
       activity.append(steps);

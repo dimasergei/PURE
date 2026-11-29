@@ -902,3 +902,6 @@ body.st-body .st-empty h2 { font-weight:500; letter-spacing:-.035em; }
 .st-confirmation-status { margin:0; color:var(--st-muted); font-size:14px; line-height:1.6; }
 .st-provider-confirmation .st-dialog-actions { justify-content:flex-start; margin-top:4px; }
 .st-provider-confirmation .st-button { font-size:14px; font-weight:500; }
+
+.st-step-copy { display:grid; gap:2px; min-width:0; flex:1; }
+.st-step-caption { color:var(--st-text); opacity:.75; font-size:.78rem; line-height:1.35; overflow-wrap:anywhere; }

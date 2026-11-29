@@ -75,6 +75,7 @@
     if (['TOOL_NOT_ALLOWED', 'ACCESS_DENIED', 'PROVIDER_ACCESS'].includes(code)) return 'The connected account does not allow this action.';
     if (['TOOL_TIMEOUT', 'PROVIDER_TIMEOUT'].includes(code)) return 'This step took too long and did not finish.';
     if (['PROVIDER_RATE_LIMITED', 'RATE_LIMITED'].includes(code)) return 'The service is busy. Try this step again shortly.';
+    if (code === 'INVALID_TOOL_ARGUMENTS') return 'The tool rejected an input before it could finish. Review the failed step before retrying.';
     if (code === 'COMMAND_FAILED') return 'The command finished with a problem.';
     return 'Could not ' + words[2] + '.';
   }
@@ -93,6 +94,7 @@
 
   function completedDescription(step, kind, data, words) {
     const name = own(step, 'name'), app = appFor(step);
+    if (kind === 'run_commands' && own(data, 'exit_code') === 0) return 'The terminal command exited successfully.';
     if (kind === 'connections') return connectionsDescription(data) || words[4];
     if (kind === 'tools' && Array.isArray(own(data, 'tools'))) {
       const total = own(data, 'total'), rows = own(data, 'tools');
