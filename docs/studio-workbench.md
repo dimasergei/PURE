@@ -21,6 +21,13 @@ mode, actual tool names, and a bounded summary of the connections enabled for
 that run. Earlier assistant claims about tool access do not describe the new
 run's capabilities.
 
+At the start of a Work run with enabled connections, Studio reads their current
+metadata through its own read-only discovery tool. Its actual result is supplied
+to the model before it responds, grounding the next turn even when
+earlier replies incorrectly claimed that account tools were unavailable. This
+step reads connection metadata only; subsequent account operations still use
+the ordinary tool loop and current permissions.
+
 Projects group instructions, conversations, and files. Memory contains visible,
 editable workspace or project notes. Attachments remain available in subsequent
 turns, subject to explicit context and file limits. Deleted files are excluded

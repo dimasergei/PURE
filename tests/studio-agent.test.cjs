@@ -89,6 +89,12 @@ test.after(async () => { await pg?.close(); });
 async function thread() {
   return (await pg.query('select public.pure_admin_studio_save_thread($1,null,null,$2,$3,$4,$5) result', [owner, 'Agent test', 'general', 'fixture/free-a:free', 'Use verified supplier records.'])).rows[0].result;
 }
+async function createConnection(value = {}) {
+  const id = randomUUID(), record = await publicStore.recordPut({ namespace: 'connection', key: id, value: {
+    name: 'Fixture connection', endpoint: 'https://tools.fixture.com/mcp', state: 'connected', allow_writes: true, cost_kind: 'free', tool_count: 3, ...value
+  } });
+  return { id, ...record };
+}
 async function start(changes = {}) {
   const t = changes.thread || await thread();
   return store.start({ p_thread_id: t.id, p_expected_thread_version: t.version, p_request_id: randomUUID(), p_mode: 'work', p_text: 'Compare supplier lead times.',
@@ -123,7 +129,7 @@ function capabilityManifest(payload) {
   return JSON.parse(match[1]);
 }
 
-test('Chat-to-Work supplies the full native tool manifest and three owner connections despite stale capability claims', async () => {
+test('Chat-to-Work grounds two stale denials with a real runtime connection read before ordinary model tool selection', async () => {
   const accounts = [];
   for (const [name, tool_count] of [['GitHub', 46], ['Vercel', 287], ['Supabase', 27]]) {
     const id = randomUUID(); accounts.push({ id, name, state: 'connected', allow_writes: true, cost_kind: 'free', tool_count });
@@ -138,7 +144,18 @@ test('Chat-to-Work supplies the full native tool manifest and three owner connec
   };
   const initial = await start({ p_mode: 'chat', p_text: 'Which accounts are available?' });
   assert.equal((await slice(initial.run, { toolRegistry: nativeTools })).run.status, 'completed');
-  const t = (await pg.query('select public.pure_admin_studio_get_thread($1,$2) result', [owner, initial.run.thread_id])).rows[0].result;
+  let t = (await pg.query('select public.pure_admin_studio_get_thread($1,$2) result', [owner, initial.run.thread_id])).rows[0].result;
+  const second = await start({ thread: t, p_mode: 'chat', p_text: 'Are you sure the saved services are unavailable?' });
+  assert.equal((await slice(second.run, { toolRegistry: nativeTools })).run.status, 'completed');
+  const originalHistory = (await store.get(second.run.id)).messages;
+  assert.equal(originalHistory.length, 4);
+  t = (await pg.query('select public.pure_admin_studio_get_thread($1,$2) result', [owner, initial.run.thread_id])).rows[0].result;
+  const observedTools = [], groundedRegistry = { ...nativeTools, execute: async ctx => {
+    observedTools.push(ctx.tool_id);
+    if (ctx.tool_id === 'list_connections') return nativeTools.execute(ctx);
+    assert.equal(ctx.tool_id, 'find_connection_tools'); assert.equal(ctx.args.connection_id, accounts[0].id);
+    return { content: { tools: [{ name: 'list_repositories', description: 'Read the connected account repositories.' }] } };
+  } };
   generation = async payload => {
     const manifest = capabilityManifest(payload);
     assert.equal(manifest.mode, 'work'); assert.deepEqual(manifest.tool_names, payload.tools.map(row => row.function.name));
@@ -147,23 +164,134 @@ test('Chat-to-Work supplies the full native tool manifest and three owner connec
     assert.equal(manifest.tool_names.length, 28); assert.ok(!manifest.tool_names.includes('generate_image_paid'));
     assert.match(payload.messages[0].content, /supersede earlier assistant claims/);
     assert.match(payload.messages[0].content, /discover their tools before claiming a service or operation is unavailable/);
-    assert.ok(payload.messages.some(row => row.role === 'assistant' && row.content?.startsWith('Earlier incorrect claim:')));
+    assert.deepEqual(payload.messages.slice(1, 5), originalHistory, 'Earlier conversation remains unchanged');
     assert.ok(!JSON.stringify(payload).includes('private-connection-envelope')); assert.notEqual(payload.tool_choice, 'required');
-    if (posts.length === 2) return stream({ calls: [callTool('list_connections', {}, 'call_connections')] });
-    const actual = JSON.parse(payload.messages.at(-1).content);
-    assert.deepEqual(actual.map(row => row.id).sort(), accounts.map(row => row.id).sort());
+    if (posts.length === 3) {
+      const [task, invocation, result] = payload.messages.slice(-3);
+      assert.equal(task.role, 'user'); assert.match(task.content, /verify GitHub, Vercel and Supabase/);
+      assert.equal(invocation.role, 'assistant'); assert.equal(invocation.content, null);
+      assert.equal(invocation.tool_calls[0].function.name, 'list_connections'); assert.equal(invocation.tool_calls[0].function.arguments, '{}');
+      assert.match(invocation.tool_calls[0].id, /^runtime_connections_/);
+      assert.equal(result.role, 'tool'); assert.equal(result.tool_call_id, invocation.tool_calls[0].id);
+      assert.deepEqual(JSON.parse(result.content), accounts);
+      return stream({ calls: [callTool('find_connection_tools', { connection_id: accounts[0].id, query: 'repositories' }, 'call_finder')] });
+    }
+    assert.equal(JSON.parse(payload.messages.at(-1).content).tools[0].name, 'list_repositories');
     return stream({ content: 'GitHub, Vercel and Supabase are enabled; their saved connections were verified.' });
   };
   const followup = await start({ thread: t, p_mode: 'work', p_connection_ids: accounts.map(row => row.id), p_text: 'Call list_connections to verify GitHub, Vercel and Supabase.' });
-  const result = await slice(followup.run, { toolRegistry: nativeTools });
-  assert.equal(result.run.status, 'completed'); assert.equal(result.run.tool_calls, 1);
-  assert.equal((await steps(followup.run.id)).find(row => row.kind === 'tool').name, 'list_connections');
+  const result = await slice(followup.run, { toolRegistry: groundedRegistry });
+  assert.equal(result.run.status, 'completed'); assert.equal(result.run.tool_calls, 2); assert.equal(Number(result.run.spent_usd), 0);
+  assert.deepEqual(observedTools, ['list_connections', 'find_connection_tools']);
+  const bootstrap = (await steps(followup.run.id)).find(row => row.step_key === 'bootstrap:connections');
+  assert.equal(bootstrap.name, 'list_connections'); assert.equal(bootstrap.status, 'completed'); assert.equal(bootstrap.request.source, 'runtime');
+  assert.deepEqual(bootstrap.request.connection_ids, accounts.map(row => row.id)); assert.deepEqual(JSON.parse(bootstrap.result.content), accounts);
+  assert.equal(Number(bootstrap.reserved_usd), 0); assert.equal(Number(bootstrap.actual_usd), 0);
+  assert.equal((await pg.query('select effect_mode from pure_admin.studio_run_steps where run_id=$1 and key=$2', [followup.run.id, 'bootstrap:connections'])).rows[0].effect_mode, 'read_only');
+  const events = agent.sanitizedEvents((await store.events(followup.run.id)).events);
+  const started = events.find(row => row.type === 'tool_started' && row.payload.source === 'runtime');
+  assert.equal(started.payload.name, 'list_connections'); assert.ok(started.payload.summary);
+  assert.equal(events.filter(row => row.type === 'tool_result' && row.payload.source === 'runtime').length, 1); publicSafe(events);
   assert.deepEqual((await steps(initial.run.id))[0].request.tool_names, []);
   for (const step of (await steps(followup.run.id)).filter(row => row.kind === 'model')) {
-    assert.deepEqual(step.request.tool_names, posts[1].tools.map(row => row.function.name));
+    assert.deepEqual(step.request.tool_names, posts[2].tools.map(row => row.function.name));
     assert.match(step.request.tools_hash, /^[a-f0-9]{64}$/); assert.match(step.request.prompt_hash, /^[a-f0-9]{64}$/);
     assert.ok(!JSON.stringify(step.request).includes('private-connection-envelope'));
   }
+});
+
+test('Chat and Work without enabled connections never bootstrap an account read', async () => {
+  const noAccountRead = { ...nativeTools, execute: async () => { assert.fail('No connection read is needed'); } };
+  for (const mode of ['chat', 'work']) {
+    generation = async payload => {
+      assert.equal(payload.messages.at(-1).role, 'user');
+      assert.equal(payload.messages.some(row => row.tool_calls), false);
+      return stream({ content: 'A conversational response requires no external action.' });
+    };
+    const { run } = await start({ p_mode: mode }), outcome = await slice(run, { toolRegistry: noAccountRead });
+    assert.equal(outcome.run.status, 'completed'); assert.equal(outcome.run.tool_calls, 0);
+    assert.ok((await steps(run.id)).every(row => row.kind === 'model'));
+  }
+});
+
+test('connection grounding uses only current enabled metadata and excludes endpoints, credentials and unselected accounts', async () => {
+  const selected = await createConnection({ name: 'Selected fixture', secret: { ciphertext: 'never-expose-envelope' } });
+  const removed = await createConnection({ name: 'Removed fixture' });
+  const unselected = await createConnection({ name: 'Unselected fixture' });
+  const { run } = await start({ p_connection_ids: [selected.id, removed.id] });
+  await publicStore.recordPut({ namespace: 'connection', key: selected.id, version: selected.version, value: {
+    ...selected.value, state: 'needs_authorization', allow_writes: false, cost_kind: 'unknown', tool_count: 2,
+    endpoint: 'https://tools.fixture.com/mcp?token=never-expose-query', error: 'never-expose-error'
+  } });
+  await publicStore.recordDelete({ namespace: 'connection', key: removed.id, version: removed.version });
+  generation = async payload => {
+    assert.deepEqual(JSON.parse(payload.messages.at(-1).content), [
+      { id: selected.id, name: 'Selected fixture', state: 'needs_authorization', allow_writes: false, cost_kind: 'unknown', tool_count: 2 },
+      { id: removed.id, name: null, state: 'unavailable', allow_writes: false, cost_kind: 'unknown', tool_count: 0 }
+    ]);
+    const serialized = JSON.stringify(payload); assert.ok(!serialized.includes(unselected.id)); assert.ok(!serialized.includes('Unselected fixture'));
+    assert.ok(!serialized.includes('never-expose')); assert.ok(!serialized.includes('https://tools.fixture.com'));
+    return stream({ content: 'The selected account needs authorization; the other saved account has been removed.' });
+  };
+  const outcome = await slice(run, { toolRegistry: nativeTools });
+  assert.equal(outcome.run.status, 'completed'); assert.equal(outcome.run.tool_calls, 1); assert.equal(posts.length, 1);
+  publicSafe(agent.sanitizedEvents((await store.events(run.id)).events));
+});
+
+test('completed runtime discovery replays its saved paired evidence once after an interrupted transcript checkpoint', async () => {
+  const connection = await createConnection();
+  const { run } = await start({ p_connection_ids: [connection.id] }); let reads = 0, failOnce = true;
+  const counted = { ...nativeTools, execute: async ctx => { reads++; return nativeTools.execute(ctx); } };
+  const interrupted = { ...store, checkpoint: async args => {
+    if (failOnce && args.p_messages.some(row => row.role === 'tool' && row.tool_call_id?.startsWith('runtime_connections_'))) {
+      failOnce = false; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic paired transcript interruption.', true);
+    }
+    return store.checkpoint(args);
+  } };
+  const paused = await slice(run, { store: interrupted, toolRegistry: counted });
+  assert.equal(paused.run.status, 'waiting'); assert.equal(posts.length, 0); assert.equal(reads, 1);
+  const originalStep = (await steps(run.id))[0]; assert.equal(originalStep.status, 'completed');
+  assert.equal((await store.get(run.id)).messages.length, 1);
+  await publicStore.recordPut({ namespace: 'connection', key: connection.id, version: connection.version, value: { ...connection.value, name: 'Changed after the completed read' } });
+  generation = async payload => {
+    assert.equal(JSON.parse(payload.messages.at(-1).content)[0].name, 'Fixture connection');
+    assert.equal(payload.messages.filter(row => row.tool_calls?.[0]?.id.startsWith('runtime_connections_')).length, 1);
+    return stream({ content: 'The saved discovery result was restored.' });
+  };
+  const completed = await slice(run, { toolRegistry: counted });
+  assert.equal(completed.run.status, 'completed'); assert.equal(reads, 1); assert.equal(posts.length, 1); assert.equal(completed.run.tool_calls, 1);
+  assert.deepEqual((await steps(run.id)).find(row => row.kind === 'tool'), originalStep);
+  const saved = await store.get(run.id); assert.equal(saved.messages.length, 4);
+  assert.equal(saved.messages[1].tool_calls[0].id, saved.messages[2].tool_call_id);
+  const events = (await store.events(run.id)).events;
+  assert.equal(events.filter(row => row.type === 'tool_started' && row.payload.source === 'runtime').length, 1);
+  assert.equal(events.filter(row => row.type === 'tool_result' && row.payload.source === 'runtime').length, 1);
+});
+
+test('Stop interrupts a noncooperative runtime connection read without starting a model', { timeout: 4000 }, async () => {
+  const connection = await createConnection(), { run } = await start({ p_connection_ids: [connection.id] }); let reads = 0, readSignal;
+  const stalled = { ...nativeTools, execute: async ctx => {
+    reads++; readSignal = ctx.signal;
+    setTimeout(() => { store.cancel(run.id, randomUUID()).catch(() => {}); }, 5);
+    return new Promise(() => {});
+  } };
+  const outcome = await slice(run, { toolRegistry: stalled });
+  assert.equal(outcome.run.status, 'cancelled'); assert.equal(readSignal.aborted, true); assert.equal(posts.length, 0); assert.equal(reads, 1);
+  const recorded = (await steps(run.id))[0]; assert.equal(recorded.status, 'failed'); assert.equal(Number(recorded.actual_usd), 0);
+  assert.equal((await slice(run, { toolRegistry: stalled })).claimed, false); assert.equal(reads, 1);
+});
+
+test('a bounded runtime connection timeout becomes truthful failed evidence that the model can explain', async () => {
+  const connection = await createConnection(), { run } = await start({ p_connection_ids: [connection.id] });
+  const stalled = { ...nativeTools, list: async ctx => (await nativeTools.list(ctx)).map(row => row.name === 'list_connections' ? { ...row, timeout_ms: 15 } : row), execute: async () => new Promise(() => {}) };
+  generation = async payload => {
+    assert.equal(JSON.parse(payload.messages.at(-1).content).error.code, 'TOOL_TIMEOUT');
+    return stream({ content: 'The connection listing timed out, so account availability has not been verified.' });
+  };
+  const outcome = await slice(run, { toolRegistry: stalled });
+  assert.equal(outcome.run.status, 'completed'); assert.equal(outcome.run.tool_calls, 1); assert.equal(posts.length, 1);
+  const recorded = (await steps(run.id)).find(row => row.kind === 'tool'); assert.equal(recorded.status, 'failed'); assert.equal(Number(recorded.actual_usd), 0);
+  assert.equal((await store.events(run.id)).events.find(row => row.type === 'tool_result').payload.error.code, 'TOOL_TIMEOUT');
 });
 
 test('the capability manifest and audit include only tools actually provided under the paid policy', async () => {
@@ -457,12 +585,12 @@ test('completed model replay preserves its audited request when current connecti
     return store.checkpoint(args);
   } };
   assert.equal((await slice(run, { store: interrupted, toolRegistry: nativeTools })).run.status, 'waiting');
-  const original = (await steps(run.id))[0].request;
+  const original = (await steps(run.id)).find(row => row.kind === 'model').request;
   await publicStore.recordPut({ namespace: 'connection', key: id, version: connection.version, value: {
     ...connection.value, name: 'Changed fixture', allow_writes: false, cost_kind: 'unknown', state: 'needs_authorization'
   } });
   assert.equal((await slice(run, { toolRegistry: nativeTools })).run.status, 'completed');
-  assert.equal(posts.length, 1); assert.deepEqual((await steps(run.id))[0].request, original);
+  assert.equal(posts.length, 1); assert.deepEqual((await steps(run.id)).find(row => row.kind === 'model').request, original);
   assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved conversational answer.');
 });
 
@@ -481,7 +609,7 @@ test('paid completed replay restores the original step name and reserve despite 
   } };
   const paused = await slice(run, { store: interrupted, toolRegistry: nativeTools });
   assert.equal(paused.run.status, 'waiting'); assert.equal(posts.length, 1);
-  const original = (await steps(run.id))[0], reserve = Number(original.reserved_usd);
+  const originalSteps = await steps(run.id), original = originalSteps.find(row => row.kind === 'model'), reserve = Number(original.reserved_usd);
   assert.ok(reserve > 0); assert.equal(Number(paused.run.spent_usd), reserve); assert.equal(Number(paused.run.reserved_usd), 0);
   await publicStore.recordPut({ namespace: 'connection', key: id, version: connection.version, value: {
     ...connection.value, name: 'A substantially changed connection label', allow_writes: false, cost_kind: 'unknown', state: 'needs_authorization'
@@ -498,7 +626,7 @@ test('paid completed replay restores the original step name and reserve despite 
   assert.equal(resumed.run.status, 'completed'); assert.equal(resumed.run.model_calls, 1);
   assert.equal(catalogCalls, 0); assert.equal(fetches.length, requestsBefore); assert.equal(posts.length, 1);
   assert.equal(Number(resumed.run.spent_usd), reserve); assert.equal(Number(resumed.run.reserved_usd), 0);
-  assert.deepEqual(await steps(run.id), [original]);
+  assert.deepEqual(await steps(run.id), originalSteps);
   assert.equal((await store.get(run.id)).messages.at(-1).content, 'Already paid and completed.');
 });
 
