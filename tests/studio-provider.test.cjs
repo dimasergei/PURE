@@ -111,3 +111,58 @@ test('malformed, oversized and stalled error bodies stay bounded and fall back t
     assert.equal(cancelled, true);
   } finally { clearTimeout(keepAlive); }
 });
+
+test('rate limits distinguish shared account quotas, upstream capacity and unknown scope without retaining secrets', () => {
+  const now = Date.parse('2026-11-29T06:00:00Z'), secret = 'synthetic-secret-never-return';
+  for (const [source, code] of [
+    ['openrouter_free_tier_daily', 'FREE_DAILY_LIMIT'], ['openrouter_free_tier_per_minute', 'FREE_MINUTE_LIMIT'],
+    ['upstream_provider_shared_pool', 'FREE_CAPACITY_UNAVAILABLE'], [secret, 'PROVIDER_RATE_LIMITED']
+  ]) {
+    const failure = provider.classifyUpstreamError(429, { error: { message: secret, metadata: { limit_source: source, raw: secret, provider_name: secret } } }, { now });
+    assert.equal(failure.code, code); assert.equal(failure.retryable, true); assert.ok(!JSON.stringify(failure).includes(secret));
+    assert.equal(failure.retry_at, source === 'openrouter_free_tier_daily' ? '2026-11-30T00:00:00.000Z' : '2026-11-29T06:01:00.000Z');
+  }
+  assert.equal(provider.classifyUpstreamError(429, { message: 'Rate limit exceeded: free-models-per-day.' }, { now }).code, 'FREE_DAILY_LIMIT');
+  assert.equal(provider.classifyUpstreamError(429, { message: 'Rate limit exceeded: free-models-per-min.' }, { now }).code, 'FREE_MINUTE_LIMIT');
+  assert.equal(provider.classifyUpstreamError(502, { metadata: { error_type: 'rate_limit_exceeded', limit_source: 'openrouter_free_tier_daily' } }, { now }).code, 'FREE_DAILY_LIMIT');
+});
+
+test('rate-limit timing honors Retry-After before millisecond resets and bounds invalid timing', () => {
+  const now = Date.parse('2026-11-29T06:00:00Z');
+  const detail = { metadata: { limit_source: 'openrouter_free_tier_per_minute', headers: { 'X-RateLimit-Reset': String(now + 55000) } } };
+  const classify = headers => provider.classifyUpstreamError(429, detail, { now, headers });
+  assert.equal(classify(new Headers({ 'Retry-After': '12' })).retry_at, '2026-11-29T06:00:12.000Z');
+  assert.equal(classify({ 'retry-after': 'Sun, 29 Nov 2026 06:00:30 GMT' }).retry_at, '2026-11-29T06:00:30.000Z');
+  assert.equal(classify({}).retry_at, '2026-11-29T06:00:55.000Z');
+  for (const invalid of ['-1', '99999999999999999', 'private-secret', 'Sun, 29 Nov 2026 05:59:00 GMT'])
+    assert.equal(classify({ 'Retry-After': invalid }).retry_at, '2026-11-29T06:00:55.000Z');
+  const missing = provider.classifyUpstreamError(429, { metadata: { limit_source: 'openrouter_free_tier_daily', headers: { 'Retry-After': 'private-secret', 'X-RateLimit-Reset': String(now - 1) } } }, { now });
+  assert.equal(missing.retry_at, '2026-11-30T00:00:00.000Z');
+});
+
+test('HTTP and streamed rate errors carry only sanitized cooldown metadata through the provider boundary', async () => {
+  const route = provider.selectRoute({ models: [free()] }), reset = Date.now() + 45000;
+  await assert.rejects(provider.streamTurn({ route, messages: [] }, { env: { OPENROUTER_API_KEY: 'synthetic-key' }, fetchImpl: async () =>
+    new Response(JSON.stringify({ error: { code: 429, message: 'private-secret', metadata: { limit_source: 'openrouter_free_tier_per_minute', raw: 'private-secret' } } }), { status: 429, headers: { 'X-RateLimit-Reset': String(reset) } }) }), caught => {
+      assert.equal(caught.code, 'FREE_MINUTE_LIMIT'); assert.equal(caught.limit_source, 'openrouter_free_tier_per_minute');
+      assert.equal(caught.retry_at, new Date(reset).toISOString()); assert.ok(!JSON.stringify(caught).includes('private-secret')); return true;
+    });
+  const wire = frame({ error: { code: 429, metadata: { error_type: 'rate_limit_exceeded', limit_source: 'openrouter_free_tier_daily' } } });
+  const streamed = stream(wire); streamed.headers.set('X-RateLimit-Reset', String(reset));
+  await assert.rejects(provider.consumeTurn(streamed), caught => caught.code === 'FREE_DAILY_LIMIT' && caught.retry_at === new Date(reset).toISOString() && caught.partial_text === '');
+});
+
+test('free quota diagnostics use the server key and return only bounded counters, not credentials or monetary data', async () => {
+  let calls = 0; const result = await provider.accountLimits({ env: { OPENROUTER_API_KEY: 'synthetic-key' }, fetchImpl: async (url, init) => {
+    calls++; assert.equal(url, 'https://openrouter.ai/api/v1/key'); assert.equal(init.method, 'GET'); assert.equal(init.redirect, 'error'); assert.equal(init.headers.Authorization, 'Bearer synthetic-key');
+    return Response.json({ data: { is_free_tier: true, free_model_daily_requests: { used: 53, limit: 50, remaining: 0, secret: 'private-secret' }, label: 'private-secret', limit_remaining: 999, usage: 42, organization_id: 'private-secret' } });
+  } });
+  assert.equal(calls, 1); assert.deepEqual(result.free_model_daily_requests, { used: 53, limit: 50, remaining: 0 }); assert.equal(result.is_free_tier, true);
+  assert.equal(new Date(result.free_model_daily_resets_at).getUTCHours(), 0); assert.ok(Date.parse(result.free_model_daily_resets_at) > Date.parse(result.checked_at));
+  assert.deepEqual(Object.keys(result).sort(), ['checked_at', 'free_model_daily_requests', 'free_model_daily_resets_at', 'is_free_tier']); assert.ok(!JSON.stringify(result).includes('secret'));
+  for (const quota of [undefined, { used: '50', limit: 50, remaining: 0 }, { used: -1, limit: 50, remaining: 51 }, { used: 0, limit: 50, remaining: 51 }]) {
+    const absent = await provider.accountLimits({ env: { OPENROUTER_API_KEY: 'synthetic-key' }, fetchImpl: async () => Response.json({ data: { is_free_tier: false, free_model_daily_requests: quota } }) });
+    assert.equal(absent.free_model_daily_requests, null); assert.equal(absent.free_model_daily_resets_at, null);
+  }
+  await assert.rejects(provider.accountLimits({ env: { OPENROUTER_API_KEY: 'synthetic-key' }, fetchImpl: async () => Response.json({ data: { is_management_key: true } }) }), { code: 'PROVIDER_AUTH' });
+});

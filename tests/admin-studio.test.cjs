@@ -108,6 +108,33 @@ test('status exposes only connection state and safe errors, never key details or
   assert.equal(failed.res.body.error.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
 
+test('owner quota diagnostics expose only free-request counters and no provider secrets or spending data', async () => {
+  const f = fixture({ fetch: async (url, init) => {
+    assert.equal(new URL(url).pathname, '/api/v1/key'); assert.equal(init.method, 'GET');
+    assert.equal(init.headers.Authorization, 'Bearer ' + env.OPENROUTER_API_KEY);
+    return json({ data: { is_free_tier: true, free_model_daily_requests: { used: 50, limit: 50, remaining: 0 },
+      label: env.OPENROUTER_API_KEY, secret: 'hidden-provider-detail', usage: 31, limit_remaining: 100, budgets: [{ secret: 'hidden-provider-detail' }] } });
+  } });
+  const result = await call(f, 'provider_limits'); assert.equal(result.res.statusCode, 200);
+  assert.deepEqual(Object.keys(result.res.body).sort(), ['checked_at', 'free_model_daily_requests', 'free_model_daily_resets_at', 'is_free_tier']);
+  assert.equal(result.res.body.is_free_tier, true); assert.deepEqual(result.res.body.free_model_daily_requests, { used: 50, limit: 50, remaining: 0 });
+  assert.ok(Number.isFinite(Date.parse(result.res.body.checked_at))); assert.ok(Number.isFinite(Date.parse(result.res.body.free_model_daily_resets_at)));
+  assert.equal(f.state.network.length, 1); assert.equal(paidCalls(f).length, 0); noSecrets(result);
+});
+
+test('quota diagnostics require the real owner session before calling OpenRouter', async () => {
+  for (const setup of [f => { f.state.role = 'TEAM'; }, f => { f.state.acting = true; }]) {
+    const f = fixture(); setup(f); const denied = await call(f, 'provider_limits');
+    assert.equal(denied.res.statusCode, 403); assert.equal(f.state.network.length, 0); noSecrets(denied);
+  }
+  for (const headers of [{ cookie: '' }, { cookie: '', 'x-admin-password': env.ADMIN_ORDERS_PASSWORD }]) {
+    const f = fixture(), denied = await call(f, 'provider_limits', undefined, { headers });
+    assert.equal(denied.res.statusCode, 401); assert.equal(f.state.network.length, 0); noSecrets(denied);
+  }
+  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.OPENROUTER_API_KEY } }, 401) }), 'provider_limits');
+  assert.equal(failed.res.statusCode, 502); assert.equal(failed.res.body.code, 'PROVIDER_AUTH'); noSecrets(failed);
+});
+
 test('catalog includes new vendors, free variants and dynamic routers while filtering non-chat outputs', async () => {
   const f = fixture({ env: { OPENROUTER_API_KEY: '' }, fetch: async (url, init) => {
     assert.equal(new URL(url).pathname, '/api/v1/models'); assert.equal(init.headers.Authorization, undefined);

@@ -411,11 +411,121 @@ test('an uncertain mutation pauses permanently instead of dispatching the effect
 
 test('a rate-limited automatic route retries only another compatible free model', async () => {
   models = [model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
-  generation = async () => posts.length === 1 ? new Response('{}', { status: 429 }) : stream({ content: 'The second free provider completed the task.' });
+  generation = async () => posts.length === 1 ? new Response(JSON.stringify({ error: { metadata: { limit_source: 'upstream_provider_shared_pool' } } }), { status: 429, headers: { 'Retry-After': '60' } }) : stream({ content: 'The second free provider completed the task.' });
   const { run } = await start(), result = await slice(run);
   assert.equal(result.run.status, 'completed'); assert.deepEqual(posts.map(row => row.model), ['fixture/free-a:free', 'fixture/free-b:free']);
   assert.equal(Number(result.run.spent_usd), 0); assert.ok(posts.every(row => row.provider.max_price.prompt === 0 && row.provider.max_price.completion === 0));
   assert.deepEqual((await steps(run.id)).map(row => row.status), ['failed', 'completed']);
+});
+
+test('automatic routing keeps truthful attribution when the same model continues after a tool', async () => {
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'The automatic route continued.' });
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'completed');
+  const routes = (await store.events(run.id)).events.filter(row => row.type === 'route_selected');
+  assert.equal(routes.length, 2); assert.equal(routes[0].payload.model, routes[1].payload.model);
+  assert.ok(routes.every(row => /automatically/.test(row.payload.reason) && row.payload.reason !== 'Selected by you.'));
+  assert.ok(posts.every(row => Object.values(row.provider.max_price).every(price => price === 0)));
+  const fixed = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_free', model_id: models[0].id }) });
+  assert.equal((await slice(fixed.run)).run.status, 'completed');
+  assert.equal((await store.events(fixed.run.id)).events.find(row => row.type === 'route_selected').payload.reason, 'Selected by you.');
+});
+
+for (const [limitSource, code] of [
+  ['openrouter_free_tier_daily', 'FREE_DAILY_LIMIT'],
+  ['openrouter_free_tier_per_minute', 'FREE_MINUTE_LIMIT'],
+  [null, 'PROVIDER_RATE_LIMITED']
+]) test((limitSource || 'unknown rate limit') + ' pauses new requests until its saved cooldown expires', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free'), model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => new Response(JSON.stringify({ error: { message: 'Synthetic private diagnostic', metadata: { limit_source: limitSource, raw: 'private-quota-secret' } } }), { status: 429, headers: { 'Retry-After': '60' } });
+  const { run } = await start(), paused = await slice(run), saved = await store.get(run.id);
+  assert.equal(paused.run.status, 'waiting'); assert.equal(paused.error.code, code); assert.equal(posts.length, 1);
+  assert.equal(paused.error.limit_source, limitSource || 'unknown'); assert.ok(Date.parse(paused.error.retry_at) > Date.now());
+  assert.equal(saved.checkpoint.retry_at, paused.error.retry_at); assert.equal(saved.checkpoint.limit_source, paused.error.limit_source);
+  assert.equal((await steps(run.id))[0].result.error.retry_at, paused.error.retry_at);
+  const requestCount = fetches.length, early = await slice(run);
+  assert.equal(early.run.status, 'waiting'); assert.equal(early.run.model_calls, 1); assert.equal(fetches.length, requestCount); assert.equal(posts.length, 1);
+  assert.equal(early.error.retry_at, paused.error.retry_at); assert.equal(toolCalls.length, 0);
+  const events = agent.sanitizedEvents((await store.events(run.id)).events); publicSafe(events); assert.ok(!JSON.stringify(events).includes('private-quota-secret'));
+  await pg.query("update pure_admin.studio_runs set checkpoint=jsonb_set(checkpoint,'{retry_at}',to_jsonb($2::text)) where id=$1", [run.id, new Date(Date.now() - 1000).toISOString()]);
+  generation = async () => stream({ content: 'The same task resumed after the quota reset.' });
+  const resumed = await slice(run); assert.equal(resumed.run.status, 'completed'); assert.equal(resumed.run.model_calls, 2); assert.equal(posts.length, 2);
+  assert.deepEqual((await steps(run.id)).map(row => [row.step_key, row.status]), [['model:0', 'failed'], ['model:1', 'completed']]);
+  assert.equal(Number(resumed.run.spent_usd), 0); assert.equal(Number(resumed.run.reserved_usd), 0);
+  assert.ok(posts.every(row => Object.values(row.provider.max_price).every(price => price === 0)));
+  assert.equal((await store.get(run.id)).checkpoint.retry_at, undefined);
+});
+
+for (const limitSource of ['openrouter_free_tier_per_minute', 'upstream_provider_shared_pool']) test('an expired ' + limitSource + ' cooldown rechecks the free pool without forgetting the cumulative call limit', async () => {
+  models = [model('fixture/free-a:free'), model('fixture/free-b:free')];
+  generation = async () => posts.length === 1
+    ? new Response(JSON.stringify({ error: { metadata: { limit_source: 'upstream_provider_shared_pool' } } }), { status: 429 })
+    : new Response(JSON.stringify({ error: { metadata: { limit_source: limitSource } } }), { status: 429 });
+  const { run } = await start(), paused = await slice(run);
+  assert.equal(paused.run.status, 'waiting'); assert.equal(paused.run.model_calls, 2);
+  assert.deepEqual((await store.get(run.id)).checkpoint.failed_models, ['fixture/free-a:free']);
+  assert.equal((await store.get(run.id)).checkpoint.limit_source, limitSource);
+  assert.ok(Date.parse((await store.get(run.id)).checkpoint.retry_at) > Date.now());
+  await pg.query("update pure_admin.studio_runs set checkpoint=jsonb_set(checkpoint,'{retry_at}',to_jsonb($2::text)) where id=$1", [run.id, new Date(Date.now() - 1000).toISOString()]);
+  generation = async () => stream({ content: 'The best eligible free model is available again.' });
+  const resumed = await slice(run); assert.equal(resumed.run.status, 'completed'); assert.equal(resumed.run.model_calls, 3);
+  assert.deepEqual(posts.map(row => row.model), ['fixture/free-a:free', 'fixture/free-b:free', 'fixture/free-a:free']);
+});
+
+test('Stop remains available while a model retry is cooling down', async () => {
+  generation = async () => new Response('{}', { status: 429, headers: { 'Retry-After': '60' } });
+  const { run } = await start(); assert.equal((await slice(run)).run.status, 'waiting');
+  const requestCount = fetches.length; await store.cancel(run.id, randomUUID());
+  const stopped = await slice(run); assert.equal(stopped.run.status, 'cancelled');
+  assert.equal(posts.length, 1); assert.equal(fetches.length, requestCount); assert.equal(toolCalls.length, 0);
+});
+
+test('pending tool completion is not blocked by a cooldown for the next model request', async () => {
+  toolDefinitions = [tool({ timeout_ms: 120000 })];
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'Saved tool evidence was used after the wait.' });
+  const { run } = await start(), queued = await slice(run, { sliceTimeoutMs: 100000 });
+  assert.equal(queued.run.status, 'queued'); assert.equal(posts.length, 1); assert.equal(toolCalls.length, 0);
+  await pg.query('update pure_admin.studio_runs set checkpoint=checkpoint || $2::jsonb where id=$1', [run.id, JSON.stringify({ wait_reason: 'FREE_MINUTE_LIMIT', limit_source: 'openrouter_free_tier_per_minute', retry_at: new Date(Date.now() + 60000).toISOString() })]);
+  const paused = await slice(run); assert.equal(paused.run.status, 'waiting'); assert.equal(posts.length, 1); assert.equal(toolCalls.length, 1);
+  assert.equal((await store.get(run.id)).messages.at(-1).role, 'tool');
+  await pg.query("update pure_admin.studio_runs set checkpoint=jsonb_set(checkpoint,'{retry_at}',to_jsonb($2::text)) where id=$1", [run.id, new Date(Date.now() - 1000).toISOString()]);
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 2); assert.equal(toolCalls.length, 1);
+});
+
+test('a pre-stream paid rate rejection releases its reservation and respects the same cooldown', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => new Response('{}', { status: 429, headers: { 'Retry-After': '60' } });
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.05 }) });
+  const paused = await slice(run); assert.equal(paused.run.status, 'waiting'); assert.equal(paused.error.code, 'PROVIDER_RATE_LIMITED');
+  const step = (await steps(run.id))[0]; assert.equal(step.status, 'failed'); assert.ok(Number(step.reserved_usd) > 0);
+  assert.equal(Number(paused.run.reserved_usd), 0); assert.equal(Number(paused.run.spent_usd), 0);
+  const requestCount = fetches.length; assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(posts.length, 1); assert.equal(fetches.length, requestCount);
+});
+
+test('a paid rate error after generation evidence keeps reconciliation and cannot dispatch again', async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  generation = async () => new Response([
+    { id: 'fixture-billed-generation', choices: [{ delta: {}, finish_reason: null }] },
+    { error: { code: 429, metadata: { limit_source: 'upstream_provider_shared_pool' } } }
+  ].map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join(''), { headers: { 'content-type': 'text/event-stream' } });
+  const { run } = await start({ p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.05 }) });
+  const paused = await slice(run); assert.equal(paused.run.status, 'waiting'); assert.equal(paused.error.code, 'FREE_CAPACITY_UNAVAILABLE');
+  assert.equal((await steps(run.id))[0].status, 'unknown'); assert.ok(Number(paused.run.reserved_usd) > 0);
+  assert.equal((await slice(run)).claimed, false); assert.equal(posts.length, 1);
+});
+
+test('unrecognized or malformed retry metadata cannot be persisted as a new cooldown', async () => {
+  for (const metadata of [
+    { limit_source: 'private-invalid-source', retry_at: new Date(Date.now() + 60000).toISOString() },
+    { limit_source: 'unknown', retry_at: 'private-invalid-time' },
+    { limit_source: 'unknown', retry_at: new Date(Date.now() + 8 * 86400000).toISOString() }
+  ]) {
+    const failedProvider = { ...provider, streamTurn: async () => { throw Object.assign(new provider.StudioError(429, 'PROVIDER_RATE_LIMITED', 'Fixed rate-limit message.', true), metadata); } };
+    const { run } = await start(), paused = await slice(run, { provider: failedProvider });
+    assert.equal(paused.run.status, 'waiting'); assert.equal(paused.error.retry_at, undefined);
+    assert.equal((await store.get(run.id)).checkpoint.retry_at, undefined);
+    const events = agent.sanitizedEvents((await store.events(run.id)).events); assert.ok(!JSON.stringify(events).includes('private-invalid'));
+    assert.equal((await slice(run)).run.status, 'completed');
+  }
 });
 
 const routingRejections = [
@@ -594,7 +704,7 @@ test('completed model replay preserves its audited request when current connecti
   assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved conversational answer.');
 });
 
-test('paid completed replay restores the original step name and reserve despite changed estimates, exhausted call budget and unavailable catalogue', async () => {
+test('paid completed replay restores the original step despite changed estimates, exhausted call budget, unavailable catalogue and stale cooldown', async () => {
   models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
   const routing = provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 0.05 });
   const route = provider.selectRoute({ models: models.map(provider.normalizeModel), routing, requirements: { tools: true } });
@@ -621,6 +731,7 @@ test('paid completed replay restores the original step name and reserve despite 
   assert.ok(changedReserve > 0); assert.notEqual(changedReserve, reserve);
   assert.ok(changedReserve + Number(paused.run.spent_usd) > Number(run.budget_usd), 'A fresh request would exceed the remaining budget');
   const requestsBefore = fetches.length; let catalogCalls = 0;
+  await pg.query('update pure_admin.studio_runs set checkpoint=checkpoint || $2::jsonb where id=$1', [run.id, JSON.stringify({ wait_reason: 'PROVIDER_RATE_LIMITED', limit_source: 'unknown', retry_at: new Date(Date.now() + 60000).toISOString() })]);
   const noCatalogue = { ...provider, catalog: async () => { catalogCalls++; throw new provider.StudioError(503, 'PROVIDER_UNAVAILABLE', 'Synthetic catalogue outage.', true); } };
   const resumed = await slice(run, { toolRegistry: nativeTools, provider: noCatalogue, maxModelCalls: 1 });
   assert.equal(resumed.run.status, 'completed'); assert.equal(resumed.run.model_calls, 1);
@@ -628,6 +739,7 @@ test('paid completed replay restores the original step name and reserve despite 
   assert.equal(Number(resumed.run.spent_usd), reserve); assert.equal(Number(resumed.run.reserved_usd), 0);
   assert.deepEqual(await steps(run.id), originalSteps);
   assert.equal((await store.get(run.id)).messages.at(-1).content, 'Already paid and completed.');
+  assert.equal((await store.get(run.id)).checkpoint.retry_at, undefined);
 });
 
 test('explicit cancellation interrupts generation and saves the partial answer', async () => {

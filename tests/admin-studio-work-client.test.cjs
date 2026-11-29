@@ -168,6 +168,51 @@ test('Stop finishes a saved waiting run even when cancellation initially only se
   const api = fixture(); api.mode = 'hold'; api.deferCancel = true; const h = await harness(t, api); await h.send('Wait for a device.'); const run = api.runs[0]; api.wait(run, { step_key: 'tool:0:0', name: 'read_file', args: {} }); await settle();
   h.$('stop').click(); await settle(); assert.equal(calls(api, 'run_cancel').length, 1); assert.equal(calls(api, 'run_continue').length, 1); assert.equal(run.status, 'cancelled'); assert.equal(h.$('stop').hidden, true);
 });
+test('quota waits show the local retry time through live updates and saved replay without automatic retries', async t => {
+  const previousTimezone = process.env.TZ; process.env.TZ = 'America/Toronto';
+  t.after(() => { if (previousTimezone === undefined) delete process.env.TZ; else process.env.TZ = previousTimezone; });
+  const api = fixture(); api.mode = 'hold'; api.pageSize = 2; const h = await harness(t, api); await h.send('Review this file.'); const run = api.runs[0];
+  const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'FREE_DAILY_LIMIT', message: 'The free daily allowance is exhausted.', retryable: true, retry_at: '2026-11-30T00:00:00.000Z', limit_source: 'openrouter_free_tier_daily' } };
+  run.status = 'waiting'; run.events.push(waiting); run.emit(waiting); run.controller.close(); run.emit = null; run.controller = null;
+  await settle(); await new Promise(resolve => setTimeout(resolve, 85));
+  assert.match(h.$('run').textContent, /free daily allowance is exhausted/); assert.match(h.$('run').textContent, /Retry after Nov 29, 2026, 7:00 PM EST/);
+  assert.equal(calls(api, 'run_continue').length, 0);
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
+  assert.equal((h.$('run').textContent.match(/Retry after/g) || []).length, 1); assert.match(h.$('run').textContent, /Nov 29, 2026, 7:00 PM EST/);
+  assert.equal(calls(api, 'run_continue').length, 0);
+  [...h.$('run').querySelectorAll('button')].find(item => item.textContent === 'Continue').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
+  assert.equal(calls(api, 'run_continue').length, 1); assert.equal(run.status, 'completed'); assert.doesNotMatch(h.$('run').textContent, /Retry after|free daily allowance is exhausted/);
+});
+test('an invalid retry timestamp is never rendered as a date or restored as executable markup', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Wait for free capacity.'); const run = api.runs[0];
+  const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'PROVIDER_RATE_LIMITED', message: 'Wait before continuing.', retryable: true, retry_at: '<img src=x onerror=alert(1)>' } };
+  run.status = 'waiting'; run.events.push(waiting); run.emit(waiting); run.controller.close(); run.emit = null; run.controller = null;
+  await settle(); await new Promise(resolve => setTimeout(resolve, 85));
+  assert.match(h.$('run').textContent, /Wait before continuing/); assert.doesNotMatch(h.$('run').textContent, /Retry after|Invalid Date|onerror/); assert.equal(h.$('run').querySelector('img'), null);
+  assert.equal(calls(api, 'run_continue').length, 0);
+});
+test('legacy route labels reflect the saved routing policy during live updates and after hydration', async t => {
+  const h = await harness(t), runId = id(91), threadId = id(92);
+  for (const mode of ['auto_free', 'fixed_free', 'fixed_paid']) {
+    const routing = mode === 'auto_free' ? { mode } : { mode, model_id: mode === 'fixed_free' ? 'test/free' : 'test/paid' };
+    const model = routing.model_id || 'openrouter/free', cost = mode === 'fixed_paid' ? 'paid' : 'free';
+    const route = { run_id: runId, seq: 2, type: 'route_selected', payload: { model_id: model, reason: 'Selected by you.', cost_kind: cost } };
+    const expected = mode === 'auto_free' ? 'Selected automatically from verified free models for the task.' : 'Selected by you.';
+    const runs = h.window.PureStudioModules.runs({ allowed: () => true, api: async action => {
+      if (action === 'run_start') {
+        const events = [{ run_id: runId, seq: 1, type: 'run_started', payload: { run: { id: runId, thread_id: threadId, routing } } }, route,
+          { run_id: runId, seq: 3, type: 'waiting', payload: { reason: 'PROVIDER_RATE_LIMITED', retryable: true } }];
+        return new Response(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''), { headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      // Older event history may lack the original routing policy until the saved run is accepted.
+      return { run: { id: runId, thread_id: threadId, status: 'completed', last_seq: 2, routing }, events: [route] };
+    } });
+    await runs.start({ thread_id: threadId, routing }); assert.equal(runs.snapshot().route.reason, expected);
+    assert.equal(runs.snapshot().route.model, model); assert.equal(runs.snapshot().route.cost_kind, cost);
+    await runs.load(runId); assert.equal(runs.snapshot().route.reason, expected);
+    assert.deepEqual(clone(runs.snapshot().routing), routing); runs.reset();
+  }
+});
 test('missing model setup leaves projects/files/connections available while generation stays disabled', async t => {
   const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('mobile-workspace').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
 });

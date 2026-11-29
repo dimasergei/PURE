@@ -13,11 +13,21 @@
       if (clear) current = null;
     }
     function notify() { ctx.onChange?.(current, pending); }
+    function routeReason(reason) { return current?.routing?.mode === 'auto_free' && reason === 'Selected by you.' ? 'Selected automatically from verified free models for the task.' : reason; }
     function accept(run, replaceText = false) {
       if (!run || !uuid.test(run.id || run.run_id || '')) return;
       const text = replaceText && typeof run.output_text === 'string' ? run.output_text : current?.text || '';
       current = { ...(current || { seq: 0, steps: [], artifacts: [] }), ...run, text, id: run.id || run.run_id };
+      if (current.route) current.route.reason = routeReason(current.route.reason);
       const seq = run.last_seq ?? run.last_event_seq; if (Number.isSafeInteger(seq)) current.advertised_seq = seq;
+    }
+    function waitingMessage(data) {
+      const value = data.retry_at, time = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) ? Date.parse(value) : NaN;
+      current.retry_at = Number.isFinite(time) ? new Date(time).toISOString() : null;
+      const message = data.message || data.reason || 'This run is waiting for the next step.';
+      if (!current.retry_at) return message;
+      const local = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(time));
+      return message + ' Retry after ' + local + '.';
     }
     function event(value, ticket) {
       if (!live(ticket) || !value || !uuid.test(value.run_id || '') || !Number.isSafeInteger(value.seq) || value.seq < 1) return;
@@ -27,7 +37,7 @@
       current.id = value.run_id; current.seq = value.seq;
       const data = value.payload || {}, type = value.type;
       if (type === 'run_started') { accept(data.run); current.status = 'running'; current.thread_id = data.thread_id || current.thread_id; }
-      else if (type === 'route_selected') { current.status = 'running'; current.reason = ''; current.text = ''; current.route = { model: data.model_id || data.model, reason: data.reason || '', cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
+      else if (type === 'route_selected') { current.status = 'running'; current.reason = ''; current.retry_at = null; current.text = ''; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
       else if (type === 'text_delta' && typeof data.text === 'string') {
         if (current.text.length + data.text.length > 262144) throw new Error('This run reached the display limit. Reload the saved response.');
         current.text += data.text; if (!hydrating) ctx.onText?.(current.text, current);
@@ -39,10 +49,10 @@
         const artifact = data.artifact || data;
         if (artifact.id && !current.artifacts.some(item => item.id === artifact.id)) current.artifacts.push(artifact);
         ctx.onArtifact?.(artifact);
-      } else if (type === 'waiting') { current.status = 'waiting'; current.wait_reason = data.reason; current.reason = data.message || data.reason || 'This run is waiting for the next step.'; current.retryable = data.retryable === true; current.approval = data.approval || null; }
+      } else if (type === 'waiting') { current.status = 'waiting'; current.wait_reason = data.reason; current.reason = waitingMessage(data); current.retryable = data.retryable === true; current.approval = data.approval || null; }
       else if (['run_completed', 'run_failed', 'run_cancelled'].includes(type)) {
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
-        current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
+        current.reason = ''; current.retry_at = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
       }
       notify();
     }

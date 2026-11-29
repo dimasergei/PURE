@@ -14,6 +14,19 @@ providers can fall back to another verified free model before returning output.
 There is no automatic paid fallback. **Chat** handles conversation and uploads;
 **Work** can inspect sources, use tools, save files, and continue from results.
 
+Free requests still share OpenRouter account quotas. A confirmed daily or
+per-minute account limit pauses the saved task instead of cycling through more
+free models; a confirmed upstream provider limit can use another compatible
+free model. An unidentified 429 pauses conservatively. Studio preserves the
+validated retry time, displays it in the browser's local time zone, and makes
+no new model request when Continue is pressed before that time. Completed
+steps can still replay, and pending tools and cancellation remain available.
+Automatic routing stays labelled automatic when continuing the selected model.
+The owner-only `GET /api/customer-config?studio=provider_limits` reads the
+account's daily free-request counters and next UTC reset without exposing its
+API key, monetary balance, or other account metadata. This quota read does not
+generate model output or purchase credits.
+
 Chat supplies no execution tools. Work refreshes the enabled account connections
 before submitting a task, and a newer Chat/Work selection takes precedence over
 an older conversation's delayed load. Each model request receives the current
