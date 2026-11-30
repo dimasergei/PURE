@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 'use strict';
 
-// Synthetic layout review only. Every page request is fulfilled locally; no
-// production session, live API, external resource or mutation is permitted.
+// Synthetic layout review only. Every page request is fulfilled locally. No
+// production session or network is used. One non-persistent invoice-preview
+// calculation is fulfilled from a fixture; all other non-GET requests fail.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { chromium, webkit } = require('playwright');
 const root = path.resolve(__dirname, '..');
+// Review assembled, deployed HTML including readiness-build's invoice module.
+// Build first; raw HTML is never substituted for missing production modules.
+const servedRoot = path.resolve(root, process.env.PURE_UI_ROOT || 'public-build');
+const engine = process.env.PURE_UI_BROWSER || 'chromium';
 const output = path.resolve(process.env.PURE_UI_OUTPUT || path.join(root, 'build', 'mobile-review'));
 const origin = 'https://getpurelabs.com';
 const orders = [
@@ -20,6 +26,73 @@ const items = [
   { id: '00000000-0000-4000-8000-000000000010', sku: 'EXAMPLE-10', product_name: 'Example stock item', strength: '10 mg', quantity: 36, minimum: 5, unit: 'vial', unit_cost: 12, currency: 'USD', location: 'Shelf A', notes: '', archived: false, version: 1 },
   { id: '00000000-0000-4000-8000-000000000011', sku: 'OTHER-5', product_name: 'Second stock item', strength: '5 mg', quantity: 3, minimum: 5, unit: 'vial', unit_cost: 8, currency: 'USD', location: 'Shelf B', notes: '', archived: false, version: 1 }
 ];
+const id = suffix => '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0');
+const address = { name: 'Synthetic Recipient', line1: '100 Example Street', line2: 'Suite 2', city: 'Toronto', region: 'ON', postal_code: 'M5V 2T6', country: 'CA' };
+const recipient = { name: address.name, street1: address.line1, street2: address.line2, city: address.city, state: address.region, zip: address.postal_code, country: address.country };
+const sender = { name: 'Synthetic Dispatch', company: 'Example Fulfillment', street1: '200 Sample Avenue', street2: 'Unit 4', city: 'Toronto', state: 'ON', zip: 'M5V 2T6', country: 'CA', phone: '+14165550100', email: 'dispatch@example.test' };
+const preferences = { version: 1, sender, package_defaults: { length: '20', width: '15', height: '5', distance_unit: 'cm', mass_unit: 'g' } };
+function commerceOrder(suffix, status, extras = {}) {
+  return {
+    id: id(suffix), order_number: 'SYNTH-' + suffix, source: 'commerce', kind: 'goods', status, commerce_status: status,
+    customer_name: 'Synthetic Customer', customer_email: 'customer@example.test', created_at: '2026-11-29T19:15:00Z',
+    paid_at: status === 'accepted' || status === 'requested' ? null : '2026-11-29T19:20:00Z',
+    payment_status: status === 'accepted' || status === 'requested' ? 'pending' : 'paid', fulfillment_status: status,
+    subtotal_cents: 12000, discount_cents: 1000, shipping_cents: 1500, tax_cents: 1625, total_cents: 14125, currency: 'CAD',
+    version: 3, method_id: id(200), payment_snapshot: { label: 'Synthetic bank transfer' },
+    request_data: { address, items: [{ id: 'example', name: 'Example item', size: '10 mg', qty: 2, unit_price_usd_cents: 6000, line_total_cents: 12000 }] },
+    ...extras
+  };
+}
+const detailOrders = {
+  paid: commerceOrder(101, 'paid'),
+  pilot: commerceOrder(102, 'processing'),
+  shipped: commerceOrder(103, 'shipped', { tracking_carrier: 'Example Carrier', tracking_number: 'SYNTHETIC-TRACKING-103' }),
+  bank: commerceOrder(104, 'accepted'),
+  card: commerceOrder(106, 'paid', { payment_snapshot: { label: 'Credit/Debit Card', provider_key: 'stripe' } }),
+  interac: commerceOrder(105, 'requested', { request_data: {
+    address, items: [{ id: 'example', name: 'Example item', size: '10 mg', qty: 2, unit_price_usd_cents: 6000 }],
+    preferred_payment: { provider_key: 'interac', method_id: id(200) },
+    checkout: { usd_estimate: { currency: 'USD', total_cents: 12500, shipping_cents: 1500, discount_cents: 1000 }, coupon: 'SAMPLE', delivery: { shipping: 'standard', extras: ['protection'] } }
+  } })
+};
+const allOrders = [...Object.values(detailOrders), ...orders];
+function commerceDetail(order) {
+  return {
+    order, allocations: [{ route: 'manual', variant_key: 'example:10', item: { name: 'Example item', size: '10 mg' } }], jobs: [],
+    packed_lots: [{ variant_key: 'example:10', enterprise_inventory_lots: { lot_number: 'SYNTH-LOT-1' } }],
+    manual_payment_allowed: order.id === detailOrders.bank.id,
+    ...(order.id === detailOrders.card.id ? { card_reversals: true, card_gateway: true, card_attempt: { status: 'paid' } } : {}),
+    payment_method: { label: 'Synthetic bank transfer' }, settlement: { currency: order.currency, amount_cents: order.total_cents },
+    manual_pilot_eligible: order.id === detailOrders.pilot.id,
+    history: [{ action: 'payment_recorded', actor: 'synthetic-review', from: 'accepted', to: 'paid', note: 'Synthetic payment record for visual review only.', reference: 'SYNTH-REFERENCE', created_at: '2026-11-29T19:20:00Z' }]
+  };
+}
+const pilot = {
+  eligible: true, writable: true, ready_to_ship: true, paid_qty: 2, free_qty: 1, gift_qty: 1, receipts_cents: 12500, commission_cents: 500,
+  lots: [{ document_id: id(300), lot_number: 'SYNTH-LOT-40', report_id: 'SYNTH-REPORT-40', lab_name: 'Example lab', verification_url: 'https://example.test/report' }],
+  gift_lots: [{ lot_number: 'SYNTH-GIFT-1' }],
+  record: { revision: 1, document_id: id(300), lot_number: 'SYNTH-LOT-40', report_id: 'SYNTH-REPORT-40', gift_lot_number: 'SYNTH-GIFT-1', delivered_cost_cents: 4000, processing_fee_cents: 100, overhead_cents: 200, loss_allowance_cents: 100, profit_cents: 7600, margin_bps: 6080, cost_reference: 'SYNTH-COST-RECORD' }
+};
+function shippingState(order) {
+  const state = {
+    configured: true, test_mode: true, eligible: true, quote_eligible: true, payment_confirmed: true, purchase_enabled: false,
+    recipient, sender, currency: 'CAD', shipping_service: 'Standard delivery', shipping_preferences: preferences, is_bulk: false,
+    draft: { sender, parcel: { ...preferences.package_defaults, weight: '250' } },
+    items: [{ description: 'Example item', quantity: 2 }], labels: []
+  };
+  if (order.id === detailOrders.shipped.id) {
+    state.labels = [{ id: id(401), status: 'created', test: true, has_label: false, transaction_id: 'SYNTH-POSTAGE-RECORD', tracking_number: 'SYNTHETIC-TRACKING-103', created_at: '2026-11-29T20:00:00Z', recipient, rate: { carrier: 'Example Carrier', service: 'Ground', amount_cents: 1250, currency: 'CAD' } }];
+  } else {
+    state.current_quote = {
+      id: id(400), status: 'quoted', sender, recipient, expires_at: '2099-12-01T00:00:00Z', parcel: state.draft.parcel,
+      rates: [
+        { id: 'synthetic-ground', carrier: 'Example Carrier', service: 'Ground', amount_cents: 1250, currency: 'CAD', estimated_days: 4 },
+        { id: 'synthetic-express', carrier: 'Example Carrier', service: 'Express', amount_cents: 2200, currency: 'CAD', estimated_days: 2 }
+      ]
+    };
+  }
+  return state;
+}
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.ico': 'image/x-icon' };
 const cases = [
   ['home', 'admin-mobile-home.html', 'ADMIN'],
@@ -30,10 +103,246 @@ const cases = [
   ['team-menu', 'admin-mobile-menu.html', 'TEAM']
 ];
 
-async function runCase(browser, nativeBootstrap, name, filename, role, savedTheme = 'dark') {
+// Runs in the browser, against actual rendered CSS. The foreground includes
+// WebKit's text-fill override, and translucent surfaces are composited through
+// their ancestors. Disabled controls are reported but excluded from the text
+// threshold; enabled/readonly values, selected tabs, labels and summaries are not.
+function auditOrderTheme(scopeSelector = '.uc-order-editor') {
+  const scope = document.querySelector(scopeSelector);
+  if (!scope) return { failure: 'The order review scope is missing.' };
+  const parse = value => {
+    if (value === 'transparent') return [0, 0, 0, 0];
+    const rgb = value.match(/^rgba?\((.*)\)$/);
+    if (rgb) {
+      const values = rgb[1].trim().split(/[\s,/]+/);
+      return values.map((part, index) => part.endsWith('%') ? parseFloat(part) * (index < 3 ? 2.55 : 0.01) : Number(part)).concat(values.length === 3 ? [1] : []);
+    }
+    const srgb = value.match(/^color\(srgb\s+([^)]+)\)$/);
+    if (srgb) { const values = srgb[1].trim().split(/[\s/]+/).map(Number); return [...values.slice(0, 3).map(n => n * 255), values[3] ?? 1]; }
+    return null;
+  };
+  const over = (front, back) => front.slice(0, 3).map((value, index) => value * front[3] + back[index] * (1 - front[3])).concat(1);
+  const luminance = color => color.slice(0, 3).map(n => n / 255).map(n => n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4)).reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  const styles = new Map(), backgrounds = new Map();
+  const style = element => { if (!styles.has(element)) styles.set(element, getComputedStyle(element)); return styles.get(element); };
+  const background = element => {
+    if (!element) return [255, 255, 255, 1];
+    if (!backgrounds.has(element)) backgrounds.set(element, over(parse(style(element).backgroundColor) || [0, 0, 0, 0], background(element.parentElement)));
+    return backgrounds.get(element);
+  };
+  const rendered = element => {
+    if (!element.getClientRects().length || element.getBoundingClientRect().width <= 0 || element.getBoundingClientRect().height <= 0) return false;
+    for (let current = element; current; current = current.parentElement) {
+      const css = style(current);
+      if (current.hidden || css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) === 0) return false;
+      if (current.tagName === 'DETAILS' && !current.open && element !== current && !current.querySelector(':scope > summary')?.contains(element)) return false;
+    }
+    return true;
+  };
+  const label = element => (element.id ? '#' + element.id : element.tagName.toLowerCase() + (typeof element.className === 'string' ? '.' + element.className.trim().split(/\s+/).filter(Boolean).join('.') : '')).replace(/\.$/, '');
+  const issues = [], whiteSurfaces = [], controls = [], text = [], outside = [];
+  for (const element of [scope, ...scope.querySelectorAll('*')]) {
+    if (!rendered(element) || ['OPTION', 'SCRIPT', 'STYLE', 'SVG', 'PATH'].includes(element.tagName)) continue;
+    const css = style(element), rect = element.getBoundingClientRect(), bg = background(element);
+    const disabled = element.matches(':disabled') || Boolean(element.closest('[disabled],[aria-disabled="true"]'));
+    const control = element.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea');
+    const name = label(element);
+    if (element.matches('section,article,div,form,fieldset,details,dl,aside,.psl-rate') && rect.width >= 160 && rect.height >= 48 && luminance(bg) > 0.65) {
+      whiteSurfaces.push({ element: name, background: css.backgroundColor, effectiveBackground: bg.slice(0, 3), width: Math.round(rect.width), height: Math.round(rect.height) });
+    }
+    if (element.matches('button,input,select,textarea,a') && (rect.left < -1 || rect.right > innerWidth + 1)) outside.push({ element: name, left: rect.left, right: rect.right });
+    const directText = [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join(' ').trim();
+    let value = control ? element.tagName === 'SELECT' ? element.selectedOptions[0]?.textContent?.trim() : element.value || element.placeholder : directText;
+    if (!value) continue;
+    let foreground = css.webkitTextFillColor && css.webkitTextFillColor !== 'currentcolor' ? css.webkitTextFillColor : css.color;
+    if (control && element.tagName !== 'SELECT' && !element.value && element.placeholder) foreground = getComputedStyle(element, '::placeholder').color;
+    const fg = parse(foreground);
+    const ratio = fg ? contrast(over(fg, bg), bg) : null;
+    const minimum = parseFloat(css.fontSize) >= 24 || (parseFloat(css.fontSize) >= 18.66 && Number(css.fontWeight) >= 700) ? 3 : 4.5;
+    const record = { element: name, text: String(value).slice(0, 90), color: css.color, textFill: css.webkitTextFillColor, effectiveForeground: foreground, background: bg.slice(0, 3), contrast: ratio == null ? null : Math.round(ratio * 100) / 100, minimum, disabled, colorScheme: css.colorScheme, focused: element === document.activeElement, selected: element.getAttribute('aria-selected') };
+    if (control) {
+      record.value = element.value;
+      record.readOnly = element.readOnly === true;
+      controls.push(record);
+      if (!disabled && luminance(bg) > 0.65) issues.push({ type: 'light-control', ...record });
+      if (element.tagName === 'SELECT' && !css.colorScheme.split(/\s+/).includes('dark')) issues.push({ type: 'select-color-scheme', ...record });
+    } else text.push(record);
+    if (!disabled && (ratio == null || ratio + 0.01 < minimum)) issues.push({ type: 'text-contrast', ...record });
+  }
+  return { issues, whiteSurfaces, outside, controls, text, checkedText: text.length, checkedControls: controls.length };
+}
+
+async function checkAudit(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.setContent('<style>html,body{background:#080808;color:#eee;color-scheme:dark}section{width:300px;padding:12px}input,select{background:#171717;color:#eee;-webkit-text-fill-color:#eee}</style><section id="review"><p>Visible text</p><select><option value="ready">Ready to ship</option></select><input value="Filled value"><input disabled value="Disabled"><div hidden>Hidden text</div></section>');
+    const good = await page.evaluate(auditOrderTheme, '#review');
+    assert.equal(good.issues.length, 0, 'The audit must accept readable dark controls.');
+    assert.equal(good.whiteSurfaces.length, 0);
+    assert.equal(good.controls.filter(item => !item.disabled).length, 2);
+    await page.locator('select').evaluate(element => { element.style.webkitTextFillColor = '#000'; });
+    const blackValue = await page.evaluate(auditOrderTheme, '#review');
+    assert(blackValue.issues.some(issue => issue.type === 'text-contrast' && issue.value === 'ready'), 'A black selected value must fail even when CSS color is light.');
+    await page.locator('#review').evaluate(element => { element.style.background = '#fff'; element.style.color = '#111'; });
+    const whitePanel = await page.evaluate(auditOrderTheme, '#review');
+    assert(whitePanel.whiteSurfaces.some(item => item.element === '#review'), 'Readable black text on a white panel must still fail the native dark-theme surface gate.');
+    await page.locator('#review').evaluate(element => { element.style.background = '#080808'; element.style.color = '#eee'; element.querySelector('select').style.webkitTextFillColor = '#eee'; element.querySelector('input:disabled').style.webkitTextFillColor = '#111'; });
+    const disabled = await page.evaluate(auditOrderTheme, '#review');
+    assert.equal(disabled.issues.length, 0, 'Disabled text must not be treated as enabled selected values.');
+    process.stdout.write('PURE_UI_AUDIT_SELF_TEST:' + JSON.stringify({ engine, passed: 4 }) + '\n');
+  } finally { await context.close(); }
+}
+
+async function captureOrder(page, result, suffix, target, requirements = []) {
+  for (const selector of requirements) await page.locator(selector).first().waitFor({ state: 'visible', timeout: 5000 });
+  if (target) {
+    await page.locator(target).first().waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator(target).first().evaluate(element => element.scrollIntoView({ block: 'start', inline: 'nearest' }));
+  }
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const audit = await page.evaluate(auditOrderTheme);
+  const name = result.name + '-' + suffix;
+  const png = path.join(output, name + '.png');
+  await page.screenshot({ path: png, fullPage: false });
+  const item = { name, target, requirements, screenshot: path.relative(root, png), ...audit };
+  result.captures.push(item);
+  if (audit.failure || audit.issues?.length || audit.whiteSurfaces?.length || audit.outside?.length) result.failures.push(name + ': native order theme/contrast/viewport failed (see capture report).');
+  // A compact rendered screenshot remains available in CI logs when an artifact
+  // download is unavailable. JSON and PNG artifacts hold the full evidence.
+  const jpeg = await page.screenshot({ type: 'jpeg', quality: 45, fullPage: false });
+  process.stdout.write('PURE_UI_IMAGE:' + name + ':' + jpeg.toString('base64') + '\n');
+}
+
+async function openTask(page, key) {
+  const selector = '[data-shipping-task="' + key + '"]';
+  const task = page.locator(selector);
+  if (!await task.evaluate(element => element.open)) await task.locator(':scope > summary').click();
+  return selector;
+}
+
+async function reviewDetail(page, result, kind) {
+  const order = detailOrders[kind];
+  await page.locator('[data-open-order="commerce:' + order.id + '"]').click();
+  await page.locator('.uc-order-editor[open]').waitFor();
+  await page.locator('#uc-panel-Summary .uc-info').waitFor();
+  const capture = (suffix, target, required = []) => captureOrder(page, result, suffix, target, required);
+  const tab = name => page.getByRole('tab', { name, exact: true });
+  if (kind === 'paid') {
+    await capture('summary', '.uc-info', ['.uc-item', '.uc-order-breakdown']);
+    await tab('Payment').hover();
+    await capture('summary-tab-hover', '.uc-edit-tabs');
+    await page.locator('.uc-order-breakdown > summary').click();
+    await capture('summary-total', '.uc-order-breakdown', ['.uc-total']);
+    await page.locator('#uc-panel-Summary .uc-history > summary').click();
+    await capture('summary-history', '#uc-panel-Summary .uc-history', ['.uc-history-item']);
+    await tab('Summary').focus(); await page.keyboard.press('ArrowRight');
+    await capture('payment-tab-focus', '.uc-edit-tabs', ['#uc-panel-Payment:not([hidden])']);
+    await page.locator('#uc-panel-Payment .uc-history > summary').click();
+    await capture('payment-refund', '#uc-panel-Payment .uc-history', ['input[name="external_reference"]']);
+    await tab('Shipping').click();
+    await capture('shipping-collapsed', '.uc-shipment');
+    for (const key of ['status', 'address', 'lots', 'quote']) {
+      const selector = await openTask(page, key);
+      if (key === 'status') {
+        await page.locator(selector + ' select').selectOption('shipped');
+        await page.locator(selector + ' select').focus();
+      }
+      if (key === 'lots') await page.locator(selector + ' input[name="lot_number"]').fill('SYNTH-LOT-1');
+      if (key === 'quote') {
+        await page.locator(selector + ' input[name="processing"]').waitFor();
+        for (const [name, value] of Object.entries({ processing: '1.00', overhead: '2.00', reserve: '1.00', delivered: '40.00' })) await page.locator(selector + ' input[name="' + name + '"]').fill(value);
+      }
+      await capture('shipping-' + key, selector, [selector + ' input']);
+      if (key === 'address') await capture('shipping-address-country', selector + ' input[name="country"]', [selector + ' input[readonly]']);
+      if (key === 'quote') await capture('shipping-quote-result', selector + ' .uc-pilot-result:last-child');
+      await page.locator(selector + ' > summary').click();
+    }
+    await page.getByRole('button', { name: 'Get rates & manage labels', exact: true }).click();
+    await page.locator('.psl-rate').first().waitFor();
+    await page.locator('.psl-rate input[type="radio"]').first().check();
+    await capture('postage-selected-rate', '.psl-rate-controls', ['.psl-rate input:checked']);
+    await page.getByRole('button', { name: 'Edit parcel or sender', exact: true }).click();
+    await capture('postage-saved-defaults', '.psl-sender-group', ['.psl-package-group', '.psl-weight-controls select']);
+    await page.getByRole('button', { name: 'Edit return address', exact: true }).click();
+    await capture('postage-return-address', '.psl-sender-group', ['.psl-sender-group input[type="email"]']);
+    await capture('postage-return-contact', '.psl-sender-group input[type="email"]');
+    await page.getByRole('button', { name: 'Use custom package', exact: true }).click();
+    await capture('postage-custom-package', '.psl-package-group', ['.psl-package-group input[type="number"]', '.psl-package-group select']);
+    // Changing the synthetic return country is a local form edit. It exposes
+    // the real international form without requesting rates or buying postage.
+    await page.getByLabel('Country code (US, CA, etc.)', { exact: true }).fill('US');
+    await capture('postage-customs', '.psl-customs', ['.psl-customs:not([hidden]) input']);
+    await page.getByLabel('Duties and import taxes', { exact: true }).selectOption('DDP');
+    await capture('postage-customs-selected', '.psl-customs select', ['.psl-customs select']);
+    const billing = await openTask(page, 'billing');
+    await capture('postage-billing', billing, [billing + ' a']);
+  } else if (kind === 'pilot') {
+    await tab('Shipping').click();
+    const selector = await openTask(page, 'pilot');
+    await capture('packing-selected-lots', selector, [selector + ' select[name="pilot_document_id"]', selector + ' select[name="gift_lot_number"]']);
+    await page.locator('.uc-pilot-costs > summary').click();
+    await capture('packing-costs', '.uc-pilot-costs', ['input[name="delivered_cost_cents"]', 'input[name="cost_reference"]']);
+    await capture('packing-cost-reference', 'input[name="cost_reference"]');
+  } else if (kind === 'shipped') {
+    await tab('Shipping').click();
+    const selector = await openTask(page, 'tracking');
+    await capture('tracking-correction', selector, [selector + ' input[name="tracking"]']);
+    await page.getByRole('button', { name: 'Get rates & manage labels', exact: true }).click();
+    await capture('postage-record', '.psl-postage-record', ['.psl-postage-record dt', '.psl-postage-record dd']);
+    const billing = await openTask(page, 'billing');
+    await capture('postage-record-billing', billing);
+  } else if (kind === 'bank') {
+    await tab('Payment').click();
+    await page.locator('input[name="bank_reference"]').fill('SYNTH-BANK-REFERENCE');
+    await capture('bank-payment', '.uc-payment', ['input[name="bank_reference"]']);
+  } else if (kind === 'card') {
+    await capture('card-summary', '.uc-info', ['.uc-item']);
+    await tab('Payment').click();
+    await page.getByRole('button', { name: 'Sync Stripe status', exact: true }).waitFor();
+    await capture('card-payment', '.uc-payment', ['.uc-payment .uc-danger']);
+  } else if (kind === 'interac') {
+    await tab('Payment').click();
+    await page.locator('.pica-form select[name="method_id"] option[value="' + id(200) + '"]').waitFor({ state: 'attached' });
+    await capture('interac-method', '.pica-panel', ['.pica-request', '.pica-form select']);
+    await reviewInterac(page, capture);
+  }
+  if (!result.requests.some(request => request.path.includes('lotus=admin&view=detail'))) throw Error('The commerce detail endpoint was not exercised.');
+}
+
+async function reviewInterac(page, capture) {
+  const form = page.locator('.pica-form');
+  for (const summary of await form.locator('.pica-review > summary').all()) await summary.click();
+  const values = {
+    fx: '1.35', shipping: '15.00', origin_country: 'CA', origin_region: 'ON', carrier: 'Example Carrier', service: 'Ground',
+    handling_max_days: '2', transit_min_days: '3', transit_max_days: '5', quote_reference: 'SYNTH-QUOTE', quote_expires_at: '2099-12-01T12:00',
+    route_review: 'Synthetic visual review of the delivery route.', seller_name: 'Example Seller',
+    tax_basis: 'Synthetic reviewed tax treatment for visual fixtures.', review_note: 'Synthetic review only; no order will be issued.'
+  };
+  for (const [name, value] of Object.entries(values)) await form.locator('[name="' + name + '"]').fill(value);
+  await form.locator('[name="duties"]').selectOption('domestic');
+  await capture('interac-delivery', '.pica-review:first-of-type', ['.pica-review input[name="origin_country"]']);
+  await capture('interac-delivery-terms', '.pica-review [name="duties"]');
+  await form.locator('[name="tax_mode"]').selectOption('canada_taxable_goods');
+  await form.locator('[name="gst_hst_number"]').fill('123456789RT0001');
+  await form.locator('[name="shipping_taxable"]').selectOption('yes');
+  await capture('interac-tax-canada', '.pica-review:has([name="tax_mode"])', ['.pica-canada:not([hidden])']);
+  await form.locator('[name="tax_mode"]').selectOption('reviewed');
+  await page.getByRole('button', { name: 'Add reviewed tax line', exact: true }).click();
+  for (const [prefix, value] of Object.entries({ tax_label_: 'Example tax', tax_rate_: '5', tax_base_: '162.00', tax_authority_: 'SYNTH-AUTHORITY' })) await form.locator('[name^="' + prefix + '"]').fill(value);
+  await capture('interac-tax-line', '.pica-tax-line', ['.pica-tax-line input']);
+  await form.locator('[name="jurisdictions_reviewed"]').check();
+  await form.locator('[name="fulfillment_confirmed"]').check();
+  await page.getByRole('button', { name: 'Preview CAD total', exact: true }).click();
+  await capture('interac-preview', '.pica-preview', ['.pica-preview:not([hidden]) .pica-fact', '.pica-issue:not([hidden])']);
+  await capture('interac-preview-review', '.pica-final-review');
+}
+
+async function runCase(browser, nativeBootstrap, name, filename, role, savedTheme = 'dark', detailKind = null) {
   const context = await browser.newContext({ viewport: { width: 390, height: 690 }, screen: { width: 390, height: 690 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', serviceWorkers: 'block' });
   const errors = [], requests = [], blocked = [], missingAssets = [], unmockedApi = [];
-  const result = { name, filename, role, savedTheme, synthetic: true, metrics: null, errors, blocked, missingAssets, unmockedApi, requests };
+  const result = { name, filename, role, savedTheme, engine, detailKind, synthetic: true, metrics: null, captures: [], failures: [], errors, blocked, missingAssets, unmockedApi, requests };
   try {
     await context.addInitScript({ content: `
       if (location.origin === ${JSON.stringify(origin)}) {
@@ -49,8 +358,19 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
         blocked.push({ method: request.method(), url: url.origin + url.pathname });
         return respond(404, { error: 'Synthetic preview blocks external network requests.' });
       }
+      // This POST calculates a preview only. Its response is synthetic, and
+      // route.fulfill prevents even this request from reaching the network.
+      if (request.method() === 'POST' && url.pathname === '/api/customer-config' && url.searchParams.get('commerce') === 'admin' && url.searchParams.get('view') === 'write') {
+        let body;
+        try { body = request.postDataJSON(); } catch {}
+        if (body?.action === 'preview' && body.id === detailOrders.interac.id) {
+          requests.push({ method: 'POST', path: url.pathname + url.search, syntheticPreviewOnly: true });
+          return respond(200, { id: body.id, version: body.version, method_id: body.method_id, currency: 'CAD', subtotal_cents: 16200, discount_cents: 1350, shipping_cents: 1500, tax_cents: 810, total_cents: 17160, expires_at: '2099-12-01T00:00:00Z', pricing: { coupon_discount_cents: 1350, delivery_tax: { ...body.delivery_tax, taxes: [{ label: 'Example tax', rate_ppm: 50000, amount_cents: 810 }] } } });
+        }
+      }
       if (request.method() !== 'GET') {
         blocked.push({ method: request.method(), url: url.pathname });
+        result.failures.push('Unexpected mutation attempt: ' + request.method() + ' ' + url.pathname);
         return respond(405, { error: 'Synthetic preview blocks mutations.' });
       }
       if (url.pathname.startsWith('/api/')) {
@@ -58,8 +378,21 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
         if (url.searchParams.get('admin_auth') === 'session') {
           return respond(200, { authenticated: true, csrf_token: 'synthetic-preview-token', expires_at: '2099-01-01T00:00:00Z', role, username: role === 'ADMIN' ? 'previewadmin' : 'previewteam', workspaces: role === 'ADMIN' ? ['orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'], password_configured: true, can_manage_team: false });
         }
-        if (url.pathname === '/api/admin-orders') {
-          return respond(200, { orders, pagination: { page: 1, page_size: 25, total: orders.length, has_previous: false, has_next: false }, overview: { orders: 3, needs_fulfillment: 1, pending_payment: 1, paid_order_value: [{ currency: 'USD', total_cents: 21400 }] } });
+        const view = url.searchParams.get('view');
+        const selectedOrder = Object.values(detailOrders).find(order => order.id === url.searchParams.get('id'));
+        if (url.pathname === '/api/customer-config' && url.searchParams.get('lotus') === 'admin') {
+          if (view === 'detail' && selectedOrder) return respond(200, commerceDetail(selectedOrder));
+          if (view === 'manual_pilot' && selectedOrder?.id === detailOrders.pilot.id) return respond(200, pilot);
+          if (view === 'fulfillment_quote' && selectedOrder) return respond(200, { available: true, currency: 'CAD', receipts_cents: 12500, commission_cents: 500, paid_units: 2, free_units: 1 });
+        }
+        if (url.pathname === '/api/customer-config' && url.searchParams.get('commerce') === 'admin' && view === 'methods') {
+          return respond(200, { methods: [{ id: id(200), active: true, kind: 'interac', provider_key: 'interac', currency: 'CAD', native_provider: false, sale_scope: 'goods', version: 1, label: 'Synthetic Interac method' }] });
+        }
+        if (url.pathname === '/api/admin-orders' && view === 'shipping-label' && selectedOrder) return respond(200, shippingState(selectedOrder));
+        if (url.pathname === '/api/admin-orders' && view === 'shipping-preferences') return respond(200, { preferences });
+        if (url.pathname === '/api/admin-orders' && !view) {
+          const rows = url.searchParams.get('search') ? allOrders.filter(order => order.id === url.searchParams.get('search')) : allOrders;
+          return respond(200, { orders: rows, pagination: { page: 1, page_size: 25, total: rows.length, has_previous: false, has_next: false }, overview: { orders: allOrders.length, needs_fulfillment: 3, pending_payment: 2, paid_order_value: [{ currency: 'USD', total_cents: 21400 }, { currency: 'CAD', total_cents: 42375 }] } });
         }
         if (url.searchParams.get('inventory') === '1') return respond(200, { items });
         if (url.pathname.includes('notification') || url.searchParams.get('view') === 'notifications') return respond(200, { notifications: [], pagination: { total: 0 } });
@@ -67,9 +400,9 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
         return respond(404, { error: 'Synthetic preview has no fixture for this endpoint.' });
       }
       let local;
-      try { local = path.resolve(root, '.' + decodeURIComponent(url.pathname)); }
+      try { local = path.resolve(servedRoot, '.' + decodeURIComponent(url.pathname)); }
       catch { return respond(400, { error: 'Invalid preview path.' }); }
-      if (!local.startsWith(root + path.sep) || !mime[path.extname(local)]) return respond(404, { error: 'Unavailable preview resource.' });
+      if (!local.startsWith(servedRoot + path.sep) || !mime[path.extname(local)]) return respond(404, { error: 'Unavailable preview resource.' });
       try { return await route.fulfill({ status: 200, contentType: mime[path.extname(local)], body: await fs.readFile(local) }); }
       catch { missingAssets.push(url.pathname); return respond(404, { error: 'Missing local preview asset.' }); }
     });
@@ -78,6 +411,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/' + filename, { waitUntil: 'networkidle', timeout: 20000 });
     await page.waitForTimeout(350);
+    if (detailKind) await reviewDetail(page, result, detailKind);
     result.metrics = await page.evaluate(() => {
       const visible = element => { const rect = element.getBoundingClientRect(), style = getComputedStyle(element); return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden'; };
       return {
@@ -89,30 +423,47 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
         outside: [...document.querySelectorAll('button,input,select,a')].filter(element => { const rect = element.getBoundingClientRect(); return visible(element) && (rect.left < -0.5 || rect.right > innerWidth + 0.5); }).slice(0, 20).map(element => ({ tag: element.tagName, id: element.id, text: element.innerText?.trim().slice(0, 55), left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right }))
       };
     });
-    if (errors.length) result.failure = 'Page errors: ' + errors.join('; ');
-    if (result.metrics.documentWidth > result.metrics.viewport + 1) result.failure = 'The mobile page overflows its viewport.';
-    if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(8, 8, 8)' || result.metrics.canvas.body !== 'rgb(8, 8, 8)') result.failure = 'The installed-app canvas did not stay dark.';
+    if (errors.length) result.failures.push('Page errors: ' + errors.join('; '));
+    if (unmockedApi.length) result.failures.push('Unmocked API: ' + unmockedApi.join(', '));
+    if (missingAssets.length) result.failures.push('Missing production assets: ' + missingAssets.join(', '));
+    if (result.metrics.documentWidth > result.metrics.viewport + 1) result.failures.push('The mobile page overflows its viewport.');
+    if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(8, 8, 8)' || result.metrics.canvas.body !== 'rgb(8, 8, 8)') result.failures.push('The installed-app canvas did not stay dark.');
+    if (detailKind === 'interac' && result.requests.filter(request => request.syntheticPreviewOnly).length !== 1) result.failures.push('The actual invoice preview calculation was not exercised exactly once.');
     const png = path.join(output, name + '.png');
     await page.screenshot({ path: png, fullPage: false });
     result.screenshot = path.relative(root, png);
     if (result.metrics.documentHeight > 690) await page.screenshot({ path: path.join(output, name + '-full.png'), fullPage: true });
     const jpeg = await page.screenshot({ type: 'jpeg', quality: 45, fullPage: false });
     process.stdout.write('PURE_UI_IMAGE:' + name + ':' + jpeg.toString('base64') + '\n');
-  } catch (error) { result.failure = String(error.message || error); }
+  } catch (error) { result.failures.push(String(error.message || error)); }
   finally { await context.close(); }
-  process.stdout.write('PURE_UI_RESULT:' + JSON.stringify(result) + '\n');
+  if (result.failures.length) result.failure = result.failures.join('; ');
+  await fs.writeFile(path.join(output, name + '.json'), JSON.stringify(result, null, 2) + '\n');
+  // Full computed values live in JSON artifacts; concise logs remain readable.
+  process.stdout.write('PURE_UI_RESULT:' + JSON.stringify({ ...result, captures: result.captures.map(({ name, screenshot, issues, whiteSurfaces, outside, checkedText, checkedControls }) => ({ name, screenshot, issues, whiteSurfaces, outside, checkedText, checkedControls })) }) + '\n');
   return result;
 }
 
 async function main() {
+  if (!['chromium', 'webkit'].includes(engine)) throw new Error('PURE_UI_BROWSER must be chromium or webkit.');
   await fs.mkdir(output, { recursive: true });
+  for (const filename of ['admin-orders.html', 'interac-invoice-admin.js', 'interac-invoice-admin.css']) await fs.access(path.join(servedRoot, filename));
+  const ordersHTML = await fs.readFile(path.join(servedRoot, 'admin-orders.html'), 'utf8');
+  if (!ordersHTML.includes('src="/interac-invoice-admin.js')) throw new Error('Build the production HTML before review: the actual Interac module is missing.');
   const swift = await fs.readFile(path.join(root, 'ios/PureStudio/StudioWebSession.swift'), 'utf8');
   const match = swift.match(/let script = """\n([\s\S]*?)\n        """/);
   if (!match) throw new Error('The native document-start script could not be located.');
   const nativeBootstrap = match[1].split('\n').map(line => line.replace(/^        /, '')).join('\n');
-  const browser = await chromium.launch({ headless: true, ...(process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const browser = await (engine === 'webkit' ? webkit : chromium).launch({ headless: true, ...(engine === 'chromium' ? { ...(process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] } : {}) });
   const results = [];
-  try { for (const values of cases) results.push(await runCase(browser, nativeBootstrap, ...values)); }
+  try {
+    await checkAudit(browser);
+    for (const values of cases) results.push(await runCase(browser, nativeBootstrap, ...values));
+    for (const kind of Object.keys(detailOrders)) results.push(await runCase(browser, nativeBootstrap, 'order-' + kind, 'admin-orders.html', 'ADMIN', 'dark', kind));
+    // The exact same expanded states must remain dark even with an old saved
+    // light preference: native document-start injection owns the app theme.
+    results.push(await runCase(browser, nativeBootstrap, 'order-paid-saved-light', 'admin-orders.html', 'ADMIN', 'light', 'paid'));
+  }
   finally { await browser.close(); }
   await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(results, null, 2) + '\n');
   // This covers synthetic phone layout, not signed or authenticated iPhone use.

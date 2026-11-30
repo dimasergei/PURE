@@ -191,15 +191,15 @@ body .uc-dialog h2,body .uc-dialog h3,body .uc-dialog h4{color:#111!important;fo
 body .uc-dialog h2{font-size:24px!important}
 body .uc-dialog small,body .uc-dialog-head small{color:#666!important}
 body .uc-dialog .uc-info,body .uc-dialog .uc-total,body .uc-dialog .uc-item,
-body .uc-dialog .uc-action-form{border-color:#e5e5e5!important;background:#fff!important}
+body .uc-dialog .uc-action-form{border-color:var(--ap-border,#e5e5e5)!important;background:var(--ap-panel,#fff)!important}
 body .uc-dialog .uc-field,body .uc-dialog .uc-field strong,body .uc-dialog .uc-item,
 body .uc-dialog .uc-total,body .uc-dialog .uc-action-form{
-  color:#111!important;
+  color:var(--ap-text,#111)!important;
 }
 body .uc-dialog .uc-field span,body .uc-dialog .uc-address,body .uc-dialog .uc-input-field,
-body .uc-dialog p,body .uc-dialog label{color:#555!important}
+body .uc-dialog p,body .uc-dialog label{color:var(--ap-muted,#555)!important}
 body .uc-dialog .uc-input-field input,body .uc-dialog .uc-input-field select{
-  color:#111!important;background:#fff!important;border:1px solid #d0d0d0!important;border-radius:9px!important;
+  color:var(--ap-text,#111)!important;background:var(--ap-input,#fff)!important;border:1px solid var(--ap-border,#d0d0d0)!important;border-radius:9px!important;
 }
 body .uc-dialog .uc-danger{color:#111!important;background:#f5f5f5!important;border:1px solid #b8b8b8!important;border-radius:9px!important}
 body .uc-dialog .uc-danger:hover{background:#e5e5e5!important}

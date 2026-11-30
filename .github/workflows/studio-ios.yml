@@ -5,6 +5,12 @@ on:
       - 'ios/**'
       - 'admin-mobile*'
       - 'admin-orders.html'
+      - 'admin-order*.css'
+      - 'admin-fulfillment.*'
+      - 'admin-shipping-labels.*'
+      - 'interac-invoice-admin.*'
+      - 'admin-theme*'
+      - 'readiness-build.cjs'
       - 'scripts/mobile-app-review.cjs'
       - 'scripts/ios-launch-smoke.py'
       - 'scripts/test-ios-launch-smoke.py'
@@ -14,6 +20,12 @@ on:
       - 'ios/**'
       - 'admin-mobile*'
       - 'admin-orders.html'
+      - 'admin-order*.css'
+      - 'admin-fulfillment.*'
+      - 'admin-shipping-labels.*'
+      - 'interac-invoice-admin.*'
+      - 'admin-theme*'
+      - 'readiness-build.cjs'
       - 'scripts/mobile-app-review.cjs'
       - 'scripts/ios-launch-smoke.py'
       - 'scripts/test-ios-launch-smoke.py'
@@ -24,7 +36,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       # Keep the proven build SDK and the launch runtime paired. The runner
       # also ships newer iOS runtimes which this app check must not select.
@@ -37,16 +49,36 @@ jobs:
         timeout-minutes: 10
         run: python3 scripts/ios-launch-smoke.py --prepare
       - name: Compile the iPhone app for Simulator
+        id: ios_simulator
         run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
       - name: Compile the release for iPhone
+        id: ios_device
         run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
       - name: Install the screen review runner
-        run: npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
-      - name: Render phone screens with synthetic records
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+          npx playwright install webkit
+      - name: Build the deployed mobile pages and invoice modules
+        id: review_assets
+        run: npm run build
+      - name: Review phone and expanded order screens in Chromium
+        if: ${{ !cancelled() && steps.review_assets.outcome == 'success' }}
         env:
           PURE_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+          PURE_UI_BROWSER: chromium
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/mobile-review/chromium
+        run: node scripts/mobile-app-review.cjs
+      - name: Review phone and expanded order screens in WebKit
+        if: ${{ !cancelled() && steps.review_assets.outcome == 'success' }}
+        env:
+          PURE_UI_BROWSER: webkit
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/mobile-review/webkit
         run: node scripts/mobile-app-review.cjs
       - name: Launch the native app on an iPhone Simulator
+        if: ${{ !cancelled() && steps.ios_simulator.outcome == 'success' && steps.ios_device.outcome == 'success' }}
         timeout-minutes: 8
         run: python3 scripts/ios-launch-smoke.py
       - name: Preserve native launch diagnostics and phone screens

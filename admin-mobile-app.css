@@ -24,4 +24,5 @@ html[data-pure-native="ios"] input,html[data-pure-native="ios"] textarea,html[da
 html[data-pure-native="ios"] input:-webkit-autofill,html[data-pure-native="ios"] textarea:-webkit-autofill{caret-color:#f7f7f7;-webkit-text-fill-color:#f7f7f7;-webkit-box-shadow:0 0 0 1000px #191919 inset}
 html[data-pure-native="ios"] :is(button,a,input,select,textarea){-webkit-tap-highlight-color:transparent}
 html[data-pure-native="ios"] dialog::backdrop{background:#0009}
+html[data-pure-native="ios"][data-admin-theme] body :is(.admin-brand,.admin-login-brand) img.ap-brand-symbol{filter:none!important}
 html[data-pure-native="ios"] .st-composer-dock{padding-bottom:10px!important}

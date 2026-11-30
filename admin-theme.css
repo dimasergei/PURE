@@ -134,13 +134,19 @@ html[data-admin-theme] body #mk-panel-pipeline :is(.mk-prospect-meta,.mk-prospec
 html[data-admin-theme] body #mk-panel-pipeline .mk-prospect-followup.is-due time { color: var(--ap-text) !important; }
 
 /* Inputs and actions keep native selects, date pickers and focus rings readable. */
-html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-login,#iv-login,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) {
+html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-login,#iv-login,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(input:not(:where([type="checkbox"],[type="radio"],[type="file"])),select,textarea) {
   color: var(--ap-text) !important; background-color: var(--ap-input) !important; border-color: var(--ap-border) !important;
+  -webkit-text-fill-color: currentColor !important;
   caret-color: var(--ap-text); color-scheme: inherit;
 }
 html[data-admin-theme] body :is(input,textarea)::placeholder { color: var(--ap-muted) !important; opacity: .8; }
 html[data-admin-theme] body :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--ap-accent); }
-html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(select,.uc-queue-toolbar select,.mk-section-picker select) { background-image: none !important; appearance: auto !important; }
+html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-login,#iv-login,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) select:not([multiple]):not([size]) {
+  -webkit-appearance: none !important; appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23888888' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-position: right 12px center !important; background-repeat: no-repeat !important;
+  background-size: 12px 8px !important; padding-inline-end: 36px !important;
+}
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,dialog) :is(.ghost,.mk-button.mk-outline,.mk-quiet,.iv-button,.iv-page-button,.iv-close,.iv-row-actions > button,.uc-order-row button,.uc-refresh-orders,.uc-search button,.ap-filter-control,.mk-table .mk-actions button,.mk-chip,.mk-stage-chip) {
   color: var(--ap-text) !important; background: var(--ap-panel) !important; border-color: var(--ap-border) !important;
 }
@@ -151,6 +157,10 @@ html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-log
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,dialog) :is(.iv-text-button,.mk-text-link,.mk-bottom-tools button) { color: var(--ap-text) !important; }
 html[data-admin-theme] body :focus-visible { outline: 2px solid var(--ap-focus) !important; outline-offset: 3px !important; }
 html[data-admin-theme] body :is(input,select,textarea):focus { border-color: var(--ap-focus) !important; outline-color: var(--ap-focus) !important; }
+html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-login,#iv-login,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(input,select,textarea):focus {
+  border-color: var(--ap-focus) !important;
+}
+html[data-admin-theme] body #orders-view .uc-open-order:focus-visible::after { outline-color: var(--ap-focus); }
 
 /* Dialogs, order details and account forms also follow the selected appearance. */
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) {
@@ -160,15 +170,89 @@ html[data-admin-theme] body dialog.uc-order-editor { --order-rule: var(--ap-bord
 html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-dialog-head,.mk-dialog-head,.iv-dialog-head,.uc-shipment,.uc-payment,.uc-export,.psl-section,.psl-open,.psl-link) { background: var(--ap-panel) !important; color: var(--ap-text) !important; border-color: var(--ap-border) !important; }
 html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-edit-tabs,.uc-message,.psl-payment-state,.psl-notice,.psl-result,.psl-postage-record,.psl-preference-status,.psl-customs-notice,.ap-team-status) { background: var(--ap-panel-muted) !important; color: var(--ap-muted) !important; border-color: var(--ap-border) !important; }
 html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-editor-meta,.uc-editor-status,.ap-team-password > summary) { color: var(--ap-text) !important; border-color: var(--ap-border) !important; }
-html[data-admin-theme] body :is(#orders-view,.uc-dialog,.fh-dialog) select { background-image: none !important; appearance: auto !important; }
-html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button[aria-selected="true"] { background: var(--ap-accent) !important; color: var(--ap-accent-text) !important; }
+html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button {
+  background: transparent !important; color: var(--ap-muted) !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button[aria-selected="true"] {
+  background: var(--ap-selected) !important; color: var(--ap-text) !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button:where([aria-selected="false"]):hover {
+  background: var(--ap-hover) !important; color: var(--ap-text) !important;
+}
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(h1,h2,h3,h4,strong,.uc-field,.uc-item,.uc-total,.uc-action-form,.ap-team-role,.iv-adjust-current strong,.mk-name) { color: var(--ap-text) !important; }
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(p,label,small,.uc-field span,.uc-address,.uc-input-field,.iv-muted,.iv-field-help,.iv-adjust-item,.ap-team-description,.ap-team-field,.ap-team-access,.ap-team-eyebrow) { color: var(--ap-muted) !important; }
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-modal-heading,.uc-editor-header,.uc-dialog-header,.uc-info,.uc-total,.uc-item,.uc-action-form,.uc-supplier,.uc-allocation,.uc-edit-pane,.uc-order-section,.uc-editor-sidebar,.uc-order-sidebar,.uc-pane,.uc-note,.uc-field,.uc-editor-nav,.ap-team-dialog-header,.ap-team-card,.ap-team-account,.ap-team-view,.iv-adjust-current,.iv-details,.iv-import-select,.iv-dialog-actions) { border-color: var(--ap-border) !important; }
-html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-modal-heading,.uc-editor-header,.uc-dialog-header,.uc-edit-pane,.uc-supplier,.uc-allocation,.uc-pane,.uc-note,.ap-team-dialog-header,.ap-team-card,.ap-team-account) { background: var(--ap-panel) !important; }
+html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-modal-heading,.uc-editor-header,.uc-dialog-header,.uc-edit-pane,.uc-info,.uc-total,.uc-item,.uc-action-form,.uc-supplier,.uc-allocation,.uc-pane,.uc-note,.ap-team-dialog-header,.ap-team-card,.ap-team-account) { background: var(--ap-panel) !important; }
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-editor-sidebar,.uc-order-sidebar,.uc-editor-nav,.uc-tab-strip,.iv-adjust-current,.ap-team-view,.ap-team-role) { background: var(--ap-panel-muted) !important; }
-html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(button:not(.primary):not(.iv-primary):not(.st-primary):not(.mk-button),.uc-tab,.uc-editor-tab) { color: var(--ap-text) !important; border-color: var(--ap-border) !important; background-color: var(--ap-panel-muted) !important; }
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(button:not(:where(.primary,.iv-primary,.st-primary,.mk-button,[role="tab"],.uc-address-edit,.psl-open)),.uc-tab,.uc-editor-tab) { color: var(--ap-text) !important; border-color: var(--ap-border) !important; background-color: var(--ap-panel-muted) !important; }
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) button:hover:not(.primary):not(.uc-danger):not(:where(.iv-primary,.st-primary,.mk-button,[role="tab"],.uc-address-edit,.psl-open)) {
+  background: var(--ap-hover) !important;
+}
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(.uc-tab[aria-selected="true"],.uc-editor-tab[aria-selected="true"],.uc-tab.is-active) { color: var(--ap-accent-text) !important; background: var(--ap-accent) !important; }
+
+/* Expanded order sections use the same tokens as the list and dialog shell. */
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog) :is(summary,legend,.psl-rate-price,.psl-postage-record dd) {
+  color: var(--ap-text) !important;
+}
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog) :is(.uc-shipping-task,.uc-history,.uc-history-item,.uc-order-breakdown,.uc-pilot-costs,.psl-billing,.psl-weight-controls,.psl-form fieldset,.psl-customs-item,.psl-route,.psl-rate) {
+  border-color: var(--ap-border) !important;
+}
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog) :is(.psl-form fieldset,.psl-rate) {
+  background: var(--ap-panel) !important;
+}
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog) :is(.psl-parcel-summary,.psl-quote-expiry,.psl-rate-service > span,.psl-postage-record dt) {
+  color: var(--ap-muted) !important;
+}
+html[data-admin-theme] body :is(.uc-dialog,.fh-dialog) .psl-rate:has(input:checked) {
+  background: var(--ap-selected) !important; border-color: var(--ap-focus) !important; box-shadow: none !important;
+}
+html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) :is(input,select,textarea):disabled {
+  color: var(--ap-muted) !important; -webkit-text-fill-color: currentColor !important; opacity: 1;
+}
+html[data-admin-theme] body dialog.uc-order-editor :is(button,.psl-link) {
+  min-height: 44px; padding: 10px 14px !important; border-radius: 10px !important;
+  font-size: .875rem !important; font-weight: 600 !important; letter-spacing: normal !important; text-transform: none !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button {
+  padding: 8px 10px !important; border-radius: 8px !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor .uc-edit-tabs button:focus-visible {
+  outline-offset: -3px !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor button.psl-open {
+  padding: 12px 2px !important; border-radius: 0 !important; font-size: .9375rem !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor button.uc-address-edit {
+  background: transparent !important; padding: 8px !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor :is(button.psl-open,button.uc-address-edit):hover {
+  background: var(--ap-hover) !important;
+}
+html[data-admin-theme] body dialog.uc-order-editor :is(.uc-field > span,.uc-input-field,.psl-field,.uc-hint) {
+  font-size: .875rem;
+}
+/* Payment previews and inventory editors are mounted outside their main pages. */
+html[data-admin-theme] body .uc-dialog :is(.pica-panel,.pica-panel h5,.pica-fact dd,.pica-totals > .pica-fact:last-child dt) { color: var(--ap-text) !important; }
+html[data-admin-theme] body .uc-dialog :is(.pica-fact dt,.pica-note) { color: var(--ap-muted) !important; }
+html[data-admin-theme] body .uc-dialog :is(.pica-review,.pica-canada,.pica-tax-line,.pica-final-review,.pica-totals > .pica-fact) { border-color: var(--ap-border) !important; }
+html[data-admin-theme] body .uc-dialog :is(.pica-preview,.pica-status) {
+  background: var(--ap-panel-muted) !important; color: var(--ap-text) !important; border-color: var(--ap-border) !important;
+}
+html[data-admin-theme] body .uc-dialog .pica-status.pica-error {
+  background: var(--ap-danger-bg) !important; color: var(--ap-danger) !important; border-color: var(--ap-danger) !important;
+}
+html[data-admin-theme] body .iv-dialog :is(.iv-details > summary,.iv-table td) { color: var(--ap-text) !important; border-color: var(--ap-border) !important; }
+html[data-admin-theme] body .iv-dialog :is(.iv-secondary,.iv-sku,.iv-import-summary) { color: var(--ap-muted) !important; }
+html[data-admin-theme] body .iv-dialog .iv-table th {
+  background: var(--ap-panel-muted) !important; color: var(--ap-muted) !important; border-color: var(--ap-border) !important;
+}
+html[data-admin-theme] body .iv-dialog .iv-table tbody tr:hover { background: var(--ap-hover) !important; }
+html[data-admin-theme] body .iv-dialog input[type="file"] {
+  background: var(--ap-input) !important; color: var(--ap-text) !important; border-color: var(--ap-border) !important;
+}
+html[data-admin-theme] body .iv-dialog input[type="file"]::file-selector-button {
+  background: var(--ap-panel-muted) !important; color: var(--ap-text) !important; border-color: var(--ap-border) !important;
+}
 html[data-admin-theme] body :is(dialog)::backdrop { background: #08090bb8 !important; }
 html[data-admin-theme] body :is(#login-view,#mk-login,#iv-login,#st-login,.ap-auth-form-panel,.ap-auth-content) { color: var(--ap-text) !important; background: var(--ap-panel) !important; border-color: var(--ap-border) !important; }
 html[data-admin-theme] body :is(#login-view,#mk-login,#iv-login,#st-login) :is(h1,h2,strong,.ap-auth-form-eyebrow,.admin-login-brand strong) { color: var(--ap-text) !important; }
@@ -189,15 +273,15 @@ html[data-admin-theme="light"] body .admin-brand img.ap-brand-symbol,
 html[data-admin-theme="light"] body .admin-login-brand img.ap-brand-symbol { filter: invert(1) !important; }
 @media (prefers-reduced-motion: reduce) { html[data-admin-theme] * { scroll-behavior: auto !important; } }
 
-/* The legacy white fulfillment wrapper sits inside the themed Orders console. */
-html[data-admin-theme="dark"] body #orders-view #fulfillment-hub {
+/* Token surfaces also cover native dark mode when the saved web preference is light. */
+html[data-admin-theme] body #orders-view #fulfillment-hub {
   background: var(--ap-panel) !important;
   color: var(--ap-text) !important;
 }
-html[data-admin-theme="dark"] body #orders-view #fulfillment-hub :is(.uc-select-page, .uc-row-meta span, .uc-row-meta time, .uc-queue-search svg) {
+html[data-admin-theme] body #orders-view #fulfillment-hub :is(.uc-select-page, .uc-row-meta span, .uc-row-meta time, .uc-queue-search svg) {
   color: var(--ap-muted) !important;
 }
-html[data-admin-theme="dark"] body #orders-view #fulfillment-hub input[type="checkbox"] {
-  color-scheme: dark;
+html[data-admin-theme] body #orders-view #fulfillment-hub input[type="checkbox"] {
+  color-scheme: inherit;
   accent-color: var(--ap-accent);
 }
