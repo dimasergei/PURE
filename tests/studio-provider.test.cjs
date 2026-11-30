@@ -23,6 +23,19 @@ test('reasoning is retained privately; EOF or incomplete tool JSON never complet
   for (const args of ['{"unfinished":', '"not an object"', JSON.stringify({ payload: 'x'.repeat(33000) })]) await assert.rejects(provider.consumeTurn(stream(frame({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'lookup', arguments: args } }] }, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n', 4096)), { code: 'INVALID_TOOL_CALL' });
 });
 
+
+test('model output allowance follows the provider-advertised maximum instead of an arbitrary 8192-token cap', () => {
+  const long = free('fixture-long-output', { availableContextTokens: 131072, maxCompletionTokens: 65536 });
+  const route = provider.selectRoute({ models: [long], requirements: { context_tokens: 12000 } });
+  assert.equal(route.max_tokens, 65536);
+});
+
+test('model output allowance uses only the remaining advertised context window', () => {
+  const bounded = free('fixture-context-bound', { availableContextTokens: 32768, maxCompletionTokens: 65536 });
+  const route = provider.selectRoute({ models: [bounded], requirements: { context_tokens: 30000 } });
+  assert.equal(route.max_tokens, 2768);
+});
+
 test('potentially billed paid connection failures never retry automatically', async () => {
   const route = provider.selectRoute({ models: [paid], routing: { mode: 'fixed_paid', model_id: paid.id, allow_paid: true, budget_usd: 1 } }); let calls = 0;
   await assert.rejects(provider.streamTurn({ route, messages: [] }, { env: env, fetchImpl: async () => { calls++; throw new Error('private upstream error'); } }), value => value.code === 'PROVIDER_UNAVAILABLE' && !value.message.includes('private')); assert.equal(calls, 1);
