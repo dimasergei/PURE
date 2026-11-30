@@ -22,24 +22,30 @@ enum BusinessTab: String, CaseIterable, Identifiable {
         for page in Array(pages.values) + [studio] {
             page.onNavigation = { [weak self, weak page] url in
                 guard let self, let page else { return false }
+                if page === self.studio && !self.studioAllowed { return true }
+                let visible = page === self.pages[self.selected] || (page === self.studio && self.studioPresented)
                 if url.path == "/admin-studio.html", page !== self.studio {
                     guard self.studioAllowed else { return true }
                     self.studio.open(url); self.studioPresented = true; return true
                 }
                 if let tab = BusinessTab.allCases.first(where: { $0.path == url.path }), self.pages[tab] !== page {
+                    guard visible else { return true }
                     self.selected = tab; self.pages[tab]?.open(url); return true
                 }
                 return false
             }
             page.onIdentity = { [weak self, weak page] authenticated, username, role, workspaces in
                 guard let self else { return }
-                let value = "\(authenticated):\(username):\(role):\(workspaces.sorted().joined(separator: ","))"
+                // A valid session on a forbidden page reports page-level denial, not logout.
+                let sessionActive = authenticated || (!username.isEmpty && ["ADMIN", "TEAM"].contains(role) && !workspaces.isEmpty)
+                let value = "\(sessionActive):\(username):\(role):\(workspaces.sorted().joined(separator: ","))"
                 guard self.identity != value else { return }
-                self.identity = value; self.signedIn = authenticated
-                self.studioAllowed = authenticated && workspaces.contains("studio")
-                if !self.studioAllowed { self.studioPresented = false }
-                if !authenticated { self.selected = .home }
-                for other in Array(self.pages.values) + [self.studio] where other !== page {
+                self.identity = value; self.signedIn = sessionActive
+                self.studioAllowed = sessionActive && workspaces.contains("studio")
+                if !self.studioAllowed { self.studioPresented = false; self.studio.background() }
+                if !sessionActive { self.selected = .home }
+                let permitted = Array(self.pages.values) + (self.studioAllowed ? [self.studio] : [])
+                for other in permitted where other !== page {
                     other.refreshIdentity()
                 }
             }
@@ -78,7 +84,7 @@ struct PureRootView: View {
                                     Image("PureMark").resizable().scaledToFit().frame(width: 23, height: 23)
                                     Text("Ask Studio").font(.system(size: 15, weight: .medium))
                                     Spacer()
-                                    Image(systemName: "waveform").font(.system(size: 18))
+                                    Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 18))
                                 }.foregroundStyle(.white).padding(.horizontal, 17).padding(.vertical, 14)
                                     .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 23))
                                     .overlay(RoundedRectangle(cornerRadius: 23).stroke(Color(white: 0.28), lineWidth: 1))
@@ -93,7 +99,7 @@ struct PureRootView: View {
         .toolbarBackground(Color(white: 0.045), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .onChange(of: model.selected) { _, _ in model.foreground() }
-        .sheet(isPresented: $model.studioPresented) {
+        .sheet(isPresented: $model.studioPresented, onDismiss: { model.studio.background() }) {
             NavigationStack {
                 StudioPage(session: model.studio)
                     .navigationTitle("Studio").navigationBarTitleDisplayMode(.inline)

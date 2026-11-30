@@ -7,6 +7,17 @@ import UniformTypeIdentifiers
 struct SharedDownload: Identifiable { let id = UUID(); let url: URL }
 struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
 
+@MainActor private final class JavaScriptReply<Value> {
+    private var completion: ((Value) -> Void)?
+    init(_ completion: @escaping (Value) -> Void) { self.completion = completion }
+    func finish(_ value: Value) { let callback = completion; completion = nil; callback?(value) }
+}
+
+@MainActor private final class BusinessReportRenderer: UIPrintPageRenderer {
+    override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 612, height: 792) }
+    override var printableRect: CGRect { paperRect.insetBy(dx: 36, dy: 36) }
+}
+
 @MainActor final class StudioWebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     static let origin = URL(string: "https://getpurelabs.com")!
     private static let pool = WKProcessPool()
@@ -21,6 +32,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     private let initialURL: URL
     private var loaded = false
     private var downloadPaths: [ObjectIdentifier: URL] = [:]
+    private weak var dialogController: UIAlertController?
+    private var cancelDialog: (() -> Void)?
 
     init(path: String) {
         initialURL = URL(string: path, relativeTo: Self.origin)!.absoluteURL
@@ -70,12 +83,38 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     }
     func refreshIdentity() { guard loaded else { return }; webView.evaluateJavaScript("window.PureAdminAuth?.refresh().catch(() => {})", completionHandler: nil) }
     func background() {
+        dismissDialog()
         webView.evaluateJavaScript("window.dispatchEvent(new Event('pure-studio-background')); window.speechSynthesis?.cancel()", completionHandler: nil)
         webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+        webView.setMicrophoneCaptureState(.none, completionHandler: nil)
+        webView.setCameraCaptureState(.none, completionHandler: nil)
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https", message.frameInfo.securityOrigin.host == "getpurelabs.com", let body = message.body as? [String: Any], body["type"] as? String == "identity" else { return }
-        onIdentity?(body["authenticated"] as? Bool == true, body["username"] as? String ?? "", body["role"] as? String ?? "", body["workspaces"] as? [String] ?? [])
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https", message.frameInfo.securityOrigin.host == "getpurelabs.com", let body = message.body as? [String: Any] else { return }
+        if body["type"] as? String == "identity" {
+            onIdentity?(body["authenticated"] as? Bool == true, body["username"] as? String ?? "", body["role"] as? String ?? "", body["workspaces"] as? [String] ?? [])
+        } else if body["type"] as? String == "report", let html = body["html"] as? String, !html.isEmpty {
+            shareReport(html)
+        }
+    }
+    private func shareReport(_ html: String) {
+        do {
+            let renderer = BusinessReportRenderer()
+            renderer.addPrintFormatter(UIMarkupTextPrintFormatter(markupText: html), startingAtPageAt: 0)
+            let count = renderer.numberOfPages
+            guard count > 0 else { throw NSError(domain: "PURE.Report", code: 1) }
+            renderer.prepare(forDrawingPages: NSRange(location: 0, length: count))
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("PURE-fulfillment-report.pdf")
+            try UIGraphicsPDFRenderer(bounds: renderer.paperRect).writePDF(to: url) { context in
+                for page in 0..<count { context.beginPage(); renderer.drawPage(at: page, in: context.pdfContextBounds) }
+            }
+            download = SharedDownload(url: url)
+            webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('pure-native-report', {detail:{ok:true}}))", completionHandler: nil)
+        } catch {
+            webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('pure-native-report', {detail:{ok:false}}))", completionHandler: nil)
+        }
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
@@ -85,14 +124,14 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
             if navigationAction.targetFrame?.isMainFrame != false && onNavigation?(url) == true { decisionHandler(.cancel); return }
             decisionHandler(.allow); return
         }
-        if navigationAction.navigationType == .linkActivated, ["https", "http"].contains(url.scheme ?? "") { externalLink = ExternalLink(url: url) }
+        if navigationAction.targetFrame?.isMainFrame != false, ["https", "http"].contains(url.scheme ?? ""), Self.trusted(webView.url ?? initialURL) { externalLink = ExternalLink(url: url) }
         decisionHandler(.cancel)
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if !navigationResponse.canShowMIMEType || (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().contains("attachment") == true { decisionHandler(.download) }
         else { decisionHandler(.allow) }
     }
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { loading = true; errorMessage = nil }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { dismissDialog(); loaded = false; loading = true; errorMessage = nil }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loading = false; loaded = true; canGoBack = webView.canGoBack; webView.setAllMediaPlaybackSuspended(false, completionHandler: nil); foreground() }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
@@ -106,6 +145,43 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.protocol == "https" && origin.host == "getpurelabs.com" && frame.isMainFrame ? .prompt : .deny)
+    }
+    private func presentDialog(_ alert: UIAlertController, frame: WKFrameInfo, cancel: @escaping () -> Void) -> Bool {
+        guard frame.isMainFrame, frame.securityOrigin.protocol == "https", frame.securityOrigin.host == "getpurelabs.com",
+              UIApplication.shared.applicationState == .active, cancelDialog == nil,
+              var presenter = webView.window?.rootViewController else { return false }
+        while let presented = presenter.presentedViewController { presenter = presented }
+        guard !presenter.isBeingDismissed, !(presenter is UIAlertController) else { return false }
+        cancelDialog = cancel; dialogController = alert
+        presenter.present(alert, animated: true)
+        return true
+    }
+    private func finishDialog() { cancelDialog = nil; dialogController = nil }
+    private func dismissDialog() {
+        let cancel = cancelDialog; cancelDialog = nil
+        dialogController?.dismiss(animated: false); dialogController = nil
+        cancel?()
+    }
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let reply = JavaScriptReply<Void> { _ in completionHandler() }
+        let alert = UIAlertController(title: "PURE", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in self?.finishDialog(); reply.finish(()) })
+        if !presentDialog(alert, frame: frame, cancel: { reply.finish(()) }) { reply.finish(()) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let reply = JavaScriptReply(completionHandler)
+        let alert = UIAlertController(title: "PURE", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.finishDialog(); reply.finish(false) })
+        alert.addAction(UIAlertAction(title: "Confirm", style: .default) { [weak self] _ in self?.finishDialog(); reply.finish(true) })
+        if !presentDialog(alert, frame: frame, cancel: { reply.finish(false) }) { reply.finish(false) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        let reply = JavaScriptReply(completionHandler)
+        let alert = UIAlertController(title: "PURE", message: prompt, preferredStyle: .alert)
+        alert.addTextField { $0.text = defaultText; $0.autocapitalizationType = .none }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.finishDialog(); reply.finish(nil) })
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self, weak alert] _ in self?.finishDialog(); reply.finish(alert?.textFields?.first?.text ?? "") })
+        if !presentDialog(alert, frame: frame, cancel: { reply.finish(nil) }) { reply.finish(nil) }
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
@@ -148,7 +224,7 @@ struct StudioPage: View {
             }
         }.background(Color(white: 0.035)).tint(.white)
         .sheet(item: $session.download) { item in ShareFile(url: item.url) }
-        .sheet(item: $session.externalLink) { item in LinkedPage(url: item.url) }
+        .sheet(item: $session.externalLink, onDismiss: { session.foreground() }) { item in LinkedPage(url: item.url) }
     }
 }
 
