@@ -16,6 +16,7 @@ const servedRoot = path.resolve(root, process.env.PURE_UI_ROOT || 'public-build'
 const engine = process.env.PURE_UI_BROWSER || 'chromium';
 const output = path.resolve(process.env.PURE_UI_OUTPUT || path.join(root, 'build', 'studio-performance', engine));
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json' };
+const isolationPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'none'";
 const reads = new Set(['status', 'settings', 'models', 'threads', 'thread', 'projects', 'connections', 'files', 'runs', 'run', 'run_events']);
 const writes = new Set(['thread_save', 'run_start', 'run_cancel', 'run_steer']);
 const clock = () => performance.timeOrigin + performance.now();
@@ -85,7 +86,12 @@ async function serve() {
         const controller = new AbortController(); response.on('close', () => { if (!response.writableEnded) controller.abort(); });
         const reply = await api.fetch(url.href, { method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined, signal: controller.signal });
         item.status = reply.status;
-        response.writeHead(reply.status, { ...Object.fromEntries(reply.headers), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.flushHeaders();
+        // Match the deployed agent transport's explicit encoding and
+        // intermediary-buffering policy (lib/studio-agent.js).
+        const streamHeaders = reply.headers.get('content-type')?.startsWith('text/event-stream')
+          ? { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'private, no-store, no-transform', 'x-accel-buffering': 'no' }
+          : { 'cache-control': 'no-store' };
+        response.writeHead(reply.status, { ...Object.fromEntries(reply.headers), ...streamHeaders, 'x-content-type-options': 'nosniff' }); response.flushHeaders();
         if (reply.body) {
           const reader = reply.body.getReader();
           try { while (!response.destroyed) { const { value, done } = await reader.read(); if (done) break; item.bytes += value.byteLength; if (!response.write(Buffer.from(value))) await once(response, 'drain'); } }
@@ -97,7 +103,7 @@ async function serve() {
         assert.equal(request.method, 'GET');
         const file = path.resolve(servedRoot, '.' + decodeURIComponent(url.pathname)); assert.ok(file.startsWith(servedRoot + path.sep), 'Path escaped built output.');
         const content = await fs.readFile(file); item.status = 200; item.bytes = content.length;
-        response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Content-Length': content.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(content);
+        response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Content-Length': content.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(path.extname(file) === '.html' ? { 'Content-Security-Policy': isolationPolicy } : {}) }); response.end(content);
       }
     } catch (error) {
       failures.push({ path: request.url, message: error.message });
@@ -133,9 +139,10 @@ async function scenario(browser, spec, manifest) {
   const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block' });
   const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page;
   try {
-    // Do not proxy matching loopback requests through a test route. In
-    // particular, the browser consumes the actual server's streaming body.
-    await context.route(url => url.origin !== host.origin, route => { blocked.push(route.request().url()); return route.abort('blockedbyclient'); });
+    // No route() calls: Playwright enables WebKit interception globally even
+    // when a route predicate excludes loopback. The fixture's CSP blocks
+    // external resources/connections; an unexpected request also fails closed.
+    context.on('request', request => { if (new URL(request.url()).origin !== host.origin) { blocked.push(request.url()); void context.close().catch(() => {}); } });
     await context.addInitScript(theme => { localStorage.setItem('pure-admin-theme', theme); }, spec.theme);
     page = await context.newPage(); page.setDefaultTimeout(10000);
     page.on('pageerror', error => errors.push({ type: 'page', message: error.message }));
@@ -227,11 +234,13 @@ async function selfCheck() {
   const manifest = await checkAssets(), host = await serve();
   const post = (action, value) => fetch(host.origin + '/api/customer-config?studio=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pure-admin-csrf': 'fixture' }, body: JSON.stringify(value) });
   try {
-    const page = await fetch(host.origin + '/admin-studio.html'); assert.equal(page.status, 200); assert.match(await page.text(), /admin-studio-core\.[a-f0-9]{16}\.js/);
+    const page = await fetch(host.origin + '/admin-studio.html'); assert.equal(page.status, 200); assert.equal(page.headers.get('content-security-policy'), isolationPolicy); assert.match(await page.text(), /admin-studio-core\.[a-f0-9]{16}\.js/);
     const auth = await fetch(host.origin + '/api/customer-config?admin_auth=session'); assert.equal((await auth.json()).authenticated, true);
     const saved = await (await post('thread_save', { title: 'Synthetic transport check', messages: [] })).json();
     const response = await post('run_start', { thread_id: saved.thread.id, thread_version: saved.thread.version, request_id: id(80), message: { text: 'Synthetic transport check' }, mode: 'work', routing: { mode: 'auto_free' } });
-    assert.equal(response.headers.get('content-type'), 'text/event-stream'); const reader = response.body.getReader();
+    assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
+    assert.equal(response.headers.get('cache-control'), 'private, no-store, no-transform'); assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    const reader = response.body.getReader();
     assert.match(new TextDecoder().decode((await reader.read()).value), /event: run_started/);
     const run = host.api.runs[0]; host.api.delta(run, 'The first fragment arrives before completion.'); assert.match(new TextDecoder().decode((await reader.read()).value), /event: text_delta/); assert.equal(run.status, 'running');
     const failed = { url: () => host.origin + '/api/customer-config?studio=run_start', method: () => 'POST', failure: () => ({ errorText: 'net::ERR_ABORTED' }), postDataJSON: () => ({ request_id: run.request_id, thread_id: run.thread_id }) };
@@ -250,7 +259,7 @@ async function main() {
   if (process.argv.includes('--check')) { await selfCheck(); return; }
   const manifest = await checkAssets(); await fs.mkdir(output, { recursive: true });
   const browser = await require('playwright')[engine].launch({ headless: true, ...(engine === 'chromium' && process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}) });
-  const report = { engine, synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
+  const report = { engine, browser_version: browser.version(), synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
   try { for (const spec of [{ name: 'mobile-dark', viewport: { width: 390, height: 844 }, mobile: true, theme: 'dark' }, { name: 'desktop-light', viewport: { width: 1440, height: 1000 }, mobile: false, theme: 'light' }]) report.cases.push(await scenario(browser, spec, manifest)); }
   finally { await browser.close(); await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(report, null, 2) + '\n'); }
   console.log('PURE_STUDIO_PERF_RESULT:' + JSON.stringify(report)); if (report.cases.some(item => item.status !== 'passed')) process.exitCode = 1;
