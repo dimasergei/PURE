@@ -195,9 +195,8 @@ jobs, artifacts and scheduled occurrences have stable identifiers. The companion
 journal redelivers completed results without rerunning an operation. Fenced
 leases and atomic device claims reject revoked grants and cancelled runs.
 
-Runs are bounded at 24 model calls and 64 tool calls. The server checkpoints at
-clean boundaries before its 300-second function deadline. Local commands have a
-90-second limit per operation. Stop requests durable cancellation; leaving the
+Runs do not have an application-imposed model-call or tool-call count ceiling. The server checkpoints at
+clean boundaries before its function execution deadline so eligible work can continue in subsequent worker slices. Local commands retain a per-operation timeout to prevent a single hung process from blocking the worker. Stop requests durable cancellation; leaving the
 page only detaches its view. The worker continues eligible work, and reopening
 Studio replays saved progress. Already completed changes require a separate undo.
 
