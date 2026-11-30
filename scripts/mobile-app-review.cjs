@@ -427,6 +427,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
       return {
         viewport: innerWidth, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight,
         nativeFlag: document.documentElement.dataset.pureNative, role: window.PureAdminAuth?.role, authenticated: window.PureAdminAuth?.authenticated,
+        reportPeriodHeight: document.getElementById('pm-range')?.getBoundingClientRect().height ?? null,
         canvas: { root: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor, colorScheme: getComputedStyle(document.documentElement).colorScheme, panel: getComputedStyle(document.documentElement).getPropertyValue('--ap-panel').trim() },
         sidebars: [...document.querySelectorAll('.ap-workspace-sidebar,.ap-sidebar-toggle,.ap-nav-backdrop')].map(element => ({ class: element.className, display: getComputedStyle(element).display, visibility: getComputedStyle(element).visibility, width: element.getBoundingClientRect().width })),
         visibleActions: [...document.querySelectorAll('button,a')].filter(visible).slice(0, 60).map(element => ({ id: element.id, text: (element.innerText || element.getAttribute('aria-label') || '').trim().slice(0, 60), disabled: element.disabled === true })),
@@ -437,6 +438,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
     if (unmockedApi.length) result.failures.push('Unmocked API: ' + unmockedApi.join(', '));
     if (missingAssets.length) result.failures.push('Missing production assets: ' + missingAssets.join(', '));
     if (result.metrics.documentWidth > result.metrics.viewport + 1) result.failures.push('The mobile page overflows its viewport.');
+    if (name === 'home' && !(result.metrics.reportPeriodHeight >= 44)) result.failures.push('The report-period selector is too short for the phone interface.');
     if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(8, 8, 8)' || result.metrics.canvas.body !== 'rgb(8, 8, 8)') result.failures.push('The installed-app canvas did not stay dark.');
     if (detailKind === 'interac' && result.requests.filter(request => request.syntheticPreviewOnly).length !== 1) result.failures.push('The actual invoice preview calculation was not exercised exactly once.');
     const png = path.join(output, name + '.png');

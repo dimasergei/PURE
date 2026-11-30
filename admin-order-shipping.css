@@ -130,7 +130,7 @@ body .uc-dialog button.psl-open {
   overflow-wrap: anywhere;
 }
 .uc-dialog .uc-shipping-quote {padding-bottom: 5px}
-.uc-dialog .uc-shipment .uc-pilot-inputs {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px}
+.uc-dialog .uc-shipment .uc-pilot-inputs {grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 10px}
 .uc-dialog .uc-shipment .uc-pilot {margin: 0 0 14px}
 .uc-dialog .uc-shipment .uc-pilot-form {gap: 10px}
 .uc-dialog .psl-panel {min-width: 0; margin-top: 6px}
