@@ -48,7 +48,8 @@ async function check(job, e) {
   if (epoch !== e) throw Error("Stopped");
 }
 async function scope(j) {
-  const key="scope:"+j.run_id; const s=(await chrome.storage.session.get(key))[key];
+  const key = "scope:" + j.run_id;
+  const s = (await chrome.storage.session.get(key))[key];
   return s?.run === j.run_id ? s : { run: j.run_id, ids: [], group: null };
 }
 async function owned(s, id) {
@@ -166,7 +167,16 @@ async function act(j, e) {
   if (op === "browser_open") {
     await allowed(a.url);
     await check(j, e);
-    const t = await chrome.tabs.create({ active: false, url: "about:blank" });
+    const window =
+      s.group == null
+        ? {}
+        : await chrome.tabGroups.get(s.group).catch(() => ({}));
+    if (window.windowId === undefined) s.group = null;
+    const t = await chrome.tabs.create({
+      active: false,
+      url: "about:blank",
+      ...(window.windowId === undefined ? {} : { windowId: window.windowId }),
+    });
     try {
       const group = await chrome.tabs.group(
         s.group == null
@@ -180,15 +190,34 @@ async function act(j, e) {
       s.group = group;
       s.ids.push(t.id);
       s.id = t.id;
-      await chrome.storage.session.set({["scope:"+j.run_id]:s});
+      await chrome.storage.session.set({ ["scope:" + j.run_id]: s });
       await owned(s, t.id);
       await check(j, e);
       await chrome.tabs.update(t.id, { url: a.url });
-      return {
-        opened: true,
-        index: s.ids.length - 1,
-        notice: "Request a fresh snapshot after navigation.",
-      };
+      for (let n = 0; n < 30; n++) {
+        if (epoch !== e) throw Error("Stopped");
+        const current = await owned(s, t.id);
+        if (
+          current.status === "complete" &&
+          current.url?.startsWith("https://")
+        )
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      // Navigation was dispatched. Never repeat it because snapshotting failed.
+      try {
+        return {
+          opened: true,
+          index: s.ids.length - 1,
+          ...(await act({ ...j, operation: "browser_snapshot", args: {} }, e)),
+        };
+      } catch (err) {
+        return {
+          opened: true,
+          index: s.ids.length - 1,
+          snapshot_error: err.message,
+        };
+      }
     } catch (err) {
       await chrome.tabs.remove(t.id).catch(() => {});
       throw err;
@@ -207,7 +236,7 @@ async function act(j, e) {
   if (op === "browser_select") {
     await owned(s, s.ids[a.index]);
     s.id = s.ids[a.index];
-    await chrome.storage.session.set({["scope:"+j.run_id]:s});
+    await chrome.storage.session.set({ ["scope:" + j.run_id]: s });
     return { selected: a.index };
   }
   const t = await owned(s, s.id),
