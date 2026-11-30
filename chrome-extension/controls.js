@@ -21,7 +21,7 @@ for (const op of ["pair", "grant", "start", "stop"])
         )
           throw Error("Choose a separate HTTPS site.");
         const origin = u.origin + "/*";
-        if (!(await chrome.permissions.request({ origins: [origin] })))
+        if (!(await chrome.permissions.contains({origins:[origin]})) && !(await chrome.permissions.request({ origins: [origin] })))
           throw Error("Permission not granted");
       } else {
         const r = await chrome.runtime.sendMessage({
@@ -56,11 +56,11 @@ $("file").onchange = async () => {
           name: f.name,
           mime: f.type,
           data: fr.result.split(",")[1],
-          expires: Date.now() + 300000,
+          expires: $("sessionUpload").checked ? Number.MAX_SAFE_INTEGER : Date.now()+300000,
         },
       });
       $("status").textContent =
-        "Approved " + f.name + " for " + u.origin + " for five minutes";
+        "Approved " + f.name + " for " + u.origin + " (one use)";
     };
     fr.readAsDataURL(f);
   } catch (e) {
