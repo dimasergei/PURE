@@ -115,7 +115,7 @@ real-time audio, camera, or screen-sharing protocol.
 | Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |
 | Computer | Paired folders, optional commands, separate persistent browser |
 | Delegation | Up to three free-model analyses of supplied material, without external tools |
-| Tasks | One-off or elapsed-interval scheduling, always free-only |
+| Tasks | One-off or elapsed-interval scheduling, credit-funded Venice Work runs with no per-run budget ceiling |
 
 Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
 history, or proprietary tools. Each service needs its own connection. Servers
@@ -161,12 +161,15 @@ uses its native generation endpoint. Reference-image edits are not supported;
 background transparency requires a model that advertises it. Unsupported
 requests are rejected before any charged request is submitted.
 
-Remote tools with unbounded or unknown fees remain unavailable. Existing account
-subscriptions and business transactions are separate from inference pricing.
-Scheduled work and delegated analyses remain free-only. They pause or report
-unavailable capacity if Venice has no compatible zero-price model. Rate limits, unavailable
-capacity, and account credit policies may pause work; they never enable a paid
-fallback. Provider-reported charges remain authoritative and discrepancies are
+Remote tools with unbounded or unknown fees remain unavailable because their
+charges cannot be reconciled against the Venice credit balance. Paid remote
+tools are eligible only when their maximum cost is published and credit-funded
+routing is enabled. Existing account subscriptions and business transactions
+are separate from inference pricing.
+Scheduled work uses the owner's credit-funded Venice route with no per-run
+spending ceiling. Delegated analyses remain free-only. Scheduled work pauses
+when the Venice balance is exhausted, no compatible model is available, or the
+provider applies a rate limit. It does not silently switch providers. Provider-reported charges remain authoritative and discrepancies are
 reported rather than hidden.
 
 ## Storage and execution
