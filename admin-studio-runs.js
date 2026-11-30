@@ -169,6 +169,17 @@
       catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket) && current) { current.approving = false; notify(); } }
     }
-    return { snapshot, active, detach, reset: detach, load, cancel, approve, start: body => execute('run_start', body), resume: () => current?.id && execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }) };
+    function steered(runId, result = {}) {
+      if (current?.id !== runId || !ctx.allowed()) return;
+      if (result.run?.id === runId) accept(result.run);
+      current.steering = result.applied ? 'Instruction applied' : 'Instruction received';
+      if (['queued', 'running'].includes(current.status)) { current.reason = ''; current.wait_reason = null; current.retry_at = null; }
+      notify();
+      // Objective pauses stop polling. Observe a newly woken backend run
+      // without submitting another frontend execution request.
+      if (!pending) { if (timer) clearTimeout(timer); timer = null; void updates(generation); }
+    }
+    const refresh = () => !pending && current?.id && ctx.allowed() ? load(current.id) : Promise.resolve();
+    return { snapshot, active, detach, reset: detach, load, refresh, cancel, approve, steered, start: body => execute('run_start', body), resume: () => current?.id && execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }) };
   };
 })();

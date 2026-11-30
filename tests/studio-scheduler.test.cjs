@@ -1,13 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHash}=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path');
 const {fixture}=require('./helpers/studio-storage-fixture.cjs');
 const {ownerHash}=require('../lib/admin-auth');
 const {createStudioStore}=require('../lib/studio-store');
 const scheduler=require('../lib/studio-scheduler');
 const env={SITE_URL:'https://getpurelabs.com',ADMIN_AUTH_EMAIL:'schedule-fixture@example.test',ADMIN_AUTH_SIGNING_SECRET:'synthetic-schedule-fixture-signing-secret'.repeat(3),STUDIO_WORKER_SECRET:'s'.repeat(43)};
 let f,deps;
-test.before(async()=>{f=await fixture({actorOwnerHash:ownerHash(env)});});
+test.before(async()=>{f=await fixture({actorOwnerHash:ownerHash(env)});await f.pg.exec('reset role');await f.pg.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261129103949_pure_studio_optional_budget.sql'),'utf8'));await f.pg.exec('set role service_role');});
 test.beforeEach(async()=>{await f.reset();deps={db:f.db,env,actor:f.actor};});
 test.after(async()=>{await f?.pg.close();});
 function input(extra={}){return{request_id:randomUUID(),id:null,version:null,name:'Synthetic supplier review',prompt:'Compare the synthetic supplier inputs.',next_run_at:new Date(Date.now()-1000).toISOString(),interval_minutes:null,enabled:true,project_id:null,enabled_connection_ids:[],...extra};}
@@ -21,9 +22,26 @@ assert.deepEqual(await createStudioStore({db:f.db,ownerHash:f.other}).recordList
 for(const actor of [null,{...f.actor,role:'TEAM'},{...f.actor,impersonating:true},{...f.actor,method:'header'}])assert.equal((await api('schedules',undefined,actor)).statusCode,403);
 const unknown={...payload,id:randomUUID(),version:1};await assert.rejects(scheduler.save(unknown,deps),{code:'CONFLICT'});
 });
-test('concurrent due enqueue creates exactly one deterministic conversation and run, always free',async()=>{
+test('concurrent due enqueue creates exactly one deterministic conversation and preserves free routing',async()=>{
 const saved=await scheduler.save(input(),deps),row=await f.store.recordGet({namespace:'schedule',key:saved.id});const results=await Promise.all([scheduler.enqueue(row,deps),scheduler.enqueue(row,deps)]);assert.equal(results.filter(Boolean).length,1);
-const state=await f.store.recordGet({namespace:'schedule',key:saved.id});assert.equal(state.value.enabled,false);assert.equal(state.value.next_run_at,null);const runs=await f.store.listRuns();assert.equal(runs.length,1);assert.deepEqual(runs[0].routing,{mode:'auto_free'});assert.equal((await f.store.getRun({runId:runs[0].id})).checkpoint.provider,'venice');assert.equal(runs[0].thread_id,scheduler.stableUuid('schedule-thread:'+saved.id));assert.equal((await f.pg.query('select count(*)::int count from pure_admin.studio_threads')).rows[0].count,1);assert.equal(await scheduler.enqueue(state,deps),null);
+const state=await f.store.recordGet({namespace:'schedule',key:saved.id});assert.equal(state.value.enabled,false);assert.equal(state.value.next_run_at,null);const runs=await f.store.listRuns();assert.equal(runs.length,1);assert.deepEqual(runs[0].routing,{mode:'auto_free',allow_paid:false,budget_usd:0});assert.equal((await f.store.getRun({runId:runs[0].id})).checkpoint.provider,'venice');assert.equal(runs[0].thread_id,scheduler.stableUuid('schedule-thread:'+saved.id));assert.equal((await f.pg.query('select count(*)::int count from pure_admin.studio_threads')).rows[0].count,1);assert.equal(await scheduler.enqueue(state,deps),null);
+});
+test('paid schedules preserve the selected model, provider scope and optional budget through edits and dispatch',async()=>{
+for(const routing of [{mode:'fixed_paid',model_id:'openai/gpt-6-luna',allow_paid:true,budget_usd:null},{mode:'auto_paid',provider_scope:'both',allow_paid:true,budget_usd:0.25}]){
+const payload=input({routing}),saved=await scheduler.save(payload,deps);assert.deepEqual(saved.routing,routing);assert.equal((await scheduler.save(payload,deps)).id,saved.id);
+await assert.rejects(scheduler.save({...payload,routing:{mode:'auto_free'}},deps),{code:'REQUEST_CONFLICT'});
+const {routing:omitted,...edit}=payload,edited=await scheduler.save({...edit,id:saved.id,version:saved.version,name:'Edited paid schedule'},deps);assert.deepEqual(edited.routing,routing);
+const row=await f.store.recordGet({namespace:'schedule',key:saved.id}),results=await Promise.all([scheduler.enqueue(row,deps),scheduler.enqueue(row,deps)]),created=results.find(Boolean);assert.equal(results.filter(Boolean).length,1);assert.ok(created);assert.deepEqual(created.routing,routing);assert.equal(created.budget_usd,routing.budget_usd);assert.equal((await f.store.getRun({runId:created.id})).checkpoint.provider,'venice');
+}
+});
+test('legacy schedules and replayed create requests retain their original free-only policy',async()=>{
+const payload=input(),{request_id,id,version,...value}=payload;await f.store.recordPut({namespace:'schedule',key:request_id,value:{...value,request_fingerprint:createHash('sha256').update(JSON.stringify(value)).digest('hex')}});
+const replay=await scheduler.save(payload,deps);assert.deepEqual(replay.routing,{mode:'auto_free',allow_paid:false,budget_usd:0});assert.equal(replay.id,request_id);
+const queued=await scheduler.enqueue(await f.store.recordGet({namespace:'schedule',key:request_id}),deps);assert.deepEqual(queued.routing,replay.routing);assert.equal(queued.budget_usd,0);assert.equal((await f.store.recordList({namespace:'schedule'})).length,1);
+});
+test('schedule routing is validated before storing a task',async()=>{
+for(const routing of [{mode:'auto_paid'},{mode:'auto_paid',provider_scope:'unknown',allow_paid:true},{mode:'fixed_paid',model_id:'openai/gpt-6-luna',allow_paid:true,budget_usd:-1},{mode:'auto_free',allow_paid:true}])assert.equal((await api('schedule_save',input({routing}))).statusCode,400);
+assert.equal((await f.store.recordList({namespace:'schedule'})).length,0);
 });
 test('crash after run creation recovers the same occurrence even after its project is edited',async()=>{
 const project=await f.store.saveProject({name:'Synthetic project',instructions:'Original instructions.'}),saved=await scheduler.save(input({project_id:project.id}),deps);let fail=true;

@@ -47,13 +47,21 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
-          document.documentElement.dataset.pureNative = 'ios';
-          const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/admin-mobile-app.css';
-          (document.head || document.documentElement).appendChild(style);
           window.addEventListener('pure-admin-auth-change', event => {
             const data = event.detail || {};
             window.webkit.messageHandlers.pureApp.postMessage({type:'identity',authenticated:data.authenticated===true,username:data.username||'',role:data.role||'',workspaces:Array.isArray(data.workspaces)?data.workspaces:[]});
           });
+          const prepare = () => {
+            if (!document.documentElement) return false;
+            document.documentElement.dataset.pureNative = 'ios';
+            const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/admin-mobile-app.css';
+            (document.head || document.documentElement).appendChild(style);
+            return true;
+          };
+          if (!prepare()) {
+            const observer = new MutationObserver(() => { if (prepare()) observer.disconnect(); });
+            observer.observe(document, {childList:true});
+          }
         })();
         """
         configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))

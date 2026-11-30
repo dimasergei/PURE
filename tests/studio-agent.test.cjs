@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql','_studio_pending_device_jobs.sql','_studio_receipt_wake_stop.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql','_studio_pending_device_jobs.sql','_studio_receipt_wake_stop.sql','_studio_steering_wake.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -1042,3 +1042,88 @@ test('worker alone collects a stored Chrome open receipt then resumes the model 
  const devices=require('../lib/studio-devices'),scheduler=require('../lib/studio-scheduler'),env2={...env,STUDIO_WORKER_SECRET:'w'.repeat(43)};const d={db,env:env2,actor};const code=await devices.pairStart({name:'fixture Chrome',allow_browser:true},d);const pair=await devices.exchange({pairing_code:code.pairing_code,platform:'Chrome MV3',roots:[],capabilities:['browser']},d);const device=await devices.authenticate({headers:{authorization:'Bearer '+pair.device_token}},d);let rounds=0;generation=async()=>++rounds===1?stream({calls:[callTool('computer_action',{device_id:device.key,operation:'browser_open',args:{url:'https://fixture.test/'}})]}):stream({content:'Observed the saved result.'});const {run}=await start();assert.equal((await slice(run,{toolRegistry:nativeTools})).run.status,'waiting');const claimed=await devices.poll(device,d);assert.equal(claimed.job.operation,'browser_open');await devices.result(device,{job_id:claimed.job.id,claim_token:claimed.job.claim_token,status:'completed',result:{opened:true}},d);const res=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+env2.STUDIO_WORKER_SECRET}},res,{...deps(),env:env2,toolRegistry:nativeTools});assert.equal(res.body.processed,1);assert.equal((await store.get(run.id)).run.status,'completed');assert.equal(posts.length,2);assert.equal((await devices.poll(device,d)).job,null);assert.equal((await steps(run.id)).filter(x=>x.name==='computer_action').length,1);
 });
 test('complex Work cannot end on an unsupported completion claim or loop indefinitely',async()=>{const {run}=await start({p_text:'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.'});generation=async()=>stream({content:'All done!'});const result=await slice(run);assert.equal(result.run.status,'waiting');const saved=await store.get(run.id);assert.equal(saved.checkpoint.wait_reason,'OBJECTIVES_UNRESOLVED');assert.equal(saved.checkpoint.objectives.items.length,3);assert.ok(posts.length<=3);assert.ok(!((await store.events(run.id)).events.some(e=>e.type==='run_completed')));});
+
+test('ordinary steering wakes an objective pause for the worker without replaying prior effects', async () => {
+  const { run } = await start({ p_text: 'Read the supplier fixture.\nVerify the supplier fixture.\nCheck the supplier fixture.' });
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'All done!' });
+  assert.equal((await slice(run)).run.status, 'waiting');
+  const paused = await store.get(run.id), previousCalls = posts.length;
+  assert.equal(paused.checkpoint.wait_reason, 'OBJECTIVES_UNRESOLVED');
+  assert.equal(toolCalls.length, 1);
+  const instruction = { run_id: run.id, request_id: randomUUID(), text: 'Verify the retained supplier record.' };
+  const received = await http('run_steer', instruction); publicSafe(received.body);
+  assert.equal(received.statusCode, 200); assert.equal(received.body.run.status, 'queued');
+  assert.deepEqual((await http('run_steer', instruction)).body, received.body);
+  assert.equal((await http('run_steer', { ...instruction, text: 'Different instruction.' })).statusCode, 409);
+  const receipt = Object.keys(paused.checkpoint.objectives.receipts)[0];
+  generation = async payload => {
+    assert.equal(payload.messages.filter(m => m.content === instruction.text).length, 1);
+    return posts.length === previousCalls + 1 ? stream({ calls: [1, 2, 3, 4].map(id => callTool('objective_status', {
+      id, state: 'verified', receipt, note: 'The retained supplier fixture receipt contains the requested record.'
+    }, 'objective_' + id)) }) : stream({ content: 'The supplier record is verified.' });
+  };
+  const workerEnv = { ...env, STUDIO_WORKER_SECRET: 'w'.repeat(43) }, result = response();
+  await require('../lib/studio-scheduler').worker({ method: 'POST', headers: { authorization: 'Bearer ' + workerEnv.STUDIO_WORKER_SECRET } }, result, { ...deps(), env: workerEnv });
+  assert.equal(result.body.processed, 1); assert.equal((await store.get(run.id)).run.status, 'completed');
+  assert.equal(toolCalls.length, 1); assert.equal(posts.length, previousCalls + 2);
+  assert.equal((await steps(run.id)).filter(step => step.kind === 'tool').length, 1);
+  const events = (await store.events(run.id)).events;
+  for (const kind of ['steer_received', 'steer_applied', 'run_completed']) assert.equal(events.filter(event => event.type === kind).length, 1);
+});
+
+test('steering arriving at the objective pause boundary is applied once before releasing the worker', async () => {
+  const { run } = await start({ p_text: 'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.' });
+  generation = async payload => {
+    if (posts.length === 3) for (const id of [1, 2, 3]) {
+      const body = { run_id: run.id, request_id: randomUUID(), text: 'Remove objective ' + id };
+      assert.equal((await http('run_steer', body)).statusCode, 200);
+      assert.equal((await http('run_steer', body)).statusCode, 200);
+    }
+    if (posts.length === 4) for (const id of [1, 2, 3]) assert.equal(payload.messages.filter(m => m.content === 'Remove objective ' + id).length, 1);
+    return stream({ content: 'The requested scope is complete.' });
+  };
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 4);
+  assert.equal((await store.get(run.id)).checkpoint.objectives.items.filter(item => item.withdrawn).length, 3);
+  const events = (await store.events(run.id)).events;
+  assert.equal(events.filter(event => event.type === 'steer_received').length, 3);
+  assert.equal(events.filter(event => event.type === 'steer_applied').length, 1);
+  assert.ok(!events.some(event => event.type === 'waiting'));
+});
+
+test('steering never wakes approvals, pending tools, provider waits, uncertain effects or another owner', async () => {
+  const cases = [
+    { pending_approval: { step_key: 'fixture' } },
+    { pending_tool: { job_id: 'fixture', step_key: 'fixture' } },
+    { reconciliation_required: true },
+    { wait_reason: 'PROVIDER_RATE_LIMITED', retry_at: new Date(Date.now() + 60000).toISOString() },
+    { phase: 'tools' }
+  ];
+  for (const changes of cases) {
+    const { run } = await start(), claimed = await store.claim(run.id, randomUUID());
+    const checkpoint = { provider: provider.PROVIDER_ID, phase: 'model', wait_reason: 'OBJECTIVES_UNRESOLVED', ...changes };
+    await store.checkpoint({ p_run_id: run.id, p_lease_token: claimed.lease_token, p_lease_epoch: claimed.lease_epoch, p_state: 'waiting', p_checkpoint: checkpoint, p_messages: [], p_events: [] });
+    const body = { run_id: run.id, request_id: randomUUID(), text: 'Use the saved evidence.' };
+    assert.equal((await http('run_steer', body)).statusCode, 200);
+    assert.equal((await store.get(run.id)).run.status, 'waiting');
+  }
+  const { run } = await start(), claimed = await store.claim(run.id, randomUUID()), lease = { p_run_id: run.id, p_lease_token: claimed.lease_token, p_lease_epoch: claimed.lease_epoch };
+  await store.begin({ ...lease, p_step_key: 'uncertain', p_kind: 'tool', p_name: 'fixture_write', p_request: {}, p_effect_mode: 'non_idempotent', p_reserve_usd: 0 });
+  await store.finish({ ...lease, p_step_key: 'uncertain', p_state: 'unknown', p_result: {}, p_actual_usd: 0 });
+  await store.checkpoint({ ...lease, p_state: 'waiting', p_checkpoint: { provider: provider.PROVIDER_ID, phase: 'model', wait_reason: 'OBJECTIVES_UNRESOLVED' }, p_messages: [], p_events: [] });
+  assert.equal((await http('run_steer', { run_id: run.id, request_id: randomUUID(), text: 'Continue.' })).body.run.status, 'waiting');
+  const otherOwner = 'a'.repeat(64);
+  await pg.query("insert into pure_admin.accounts(owner_hash,username,role,email) values($1,'other_owner','ADMIN',null)", [otherOwner]);
+  const denied = await db.rpc('pure_admin_studio_run_steer', { p_actor_owner_hash: otherOwner, p_run_id: run.id, p_request_id: randomUUID(), p_text: 'Continue.' });
+  assert.equal(denied.error.code, 'P0002');
+});
+
+test('cancelled objective work cannot be woken by a new instruction or retry', async () => {
+  const { run } = await start({ p_text: 'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.' });
+  await slice(run);
+  const body = { run_id: run.id, request_id: randomUUID(), text: 'Continue with the fixture.' };
+  assert.equal((await http('run_steer', body)).body.run.status, 'queued');
+  await store.cancel(run.id, randomUUID());
+  assert.equal((await http('run_steer', body)).body.run.status, 'cancelled');
+  assert.equal((await http('run_steer', { ...body, request_id: randomUUID() })).statusCode, 400);
+  assert.equal((await store.claim(run.id, randomUUID())).claimed, false);
+});

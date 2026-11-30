@@ -176,9 +176,14 @@
         body.append(button('New memory', 'st-button st-primary', () => edit()));
         void request('memories' + (ctx.projectId() ? '&project_id=' + encodeURIComponent(ctx.projectId()) : '')).then(result => { if (!result) return; loaded(list); const entries = result.memories || []; if (!entries.length) list.append(node('p', 'st-muted', 'No saved memory in this scope.')); for (const item of entries) { const row = resource(item.title, item.content); row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete this saved memory?', () => perform('memory_delete', { id: item.id, version: item.version }, 'Memory deleted.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else if (tab === 'tasks') {
-        body.append(node('p', 'st-dialog-description', 'Schedule free-only Work tasks once or at a fixed interval. Execution requires a verified zero-price Venice model; scheduled tasks cannot use your credit balance. Each run saves its conversation, progress, and files.'));
+        body.append(node('p', 'st-dialog-description', 'Schedule Work tasks once or at a fixed interval. New tasks use your selected model routing. Each run saves its conversation, progress, and files.'));
         const readiness = node('p', 'st-notice', 'Checking background execution…'), list = node('div', 'st-resource-list'); body.append(readiness, list); loading(list);
         function localTime(value) { const date = new Date(value || Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+        function routeLabel(route) {
+          const paid = ['fixed_paid', 'auto_paid'].includes(route.mode), provider = route.provider_scope === 'both' ? 'OpenAI + Venice' : route.provider_scope === 'openai' || route.model_id?.startsWith('openai/') ? 'OpenAI' : 'Venice';
+          const name = route.mode?.startsWith('fixed_') ? (ctx.models?.() || []).find(model => model.id === route.model_id)?.name || route.model_id : 'Auto';
+          return name + ' · ' + (paid ? provider + ' credits' + (route.budget_usd != null ? ' · $' + route.budget_usd + ' per run' : '') : 'Free');
+        }
         function edit(item = null) {
           const form = node('form', 'st-form'); body.replaceChildren(node('h3', null, item ? 'Edit task' : 'New task'), readiness, form);
           const name = field(form, 'Task name', 'name', item?.name || ''); name.maxLength = 120; name.required = true;
@@ -189,12 +194,27 @@
           const hours = field(form, 'Every how many hours?', 'interval_hours', String(item?.interval_minutes ? item.interval_minutes / 60 : 24)); hours.type = 'number'; hours.min = '.25'; hours.max = '168'; hours.step = '.25'; hours.required = true;
           const repeatChanged = () => { hours.parentElement.hidden = repeat.value !== 'interval'; hours.disabled = repeat.value !== 'interval'; }; repeat.onchange = repeatChanged; repeatChanged();
           const scope = select(form, 'Project', 'project_id', [['', 'Workspace'], ...projects.filter(value => !value.archived).map(value => [value.id, value.name])], item ? item.project_id || '' : ctx.projectId() || '');
+          const currentRoute = ctx.routing?.() || { mode: 'auto_free' }, inheritedRoute = item ? item.routing || { mode: 'auto_free' } : currentRoute;
+          const routes = new Map([['selected', { ...inheritedRoute }]]), choices = [['selected', (item ? 'Saved: ' : 'Current: ') + routeLabel(inheritedRoute)]];
+          const addRoute = (key, route, label = routeLabel(route)) => { routes.set(key, route); choices.push([key, label]); };
+          if (item && JSON.stringify(currentRoute) !== JSON.stringify(inheritedRoute)) addRoute('current', { ...currentRoute }, 'Current: ' + routeLabel(currentRoute));
+          addRoute('auto_free', { mode: 'auto_free' });
+          const providerStatus = ctx.status()?.providers, connectedProviders = Array.isArray(providerStatus) ? providerStatus.filter(provider => provider.connected).map(provider => provider.id) : ctx.status()?.connected ? ['venice'] : [];
+          for (const provider of connectedProviders) if (['venice', 'openai'].includes(provider)) addRoute('auto_paid:' + provider, { mode: 'auto_paid', provider_scope: provider, allow_paid: true });
+          if (connectedProviders.includes('venice') && connectedProviders.includes('openai')) addRoute('auto_paid:both', { mode: 'auto_paid', provider_scope: 'both', allow_paid: true });
+          for (const model of ctx.models?.() || []) {
+            const free = model.free_eligible === true || model.cost_kind === 'free';
+            if (!free && model.cost_kind !== 'paid') continue;
+            addRoute('model:' + model.id, { mode: free ? 'fixed_free' : 'fixed_paid', model_id: model.id, ...(free ? {} : { allow_paid: true }) });
+          }
+          const routing = select(form, 'Model routing', 'routing', choices, 'selected');
+          form.append(node('p', 'st-form-help', 'Each occurrence uses this saved routing choice. Credit routes use your provider balance; any saved spending limit applies separately to each run.'));
           const selected = new Set(item?.enabled_connection_ids || [...enabled]);
           const connectionFields = node('fieldset', 'st-task-connections'); connectionFields.append(node('legend', null, 'Connections'));
           const available = connections.filter(value => value.state === 'connected' && value.cost_kind === 'free');
           if (!available.length) connectionFields.append(node('p', 'st-form-help', 'No free connections are enabled. Built-in free tools remain available.'));
           for (const item of available) { const use = toggle(connectionFields, item.name, selected.has(item.id)); use.onchange = () => { if (use.checked) selected.add(item.id); else selected.delete(item.id); }; }
-          form.append(connectionFields, node('p', 'st-form-help', 'Scheduled tasks always use Auto Free and pause if Venice has no verified zero-price model. Connections with paid or unknown charges are excluded. Actions that need approval pause for your review.'));
+          form.append(connectionFields, node('p', 'st-form-help', 'Connections with paid or unknown charges are excluded. Actions that need approval pause for your review.'));
           const enabledTask = toggle(form, 'Enable this task', item ? item.enabled === true : true), save = button('Save task', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
           const requestId = crypto.randomUUID();
           form.onsubmit = async event => {
@@ -203,7 +223,7 @@
             if (!Number.isFinite(when.valueOf()) || when.valueOf() <= Date.now()) { say('Choose a future run time.', true); return; }
             if (interval !== null && (!Number.isInteger(interval) || interval < 15 || interval > 10080)) { say('Choose an interval from 15 minutes to 168 hours.', true); return; }
             save.disabled = true;
-            const result = await perform('schedule_save', { id: item?.id || null, version: item?.version || null, request_id: requestId, name: name.value.trim(), prompt: prompt.value.trim(), next_run_at: when.toISOString(), interval_minutes: interval, enabled: enabledTask.checked, project_id: scope.value || null, enabled_connection_ids: available.filter(value => selected.has(value.id)).map(value => value.id) });
+            const result = await perform('schedule_save', { id: item?.id || null, version: item?.version || null, request_id: requestId, name: name.value.trim(), prompt: prompt.value.trim(), next_run_at: when.toISOString(), interval_minutes: interval, enabled: enabledTask.checked, project_id: scope.value || null, enabled_connection_ids: available.filter(value => selected.has(value.id)).map(value => value.id), routing: { ...routes.get(routing.value) } });
             if (alive()) { save.disabled = false; if (result) open('tasks', trigger); }
           };
         }
@@ -216,7 +236,7 @@
           if (!entries.length) list.append(node('p', 'st-muted', 'No scheduled tasks yet.'));
           for (const item of entries) {
             const when = item.next_run_at ? new Date(item.next_run_at).toLocaleString() : 'No next run', repeat = item.interval_minutes ? 'Every ' + item.interval_minutes / 60 + ' hours' : 'One time';
-            const row = resource(item.name, (item.enabled ? 'Enabled' : 'Paused') + ' · ' + repeat + ' · ' + when); row.copy.append(node('p', null, item.prompt));
+            const row = resource(item.name, (item.enabled ? 'Enabled' : 'Paused') + ' · ' + repeat + ' · ' + when); row.copy.append(node('p', null, routeLabel(item.routing || { mode: 'auto_free' })), node('p', null, item.prompt));
             if (item.last_error) row.copy.append(node('p', 'st-task-error', item.last_error));
             if (item.last_run_id) row.actions.append(button('Open latest run', 'st-button', async () => { try { await ctx.openRun(item.last_run_id); } catch (error) { say(error.message, true); } }));
             row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete the scheduled task “' + item.name + '”?', () => perform('schedule_delete', { id: item.id, version: item.version }, 'Task deleted.')))); list.append(row.row);

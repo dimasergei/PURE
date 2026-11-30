@@ -115,7 +115,7 @@ real-time audio, camera, or screen-sharing protocol.
 | Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |
 | Computer | Paired folders, optional commands, separate persistent browser |
 | Delegation | Up to three free-model analyses of supplied material, without external tools |
-| Tasks | One-off or elapsed-interval scheduling, always free-only |
+| Tasks | One-off or elapsed-interval scheduling with saved model routing, provider scope, and optional per-run budget |
 
 Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
 history, or proprietary tools. Each service needs its own connection. Servers

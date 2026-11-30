@@ -19,7 +19,25 @@ async function build({root=process.cwd(),out=path.join(root,'public-build')}={})
   await fs.writeFile(path.join(out,'downloads','pure-studio-chrome.zip'),await ext.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
   await fs.copyFile(path.join(root,'studio-chrome-setup.html'),path.join(out,'studio-chrome-setup.html'));
   await fs.copyFile(path.join(root,'docs/chrome-operational-audit.txt'),path.join(out,'downloads/chrome-operational-audit.txt'));
-  return {bytes:bytes.length,files:files.length};
+  for (const name of ['admin-mobile-home.html','admin-mobile-menu.html','admin-mobile.js','admin-mobile.css','admin-mobile-app.css']) await fs.copyFile(path.join(root,name),path.join(out,name));
+  const ios=new JSZip(),iosManifest={version:1,files:{}};
+  async function addIos(directory,relative='') {
+    for (const entry of (await fs.readdir(directory,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))) {
+      if (entry.name.startsWith('.') || ['build','DerivedData','xcuserdata'].includes(entry.name)) continue;
+      const name=relative?relative+'/'+entry.name:entry.name,full=path.join(directory,entry.name);
+      if(entry.isDirectory())await addIos(full,name);
+      else if(entry.isFile()) {
+        const content=await fs.readFile(full);
+        iosManifest.files[name]={bytes:content.length,sha256:createHash('sha256').update(content).digest('hex')};
+        ios.file('pure-ios/'+name,content,{date,unixPermissions:0o100644,createFolders:false});
+      }
+    }
+  }
+  await addIos(path.join(root,'ios'));
+  const iosBytes=await ios.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:9},platform:'UNIX'}),iosHash=createHash('sha256').update(iosBytes).digest('hex');
+  await fs.writeFile(path.join(out,'downloads','pure-ios.zip'),iosBytes);
+  await fs.writeFile(path.join(out,'downloads','pure-ios-manifest.json'),JSON.stringify({...iosManifest,archive_sha256:iosHash},null,2)+'\n');
+  return {bytes:bytes.length,files:files.length,ios:{bytes:iosBytes.length,files:Object.keys(iosManifest.files).length,sha256:iosHash}};
 }
-if(require.main===module)build().then(result=>process.stdout.write('Studio companion packaged: '+result.files+' files, '+result.bytes+' bytes.\n')).catch(error=>{process.stderr.write(error.message+'\n');process.exitCode=1;});
+if(require.main===module)build().then(result=>process.stdout.write('Studio companion packaged: '+result.files+' files, '+result.bytes+' bytes. PURE iOS packaged: '+result.ios.files+' files, '+result.ios.bytes+' bytes.\n')).catch(error=>{process.stderr.write(error.message+'\n');process.exitCode=1;});
 module.exports={build};

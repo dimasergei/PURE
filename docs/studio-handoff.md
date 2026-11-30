@@ -113,7 +113,7 @@ Use the dated integration register. Do not report partial checks as full passes.
 | Files | A private synthetic file uploads, extracts/retrieves and downloads correctly. |
 | Voice | Owner's Safari/device permission, recognition, editable transcript, spoken reply and Stop verified. |
 | Computer | Companion online, roots/grants correct, independent browser session and harmless read complete. Recovery avoids duplicate effects. |
-| Background | Fresh worker heartbeat and a requested schedule actually completes on an available free route. |
+| Background | Fresh worker heartbeat and a requested schedule actually completes using its saved model routing, provider scope, and optional per-run budget. |
 | UI/access | Phone/desktop, themes, menus and ADMIN/TEAM boundaries verified. |
 | Release | Candidate CI passes; explicit deployment READY on production; live changed assets/behavior checked. |
 | Business outcomes | Settlement, delivery, messaging, fulfillment and load/availability verified separately where needed and authorized. |
@@ -134,7 +134,10 @@ Use [connection recovery](studio-integrations.md) and
 [companion recovery](../companion/README.md) when a live check requires them.
 Cloud Work remains usable from the phone while the Mac is unavailable.
 
-Scheduled/delegated runs require compatible free capacity. Browser speech is
+Scheduled runs preserve the routing, provider scope, and optional per-run budget
+selected when saved. Tasks created during Work inherit that run's routing; existing
+free-only schedules remain free until their routing is explicitly changed.
+Delegated analyses still require compatible free capacity. Browser speech is
 turn-based, not proprietary realtime audio/video. Text-to-image does not support
 reference editing. Monthly invoices are not automatic recurring charges. Keep
 these boundaries clear and resolve the specific needed workflow rather than

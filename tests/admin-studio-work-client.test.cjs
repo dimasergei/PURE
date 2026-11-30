@@ -444,16 +444,24 @@ test('a saved active run blocks duplicate sends while its activity list is still
   api.releaseRunsList(); await settle(); assert.match(h.$('thread-list').textContent, /Active task/);
 });
 
-test('scheduled tasks are free-only, scoped, editable, and honest about background readiness', async t => {
+test('scheduled tasks retain free routing when selected, remain scoped and report background readiness', async t => {
   const api = fixture(); api.projects.push({ id: id(80), name: 'Operations', version: 2 }); api.connections.push({ id: id(81), name: 'Free research', state: 'connected', cost_kind: 'free' }, { id: id(82), name: 'Paid tools', state: 'connected', cost_kind: 'paid' });
   api.settings = { value: { default_project_id: id(80), enabled_connection_ids: [id(81), id(82)] }, version: 1 };
   const h = await harness(t, api); await h.panel('Tasks'); assert.match(h.$('dialog-content').textContent, /Background execution needs setup/); h.click('New task');
   let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier review'; form.elements.prompt.value = 'Review changes and prepare a summary.'; form.elements.next_run_at.value = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
   form.elements.repeat.value = 'interval'; form.elements.repeat.dispatchEvent(new h.window.Event('change')); form.elements.interval_hours.value = '6'; assert.equal(form.elements.project_id.value, id(80)); submit(h, form); await settle();
-  const body = calls(api, 'schedule_save')[0].body; assert.equal(body.interval_minutes, 360); assert.equal(body.project_id, id(80)); assert.deepEqual(body.enabled_connection_ids, [id(81)]); assert.equal(body.enabled, true); assert.equal(Object.hasOwn(body, 'routing'), false); assert.equal(Object.hasOwn(body, 'allow_paid'), false);
+  const body = calls(api, 'schedule_save')[0].body; assert.equal(body.interval_minutes, 360); assert.equal(body.project_id, id(80)); assert.deepEqual(body.enabled_connection_ids, [id(81)]); assert.equal(body.enabled, true); assert.deepEqual(body.routing,{mode:'auto_free'}); assert.equal(Object.hasOwn(body, 'allow_paid'), false);
   assert.match(h.$('dialog-content').textContent, /Every 6 hours/); h.click('Edit'); form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Updated review'; submit(h, form); await settle(); assert.equal(calls(api, 'schedule_save')[1].body.version, 1); assert.equal(api.schedules[0].name, 'Updated review');
   api.backgroundReady = true; h.click('Refresh tasks'); await settle(); assert.match(h.$('dialog-content').textContent, /Enabled tasks can run while Studio is closed/);
   h.click('Delete'); const confirm = [...h.$('dialog-content').querySelectorAll('.st-notice button')].find(item => item.textContent === 'Delete'); confirm.click(); await settle(); assert.equal(api.schedules.length, 0);
+});
+
+test('new schedules inherit the selected paid model and edits preserve their saved route', async t => {
+  const api=fixture(),h=await harness(t,api);h.$('model-open').click();const filter=h.$('dialog-content').querySelector('select');filter.value='all';filter.dispatchEvent(new h.window.Event('change'));h.doc.querySelector('[data-model="test/paid"]').click();await settle();
+  await h.panel('Tasks');h.click('New task');let form=h.$('dialog-content').querySelector('form');form.elements.name.value='Paid review';form.elements.prompt.value='Review the synthetic inputs.';form.elements.next_run_at.value=new Date(Date.now()+86400000).toISOString().slice(0,16);assert.match(form.elements.routing.selectedOptions[0].textContent,/Paid model.*credits/);submit(h,form);await settle();
+  const paid={mode:'fixed_paid',model_id:'test/paid',allow_paid:true};assert.deepEqual(calls(api,'schedule_save')[0].body.routing,paid);
+  h.$('dialog-close').click();h.$('new').click();await settle();await h.panel('Tasks');h.click('Edit');form=h.$('dialog-content').querySelector('form');form.elements.name.value='Renamed paid review';submit(h,form);await settle();assert.deepEqual(calls(api,'schedule_save')[1].body.routing,paid);
+  h.click('Edit');form=h.$('dialog-content').querySelector('form');form.elements.routing.value='auto_free';submit(h,form);await settle();assert.deepEqual(calls(api,'schedule_save')[2].body.routing,{mode:'auto_free'});
 });
 
 test('workspace tabs support arrow/Home/End navigation and editor Cancel returns without saving', async t => {
@@ -648,4 +656,38 @@ test('composer expands from the compact text width and collapses again when clea
 test('empty Enter never starts voice or inference and narrow-screen dictation remains reachable from the plus menu', async t => {
   const h = await harness(t, fixture(), true); h.$('input').dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await settle(); assert.equal(h.api.recognitions.length, 0); assert.equal(calls(h.api, 'run_start').length, 0);
   h.$('add-open').click(); h.$('dictate-menu').click(); assert.equal(h.$('add-menu').hidden, true); assert.equal(h.$('dialog-title').textContent, 'Dictation'); h.click('Start listening'); const capture = h.api.recognitions[0]; capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'My editable draft.' }, isFinal: true }] }); h.click('Use transcript'); assert.equal(h.$('input').value, 'My editable draft.'); assert.equal(h.$('composer').dataset.primaryAction, 'send'); assert.equal(h.$('voice-conversation').hidden, true); assert.equal(calls(h.api, 'run_start').length, 0);
+});
+
+test('ordinary composer steering restarts read-only progress polling after an objective pause', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    const action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio');
+    if (action !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body), run = api.runs.find(item => item.id === body.run_id);
+    api.calls.push({ action, body }); run.status = 'queued';
+    return new Response(JSON.stringify({ received: true, applied: false, run: { id: run.id, status: run.status, mode: run.mode, thread_id: run.thread_id } }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Verify the saved task.');
+  const run = api.runs[0]; run.status = 'waiting';
+  const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'OBJECTIVES_UNRESOLVED', retryable: true, message: 'Review or steer the task.' } };
+  run.events.push(waiting); run.emit(waiting); run.controller.close(); run.controller = null; run.emit = null; await settle();
+  const before = api.calls.filter(call => call.action?.startsWith('run_events')).length;
+  await h.send('Use the retained evidence.');
+  assert.equal(calls(api, 'run_steer').length, 1); assert.equal(calls(api, 'run_steer')[0].body.run_id, run.id);
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(calls(api, 'run_continue').length, 0);
+  assert.ok(api.calls.filter(call => call.action?.startsWith('run_events')).length > before);
+  assert.equal(h.$('input').value, ''); assert.equal(h.$('stop').hidden, false);
+});
+
+test('phone foreground refresh rehydrates saved work without restarting execution', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Verify the saved task.');
+  const run = api.runs[0]; run.status = 'waiting';
+  const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'OBJECTIVES_UNRESOLVED', retryable: true, message: 'Review or steer the task.' } };
+  run.events.push(waiting); run.emit(waiting); run.controller.close(); run.controller = null; run.emit = null; await settle();
+  run.output_text = 'Completed while the phone was away.'; api.finish(run);
+  const before = calls(api, 'run').length;
+  h.window.dispatchEvent(new h.window.Event('pure-studio-foreground')); await settle();
+  assert.ok(calls(api, 'run').length > before); assert.equal(calls(api, 'run_continue').length, 0); assert.equal(calls(api, 'run_start').length, 1);
+  assert.match(h.$('messages').textContent, /Completed while the phone was away/); assert.equal(h.$('stop').hidden, true);
 });

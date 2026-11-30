@@ -834,7 +834,7 @@
     if(liveRun&&text&&typeof retryText!=='string'){
       if(steerDraft?.sending)return false;
       if(steerDraft?.text!==text||steerDraft?.run!==liveRun.id)steerDraft={text,run:liveRun.id,id:crypto.randomUUID()};
-      const draft=steerDraft;draft.sending=true;controls();try{await api('run_steer',{run_id:draft.run,request_id:draft.id,text});if(runs?.snapshot()?.id===draft.run){if($('input').value.trim()===text)$('input').value='';$('messages').append(node('div','st-message st-user',text));notice('Instruction received.');}steerDraft=null;return true;}catch(e){notice(failure(e),true);return false;}finally{draft.sending=false;controls();}
+      const draft=steerDraft;draft.sending=true;controls();try{const result=await api('run_steer',{run_id:draft.run,request_id:draft.id,text});if(runs?.snapshot()?.id===draft.run){if($('input').value.trim()===text)$('input').value='';$('messages').append(node('div','st-message st-user',text));notice('Instruction received.');runs.steered(draft.run,result);}steerDraft=null;return true;}catch(e){notice(failure(e),true);return false;}finally{draft.sending=false;controls();}
     }
     if (enhanced()) return sendRun(retryText);
     const message = typeof retryText === 'string' ? retryText : $('input').value.trim();
@@ -951,6 +951,7 @@
     node, button, api, allowed, alive, epoch: () => state.epoch, openDialog, closeDialog,
     setDialogCleanup: cleanup => { dialogCleanup = cleanup; }, notice, controls,
     thread: () => state.thread, projectId: () => state.projectId, status: () => state.status,
+    routing: () => ({ ...state.routing }), models: () => state.models,
     ensureThread: async () => { if (!state.thread.id) await persist(); return state.thread; },
     onProject: id => { state.projectId = id || null; renderHistory(); files?.clearSelection(); void files?.load(); },
     openRun: async id => { const epoch = state.epoch; const result = await api('run&id=' + encodeURIComponent(id)); if (!alive(epoch)) return; if (!uuidPattern.test(result.run?.thread_id || '')) throw new Error('This task’s conversation is unavailable.'); closeDialog(); await selectThread(result.run.thread_id, true); },
@@ -1018,6 +1019,14 @@
   $('logout').onclick = async () => { try { await auth.logout(); } catch (error) { notice(failure(error), true); } };
   window.addEventListener('pure-admin-auth-change', event => { if (!event.detail?.authenticated || !allowed() || (state.identity && state.identity !== auth.username)) reset(); if (allowed()) void unlock(); });
   window.addEventListener('pagehide', () => { voice?.stop(); runs?.detach(false); if (state.streaming) state.streaming.controller.abort(); });
+  // Returning to the installed app or a suspended page only reads saved events.
+  // It never posts a new task or a Continue request.
+  const refreshSavedWork = () => { if (allowed() && document.visibilityState !== 'hidden') void runs?.refresh?.(); };
+  window.addEventListener('pure-studio-foreground', refreshSavedWork);
+  window.addEventListener('pure-studio-background', () => voice?.stop());
+  window.addEventListener('pageshow', refreshSavedWork);
+  window.addEventListener('online', refreshSavedWork);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') voice?.stop(); else refreshSavedWork(); });
   window.addEventListener('resize', resizeComposer);
   $('add-open').onclick = () => { const open = $('add-menu').hidden; $('add-menu').hidden = !open; $('add-open').setAttribute('aria-expanded', String(open)); if (open) $('add-menu').querySelector('button:not([hidden]):not(:disabled)')?.focus(); };
   $('add-open').addEventListener('keydown', event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); if ($('add-menu').hidden) $('add-open').click(); if (event.key === 'ArrowUp') [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')].at(-1)?.focus(); } });

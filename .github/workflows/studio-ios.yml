@@ -3,10 +3,16 @@ on:
   push:
     paths:
       - 'ios/**'
+      - 'admin-mobile*'
+      - 'admin-orders.html'
+      - 'scripts/mobile-app-review.cjs'
       - '.github/workflows/studio-ios.yml'
   pull_request:
     paths:
       - 'ios/**'
+      - 'admin-mobile*'
+      - 'admin-orders.html'
+      - 'scripts/mobile-app-review.cjs'
       - '.github/workflows/studio-ios.yml'
   workflow_dispatch:
 permissions:
@@ -19,3 +25,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile the iPhone app for Simulator
         run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Compile the release for iPhone
+        run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Install the screen review runner
+        run: npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+      - name: Render phone screens with synthetic records
+        env:
+          PURE_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: node scripts/mobile-app-review.cjs

@@ -88,16 +88,22 @@ const first=(await execute('marketing_workspace')).content;assert.equal(first.in
 const notes=(await execute('marketing_workspace',{section:'messages',lead_id:'lead-1'})).content;assert.equal(notes.records[0].text,'An internal synthetic note.');const instagram=(await execute('marketing_workspace',{section:'instagram_messages'})).content;assert.equal(instagram.records[0].body,'Synthetic Instagram message.');assert.ok(!JSON.stringify(instagram).includes('token_ciphertext'));
 const accountQueries=queries.filter(query=>query.table==='ap_marketing_ig_auth');assert.ok(accountQueries.every(query=>query.columns==='ig_user_id,username,token_expires_at,webhook_subscribed,updated_at'));
 });
-test('schedule tools inherit only enabled connections, stay free, replay safely and expose background readiness',async()=>{
+test('schedule tools inherit enabled connections and routing, replay safely and expose background readiness',async()=>{
 const project=await f.store.saveProject({name:'Fixture project'}),connection=randomUUID();await f.store.recordPut({namespace:'connection',key:connection,value:{name:'Synthetic account'}});
 const args={name:'Synthetic scheduled review',prompt:'Review synthetic supplier timing.',start_at:new Date(Date.now()+120000).toISOString()},extra={run:{...base.run,project_id:project.id},enabled_connection_ids:[connection],env:{STUDIO_WORKER_SECRET:'s'.repeat(43)}};
-const first=await execute('schedule_task',args,extra);assert.equal(first.content.enabled,true);assert.deepEqual(first.content.enabled_connection_ids,[connection]);assert.deepEqual(first.content.routing,{mode:'auto_free'});assert.equal(first.content.background_ready,false);
+const first=await execute('schedule_task',args,extra);assert.equal(first.content.enabled,true);assert.deepEqual(first.content.enabled_connection_ids,[connection]);assert.deepEqual(first.content.routing,{mode:'auto_free',allow_paid:false,budget_usd:0});assert.equal(first.content.background_ready,false);
 const oldNow=Date.now;let replay;try{Date.now=()=>oldNow()+86400000;replay=await execute('schedule_task',args,extra);}finally{Date.now=oldNow;}assert.equal(replay.content.id,first.content.id);assert.equal((await f.store.recordList({namespace:'schedule'})).length,1);
 const changed=await execute('schedule_task',{...args,prompt:'Different instructions.'},extra);assert.equal(changed.content.changed,false);assert.equal(changed.content.error.code,'REQUEST_CONFLICT');
 await f.store.recordPut({namespace:'job',key:'worker-health',value:{last_tick_at:new Date().toISOString()}});const listed=(await execute('list_scheduled_tasks',{},extra)).content;assert.equal(listed.tasks[0].id,first.content.id);assert.equal(listed.background_ready,true);
 const row=await f.store.recordGet({namespace:'schedule',key:first.content.id});const claim=await f.store.recordPut({namespace:'schedule',key:row.key,version:row.version,value:{...row.value,lease_until:new Date(Date.now()+120000).toISOString()}});
 const busy=await execute('cancel_scheduled_task',{id:row.key,version:claim.version},extra);assert.equal(busy.content.error.code,'SCHEDULE_BUSY');const unlocked=await f.store.recordPut({namespace:'schedule',key:row.key,version:claim.version,value:{...claim.value,lease_until:null}});
 const stale=await execute('cancel_scheduled_task',{id:row.key,version:row.version},extra);assert.equal(stale.content.error.code,'CONFLICT');const cancelled=await execute('cancel_scheduled_task',{id:row.key,version:unlocked.version},extra);assert.equal(cancelled.content.deleted,true);assert.equal(cancelled.content.running_occurrence_cancelled,false);assert.equal((await execute('cancel_scheduled_task',{id:row.key,version:unlocked.version},extra)).content.deleted,true);
+});
+test('model-created schedules inherit the current paid route without broadening its provider or spending limit',async()=>{
+const routing={mode:'auto_paid',provider_scope:'openai',allow_paid:true,budget_usd:0.12},extra={run:{...base.run,routing}},args={name:'Paid scheduled review',prompt:'Review synthetic inputs.',start_at:new Date(Date.now()+120000).toISOString()};
+const saved=await execute('schedule_task',args,extra);assert.deepEqual(saved.content.routing,routing);assert.equal((await execute('schedule_task',args,extra)).content.id,saved.content.id);
+const changed=await execute('schedule_task',args,{run:{...base.run,routing:{...routing,provider_scope:'both'}}});assert.equal(changed.content.error.code,'REQUEST_CONFLICT');
+const listed=(await execute('list_scheduled_tasks')).content;assert.deepEqual(listed.tasks[0].routing,routing);assert.equal(Object.hasOwn(listed,'routing'),false);assert.equal((await f.store.recordList({namespace:'schedule'})).length,1);
 });
 test('project memory never silently becomes workspace memory; expected input errors remain actionable',async()=>{
 await assert.rejects(execute('remember',{title:'Fixture',content:'Remember the synthetic preference.',scope:'project'}),{code:'PROJECT_REQUIRED'});

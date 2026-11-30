@@ -1,0 +1,8 @@
+/* Only the installed app sets this attribute. Desktop layouts are unchanged. */
+html[data-pure-native="ios"]{color-scheme:dark;background:#080808}
+html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace :is(.ap-workspace-sidebar,.ap-mobile-menu-toggle,.ap-nav-backdrop,.ap-sidebar-backdrop,[data-ap-menu-toggle],.ap-sidebar-toggle){display:none!important}
+html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace{grid-template-columns:minmax(0,1fr)!important}
+html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace .ap-workspace-body{width:100%!important;margin-left:0!important}
+html[data-pure-native="ios"] body:not(.st-body) .admin-page{padding-top:10px!important}
+html[data-pure-native="ios"] input,html[data-pure-native="ios"] textarea,html[data-pure-native="ios"] select{font-size:16px}
+html[data-pure-native="ios"] .st-composer-dock{padding-bottom:10px!important}

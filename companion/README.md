@@ -83,6 +83,18 @@ is not a background service until you configure it with your operating system's
 normal service or startup manager. It cannot operate while the machine is off,
 asleep, or disconnected.
 
+## Update an existing installation
+
+Wait until the companion is idle, stop it with Ctrl+C, and replace the program
+files in its existing permanent directory with the new ZIP contents. Run
+`npm ci` if browser dependencies changed, then restart `node companion.cjs start`.
+Keep `~/.pure-studio` intact: it holds pairing, the browser profile, app grants
+and recovery receipts. A normal file update does not require re-pairing. Do not
+erase a receipt or repeat a command to clear an uncertain result.
+
+For native macOS use, recompile the helper after updating its Swift source.
+The downloaded ZIP contains source, not a prebuilt signed application.
+
 ## Optional macOS native helper (1.1)
 On macOS 14+ compile the included source once from the extracted Companion directory: `xcrun swiftc -O pure-desktop.swift -o pure-desktop`. Run `./pure-desktop authorize` in your normal login session and review macOS Accessibility and Screen Recording prompts. Keep the binary at a stable path. The helper has no network service. It runs via the existing opted-in paired shell and its job journal, cancellation and activity log. Shell is powerful OS-user access, not an app sandbox. Use APIs and Chrome instead whenever possible.
 

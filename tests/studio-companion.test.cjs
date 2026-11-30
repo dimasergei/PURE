@@ -50,5 +50,10 @@ test('download package is deterministic, complete, and its manifest matches ever
   assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.archive_sha256);
   const zip=await require('jszip').loadAsync(bytes);assert.equal(Object.keys(zip.files).length,5);
   for(const [file,info]of Object.entries(manifest.files)){const content=await zip.file('pure-studio-companion/'+file).async('nodebuffer');assert.equal(content.length,info.bytes);assert.equal(createHash('sha256').update(content).digest('hex'),info.sha256);assert.deepEqual(content,await fs.readFile(path.join(root,'companion',file)));}
-  await build({root,out});assert.deepEqual(await fs.readFile(path.join(out,'downloads/pure-studio-companion.zip')),bytes);
+  const iosBytes=await fs.readFile(path.join(out,'downloads/pure-ios.zip')),iosManifest=JSON.parse(await fs.readFile(path.join(out,'downloads/pure-ios-manifest.json'),'utf8'));
+  assert.equal(createHash('sha256').update(iosBytes).digest('hex'),iosManifest.archive_sha256);
+  const iosZip=await require('jszip').loadAsync(iosBytes);
+  for(const [file,info]of Object.entries(iosManifest.files)){const content=await iosZip.file('pure-ios/'+file).async('nodebuffer');assert.equal(content.length,info.bytes);assert.equal(createHash('sha256').update(content).digest('hex'),info.sha256);assert.deepEqual(content,await fs.readFile(path.join(root,'ios',file)));}
+  assert.ok(iosZip.file('pure-ios/PureStudio.xcodeproj/project.pbxproj'));assert.ok(iosZip.file('pure-ios/PureStudio.xcodeproj/xcshareddata/xcschemes/PureStudio.xcscheme'));
+  await build({root,out});assert.deepEqual(await fs.readFile(path.join(out,'downloads/pure-studio-companion.zip')),bytes);assert.deepEqual(await fs.readFile(path.join(out,'downloads/pure-ios.zip')),iosBytes);
 });

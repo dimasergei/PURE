@@ -2432,9 +2432,13 @@
         return;
       }
 
-      const report = window.open('', '_blank', 'width=1000,height=850');
+      const nativeReportBridge = location.origin === 'https://getpurelabs.com' &&
+        document.documentElement.dataset.pureNative === 'ios' &&
+        typeof window.webkit?.messageHandlers?.pureApp?.postMessage === 'function'
+        ? window.webkit.messageHandlers.pureApp : null;
+      const report = nativeReportBridge ? null : window.open('', '_blank', 'width=1000,height=850');
 
-      if (!report) {
+      if (!nativeReportBridge && !report) {
         setNotice('Allow pop-ups to open the fulfillment report.', true);
         return;
       }
@@ -2516,8 +2520,7 @@
         </section>
       `).join('');
 
-      report.document.open();
-      report.document.write(`
+      const reportHtml = `
         <!doctype html>
         <html lang="en">
         <head>
@@ -2565,7 +2568,7 @@
               font-size: 11px;
             }
             .print-tools {
-              display: flex;
+              display: ${nativeReportBridge ? 'none' : 'flex'};
               align-items: center;
               gap: 14px;
               padding: 14px;
@@ -2630,7 +2633,19 @@
           </div>
         </body>
         </html>
-      `);
+      `;
+      if (nativeReportBridge) {
+        try {
+          nativeReportBridge.postMessage({ type: 'report', html: reportHtml });
+          setNotice('Preparing the fulfillment report for sharing or printing…');
+        } catch {
+          setNotice('The app could not prepare the report. Please try again.', true);
+        }
+        return;
+      }
+
+      report.document.open();
+      report.document.write(reportHtml);
       report.document.close();
 
       report.document.querySelector('#print-report')
@@ -2640,6 +2655,10 @@
     }
 
     $('#generate-pdf').addEventListener('click', generateFulfillmentReport);
+    window.addEventListener('pure-native-report', event => {
+      if (document.documentElement.dataset.pureNative !== 'ios') return;
+      setNotice(event.detail?.ok ? 'The report is ready. Choose where to save, share or print it.' : 'The app could not prepare the report. Please try again.', event.detail?.ok !== true);
+    });
 
     function openAdminWorkspace() {
       if (workspaceOpening) return workspaceOpening;
