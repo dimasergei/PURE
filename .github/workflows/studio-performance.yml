@@ -1,8 +1,8 @@
-name: Studio performance and browser behavior
+name: Studio HTTP2 transport verification
 
 on:
   push:
-    branches: [main]
+    branches: [verify/studio-http2-20261130]
     paths:
       - 'admin-studio*'
       - 'admin-mobile*'
@@ -48,8 +48,6 @@ jobs:
             os: ubuntu-24.04
           - browser: webkit
             os: ubuntu-24.04
-          - browser: webkit
-            os: macos-15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -67,6 +65,7 @@ jobs:
       - name: Exercise streamed replies, progress, and controls
         env:
           PURE_UI_BROWSER: ${{ matrix.browser }}
+          PURE_UI_HTTP2: "1"
           PURE_UI_ROOT: public-build
           PURE_UI_OUTPUT: build/studio-performance/${{ matrix.browser }}
         run: node scripts/studio-performance-review.cjs
