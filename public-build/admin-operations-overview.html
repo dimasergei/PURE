@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Operations Overview — PURE</title><link rel="stylesheet" href="/admin-dashboard.css?v=20261117b"><style>
+:root{--bg:#f5f5f5;--panel:#ffffff;--border:#dedede;--text:#111111;--muted:#666666;--teal:#111111}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Archivo",Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:clamp(20px,5vw,65px)}
+h1{font-size:clamp(30px,4vw,50px);letter-spacing:-.04em}a{color:var(--teal)}.muted{color:var(--muted)}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:28px 0}
+label{display:grid;gap:8px;min-width:min(100%,300px)}input{padding:13px;background:#fff;color:#111111;border:0;border-radius:5px;font:inherit}
+button{background:var(--teal);color:#ffffff;padding:13px 20px;border:0;border-radius:5px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:24px 0}
+.metric{border:1px solid var(--border);background:var(--panel);padding:20px;border-radius:8px}
+.metric strong{display:block;font-size:34px;letter-spacing:-.05em}.metric span{color:var(--muted);font-size:13px}
+.note{padding:18px;border:1px solid var(--border);background:var(--panel)}
+</style><link rel="preload" href="/assets/fonts/archivo-latin-variable.woff" as="font" type="font/woff" crossorigin><link rel="stylesheet" href="/pure-brand.css?v=20261127-packaging-display"><link rel="stylesheet" href="/admin-violet.css?v=20261117b"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon-pure.svg?v=20261117b"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-pure-16.png?v=20261117b"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-pure-32.png?v=20261117b"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-pure-96.png?v=20261117b"><link rel="shortcut icon" type="image/x-icon" href="/favicon-pure-20261117b.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261117b"><meta name="theme-color" content="#ffffff"></head><body><main>
+<p class="muted">PURE · INTERNAL OPERATIONS</p><h1>Operations overview</h1>
+<p class="muted">Read-only operational counts from the existing order, supplier and notification database. No customer names, emails, addresses, wholesale costs or order records are displayed.</p>
+<p><a href="/admin-orders.html">Back to Orders / Batches / Notifications</a></p>
+<form id="overview-login"><label>Admin password<input id="admin-secret" type="password" autocomplete="off" required minlength="32" aria-label="Admin password"></label><button id="refresh" type="submit">Load live counts</button></form>
+<p id="overview-status" role="status" aria-live="polite">Enter your admin password to load live counts.</p>
+<section id="overview-results" hidden><h2>Operational snapshot</h2><div id="overview-metrics" class="metrics"></div><p id="overview-updated" class="muted"></p><p class="note">These are record counts, not financial KPIs or proof of fulfilled deliveries. A paid status does not prove settlement, and a shipped status does not prove carrier delivery. Checkout activation is controlled separately.</p></section>
+<p><a href="/admin-payments.html">Payments & manual orders</a></p><p><a href="/admin-operations.html">Requests & operating readiness</a></p></main><script src="/admin-operations-overview.js" defer></script></body></html>

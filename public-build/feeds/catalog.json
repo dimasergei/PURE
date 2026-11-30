@@ -1,0 +1,758 @@
+[
+  {
+    "variant_id": "retatrutide:10mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 78.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=10mg"
+  },
+  {
+    "variant_id": "retatrutide:15mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "15mg",
+    "list_price_usd": 88.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=15mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=15mg"
+  },
+  {
+    "variant_id": "retatrutide:20mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "20mg",
+    "list_price_usd": 129.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=20mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=20mg"
+  },
+  {
+    "variant_id": "retatrutide:30mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "30mg",
+    "list_price_usd": 163.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=30mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=30mg"
+  },
+  {
+    "variant_id": "retatrutide:40mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "40mg",
+    "list_price_usd": 174.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=40mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=40mg"
+  },
+  {
+    "variant_id": "retatrutide:60mg",
+    "brand": "PURE",
+    "product_name": "Retatrutide",
+    "strength_or_pack": "60mg",
+    "list_price_usd": 184.95,
+    "product_url": "https://getpurelabs.com/product/retatrutide?size=60mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=retatrutide&size=60mg"
+  },
+  {
+    "variant_id": "tirzepatide:10mg",
+    "brand": "PURE",
+    "product_name": "Tirzepatide",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 74.95,
+    "product_url": "https://getpurelabs.com/product/tirzepatide?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tirzepatide&size=10mg"
+  },
+  {
+    "variant_id": "tirzepatide:20mg",
+    "brand": "PURE",
+    "product_name": "Tirzepatide",
+    "strength_or_pack": "20mg",
+    "list_price_usd": 79.95,
+    "product_url": "https://getpurelabs.com/product/tirzepatide?size=20mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tirzepatide&size=20mg"
+  },
+  {
+    "variant_id": "tirzepatide:30mg",
+    "brand": "PURE",
+    "product_name": "Tirzepatide",
+    "strength_or_pack": "30mg",
+    "list_price_usd": 84.95,
+    "product_url": "https://getpurelabs.com/product/tirzepatide?size=30mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tirzepatide&size=30mg"
+  },
+  {
+    "variant_id": "tirzepatide:40mg",
+    "brand": "PURE",
+    "product_name": "Tirzepatide",
+    "strength_or_pack": "40mg",
+    "list_price_usd": 149.95,
+    "product_url": "https://getpurelabs.com/product/tirzepatide?size=40mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tirzepatide&size=40mg"
+  },
+  {
+    "variant_id": "tirzepatide:60mg",
+    "brand": "PURE",
+    "product_name": "Tirzepatide",
+    "strength_or_pack": "60mg",
+    "list_price_usd": 159.95,
+    "product_url": "https://getpurelabs.com/product/tirzepatide?size=60mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tirzepatide&size=60mg"
+  },
+  {
+    "variant_id": "semaglutide:10mg",
+    "brand": "PURE",
+    "product_name": "Semaglutide",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 62.95,
+    "product_url": "https://getpurelabs.com/product/semaglutide?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semaglutide&size=10mg"
+  },
+  {
+    "variant_id": "semaglutide:20mg",
+    "brand": "PURE",
+    "product_name": "Semaglutide",
+    "strength_or_pack": "20mg",
+    "list_price_usd": 68.95,
+    "product_url": "https://getpurelabs.com/product/semaglutide?size=20mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semaglutide&size=20mg"
+  },
+  {
+    "variant_id": "semaglutide:30mg",
+    "brand": "PURE",
+    "product_name": "Semaglutide",
+    "strength_or_pack": "30mg",
+    "list_price_usd": 77.95,
+    "product_url": "https://getpurelabs.com/product/semaglutide?size=30mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semaglutide&size=30mg"
+  },
+  {
+    "variant_id": "5-amino-1mq:10mg",
+    "brand": "PURE",
+    "product_name": "5-Amino-1MQ",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 55.95,
+    "product_url": "https://getpurelabs.com/product/5-amino-1mq?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=5-amino-1mq&size=10mg"
+  },
+  {
+    "variant_id": "5-amino-1mq:50mg",
+    "brand": "PURE",
+    "product_name": "5-Amino-1MQ",
+    "strength_or_pack": "50mg",
+    "list_price_usd": 71.95,
+    "product_url": "https://getpurelabs.com/product/5-amino-1mq?size=50mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=5-amino-1mq&size=50mg"
+  },
+  {
+    "variant_id": "aod-9604:5mg",
+    "brand": "PURE",
+    "product_name": "AOD-9604",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 67.95,
+    "product_url": "https://getpurelabs.com/product/aod-9604?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=aod-9604&size=5mg"
+  },
+  {
+    "variant_id": "aod-9604:10mg",
+    "brand": "PURE",
+    "product_name": "AOD-9604",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 89.95,
+    "product_url": "https://getpurelabs.com/product/aod-9604?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=aod-9604&size=10mg"
+  },
+  {
+    "variant_id": "cagrilintide:5mg",
+    "brand": "PURE",
+    "product_name": "Cagrilintide",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 99.95,
+    "product_url": "https://getpurelabs.com/product/cagrilintide?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cagrilintide&size=5mg"
+  },
+  {
+    "variant_id": "cagrilintide:10mg",
+    "brand": "PURE",
+    "product_name": "Cagrilintide",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 109.95,
+    "product_url": "https://getpurelabs.com/product/cagrilintide?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cagrilintide&size=10mg"
+  },
+  {
+    "variant_id": "bpc-157:5mg",
+    "brand": "PURE",
+    "product_name": "BPC-157",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 29.95,
+    "product_url": "https://getpurelabs.com/product/bpc-157?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bpc-157&size=5mg"
+  },
+  {
+    "variant_id": "bpc-157:10mg",
+    "brand": "PURE",
+    "product_name": "BPC-157",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 67.95,
+    "product_url": "https://getpurelabs.com/product/bpc-157?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bpc-157&size=10mg"
+  },
+  {
+    "variant_id": "tb-500:5mg",
+    "brand": "PURE",
+    "product_name": "TB-500",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 41.95,
+    "product_url": "https://getpurelabs.com/product/tb-500?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tb-500&size=5mg"
+  },
+  {
+    "variant_id": "tb-500:10mg",
+    "brand": "PURE",
+    "product_name": "TB-500",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 53.95,
+    "product_url": "https://getpurelabs.com/product/tb-500?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tb-500&size=10mg"
+  },
+  {
+    "variant_id": "bpc-tb-500:5mg/5mg",
+    "brand": "PURE",
+    "product_name": "Wolverine",
+    "strength_or_pack": "5mg/5mg",
+    "list_price_usd": 79.95,
+    "product_url": "https://getpurelabs.com/product/bpc-tb-500?size=5mg%2F5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bpc-tb-500&size=5mg%2F5mg"
+  },
+  {
+    "variant_id": "bpc-tb-500:10mg/10mg",
+    "brand": "PURE",
+    "product_name": "Wolverine",
+    "strength_or_pack": "10mg/10mg",
+    "list_price_usd": 84.95,
+    "product_url": "https://getpurelabs.com/product/bpc-tb-500?size=10mg%2F10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bpc-tb-500&size=10mg%2F10mg"
+  },
+  {
+    "variant_id": "bpc-tb-500:15mg/15mg",
+    "brand": "PURE",
+    "product_name": "Wolverine",
+    "strength_or_pack": "15mg/15mg",
+    "list_price_usd": 89.95,
+    "product_url": "https://getpurelabs.com/product/bpc-tb-500?size=15mg%2F15mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bpc-tb-500&size=15mg%2F15mg"
+  },
+  {
+    "variant_id": "kpv:5mg",
+    "brand": "PURE",
+    "product_name": "KPV",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 26.95,
+    "product_url": "https://getpurelabs.com/product/kpv?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=kpv&size=5mg"
+  },
+  {
+    "variant_id": "kpv:10mg",
+    "brand": "PURE",
+    "product_name": "KPV",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 62.95,
+    "product_url": "https://getpurelabs.com/product/kpv?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=kpv&size=10mg"
+  },
+  {
+    "variant_id": "ara-290:10mg",
+    "brand": "PURE",
+    "product_name": "ARA-290",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 110.95,
+    "product_url": "https://getpurelabs.com/product/ara-290?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ara-290&size=10mg"
+  },
+  {
+    "variant_id": "ll-37:5mg",
+    "brand": "PURE",
+    "product_name": "LL-37",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 71.95,
+    "product_url": "https://getpurelabs.com/product/ll-37?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ll-37&size=5mg"
+  },
+  {
+    "variant_id": "ll-37:10mg",
+    "brand": "PURE",
+    "product_name": "LL-37",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 86.95,
+    "product_url": "https://getpurelabs.com/product/ll-37?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ll-37&size=10mg"
+  },
+  {
+    "variant_id": "thymosin-alpha-1:10mg",
+    "brand": "PURE",
+    "product_name": "Thymosin Alpha-1",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 86.95,
+    "product_url": "https://getpurelabs.com/product/thymosin-alpha-1?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=thymosin-alpha-1&size=10mg"
+  },
+  {
+    "variant_id": "ghk-cu:50mg",
+    "brand": "PURE",
+    "product_name": "GHK-Cu",
+    "strength_or_pack": "50mg",
+    "list_price_usd": 44.95,
+    "product_url": "https://getpurelabs.com/product/ghk-cu?size=50mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ghk-cu&size=50mg"
+  },
+  {
+    "variant_id": "ghk-cu:100mg",
+    "brand": "PURE",
+    "product_name": "GHK-Cu",
+    "strength_or_pack": "100mg",
+    "list_price_usd": 50.95,
+    "product_url": "https://getpurelabs.com/product/ghk-cu?size=100mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ghk-cu&size=100mg"
+  },
+  {
+    "variant_id": "ahk-cu:50mg",
+    "brand": "PURE",
+    "product_name": "AHK-Cu",
+    "strength_or_pack": "50mg",
+    "list_price_usd": 53.95,
+    "product_url": "https://getpurelabs.com/product/ahk-cu?size=50mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ahk-cu&size=50mg"
+  },
+  {
+    "variant_id": "ahk-cu:100mg",
+    "brand": "PURE",
+    "product_name": "AHK-Cu",
+    "strength_or_pack": "100mg",
+    "list_price_usd": 86.95,
+    "product_url": "https://getpurelabs.com/product/ahk-cu?size=100mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ahk-cu&size=100mg"
+  },
+  {
+    "variant_id": "glow:70mg",
+    "brand": "PURE",
+    "product_name": "Glow",
+    "strength_or_pack": "70mg",
+    "list_price_usd": 74.95,
+    "product_url": "https://getpurelabs.com/product/glow?size=70mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=glow&size=70mg"
+  },
+  {
+    "variant_id": "klow:80mg",
+    "brand": "PURE",
+    "product_name": "KLOW",
+    "strength_or_pack": "80mg",
+    "list_price_usd": 89.95,
+    "product_url": "https://getpurelabs.com/product/klow?size=80mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=klow&size=80mg"
+  },
+  {
+    "variant_id": "snap8:10mg",
+    "brand": "PURE",
+    "product_name": "Snap8",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 56.95,
+    "product_url": "https://getpurelabs.com/product/snap8?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=snap8&size=10mg"
+  },
+  {
+    "variant_id": "cjc-1295-no-dac:5mg",
+    "brand": "PURE",
+    "product_name": "CJC-1295 No DAC",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 65.95,
+    "product_url": "https://getpurelabs.com/product/cjc-1295-no-dac?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cjc-1295-no-dac&size=5mg"
+  },
+  {
+    "variant_id": "cjc-1295-no-dac:10mg",
+    "brand": "PURE",
+    "product_name": "CJC-1295 No DAC",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 77.95,
+    "product_url": "https://getpurelabs.com/product/cjc-1295-no-dac?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cjc-1295-no-dac&size=10mg"
+  },
+  {
+    "variant_id": "cjc-1295-dac:5mg",
+    "brand": "PURE",
+    "product_name": "CJC-1295 W/DAC",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 67.95,
+    "product_url": "https://getpurelabs.com/product/cjc-1295-dac?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cjc-1295-dac&size=5mg"
+  },
+  {
+    "variant_id": "cjc-1295-dac:10mg",
+    "brand": "PURE",
+    "product_name": "CJC-1295 W/DAC",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 92.95,
+    "product_url": "https://getpurelabs.com/product/cjc-1295-dac?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cjc-1295-dac&size=10mg"
+  },
+  {
+    "variant_id": "cjc-ipamorelin:10mg/10mg",
+    "brand": "PURE",
+    "product_name": "CJC/Ipamorelin",
+    "strength_or_pack": "10mg/10mg",
+    "list_price_usd": 68.95,
+    "product_url": "https://getpurelabs.com/product/cjc-ipamorelin?size=10mg%2F10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=cjc-ipamorelin&size=10mg%2F10mg"
+  },
+  {
+    "variant_id": "ipamorelin:5mg",
+    "brand": "PURE",
+    "product_name": "Ipamorelin",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 50.95,
+    "product_url": "https://getpurelabs.com/product/ipamorelin?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ipamorelin&size=5mg"
+  },
+  {
+    "variant_id": "ipamorelin:10mg",
+    "brand": "PURE",
+    "product_name": "Ipamorelin",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 73.95,
+    "product_url": "https://getpurelabs.com/product/ipamorelin?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ipamorelin&size=10mg"
+  },
+  {
+    "variant_id": "sermorelin:5mg",
+    "brand": "PURE",
+    "product_name": "Sermorelin",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 59.95,
+    "product_url": "https://getpurelabs.com/product/sermorelin?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=sermorelin&size=5mg"
+  },
+  {
+    "variant_id": "sermorelin:10mg",
+    "brand": "PURE",
+    "product_name": "Sermorelin",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 68.95,
+    "product_url": "https://getpurelabs.com/product/sermorelin?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=sermorelin&size=10mg"
+  },
+  {
+    "variant_id": "tesamorelin:10mg",
+    "brand": "PURE",
+    "product_name": "Tesamorelin",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 106.95,
+    "product_url": "https://getpurelabs.com/product/tesamorelin?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tesamorelin&size=10mg"
+  },
+  {
+    "variant_id": "tesamorelin:20mg",
+    "brand": "PURE",
+    "product_name": "Tesamorelin",
+    "strength_or_pack": "20mg",
+    "list_price_usd": 135.95,
+    "product_url": "https://getpurelabs.com/product/tesamorelin?size=20mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tesamorelin&size=20mg"
+  },
+  {
+    "variant_id": "tesa-ipa:5mg/5mg",
+    "brand": "PURE",
+    "product_name": "Tesa/IPA",
+    "strength_or_pack": "5mg/5mg",
+    "list_price_usd": 89.95,
+    "product_url": "https://getpurelabs.com/product/tesa-ipa?size=5mg%2F5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=tesa-ipa&size=5mg%2F5mg"
+  },
+  {
+    "variant_id": "semax:5mg",
+    "brand": "PURE",
+    "product_name": "Semax",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 45.95,
+    "product_url": "https://getpurelabs.com/product/semax?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semax&size=5mg"
+  },
+  {
+    "variant_id": "semax:10mg",
+    "brand": "PURE",
+    "product_name": "Semax",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 50.95,
+    "product_url": "https://getpurelabs.com/product/semax?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semax&size=10mg"
+  },
+  {
+    "variant_id": "selank:5mg",
+    "brand": "PURE",
+    "product_name": "Selank",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 45.95,
+    "product_url": "https://getpurelabs.com/product/selank?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=selank&size=5mg"
+  },
+  {
+    "variant_id": "selank:10mg",
+    "brand": "PURE",
+    "product_name": "Selank",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 50.95,
+    "product_url": "https://getpurelabs.com/product/selank?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=selank&size=10mg"
+  },
+  {
+    "variant_id": "semax-selank:10mg/10mg",
+    "brand": "PURE",
+    "product_name": "Semax/Selank",
+    "strength_or_pack": "10mg/10mg",
+    "list_price_usd": 68.95,
+    "product_url": "https://getpurelabs.com/product/semax-selank?size=10mg%2F10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=semax-selank&size=10mg%2F10mg"
+  },
+  {
+    "variant_id": "adamax:10mg",
+    "brand": "PURE",
+    "product_name": "Adamax",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 121.95,
+    "product_url": "https://getpurelabs.com/product/adamax?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=adamax&size=10mg"
+  },
+  {
+    "variant_id": "pinealon:10mg",
+    "brand": "PURE",
+    "product_name": "Pinealon",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 67.95,
+    "product_url": "https://getpurelabs.com/product/pinealon?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=pinealon&size=10mg"
+  },
+  {
+    "variant_id": "dsip:5mg",
+    "brand": "PURE",
+    "product_name": "DSIP",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 51.95,
+    "product_url": "https://getpurelabs.com/product/dsip?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=dsip&size=5mg"
+  },
+  {
+    "variant_id": "dsip:10mg",
+    "brand": "PURE",
+    "product_name": "DSIP",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 62.95,
+    "product_url": "https://getpurelabs.com/product/dsip?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=dsip&size=10mg"
+  },
+  {
+    "variant_id": "nad:500mg",
+    "brand": "PURE",
+    "product_name": "NAD+",
+    "strength_or_pack": "500mg",
+    "list_price_usd": 84.95,
+    "product_url": "https://getpurelabs.com/product/nad?size=500mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=nad&size=500mg"
+  },
+  {
+    "variant_id": "nad:1000mg",
+    "brand": "PURE",
+    "product_name": "NAD+",
+    "strength_or_pack": "1000mg",
+    "list_price_usd": 106.95,
+    "product_url": "https://getpurelabs.com/product/nad?size=1000mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=nad&size=1000mg"
+  },
+  {
+    "variant_id": "epithalon:10mg",
+    "brand": "PURE",
+    "product_name": "Epithalon",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 62.95,
+    "product_url": "https://getpurelabs.com/product/epithalon?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=epithalon&size=10mg"
+  },
+  {
+    "variant_id": "epithalon:50mg",
+    "brand": "PURE",
+    "product_name": "Epithalon",
+    "strength_or_pack": "50mg",
+    "list_price_usd": 98.95,
+    "product_url": "https://getpurelabs.com/product/epithalon?size=50mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=epithalon&size=50mg"
+  },
+  {
+    "variant_id": "glutathione:600mg",
+    "brand": "PURE",
+    "product_name": "Glutathione",
+    "strength_or_pack": "600mg",
+    "list_price_usd": 44.95,
+    "product_url": "https://getpurelabs.com/product/glutathione?size=600mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=glutathione&size=600mg"
+  },
+  {
+    "variant_id": "glutathione:1500mg",
+    "brand": "PURE",
+    "product_name": "Glutathione",
+    "strength_or_pack": "1500mg",
+    "list_price_usd": 74.95,
+    "product_url": "https://getpurelabs.com/product/glutathione?size=1500mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=glutathione&size=1500mg"
+  },
+  {
+    "variant_id": "ss-31:10mg",
+    "brand": "PURE",
+    "product_name": "SS-31",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 66.95,
+    "product_url": "https://getpurelabs.com/product/ss-31?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ss-31&size=10mg"
+  },
+  {
+    "variant_id": "ss-31:50mg",
+    "brand": "PURE",
+    "product_name": "SS-31",
+    "strength_or_pack": "50mg",
+    "list_price_usd": 122.95,
+    "product_url": "https://getpurelabs.com/product/ss-31?size=50mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=ss-31&size=50mg"
+  },
+  {
+    "variant_id": "mots-c:10mg",
+    "brand": "PURE",
+    "product_name": "MOTS-C",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 50.95,
+    "product_url": "https://getpurelabs.com/product/mots-c?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=mots-c&size=10mg"
+  },
+  {
+    "variant_id": "mots-c:20mg",
+    "brand": "PURE",
+    "product_name": "MOTS-C",
+    "strength_or_pack": "20mg",
+    "list_price_usd": 77.95,
+    "product_url": "https://getpurelabs.com/product/mots-c?size=20mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=mots-c&size=20mg"
+  },
+  {
+    "variant_id": "mots-c:40mg",
+    "brand": "PURE",
+    "product_name": "MOTS-C",
+    "strength_or_pack": "40mg",
+    "list_price_usd": 202.95,
+    "product_url": "https://getpurelabs.com/product/mots-c?size=40mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=mots-c&size=40mg"
+  },
+  {
+    "variant_id": "b-12:10mg",
+    "brand": "PURE",
+    "product_name": "B-12",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 53.95,
+    "product_url": "https://getpurelabs.com/product/b-12?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=b-12&size=10mg"
+  },
+  {
+    "variant_id": "melanotan-ii:10mg",
+    "brand": "PURE",
+    "product_name": "Melanotan II",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 53.95,
+    "product_url": "https://getpurelabs.com/product/melanotan-ii?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=melanotan-ii&size=10mg"
+  },
+  {
+    "variant_id": "melanotan-1:10mg",
+    "brand": "PURE",
+    "product_name": "Melanotan 1",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 43.95,
+    "product_url": "https://getpurelabs.com/product/melanotan-1?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=melanotan-1&size=10mg"
+  },
+  {
+    "variant_id": "pt-141:10mg",
+    "brand": "PURE",
+    "product_name": "PT-141",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 110.95,
+    "product_url": "https://getpurelabs.com/product/pt-141?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=pt-141&size=10mg"
+  },
+  {
+    "variant_id": "kisspeptin:5mg",
+    "brand": "PURE",
+    "product_name": "Kisspeptin",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 57.95,
+    "product_url": "https://getpurelabs.com/product/kisspeptin?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=kisspeptin&size=5mg"
+  },
+  {
+    "variant_id": "kisspeptin:10mg",
+    "brand": "PURE",
+    "product_name": "Kisspeptin",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 62.95,
+    "product_url": "https://getpurelabs.com/product/kisspeptin?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=kisspeptin&size=10mg"
+  },
+  {
+    "variant_id": "oxytocin:5mg",
+    "brand": "PURE",
+    "product_name": "Oxytocin",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 59.95,
+    "product_url": "https://getpurelabs.com/product/oxytocin?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=oxytocin&size=5mg"
+  },
+  {
+    "variant_id": "oxytocin:10mg",
+    "brand": "PURE",
+    "product_name": "Oxytocin",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 65.95,
+    "product_url": "https://getpurelabs.com/product/oxytocin?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=oxytocin&size=10mg"
+  },
+  {
+    "variant_id": "vip:5mg",
+    "brand": "PURE",
+    "product_name": "VIP",
+    "strength_or_pack": "5mg",
+    "list_price_usd": 71.95,
+    "product_url": "https://getpurelabs.com/product/vip?size=5mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=vip&size=5mg"
+  },
+  {
+    "variant_id": "vip:10mg",
+    "brand": "PURE",
+    "product_name": "VIP",
+    "strength_or_pack": "10mg",
+    "list_price_usd": 80.95,
+    "product_url": "https://getpurelabs.com/product/vip?size=10mg",
+    "testing_page_url": "https://getpurelabs.com/coas?product=vip&size=10mg"
+  },
+  {
+    "variant_id": "bac-3:3 mL",
+    "brand": "PURE",
+    "product_name": "Reconstitution Solution",
+    "strength_or_pack": "3 mL",
+    "list_price_usd": 14.95,
+    "product_url": "https://getpurelabs.com/product/bac-3?size=3%20mL",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bac-3&size=3%20mL"
+  },
+  {
+    "variant_id": "bac-10:10 mL",
+    "brand": "PURE",
+    "product_name": "Reconstitution Solution",
+    "strength_or_pack": "10 mL",
+    "list_price_usd": 21.95,
+    "product_url": "https://getpurelabs.com/product/bac-10?size=10%20mL",
+    "testing_page_url": "https://getpurelabs.com/coas?product=bac-10&size=10%20mL"
+  }
+]

@@ -1,52 +1,32 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Certificates of Analysis | PURE</title>
-<meta name="description" content="Review verified batch-specific research documentation and clearly labeled COA interface demonstrations.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
-<style>
-.coa-page{min-height:70vh;padding:clamp(48px,7vw,100px) var(--gutter);background:var(--surface)}
-.coa-wrap{max-width:1120px;margin:auto}.coa-eyebrow{font-size:12px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--teal)}
-.coa-page h1{font-size:clamp(36px,6vw,76px);margin:12px 0 24px}.coa-intro{max-width:730px;color:var(--muted)}
-.coa-search{display:block;width:100%;max-width:640px;background:#fff;border:1px solid #ccd5d1;padding:15px 18px;margin:30px 0}
-.coa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
-.coa-card{padding:24px;background:#fff;border:1px solid #dce4e0}.coa-card h2{font-size:22px;margin:10px 0}
-.coa-card dl{display:grid;grid-template-columns:100px 1fr;gap:8px;font-size:14px}
-.coa-card dt{font-weight:700}.coa-card dd{margin:0;overflow-wrap:anywhere}
-.coa-card a{display:inline-block;margin:8px 16px 0 0;color:var(--teal);font-weight:700;text-decoration:underline}
-.coa-empty{padding:30px;border:1px solid #dce4e0;background:#fff;color:var(--muted)}
-.coa-note{max-width:750px;margin:28px 0;color:var(--muted);font-size:13px}
-.coa-demo{margin:44px 0 12px;padding:24px;border:2px dashed #9ca9a3;background:#f5f7f5}.coa-demo h2{font-size:clamp(23px,3vw,34px);margin:8px 0}.coa-demo .coa-card{background:#fff;border-style:dashed}.coa-demo-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:#5b4b24}.coa-demo-note{font-size:13px;color:#555}.coa-footer{padding:28px var(--gutter);background:var(--forest);color:#fff;font-size:13px}
-</style>
-</head>
-<body>
-<div class="announce"><p>Research use only. Online ordering is currently paused.</p></div>
-<header class="topbar">
-<a class="brand" href="/" aria-label="PURE home"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-name pure-wordmark">PURE</span></a>
-<nav class="top-links" aria-label="Primary"><a href="/#shop">Catalog</a><a href="/#faq-section">FAQ</a><a href="/account">Account</a></nav>
-</header>
-<main class="coa-page"><div class="coa-wrap">
-<p class="coa-eyebrow">Quality documentation</p>
-<h1>Certificates of Analysis</h1>
-<p class="coa-intro">Search published, batch-specific laboratory documents by product, SKU, lot or report ID. Only reports reviewed and approved for publication are displayed. A missing report does not mean a product has passed testing.</p>
-<label for="coa-search"><strong>Search verified certificates</strong></label>
-<input id="coa-search" class="coa-search" type="search" placeholder="Product, lot, laboratory or report ID" autocomplete="off">
-<p id="coa-count" role="status" aria-live="polite">Loading verified certificates…</p>
-<div id="coa-results" class="coa-grid"></div>
-<section class="coa-demo" aria-labelledby="coa-demo-title">
-<p class="coa-demo-label">DEMONSTRATION ONLY · NOT LABORATORY DOCUMENTATION</p>
-<h2 id="coa-demo-title">Example COA layout</h2>
-<p>These are fictional interface examples using product names from the PURE catalog. They are not supplier reports, not tested batches, and not evidence of purity, identity, safety or inventory availability.</p>
-<div id="coa-demo-results" class="coa-grid"></div>
-<p id="coa-demo-status" class="coa-demo-note" role="status">Loading interface examples…</p>
-</section>
-<p class="coa-note">Research use only. Documents describe the specified tested lot, not other lots or any authorization for human or veterinary use. Regulatory and shipping eligibility is assessed separately.</p>
-</div></main>
-<footer class="coa-footer"><p>© PURE · Research use only · <a href="/research-use-policy.html">Research Use Policy</a> · <a href="/">Return to catalog</a></p></footer>
-<script src="/coa-library.js" defer></script>
-<script src="/coa-demo.js" defer></script>
-</body></html>
+<!doctype html><html lang="en"><head><title>PURE | Cutting Edge Purity</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Research compounds, product documentation, and straightforward ordering for laboratories and research teams."><link rel="preload" href="/assets/fonts/archivo-latin-variable.woff" as="font" type="font/woff" crossorigin><link rel="stylesheet" href="/storefront-v2.css?v=2"><link rel="stylesheet" href="/cart-reference.css"><link rel="stylesheet" href="/storefront-navigation.css?v=20261126-menu"><link rel="stylesheet" href="/pure-currency.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23163832'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-size='22' font-family='Arial' fill='white'%3EAP%3C/text%3E%3C/svg%3E"></head><body class="ap-site"><a class="ap-skip" href="#ap-main">Skip to content</a>
+<div class="ap-announcement pure-offer-active" data-free-shipping-cents="25000"><div class="pure-offer-trigger" data-default-offer><span class="pure-offer-buy">10% off</span> <button type="button" class="pure-offer-free" data-copy-offer="BLACKFRIDAY10" aria-label="Copy code BLACKFRIDAY10"><span>BLACKFRIDAY10</span></button> <a class="pure-offer-action" href="/shop">Shop now</a><span class="ap-sr" role="status" data-offer-status></span></div></div>
+<header class="ap-header ap-header-compact"><div class="ap-header-main ap-container">
+ <div class="ap-header-start">
+  <button class="ap-icon ap-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="ap-mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20M2 12h20M2 20h20"/></svg></button>
+  <button class="ap-icon ap-header-search" type="button" data-action="search" aria-label="Search products"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <nav id="ap-nav" class="ap-nav" aria-label="Main navigation"><a href="/shop" data-ap-i18n="shop">Products</a><a href="/bulk-orders" data-ap-i18n="bulk">Bulk Orders</a><a href="/contact" data-ap-i18n="contact">Contact Us</a><a href="/partner-program">Partner</a></nav>
+ </div>
+ <a class="ap-brand" href="/" aria-label="PURE home"><span class="ap-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><span class="pure-wordmark">PURE</span><small>RESEARCH, RECONSIDERED.</small></span></a>
+ <div class="ap-header-actions"><div class="pure-currency-control"><label class="ap-sr" for="currency-select" data-currency-control-label>Display currency</label><span class="pure-currency-picker"><span aria-hidden="true" data-display-currency="code">USD</span><select id="currency-select" data-currency-select aria-describedby="currency-display-status"><option value="auto">Automatic (USD)</option><option value="USD">USD</option><option value="CAD">CAD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="AUD">AUD</option><option value="BRL">BRL</option><option value="CHF">CHF</option><option value="CNY">CNY</option><option value="CZK">CZK</option><option value="DKK">DKK</option><option value="HKD">HKD</option><option value="HUF">HUF</option><option value="IDR">IDR</option><option value="ILS">ILS</option><option value="INR">INR</option><option value="ISK">ISK</option><option value="JPY">JPY</option><option value="KRW">KRW</option><option value="MXN">MXN</option><option value="MYR">MYR</option><option value="NOK">NOK</option><option value="NZD">NZD</option><option value="PHP">PHP</option><option value="PLN">PLN</option><option value="RON">RON</option><option value="SEK">SEK</option><option value="SGD">SGD</option><option value="THB">THB</option><option value="TRY">TRY</option><option value="ZAR">ZAR</option></select></span><p id="currency-display-status" class="ap-sr" data-currency-status role="status" aria-live="polite">Catalog prices in USD.</p></div><div class="ap-header-dropdown ap-account-dropdown" data-header-menu><a class="ap-icon" href="/my-account" aria-label="My account" data-menu-trigger aria-expanded="false" aria-controls="ap-account-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></a><div id="ap-account-menu" class="ap-header-popover" hidden><a href="/my-account">Overview</a><a href="/account/purchases">Orders</a><a href="/track-order">Track</a><a href="/account/profile">Profile</a></div></div><button class="ap-icon" type="button" data-action="cart" aria-label="Open cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-1 14H5L4 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg><span class="ap-cart-count" hidden>0</span></button></div>
+</div><dialog id="ap-mobile-menu" class="ap-mobile-menu" aria-label="Site menu">
+ <div class="ap-mobile-menu-head"><a href="/" aria-label="PURE home">PURE</a><button type="button" data-mobile-menu-close aria-label="Close navigation" autofocus>×</button></div>
+ <div class="ap-mobile-menu-links">
+  <nav aria-label="Mobile navigation"><a href="/shop" data-ap-i18n="shop">Products</a><a href="/bulk-orders" data-ap-i18n="bulk">Bulk Orders</a><a href="/contact" data-ap-i18n="contact">Contact Us</a><a href="/partner-program">Partner</a></nav>
+  <div class="ap-mobile-menu-tools">
+   <details class="ap-mobile-menu-account"><summary>Account</summary><div><a href="/my-account">Overview</a><a href="/account/purchases">Orders</a><a href="/track-order">Track</a><a href="/account/profile">Profile</a></div></details>
+   <button type="button" class="ap-mobile-cart-link" data-mobile-menu-cart>Cart</button>
+   <div class="ap-mobile-menu-currency"><span aria-hidden="true">Display currency</span><div class="pure-currency-control"><label class="ap-sr" for="mobile-currency-select" data-currency-control-label>Display currency</label><span class="pure-currency-picker"><span aria-hidden="true" data-display-currency="code">USD</span><select id="mobile-currency-select" data-currency-select aria-describedby="mobile-currency-display-status"><option value="auto">Automatic (USD)</option><option value="USD">USD</option><option value="CAD">CAD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="AUD">AUD</option><option value="BRL">BRL</option><option value="CHF">CHF</option><option value="CNY">CNY</option><option value="CZK">CZK</option><option value="DKK">DKK</option><option value="HKD">HKD</option><option value="HUF">HUF</option><option value="IDR">IDR</option><option value="ILS">ILS</option><option value="INR">INR</option><option value="ISK">ISK</option><option value="JPY">JPY</option><option value="KRW">KRW</option><option value="MXN">MXN</option><option value="MYR">MYR</option><option value="NOK">NOK</option><option value="NZD">NZD</option><option value="PHP">PHP</option><option value="PLN">PLN</option><option value="RON">RON</option><option value="SEK">SEK</option><option value="SGD">SGD</option><option value="THB">THB</option><option value="TRY">TRY</option><option value="ZAR">ZAR</option></select></span><p id="mobile-currency-display-status" class="ap-sr" data-currency-status role="status" aria-live="polite">Catalog prices in USD.</p></div></div>
+  </div>
+ </div>
+</dialog></header><main id="ap-main"><section class="ap-container ap-page-intro"><span class="ap-eyebrow">PURE</span><h1>CUTTING EDGE<br>PURITY</h1><p>Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p><a class="ap-button" href="/shop">SHOP NOW</a><noscript><p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p></noscript></section></main><footer class="ap-footer"><div class="ap-container ap-footer-grid"><div><a class="ap-brand" href="/"><span class="ap-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><span class="pure-wordmark">PURE</span></span></a><p>Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p><span id="currency-status" class="pure-currency-note" data-display-currency="note">Catalog prices in USD.</span></div><details class="pure-footer-links" open><summary>Popular</summary><div><a href="/shop">Products</a><a href="/coas">Testing</a><a href="/subscribe-and-save">Subscribe &amp; Save</a><a href="/partner-program">Partner Program</a></div></details><details class="pure-footer-links" open><summary>Useful Links</summary><div><a href="/my-account">My Account</a><a href="/bulk-orders">Bulk Orders</a><a href="/memberships">Memberships</a><a href="/gift-cards">Gift Cards</a><a href="/track-order">Track Order</a><a href="/contact">Contact Us</a><a href="/#faq">FAQ</a></div></details><section aria-label="Business contact and policies"><!-- business-contact --><details class="pure-footer-links" open><summary>Connect</summary><div><a href="/payment-options.html">Payment options</a><a href="/shipping-policy.html">Shipping policy</a><a href="/refund-policy.html">Returns & refunds</a><a href="/privacy-policy.html">Privacy policy</a><a href="/terms-and-conditions.html">Terms & conditions</a><a href="/research-use-policy.html">Research-use policy</a></div></details></section></div><div class="ap-container ap-footer-bottom"><span>© <span id="year">2026</span> PURE.</span><span>Laboratory research only. Not for human or animal use.</span><a href="/research-use-policy.html">Research-use policy</a></div></footer><dialog id="ap-search-dialog" class="ap-dialog ap-search-dialog" aria-labelledby="ap-search-title"><div class="ap-dialog-head"><h2 id="ap-search-title">Search PURE</h2><button data-action="close-dialog" aria-label="Close search">×</button></div><label class="ap-sr" for="ap-global-search">Search products and pages</label><input id="ap-global-search" type="search" maxlength="120" placeholder="Search products, shipping, and help…" autocomplete="off"><div id="ap-search-results" aria-live="polite"></div></dialog>
+<dialog id="ap-cart-dialog" class="ap-dialog ap-cart-dialog" aria-labelledby="ap-cart-title"><div class="ap-dialog-head"><h2 id="ap-cart-title">Your Cart</h2><button type="button" data-action="close-dialog" aria-label="Close cart">×</button></div><div id="ap-cart-content"></div></dialog>
+<dialog id="ap-compare-dialog" class="ap-dialog ap-compare-dialog" aria-labelledby="ap-compare-title"><div class="ap-dialog-head"><h2 id="ap-compare-title">Compare your selections</h2><button data-action="close-dialog" aria-label="Close comparison">×</button></div><div id="ap-compare-content"></div></dialog>
+<dialog id="ap-age-dialog" class="ap-dialog ap-age-dialog" aria-labelledby="ap-age-title" aria-describedby="ap-age-rules">
+<span class="ap-eyebrow">PURE · Research materials</span><h2 id="ap-age-title">Welcome to PURE</h2>
+<p data-age-loading data-i18n="welcomeLoading" role="status">Checking the entry age for your location…</p>
+<div data-age-options hidden><p id="ap-age-rules" data-age-rules></p><p data-age-research></p>
+<button class="ap-button" type="button" data-action="age-confirm" disabled>Confirm and enter</button>
+<button class="ap-text-button" type="button" data-action="age-exit" disabled>I don’t meet the age requirement</button>
+<p id="ap-age-message" role="status"></p></div>
+<p><a href="/research-use-policy.html" data-age-research-link>Research-use policy</a> · <a href="/terms-and-conditions.html" data-age-terms-link>Terms and conditions</a></p></dialog>
+<div id="ap-toast" class="ap-toast" role="status" aria-live="polite" hidden></div><div id="ap-compare-bar" class="ap-compare-bar" hidden></div><script src="/storefront-navigation.js?v=20261126-menu"></script><script src="/products.js"></script><script src="/product-images.js"></script><script src="/locale.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/quantity-pricing.js?v=20261118"></script><script src="/storefront-v2.js?v=20261122-clean-offers"></script><script src="/workspace-v2.js?v=17"></script><script src="/cart-nmi-express.js"></script><script src="/cart-reference.js"></script></body></html>

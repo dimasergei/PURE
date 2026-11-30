@@ -1,0 +1,250 @@
+
+> pure-store@0.3.0 build
+> node scripts/build-project-readme.cjs && node scripts/verify-shippo.cjs --if-enabled && node install-store.cjs && node site-build.cjs && node manual-commerce-build.cjs && node manual-policy-build.cjs && node invoice-automation-build.cjs && node payment-options-build.cjs && node native-gateway-build.cjs && node operations-build.cjs && node marketing-build.cjs && node direct-checkout-build.cjs && node account-experience-build.cjs && node reference-ui-build.cjs && node conversion-build.cjs && node subscribe-and-save-build.cjs && node spin-save-build.cjs && node gift-cards-build.cjs && node readiness-build.cjs && node monthly-orders-build.cjs && node tests/direct-checkout-build-output.cjs && node tests/account-experience-build-output.cjs && node brand-assets-build.cjs && node button-label-build.cjs && node tests/storefront-published-output.cjs && node --test tests/checkout-regular-pricing.test.cjs tests/storefront-reset.test.cjs tests/storefront-checkout-reset.test.cjs && node --test tests/pure-member-stack-only.test.cjs tests/pure-membership-ui.test.cjs tests/pure-membership-checkout-ui.test.cjs tests/annual-membership-routing.test.cjs tests/membership-payment.test.cjs tests/membership-financial-sql.test.cjs tests/direct-checkout.test.cjs tests/checkout-regular-pricing.test.cjs && node --test tests/pure-quantity-pricing.test.cjs tests/storefront-locale.test.cjs && node tests/reference-ui-dom.cjs --metadata-phase=pre-seo && node --test tests/member-stack-membership-integration.test.cjs && node --test tests/checkout-inline-membership.test.cjs tests/checkout-delivery-options.test.cjs && node studio-build.cjs && node scripts/publish-storefront-metadata.cjs
+
+Updated README.md from the maintained PURE project handbook.
+Shippo provider verification is opt-in; no provider requests made.
+Generated server catalog and installed Stripe checkout script.
+Built unified PURE storefront, product routes, research workspace, and account integration. Catalog unchanged: 45 records / 84 variants.
+Manual invoices and payment desk integrated. No processor or receiving method activated by build.
+Invoice email automation and private activation check installed. Receiving details remain owner-provided.
+Named payment options, priorities, invoice preferences and status page generated. No receiving route activated.
+Native NMI / PayerURL checkout installed. Provider activation still requires real configuration.
+Public-only build ready: 55 canonical URLs; backend, migrations, tests and private operational requirements excluded.
+Public-page analytics and research documentation guide built; private/payment pages excluded.
+Direct checkout, real points and credit ledgers, and order account routes built.
+Account navigation, inline account/partner pages, profile editing and checkout presentation built.
+Built reference storefront layouts, product cards and shared customer-page styling.
+Built checkout presentation and partner dashboard.
+Built horizontal accounts, partner settings, delivery options and supplier operations.
+Built checkout routes, scripts, terms, wallet page and privacy checks passed
+Built account navigation, inline pages, profile and checkout layout checks passed
+Applied PURE favicon metadata and shared theme to 81 public HTML pages.
+Applied the shared PURE shell and reading layout to 12 policy and documentation pages; policy wording preserved.
+Verified 91 published pages, local typography, and restored PURE program routes and retirement of old promotions.
+✔ one, two and four purchased units retain exact fulfillment quantity at regular prices (0.473167ms)
+✔ explicit BLACKFRIDAY10 changes price by 10%, never purchased or fulfillment quantity (0.078833ms)
+✔ active cart and checkout never expand purchased quantity or manufacture free-unit badges (0.783958ms)
+✔ cart: regular purchased quantity, explicit 10% coupon, invalid-code recovery and removal use server totals (159.878459ms)
+✔ checkout: regular purchased quantity, explicit 10% coupon, invalid-code recovery and removal use server totals (160.299042ms)
+✔ checkout Card order quotes and places the same purchased quantity and confirmed coupon (152.89425ms)
+✔ checkout exposes existing balances without promising new rewards (41.047083ms)
+✔ the PURE WHITE offer updates the checkout quote and returns when removed (91.524583ms)
+✔ checkout membership item lines up with product prices and no redundant payment or delivery copy appears (97.679916ms)
+✔ a rejected saved coupon and retired delivery extra cannot block cart totals (5.517875ms)
+✔ a temporarily unavailable quote keeps the saved coupon and allows retrying the same cart (25.764375ms)
+✔ cart uses the detected US location without a destination picker (11.155041ms)
+✔ cart uses the detected CA location without a destination picker (9.564666ms)
+✔ cart uses the detected GB location without a destination picker (9.037667ms)
+✔ opening checkout directly removes an expired saved code only after a successful new quote (39.8665ms)
+✔ an obsolete failed response cannot erase a newer checkout total (84.80125ms)
+✔ checkout shows second-unit savings without adding physical items (167.133709ms)
+✔ homepage keeps the announcement, five-vial hero and product links with quick buy (107.207791ms)
+✔ homepage adds verified ratings with the incentive disclosure only when at least one review exists (108.238958ms)
+✔ catalog photo cards preserve product navigation, exact USD prices, search, filters, sorting and pagination (104.924542ms)
+✔ catalog adds single variants directly and asks for an explicit choice on cards with options (23.374458ms)
+✔ header and catalog searches show direct shipping and help destinations (28.69575ms)
+✔ product page shows only Subscribe & Save and bulk savings paths, with regular quantity pricing (22.041416ms)
+✔ mobile size selection retains the quantity and opens the correctly priced cart or monthly order (28.316916ms)
+✔ bulk ordering grows and clears its summary while preserving exact prices, strengths and the regular cart (205.067625ms)
+✔ COA page filters original reports by product, strength, laboratory and cross-field search (335.279042ms)
+✔ bulk order sheet tracks tier changes across strengths and restores the same summary on close (116.772042ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1208.341625
+✔ both checkout layouts dispatch every paid membership term before reading the product cart or requesting a goods quote (14.095458ms)
+✔ restored membership routes render the selected PURE tier and monthly or annual fee without quoting or creating a payment (97.11725ms)
+✔ invalid plan and period routes fail with a recovery link instead of falling through to product checkout (14.719417ms)
+✔ ordinary empty-cart checkout remains in the product flow without invoking a membership or research purchase (3.717416ms)
+✔ one, two and four purchased units retain exact fulfillment quantity at regular prices (0.500334ms)
+✔ explicit BLACKFRIDAY10 changes price by 10%, never purchased or fulfillment quantity (0.082917ms)
+✔ active cart and checkout never expand purchased quantity or manufacture free-unit badges (1.43875ms)
+✔ checkout quotes require the canonical production origin and never place orders (7.771375ms)
+✔ authoritative catalog ignores client prices and retired volume/referral discounts while applying verified BLACK benefits (0.935417ms)
+✔ existing points and store credit remain payment value without changing regular source prices (0.482041ms)
+✔ BLACKFRIDAY10 is normalized and cart, quote and persisted order have identical canonical prices (1.750958ms)
+✔ removing the explicit coupon restores regular price and invalidates the prior quote (0.512375ms)
+✔ Christmas BOGO stacks with BLACKFRIDAY10 across cart, quote and placement through December 24 (1.959833ms)
+✔ CARDTEST gives the approved account a one-item live Card quote with a US$1 merchandise floor (48.242708ms)
+✔ US standard shipping threshold uses discounted merchandise before account balances (0.224458ms)
+✔ coupon does not make express, international shipping, priority or protection free (0.432416ms)
+✔ removed coupons, unsupported membership routes and forged program flags are blocked before any writes (1.4715ms)
+✔ Bulk checkout groups strengths by compound and includes US express (0.448458ms)
+✔ bulk preview, checkout quote and saved invoice use only the volume price despite old campaign settings (1.7085ms)
+✔ guest bulk preview enforces per-compound thresholds, quantity limits and Canadian delivery (0.360833ms)
+✔ bulk member earns the promised non-price benefits and retains one recon gift (0.12175ms)
+✔ modified totals, quantities, delivery, prices and old version quotes fail before placement (4.266416ms)
+✔ completed request replay returns its existing order without a second debit (0.338167ms)
+✔ an exact retry of a legacy bulk coupon invoice returns the original order once (0.509208ms)
+✔ authentication, origin, malformed cart and credit issuance fail closed (0.725958ms)
+✔ public preview needs no card processor and public/account terms expose current PURE plans (1.294917ms)
+✔ partner links below the net minimum retain attribution and respect an explicit coupon (1.527583ms)
+✔ signed first touch qualifies only a verified new buyer and reaches the stored invoice (1.075667ms)
+✔ an automatic partner discount respects the post-Crypto threshold and CAD uses the USD threshold (0.655375ms)
+▶ PURE memberships execute verified fees and goods benefits atomically in disposable PostgreSQL
+  ✔ new bulk checkouts exclude retired pooled tiers and coupon codes while existing invoices still settle (38.27025ms)
+  ✔ paid domestic and international orders retain their destination in the manual queue (17.540542ms)
+  ✔ BOGO sends one free unit per paid unit and preserves paid shipping and exact allowlist selection (17.518625ms)
+  ✔ catalog BOGO delivers each paid premix as two finished vials and counts paid supplies once (8.065ms)
+  ✔ review invitation waits seven days and earns one redeemable US$50 credit per customer (10.943625ms)
+  ✔ three premixed blends checkout and allocate exactly one vial per SKU (4.094667ms)
+  ✔ paid partner orders accrue 40% first and 10% repeat, and refunds reverse commissions (10.979709ms)
+  ✔ the discounted BAC threshold survives payment and seeds exactly one free item (16.140125ms)
+  ✔ migration preserves history, retired recurring guards, and inactive/old Stripe receiving routes (1.149792ms)
+  ✔ deployed v7 USD and v1 CAD goods still place and settle after migration without opening legacy programs (37.192042ms)
+  ✔ admin saves preserve an explicit goods/both scope without reviving Stripe or changing receiving accounts (6.026875ms)
+  ✔ monthly and annual fees activate only after exact verified USD/CAD payment with calendar expiry and no shipping jobs (31.117875ms)
+  ✔ membership source ownership, tier and receipt method must match before benefits activate or are revoked (13.01975ms)
+  ✔ forged fees, tiers, billing modes, stale versions and method scopes cannot create an order (12.74225ms)
+  ✔ duplicate pending/active purchases are blocked; expired memberships permit a new paid term (5.459333ms)
+  ✔ best member/coupon savings, additional Crypto savings and delivery match server prices across rounding boundaries (69.863459ms)
+  ✔ account value redemptions, Crypto suppression and balance-only refunds preserve the USD ledger (9.0445ms)
+  ✔ tampered member snapshots, discounts, benefits and earnings fail before any order or balance mutation (12.657916ms)
+  ✔ Black paid goods receive one BAC gift, priority, points and one USD monthly credit; refunds reverse earned value (16.53775ms)
+  ✔ CAD goods earn on canonical USD merchandise, never CAD cents, and cannot redeem USD balances (10.061666ms)
+  ✔ an accepted membership snapshot survives natural term expiry within its payment deadline (2.289833ms)
+  ✔ already-spent monthly reward enters refund reconciliation without creating negative credit or another reward (6.909125ms)
+  ✔ refund of a member fee invalidates an outstanding discounted order and stale entitlement quote (5.789625ms)
+  ✔ standalone research subscriptions are retired and do not create a second paid plan (0.2845ms)
+  ✔ 10 and 50 units per compound get 50% and 60%; tampered totals cannot place (5.983292ms)
+  ✔ packed COAs match the fulfilled strength and are visible only to the owner after shipment (8.688375ms)
+  ✔ US manual pilot links the exact released lot and reconciles a real paid receipt (39.062375ms)
+  ✔ one merchandise invoice includes membership fee, activates on verified paid receipt (18.617833ms)
+  ✔ combined membership cannot duplicate, be falsely activated, or survive full refund (4.414166ms)
+  ✔ current prepaid fees may use existing Rampex and Polygon payment attempt/receipt paths exactly once (10.29975ms)
+  ✔ welcome recon gift reaches fulfillment once per customer including bulk first purchases (24.163875ms)
+  ✔ browser roles cannot mutate fees, benefits, priority or call financial validators directly (0.23575ms)
+  ✔ SQL validates one merchandise offer and prevents automatic gifts on discounted checkout (19.205833ms)
+✔ PURE memberships execute verified fees and goods benefits atomically in disposable PostgreSQL (1281.998667ms)
+✔ canonical PURE plan, term and currency prices pass the shared payment contract (2.870625ms)
+✔ legacy, future, discounted, tampered and automatic membership requests cannot become payable (4.403166ms)
+✔ request normalization rejects ambiguous automatic billing before creating any purchase (0.862042ms)
+✔ only active approved membership routes match a paid-term invoice (0.371917ms)
+✔ native membership checkout reaches only the existing one-time adapter after exact consent (0.315834ms)
+✔ hosted membership link creation does not create a subscription or activate benefits (20.087792ms)
+✔ Polygon membership payments reuse only their exact existing order authorization (1.074125ms)
+✔ native admin permits both scope for hosted Card and Polygon but cannot configure legacy Stripe (4.640041ms)
+✔ membership emails describe the exact saved currency and term without shipping or automatic billing (23.207833ms)
+✔ membership activation emails require a verified payment and matching unrevoked entitlement (1.267709ms)
+✔ notification dispatch reads the saved membership entitlement before creating its immutable envelope (0.415917ms)
+✔ manual CAD membership receipt is version-scoped and never invokes supplier fulfillment (0.458958ms)
+✔ membership orders reject shipping and tracking mutations before any database write (0.078292ms)
+✔ customer membership payment details require the current method scope and live receiving account (1.649333ms)
+✔ PURE WHITE gets 20% standard while BLACK gets 40% express on four-compound stacks (0.816833ms)
+✔ Member Stack payment applies the selected tier at checkout without changing other membership benefits (0.856833ms)
+✔ public standalone checkout and separate subscription links are removed (0.457583ms)
+✔ member-only builder shows one paid purchase with no standalone billing or renewal (111.042959ms)
+✔ database migration rejects old standalone invoice mode and requires paid member (0.334042ms)
+✔ membership fee review quotes exact monthly and annual prices without placing an order (109.017625ms)
+✔ slow membership quotes freeze controls and reject a changed snapshot before showing a purchase button (10.233208ms)
+✔ a failed requote clears an earlier quote and cannot reuse its purchase action (9.148875ms)
+✔ a changed CAD exchange quote requires a second purchase click and uses the refreshed CAD total (12.990334ms)
+✔ double purchase clicks create one payment request, preserve the cart and route a paid result to account history (8.700875ms)
+✔ unreported form mutations invalidate a displayed quote before any order is placed (12.935209ms)
+✔ a country with no payment route cannot submit a membership quote (6.751791ms)
+✔ an already active tier never renders or submits another fee checkout (4.824625ms)
+✔ a pending membership payment reopens its saved order and cannot create another fee checkout (2.369917ms)
+✔ expired and legacy pending membership purchases require review instead of another checkout or blind payment (4.448167ms)
+✔ PURE tier selection uses exact monthly and annual prices and retains keyboard focus (79.177167ms)
+✔ benefits are sourced from configuration, with credit qualification disclosed only on BLACK (11.885166ms)
+✔ disabled enrollment never creates a paid membership checkout link (18.631125ms)
+✔ automatic renewal is never implied by a single unverified flag (5.978375ms)
+✔ account comparison prevents duplicate paid memberships while current tier is active (5.58975ms)
+✔ configuration labels are escaped before rendering (6.229625ms)
+✔ currency changes preserve annual selection and keep credit and points benefits in contractual USD (28.90125ms)
+ℹ tests 99
+ℹ suites 0
+ℹ pass 99
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1402.716417
+✔ regular product quantities 1, 2, 5, 10 and 50 never receive automatic quantity discounts (0.567042ms)
+✔ compound units unlock 50% at ten and 60% at fifty (0.224167ms)
+✔ normal coupon and membership savings still apply, without quantity tiers (0.163458ms)
+✔ Crypto incentive remains applicable on ordinary merchandise but can be excluded on volume-qualified bulk (0.161375ms)
+✔ generated storefront and account shells expose accessible Automatic/manual selectors in the desktop header and mobile tools (52.150875ms)
+✔ Automatic uses the coarse server suggestion and verified rates without changing the page or USD basis (27.756583ms)
+▶ legacy explicit USD and non-USD choices remain manual despite a different country suggestion
+  ✔ USD (8.288791ms)
+  ✔ GBP (9.50325ms)
+  ✔ JPY (8.491834ms)
+✔ legacy explicit USD and non-USD choices remain manual despite a different country suggestion (26.655209ms)
+✔ explicit USD persists between routes and Automatic can be restored without losing the server suggestion (18.083708ms)
+✔ a late country suggestion cannot override a newer manual choice (8.293792ms)
+✔ late rates are preference-neutral and repeated changes share one request (9.706916ms)
+▶ invalid or unavailable rates fail to USD while preserving the requested preference
+  ✔ wrong base (8.905ms)
+  ✔ wrong version (8.339375ms)
+  ✔ wrong provider (8.203083ms)
+  ✔ wrong source (8.345ms)
+  ✔ expired (7.736708ms)
+  ✔ future fetch (6.62025ms)
+  ✔ old fetch (7.957708ms)
+  ✔ old observation (8.398291ms)
+  ✔ invalid observation (7.748875ms)
+  ✔ future observation (7.320875ms)
+  ✔ negative rate (7.575792ms)
+  ✔ zero rate (7.753083ms)
+  ✔ non-finite rate (7.966417ms)
+  ✔ missing rate (7.244083ms)
+  ✔ incorrect USD (7.852541ms)
+  ✔ unavailable (7.37875ms)
+✔ invalid or unavailable rates fail to USD while preserving the requested preference (126.252875ms)
+✔ a failed country request leaves Automatic in USD while still offering the supported manual choices (6.424ms)
+✔ verified stale data is labeled and expiry immediately removes local amounts before retrying (8.048041ms)
+✔ formatting respects exact USD cents, native currency minor units, optional basis, and escaped markup (10.947083ms)
+✔ dynamic marked prices update in place while authoritative unmarked checkout amounts remain unchanged (9.91425ms)
+✔ currency changes preserve inputs, focus, saved cart state, and full document identity (9.760083ms)
+✔ compact native selector updates both price labels and preserves keyboard focus (21.272042ms)
+✔ English, French, and Spanish language updates remain independent of currency and cover shopping and FAQ copy (14.9135ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 468.639333
+PASS: built reference pages, retired view removal, product size changes, regular quantities/prices, search/category filters, isolated bulk order and pre-seo metadata.
+✔ the account hover menu has four destinations and the dashboard retains Membership (51.835959ms)
+✔ membership retains account benefits without a Member Stack entry for free (18.13075ms)
+✔ membership retains account benefits without a Member Stack entry for vip (8.343417ms)
+✔ membership retains account benefits without a Member Stack entry for elite (6.368625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 199.378833
+✔ Cold Chain cannot be selected or charged at checkout (0.732459ms)
+✔ US and Canada share the next-day rate while unsupported destinations remain unavailable (0.162167ms)
+✔ protection is priced exactly as selected for US, Canadian and other supported deliveries (0.111584ms)
+✔ US and Canada both qualify for free standard shipping at the same USD threshold (0.0985ms)
+✔ Economy is the cheapest tracked shipping option in US and Canada (0.084875ms)
+✔ the checkout offer pairs PURE WHITE savings and the one-month fee with a single add button (36.479041ms)
+✔ the checkout card is hidden if no PURE WHITE offer is quoted (3.306459ms)
+✔ selected membership is shown once in order item list, not duplicated in upsell area (2.393125ms)
+✔ Canadian checkout shows $ for membership fees without US$ prefixes (2.969833ms)
+✔ active paid member sees no membership add-on prompt (2.612667ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.519708
+Studio companion packaged: 4 files, 9608 bytes.
+
+> pure-store@0.3.0 postbuild
+> node scripts/studio-provider-diagnostics.cjs
+

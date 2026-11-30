@@ -499,9 +499,12 @@ inside ChatGPT do not transfer automatically.
   selected: account, balance, paged resource lists, and record retrieval.
   Configuration alone is not a successful account test. Expired selected OAuth
   access requires reauthorization rather than a silent credential/account switch.
-- **Gmail:** the official Google MCP fallback requires a registered OAuth client
-  and consent. Read versus change scopes follow the connection permission and
-  may require renewed consent. Saving or testing the connection sends no email.
+- **Gmail:** the official `/mcp/v1` connection requires a registered OAuth client
+  and consent. Studio supports Google's owner confirmation forms for available
+  messaging tools. Older `/mcp/v1self` grants remain limited until upgraded.
+  Enabling changes requests renewed consent while retaining working read access;
+  account roles, scopes, and provider policies still bound every action.
+  Saving or testing the connection sends no email.
 - **GitHub/Vercel/Supabase:** use their actual discovered tools to check current
   repository, deployment, or database facts. This handbook cannot establish
   current tokens, roles, or granted scopes.

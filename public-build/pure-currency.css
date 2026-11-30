@@ -1,0 +1,86 @@
+/* Display estimates inherit PURE's existing price hierarchy; canonical amounts
+   remain in data-usd-cents and financial checkout totals are not selected here. */
+html:root body .pure-price,
+html:root body .pure-price>.pure-price-value{
+  font:inherit!important;
+  line-height:inherit!important;
+  letter-spacing:inherit!important;
+  color:inherit!important;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html:root body .pure-price{
+  display:inline-block;
+  max-width:100%;
+  min-width:0;
+  vertical-align:baseline;
+}
+html:root body .pure-price>.pure-price-value{display:inline}
+html:root body .pure-price>.pure-price-base{
+  display:block;
+  font-family:inherit!important;
+  font-size:12px!important;
+  font-weight:500!important;
+  line-height:1.45!important;
+  letter-spacing:normal!important;
+  color:inherit!important;
+  opacity:.76;
+  white-space:normal;
+}
+html:root body .pure-price-compact>.pure-price-base{display:inline;margin-inline-start:6px}
+html:root body .pure-currency-code{font:inherit;letter-spacing:inherit;color:inherit}
+.pure-currency-note{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+/* Keep the native selector over a short, currency-code-only label. */
+.pure-currency-control { min-width: 0; color: #111; }
+.pure-currency-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 58px;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pure-currency-picker::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.pure-currency-picker:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.pure-currency-picker select {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 16px;
+}
+@media (max-width: 1190px) {
+  .ap-header-actions > .pure-currency-control { display: none; }
+}
+@media (forced-colors: active) {
+  .pure-currency-picker select {
+    position: static;
+    opacity: 1;
+    max-width: min(170px, 42vw);
+  }
+  .pure-currency-picker > span, .pure-currency-picker::after { display: none; }
+}

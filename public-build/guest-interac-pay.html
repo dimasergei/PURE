@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Interac e-Transfer | PURE</title>
+  <link rel="stylesheet" href="/storefront-v2.css?v=20261127-sticky-shop-motion">
+  <style>
+    .interac-shell{max-width:640px;margin:36px auto;padding:20px}
+    .interac-shell h1{font-size:clamp(28px,7vw,46px);margin:6px 0 12px}
+    .interac-panel{padding:20px;margin:16px 0;border:1px solid #ddd;border-radius:14px}
+    .interac-panel p{margin:0 0 14px}
+    .interac-panel p:last-child{margin-bottom:0}
+    .interac-total{font-size:1.4rem}
+    .interac-instructions{white-space:pre-wrap;overflow-wrap:anywhere}
+    .interac-shell [hidden]{display:none!important}
+    .interac-refresh{margin:0 0 18px}
+  </style>
+<link rel="stylesheet" href="/reference-ui.css?v=20261127-storefront-polish"><link rel="stylesheet" href="/conversion-ui.css?v=20261127-account-workspace"><link rel="stylesheet" href="/membership-experience.css?v=20261126-mobile-storefront"><link rel="stylesheet" href="/membership-checkout.css?v=20261118-autostack"><link rel="stylesheet" href="/research-builder-parity.css?v=20261118-local-currency"><link rel="stylesheet" href="/research-checkout.css?v=20261118-local-currency"><link rel="stylesheet" href="/readiness-ui.css?v=20261126-checkout-carousel"><link rel="preload" href="/assets/fonts/archivo-latin-variable.woff" as="font" type="font/woff" crossorigin><link rel="stylesheet" href="/pure-brand.css?v=20261127-packaging-display"><link rel="stylesheet" href="/brand-theme.css?v=20261126-product-price-line"><link rel="stylesheet" media="(max-width: 767px)" href="/mobile-parity.css?v=20261126-header-cart"><link rel="shortcut icon" type="image/x-icon" href="/favicon-pure-mark.ico"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-pure-mark-32.png"><link rel="icon" type="image/png" sizes="48x48" href="/favicon-pure-mark-48.png"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-pure-mark-96.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon-pure-mark.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-pure.png"><meta name="theme-color" content="#ffffff"><link rel="stylesheet" href="/unified-palette.css?v=20261126-account-contrast"><link rel="stylesheet" href="/pure-layout.css?v=20261118"><link rel="stylesheet" href="/pure-bulk-layout.css?v=20261127-storefront-polish"><link rel="stylesheet" href="/pure-coa.css?v=20261126-builder-polish"></head>
+<body class="ap-site">
+  <main class="interac-shell">
+    <a class="ap-text-link" href="/shop">PURE shop</a>
+    <h1>Interac e-Transfer</h1>
+    <p id="interac-status" role="status" aria-live="polite">Loading your order…</p>
+    <section class="interac-panel" id="interac-summary" aria-label="Order summary" hidden>
+      <p id="interac-order"></p>
+      <p>Order total · CAD <strong class="interac-total" id="interac-total"></strong></p>
+      <p id="interac-deadline" hidden>Payment deadline <time></time></p>
+    </section>
+    <section class="interac-panel" id="interac-payment" aria-labelledby="interac-payment-title" hidden>
+      <h2 id="interac-payment-title">Transfer details</h2>
+      <p>Payee <strong id="interac-payee"></strong></p>
+      <p class="interac-instructions" id="interac-instructions"></p>
+      <p>Order reference <strong id="interac-reference"></strong></p>
+      <p>Send the exact CAD total and include the order reference. Payment is confirmed after PURE verifies the deposit.</p>
+    </section>
+    <button class="ap-button ap-button-secondary interac-refresh" id="interac-refresh" type="button">Refresh status</button>
+    <p>Questions about this order? <a href="mailto:support@getpurelabs.com">Contact PURE support</a>.</p>
+  </main>
+  <script src="/guest-interac-pay.js?v=20261126-usdc-networks" defer></script>
+<script src="/reference-ui.js?v=20261126-product-price-line"></script><script src="/research-builder-client.js?v=20261118-local-currency"></script><script src="/research-checkout-client.js?v=20261118-local-currency"></script><script src="/program-pages.js?v=20261118-autostack"></script></body>
+</html>

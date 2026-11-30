@@ -1,0 +1,100 @@
+/* PURE memberships: deliberate white space, clear typography, inverse tiers. */
+.mx-membership-page{--mx-ink:#111;--mx-muted:#5c5c5c;--mx-line:#dedede;max-width:1272px;margin:0 auto;padding:48px 28px 64px;color:var(--mx-ink);background:#fff}
+.mx-membership-page *,.mx-comparison *{box-sizing:border-box}
+.mx-intro{display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:end;margin-bottom:32px}
+.mx-kicker{display:inline-flex;align-items:center;min-height:28px;font-size:11px;font-weight:800;letter-spacing:.13em;line-height:1.3}
+.mx-kicker:before{content:'';width:7px;height:7px;flex:none;margin-right:9px;background:currentColor;border-radius:50%}
+.mx-intro h1,.mx-intro h2{margin:13px 0 0;font-size:clamp(36px,4.6vw,64px);font-weight:900;letter-spacing:-.055em;line-height:.99;color:#111}
+.mx-intro-copy{max-width:390px;padding-bottom:3px}
+.mx-intro-copy p{margin:0 0 22px;color:#555;font-size:16px;line-height:1.65}
+.mx-intro-copy a,.mx-faq a{color:#111;font-size:13px;font-weight:800;text-decoration:none;border-bottom:1px solid #111;padding-bottom:5px;display:inline-flex;gap:24px;align-items:center}
+.mx-intro-detail{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#555}
+.mx-billing{display:flex;width:max-content;max-width:100%;gap:4px;padding:5px;margin:0 auto 24px;background:#eee;border:1px solid #e7e7e7;border-radius:100px}
+.mx-billing button{min-height:43px;border:0;border-radius:100px;padding:10px 23px;background:transparent;color:#484848;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.mx-billing button[aria-pressed=true]{background:#111;color:#fff}
+.mx-billing button span{display:inline-block;margin-left:6px;border-radius:100px;padding:4px 6px;background:#ddd;color:#333;font-size:10px;line-height:1}
+.mx-billing button[aria-pressed=true] span{background:#fff;color:#111}
+.mx-billing button:focus-visible,.mx-choose:focus-visible,.mx-faq summary:focus-visible,.mx-intro-copy a:focus-visible{outline:3px solid #777;outline-offset:4px}
+.mx-grid{display:grid;grid-template-columns:.88fr 1fr 1fr;gap:16px;align-items:stretch}
+.mx-card{position:relative;display:flex;flex-direction:column;min-width:0;padding:25px 23px 24px;border:1px solid #d8d8d8;border-radius:18px;color:#111;background:#fff;box-shadow:none}
+.mx-card-member{background:#f4f4f4;border-color:#e5e5e5}
+.mx-card-white{border:1.5px solid #111}
+.mx-card-black{background:#111;color:#fff;border-color:#111}
+.mx-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px;margin-bottom:28px}
+.mx-tier-label{font-size:10px;letter-spacing:.10em;font-weight:800;line-height:1.5}
+.mx-tier-index{font-size:10px;opacity:.5}
+.mx-card h3{font-size:clamp(22px,2.3vw,30px);font-weight:900;letter-spacing:-.045em;line-height:1.15;margin:0 0 10px;color:inherit}
+.mx-description{font-size:13px;line-height:1.6;color:#666;min-height:42px;margin:0 0 25px;max-width:270px}
+.mx-card-black .mx-description{color:#bbb}
+.mx-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;font-size:38px;font-weight:850;letter-spacing:-.045em;line-height:1.1;color:inherit;min-height:43px}
+.mx-price>.mx-price-period{font-size:11px;letter-spacing:0;font-weight:500;color:#666;white-space:nowrap}
+.mx-card-black .mx-price>.mx-price-period{color:#bcbcbc}
+.mx-billing-note{font-size:12px;color:#666;line-height:1.5;min-height:18px;margin:8px 0 20px}
+.mx-currency-note{margin:-10px 0 22px;color:#666;font-size:12px;line-height:1.5;text-align:center}
+.mx-card-black .mx-billing-note{color:#bcbcbc}
+.mx-choose{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:13px 16px;border:1px solid #111;border-radius:100px;background:#111;color:#fff;text-decoration:none;font:inherit;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.035em;line-height:1.3;cursor:pointer}
+.mx-choose span{font-size:17px;line-height:1}
+.mx-choose:hover{background:#333;border-color:#333;color:#fff}
+.mx-choose-secondary{background:transparent;color:#111;border-color:#c8c8c8}
+.mx-choose-secondary:hover{background:#e8e8e8;border-color:#aaa;color:#111}
+/* Tier-specific foregrounds outrank the shared .ap-site a inheritance rule. */
+.mx-card-white .mx-choose{color:#fff}
+.mx-card-black .mx-choose{color:#111;background:#fff;border-color:#fff}
+.mx-card-black .mx-choose:hover{background:#e4e4e4;border-color:#e4e4e4}
+.mx-card-black .mx-choose:focus-visible{outline-color:#fff!important}
+.mx-choose:disabled{cursor:not-allowed;opacity:.55}
+.mx-current-note{min-height:46px;margin:0;display:flex;align-items:center;font-size:12px;font-weight:700;line-height:1.5}
+.mx-features{margin:23px 0 0;padding:20px 0 0;border-top:1px solid #ddd;list-style:none;display:grid;gap:12px}
+.mx-features li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;color:#3f3f3f;margin:0;padding:0}
+.mx-check{display:inline-block;flex:none;width:15px;line-height:1.45;font-weight:800;color:#111}
+.mx-feature-emphasis{font-weight:750}
+:is(.mx-features,.cv-member-benefits) .mx-benefit-footnote{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;margin:-6px 0 -6px 2px;vertical-align:super;color:inherit;text-decoration:none;border-radius:4px;font-size:.8em;line-height:1;font-weight:800}
+:is(.mx-features,.cv-member-benefits) .mx-benefit-footnote:hover{text-decoration:underline;text-underline-offset:3px}
+:is(.mx-features,.cv-member-benefits) .mx-benefit-footnote:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.mx-features li small{display:block;margin-top:6px;color:#777;font-size:12px;line-height:1.5;font-weight:400}
+.mx-card-black .mx-features{border-color:#3f3f3f}
+.mx-card-black .mx-features li,.mx-card-black .mx-check{color:#eee}
+.mx-card-black .mx-features li small{color:#aaa}
+.mx-terms{max-width:900px;margin:20px auto 0;text-align:center;color:#666;font-size:12px;line-height:1.65}
+.mx-terms a{color:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.mx-faq{display:grid;grid-template-columns:.75fr 1.25fr;gap:64px;margin-top:54px;padding-top:37px;border-top:1px solid #dedede}
+.mx-faq h2{font-size:clamp(27px,3vw,37px);font-weight:850;letter-spacing:-.045em;line-height:1.08;margin:13px 0 24px}
+.mx-faq-list details{border-bottom:1px solid #dedede}
+.mx-faq-list details:first-child{border-top:1px solid #dedede}
+.mx-faq summary{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:19px 0;cursor:pointer;list-style:none;font-size:14px;font-weight:750;line-height:1.5}
+.mx-faq summary::-webkit-details-marker{display:none}
+.mx-faq summary span{font-size:22px;font-weight:400;line-height:1}
+.mx-faq details[open] summary span{transform:rotate(45deg)}
+.mx-faq details p{margin:0 35px 20px 0;color:#666;font-size:13px;line-height:1.7}
+.mx-membership-embedded{padding-top:42px;padding-bottom:44px}
+.mx-membership-embedded .mx-intro h2{font-size:clamp(34px,3.9vw,52px)}
+@media(max-width:1000px){.mx-membership-page{padding-left:22px;padding-right:22px}.mx-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.mx-card{padding:22px 17px}.mx-price{font-size:32px}.mx-price>.mx-price-period{display:block;width:100%}.mx-card-top{margin-bottom:23px}.mx-description{min-height:62px}.mx-features li{font-size:12px}.mx-intro{gap:28px}.mx-choose{padding:12px;font-size:10px}.mx-faq{gap:36px}}
+@media(max-width:700px){.mx-membership-page{padding:32px 18px 44px}.mx-intro{grid-template-columns:1fr;gap:21px;margin-bottom:26px}.mx-intro h1,.mx-intro h2{font-size:43px}.mx-intro-copy{max-width:480px}.mx-intro-copy p{font-size:14px;margin-bottom:15px}.mx-grid{grid-template-columns:1fr;max-width:460px;margin:0 auto;gap:16px}.mx-card{padding:24px}.mx-card-top{margin-bottom:22px}.mx-card h3{font-size:30px}.mx-description{min-height:0;max-width:none;margin-bottom:20px}.mx-price{font-size:39px;gap:9px}.mx-price>.mx-price-period{width:auto;display:inline}.mx-choose{min-height:47px;padding:13px 17px;font-size:11px}.mx-features li{font-size:13px}.mx-features li small{font-size:12px}.mx-faq{grid-template-columns:1fr;gap:25px;margin-top:35px;padding-top:28px}.mx-faq h2{margin-top:9px;margin-bottom:19px;font-size:31px}.mx-faq h2 br{display:none}.mx-faq summary{padding:17px 0}.mx-terms{font-size:12px;max-width:460px;text-align:left}.mx-billing{margin-bottom:20px}.mx-billing button{padding:10px 19px}.mx-intro-detail{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.mx-membership-page *,.mx-comparison *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Keep captions and actions readable through the shared legacy style layers. */
+.mx-intro-detail,.mx-tier-label,.mx-tier-index,.mx-billing button span,.mx-price>.mx-price-period,.mx-billing-note,.mx-choose,.mx-features li small,.mx-terms{font-size:12px}
+@media(max-width:1000px){.mx-choose,.mx-tier-label,.mx-price>.mx-price-period{font-size:12px}}
+@media(max-width:700px){.mx-description,.mx-features li,.mx-faq details p,.mx-intro-copy p{font-size:14px}.mx-features li small,.mx-terms{font-size:13px}.mx-choose{font-size:12px;min-height:48px}.mx-current-note{font-size:14px}.mx-intro-detail{font-size:12px}.mx-billing button{font-size:14px}}
+@media(max-width:360px){.mx-intro h1,.mx-intro h2{font-size:38px}}
+.mx-feature-groups { margin-top: 22px; border-top: 1px solid #ddd; }
+.mx-feature-groups section { padding-top: 15px; }
+.mx-feature-groups h4 { margin: 0 0 9px; color: inherit; font-size: 12px; font-weight: 800; }
+.mx-feature-groups .mx-features { margin: 0; padding: 0; border: 0; gap: 8px; }
+.mx-card-black .mx-feature-groups { border-color: #3f3f3f; }
+
+.mx-card .mx-feature-groups { flex: 1; margin: 4px 0 20px; }
+.mx-card .mx-choose { justify-content: center; }
+.mx-card .mx-choose span[aria-hidden] { display: none; }
+.mx-card .mx-description { min-height: 0; }
+@media (max-width: 700px) {
+  .mx-intro,.mx-intro-copy { text-align: center; margin-inline: auto; }
+  .mx-intro { gap: 12px; }
+  .mx-intro-detail { display: none; }
+  .mx-card > h3,.mx-card > p,.mx-card-top { text-align: center; }
+  .mx-card-top,.mx-price { justify-content: center; }
+  .mx-card > h3 { margin-bottom: 6px; }
+  .mx-card .mx-description { margin-bottom: 14px; }
+  .mx-feature-groups .mx-features { gap: 6px; }
+  .mx-feature-groups section { padding-top: 11px; }
+  .mx-card .mx-billing-note { margin-bottom: 14px; }
+}
