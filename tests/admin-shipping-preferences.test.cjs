@@ -7,7 +7,7 @@ const { readPreferences, savePreferences } = require('../lib/admin-shipping-pref
 const sender = { name: 'PURE', company: '', street1: '200 Example Road', street2: '', city: 'Ottawa', state: 'ON', zip: 'K1P 1J1', country: 'CA', phone: '+1 (613) 555-0100', email: 'sender@example.test' };
 const packageDefaults = { length: '20', width: '15', height: '10', distance_unit: 'cm', mass_unit: 'g' };
 
-function fixture(initial = null) {
+function fixture(initial = null, conflictCode = '40001') {
   let row = initial;
   const calls = [];
   const db = {
@@ -21,7 +21,7 @@ function fixture(initial = null) {
     async rpc(name, args) {
       calls.push({ name, args });
       assert.equal(name, 'pure_admin_shipping_preferences_save');
-      if (args.p_expected_version !== (row?.version || 0)) return { error: { code: '40001', message: 'internal details must not be exposed' } };
+      if (args.p_expected_version !== (row?.version || 0)) return { error: { code: conflictCode, message: 'internal details must not be exposed' } };
       row = { ...(row || { id: true, version: 0, sender: null, package_defaults: null }),
         [args.p_scope === 'sender' ? 'sender' : 'package_defaults']: args.p_value, version: (row?.version || 0) + 1, updated_at: '2026-11-18T02:00:00Z' };
       return { data: row };
@@ -75,8 +75,8 @@ test('package defaults reject packed weight and invalid dimensions or units befo
   assert.equal(h.calls.length, 0);
 });
 
-test('compare-and-swap conflicts require reload instead of silently replacing another save', async () => {
-  const h = fixture();
+for (const conflictCode of ['40001', 'PT409']) test('compare-and-swap ' + conflictCode + ' conflicts require reload instead of silently replacing another save', async () => {
+  const h = fixture(null, conflictCode);
   await savePreferences(h.db, { scope: 'sender', version: 0, sender });
   await assert.rejects(savePreferences(h.db, { scope: 'package', version: 0, package_defaults: packageDefaults }), error => {
     assert.equal(error.status, 409); assert.match(error.message, /another session.*Reload/); assert.doesNotMatch(error.message, /internal details/); return true;

@@ -287,6 +287,15 @@ test('conversation count and history limits have distinct safe recovery messages
   }
 });
 
+test('legacy and HTTP-specific database conflicts keep the same nonretryable 409 response', async () => {
+  for (const code of ['40001', 'PT409']) {
+    const f = fixture(); f.state.storageError = { code, message: 'Private database conflict details' };
+    const result = await call(f, 'threads');
+    assert.equal(result.res.statusCode, 409); assert.equal(result.res.body.code, 'CONFLICT'); assert.equal(result.res.body.retryable, false);
+    assert.ok(!JSON.stringify(result.res.body).includes('Private database conflict details')); noSecrets(result);
+  }
+});
+
 test('a follow-up can continue a stopped partial answer using its saved prompt and response', async () => {
   const f = fixture();
   f.state.thread.messages = [

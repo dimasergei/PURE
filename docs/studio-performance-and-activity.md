@@ -12,6 +12,16 @@ Context preparation, model selection, and model/tool execution publish progress.
 
 Provider-scoped requests fetch only the selected provider's model catalogue. A catalogue can be reused for 60 seconds within the current execution slice. Each recorded model result includes setup, catalogue, first-token, and total model timing where available.
 
+## Database conflict responses
+
+Production cancellation testing exposed a separate cause of long stalls: deterministic stale-version and revoked-lease checks raised SQLSTATE `40001`. The deployed PostgREST 14 service treats that code as a transaction serialization failure and can retry the same rejected request indefinitely. The run could already be cancelled while a rejected checkpoint kept a server request occupied and consumed database connections.
+
+The corrective migrations change only the explicitly raised application conflicts in reviewed Studio and core-operation functions to `PT409`. Function bodies, authorization, leases, version checks, ownership, execution grants, and search paths otherwise stay intact. JavaScript handlers accept both the new code and the old code during rollout. Genuine serialization errors raised by PostgreSQL retain their original behavior.
+
+This follows [Supabase's documented remedy for infinite RPC retries](https://supabase.com/kb/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b). Existing loops need separate cleanup: match the repeatedly failing backend to its logged process ID, session start, application, and operation before terminating that failed request. Do not restart the database or terminate unrelated business work merely to clear a Studio request.
+
+The November 30 production check reproduced the original fault: two rejected checkpoints each waited about 125 seconds before HTTP 504, and the server request reached its 300-second timeout. After correcting the 19 Studio functions and clearing nine confirmed Studio retry loops, a fresh cancellation test returned HTTP 200 from the worker. The rejected checkpoint/finish calls returned HTTP 409 in 10–32 ms, the cancelled run retained one partial answer, and its event sequence did not advance after Stop. These are observations from that synthetic production check, not a latency guarantee for every model or task.
+
 ## Activity interface
 
 The conversation shows the current phase and the latest three factual updates. Tool summaries come from actual tool events and recognized result contracts. Supabase, Vercel, GitHub, Gmail, Stripe, and other supported services use the existing local service icons. Thinking retains its shimmer and reduced-motion alternative.

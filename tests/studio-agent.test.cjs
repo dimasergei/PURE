@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql','_studio_pending_device_jobs.sql','_studio_receipt_wake_stop.sql','_studio_steering_wake.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql','_studio_pending_device_jobs.sql','_studio_receipt_wake_stop.sql','_studio_steering_wake.sql','_studio_http_conflict_codes.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -1075,6 +1075,26 @@ test('explicit cancellation interrupts generation and saves the partial answer',
   } }), { headers: { 'content-type': 'text/event-stream' } });
   const outcome = await slice(run); assert.equal(outcome.run.status, 'cancelled'); assert.equal(posts.length, 1);
   assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved partial answer.'); assert.equal((await steps(run.id))[0].status, 'unknown');
+});
+
+test('paid streaming Stop releases the scheduler after its lease is revoked', { timeout: 10000 }, async () => {
+  models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
+  const { run } = await start({ p_mode: 'chat', p_routing: provider.normalizeRouting({ mode: 'fixed_paid', model_id: 'fixture/paid', allow_paid: true, budget_usd: 1 }) });
+  const partial = 'x'.repeat(6889); let cancelledAt = null, aborted = false;
+  generation = async (payload, options) => {
+    options.signal.addEventListener('abort', () => { aborted = true; }, { once: true });
+    return new Response(new ReadableStream({ start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify({ choices: [{ delta: { content: partial } }] }) + '\n\n'));
+      setTimeout(async () => { await store.cancel(run.id, randomUUID()); cancelledAt = Date.now(); }, 20);
+    } }), { headers: { 'content-type': 'text/event-stream' } });
+  };
+  const scheduler = require('../lib/studio-scheduler'), env2 = { ...env, STUDIO_WORKER_SECRET: 'w'.repeat(43) }, res = response();
+  await scheduler.worker({ method: 'POST', headers: { authorization: 'Bearer ' + env2.STUDIO_WORKER_SECRET } }, res, { ...deps(), env: env2 });
+  assert.equal(res.statusCode, 200); assert.equal(res.body.processed, 1); assert.equal(posts.length, 1); assert.equal(aborted, true);
+  assert.notEqual(cancelledAt, null); assert.ok(Date.now() - cancelledAt < 5000, 'Cancellation must finish without waiting for the execution-window deadline');
+  const saved = await store.get(run.id);
+  assert.equal(saved.run.status, 'cancelled'); assert.equal(saved.messages.at(-1).content, partial); assert.equal((await steps(run.id))[0].status, 'unknown');
+  assert.equal((await store.events(run.id)).events.at(-1).type, 'run_cancelled');
 });
 
 test('Work can exceed eight model rounds while concurrent workers still claim only once', async () => {

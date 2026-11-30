@@ -137,6 +137,7 @@ test('stale versions and replay conflicts are actionable and internal database d
   const body={action:'adjust',request_id:uuid(20),id:uuid(1),expected_version:1,mode:'remove',quantity:1,reason:'Used one'};
   for(const [error,status,code] of [
     [{code:'40001',message:'private row details'},409,'VERSION_CONFLICT'],
+    [{code:'PT409',message:'private row details'},409,'VERSION_CONFLICT'],
     [{code:'23505',message:'private key details'},409,'DUPLICATE_SKU'],
     [{code:'P0001',message:'STOCK_REQUEST_CONFLICT'},409,'REQUEST_CONFLICT'],
     [{code:'P0001',message:'STOCK_QUANTITY_UNCONFIRMED'},409,'INVALID_QUANTITY'],

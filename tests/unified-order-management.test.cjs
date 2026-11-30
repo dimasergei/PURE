@@ -33,8 +33,8 @@ test('successful payment independently starts durable notifications and enabled 
  const db=fixture();let run=0;
  const r=await execute(db,payment,{env:{LOTUS_FULFILLMENT_ENABLED:'true'},notificationsDispatch:async()=>{throw Error('mail down')},lotusRun:async()=>{run++;return{processed:1,status:'submitted'}}});
  assert.equal(r.status,200);assert.equal(r.data.notification,'queued');assert.equal(run,1);assert.equal(r.data.supplier.status,'submitted');
- const failed=fixture({rpc:{error:{code:'40001'}}});run=0;
- assert.equal((await execute(failed,payment,{env:{LOTUS_FULFILLMENT_ENABLED:'true'},notificationsDispatch:async()=>{run++},lotusRun:async()=>{run++}})).status,409);assert.equal(run,0);
+ for(const code of ['40001','PT409']){const failed=fixture({rpc:{error:{code}}});run=0;
+ assert.equal((await execute(failed,payment,{env:{LOTUS_FULFILLMENT_ENABLED:'true'},notificationsDispatch:async()=>{run++},lotusRun:async()=>{run++}})).status,409);assert.equal(run,0);assert.equal(failed.calls.length,1);}
 });
 test('whole-order updates call allocation-aware transaction and tracking validation cannot throw',async()=>{
  const db=fixture({order:{status:'paid'}}),body={action:'update_order',id,version:1,status:'shipped',note:'Supplier confirmed dispatch',tracking_carrier:'UPS',tracking_number:'TRACK123'};

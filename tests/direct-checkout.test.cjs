@@ -15,6 +15,16 @@ function dbMock({balance={points:1000,credit_cents:5000},membership=null,existin
 const request=(b,headers={})=>({method:'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer fixture-auth-token-long-enough',...headers},body:b});
 async function call(b,{db=dbMock(),cat=catalog,params='',headers={},deps={}}={}){const res=response();await checkout.handle(request(b,headers),res,new URLSearchParams(params),{env,db,catalog:cat,rateLimit:async()=>{},now:Date.parse('2026-11-26T23:59:59.999Z'),...deps});return{res,db};}
 
+test('deterministic checkout conflicts return one actionable response without retrying the order RPC',async()=>{
+ for(const code of ['40001','PT409']){
+  const db=dbMock();let writes=0;
+  const {res:quoted}=await call({...body,action:'quote'},{db});assert.equal(quoted.code,200);
+  db.rpc=async()=>{writes++;return{error:{code,message:'Private PostgreSQL details'}};};
+  const {res}=await call({...body,action:'place',quote:quoted.body.quote},{db});
+  assert.equal(res.code,409);assert.equal(writes,1);assert.match(res.body.error,/changed.*Refresh/);assert.doesNotMatch(JSON.stringify(res.body),/Private PostgreSQL/);
+ }
+});
+
 test('checkout quotes require the canonical production origin and never place orders',async()=>{
  for(const configured of ['https://getpurelabs.com','https://altapurelabs.com'])for(const origin of ['https://getpurelabs.com','https://altapurelabs.com']){
   const db=dbMock(),res=response();await checkout.handle(request({...body,action:'quote'},{origin}),res,new URLSearchParams(),{env:{...env,SITE_URL:configured},db,catalog,rateLimit:async()=>{}});

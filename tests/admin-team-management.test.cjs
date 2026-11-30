@@ -32,13 +32,14 @@ const scalarRpcs = new Set([
   'pure_admin_set_password', 'pure_admin_request_password_setup', 'pure_admin_request_account_password_setup',
   'pure_admin_revoke_session', 'pure_admin_set_team_view'
 ]);
-let pg, ownerEncoded, teamEncoded, mails, beforeRpc;
+let pg, ownerEncoded, teamEncoded, mails, beforeRpc, conflictCode;
 const db = {
   async rpc(name, args) {
     assert.match(name, /^pure_admin_[a-z_]+$/);
     const entries = Object.entries(args);
     entries.forEach(([key]) => assert.match(key, /^p_[a-z_]+$/));
     if (beforeRpc) await beforeRpc(name, args);
+    if (name === 'pure_admin_manage_team_account' && conflictCode) return { error: { code: conflictCode, message: 'Private account record' } };
     try {
       const result = await pg.query(`select * from public.${name}(${entries.map(([key], i) => `${key} => $${i + 1}`).join(', ')})`, entries.map(([, value]) => value));
       const rows = JSON.parse(JSON.stringify(result.rows));
@@ -68,7 +69,7 @@ test.beforeEach(async () => {
   await pg.query("insert into pure_admin.sessions (session_hash,owner_hash,expires_at) values ($1,$2,now()+interval '1 hour'),($3,$4,now()+interval '1 hour'),($5,$6,now()+interval '1 hour')",
     [keyedHash(ownerToken), ownerHash, keyedHash(teamToken), teamHash, keyedHash(otherToken), otherHash]);
   await pg.exec('set role service_role;');
-  mails = []; beforeRpc = null;
+  mails = []; beforeRpc = null; conflictCode = null;
 });
 test.afterEach(async () => {
   const rows = (await pg.query('select * from pure_admin.team_account_audit')).rows;
@@ -100,6 +101,16 @@ async function account(id = teamId) { return (await pg.query('select id,username
 async function revoked(token) { return (await pg.query('select revoked_at is not null as revoked from pure_admin.sessions where session_hash=$1', [keyedHash(token)])).rows[0].revoked; }
 function resetProof(mail) { return decodeURIComponent(mail.text.match(/#pure_admin_setup=([^\s]+)/)[1]); }
 function status(res, expected) { assert.equal(res.statusCode, expected, JSON.stringify(res.body)); }
+
+test('legacy and HTTP conflict codes preserve team-account state and return safe reload guidance', async () => {
+  for (const code of ['40001', 'PT409']) {
+    conflictCode = code;
+    const res = await call({ action: 'team_update', account_id: teamId, version: 1, username: 'must_not_change' });
+    status(res, 409); assert.match(res.body.error, /changed.*Refresh/); assert.doesNotMatch(JSON.stringify(res.body), /Private account/);
+    assert.equal((await account()).username, 'team_test'); assert.equal((await account()).version, 1);
+    assert.equal(await revoked(teamToken), false); assert.equal(mails.length, 0);
+  }
+});
 
 test('only the authenticated owner can list public TEAM details', async () => {
   const res = await call(undefined, { query: 'team_accounts' });

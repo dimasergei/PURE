@@ -41,5 +41,5 @@ test('packing, complete cost updates and stale revision responses stay distinct'
   assert.equal((await save(db,{...packed,...financial})).status,200);
   assert.equal(payload.delivered_cost_cents,5635);
   assert.equal((await save(db,{...packed,...financial,processing_fee_cents:-1})).status,400);
-  assert.equal((await save({rpc:async()=>({error:{code:'40001'}})},packed)).status,409);
+  for (const code of ['40001', 'PT409']) assert.equal((await save({rpc:async()=>({error:{code}})},packed)).status,409);
 });

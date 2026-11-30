@@ -26,6 +26,14 @@ test('native migration and disposable fixture use the already-applied production
  assert.ok(fs.readFileSync('tests/fixtures/native-gateway-checks.sql','utf8').includes(name));
 });
 function response(){return{code:200,body:null,setHeader(){},status(n){this.code=n;return this;},json(b){this.body=b;return this;}};}
+
+test('payment receipt conflicts return safe HTTP 409 with one storage attempt',async()=>{
+ for(const code of ['40001','PT409']){
+  let writes=0;const db={rpc:async()=>{writes++;return{error:{code,message:'Private payment details'}};}};
+  await assert.rejects(g.finish(db,attempt,{}, {outcome:'approved'},env),error=>error.status===409&&!error.message.includes('Private payment'));
+  assert.equal(writes,1);
+ }
+});
 test('signed refund callbacks reconcile against the original sale identity',async()=>{
  const c=config.configuration('nmi',env),sale={...attempt,state:'paid',account_tag:c.account_tag,mode:'live',provider_transaction_id:transaction.id};
  const refund={...sale,id:uid,operation:'refund',state:'started',provider_transaction_id:null};
