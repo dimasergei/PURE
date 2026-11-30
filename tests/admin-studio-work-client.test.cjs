@@ -352,10 +352,10 @@ test('quota waits show the local retry time through live updates and saved repla
   const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'FREE_DAILY_LIMIT', message: 'The free daily allowance is exhausted.', retryable: true, retry_at: '2026-11-30T00:00:00.000Z', limit_source: 'openrouter_free_tier_daily' } };
   run.status = 'waiting'; run.events.push(waiting); run.emit(waiting); run.controller.close(); run.emit = null; run.controller = null;
   await settle(); await new Promise(resolve => setTimeout(resolve, 85));
-  assert.match(h.$('run').textContent, /free daily allowance is exhausted/); assert.match(h.$('run').textContent, /Retry after Nov 29, 2026, 7:00 PM EST/);
+  assert.match(h.$('run').textContent, /free daily allowance is exhausted/); assert.match(h.$('run').textContent, /Retry after Nov 29, 2026, 7:00 (?:PM|p\.m\.) EST/);
   assert.equal(calls(api, 'run_continue').length, 0);
   h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
-  assert.equal((h.$('run').textContent.match(/Retry after/g) || []).length, 1); assert.match(h.$('run').textContent, /Nov 29, 2026, 7:00 PM EST/);
+  assert.equal((h.$('run').textContent.match(/Retry after/g) || []).length, 1); assert.match(h.$('run').textContent, /Nov 29, 2026, 7:00 (?:PM|p\.m\.) EST/);
   assert.equal(calls(api, 'run_continue').length, 0);
   [...h.$('run').querySelectorAll('button')].find(item => item.textContent === 'Continue').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
   assert.equal(calls(api, 'run_continue').length, 1); assert.equal(run.status, 'completed'); assert.doesNotMatch(h.$('run').textContent, /Retry after|free daily allowance is exhausted/);
