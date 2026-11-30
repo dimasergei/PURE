@@ -18,7 +18,15 @@ async function api(action, body) {
     },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw Error("Studio " + action + ": HTTP " + r.status);
+  if (!r.ok) {
+    if(r.status===401 && token && action!=='exchange'){
+      epoch++; await db.set({enabled:false,last:'Pairing no longer valid. Create a new Studio code.'});
+      await db.remove('token'); await chrome.storage.session.clear();
+      // A revoked token cannot deliver its result. Retain the receipt separately; never replay it under the new identity.
+      const receipt=await read('journal');if(receipt){await db.set({revokedReceipt:{job_id:receipt.job_id,status:receipt.status}});await db.remove('journal');}
+    }
+    throw Error('Studio '+action+': HTTP '+r.status);
+  }
   return r.json();
 }
 async function allowed(url) {
@@ -132,11 +140,12 @@ function page(op, a, origin, seed) {
     scrollBy(0, (a.direction === "up" ? -1 : 1) * a.pixels);
   const map = new Map();
   g.__pureSnapshot = map;
-  const elements = [];
+  const elements = []; let seen=0,more=false;const offset=a.offset||0, textOffset=a.text_offset||0;
   for (const el of document.querySelectorAll(
     "a[href],button,input,textarea,select,[role=button]",
   )) {
     if (!safe(el) || !el.getClientRects().length) continue;
+    if(seen++<offset)continue; if(elements.length===40){more=true;break;}
     const ref = `[data-pure-studio-ref="${seed + elements.length}"]`;
     map.set(ref, el);
     elements.push({
@@ -150,12 +159,13 @@ function page(op, a, origin, seed) {
         ""
       ).slice(0, 90),
     });
-    if (elements.length === 40) break;
+
   }
-  return {
+  const text=document.body.innerText;return {
+    next_offset:more?offset+elements.length:null,next_text_offset:text.length>textOffset+3500?textOffset+3500:null,
     url: location.origin + location.pathname,
     title: document.title.slice(0, 160),
-    text: document.body.innerText.slice(0, 3500),
+    text: text.slice(textOffset,textOffset+3500),
     elements,
   };
 }
@@ -225,13 +235,13 @@ async function act(j, e) {
   }
   if (op === "browser_tabs") {
     const tabs = [];
-    for (const [index, id] of s.ids.entries()) {
+    const offset=a.offset||0;const end=Math.min(s.ids.length,offset+100);for(let index=offset;index<end;index++){const id=s.ids[index];
       try {
         const t = await owned(s, id);
         tabs.push({ index, selected: id === s.id, group: s.group });
       } catch {}
     }
-    return { tabs };
+    return { tabs,next_offset:end<s.ids.length?end:null };
   }
   if (op === "browser_select") {
     await owned(s, s.ids[a.index]);
@@ -398,6 +408,7 @@ async function tick() {
     }
     await api("result", journal);
     await db.remove("journal");
+    if(await read("enabled"))setTimeout(()=>void tick(),4000);
     await db.set({
       last:
         journal.status === "completed"
@@ -427,6 +438,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     } else if (m.op === "stop") {
       epoch++;
       await db.set({ enabled: false, last: "Stopped locally" });
+      await chrome.storage.session.remove("upload");
       await badge("OFF");
     } else if (m.op === "start") {
       if (!(await read("token"))) throw Error("Pair first");

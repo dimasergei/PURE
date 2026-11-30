@@ -18,6 +18,7 @@ async function build({root=process.cwd(),out=path.join(root,'public-build')}={})
   const ext=new JSZip(); for(const name of ['manifest.json','controls.html','controls.js','worker.js'])ext.file(name,await fs.readFile(path.join(root,'chrome-extension',name)),{date,createFolders:false});
   await fs.writeFile(path.join(out,'downloads','pure-studio-chrome.zip'),await ext.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
   await fs.copyFile(path.join(root,'studio-chrome-setup.html'),path.join(out,'studio-chrome-setup.html'));
+  await fs.copyFile(path.join(root,'docs/chrome-operational-audit.txt'),path.join(out,'downloads/chrome-operational-audit.txt'));
   return {bytes:bytes.length,files:files.length};
 }
 if(require.main===module)build().then(result=>process.stdout.write('Studio companion packaged: '+result.files+' files, '+result.bytes+' bytes.\n')).catch(error=>{process.stderr.write(error.message+'\n');process.exitCode=1;});

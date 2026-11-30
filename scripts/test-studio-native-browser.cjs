@@ -43,7 +43,10 @@ const { chromium } = require("../companion/node_modules/playwright"),
     await page.waitForURL("https://fixture.test/");
     let snap = await job("browser_snapshot");
     assert.equal(snap.elements.length, 4);
-    const old = snap.elements[0].ref;
+    await page.evaluate(()=>{for(let i=0;i<90;i++){const b=document.createElement('button');b.textContent='extra '+i;document.body.append(b);}document.body.append('x'.repeat(8000));});
+    snap=await job('browser_snapshot');assert.equal(snap.next_offset,40);assert.equal(snap.next_text_offset,3500);
+    const later=await job('browser_snapshot',{offset:80,text_offset:7000});assert.equal(later.elements.length,14);assert.equal(later.next_offset,null);assert.ok(later.text.includes('xxx'));
+    snap=await job('browser_snapshot');const old = snap.elements[0].ref;
     snap = await job("browser_click", { selector: old });
     assert.equal(snap.elements[0].label, "Done");
     snap = (await job("browser_click", { selector: old })).snapshot;
