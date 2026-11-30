@@ -7,6 +7,7 @@
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
   const state = { mode: 'chat', modeRevision: 0, runRevision: 0, routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
+  const defaultRouting = mode => mode === 'work' ? { mode: 'auto_paid', provider_scope: 'venice', allow_paid: true } : { mode: 'auto_free' };
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
@@ -356,7 +357,7 @@
       const { thread } = await api('thread_branch', { thread_id: state.thread.id, version: state.thread.version, index, mode });
       if (!alive(epoch, selection)) return;
       checkedThread(thread); preserveDraft(); voice?.stop(); runs?.detach(); files?.clearSelection();
-      state.selection++; state.modeRevision++; state.mode = mode; state.routing = { mode:'auto_free' };
+      state.selection++; state.modeRevision++; state.mode = mode; state.routing = defaultRouting(mode);
       accept(thread); workspace?.useProject(thread.project_id || null,false); files?.load(); $('input').value = ''; notice(); streamStatus();
     } catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
     finally { if (alive(epoch)) { state.busy = false; render(true); } }
@@ -448,13 +449,13 @@
     if (!id || state.busy || state.streaming || (!reload && state.thread.id === id)) return;
     voice?.stop(); preserveDraft(); runs?.detach(); files?.clearSelection(); const epoch = state.epoch, selection = ++state.selection;
     state.loading = true; state.thread = blank(); state.thread.id = id; state.thread.title = state.threads.find(item => item.id === id)?.title || 'Conversation'; $('input').value = ''; notice(); streamStatus(); render();
-    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = { mode: 'auto_free' }; workspace?.useProject(state.thread.project_id || null, false); void restoreRun(id); files?.load(); } }
+    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = defaultRouting(state.mode); workspace?.useProject(state.thread.project_id || null, false); void restoreRun(id); files?.load(); } }
     catch (error) { if (alive(epoch, selection)) { notice(failure(error), true); state.thread = blank(); } }
     finally { if (alive(epoch, selection)) { state.loading = false; render(true); if (state.thread.active_request) showRemoteRequest(); } }
   }
   async function newThread() {
     if (state.busy || state.streaming) return;
-    voice?.stop(); closeMobilePanels(); preserveDraft(); closeDialog(); runs?.detach(); files?.clearSelection(); state.routing = { mode: 'auto_free' }; state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
+    voice?.stop(); closeMobilePanels(); preserveDraft(); closeDialog(); runs?.detach(); files?.clearSelection(); state.routing = defaultRouting(state.mode); state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
     const epoch = state.epoch, selection = state.selection; let created = false; state.busy = true; render();
     try { await persist(); created = alive(epoch, selection); }
     catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
@@ -615,12 +616,19 @@
     filter.append(category);
     const list = node('div', 'st-model-list'); content.append(filter, list);
     let categoryChosen = false;
-    if (paidRouting()) category.value = state.routing.provider_scope === 'openai' ? 'openai' : 'all';
+    if (paidRouting()) category.value = state.routing.provider_scope === 'venice' ? 'venice' : state.routing.provider_scope === 'openai' ? 'openai' : 'all';
     function results() {
       list.replaceChildren();
       const connected = modelConnectionReady(), busy = locked();
       list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy;
       if (!categoryChosen && category.value === 'free' && connected && modelsUpdated && !state.models.some(isFree)) category.value = 'all';
+      if (category.value === 'all' || category.value === 'venice') {
+        const automatic = button('', 'st-model-option', () => { if (!locked()) void chooseRouting({ mode: 'auto_paid', provider_scope: 'venice', allow_paid: true }); });
+        automatic.disabled = busy || !connected || !providerReady('venice');
+        automatic.setAttribute('aria-pressed', String(state.routing.mode === 'auto_paid' && state.routing.provider_scope === 'venice'));
+        automatic.append(node('strong', null, 'Auto · Venice credits'), node('span', 'st-model-id', 'Automatically select a compatible Venice model for this task'), node('span', 'st-model-capabilities', 'Reasoning · Tools · Model-dependent capabilities'), node('span', 'st-model-meta', 'Uses your available credits; no per-run budget.'));
+        list.append(automatic);
+      }
       const choices = state.models.filter(model => category.value === 'all' || category.value === 'free' && isFree(model) || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/'));
       if (!choices.length) {
         const empty = node('p', 'st-history-empty', modelsLoading ? 'The model catalogue is loading.' : state.modelError ? 'Could not load the model catalogue.' : 'No models in this category.');
@@ -922,7 +930,7 @@
   }
   function reset() {
     if (runPaint) clearTimeout(runPaint); runPaint = null; spokenRuns.clear(); $('run').replaceChildren(); $('run').hidden = true;
-    state.epoch++; state.selection++; voice?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = { mode: 'auto_free' }; state.mode = 'chat'; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
+    state.epoch++; state.selection++; voice?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.mode = 'chat'; state.routing = defaultRouting('chat'); state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
     for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
     state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
     closeMobilePanels(); summaryFingerprint = ''; $('summary-content').replaceChildren(); $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
