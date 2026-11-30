@@ -1,0 +1,112 @@
+import SwiftUI
+import WebKit
+
+enum BusinessTab: String, CaseIterable, Identifiable {
+    case home = "Home", orders = "Orders", products = "Products", menu = "Menu"
+    var id: String { rawValue }
+    var icon: String { switch self { case .home: return "house"; case .orders: return "tray"; case .products: return "tag"; case .menu: return "line.3.horizontal" } }
+    var path: String { switch self { case .home: return "/admin-mobile-home.html"; case .orders: return "/admin-orders.html"; case .products: return "/admin-inventory.html"; case .menu: return "/admin-mobile-menu.html" } }
+}
+
+@MainActor final class PureAppModel: ObservableObject {
+    @Published var selected: BusinessTab = .home
+    @Published var studioPresented = false
+    @Published var studioAllowed = false
+    @Published var signedIn = false
+    let pages: [BusinessTab: StudioWebSession]
+    let studio = StudioWebSession(path: "/admin-studio.html")
+    private var identity = ""
+
+    init() {
+        pages = Dictionary(uniqueKeysWithValues: BusinessTab.allCases.map { ($0, StudioWebSession(path: $0.path)) })
+        for page in Array(pages.values) + [studio] {
+            page.onNavigation = { [weak self, weak page] url in
+                guard let self, let page else { return false }
+                if url.path == "/admin-studio.html", page !== self.studio {
+                    guard self.studioAllowed else { return true }
+                    self.studio.open(url); self.studioPresented = true; return true
+                }
+                if let tab = BusinessTab.allCases.first(where: { $0.path == url.path }), self.pages[tab] !== page {
+                    self.selected = tab; self.pages[tab]?.open(url); return true
+                }
+                return false
+            }
+            page.onIdentity = { [weak self, weak page] authenticated, username, role, workspaces in
+                guard let self else { return }
+                let value = "\(authenticated):\(username):\(role):\(workspaces.sorted().joined(separator: ","))"
+                guard self.identity != value else { return }
+                self.identity = value; self.signedIn = authenticated
+                self.studioAllowed = authenticated && workspaces.contains("studio")
+                if !self.studioAllowed { self.studioPresented = false }
+                if !authenticated { self.selected = .home }
+                for other in Array(self.pages.values) + [self.studio] where other !== page {
+                    other.refreshIdentity()
+                }
+            }
+        }
+        pages[.home]?.foreground()
+    }
+
+    func foreground() { pages[selected]?.foreground(); if studioPresented { studio.foreground() } }
+    func background() { for page in Array(pages.values) + [studio] { page.background() } }
+}
+
+@main @MainActor struct PureApp: App {
+    @StateObject private var model = PureAppModel()
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            PureRootView(model: model).preferredColorScheme(.dark)
+                .onChange(of: phase) { _, value in
+                    if value == .active { model.foreground() }
+                    else if value == .background { model.background() }
+                }
+        }
+    }
+}
+
+struct PureRootView: View {
+    @ObservedObject var model: PureAppModel
+    var body: some View {
+        TabView(selection: $model.selected) {
+            ForEach(BusinessTab.allCases) { tab in
+                StudioPage(session: model.pages[tab]!)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if model.studioAllowed {
+                            Button { model.studioPresented = true } label: {
+                                HStack(spacing: 11) {
+                                    Image("PureMark").resizable().scaledToFit().frame(width: 23, height: 23)
+                                    Text("Ask Studio").font(.system(size: 15, weight: .medium))
+                                    Spacer()
+                                    Image(systemName: "waveform").font(.system(size: 18))
+                                }.foregroundStyle(.white).padding(.horizontal, 17).padding(.vertical, 14)
+                                    .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 23))
+                                    .overlay(RoundedRectangle(cornerRadius: 23).stroke(Color(white: 0.28), lineWidth: 1))
+                            }.buttonStyle(.plain).accessibilityLabel("Open Studio assistant")
+                                .padding(.horizontal, 14).padding(.vertical, 8).background(Color(white: 0.035))
+                        }
+                    }
+                    .tabItem { Label(tab.rawValue, systemImage: tab.icon) }.tag(tab)
+            }
+        }
+        .tint(.white)
+        .toolbarBackground(Color(white: 0.045), for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .onChange(of: model.selected) { _, _ in model.foreground() }
+        .sheet(isPresented: $model.studioPresented) {
+            NavigationStack {
+                StudioPage(session: model.studio)
+                    .navigationTitle("Studio").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { model.studio.background(); model.studioPresented = false } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel("Close Studio")
+                        }
+                    }
+            }
+            .tint(.white).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            .onAppear { model.studio.foreground() }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+name: Build PURE iOS
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/studio-ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/studio-ios.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compile the iPhone app for Simulator
+        run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
