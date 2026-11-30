@@ -34,15 +34,15 @@
     type="password" /></label
 ><button id="pair">Pair with Studio</button
 ><label
-  >Allow one HTTPS site<input
+  >Upload destination (only for file transfers)<input
     id="site"
     placeholder="https://example.org" /></label
-><button id="grant">Grant site access</button
+><button id="grant">Allow all websites once</button
 ><label
   >Upload file for the site above (one use, 1 MiB max)<input
     type="file"
     id="file" /></label
-><label><input id="sessionUpload" type="checkbox">Keep this one-use upload available until Chrome closes or I press Stop (default: five minutes)</label><button id="start">Start browser work</button
+><label><input id="sessionUpload" type="checkbox">Keep this one-use upload available until Chrome closes or I press Stop (default: five minutes)</label><button id="start">Resume after Stop</button
 ><button id="stop">Stop browser work</button
 ><output id="status" aria-live="polite"></output>
 <script src="controls.js"></script>

@@ -690,7 +690,7 @@
     if (['cancelled', 'stopped'].includes(run.status)) return { state: 'cancelled', meta: 'Stopped' };
     if (['completed', 'failed'].includes(run.status)) return { state: 'waiting', meta: 'Interrupted' };
     if (run.cancelling || run.cancel_requested) return { state: 'waiting', meta: 'Stopping' };
-    if (run.status === 'waiting' && run.wait_reason !== 'awaiting_tool') return { state: 'waiting', meta: 'Paused' };
+    if (run.status === 'waiting' && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) return { state: 'waiting', meta: 'Paused' };
     if (run.status === 'queued' || run.status === 'starting') return { state: 'waiting', meta: 'Waiting' };
     return { state: 'running', meta: 'Running' };
   }
@@ -718,7 +718,7 @@
     const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: workedLabel(run), failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
     const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
     let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
-    if (run.status === 'running' || run.status === 'waiting' && run.wait_reason === 'awaiting_tool') { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Waiting for the connected tool' : labels.running; }
+    if (run.status === 'running' || run.status === 'waiting' && ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Working' : labels.running; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
     status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(node('span', 'st-activity-label', label)); heading.append(status);
     const disclosure = run.steps?.length ? node('details', 'st-activity-disclosure') : null;
@@ -729,10 +729,14 @@
       toggle.append(status);
       disclosure.append(toggle); activity.append(disclosure);
     }
-    if (run.status === 'waiting' && run.retryable !== false && !run.approval) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
+    if (run.status === 'waiting' && run.retryable !== false && !run.approval && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
+    if(run.id && run.mode==='work' && ['running','waiting','queued'].includes(run.status)){
+      const steer=button('Add instruction','st-text-button',()=>{const content=openDialog('Steer this task',steer),box=node('textarea'),send=button('Send instruction','st-button st-primary');box.maxLength=4000;box.setAttribute('aria-label','Additional instruction');let requestId=null,previous=null;send.onclick=async()=>{const text=box.value.trim();if(!text||send.disabled)return;if(text!==previous){requestId=crypto.randomUUID();previous=text;}send.disabled=true;try{const r=await api('run_steer',{run_id:run.id,request_id:requestId,text});closeDialog();notice(r.applied?'Instruction applied':'Instruction received for the next model checkpoint.');}catch(err){notice(failure(err),true);send.disabled=false;}};content.append(box,send);box.focus();});heading.prepend(steer);
+    }
+    if(run.steering)activity.append(node('small','st-muted',run.steering));
     if (heading.childElementCount) activity.append(heading);
     if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
-    if (run.reason || run.error) activity.append(node('p', 'st-run-status', run.reason || run.error));
+    if ((run.reason || run.error) && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) activity.append(node('p', 'st-run-status', run.reason || run.error));
     if (run.approval?.kind === 'provider') {
       const confirmation = window.PureStudioModules?.confirmation;
       if (confirmation) activity.append(confirmation.render({ document, approval: run.approval, busy: Boolean(run.approving), onDecision: responses => runs.approve('respond', responses) }));

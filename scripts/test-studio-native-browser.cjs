@@ -11,7 +11,7 @@ const { chromium } = require("../companion/node_modules/playwright"),
     const ext = path.join(dir, "ext");
     await fs.cp(path.resolve("chrome-extension"), ext, { recursive: true });
     const m = JSON.parse(await fs.readFile(ext + "/manifest.json"));
-    m.host_permissions.push("https://fixture.test/*");
+    m.host_permissions.push("http://*/*","https://*/*");delete m.optional_host_permissions; // test-profile install grants; owner grant tested separately
     await fs.writeFile(ext + "/manifest.json", JSON.stringify(m));
     ctx = await chromium.launchPersistentContext(dir + "/profile", {
       channel: "chromium",
@@ -36,6 +36,7 @@ const { chromium } = require("../companion/node_modules/playwright"),
           act({ id: "fixture", run_id: "one", operation: op, args }, epoch),
         [op, args],
       );
+    await worker.evaluate(async()=>{await db.set({stopped:true,enabled:false,token:'fixture'});await reconnect();if(await read('enabled'))throw Error('Restart overrode emergency stop');await db.set({stopped:false});await reconnect();if(!await read('enabled'))throw Error('Reconnect failed');});
     const original = ctx.pages()[0];
     const next = ctx.waitForEvent("page");
     await job("browser_open", { url: "https://fixture.test/" });
@@ -90,7 +91,7 @@ const { chromium } = require("../companion/node_modules/playwright"),
     assert.equal((await job("browser_tabs")).tabs.length, 2);
     assert.equal(original.url(), "about:blank");
     await assert.rejects(
-      job("browser_open", { url: "https://unapproved.test/" }),
+      job("browser_open", { url: "chrome://settings/" }),
       /Grant/,
     );
     await worker.evaluate(async () => {

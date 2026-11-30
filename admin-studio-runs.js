@@ -52,7 +52,7 @@
         if (apps.has(data.app)) step.app = data.app;
         else if (data.app !== undefined && !apps.has(data.app)) delete step.app;
         if (index < 0) current.steps.push(step); else current.steps[index] = step;
-      } else if (type === 'artifact') {
+      } else if(type==='steer_received'||type==='steer_applied'){current.steering=type==='steer_applied'?'Instruction applied':'Instruction received';} else if (type === 'artifact') {
         const artifact = data.artifact || data;
         if (artifact.id && !current.artifacts.some(item => item.id === artifact.id)) current.artifacts.push(artifact);
         ctx.onArtifact?.(artifact);
@@ -95,7 +95,7 @@
         if (result.run) accept(result.run); notify();
         if (!wasTerminal && terminal(current.status) && !(result.events || []).some(item => item.seq > beforeSeq && ['run_completed', 'run_failed', 'run_cancelled'].includes(item.type))) ctx.onFinished?.(current, null);
       } catch (error) { if (live(ticket)) ctx.onNotice?.('Live updates paused. Your saved work can be reloaded.', true); }
-      if (live(ticket) && current && (current.seq < (current.advertised_seq || 0) || (!terminal(current.status) && (current.status !== 'waiting' || current.cancel_requested)))) timer = setTimeout(() => { timer = null; void updates(ticket); }, 1800);
+      if (live(ticket) && current && (current.seq < (current.advertised_seq || 0) || (!terminal(current.status) && (current.status !== 'waiting' || ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(current.wait_reason) || current.cancel_requested)))) timer = setTimeout(() => { timer = null; void updates(ticket); }, 1800);
     }
     async function execute(action, body) {
       if (pending || !ctx.allowed()) return;
@@ -113,7 +113,7 @@
       } finally {
         if (live(ticket)) {
           pending = false; controller = null; notify();
-          if (current?.id && current.status === 'waiting' && ['awaiting_tool', 'execution_window', 'SLICE_LIMIT'].includes(current.wait_reason)) timer = setTimeout(() => { timer = null; if (live(ticket)) void execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }); }, 2000);
+          if (current?.id && current.status === 'waiting' && ['awaiting_tool', 'execution_window', 'SLICE_LIMIT'].includes(current.wait_reason)) void updates(ticket);
           else if (current?.id && !terminal(current.status) && current.status !== 'waiting') void updates(ticket);
         }
       }

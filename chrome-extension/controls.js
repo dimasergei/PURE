@@ -10,19 +10,9 @@ for (const op of ["pair", "grant", "start", "stop"])
   $(op).onclick = async () => {
     try {
       if (op === "grant") {
-        const u = new URL($("site").value);
-        if (
-          u.protocol !== "https:" ||
-          u.username ||
-          u.password ||
-          u.port ||
-          u.hostname.includes("*") ||
-          u.hostname === "getpurelabs.com"
-        )
-          throw Error("Choose a separate HTTPS site.");
-        const origin = u.origin + "/*";
-        if (!(await chrome.permissions.contains({origins:[origin]})) && !(await chrome.permissions.request({ origins: [origin] })))
-          throw Error("Permission not granted");
+        const origins=['http://*/*','https://*/*'];
+        if(!await chrome.permissions.contains({origins}) && !await chrome.permissions.request({origins}))throw Error('Website access not granted');
+        const r=await chrome.runtime.sendMessage({op:'activate'});if(r?.error)throw Error(r.error);
       } else {
         const r = await chrome.runtime.sendMessage({
           op,

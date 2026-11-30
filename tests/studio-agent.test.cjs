@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -1037,3 +1037,4 @@ test('event replay returns every persisted page without restarting a completed r
   const replay = await http('run_continue', { run_id: run.id, request_id: randomUUID() });
   assert.equal(replay.statusCode, 200); assert.match(replay.chunks.join(''), /event: run_completed/); assert.equal(replay.chunks.filter(chunk => chunk.includes('event: text_delta')).length, 120); assert.equal(fetches.length, 0);
 });
+test('steering during a model response is acknowledged once and applied before completion',async()=>{const {run}=await start(),b={run_id:run.id,request_id:randomUUID(),text:'Use a shorter answer.'};let calls=0;generation=async payload=>{if(++calls===1){assert.equal((await http('run_steer',b)).statusCode,200);assert.equal((await http('run_steer',b)).statusCode,200);}else assert.equal(payload.messages.filter(m=>m.content===b.text).length,1);return stream({content:'Done.'});};assert.equal((await slice(run)).run.status,'completed');assert.equal(calls,2);const ev=(await store.events(run.id)).events;for(const kind of ['steer_received','steer_applied','run_completed'])assert.equal(ev.filter(e=>e.type===kind).length,1);});

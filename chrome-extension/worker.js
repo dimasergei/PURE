@@ -32,15 +32,15 @@ async function api(action, body) {
 async function allowed(url) {
   const u = new URL(url);
   if (
-    u.protocol !== "https:" ||
+    !["http:","https:"].includes(u.protocol) ||
     u.hostname.includes("*") ||
     u.username ||
     u.password ||
-    u.port ||
-    u.origin === base ||
-    !(await chrome.permissions.contains({ origins: [u.origin + "/*"] }))
+
+    u.hostname === new URL(base).hostname ||
+    !(await chrome.permissions.contains({ origins: ["http://*/*","https://*/*"] }))
   )
-    throw Error("Grant this HTTPS site in the extension first.");
+    throw Error("Grant all websites once in the extension.");
   return u.origin;
 }
 async function badge(text) {
@@ -209,7 +209,7 @@ async function act(j, e) {
         const current = await owned(s, t.id);
         if (
           current.status === "complete" &&
-          current.url?.startsWith("https://")
+          /^https?:/.test(current.url)
         )
           break;
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -434,18 +434,19 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
         capabilities: ["browser", "files"],
         platform: "Chrome MV3",
       });
-      await db.set({ token: r.device_token, enabled: false, last: "Paired" });
+      await db.set({ token:r.device_token, stopped:false, enabled:false, last:"Paired" });await reconnect();
     } else if (m.op === "stop") {
       epoch++;
-      await db.set({ enabled: false, last: "Stopped locally" });
+      await db.set({ enabled:false,stopped:true,last:"Stopped locally" });
       await chrome.storage.session.remove("upload");
       await badge("OFF");
     } else if (m.op === "start") {
       if (!(await read("token"))) throw Error("Pair first");
-      await db.set({ enabled: true, last: "Waiting for a task" });
+      await db.set({stopped:false});await reconnect();
       await badge("ON");
       void tick();
     }
+    if(m.op==='activate')await reconnect();
     return { ok: true };
   })().then(reply, (err) => reply({ error: err.message }));
   return true;
@@ -455,3 +456,8 @@ chrome.alarms.onAlarm.addListener((a) => {
 });
 chrome.alarms.create("studio", { periodInMinutes: 0.5 });
 db.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+
+async function reconnect(){if(!await read('token')||await read('stopped')||!await chrome.permissions.contains({origins:['http://*/*','https://*/*']}))return;await db.set({enabled:true,last:'Connected'});await badge('ON');void tick();}
+chrome.runtime.onStartup.addListener(()=>void reconnect());
+chrome.permissions.onRemoved.addListener(async()=>{if(!await chrome.permissions.contains({origins:['http://*/*','https://*/*']})){epoch++;await db.set({enabled:false,last:'Website access revoked'});await badge('OFF');}});
+chrome.runtime.onInstalled.addListener(()=>void reconnect());
