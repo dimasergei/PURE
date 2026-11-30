@@ -842,8 +842,8 @@ test('work completes beyond 24 model calls with durable accounting', async () =>
 });
 
 test('work completes beyond 64 tool calls with durable accounting', async () => {
-  generation = async () => posts.length <= 65
-    ? stream({ calls: [callTool('fixture_read', { query: 'step ' + posts.length }, 'call_' + posts.length)] })
+  generation = async () => toolCalls.length < 65
+    ? stream({ calls: [callTool('fixture_read', { query: 'step ' + toolCalls.length }, 'call_' + toolCalls.length)] })
     : stream({ content: 'Finished after 65 tool operations.' });
   const { run } = await start(), result = await slice(run);
   assert.equal(result.run.status, 'completed'); assert.equal(result.run.model_calls, 66);
