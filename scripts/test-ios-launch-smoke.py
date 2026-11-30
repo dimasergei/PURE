@@ -2,6 +2,7 @@
 """Host-independent regressions for the native CI supervisor and launch gates."""
 
 import contextlib
+import copy
 import importlib.util
 import io
 import json
@@ -22,6 +23,7 @@ smoke = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(smoke)
 R18 = "com.apple.CoreSimulator.SimRuntime.iOS-18-5"
 R26 = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+LAUNCH_ID = "a" * 32
 
 
 def inventory():
@@ -42,6 +44,14 @@ def inventory():
 
 def completed(arguments, stdout="", code=0):
     return subprocess.CompletedProcess(arguments, code, stdout, "")
+
+
+def rendered_login():
+    return {"launchId": LAUNCH_ID, "atHome": True, "httpStatus": 200, "windowAttached": True, "nativeVisible": True,
+            "nativeBounds": {"width": 393, "height": 780}, "loading": False, "hasError": False, "stage": "finished",
+            "page": {"readyState": "complete", "viewport": {"width": 393, "height": 780}, "contentVisible": True, "loginVisible": True, "loginReady": True,
+                     **{key: {"x": 18, "y": 160, "width": 350, "height": 48}
+                        for key in ("loginBounds", "usernameBounds", "passwordBounds", "submitBounds")}}}
 
 
 class NativeSmokeTests(unittest.TestCase):
@@ -166,16 +176,74 @@ class NativeSmokeTests(unittest.TestCase):
                 Path(arguments[-1]).write_bytes(b"synthetic-image-for-control-flow-test")
             return completed(arguments)
         output = io.StringIO()
-        with patch.object(smoke, "run", side_effect=commands) as run, patch.object(smoke.time, "sleep"), contextlib.redirect_stdout(output):
+        with patch.object(smoke, "run", side_effect=commands) as run, patch.object(smoke, "wait_for_login", return_value=rendered_login()) as ready, patch.object(smoke.uuid, "uuid4") as identifier, patch.object(smoke.time, "sleep"), contextlib.redirect_stdout(output):
+            identifier.return_value.hex = LAUNCH_ID
             smoke.launch(device)
+            ready.assert_called_once_with(device, 456, "PureStudio", LAUNCH_ID)
         commands = [call.args[0] for call in run.call_args_list]
         self.assertEqual(commands[0][2], "install")
         self.assertEqual(commands[1][2], "launch")
+        self.assertEqual(run.call_args_list[1].kwargs["env"]["SIMCTL_CHILD_PURE_NATIVE_SMOKE"], "1")
+        self.assertEqual(run.call_args_list[1].kwargs["env"]["SIMCTL_CHILD_PURE_NATIVE_SMOKE_LAUNCH_ID"], LAUNCH_ID)
         self.assertEqual(sum(command[0] == "ps" for command in commands), 2)
         self.assertTrue(any("screenshot" in command for command in commands))
         result = json.loads(next(line.split("PURE_UI_RESULT:", 1)[1] for line in output.getvalue().splitlines() if line.startswith("PURE_UI_RESULT:")))
         self.assertTrue(result["installed"] and result["process_alive"])
+        self.assertTrue(result["login_rendered"])
         self.assertFalse(result["authenticated_workflow_tested"])
+
+    def test_process_or_dom_presence_alone_cannot_pass_render_acceptance(self):
+        self.assertFalse(smoke.login_rendered({}, LAUNCH_ID))
+        good = rendered_login()
+        self.assertTrue(smoke.login_rendered(good, LAUNCH_ID))
+        for key, value in (("atHome", False), ("httpStatus", 503), ("windowAttached", False), ("nativeVisible", False), ("loading", True), ("hasError", True)):
+            with self.subTest(key=key):
+                bad = copy.deepcopy(good); bad[key] = value
+                self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
+        for key, value in (("readyState", "loading"), ("contentVisible", False), ("loginVisible", False), ("loginReady", False)):
+            with self.subTest(key=key):
+                bad = copy.deepcopy(good); bad["page"][key] = value
+                self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
+        bad = copy.deepcopy(good); bad["nativeBounds"]["height"] = 0
+        self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
+        bad = copy.deepcopy(good); bad["page"]["usernameBounds"]["width"] = 0
+        self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
+        for key in ("loginBounds", "usernameBounds", "passwordBounds", "submitBounds"):
+            bad = copy.deepcopy(good); bad["page"][key]["y"] = 2000
+            self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
+        self.assertFalse(smoke.login_rendered(good, "b" * 32), "a previous launch cannot satisfy this launch")
+
+    def test_readiness_wait_captures_delay_then_accepts_visible_login(self):
+        container = self.root / "container"
+        cache = container / "Library/Caches"; cache.mkdir(parents=True)
+        diagnostic = cache / "pure-native-smoke.json"
+        pending = rendered_login(); pending["page"]["loginReady"] = False
+        diagnostic.write_text(json.dumps(pending))
+        clock = [0]
+        def sleep(seconds):
+            clock[0] += seconds
+            if clock[0] >= 4:
+                diagnostic.write_text(json.dumps(rendered_login()))
+        device = smoke.choose_iphone(inventory(), "18.5")
+        with patch.object(smoke, "run", return_value=completed([], str(container))), patch.object(smoke, "confirm_running"), patch.object(smoke, "capture_screen") as capture, patch.object(smoke.time, "monotonic", side_effect=lambda: clock[0]), patch.object(smoke.time, "sleep", side_effect=sleep):
+            result = smoke.wait_for_login(device, 456, "PureStudio", LAUNCH_ID, timeout=10, capture_after=(1, 3))
+        self.assertTrue(smoke.login_rendered(result, LAUNCH_ID))
+        capture.assert_called_once_with(device["udid"], "native-wait-01")
+        self.assertTrue(json.loads((self.output / "native-readiness.json").read_text())["page"]["loginReady"])
+
+    def test_alive_process_with_blank_view_times_out_with_diagnostic_capture(self):
+        container = self.root / "container"
+        cache = container / "Library/Caches"; cache.mkdir(parents=True)
+        blank = rendered_login(); blank["nativeBounds"]["height"] = 0
+        (cache / "pure-native-smoke.json").write_text(json.dumps(blank))
+        clock = [0]
+        def sleep(seconds):
+            clock[0] += seconds
+        device = smoke.choose_iphone(inventory(), "18.5")
+        with patch.object(smoke, "run", return_value=completed([], str(container))), patch.object(smoke, "confirm_running"), patch.object(smoke, "capture_screen") as capture, patch.object(smoke.time, "monotonic", side_effect=lambda: clock[0]), patch.object(smoke.time, "sleep", side_effect=sleep):
+            with self.assertRaisesRegex(RuntimeError, "did not render"):
+                smoke.wait_for_login(device, 456, "PureStudio", LAUNCH_ID, timeout=4, capture_after=(1,))
+        self.assertEqual([call.args[1] for call in capture.call_args_list], ["native-wait-01", "native-unready"])
 
     def test_exited_or_wrong_process_fails_acceptance(self):
         for process_status in ("", "Z /simulated/PureStudio", "S /simulated/DifferentApp"):

@@ -88,3 +88,74 @@ test('native presentation is not injected outside the PURE origin', t => {
   assert.equal(h.window.PureNativeLifecycle, undefined);
   assert.equal(h.document.querySelector('#pure-native-style'), null);
 });
+
+function visibleLogin(h) {
+  const html = fs.readFileSync(path.join(root, 'admin-mobile-home.html'), 'utf8');
+  h.document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1];
+  h.window.HTMLElement.prototype.getBoundingClientRect = function () {
+    const hidden = this.closest('[hidden]') || this.closest('[style*="display: none"]');
+    return hidden ? { x: 0, y: 0, width: 0, height: 0 } : { x: 18, y: 140, width: 350, height: this.matches('input,button') ? 48 : 500 };
+  };
+  h.window.PureAdminAuth = { authenticated: false };
+}
+
+test('native readiness requires visible usable login controls without serializing private values', t => {
+  const h = harness(t); visibleLogin(h);
+  const form = h.document.getElementById('pm-login-form');
+  form.querySelector('[data-admin-username]').value = 'private-account-fixture';
+  form.querySelector('[data-admin-password]').value = 'private-password-fixture';
+  let state = h.window.PureNativeLifecycle.pageState();
+  assert.equal(state.contentVisible, true); assert.equal(state.loginVisible, true); assert.equal(state.loginReady, false);
+  for (const element of form.querySelectorAll('input,button')) element.disabled = false;
+  state = h.window.PureNativeLifecycle.pageState();
+  assert.equal(state.loginReady, true); assert.equal(state.usernameBounds.width, 350);
+  assert.equal(JSON.stringify(state).includes('private-'), false);
+  assert.equal(Object.hasOwn(state, 'username'), false); assert.equal(Object.hasOwn(state, 'text'), false);
+  h.window.PureAdminAuth.authenticated = true;
+  assert.equal(h.window.PureNativeLifecycle.pageState().loginReady, false);
+});
+
+test('native readiness rejects a hidden login and zero-sized rendered content', t => {
+  const h = harness(t); visibleLogin(h);
+  for (const element of h.document.querySelectorAll('#pm-login-form input,#pm-login-form button')) element.disabled = false;
+  h.document.getElementById('pm-login').hidden = true;
+  assert.equal(h.window.PureNativeLifecycle.pageState().loginReady, false);
+  h.document.getElementById('pm-login').hidden = false;
+  h.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  const state = h.window.PureNativeLifecycle.pageState();
+  assert.equal(state.contentVisible, false); assert.equal(state.loginVisible, false); assert.equal(state.loginReady, false);
+});
+
+test('native content-ready notifications contain only the document path', async t => {
+  const h = harness(t); visibleLogin(h);
+  h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const ready = h.messages.filter(message => message.type === 'content-ready');
+  assert.ok(ready.length > 0);
+  for (const message of ready) assert.deepEqual(JSON.parse(JSON.stringify(message)), { type: 'content-ready', path: '/admin-mobile-home.html' });
+});
+
+test('native readiness rejects offscreen controls and transparent ancestors', t => {
+  const h = harness(t); visibleLogin(h);
+  for (const element of h.document.querySelectorAll('#pm-login-form input,#pm-login-form button')) element.disabled = false;
+  const username = h.document.querySelector('[data-admin-username]');
+  username.getBoundingClientRect = () => ({ x: 18, y: 2000, width: 350, height: 48 });
+  assert.equal(h.window.PureNativeLifecycle.pageState().loginReady, false);
+  delete username.getBoundingClientRect;
+  h.document.getElementById('pm-login').style.opacity = '0';
+  const state = h.window.PureNativeLifecycle.pageState();
+  assert.equal(state.loginVisible, false); assert.equal(state.contentVisible, false);
+});
+
+test('production resize readiness recovers a document painted before native layout', async t => {
+  const h = harness(t); visibleLogin(h);
+  const rect = h.window.HTMLElement.prototype.getBoundingClientRect;
+  h.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 0);
+  h.window.HTMLElement.prototype.getBoundingClientRect = rect;
+  h.window.dispatchEvent(new h.window.Event('resize'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.ok(h.messages.some(message => message.type === 'content-ready'));
+});

@@ -92,13 +92,13 @@ struct PureRootView: View {
                                 .padding(.horizontal, 14).padding(.vertical, 8).background(Color(white: 0.035))
                         }
                     }
+                    .toolbar(model.signedIn ? .visible : .hidden, for: .tabBar)
                     .tabItem { Label(tab.rawValue, systemImage: tab.icon) }.tag(tab)
             }
         }
         .tint(.white)
         .toolbarBackground(Color(white: 0.045), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
-        .toolbar(model.signedIn ? .visible : .hidden, for: .tabBar)
         .onChange(of: model.selected) { previous, _ in model.pages[previous]?.background(); model.foreground() }
         .sheet(isPresented: $model.studioPresented, onDismiss: { model.studio.background() }) {
             NavigationStack {

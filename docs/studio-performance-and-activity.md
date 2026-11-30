@@ -36,7 +36,9 @@ The normal composer accepts steering during a run. Stop is available during pref
 
 The web screens coalesce simultaneous authentication refreshes and fence stale responses across account changes. Home keeps its last successful overview during temporary connection errors, reuses a fresh overview for 15 seconds, and always fetches on explicit Refresh. Read deadlines release stalled loading controls and permit a retry; they do not limit Studio task duration.
 
-Native version **1.0.1 (build 2)** paints a dark canvas before remote styles arrive, retains dark native and overscroll backgrounds, and avoids duplicate initial navigation and authentication work. Tabs retain their web views. Foreground lifecycle events share one session check and backgrounding suppresses late activation.
+Native version **1.0.2 (build 3)** paints a dark canvas before remote styles arrive, retains dark native and overscroll backgrounds, and avoids duplicate initial navigation and authentication work. Tabs retain their web views. Foreground lifecycle events share one session check and backgrounding suppresses late activation.
+
+The native page fills its available container and keeps its loading state until visible document content is ready. A navigation that fails to become usable presents a recoverable retry state. These checks apply to page navigation, not to the duration of an active Studio task. The signed-out page hides the otherwise empty navigation tab bar.
 
 Hosted JavaScript and CSS arrive with the website deployment. Swift changes require an Xcode rebuild and installation over the existing app using the same team and bundle identifier. See [the iPhone installation and update instructions](../ios/README.md).
 
@@ -46,4 +48,4 @@ The tests exercise the real stored run/step/receipt lifecycle in a disposable Po
 
 Authentication/mobile tests execute the shipping client code and the JavaScript embedded in the Swift document-start script. The mobile rendering runner also executes that actual injection script, including a saved light-theme preference, and fails on page errors, horizontal overflow, or a light native canvas.
 
-Release verification runs the full production build, repository Node tests, account/storefront DOM checks, GitHub database workflows, unsigned iPhone/Simulator compilation, and the native Simulator launch check. Live production model/worker checks are separate from those isolated regressions. Physical iPhone signing, login, and device availability must be observed on the actual device; a successful source ZIP or Simulator build does not prove the installed phone version.
+Release verification runs the full production build, repository Node tests, account/storefront DOM checks, GitHub database workflows, unsigned iPhone/Simulator compilation, and the native Simulator launch check. The anonymous native check requires visible, usable login controls and an attached, visible web view; it retains a screenshot for review. Its opt-in Debug diagnostics contain only fixed lifecycle metadata and geometry, never form values or account content. Live production model/worker checks are separate from those isolated regressions. Physical iPhone signing, login, and device availability must be observed on the actual device; a successful source ZIP or Simulator build does not prove the installed phone version.

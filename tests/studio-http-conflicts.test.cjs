@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
 const { fixture } = require('./helpers/studio-storage-fixture.cjs');
 const directory = path.join(__dirname, '../supabase/migrations');
-const migration = fs.readFileSync(path.join(directory, '20261130111356_studio_http_conflict_codes.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(directory, '20261130111635_studio_http_conflict_codes.sql'), 'utf8');
 const functionQuery = `select p.oid,p.proname,n.nspname,p.proowner,p.proacl,p.prosecdef,p.proconfig,pg_get_functiondef(p.oid) as definition
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.prokind='f'
   and ((n.nspname='public' and p.proname like 'pure_admin_studio_%')

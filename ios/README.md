@@ -22,11 +22,13 @@ The native app hosts existing authenticated PURE screen implementations. It foll
 
 ## Verification and release status
 
-The `Build PURE iOS` workflow compiles unsigned Simulator and iPhone release builds and installs/launches the Simulator app. Its screen review uses synthetic records; its native launch check is anonymous. Direct-device signing, actual login, order/product updates, a Studio task that continues while the phone is locked, attachment handling and voice input must be verified on the owner's iPhone before calling the app accepted for operations.
+The `Build PURE iOS` workflow compiles unsigned Simulator and iPhone release builds and installs/launches the Simulator app. Its screen review uses synthetic records. The native check uses no credentials and requires an attached, visible WebView with a rendered, usable anonymous login form; an alive process alone cannot pass. It retains later screenshots and fixed readiness/geometry diagnostics for stalled loads. Those diagnostics exist only in Debug builds when the launch explicitly sets `PURE_NATIVE_SMOKE=1`; they contain no form values, page text, identities or credentials. Direct-device signing, actual login, order/product updates, a Studio task that continues while the phone is locked, attachment handling and voice input must be verified on the owner's iPhone before calling the app accepted for operations.
 
 ## Updating an installed app
 
-Version **1.0.1 (build 2)** makes the native dark canvas visible before web styles load, avoids duplicate startup loads, and performs one session check when a workspace returns to the foreground. A failed session refresh releases its waiting state so the next activation can retry. Retained workspaces remain in memory when switching tabs; reactivation refreshes their data instead of reloading the page.
+Version **1.0.2 (build 3)** makes the WebView explicitly fill its workspace and keeps a visible loading indicator until actual page content is ready. A load that has not produced visible content within 30 seconds shows a recoverable **Try again** screen. Readiness callbacks and timers are fenced to their navigation so an old page cannot clear a new page's loading state. The signed-out login hides the tab bar.
+
+It retains version 1.0.1's dark canvas before web styles load, deduplicated startup navigation, and one session check when a workspace returns to the foreground. A failed session refresh releases its waiting state so the next activation can retry. Retained workspaces remain in memory when switching tabs; reactivation refreshes their data instead of reloading the page.
 
 Changes to Studio and the hosted mobile screens are delivered by the website. Native changes in `PureApp.swift` or `StudioWebSession.swift` require building this updated project in Xcode and running it on the same iPhone using the existing team and bundle identifier. Install it over the existing app to preserve its stored website session; deleting the app is unnecessary.
 

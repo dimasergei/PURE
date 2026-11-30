@@ -2,7 +2,7 @@
 """Launch the built PURE app in an anonymous CI iPhone simulator.
 
 No sign-in, credentials, taps, form submissions or business mutations. The
-result proves installation/process launch and provides a login screenshot;
+result requires installation, process launch and a visible, usable login form;
 it does not establish authenticated workflow or physical-iPhone acceptance.
 """
 
@@ -17,6 +17,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +32,7 @@ def log(message):
     print("PURE_IOS_SMOKE:" + message, flush=True)
 
 
-def run(arguments, timeout=30, check=True, label=None):
+def run(arguments, timeout=30, check=True, label=None, env=None):
     """One bounded process, polled every 15s, with retained command output.
 
     Files avoid an inherited stdout pipe keeping timeout cleanup blocked. A
@@ -49,7 +50,7 @@ def run(arguments, timeout=30, check=True, label=None):
     start = time.monotonic()
     timed_out = False
     with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
-        process = subprocess.Popen(arguments, stdout=stdout, stderr=stderr, start_new_session=True)
+        process = subprocess.Popen(arguments, stdout=stdout, stderr=stderr, start_new_session=True, env=env)
         previous_tail = ""
         while process.poll() is None:
             remaining = timeout - (time.monotonic() - start)
@@ -143,6 +144,64 @@ def confirm_running(pid, executable):
         raise RuntimeError("The launched PURE process is no longer running.")
 
 
+def login_rendered(state, launch_id):
+    page = state.get("page", {})
+    bounds = state.get("nativeBounds", {})
+    viewport = page.get("viewport", {})
+    if not (state.get("launchId") == launch_id and state.get("atHome") is True and state.get("httpStatus") == 200 and
+            state.get("windowAttached") is True and state.get("nativeVisible") is True and
+            bounds.get("width", 0) >= 200 and bounds.get("height", 0) >= 300 and
+            viewport.get("width", 0) >= 200 and viewport.get("height", 0) >= 300 and
+            state.get("loading") is False and state.get("hasError") is False and
+            page.get("readyState") in ("interactive", "complete") and
+            page.get("contentVisible") is True and page.get("loginVisible") is True and page.get("loginReady") is True):
+        return False
+    for key in ("loginBounds", "usernameBounds", "passwordBounds", "submitBounds"):
+        box = page.get(key, {})
+        x, y, width, height = (box.get(value, 0) for value in ("x", "y", "width", "height"))
+        if width <= 0 or height <= 0 or x >= viewport["width"] or y >= viewport["height"] or x + width <= 0 or y + height <= 0:
+            return False
+    return True
+
+
+def capture_screen(udid, name):
+    png, jpeg = OUTPUT / (name + ".png"), OUTPUT / (name + ".jpg")
+    run(["xcrun", "simctl", "io", udid, "screenshot", "--type=png", str(png)], timeout=30, label=name + "-screenshot")
+    run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "45", "--resampleHeightWidthMax", "900", str(png), "--out", str(jpeg)], timeout=30, label=name + "-image")
+    print("PURE_UI_IMAGE:" + name + ":" + base64.b64encode(jpeg.read_bytes()).decode("ascii"), flush=True)
+    return png
+
+
+def wait_for_login(device, pid, executable, launch_id, timeout=75, capture_after=(8, 25, 50)):
+    container = Path(run(["xcrun", "simctl", "get_app_container", device["udid"], BUNDLE, "data"], timeout=20, label="app-data-container").stdout.strip())
+    if not container.is_absolute() or not container.is_dir():
+        raise RuntimeError("Simulator returned no app data container for readiness diagnostics.")
+    diagnostic = container / "Library/Caches/pure-native-smoke.json"
+    start = time.monotonic()
+    captures = list(capture_after)
+    last_stage = None
+    while time.monotonic() - start < timeout:
+        confirm_running(pid, executable)
+        try:
+            state = json.loads(diagnostic.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            state = {}
+        elapsed = time.monotonic() - start
+        if state:
+            (OUTPUT / "native-readiness.json").write_text(json.dumps(state, indent=2) + "\n")
+            stage = (state.get("stage"), state.get("windowAttached"), state.get("nativeVisible"), state.get("page", {}).get("readyState"), state.get("page", {}).get("loginReady"))
+            if stage != last_stage:
+                log("Render readiness: " + json.dumps({"elapsed": round(elapsed, 1), "stage": state.get("stage"), "httpStatus": state.get("httpStatus"), "bounds": state.get("nativeBounds"), "windowAttached": state.get("windowAttached"), "page": state.get("page")}))
+                last_stage = stage
+            if login_rendered(state, launch_id):
+                return state
+        if captures and elapsed >= captures[0]:
+            capture_screen(device["udid"], f"native-wait-{captures.pop(0):02d}")
+        time.sleep(2)
+    capture_screen(device["udid"], "native-unready")
+    raise RuntimeError("PURE did not render a visible, usable anonymous login form within the bounded wait; inspect native-readiness.json and native-wait screenshots.")
+
+
 def main(argv=None):
     global LOG_PREFIX
     parser = argparse.ArgumentParser(description=__doc__)
@@ -188,21 +247,19 @@ def launch(device):
 
     udid = device["udid"]
     run(["xcrun", "simctl", "install", udid, str(APP)], timeout=120, label="install-built-app")
-    launched = run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE], timeout=60, label="launch-built-app")
+    launch_id = uuid.uuid4().hex
+    launched = run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE], timeout=60, label="launch-built-app", env={**os.environ, "SIMCTL_CHILD_PURE_NATIVE_SMOKE": "1", "SIMCTL_CHILD_PURE_NATIVE_SMOKE_LAUNCH_ID": launch_id})
     match = re.search(re.escape(BUNDLE) + r":\s*(\d+)\b", launched.stdout)
     if not match:
         raise RuntimeError("Simulator launch returned no PURE process ID.")
     pid = int(match.group(1))
     log("Installed and launched PURE; waiting for its anonymous login screen")
-    time.sleep(8)
+    readiness = wait_for_login(device, pid, executable, launch_id)
+    time.sleep(1)
     confirm_running(pid, executable)
-    png = OUTPUT / "native-launch.png"
-    jpeg = OUTPUT / "native-launch.jpg"
-    run(["xcrun", "simctl", "io", udid, "screenshot", "--type=png", str(png)], timeout=30)
-    run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "45", "--resampleHeightWidthMax", "900", str(png), "--out", str(jpeg)], timeout=30)
+    png = capture_screen(udid, "native-launch")
     confirm_running(pid, executable)
-    print("PURE_UI_IMAGE:native-launch:" + base64.b64encode(jpeg.read_bytes()).decode("ascii"), flush=True)
-    print("PURE_UI_RESULT:" + json.dumps({"name": "native-launch", "installed": True, "process_alive": True, "credentials_entered": False, "authenticated_workflow_tested": False, "simulator": device["name"], "runtime": device["runtime_version"], "sdk": device["sdk"], "screenshot": str(png), "scope": "Anonymous simulator launch only; login-screen content requires visual review."}), flush=True)
+    print("PURE_UI_RESULT:" + json.dumps({"name": "native-launch", "installed": True, "process_alive": True, "login_rendered": login_rendered(readiness, launch_id), "credentials_entered": False, "authenticated_workflow_tested": False, "simulator": device["name"], "runtime": device["runtime_version"], "sdk": device["sdk"], "screenshot": str(png), "scope": "Anonymous Simulator login rendering; no credentials entered or authenticated business workflow tested."}), flush=True)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), { randomUUID } = req
 const { PGlite } = require('@electric-sql/pglite');
 const { normalizeCommand } = require('../lib/standalone-inventory');
 const directory = path.join(__dirname, '../supabase/migrations');
-const migration = fs.readFileSync(path.join(directory, '20261130111520_core_conflict_sqlstate.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(directory, '20261130112750_core_conflict_sqlstate.sql'), 'utf8');
 const read = name => fs.readFileSync(path.join(directory, name), 'utf8');
 const pattern = /(errcode\s*=\s*)'40001'/gi;
 
