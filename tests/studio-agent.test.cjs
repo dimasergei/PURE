@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql', '_studio_unbounded_tool_execution.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -839,6 +839,15 @@ test('work completes beyond 24 model calls with durable accounting', async () =>
   const { run } = await start(), result = await slice(run);
   assert.equal(result.run.status, 'completed'); assert.equal(result.run.model_calls, 26);
   assert.equal(posts.length, 26); assert.equal(toolCalls.length, 25);
+});
+
+test('work completes beyond 64 tool calls with durable accounting', async () => {
+  generation = async () => toolCalls.length < 65
+    ? stream({ calls: [callTool('fixture_read', { query: 'step ' + toolCalls.length }, 'call_' + toolCalls.length)] })
+    : stream({ content: 'Finished after 65 tool operations.' });
+  const { run } = await start(), result = await slice(run);
+  assert.equal(result.run.status, 'completed'); assert.equal(result.run.model_calls, 66);
+  assert.equal(result.run.tool_calls, 65); assert.equal(posts.length, 66); assert.equal(toolCalls.length, 65);
 });
 
 test('paid routing needs explicit consent and a sufficient reserved budget before any generation', async () => {

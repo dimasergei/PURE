@@ -30,20 +30,14 @@ actions on the page; the menu retains account controls, appearance, and logout.
 ## Using the workspace
 
 Studio uses Venice AI for model requests and reads the available models from
-Venice's live catalogue. **Auto · Free** remains the default: it can only select
-a compatible model with verified zero pricing. If the catalogue has no eligible
-free models, Studio preserves the draft, shows the available credit-funded
-models, and waits for an explicit routing choice. An included or prepaid Venice
-credit balance does not make a priced model eligible for free-only routing.
-
-**Auto · Venice credits** is an explicit opt-in in Models and routing. Studio
-then selects a compatible Venice model using task type, tool support,
-modalities, context, and published pricing. Selecting a credit-funded model or
-automatic credit routing authorizes that routing directly; no budget dialog or
-mandatory per-run spending ceiling is added. Choosing or dismissing a picker never starts a model
-request. New conversations return to Auto · Free. **Chat** handles conversation
-and uploads; **Work** can inspect sources, use tools, save files, and continue
-from results.
+Venice's live catalogue. **Chat defaults to Auto · Free. Work defaults to Auto ·
+Venice credits**, so operator tasks use the connected credit balance without a
+per-run spending ceiling. Work selects a compatible Venice model using task
+type, tool support, modalities, context, and published pricing. The model picker
+also lets you choose a specific free or credit-funded model. Selecting a paid
+model or Auto · Venice credits authorizes provider-credit use directly; there
+is no additional budget dialog. Choosing or dismissing a picker never starts a
+model request.
 
 Venice account limits, exhausted credit, and provider availability can pause a
 saved task. Studio preserves a validated retry time when available and displays
@@ -115,7 +109,7 @@ real-time audio, camera, or screen-sharing protocol.
 | Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |
 | Computer | Paired folders, optional commands, separate persistent browser |
 | Delegation | Up to three free-model analyses of supplied material, without external tools |
-| Tasks | One-off or elapsed-interval scheduling, always free-only |
+| Tasks | One-off or elapsed-interval scheduling, credit-funded Venice Work runs with no per-run budget ceiling |
 
 Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
 history, or proprietary tools. Each service needs its own connection. Servers
@@ -159,12 +153,15 @@ uses its native generation endpoint. Reference-image edits are not supported;
 background transparency requires a model that advertises it. Unsupported
 requests are rejected before any charged request is submitted.
 
-Remote tools with unbounded or unknown fees remain unavailable. Existing account
-subscriptions and business transactions are separate from inference pricing.
-Scheduled work and delegated analyses remain free-only. They pause or report
-unavailable capacity if Venice has no compatible zero-price model. Rate limits, unavailable
-capacity, and account credit policies may pause work; they never enable a paid
-fallback. Provider-reported charges remain authoritative and discrepancies are
+Remote tools with unbounded or unknown fees remain unavailable because their
+charges cannot be reconciled against the Venice credit balance. Paid remote
+tools are eligible only when their maximum cost is published and credit-funded
+routing is enabled. Existing account subscriptions and business transactions
+are separate from inference pricing.
+Scheduled work uses the owner's credit-funded Venice route with no per-run
+spending ceiling. Delegated analyses remain free-only. Scheduled work pauses
+when the Venice balance is exhausted, no compatible model is available, or the
+provider applies a rate limit. It does not silently switch providers. Provider-reported charges remain authoritative and discrepancies are
 reported rather than hidden.
 
 ## Storage and execution
