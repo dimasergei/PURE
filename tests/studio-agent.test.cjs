@@ -20,7 +20,7 @@ const env = {
   SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'agent-owner@example.test',
   ADMIN_ORDERS_PASSWORD: 'synthetic-agent-owner-password-'.repeat(3),
   ADMIN_AUTH_SIGNING_SECRET: 'synthetic-agent-signing-secret-'.repeat(3),
-  VENICE_API_KEY: 'synthetic-agent-venice-key'
+  VENICE_INFERENCE_KEY: 'synthetic-agent-venice-key'
 };
 const owner = auth.ownerHash(env), team = createHash('sha256').update('agent-team').digest('hex');
 const actor = { method: 'session', role: 'ADMIN', actor_role: 'ADMIN', owner_hash: owner, username: 'agent_owner', impersonating: null };
@@ -66,7 +66,7 @@ function stream({ content = '', calls = [], reasoning, usage = { prompt_tokens: 
 }
 async function fetchImpl(input, options = {}) {
   const url = new URL(input); assert.equal(url.origin, 'https://api.venice.ai');
-  assert.equal(options.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY); fetches.push(url.pathname);
+  assert.equal(options.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY); fetches.push(url.pathname);
   if (url.pathname === '/api/v1/models') return new Response(JSON.stringify({ data: models.map(venice.model) }), { headers: { 'content-type': 'application/json' } });
   assert.equal(url.pathname, '/api/v1/chat/completions'); const payload = JSON.parse(options.body); posts.push(payload); return generation(payload, options);
 }
@@ -122,7 +122,7 @@ async function http(action, body, options = {}) {
 }
 function publicSafe(value) {
   const text = JSON.stringify(value);
-  for (const secret of [env.VENICE_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
+  for (const secret of [env.VENICE_INFERENCE_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, owner, team, token, teamToken, 'private-reasoning-signature']) assert.ok(!text.includes(secret), 'No private credentials or continuation data in public output');
   assert.doesNotMatch(text, /"(?:owner_hash|session_hash|reasoning_details|reasoning_content|thought_signature|extra_content|lease_token)"/);
 }
 
@@ -763,7 +763,7 @@ test('a bounded read timeout lets the model recover without an unknown side effe
 
 test('an uncertain mutation pauses permanently instead of dispatching the effect twice', async () => {
   toolDefinitions = [tool({ read_only: false })]; generation = async () => stream({ calls: [callTool()] });
-  executeTool = async () => { throw new Error('Raw upstream token must stay private: ' + env.VENICE_API_KEY); };
+  executeTool = async () => { throw new Error('Raw upstream token must stay private: ' + env.VENICE_INFERENCE_KEY); };
   const { run } = await start(), outcome = await slice(run);
   assert.equal(outcome.run.status, 'waiting'); assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'unknown');
   assert.equal((await slice(run)).claimed, false); assert.equal(toolCalls.length, 1); assert.equal(posts.length, 1);

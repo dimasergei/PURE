@@ -435,7 +435,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
  for(const route of ['/contact','/partner-program','/coas','/rewards','/track-order']){const{dom,d}=await setup(route);assert.ok(d.querySelector('h1'),route);if(route==='/rewards'||route==='/track-order'){assert.ok(d.querySelector('#ap-main a[href="'+(route==='/rewards'?'/account#rewards-and-credit':'/account/purchases')+'"]'),route+' points to the signed-in account page');}else assert.ok(d.querySelector('#ap-main').textContent.trim().length>150,route);dom.window.close();}
  {
   const {dom,d}=await setup('/track-order'),main=d.querySelector('#ap-main');
-  const vercel=require('../vercel.json');
+  const vercel=require('../config/site-routing.json');
   assert.equal(vercel.rewrites.find(rule=>rule.source==='/track-order')?.destination,'/track-order.html');
   assert.equal(vercel.redirects.some(rule=>rule.source==='/track-order'),false);
   const form=main.querySelector('#ap-track-order-form');

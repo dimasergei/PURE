@@ -10,13 +10,13 @@ const { bacMinimum } = require('../lib/order-thresholds.js');
 const { dispatchCutoff } = require('../lib/dispatch-cutoff.js');
 const reports = require('../data/supplier-coas.json').reports;
 
-const dollars = cents => 'US$' + (cents / 100).toLocaleString('en-US', {
+const dollars = (cents: number) => 'US$' + (cents / 100).toLocaleString('en-US', {
   minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2
 });
 const dispatch = dispatchCutoff();
-const protection = delivery.find(option => option.id === 'protection');
+const protection = delivery.find((option: { id: string; price_cents: number }) => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cents;
-const report = id => reports.find(item => item.id === id)?.document_url;
+const report = (id: string) => reports.find((item: { id: string; document_url?: string }) => item.id === id)?.document_url;
 const endDate = process.env.PURE_PROMO_ENDS_AT || '';
 // Require an explicit offset, so build servers in different zones agree.
 const confirmedExpiry = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)$/.test(endDate) && Number.isFinite(Date.parse(endDate));
@@ -30,7 +30,7 @@ const returnWindowDays = 7;
 const processing = { min: 1, max: 3 };
 const transit = { min: 3, max: 7 };
 const sharedServices = freeServices.US.filter(service => freeServices.CA.includes(service));
-const serviceList = codes => new Intl.ListFormat('en-US', { type: 'conjunction' })
+const serviceList = (codes: string[]) => new Intl.ListFormat('en-US', { type: 'conjunction' })
   .format(codes.map(code => code.replaceAll('_', ' ')));
 const freeGroups = [];
 if (sharedServices.length) freeGroups.push(serviceList(sharedServices) + ' shipping in the U.S. and Canada');
@@ -72,7 +72,7 @@ const site = {
     disclosure: 'Catalog prices are in USD. Converted catalog prices are display estimates. Card and direct USDC orders are quoted in USD. Canadian Interac is charged in CAD. Review the final currency and amount before payment.'
   },
   shipping: {
-    countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),
+    countries: checkout.shipping_countries.filter((code: string) => !zones.unavailable_countries.includes(code)),
     regions: ['United States', 'Canada', 'Other eligible destinations'],
     cutoff: dispatch?.time || null, timeZone: dispatch?.time_zone || null,
     carriers: [],
@@ -108,7 +108,7 @@ const site = {
 };
 
 function promoVisible(promo = site.promo, now = Date.now()) {
-  return !!promo?.code && Number.isFinite(Date.parse(promo.endsAt)) && now < Date.parse(promo.endsAt);
+  return !!promo?.code && typeof promo.endsAt === 'string' && Number.isFinite(Date.parse(promo.endsAt)) && now < Date.parse(promo.endsAt);
 }
 
 module.exports = { site, promoVisible };

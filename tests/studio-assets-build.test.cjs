@@ -24,7 +24,20 @@ test('published Studio bundles execute the real authenticated chat in source ord
   const dom = new JSDOM(html, { url: 'https://getpurelabs.com/admin-studio.html', runScripts: 'outside-only', virtualConsole: console });
   const { window } = dom;
   window.Headers = Headers; window.TextDecoder = TextDecoder; window.AbortController = AbortController;
-  window.fetch = api.fetch;
+  const legacyFetch = api.fetch;
+  window.fetch = async (input, options = {}) => {
+    const url = new URL(input, 'https://getpurelabs.com');
+    if (url.pathname !== '/api/run') return legacyFetch(input, options);
+    const jobs = [{ id: 'chat', tier: 'T2' }, { id: 'stock-cover', tier: 'T0' }];
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.job_id, 'chat'); assert.equal(body.model, undefined); assert.equal(body.routing, undefined);
+      const run = { id: '22222222-2222-4222-8222-222222222222', job_id: 'chat', tier: 'T2', model: 'fixture-job-model', status: 'completed', cost_usd: 0.001, output: 'A useful result', thread_id: body.thread_id, request_id: body.request_id, input_message: body.message };
+      api.runs.push(run);
+      return new Response(JSON.stringify({ run, approvals: [] }), { headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ jobs, runs: api.runs, approvals: [], queue: { halted: false } }), { headers: { 'Content-Type': 'application/json' } });
+  };
   window.matchMedia = () => ({ matches: true, addEventListener() {} });
   window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   t.after(() => { window.dispatchEvent(new window.Event('pagehide')); window.close(); });
@@ -48,6 +61,26 @@ test('published Studio bundles execute the real authenticated chat in source ord
   assert.equal(api.runs.length, 1);
   assert.equal(api.runs[0].status, 'completed');
   assert.match(window.document.getElementById('st-messages').textContent, /A useful result/);
+  assert.equal(window.document.getElementById('st-model-open').hidden, true);
+  assert.equal(window.document.getElementById('st-attach-open').hidden, false);
+  assert.equal(prompt.maxLength, 12000);
+  assert.equal(window.document.querySelector('.st-branch-trigger').disabled, true);
+  assert.match(window.document.querySelector('.st-branch-group').textContent, /Branching operator replies is unavailable/);
+  window.document.getElementById('st-thread-title').click();
+  const title = window.document.getElementById('st-inline-title'); title.value = 'Fixture operator history';
+  title.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle();
+  assert.match(window.document.getElementById('st-messages').textContent, /A useful result/);
+  window.document.getElementById('st-tab-work').click();
+  assert.equal(window.document.getElementById('st-operator-work').hidden, false);
+  assert.equal(window.document.getElementById('st-timeline').hidden, true);
+  window.document.getElementById('st-tab-queue').click();
+  assert.equal(window.document.getElementById('st-operator-queue').hidden, false);
+  window.document.getElementById('st-new').click(); await settle();
+  window.document.querySelector('[data-thread-id="' + api.runs[0].thread_id + '"]').click(); await settle();
+  assert.equal(window.document.getElementById('st-timeline').hidden, false);
+  assert.match(window.document.getElementById('st-messages').textContent, /synthetic build verification result/);
+  assert.match(window.document.getElementById('st-messages').textContent, /A useful result/);
+  assert.equal(api.calls.some(call => ['run_start', 'run_continue', 'chat'].includes(call.action)), false);
   assert.deepEqual(errors, []);
   for (const asset of Object.values(manifest.assets)) {
     const bytes = await fs.readFile(path.join(out, asset.file));
@@ -68,7 +101,7 @@ test('content changes get a new URL while identical builds keep the cache key', 
   const html = await fs.readFile(path.join(out, 'admin-studio.html'), 'utf8');
   assert.ok(html.includes(changed.assets.js.file));
   assert.ok(!html.includes(first.assets.js.file));
-  const config = JSON.parse(await fs.readFile(path.join(root, 'vercel.json'), 'utf8'));
+  const config = JSON.parse(await fs.readFile(path.join(root, 'config/site-routing.json'), 'utf8'));
   const immutable = config.headers.filter(rule => rule.headers.some(header => /immutable/.test(header.value)));
   assert.equal(immutable.length, 1);
   assert.equal(immutable[0].source, '/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)');

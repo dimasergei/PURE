@@ -8,7 +8,7 @@ const model=(price=0,overrides={})=>({id:'fixture-image',type:'image',model_spec
 const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEr8AAAAASUVORK5CYII=';
 function fixture(models,generated={images:[PNG]}){
   const calls=[],stored=[];
-  const ctx={actor,env:{VENICE_API_KEY:'test-only'},idempotency_key:'same-step',run_id:id,run:{id,thread_id:id,routing:{mode:'auto_free'}},files:{createArtifact:async value=>{stored.push(value);return {file:{id,name:value.name,mime:value.mime,size:value.content.length}};}},fetchImpl:async(url,options)=>{calls.push({url,options});assert.equal(new URL(url).origin,'https://api.venice.ai');return response(url.endsWith('/models?type=image')?{data:models}:generated);}};
+  const ctx={actor,env:{VENICE_INFERENCE_KEY:'test-only'},idempotency_key:'same-step',run_id:id,run:{id,thread_id:id,routing:{mode:'auto_free'}},files:{createArtifact:async value=>{stored.push(value);return {file:{id,name:value.name,mime:value.mime,size:value.content.length}};}},fetchImpl:async(url,options)=>{calls.push({url,options});assert.equal(new URL(url).origin,'https://api.venice.ai');return response(url.endsWith('/models?type=image')?{data:models}:generated);}};
   return {ctx,calls,stored};
 }
 test('Venice image quotes require explicit published USD and DIEM prices and reject unknown units',()=>{
@@ -92,9 +92,9 @@ test('image credit quotes remain charged when billing is absent or paid entirely
 });
 test('media only accepts Venice credentials and fixed provider paths, and redacts provider errors',async()=>{
   let calls=0;await assert.rejects(media.json('/api/v1/models?type=image',null,{env:{OPENROUTER_API_KEY:'retired-key'},fetchImpl:async()=>{calls++;}}),error=>error.code==='NOT_CONFIGURED');assert.equal(calls,0);
-  for(const path of ['https://example.org/api/v1/image/generate','/api/v1/images','/api/v1/models?type=image&redirect=elsewhere'])await assert.rejects(media.json(path,null,{env:{VENICE_API_KEY:'test-only'},fetchImpl:async()=>{calls++;}}),error=>error.code==='INVALID_PROVIDER_PATH');assert.equal(calls,0);
+  for(const path of ['https://example.org/api/v1/image/generate','/api/v1/images','/api/v1/models?type=image&redirect=elsewhere'])await assert.rejects(media.json(path,null,{env:{VENICE_INFERENCE_KEY:'test-only'},fetchImpl:async()=>{calls++;}}),error=>error.code==='INVALID_PROVIDER_PATH');assert.equal(calls,0);
   for(const [status,code]of [[401,'PROVIDER_AUTH_FAILED'],[402,'PROVIDER_CREDITS_REQUIRED'],[429,'PROVIDER_RATE_LIMITED'],[500,'MEDIA_PROVIDER_ERROR']]){
-    await assert.rejects(media.json('/api/v1/models?type=image',null,{env:{VENICE_API_KEY:'test-only'},fetchImpl:async()=>new Response(JSON.stringify({error:'sensitive prompt, credential'}),{status})}),error=>{assert.equal(error.code,code);assert.doesNotMatch(error.message,/sensitive|credential/);return true;});
+    await assert.rejects(media.json('/api/v1/models?type=image',null,{env:{VENICE_INFERENCE_KEY:'test-only'},fetchImpl:async()=>new Response(JSON.stringify({error:'sensitive prompt, credential'}),{status})}),error=>{assert.equal(error.code,code);assert.doesNotMatch(error.message,/sensitive|credential/);return true;});
   }
 });
 test('tools use actual arithmetic and protect external connections from undeclared use',async()=>{

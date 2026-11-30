@@ -28,7 +28,7 @@ test('native message and call continuations survive streaming, durable model sta
     delta({ thought_signature: messageSignature, reasoning_details: [detail(3, 'encrypted+/=')], tool_calls: [{ index: 0, function: { name: 'lookup', arguments: '' }, extra_content: { google: { thought_signature: callSignature } }, reasoning_details: [detail(0)] }] }, 'tool_calls'),
     { choices: [], usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 }, cost: { usd: 0, diem: 0 } }
   ];
-  const result = await provider.streamTurn({ route: route(), messages: [{ role: 'user', content: 'Look up a record.' }], onEvent: event => events.push(event) }, { env: { VENICE_API_KEY: 'synthetic-key' }, fetchImpl: async () => stream(chunks) });
+  const result = await provider.streamTurn({ route: route(), messages: [{ role: 'user', content: 'Look up a record.' }], onEvent: event => events.push(event) }, { env: { VENICE_INFERENCE_KEY: 'synthetic-key' }, fetchImpl: async () => stream(chunks) });
   assert.equal(result.assistant.provider, 'venice'); assert.equal(result.assistant.model, MODEL); assert.equal(result.actual_model, 'upstream-internal-alias');
   assert.equal(result.assistant.reasoning_content, 'Private continuation'); assert.equal(result.assistant.thought_signature, messageSignature);
   assert.deepEqual(result.assistant.reasoning_details, [detail(3, 'encrypted+/=')]);

@@ -4,7 +4,7 @@ const provider = require('../lib/studio-provider');
 const rawModel = (id = 'fixture-general', extra = {}) => ({ id, type: 'text', model_spec: { name: id, availableContextTokens: 131072, offline: false, privacy: 'private', capabilities: { supportsFunctionCalling: true }, pricing: { input: { usd: 0, diem: 0 }, output: { usd: 0, diem: 0 } }, ...extra } });
 const free = (id, extra = {}) => provider.normalizeModel(rawModel(id, extra));
 const paid = free('fixture-paid', { pricing: { input: { usd: 1, diem: 1 }, output: { usd: 2, diem: 2 } } });
-const env = { VENICE_API_KEY: 'synthetic-venice-key', OPENROUTER_API_KEY: 'unused-synthetic-old-key' };
+const env = { VENICE_INFERENCE_KEY: 'synthetic-venice-key', OPENROUTER_API_KEY: 'unused-synthetic-old-key' };
 const frame = value => 'data: ' + JSON.stringify(value) + '\r\n\r\n';
 function stream(text, size = 5) { const bytes = Buffer.from(text); return new Response(new ReadableStream({ start(controller) { for (let i = 0; i < bytes.length; i += size) controller.enqueue(bytes.subarray(i, i + size)); controller.close(); } }), { headers: { 'content-type': 'text/event-stream' } }); }
 const textStream = () => stream(frame({ model: 'fixture-general', id: 'gen-fixture', choices: [{ delta: { content: 'Ready café ☀' } }] }) + frame({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 4 }, cost: { usd: 0, diem: 0 } }) + 'data: [DONE]\r\n\r\n');

@@ -25,7 +25,7 @@ test('the account hover menu has four destinations and the dashboard retains Mem
  assert.match(workspace,/if\(path==='\/account\/membership'\)return window\.ConversionUI\.mountMembership/);
  assert.doesNotMatch(workspace,/if\(path==='\/account\/stack'\)/);
  assert.match(read('public-build/direct-checkout-client.js'),/\/account\/membership#member-stack/);
- const redirects=JSON.parse(read('vercel.json')).redirects;
+ const redirects=JSON.parse(read('config/site-routing.json')).redirects;
  for(const url of ['/account/stack','/my-account/stack','/account/subscriptions','/my-account/subscriptions']){
   assert.equal(redirects.find(x=>x.source===url)?.destination,'/account/membership',url);
  }

@@ -947,3 +947,48 @@ body.st-body #st-history .st-sidebar-account>summary>:not(svg){display:none!impo
 @media(max-width:1000px){body.st-body #st-history .st-sidebar-account{margin-top:auto}body.st-body #st-history #st-workspace-open{width:44px;min-height:44px;justify-content:center}}
 
 body.st-body #st-composer.st-steering .st-primary-action{grid-template-columns:36px 36px;width:76px;gap:4px}body.st-body #st-composer.st-steering .st-primary-action>#st-stop{grid-column:2}
+.st-body .st-queue-count { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; margin-left: 5px; padding: 0 4px; border-radius: 20px; background: var(--st-text); color: var(--st-surface); font-size: 10px; font-variant-numeric: tabular-nums; }
+.st-body .st-mode button[aria-selected="true"] .st-queue-count { background: var(--st-surface); color: var(--st-text); }
+.st-operator-panel { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 20px max(20px,calc((100% - 820px)/2)); scrollbar-gutter: stable; }
+.st-operator-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.st-operator-toolbar h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+.st-body .st-job-picker { display: block; flex: 1; min-width: 140px; margin: 0; }
+.st-body .st-job-picker select { width: 100%; min-height: 40px; border: 1px solid var(--st-line); border-radius: 8px; padding: 9px 30px 9px 12px; background: var(--st-surface); color: var(--st-text); font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.st-body .st-job-picker select:focus-visible { outline: 2px solid var(--st-muted); outline-offset: 2px; }
+.st-job-route { color: var(--st-muted); font-size: 11px; line-height: 1.4; white-space: nowrap; padding: 4px 6px; }
+.st-operator-runs { display: grid; gap: 0; }
+.st-operator-run { padding: 16px 0; border-bottom: 1px solid var(--st-line); min-width: 0; }
+.st-operator-run:first-child { padding-top: 4px; }
+.st-operator-run-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 13px; line-height: 1.5; }
+.st-operator-run-name { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8px; }
+.st-operator-run-name strong { font-weight: 600; overflow-wrap: anywhere; }
+.st-tier-chip { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 27px; padding: 1px 5px; border: 1px solid var(--st-line); border-radius: 5px; color: var(--st-text); font-size: 10px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.st-run-cost { flex: none; color: var(--st-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.st-operator-run-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 6px; color: var(--st-muted); font-size: 11px; line-height: 1.6; }
+.st-operator-model { overflow-wrap: anywhere; }
+.st-operator-status { color: var(--st-muted); font-size: 11px; line-height: 1.7; }
+.st-operator-status[data-status="running"]::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: middle; border-radius: 50%; background: currentColor; }
+.st-operator-empty { margin: 20px 0; color: var(--st-muted); font-size: 13px; line-height: 1.7; }
+.st-operator-output { margin-top: 10px; min-width: 0; }
+.st-operator-output summary { width: fit-content; padding: 4px 0; color: var(--st-muted); font-size: 12px; cursor: pointer; }
+.st-operator-output pre, .st-approval-fields pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: inherit; font-size: 12px; line-height: 1.7; color: var(--st-text); }
+.st-approval-card { margin: 0 0 16px; padding: 18px; border: 1px solid var(--st-line); border-radius: 10px; min-width: 0; }
+.st-approval-fields { display: grid; grid-template-columns: 110px minmax(0,1fr); gap: 10px 14px; margin: 16px 0; font-size: 12px; line-height: 1.7; }
+.st-approval-fields dt { color: var(--st-muted); font-weight: 500; }
+.st-approval-fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.st-approval-fields pre { margin: 0; }
+.st-approval-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.st-body .st-approval-actions .st-button { min-height: 36px; padding: 7px 13px; }
+.st-reject-form { margin-top: 16px; }
+.st-reject-form label { color: var(--st-muted); font-size: 12px; }
+.st-body .st-reject-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-surface); color: var(--st-text); resize: vertical; font: inherit; font-size: 13px; }
+@media (max-width: 600px) {
+  .st-operator-panel { padding: 16px 12px; }
+  .st-operator-toolbar { gap: 8px; }
+  .st-body .st-job-picker select { min-height: 44px; font-size: 16px; }
+  .st-approval-card { padding: 14px; }
+  .st-approval-fields { grid-template-columns: 1fr; gap: 3px; }
+  .st-approval-fields dd { margin-bottom: 8px; }
+  .st-body .st-approval-actions .st-button { min-height: 44px; }
+  .st-job-route { font-size: 10px; }
+}

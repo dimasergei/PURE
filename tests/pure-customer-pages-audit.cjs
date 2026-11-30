@@ -2,7 +2,7 @@
 // Static all-page audit. Layout at actual viewport widths is verified separately in a browser.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {JSDOM}=require('jsdom');
-const output=path.resolve('public-build'),vercel=JSON.parse(fs.readFileSync('vercel.json','utf8'));
+const output=path.resolve('public-build'),vercel=JSON.parse(fs.readFileSync('config/site-routing.json','utf8'));
 const walk=directory=>fs.readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(path.join(directory,entry.name)):[path.join(directory,entry.name)]);
 const pages=walk(output).filter(filename=>filename.endsWith('.html')&&!path.basename(filename).startsWith('admin-'));
 const issues=[],stats={pages:pages.length,shared_headers:0,local_resources:0,local_links:0};

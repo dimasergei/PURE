@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const provider=require('../lib/studio-provider'), openai=require('../lib/studio-openai');
-const env={VENICE_API_KEY:'fixture-venice',OPENAI_API_KEY:'fixture-openai'};
+const env={VENICE_ADMIN_KEY:'fixture-venice-admin',VENICE_INFERENCE_KEY:'fixture-venice',OPENAI_API_KEY:'fixture-openai'};
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
 const route=(id='openai/gpt-6-luna')=>provider.selectRoute({models:[openai.modelRecord(id.slice(7))],routing:{mode:'fixed_paid',model_id:id,allow_paid:true,budget_usd:1}});
 const sse=events=>new Response(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
@@ -9,7 +9,7 @@ test('Venice denial does not block authenticated OpenAI model discovery',async()
   const r=await provider.discoverProviders({env,fetchImpl:async(url,opts)=>{
     assert.equal(opts.redirect,'error');
     if(url==='https://api.venice.ai/api/v1/api_keys/rate_limits'){
-      assert.equal(opts.headers.Authorization,'Bearer fixture-venice');
+      assert.equal(opts.headers.Authorization,'Bearer fixture-venice-admin');
       return json({data:{accessPermitted:false,balances:{USD:0,DIEM:0}}});
     }
     assert.equal(url,'https://api.openai.com/v1/models');assert.equal(opts.headers.Authorization,'Bearer fixture-openai');

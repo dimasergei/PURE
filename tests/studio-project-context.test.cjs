@@ -14,7 +14,7 @@ function fixture(t) {
 }
 
 test('both modes receive a bounded maintained brief with provenance and factual handoff limits, without arbitrary environment data', () => {
-  const env = { VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40), VENICE_API_KEY: 'never-expose-credential', ORDER_RECORD: 'never-expose-customer' };
+  const env = { VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40), VENICE_INFERENCE_KEY: 'never-expose-credential', ORDER_RECORD: 'never-expose-customer' };
   for (const mode of ['chat', 'work']) {
     const text = context.systemContext({ mode, env });
     assert.ok(text.length < context.LIMITS.brief + 1500);
@@ -87,10 +87,10 @@ test('reference tool is a free bounded read that revalidates the current owner a
   await assert.rejects(tools.execute({ ...ctx, store: { getSettings: async () => { throw Object.assign(new Error('revoked'), { code: 'ACCESS_DENIED' }); } }, tool_id: 'project_reference', args: {} }), { code: 'ACCESS_DENIED' });
 });
 
-test('every allowlisted reference is included in the Vercel function document bundle', () => {
-  const pattern = require('../vercel.json').functions['api/customer-config.js'].includeFiles;
-  assert.ok(pattern.length <= 256, 'Vercel includeFiles must fit its 256-character configuration limit');
-  for (const source of context.PATHS) assert.equal(path.matchesGlob(source, pattern), true, source + ' must be packaged with the function');
+test('every allowlisted reference is included in the Next server function document bundle', async () => {
+  const config = (await import('../next.config.mjs')).default('phase-production-server');
+  const patterns = config.outputFileTracingIncludes['/api/*'];
+  for (const source of context.PATHS) assert.equal(patterns.some(pattern => path.matchesGlob('./' + source, pattern)), true, source + ' must be packaged with the function');
 });
 
 test('the project handbook can lead Work to its linked specialist documents through the fixed index', () => {

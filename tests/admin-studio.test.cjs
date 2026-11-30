@@ -8,7 +8,7 @@ const auth = require('../lib/admin-auth');
 const venice = require('./helpers/studio-venice-fixture.cjs');
 const env = { SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'owner@example.test',
   ADMIN_AUTH_SIGNING_SECRET: 'studio-test-signing-secret-'.repeat(3), ADMIN_ORDERS_PASSWORD: 'studio-test-legacy-password-'.repeat(3),
-  VENICE_API_KEY: 'synthetic-venice-studio-secret' };
+  VENICE_ADMIN_KEY: 'synthetic-venice-admin-secret', VENICE_INFERENCE_KEY: 'synthetic-venice-studio-secret' };
 const token = 's'.repeat(43), threadId = '11111111-1111-4111-8111-111111111111', requestId = '22222222-2222-4222-8222-222222222222';
 const signing = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
 const sessionHash = createHmac('sha256', signing).update('session-v2\n' + token).digest('hex');
@@ -50,7 +50,7 @@ function fixture(options = {}) {
       return { data: { started: true, status: 'running', thread: clone(state.thread) } };
     }
     if (name.endsWith('_finish_turn')) {
-      if (state.finishError) return { error: { code: '08006', message: env.VENICE_API_KEY } };
+      if (state.finishError) return { error: { code: '08006', message: env.VENICE_INFERENCE_KEY } };
       if (state.requests.get(args.p_request_id)?.status !== 'running') return { data: clone(state.thread) };
       state.thread.messages.push({ role: 'assistant', content: args.p_content, model: args.p_model, status: args.p_status, usage: args.p_usage, request_id: args.p_request_id });
       state.thread.version++; state.thread.active_request = null;
@@ -62,7 +62,7 @@ function fixture(options = {}) {
   const deps = { env: { ...env, ...options.env }, db, ...options.deps, fetchImpl: async (url, init) => {
     state.network.push({ url, init }); assert.equal(new URL(url).origin, 'https://api.venice.ai'); assert.equal(init.redirect, 'error');
     if (options.fetch) return options.fetch(url, init, state);
-    if (new URL(url).pathname === '/api/v1/api_keys/rate_limits') return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_API_KEY, secret: 'hidden-provider-detail' }));
+    if (new URL(url).pathname === '/api/v1/api_keys/rate_limits') return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_INFERENCE_KEY, secret: 'hidden-provider-detail' }));
     if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     return stream(normalStream('A practical plan.'));
   } };
@@ -100,11 +100,11 @@ test('legacy Chat supplies the maintained project brief without importing docume
 });
 function noSecrets(response) {
   const text = JSON.stringify({ body: response.res.body, events: response.events });
-  for (const secret of [env.VENICE_API_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
+  for (const secret of [env.VENICE_ADMIN_KEY, env.VENICE_INFERENCE_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
 }
 
 test('missing key is an honest setup state; saved drafts work and generation never starts', async () => {
-  const f = fixture({ env: { VENICE_API_KEY: '' } });
+  const f = fixture({ env: { VENICE_INFERENCE_KEY: '' } });
   const status = await call(f, 'status');
   assert.equal(status.res.statusCode, 200); assert.equal(status.res.body.configured, false); assert.equal(status.res.body.connected, false);
   assert.equal(status.res.body.error.code, 'NOT_CONFIGURED'); assert.equal(f.state.network.length, 0);
@@ -116,7 +116,7 @@ test('missing key is an honest setup state; saved drafts work and generation nev
 
 test('status exposes only connection state and safe errors, never key details or raw upstream errors', async () => {
   const connected = await call(fixture(), 'status'); assert.equal(connected.res.body.connected, true); noSecrets(connected);
-  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_API_KEY } }, 401) }), 'status');
+  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_INFERENCE_KEY } }, 401) }), 'status');
   assert.equal(failed.res.statusCode, 200); assert.equal(failed.res.body.configured, true); assert.equal(failed.res.body.connected, false);
   assert.equal(failed.res.body.error.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
@@ -124,8 +124,8 @@ test('status exposes only connection state and safe errors, never key details or
 test('owner provider diagnostics expose sanitized Venice access and credits without secrets', async () => {
   const f = fixture({ fetch: async (url, init) => {
     assert.equal(new URL(url).pathname, '/api/v1/api_keys/rate_limits'); assert.equal(init.method, 'GET');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
-    return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_API_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
+    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_ADMIN_KEY);
+    return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_ADMIN_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
   } });
   const result = await call(f, 'provider_limits'); assert.equal(result.res.statusCode, 200);
   assert.deepEqual(Object.keys(result.res.body).sort(), ['access_permitted', 'api_tier', 'balances', 'checked_at', 'is_charged', 'next_reset_at', 'provider']);
@@ -144,13 +144,13 @@ test('account diagnostics require the real owner session before calling Venice A
     const f = fixture(), denied = await call(f, 'provider_limits', undefined, { headers });
     assert.equal(denied.res.statusCode, 401); assert.equal(f.state.network.length, 0); noSecrets(denied);
   }
-  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_API_KEY } }, 401) }), 'provider_limits');
+  const failed = await call(fixture({ fetch: async () => json({ error: { message: env.VENICE_INFERENCE_KEY } }, 401) }), 'provider_limits');
   assert.equal(failed.res.statusCode, 401); assert.equal(failed.res.body.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
 
 test('Venice account catalogue displays supported text models with normalized pricing', async () => {
   const f = fixture({ fetch: async (url, init) => {
-    assert.equal(new URL(url).pathname, '/api/v1/models'); assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
+    assert.equal(new URL(url).pathname, '/api/v1/models'); assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY);
     assert.equal(new URL(url).searchParams.get('type'), 'text');
     return json({ data: [venice.model(model), venice.model({ ...model, id: 'fixture-paid', pricing: { prompt: '0.000001', completion: '0.000002' } }),
       venice.model({ ...model, id: 'fixture-image', architecture: { input_modalities: ['text'], output_modalities: ['image'] } }),
@@ -163,7 +163,7 @@ test('Venice account catalogue displays supported text models with normalized pr
 });
 
 test('an old provider key does not configure Venice and its catalogue makes no unauthenticated request', async () => {
-  const f = fixture({ env: { VENICE_API_KEY: '', OPENROUTER_API_KEY: 'old-provider-secret' } });
+  const f = fixture({ env: { VENICE_INFERENCE_KEY: '', OPENROUTER_API_KEY: 'old-provider-secret' } });
   const status = await call(f, 'status'), catalog = await call(f, 'models');
   assert.equal(status.res.body.configured, false); assert.equal(status.res.body.provider.id, 'venice');
   assert.deepEqual(catalog.res.body.models, []); assert.equal(catalog.res.body.configured, false); assert.equal(f.state.network.length, 0);
@@ -176,7 +176,7 @@ test('SSE survives split UTF-8 and CRLF, ignores comments/reasoning and reads us
   const payload = ': VENICE PROCESSING\r\n\r\n' +
     frame({ choices: [{ delta: { content: answer, reasoning: 'hidden-provider-detail' } }] }).replace(/\n/g, '\r\n') +
     frame({ choices: [{ delta: {}, finish_reason: 'stop' }] }).replace(/\n/g, '\r\n') +
-    frame({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, secret: env.VENICE_API_KEY }, cost: { usd: 0, diem: 0 } }).replace(/\n/g, '\r\n') + 'data: [DONE]\r\n\r\n';
+    frame({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, secret: env.VENICE_INFERENCE_KEY }, cost: { usd: 0, diem: 0 } }).replace(/\n/g, '\r\n') + 'data: [DONE]\r\n\r\n';
   const f = withStream(payload, 1), result = await call(f, 'chat', chatBody);
   assert.deepEqual(result.events.map(row => row.event), ['start', 'delta', 'done']);
   assert.equal(result.events[1].data.text, answer); assert.equal(result.events[2].data.thread.messages.at(-1).content, answer);
@@ -204,7 +204,7 @@ test('a completed request replays its saved result with no second provider reque
 });
 
 test('provider errors after HTTP 200 save partial text and return only meaningful fixed errors', async () => {
-  const f = withStream(frame({ choices: [{ delta: { content: 'A partial plan.' } }] }) + frame({ error: { code: 402, message: env.VENICE_API_KEY }, choices: [{ finish_reason: 'error' }] }));
+  const f = withStream(frame({ choices: [{ delta: { content: 'A partial plan.' } }] }) + frame({ error: { code: 402, message: env.VENICE_INFERENCE_KEY }, choices: [{ finish_reason: 'error' }] }));
   const result = await call(f, 'chat', chatBody);
   assert.equal(result.events.at(-1).event, 'error'); assert.equal(result.events.at(-1).data.code, 'PROVIDER_CREDITS');
   assert.equal(result.events.at(-1).data.thread.messages.at(-1).content, 'A partial plan.');
@@ -251,7 +251,7 @@ test('generation timeout aborts a waiting provider and persists stopped state', 
     if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     return new Promise((resolve, reject) => {
       const hold = setTimeout(() => reject(new Error('Fixture timeout')), 500);
-      init.signal.addEventListener('abort', () => { clearTimeout(hold); reject(new Error(env.VENICE_API_KEY)); }, { once: true });
+      init.signal.addEventListener('abort', () => { clearTimeout(hold); reject(new Error(env.VENICE_INFERENCE_KEY)); }, { once: true });
     });
   } });
   const result = await call(f, 'chat', chatBody);

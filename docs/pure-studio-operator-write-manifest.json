@@ -1,0 +1,1165 @@
+{
+  "version": 1,
+  "batch": "pure-operator-r1-9bf3558-20261130",
+  "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+  "base_tree": "b5b8cb9ea7388b2a91a4a18cdec758a8b175d710",
+  "review_branch": "studio/operator-release-one-20261130",
+  "source_file_cap": 80,
+  "source_files": 70,
+  "production_writes": 0,
+  "provider_spend_usd": 0,
+  "auto_allow": [],
+  "validation": {
+    "operator_tests_passed": 78,
+    "operator_tests_failed": 0,
+    "browser_files_scanned": 404,
+    "synthetic_venice_key_matches": 0,
+    "production_build": "passed",
+    "authenticated_venice_catalog": "not_run_missing_scoped_keys",
+    "production_deployment": "not_run_requires_owner_approval"
+  },
+  "writes": [
+    {
+      "target": ".gitignore",
+      "current": {
+        "sha256": "9c2b611703e2d91afee72c43cf62f68b03bf21a6da7d62757bd0bc960516af2b",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "1f96afafce31ad018d16f2f161a8e013142676432473a7e53dcb8abc40ba2eea",
+        "bytes": 114
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": ".gitignore"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:bc37d034bad56458"
+    },
+    {
+      "target": "admin-studio-operator.js",
+      "current": null,
+      "new": {
+        "sha256": "702940f3fe8b2c9e9fa6d29516cc4b7bdc7b8bf572f8391e4465ba8909765f3f",
+        "bytes": 27300
+      },
+      "expected_effect": "Expose Chat, Work and Queue with saved tier/cost and explicit approval actions.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "admin-studio-operator.js"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:787bbe6e577f7826"
+    },
+    {
+      "target": "admin-studio.css",
+      "current": {
+        "sha256": "14c7a95eb88003dfdbfcc39f45b4b600e34722e201a3c827dafcc218279c5edc",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "d6a1e79446c15804ebc2cf5a307cd63bf14c0ce8e6c1f34a090415f81d4c24da",
+        "bytes": 111490
+      },
+      "expected_effect": "Expose Chat, Work and Queue with saved tier/cost and explicit approval actions.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "admin-studio.css"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:90438d2c1f524f40"
+    },
+    {
+      "target": "admin-studio.html",
+      "current": {
+        "sha256": "1f4f9211366e0496463cabbafa3bfa2afd8e13a288705ae576b7698acf60f078",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "225572edec7a6dc7f3020efe05adf1f75b12fd6e2a82b186003ca879bd849712",
+        "bytes": 19787
+      },
+      "expected_effect": "Expose Chat, Work and Queue with saved tier/cost and explicit approval actions.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "admin-studio.html"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:741312db379771ca"
+    },
+    {
+      "target": "admin-studio.js",
+      "current": {
+        "sha256": "ed8e414db1c3073f7862fc51371aabdd113d981d75e6b204d04acd5ef7f49430",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "0a45b412856b5224438c19f41e8bd8b4481dfc00dc199f34fbe13e3ca8223519",
+        "bytes": 124968
+      },
+      "expected_effect": "Expose Chat, Work and Queue with saved tier/cost and explicit approval actions.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "admin-studio.js"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:aad3ff2a4ad52f4b"
+    },
+    {
+      "target": "config/site-routing.json",
+      "current": null,
+      "new": {
+        "sha256": "2316a53bec15fbc71c6623f9071231abb26d3de17c265150b33b5c389cc0e1ab",
+        "bytes": 6163
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "config/site-routing.json"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:6ca0f3a9a38b8df7"
+    },
+    {
+      "target": "config/site.ts",
+      "current": {
+        "sha256": "29ca9e077b995d4e376d286e42ef729ac8dc388c072da18f6e64a2e1d8c1555f",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "67a8e1cfa230c74bb59c48706aa03e781561e7db6ded6050525acb46448d66b2",
+        "bytes": 8342
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "config/site.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:76ee19096ae53cfc"
+    },
+    {
+      "target": "docs/pure-studio-operator-release-one.md",
+      "current": null,
+      "new": {
+        "sha256": "7ee6a9729b7e2c5042d2d0ab77cd65eb4904972403d826e26400ec572c8b6c62",
+        "bytes": 23832
+      },
+      "expected_effect": "Provide concrete release evidence and activation/rollback instructions.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "docs/pure-studio-operator-release-one.md"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:dece183ea59169ad"
+    },
+    {
+      "target": "instrumentation.ts",
+      "current": null,
+      "new": {
+        "sha256": "65c854c2b85750d4d7bf759fbea2b8873279da0097e61625e74d2c74deedf9ba",
+        "bytes": 695
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "instrumentation.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:f09aee8b50d27529"
+    },
+    {
+      "target": "lib/admin-studio.js",
+      "current": {
+        "sha256": "28b62340f9220dc43d626a14b20932aa4ce496420ea4ca8bc5f970df0987d7f0",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "3942f9543ea36464799e76b435d8609d42c52a510f16f33e856ef14035596354",
+        "bytes": 28359
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/admin-studio.js"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:f899008077d5ab51"
+    },
+    {
+      "target": "lib/call.ts",
+      "current": null,
+      "new": {
+        "sha256": "d1b32c7ee1e5e309eecee3f520a89aba128614829667d4760f5ca55b6bc76b37",
+        "bytes": 7061
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/call.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:6ab1878a452ec69e"
+    },
+    {
+      "target": "lib/guard.ts",
+      "current": null,
+      "new": {
+        "sha256": "2b02a75b425549e027e313695c0fa8f8673c4844a22200181422df8d14b30e4b",
+        "bytes": 4384
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/guard.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:3678effd7f0818ff"
+    },
+    {
+      "target": "lib/jobs.ts",
+      "current": null,
+      "new": {
+        "sha256": "d9868f7c3482ade1eb47f0bea8e963b2f05f5bf6946b12d697d30ba8c15aeb80",
+        "bytes": 4359
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/jobs.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:7616306ea9b632cc"
+    },
+    {
+      "target": "lib/legacy-api.cjs",
+      "current": null,
+      "new": {
+        "sha256": "4886c11e50e30b65fb57b540166133dd23e001312e2679cc9513d5a7f8175220",
+        "bytes": 3923
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/legacy-api.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:013e25b9735ecf27"
+    },
+    {
+      "target": "lib/lint.ts",
+      "current": null,
+      "new": {
+        "sha256": "2eb91fec6cffc6c48743e028e9acb6b59b7637b4f8b62f448b9ced2f7ab199d9",
+        "bytes": 1110
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/lint.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:7369d7737c315c67"
+    },
+    {
+      "target": "lib/operator-api.ts",
+      "current": null,
+      "new": {
+        "sha256": "00a9b327ccf4049f2ab31686e4dbae5f266ea0f0b41fca924fb510ad59a0024e",
+        "bytes": 9839
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-api.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:b1f329a6abd2163b"
+    },
+    {
+      "target": "lib/operator-approve.ts",
+      "current": null,
+      "new": {
+        "sha256": "18e5f5ee843a737b01ad5bb66fb8bc63a450caf514c60bff8e5c30df9dbea5d3",
+        "bytes": 2838
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-approve.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:15ca516b52bf22c4"
+    },
+    {
+      "target": "lib/operator-context.ts",
+      "current": null,
+      "new": {
+        "sha256": "1ca33c954911838c84ad986fbfd7ce1bd7d73412f30ef4280db044d0e1e2354c",
+        "bytes": 4106
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-context.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:3e279048742053e5"
+    },
+    {
+      "target": "lib/operator-hook.ts",
+      "current": null,
+      "new": {
+        "sha256": "1e4ccba23e974b3fe9971abe865845f10fb3d229cb4eb68f3c322deb347b1326",
+        "bytes": 2840
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-hook.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:2854b6aa47ec82bf"
+    },
+    {
+      "target": "lib/operator-runner.ts",
+      "current": null,
+      "new": {
+        "sha256": "8be3df491f92e3e4caee45d7231c037819833050e661222a8358e0afa52bdefc",
+        "bytes": 12558
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-runner.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:b67db418918cf6a3"
+    },
+    {
+      "target": "lib/operator-store.ts",
+      "current": null,
+      "new": {
+        "sha256": "54a25dee5228a2b7dccd1009acfb6ce89b8d3fbbf40a7fc00bb17b2732f7b794",
+        "bytes": 9465
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-store.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:29bbe2fb97ca5172"
+    },
+    {
+      "target": "lib/operator-tools.ts",
+      "current": null,
+      "new": {
+        "sha256": "a5dd7a9373e55d5cfcc9c54d9f63d215b5c328b1823c8ff42e07a8f4b7eecd76",
+        "bytes": 16966
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/operator-tools.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:cd7ab4b0bb59c946"
+    },
+    {
+      "target": "lib/persona.ts",
+      "current": null,
+      "new": {
+        "sha256": "bcf976ac592d1fcc7f6296682049ee969ccb07685d9f387384b563af2646c0a7",
+        "bytes": 3375
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/persona.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:a7a05830d8fdae77"
+    },
+    {
+      "target": "lib/resolve.ts",
+      "current": null,
+      "new": {
+        "sha256": "4e95e4539300ec51e86f0aaeb95afda0c5293eb88ec2f4398390cdcb70188192",
+        "bytes": 1372
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/resolve.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:286065a421acfcee"
+    },
+    {
+      "target": "lib/studio-files.js",
+      "current": {
+        "sha256": "99aa189fccf616b8126176c2262318e7711ab05c4adbffb1af369e547016b1ad",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "bce3c3bbf469082af641f4aca471d4a95ab780b25887c06666da98e16ea40f13",
+        "bytes": 20407
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/studio-files.js"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:48c557bec43bba15"
+    },
+    {
+      "target": "lib/studio-provider.js",
+      "current": {
+        "sha256": "06a8bb6803881ea8d59e232df2f229bd0c564e0cd5872bb8d9ec5c04431eae4c",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "c48f61acb7b12ccd1aa06b4d1cca87238925f0ffce64235a0a4c5901e93c0760",
+        "bytes": 49050
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/studio-provider.js"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:29f694d464387d40"
+    },
+    {
+      "target": "lib/tiers.ts",
+      "current": null,
+      "new": {
+        "sha256": "1ee3d6a2bc26aedac21b848e5b16ec5f9f78e9c04fa456129ec5007903fa7295",
+        "bytes": 5137
+      },
+      "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "lib/tiers.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:3ba9d2fb9810f2bc"
+    },
+    {
+      "target": "next-env.d.ts",
+      "current": null,
+      "new": {
+        "sha256": "600c688e996ede98733389475220d324c7682155d37318a8f513388b8ccebc6e",
+        "bytes": 290
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "next-env.d.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:45e6f9a5acfadb47"
+    },
+    {
+      "target": "next.config.mjs",
+      "current": null,
+      "new": {
+        "sha256": "06884db8dd665aeb00366c62ff9f2802a73858af5dcbfb48bd96628e68a45b52",
+        "bytes": 1398
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "next.config.mjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:18c049b08c4a0f5a"
+    },
+    {
+      "target": "package-lock.json",
+      "current": {
+        "sha256": "a87459ed94413cc2ce32f2729e0a1b80703a2964aaf40190333fca9aa930946a",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "6c0106b4e45074dc79431b6c9ef34bab320ebb3b32cd874857e145a6d5bfdf2f",
+        "bytes": 209498
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "package-lock.json"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:053150b640a7ce75"
+    },
+    {
+      "target": "package.json",
+      "current": {
+        "sha256": "7c06426f7e6623223afd059e3a323c68d5925722860f31ad0ce8859ec9086137",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "b7de04fb314513400ee836f85bcbd29212635fa1a9fe29f30fee282cac3a3cec",
+        "bytes": 3284
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "package.json"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:7ae45ad102eab3b6"
+    },
+    {
+      "target": "pages/api/[...legacy].ts",
+      "current": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "2f5c0583237026494d3aea9bef65d737b56283d1bb6c889e71cb3155c1e07b00",
+        "bytes": 350
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/[...legacy].ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:883944f91f75a4b9"
+    },
+    {
+      "target": "pages/api/approve.ts",
+      "current": null,
+      "new": {
+        "sha256": "12bdbab55f9cb1d888ec0bf3dd1dd974cd8578a32b713c82d4b350e177f77f31",
+        "bytes": 329
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/approve.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:28a184b49189ad1e"
+    },
+    {
+      "target": "pages/api/cron/[job].ts",
+      "current": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "06a66c4b42d3bf3a4fdd3e2fcf4b84c123bff84ed7655ba42c93df1534ff777e",
+        "bytes": 336
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/cron/[job].ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:ff359a4124ba0838"
+    },
+    {
+      "target": "pages/api/hook.ts",
+      "current": null,
+      "new": {
+        "sha256": "252a5bfcc0c9dbd1f76921dfe37740e6e6c5030e71b8875fb95c8b613273689e",
+        "bytes": 452
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/hook.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:9143a7aca5698e5d"
+    },
+    {
+      "target": "pages/api/queue.ts",
+      "current": null,
+      "new": {
+        "sha256": "2960cf39d0c46eb07224647a15432163e0e285c850bd7ea4fba7738043ceb092",
+        "bytes": 327
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/queue.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:976a37c4bc634809"
+    },
+    {
+      "target": "pages/api/reject.ts",
+      "current": null,
+      "new": {
+        "sha256": "520bcab9ec81b2bb075c433995df6f7babbfa7d8489def7c907cb5df7094b682",
+        "bytes": 328
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/reject.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:62752c3a5333448b"
+    },
+    {
+      "target": "pages/api/rollback.ts",
+      "current": null,
+      "new": {
+        "sha256": "2f5a3e8eb926429acc286409eebb434d3eb642910e467afc527cfd665baf523c",
+        "bytes": 330
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/rollback.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:a664c76431210c50"
+    },
+    {
+      "target": "pages/api/run.ts",
+      "current": null,
+      "new": {
+        "sha256": "d81658a11430f2f3d8f7156fef9c48e3d7607e9f96ff74ff5d9e8ba489eeb3fd",
+        "bytes": 349
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "pages/api/run.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:1f0b1ef4ba3c8188"
+    },
+    {
+      "target": "scripts/build-studio-assets.cjs",
+      "current": {
+        "sha256": "210213672265dcc2cdeab89ddb3a2103fcabdcf6b3aed9e9e2ac1e388e871d44",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "583a9fb665945c266c1491b679764d5d8d58a57d8f7435268dd74fd77779f576",
+        "bytes": 4862
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "scripts/build-studio-assets.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:d89a184c2716fdaf"
+    },
+    {
+      "target": "scripts/prepare-next-public.cjs",
+      "current": null,
+      "new": {
+        "sha256": "f654b39e52fbc8e87944b0c3deec16f031e50325b91f35b58f7a8a0f906b6d78",
+        "bytes": 869
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "scripts/prepare-next-public.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:b06328899302738e"
+    },
+    {
+      "target": "supabase/migrations/20261130220438_pure_studio_operator_release_one.sql",
+      "current": null,
+      "new": {
+        "sha256": "35731d53284b53726724feeb5b2779f45946fb47470fa46166b4b4fa303c58c5",
+        "bytes": 52881
+      },
+      "expected_effect": "Install RPC-only operator tables, caps, receipts and atomic approval/rollback.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "supabase/migrations/20261130220438_pure_studio_operator_release_one.sql"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:5b01422fc945e5c6"
+    },
+    {
+      "target": "supabase/rollback/20261130220438_pure_studio_operator_release_one.rollback.sql",
+      "current": null,
+      "new": {
+        "sha256": "93d26399c56fd715c57bd6dc161f7539f0dade8574943a8fb042f9e724e68ad0",
+        "bytes": 704
+      },
+      "expected_effect": "Provide guarded rollback for an unused operator installation.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "supabase/rollback/20261130220438_pure_studio_operator_release_one.rollback.sql"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:8159e15263106832"
+    },
+    {
+      "target": "tests/admin-studio-integration.test.cjs",
+      "current": {
+        "sha256": "a67dd427f2277a5d3d4292283cad32537b04ff6ada55f92c676b9250c209d461",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "6e58762823535d60fd111a06bce4904a795db9ca6e9e4f6fb568931354508381",
+        "bytes": 24821
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/admin-studio-integration.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:e464d4e1d89122be"
+    },
+    {
+      "target": "tests/admin-studio.test.cjs",
+      "current": {
+        "sha256": "3901d3536105640cca28c233b9adae55248c4ed84d6ef3cfea0fc8247173ae5b",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "090f03193daf394752d6e2c0fd6436fe9ae4272e3c2482e52504dd4aa01dae44",
+        "bytes": 25342
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/admin-studio.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:860c6ec75a8fca0a"
+    },
+    {
+      "target": "tests/member-stack-membership-integration.test.cjs",
+      "current": {
+        "sha256": "33461016b269e89ff5c2117de13df96b947cbd21a329442a7a1d240f6644aec7",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "d1b16ccb812ae5aa1e85986fc43f2823a9eb918c87413ed04a504f2a829b8f6b",
+        "bytes": 3559
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/member-stack-membership-integration.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:7608378d04ba98e4"
+    },
+    {
+      "target": "tests/membership-preview.test.cjs",
+      "current": {
+        "sha256": "0e878d3f78ccf15c19f5a9e99a29fa8d1c8d506da81dd9174fe52bbae7db03d9",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "1d5b30ef4d4afa2be2b6aeabcee663e5c9dbc9c6bdd17dee79b92bc96f7f5e7f",
+        "bytes": 5501
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/membership-preview.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:837940c50d57759c"
+    },
+    {
+      "target": "tests/operator-api.test.ts",
+      "current": null,
+      "new": {
+        "sha256": "c3c1c3c9f4f23abfcedc310a0b85c39b8f9231644d8d0622edb44418755a9896",
+        "bytes": 10297
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-api.test.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:02c05b2038165250"
+    },
+    {
+      "target": "tests/operator-integration.test.ts",
+      "current": null,
+      "new": {
+        "sha256": "ca346cb1600e4e051d2d7644d321518b9788fdae008f9b95d17d30b79f128723",
+        "bytes": 14216
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-integration.test.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:59d46de274cbc328"
+    },
+    {
+      "target": "tests/operator-next.test.cjs",
+      "current": null,
+      "new": {
+        "sha256": "58a33ca14b56167b3b58bd087085e50406568f635502ca809027dff2804e7472",
+        "bytes": 5339
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-next.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:6c7ec78d4a345ba9"
+    },
+    {
+      "target": "tests/operator-runtime.test.ts",
+      "current": null,
+      "new": {
+        "sha256": "021d0b6285477399dc34585c19e6da8d04da0e461fd8a29ed94f47f4c64dbeeb",
+        "bytes": 15845
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-runtime.test.ts"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:df6730dfaf702415"
+    },
+    {
+      "target": "tests/operator-schema.test.cjs",
+      "current": null,
+      "new": {
+        "sha256": "58b39c9a9d4e61b3e35e492a93e3b499a06147532902b3e871f302e784c5ab2e",
+        "bytes": 27999
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-schema.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:e11d81ab565ba664"
+    },
+    {
+      "target": "tests/operator-store.test.cjs",
+      "current": null,
+      "new": {
+        "sha256": "1c7d01f95e5c51a5b2ef3283c3c270873e6494ea4a57a20838eac09557c5054a",
+        "bytes": 2002
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/operator-store.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:e7edb5fd99e5e388"
+    },
+    {
+      "target": "tests/pure-customer-pages-audit.cjs",
+      "current": {
+        "sha256": "6755647953be5bbb82fecb4737c1d1172984fafe64302659febcc9ef304cf922",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "6f9f23d77ac6830acb464c48a6565f3c54f32ed89bd0f37b24b298df6e00ae1e",
+        "bytes": 3408
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/pure-customer-pages-audit.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:ba26c00115f79c06"
+    },
+    {
+      "target": "tests/pure-member-stack-only.test.cjs",
+      "current": {
+        "sha256": "0060c7a2114c2f3127d3b867e180cffeca047fb4c304f18c6cd26904f34138db",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "8ce9873f4355b99b8e5f2b0349943ed46f3b9fda9f11ed528ff676853e258eea",
+        "bytes": 8259
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/pure-member-stack-only.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:397c25c9432fefa4"
+    },
+    {
+      "target": "tests/reference-ui-dom.cjs",
+      "current": {
+        "sha256": "51361f508ea3e553b43f75e4cd240d60d670b911cf6041532f24a4b977250e9a",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "5c8aedbad014b452b6f361d343ebdab029de05d978bbe1be6864e317a39d803b",
+        "bytes": 39198
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/reference-ui-dom.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:756129e08785e77d"
+    },
+    {
+      "target": "tests/storefront-overhaul.test.cjs",
+      "current": {
+        "sha256": "39270119e44f9a93b20dd7d147cab07b51491b40a75fb17768f6b0574c90c5da",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "09e715af8690a8002ade5c4972e8e1852bbbca6c5ec1795456fdf754c89b0027",
+        "bytes": 6270
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/storefront-overhaul.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:5dae67be4cf9ef08"
+    },
+    {
+      "target": "tests/storefront-published-output.cjs",
+      "current": {
+        "sha256": "5f5f90b0712b53d39d84b1315d1e85601ef1bb6dd96c9256c2f5e9c4b9d64956",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "1f7a9f6812d361c18a579b03d4f46513889e2efcdfdb435e6e5ce3eac07d3ca9",
+        "bytes": 4705
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/storefront-published-output.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:09368547e79333b3"
+    },
+    {
+      "target": "tests/studio-agent.test.cjs",
+      "current": {
+        "sha256": "f2124fd193affa845f9a076428af281c839ceb50899e9e98e30ded40ef5798ac",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "d0cef1a25897f45d72a1376cef7802ce292bb1f0dbc16f89066fdd1fa5463da3",
+        "bytes": 116839
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-agent.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:225026e64155d9fe"
+    },
+    {
+      "target": "tests/studio-assets-build.test.cjs",
+      "current": {
+        "sha256": "e6b0755e31c707b44972d2aec27338d0b00c85a42b9989aea2b69ddcb0d9cb6c",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "bec1b8986eb6ba747b95a964855555614f37d7c31b1c49b43e61d69ff750cec9",
+        "bytes": 9275
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-assets-build.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:cac7a970d66c4ffd"
+    },
+    {
+      "target": "tests/studio-openai-provider.test.cjs",
+      "current": {
+        "sha256": "d021786c51d13f6400812289f6f7d507fcbaadcbf91502c6f991776c4d3de73e",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "4af93fe07116a42c97206c9b23ecba892d793b7736eca0b6b1ee5fa9fbd78703",
+        "bytes": 6135
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-openai-provider.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:3c1dec7e959d4081"
+    },
+    {
+      "target": "tests/studio-operator-client.test.cjs",
+      "current": null,
+      "new": {
+        "sha256": "3a83259adfd7a66c3296a7efd27611075c60ba410b3e955a441a6db167cfc478",
+        "bytes": 18982
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-operator-client.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:abc0c9b52bd8c30c"
+    },
+    {
+      "target": "tests/studio-project-context.test.cjs",
+      "current": {
+        "sha256": "daae551915353c046ef6198294fc6855eba614dc815e92ee6d4752d330c0c157",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "360a622b5978efc01b931787c5b72b12fa45c9e9b82339eaa4dc410298aef1a0",
+        "bytes": 7250
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-project-context.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:a6a87eca4b5d6bdd"
+    },
+    {
+      "target": "tests/studio-provider.test.cjs",
+      "current": {
+        "sha256": "fcb7a969e229191081d3ec1ee37903ee4aa3581c36010ae3b7f7bdd1dd2bb7f0",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "020e4999b03f421449d960686dae7053109558c6e34034ece9a4b90d86805dbe",
+        "bytes": 6405
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-provider.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:9133b4bb99ce0a22"
+    },
+    {
+      "target": "tests/studio-tools-media.test.cjs",
+      "current": {
+        "sha256": "766262ee6330b547ca0bba664c6008a628e9f2d38c44fb67eee7a345b4c0ecd2",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "e3a39ba1fca09d4705a35b333445046c7857df9b7babb6ff98608dfacc755dd1",
+        "bytes": 13304
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-tools-media.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:827eb315ed912721"
+    },
+    {
+      "target": "tests/studio-venice-continuation.test.cjs",
+      "current": {
+        "sha256": "baa22fd3a690e99fda0689f2d41f48ab723bf6500516c34a98aa9970abb03474",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "b4748142019d3aee3e6c2b382c886acb41629c3a4cc2835bf4e33e17a92a29d2",
+        "bytes": 12876
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-venice-continuation.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:321dda57fc6b619d"
+    },
+    {
+      "target": "tests/studio-venice-provider.test.cjs",
+      "current": {
+        "sha256": "c6f76d832547a3b9e074a63e39eecf903701ce3fb4f62f583da95727eb72d615",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "19d2cd954172f6c5583c2523966834c5da3b3b922e913e71c1920b55534543fa",
+        "bytes": 27669
+      },
+      "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tests/studio-venice-provider.test.cjs"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:f7ac7579140ff2e1"
+    },
+    {
+      "target": "tsconfig.json",
+      "current": null,
+      "new": {
+        "sha256": "18cb3e94342aa85576814462a19829e6d7ba440c0f29866df9182111029baf9d",
+        "bytes": 620
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "delete_new_file",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "tsconfig.json"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:b55cdbef4907b704"
+    },
+    {
+      "target": "vercel.json",
+      "current": {
+        "sha256": "9b7abe408def697be80898d12935fcca0dbb50ad9fee1cb64ea5b5a6b86e3cfa",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
+      },
+      "new": {
+        "sha256": "ae30dcbf74996df3821fb2b3a0a72ad3df69727563602832b6a089d9035bba9d",
+        "bytes": 1056
+      },
+      "expected_effect": "Run the existing storefront through Next.js and preserve its routing/build contracts.",
+      "rollback": {
+        "action": "restore_from_base_commit",
+        "base_commit": "9bf355849b9298080928692ff5a829f974a00b21",
+        "path": "vercel.json"
+      },
+      "idem_key": "pure-operator-r1-9bf3558-20261130:a3265310f552fb66"
+    }
+  ],
+  "manifest_write": {
+    "target": "docs/pure-studio-operator-write-manifest.json",
+    "current": null,
+    "new": {
+      "batch": "pure-operator-r1-9bf3558-20261130",
+      "listed_source_changes": 69
+    },
+    "expected_effect": "Bind each source change to its prior and new content hashes; the Git commit binds this manifest itself.",
+    "rollback": {
+      "action": "delete_new_file",
+      "path": "docs/pure-studio-operator-write-manifest.json"
+    },
+    "idem_key": "pure-operator-r1-9bf3558-20261130:manifest"
+  }
+}
