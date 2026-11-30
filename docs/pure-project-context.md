@@ -363,13 +363,7 @@ reviewed capability/pricing information, and the saved routing policy determine
 what is offered. OpenRouter history does not describe the current direct
 provider implementation.
 
-New conversations default to verified free-only routing. Priced automatic
-routing or a fixed priced model requires an explicit selection. Included or
-prepaid credits still fund priced inference; they do not make a model free.
-There is no mandatory Studio dollar ceiling or required per-run budget dialog.
-Historical or explicitly API-capped runs retain their saved optional cap.
-Accounting, bounded paid-tool prices, model compatibility, and provider limits
-remain in effect. Sources: [provider router](../lib/studio-provider.js),
+A priced model selected in Studio uses provider credits; the selection itself is the spend authorization. There is no mandatory Studio dollar ceiling or required per-run budget dialog. New Work schedules use paid Venice routing with no Studio per-run budget. Historical or explicitly API-capped runs retain their saved optional cap. Provider billing, model compatibility, and provider limits remain in effect. Sources: [provider router](../lib/studio-provider.js),
 [OpenAI adapter](../lib/studio-openai.js), and
 [OpenAI integration guide](studio-openai.md).
 
@@ -413,13 +407,15 @@ not authentication proof.
 | Images | Compatible Venice generation with verified pricing and explicit paid authorization where required. Reference-image editing and native OpenAI image generation are not implemented by these adapters. |
 | Voice | Browser speech recognition/synthesis, dictation, and turn-by-turn conversation. Browser/OS permission and support apply; this is not ChatGPT's proprietary realtime audio, camera, or screen-sharing mode. |
 | Delegation | Up to three free-model analyses of supplied material, without independent external tools. |
-| Scheduled tasks | One-off or elapsed-minute interval jobs, currently free-only; require worker configuration and recent heartbeat. They do not inherit arbitrary account connections. |
+| Scheduled tasks | One-off or elapsed-minute interval jobs using paid Venice credit routing without a Studio per-run budget; require worker configuration and recent heartbeat. They do not inherit arbitrary account connections. |
 | Computer work | Approved paired-device files, optional shell, separate persistent browser; available only while the companion is online. |
 
 The detailed limits live in the [workbench guide](studio-workbench.md) and
-source constants. At this review, uploads are capped at 20 MiB per file,
-extraction is bounded, and runs have model/tool-count and execution-slice
-limits. Unsupported or unextracted content must remain explicit. The artifacts
+source constants. At this review, uploads are capped at 20 MiB per file and
+extraction is bounded. Studio imposes no total model-call or tool-call ceiling;
+worker slices checkpoint and resume across Vercel invocations. Individual
+invocations and tools remain subject to platform/provider timeouts. Unsupported
+or unextracted content must remain explicit. The artifacts
 renderer is a bounded document generator, not a replacement for every native
 Office feature. Sources: [files](../lib/studio-files.js),
 [artifacts](../lib/studio-artifacts.js), [media](../lib/studio-media.js), and

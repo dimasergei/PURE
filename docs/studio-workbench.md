@@ -115,7 +115,7 @@ real-time audio, camera, or screen-sharing protocol.
 | Accounts | Remote MCP discovery/calls with bearer tokens or supported OAuth |
 | Computer | Paired folders, optional commands, separate persistent browser |
 | Delegation | Up to three free-model analyses of supplied material, without external tools |
-| Tasks | One-off or elapsed-interval scheduling, always free-only |
+| Tasks | One-off or elapsed-interval scheduling; scheduled Work uses paid Venice credits without a Studio per-run budget |
 
 Studio does not inherit ChatGPT account sessions, plugins, subscription rights,
 history, or proprietary tools. Each service needs its own connection. Servers
@@ -163,10 +163,7 @@ requests are rejected before any charged request is submitted.
 
 Remote tools with unbounded or unknown fees remain unavailable. Existing account
 subscriptions and business transactions are separate from inference pricing.
-Scheduled work and delegated analyses remain free-only. They pause or report
-unavailable capacity if Venice has no compatible zero-price model. Rate limits, unavailable
-capacity, and account credit policies may pause work; they never enable a paid
-fallback. Provider-reported charges remain authoritative and discrepancies are
+Scheduled Work uses paid Venice credit routing without a Studio per-run budget. It pauses when Venice reports rate limits, unavailable capacity, or exhausted credits; it does not silently switch providers. Delegated analyses remain free-only. Provider billing and credit availability remain authoritative. Provider-reported charges remain authoritative and discrepancies are
 reported rather than hidden.
 
 ## Storage and execution
@@ -195,9 +192,7 @@ jobs, artifacts and scheduled occurrences have stable identifiers. The companion
 journal redelivers completed results without rerunning an operation. Fenced
 leases and atomic device claims reject revoked grants and cancelled runs.
 
-Runs are bounded at 24 model calls and 64 tool calls. The server checkpoints at
-clean boundaries before its 300-second function deadline. Local commands have a
-90-second limit per operation. Stop requests durable cancellation; leaving the
+Studio imposes no total model-call or tool-call ceiling on a run. The worker checkpoints at clean boundaries and resumes eligible runs in later invocations until completion, cancellation, provider credit exhaustion, a provider rate limit, or an owner/provider confirmation is required. Each Vercel invocation remains subject to the platform's configured 300-second execution window; that is not an overall task deadline. Local computer commands retain their per-operation timeout. Stop requests durable cancellation; leaving the
 page only detaches its view. The worker continues eligible work, and reopening
 Studio replays saved progress. Already completed changes require a separate undo.
 

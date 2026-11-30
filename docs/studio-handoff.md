@@ -105,7 +105,7 @@ Use the dated integration register. Do not report partial checks as full passes.
 | Area | Acceptance evidence |
 | --- | --- |
 | Context | New Chat/Work receives the brief; Work reads hashed README/handbook chunks. |
-| Models | Authentication/catalog succeeds and a real owner task receives a reply on its selected route. Free-only never silently becomes paid. |
+| Models | Authentication/catalog succeeds and a real owner task receives a reply on its selected route. Selecting a priced model authorizes provider-credit inference; no Studio per-run budget is imposed by default. |
 | GitHub/Vercel/Supabase | Intended repo/deployment/project reads, exact production SHA and successful DB probe. |
 | Search | Real Tavily results with usable sources, not just a saved label. |
 | Stripe | The selected official OAuth connection passes Test and an actual authorized account read; use the native key fallback only when deliberately selected instead. Financial mutations have separate verification. |
@@ -113,7 +113,7 @@ Use the dated integration register. Do not report partial checks as full passes.
 | Files | A private synthetic file uploads, extracts/retrieves and downloads correctly. |
 | Voice | Owner's Safari/device permission, recognition, editable transcript, spoken reply and Stop verified. |
 | Computer | Companion online, roots/grants correct, independent browser session and harmless read complete. Recovery avoids duplicate effects. |
-| Background | Fresh worker heartbeat and a requested schedule actually completes on an available free route. |
+| Background | Fresh worker heartbeat and a requested schedule actually completes on paid Venice credit routing; long runs resume across bounded worker invocations. |
 | UI/access | Phone/desktop, themes, menus and ADMIN/TEAM boundaries verified. |
 | Release | Candidate CI passes; explicit deployment READY on production; live changed assets/behavior checked. |
 | Business outcomes | Settlement, delivery, messaging, fulfillment and load/availability verified separately where needed and authorized. |
@@ -134,7 +134,7 @@ Use [connection recovery](studio-integrations.md) and
 [companion recovery](../companion/README.md) when a live check requires them.
 Cloud Work remains usable from the phone while the Mac is unavailable.
 
-Scheduled/delegated runs require compatible free capacity. Browser speech is
+Scheduled runs use paid Venice credits without a Studio per-run budget; delegated analyses remain free-only. Provider rate limits and credit exhaustion still apply. Browser speech is
 turn-based, not proprietary realtime audio/video. Text-to-image does not support
 reference editing. Monthly invoices are not automatic recurring charges. Keep
 these boundaries clear and resolve the specific needed workflow rather than
