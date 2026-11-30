@@ -1,0 +1,74 @@
+name: Exact release 31acb83 Linux UI QA
+on:
+  push:
+    branches: ['qa/ui-linux-31acb83-20261130']
+    paths: ['.github/workflows/qa-ui-linux-31acb83.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    name: Exact release UI (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PURE_REVIEW_SHA: 31acb83b4ee897c0bfd0ca9f509e9d87ec22e098
+      PURE_UI_BROWSER: ${{ matrix.browser }}
+      PURE_UI_ROOT: public-build
+      PURE_UI_OUTPUT: build/mobile-review/${{ matrix.browser }}
+    steps:
+      - name: Check out the exact deployed release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 31acb83b4ee897c0bfd0ca9f509e9d87ec22e098
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$PURE_REVIEW_SHA"
+          test "$(git hash-object scripts/mobile-app-review.cjs)" = "470e68c5a8ed7269f7ea5db1bae02f747a104900"
+          mkdir -p "$PURE_UI_OUTPUT"
+          git rev-parse HEAD > "$PURE_UI_OUTPUT/source-sha.txt"
+          git hash-object scripts/mobile-app-review.cjs > "$PURE_UI_OUTPUT/review-script-blob.txt"
+      - name: Install release dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the pinned browser runner and official Linux dependencies
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+          npx playwright install --with-deps "$PURE_UI_BROWSER"
+          node -p "require('playwright/package.json').version" > "$PURE_UI_OUTPUT/playwright-version.txt"
+      - name: Build the release's production pages
+        run: npm run build
+      - name: Run the existing unmodified synthetic UI gates
+        run: |
+          set +e
+          node scripts/mobile-app-review.cjs > "$PURE_UI_OUTPUT/review.log" 2>&1
+          review_status=$?
+          set -e
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const file = path.join(process.env.PURE_UI_OUTPUT, 'results.json');
+          if (fs.existsSync(file)) {
+            const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+            console.log(JSON.stringify(rows.map(row => ({name: row.name, failure: row.failure || null, captures: row.captures?.length || 0})), null, 2));
+          } else {
+            console.log('The review did not produce results.json; inspect the retained review.log.');
+          }
+          NODE
+          exit "$review_status"
+      - name: Preserve screenshots, computed styles, gate results and source identity
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-ui-31acb83-${{ matrix.browser }}
+          path: build/mobile-review/${{ matrix.browser }}
+          if-no-files-found: error
+          retention-days: 7
