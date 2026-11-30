@@ -936,3 +936,5 @@ body.st-body #st-history>.st-thread-list{flex:0 1 auto;min-height:38px;max-heigh
 body.st-body #st-history .st-sidebar-account>summary>:not(svg){display:none!important}body.st-body #st-history .st-sidebar-account>summary::after{display:none}body.st-body #st-history .st-sidebar-account>summary{display:flex;width:44px;justify-content:center}body.st-body #st-history .st-sidebar-account>summary svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
 @media(min-width:1001px){body.st-body #st-history #st-workspace-open,body.st-body #st-history :is(.st-sidebar-account,.st-sidebar-administration):not([open]),body.st-body #st-history :is(.st-sidebar-account,.st-sidebar-administration)>summary{display:none!important}body.st-body #st-history .st-sidebar-account[open]{margin-top:auto}}
 @media(max-width:1000px){body.st-body #st-history .st-sidebar-account{margin-top:auto}body.st-body #st-history #st-workspace-open{width:44px;min-height:44px;justify-content:center}}
+
+body.st-body #st-composer.st-steering .st-primary-action{grid-template-columns:36px 36px;width:76px;gap:4px}body.st-body #st-composer.st-steering .st-primary-action>#st-stop{grid-column:2}

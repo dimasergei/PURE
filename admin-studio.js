@@ -238,11 +238,15 @@
     input.style.height = (hasText ? Math.max(minimum, Math.min(180, input.scrollHeight)) : minimum) + 'px';
     input.style.overflowY = hasText && input.scrollHeight > input.clientHeight + 1 ? 'auto' : 'hidden';
   }
+  let steerDraft; const steerable=()=>{const r=runs?.snapshot();return r?.mode==='work'&&r.id&&!r.cancelling&&!r.cancel_requested&&['running','waiting','queued'].includes(r.status)?r:null;};
   function controls() {
     const busy = locked(), model = state.thread.model, modern = enhanced(), running = modern && (runs?.active() || state.thread.active_run_id);
     const responding = Boolean(state.streaming || running), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation);
     $('send').disabled = busy || !readyToSend() || unavailableFreeRouting() || (modern && workspace?.canRun() === false) || (!modern && (!model || !state.models.some(item => item.id === model))) || (!$('input').value.trim() && !files?.selected().length) || files?.busy();
-    $('send').hidden = responding || (!hasDraft && canOpenVoice); $('stop').hidden = !responding;
+    const steering=responding && steerable() && $('input').value.trim();
+    if(steering) $('send').disabled=Boolean(state.busy||steerDraft?.sending);
+    $('composer').classList.toggle('st-steering',Boolean(steering));
+    $('send').hidden = (responding && !steering) || (!hasDraft && canOpenVoice); $('stop').hidden = !responding;
     $('voice-conversation').hidden = responding || hasDraft || !canOpenVoice;
     $('voice-conversation').disabled = !allowed() || Boolean(state.busy || state.loading);
     $('composer').dataset.primaryAction = responding ? 'stop' : hasDraft || !canOpenVoice ? 'send' : 'voice';
@@ -730,9 +734,6 @@
       disclosure.append(toggle); activity.append(disclosure);
     }
     if (run.status === 'waiting' && run.retryable !== false && !run.approval && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
-    if(run.id && run.mode==='work' && ['running','waiting','queued'].includes(run.status)){
-      const steer=button('Add instruction','st-text-button',()=>{const content=openDialog('Steer this task',steer),box=node('textarea'),send=button('Send instruction','st-button st-primary');box.maxLength=4000;box.setAttribute('aria-label','Additional instruction');let requestId=null,previous=null;send.onclick=async()=>{const text=box.value.trim();if(!text||send.disabled)return;if(text!==previous){requestId=crypto.randomUUID();previous=text;}send.disabled=true;try{const r=await api('run_steer',{run_id:run.id,request_id:requestId,text});closeDialog();notice(r.applied?'Instruction applied':'Instruction received for the next model checkpoint.');}catch(err){notice(failure(err),true);send.disabled=false;}};content.append(box,send);box.focus();});heading.prepend(steer);
-    }
     if(run.steering)activity.append(node('small','st-muted',run.steering));
     if (heading.childElementCount) activity.append(heading);
     if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
@@ -829,6 +830,12 @@
     accept(result.thread); return true;
   }
   async function send(retryText) {
+    const liveRun=steerable(), text=$('input').value.trim();
+    if(liveRun&&text&&typeof retryText!=='string'){
+      if(steerDraft?.sending)return false;
+      if(steerDraft?.text!==text||steerDraft?.run!==liveRun.id)steerDraft={text,run:liveRun.id,id:crypto.randomUUID()};
+      const draft=steerDraft;draft.sending=true;controls();try{await api('run_steer',{run_id:draft.run,request_id:draft.id,text});if(runs?.snapshot()?.id===draft.run){if($('input').value.trim()===text)$('input').value='';$('messages').append(node('div','st-message st-user',text));notice('Instruction received.');}steerDraft=null;return true;}catch(e){notice(failure(e),true);return false;}finally{draft.sending=false;controls();}
+    }
     if (enhanced()) return sendRun(retryText);
     const message = typeof retryText === 'string' ? retryText : $('input').value.trim();
     if (!message || locked() || !allowed()) return false;
