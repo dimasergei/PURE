@@ -832,7 +832,12 @@ test('a classified stream failure keeps partial text and never automatically ret
   assert.equal(toolCalls.length, 0);
 });
 
-test('Studio source has no per-run tool-call ceiling', () => {\n  const source = fs.readFileSync(path.join(__dirname, '../lib/studio-agent.js'), 'utf8');\n  assert.doesNotMatch(source, /TOOL_LIMIT|tool_calls\\s*>=\\s*Math\\.min\\(64/);\n});\n\ntest('work completes beyond 24 model calls with durable accounting', async () => {
+test('Studio source has no per-run tool-call ceiling', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../lib/studio-agent.js'), 'utf8');
+  assert.doesNotMatch(source, /TOOL_LIMIT|tool_calls\s*>=\s*Math\.min\(64/);
+});
+
+test('work completes beyond 24 model calls with durable accounting', async () => {
   generation = async () => posts.length < 26
     ? stream({ calls: [callTool('fixture_read', { query: 'pass ' + posts.length }, 'call_' + posts.length)] })
     : stream({ content: 'Finished.' });
