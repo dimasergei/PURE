@@ -30,20 +30,14 @@ actions on the page; the menu retains account controls, appearance, and logout.
 ## Using the workspace
 
 Studio uses Venice AI for model requests and reads the available models from
-Venice's live catalogue. **Auto · Free** remains the default: it can only select
-a compatible model with verified zero pricing. If the catalogue has no eligible
-free models, Studio preserves the draft, shows the available credit-funded
-models, and waits for an explicit routing choice. An included or prepaid Venice
-credit balance does not make a priced model eligible for free-only routing.
-
-**Auto · Venice credits** is an explicit opt-in in Models and routing. Studio
-then selects a compatible Venice model using task type, tool support,
-modalities, context, and published pricing. Selecting a credit-funded model or
-automatic credit routing authorizes that routing directly; no budget dialog or
-mandatory per-run spending ceiling is added. Choosing or dismissing a picker never starts a model
-request. New conversations return to Auto · Free. **Chat** handles conversation
-and uploads; **Work** can inspect sources, use tools, save files, and continue
-from results.
+Venice's live catalogue. **Chat defaults to Auto · Free. Work defaults to Auto ·
+Venice credits**, so operator tasks use the connected credit balance without a
+per-run spending ceiling. Work selects a compatible Venice model using task
+type, tool support, modalities, context, and published pricing. The model picker
+also lets you choose a specific free or credit-funded model. Selecting a paid
+model or Auto · Venice credits authorizes provider-credit use directly; there
+is no additional budget dialog. Choosing or dismissing a picker never starts a
+model request.
 
 Venice account limits, exhausted credit, and provider availability can pause a
 saved task. Studio preserves a validated retry time when available and displays
