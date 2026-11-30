@@ -841,6 +841,15 @@ test('work completes beyond 24 model calls with durable accounting', async () =>
   assert.equal(posts.length, 26); assert.equal(toolCalls.length, 25);
 });
 
+test('work completes beyond 64 tool calls with durable accounting', async () => {
+  generation = async () => posts.length <= 65
+    ? stream({ calls: [callTool('fixture_read', { query: 'step ' + posts.length }, 'call_' + posts.length)] })
+    : stream({ content: 'Finished after 65 tool operations.' });
+  const { run } = await start(), result = await slice(run);
+  assert.equal(result.run.status, 'completed'); assert.equal(result.run.model_calls, 66);
+  assert.equal(result.run.tool_calls, 65); assert.equal(posts.length, 66); assert.equal(toolCalls.length, 65);
+});
+
 test('paid routing needs explicit consent and a sufficient reserved budget before any generation', async () => {
   models = [model('fixture/paid', { prompt: '0.000001', completion: '0.000002' })];
   const t = await thread(), body = { request_id: randomUUID(), thread_id: t.id, thread_version: t.version, mode: 'chat', message: { text: 'Draft a plan.' }, routing: { mode: 'fixed_paid', model_id: 'fixture/paid', budget_usd: 1 } };
