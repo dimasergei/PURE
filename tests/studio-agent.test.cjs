@@ -75,7 +75,7 @@ const deps = () => ({ env, db, fetchImpl, toolRegistry: registry, cancelPollMs: 
 test.before(async () => {
   pg = new PGlite(); await pg.exec('create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant execute on functions to anon,authenticated;');
   const directory = path.join(__dirname, '../supabase/migrations');
-  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql']) {
+  for (const suffix of ['_pure_passwordless_admin_sessions.sql', '_pure_admin_password_setup.sql', '_pure_admin_team_accounts.sql', '_pure_admin_team_management.sql', '_pure_admin_studio.sql', '_pure_studio_workbench.sql', '_pure_studio_run_queue_fairness.sql', '_pure_studio_venice_provider.sql', '_pure_studio_optional_budget.sql', '_studio_no_model_call_cap.sql','_studio_steering.sql','_studio_pending_device_jobs.sql','_studio_receipt_wake_stop.sql']) {
     const files = fs.readdirSync(directory).filter(file => file.endsWith(suffix)); assert.equal(files.length, 1, suffix); await pg.exec(fs.readFileSync(path.join(directory, files[0]), 'utf8'));
   }
 });
@@ -370,7 +370,7 @@ test('Stop interrupts a noncooperative runtime connection read without starting 
   } };
   const outcome = await slice(run, { toolRegistry: stalled });
   assert.equal(outcome.run.status, 'cancelled'); assert.equal(readSignal.aborted, true); assert.equal(posts.length, 0); assert.equal(reads, 1);
-  const recorded = (await steps(run.id))[0]; assert.equal(recorded.status, 'failed'); assert.equal(Number(recorded.actual_usd), 0);
+  const recorded = (await steps(run.id))[0]; assert.equal(recorded.status, 'unknown'); assert.equal(Number(recorded.actual_usd), 0);
   assert.equal((await slice(run, { toolRegistry: stalled })).claimed, false); assert.equal(reads, 1);
 });
 
@@ -979,7 +979,7 @@ test('explicit cancellation interrupts generation and saves the partial answer',
     setTimeout(() => { store.cancel(run.id, randomUUID()).catch(() => {}); }, 5);
   } }), { headers: { 'content-type': 'text/event-stream' } });
   const outcome = await slice(run); assert.equal(outcome.run.status, 'cancelled'); assert.equal(posts.length, 1);
-  assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved partial answer.'); assert.equal((await steps(run.id))[0].status, 'failed');
+  assert.equal((await store.get(run.id)).messages.at(-1).content, 'Saved partial answer.'); assert.equal((await steps(run.id))[0].status, 'unknown');
 });
 
 test('Work can exceed eight model rounds while concurrent workers still claim only once', async () => {
@@ -1038,3 +1038,7 @@ test('event replay returns every persisted page without restarting a completed r
   assert.equal(replay.statusCode, 200); assert.match(replay.chunks.join(''), /event: run_completed/); assert.equal(replay.chunks.filter(chunk => chunk.includes('event: text_delta')).length, 120); assert.equal(fetches.length, 0);
 });
 test('steering during a model response is acknowledged once and applied before completion',async()=>{const {run}=await start(),b={run_id:run.id,request_id:randomUUID(),text:'Use a shorter answer.'};let calls=0;generation=async payload=>{if(++calls===1){assert.equal((await http('run_steer',b)).statusCode,200);assert.equal((await http('run_steer',b)).statusCode,200);}else assert.equal(payload.messages.filter(m=>m.content===b.text).length,1);return stream({content:'Done.'});};assert.equal((await slice(run)).run.status,'completed');assert.equal(calls,2);const ev=(await store.events(run.id)).events;for(const kind of ['steer_received','steer_applied','run_completed'])assert.equal(ev.filter(e=>e.type===kind).length,1);});
+test('worker alone collects a stored Chrome open receipt then resumes the model without dispatching twice',async()=>{
+ const devices=require('../lib/studio-devices'),scheduler=require('../lib/studio-scheduler'),env2={...env,STUDIO_WORKER_SECRET:'w'.repeat(43)};const d={db,env:env2,actor};const code=await devices.pairStart({name:'fixture Chrome',allow_browser:true},d);const pair=await devices.exchange({pairing_code:code.pairing_code,platform:'Chrome MV3',roots:[],capabilities:['browser']},d);const device=await devices.authenticate({headers:{authorization:'Bearer '+pair.device_token}},d);let rounds=0;generation=async()=>++rounds===1?stream({calls:[callTool('computer_action',{device_id:device.key,operation:'browser_open',args:{url:'https://fixture.test/'}})]}):stream({content:'Observed the saved result.'});const {run}=await start();assert.equal((await slice(run,{toolRegistry:nativeTools})).run.status,'waiting');const claimed=await devices.poll(device,d);assert.equal(claimed.job.operation,'browser_open');await devices.result(device,{job_id:claimed.job.id,claim_token:claimed.job.claim_token,status:'completed',result:{opened:true}},d);const res=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+env2.STUDIO_WORKER_SECRET}},res,{...deps(),env:env2,toolRegistry:nativeTools});assert.equal(res.body.processed,1);assert.equal((await store.get(run.id)).run.status,'completed');assert.equal(posts.length,2);assert.equal((await devices.poll(device,d)).job,null);assert.equal((await steps(run.id)).filter(x=>x.name==='computer_action').length,1);
+});
+test('complex Work cannot end on an unsupported completion claim or loop indefinitely',async()=>{const {run}=await start({p_text:'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.'});generation=async()=>stream({content:'All done!'});const result=await slice(run);assert.equal(result.run.status,'waiting');const saved=await store.get(run.id);assert.equal(saved.checkpoint.wait_reason,'OBJECTIVES_UNRESOLVED');assert.equal(saved.checkpoint.objectives.items.length,3);assert.ok(posts.length<=3);assert.ok(!((await store.events(run.id)).events.some(e=>e.type==='run_completed')));});

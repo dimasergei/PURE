@@ -722,7 +722,7 @@
     const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: workedLabel(run), failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
     const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
     let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
-    if (run.status === 'running' || run.status === 'waiting' && ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { statusState = 'running'; icon = 'tool'; label = liveStep ? 'Working' : run.status === 'waiting' ? 'Working' : labels.running; }
+    if (run.status === 'running' || run.status === 'waiting' && ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { statusState = 'running'; icon = 'tool'; label = liveStep ? (window.PureStudioModules.activity?.present(liveStep,activityStepState(liveStep,run))?.label || 'Working') : run.status === 'waiting' ? 'Working' : run.route ? 'Thinking' : labels.running; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
     status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(node('span', 'st-activity-label', label)); heading.append(status);
     const disclosure = run.steps?.length ? node('details', 'st-activity-disclosure') : null;
@@ -758,7 +758,7 @@
         const labelText = presentation?.label || words[stepState.state === 'running' ? 0 : stepState.state === 'completed' ? 1 : 2];
         const label = node('span', 'st-step-label', labelText);
         summary.setAttribute('aria-label', labelText);
-        summary.append(label);
+        const logo=window.PureStudioModules.apps?.icon(step.app);if(logo)summary.append(logo);summary.append(label);
         const details = node('div', 'st-step-details');
         const description = presentation?.description || (stepState.state === 'running' ? 'This step is in progress.' : stepState.state === 'completed' ? 'This step finished.' : stepState.state === 'failed' ? 'This step could not be completed.' : 'This step has paused.');
         details.append(node('p', null, description));

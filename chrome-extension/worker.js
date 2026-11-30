@@ -81,6 +81,7 @@ function page(op, a, origin, seed) {
   if (
     [
       "browser_click",
+      "browser_choose",
       "browser_fill",
       "browser_upload",
       "browser_download",
@@ -91,7 +92,7 @@ function page(op, a, origin, seed) {
       op === "browser_key" ? document.activeElement : state?.get(a.selector);
     if (!el?.isConnected || !safe(el) || !el.getClientRects().length)
       return { stale: true };
-    if (op === "browser_upload") {
+    if(op==="browser_choose"){if(!el.matches("select")||!Array.from(el.options).some(o=>o.value===a.value&&!o.disabled))throw Error("Option unavailable");el.value=a.value;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}else if (op === "browser_upload") {
       if (!el.matches("input[type=file]")) throw Error("Not a file picker");
       const dt = new DataTransfer();
       dt.items.add(
@@ -150,7 +151,7 @@ function page(op, a, origin, seed) {
     map.set(ref, el);
     elements.push({
       ref,
-      tag: el.tagName.toLowerCase(),
+      tag: el.tagName.toLowerCase(),...(el.matches("select")?{options:Array.from(el.options).slice(0,25).map(o=>({label:o.label.slice(0,64),value:o.value.slice(0,100)}))}:{}),
       label: (
         el.getAttribute("aria-label") ||
         el.labels?.[0]?.innerText ||
@@ -252,11 +253,12 @@ async function act(j, e) {
   const t = await owned(s, s.id),
     origin = await allowed(t.url);
   await check(j, e);
+  if(op==='browser_close'){await owned(s,s.id);if(e!==epoch)throw Error('Stopped');await chrome.tabs.remove(s.id);s.id=null;await chrome.storage.session.set({['scope:'+j.run_id]:s});return {closed:true};}
   if (op === "browser_back") {
     await chrome.tabs.goBack(s.id);
     return { navigated: true };
   }
-  if (op === "browser_screenshot") {
+  if (op === "browser_screenshot" || op === "browser_accessibility") {
     const target = { tabId: s.id };
     await chrome.debugger.attach(target, "1.3");
     try {
@@ -266,6 +268,7 @@ async function act(j, e) {
           throw Error("Capture cancelled: tab changed");
       };
       await verify();
+      if(op==='browser_accessibility'){const {nodes}=await chrome.debugger.sendCommand(target,'Accessibility.getFullAXTree',{depth:4});await verify();return {roles:nodes.filter(n=>!n.ignored).slice(0,100).map(n=>({role:n.role?.value,children:n.childIds?.length||0})),notice:'Structural roles only; values omitted.'};}
       const shot = await chrome.debugger.sendCommand(
         target,
         "Page.captureScreenshot",
@@ -283,6 +286,7 @@ async function act(j, e) {
     ![
       "browser_snapshot",
       "browser_click",
+      "browser_choose",
       "browser_fill",
       "browser_scroll",
       "browser_upload",
@@ -296,7 +300,8 @@ async function act(j, e) {
   const previous = await read("document");
   const effect = [
     "browser_click",
-    "browser_fill",
+    "browser_choose",
+      "browser_fill",
     "browser_upload",
     "browser_download",
     "browser_key",

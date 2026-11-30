@@ -82,3 +82,8 @@ downloads use a new filename and never replace an existing file. The companion
 is not a background service until you configure it with your operating system's
 normal service or startup manager. It cannot operate while the machine is off,
 asleep, or disconnected.
+
+## Optional macOS native helper (1.1)
+On macOS 14+ compile the included source once from the extracted Companion directory: `xcrun swiftc -O pure-desktop.swift -o pure-desktop`. Run `./pure-desktop authorize` in your normal login session and review macOS Accessibility and Screen Recording prompts. Keep the binary at a stable path. The helper has no network service. It runs via the existing opted-in paired shell and its job journal, cancellation and activity log. Shell is powerful OS-user access, not an app sandbox. Use APIs and Chrome instead whenever possible.
+
+Choose locally which apps may be targeted by writing a JSON array of bundle identifiers to `~/.pure-studio/desktop-apps.json`. The supported set is Calculator, TextEdit, and Preview (`com.apple.calculator`, `com.apple.TextEdit`, `com.apple.Preview`). `permissions` only checks access. `launch BUNDLE`, `switch BUNDLE`, `inspect BUNDLE`, `screenshot BUNDLE new-file.jpg`, `click BUNDLE x y`, `key BUNDLE Tab` and `type BUNDLE` (one line on stdin) operate on the approved app. Click coordinates are relative to the active window. Keep screenshots in an approved work folder. No password manager, global hotkey driver, clipboard harvesting, or whole-screen recording. Ctrl+C stops Companion; revoke it in Studio to disable remote dispatch.

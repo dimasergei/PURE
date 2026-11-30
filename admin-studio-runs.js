@@ -51,6 +51,7 @@
         else delete step.error;
         if (apps.has(data.app)) step.app = data.app;
         else if (data.app !== undefined && !apps.has(data.app)) delete step.app;
+        if(!step.app && previous.app)step.app=previous.app;
         if (index < 0) current.steps.push(step); else current.steps[index] = step;
       } else if(type==='steer_received'||type==='steer_applied'){current.steering=type==='steer_applied'?'Instruction applied':'Instruction received';} else if (type === 'artifact') {
         const artifact = data.artifact || data;

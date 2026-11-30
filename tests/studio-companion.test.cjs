@@ -48,7 +48,7 @@ test('download package is deterministic, complete, and its manifest matches ever
   const {build}=require('../studio-build.cjs'),root=path.resolve(__dirname,'..');await build({root,out});
   const bytes=await fs.readFile(path.join(out,'downloads/pure-studio-companion.zip')),manifest=JSON.parse(await fs.readFile(path.join(out,'downloads/pure-studio-companion-manifest.json'),'utf8'));
   assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.archive_sha256);
-  const zip=await require('jszip').loadAsync(bytes);assert.equal(Object.keys(zip.files).length,4);
+  const zip=await require('jszip').loadAsync(bytes);assert.equal(Object.keys(zip.files).length,5);
   for(const [file,info]of Object.entries(manifest.files)){const content=await zip.file('pure-studio-companion/'+file).async('nodebuffer');assert.equal(content.length,info.bytes);assert.equal(createHash('sha256').update(content).digest('hex'),info.sha256);assert.deepEqual(content,await fs.readFile(path.join(root,'companion',file)));}
   await build({root,out});assert.deepEqual(await fs.readFile(path.join(out,'downloads/pure-studio-companion.zip')),bytes);
 });

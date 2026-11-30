@@ -89,7 +89,7 @@ const { chromium } = require("../companion/node_modules/playwright"),
     await job("browser_open", { url: "https://fixture.test/second" });
     await job("browser_select", { index: 0 });
     assert.equal((await job("browser_tabs")).tabs.length, 2);
-    assert.equal(original.url(), "about:blank");
+    assert.equal(original.url(), "about:blank");assert.ok((await job('browser_accessibility')).roles.length);await page.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<select><option value="one">One</option><option value="two">Two</option></select>'));const select=(await job('browser_snapshot')).elements.find(el=>el.tag==='select');await job('browser_choose',{selector:select.ref,value:'two'});assert.equal(await page.locator('select').inputValue(),'two');await job('browser_select',{index:1});await job('browser_close');await job('browser_select',{index:0});assert.equal((await job('browser_tabs')).tabs.length,1);
     await assert.rejects(
       job("browser_open", { url: "chrome://settings/" }),
       /Grant/,

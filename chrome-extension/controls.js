@@ -27,17 +27,18 @@ for (const op of ["pair", "grant", "start", "stop"])
     }
   };
 
+chrome.storage.local.get('uploadLimit').then(r=>{$('uploadLimit').value=r.uploadLimit||1});$('uploadLimit').onchange=()=>chrome.storage.local.set({uploadLimit:Math.min(5,Math.max(1,Number($('uploadLimit').value)||1))});
 $("file").onchange = async () => {
   try {
     const f = $("file").files[0],
       u = new URL($("site").value);
     if (
       !f ||
-      f.size > 1048576 ||
+      f.size > 1048576*Math.min(5,Math.max(1,Number($("uploadLimit").value)||1)) ||
       u.protocol !== "https:" ||
       !(await chrome.permissions.contains({ origins: [u.origin + "/*"] }))
     )
-      throw Error("Grant the destination site and choose a file up to 1 MiB");
+      throw Error("Grant the destination site and choose a file within the configured size limit");
     const fr = new FileReader();
     fr.onload = async () => {
       await chrome.storage.session.set({
