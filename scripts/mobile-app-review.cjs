@@ -141,13 +141,18 @@ function auditOrderTheme(scopeSelector = '.uc-order-editor') {
     return true;
   };
   const label = element => (element.id ? '#' + element.id : element.tagName.toLowerCase() + (typeof element.className === 'string' ? '.' + element.className.trim().split(/\s+/).filter(Boolean).join('.') : '')).replace(/\.$/, '');
-  const issues = [], whiteSurfaces = [], controls = [], text = [], outside = [];
+  const issues = [], whiteSurfaces = [], controls = [], choiceControls = [], text = [], outside = [];
   for (const element of [scope, ...scope.querySelectorAll('*')]) {
     if (!rendered(element) || ['OPTION', 'SCRIPT', 'STYLE', 'SVG', 'PATH'].includes(element.tagName)) continue;
     const css = style(element), rect = element.getBoundingClientRect(), bg = background(element);
     const disabled = element.matches(':disabled') || Boolean(element.closest('[disabled],[aria-disabled="true"]'));
     const control = element.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea');
     const name = label(element);
+    if (element.matches('input[type="checkbox"],input[type="radio"]')) {
+      const choice = { element: name, type: element.type, width: rect.width, height: rect.height, padding: css.padding, checked: element.checked, focused: element === document.activeElement };
+      choiceControls.push(choice);
+      if (Math.abs(rect.width - rect.height) > 2) issues.push({ ...choice, type: 'stretched-choice-control', controlType: choice.type });
+    }
     if (element.matches('section,article,div,form,fieldset,details,dl,aside,.psl-rate') && rect.width >= 160 && rect.height >= 48 && luminance(bg) > 0.65) {
       whiteSurfaces.push({ element: name, background: css.backgroundColor, effectiveBackground: bg.slice(0, 3), width: Math.round(rect.width), height: Math.round(rect.height) });
     }
@@ -170,14 +175,14 @@ function auditOrderTheme(scopeSelector = '.uc-order-editor') {
     } else text.push(record);
     if (!disabled && (ratio == null || ratio + 0.01 < minimum)) issues.push({ type: 'text-contrast', ...record });
   }
-  return { issues, whiteSurfaces, outside, controls, text, checkedText: text.length, checkedControls: controls.length };
+  return { issues, whiteSurfaces, outside, controls, choiceControls, text, checkedText: text.length, checkedControls: controls.length };
 }
 
 async function checkAudit(browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
-    await page.setContent('<style>html,body{background:#080808;color:#eee;color-scheme:dark}section{width:300px;padding:12px}input,select{background:#171717;color:#eee;-webkit-text-fill-color:#eee}</style><section id="review"><p>Visible text</p><select><option value="ready">Ready to ship</option></select><input value="Filled value"><input disabled value="Disabled"><div hidden>Hidden text</div></section>');
+    await page.setContent('<style>html,body{background:#080808;color:#eee;color-scheme:dark}section{width:300px;padding:12px}input,select{background:#171717;color:#eee;-webkit-text-fill-color:#eee}input[type="radio"]{width:18px;height:18px;padding:0;box-sizing:border-box}</style><section id="review"><p>Visible text</p><select><option value="ready">Ready to ship</option></select><input value="Filled value"><input disabled value="Disabled"><input type="radio"><div hidden>Hidden text</div></section>');
     const good = await page.evaluate(auditOrderTheme, '#review');
     assert.equal(good.issues.length, 0, 'The audit must accept readable dark controls.');
     assert.equal(good.whiteSurfaces.length, 0);
@@ -191,7 +196,10 @@ async function checkAudit(browser) {
     await page.locator('#review').evaluate(element => { element.style.background = '#080808'; element.style.color = '#eee'; element.querySelector('select').style.webkitTextFillColor = '#eee'; element.querySelector('input:disabled').style.webkitTextFillColor = '#111'; });
     const disabled = await page.evaluate(auditOrderTheme, '#review');
     assert.equal(disabled.issues.length, 0, 'Disabled text must not be treated as enabled selected values.');
-    process.stdout.write('PURE_UI_AUDIT_SELF_TEST:' + JSON.stringify({ engine, passed: 4 }) + '\n');
+    await page.locator('input[type="radio"]').evaluate(element => { element.style.height = '44px'; });
+    const stretched = await page.evaluate(auditOrderTheme, '#review');
+    assert(stretched.issues.some(issue => issue.controlType === 'radio'), 'A stretched rate-selection radio must fail the geometry gate.');
+    process.stdout.write('PURE_UI_AUDIT_SELF_TEST:' + JSON.stringify({ engine, passed: 5 }) + '\n');
   } finally { await context.close(); }
 }
 
@@ -274,7 +282,9 @@ async function reviewDetail(page, result, kind) {
     // the real international form without requesting rates or buying postage.
     await page.getByLabel('Country code (US, CA, etc.)', { exact: true }).fill('US');
     await capture('postage-customs', '.psl-customs', ['.psl-customs:not([hidden]) input']);
-    await page.getByLabel('Duties and import taxes', { exact: true }).selectOption('DDP');
+    // This wrapping label also contains its option text. Match the visible
+    // caption prefix, then verify the actual selected value in the audit.
+    await page.getByLabel(/^Duties and import taxes/).selectOption('DDP');
     await capture('postage-customs-selected', '.psl-customs select', ['.psl-customs select']);
     const billing = await openTask(page, 'billing');
     await capture('postage-billing', billing, [billing + ' a']);

@@ -223,6 +223,7 @@ html[data-admin-theme] body dialog.uc-order-editor button.psl-open {
   padding: 12px 2px !important; border-radius: 0 !important; font-size: .9375rem !important;
 }
 html[data-admin-theme] body dialog.uc-order-editor button.uc-address-edit {
+  color: var(--ap-text) !important; -webkit-text-fill-color: currentColor !important;
   background: transparent !important; padding: 8px !important;
 }
 html[data-admin-theme] body dialog.uc-order-editor :is(button.psl-open,button.uc-address-edit):hover {
