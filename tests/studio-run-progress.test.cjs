@@ -69,3 +69,41 @@ test('a scheduler restart clears the previous offline wait before new model work
   assert.equal(h.runs.snapshot().device_wait, null); assert.equal(h.runs.snapshot().reason, '');
   assert.equal(h.runs.snapshot().progress.message, 'Reviewing the completed browser result.'); h.runs.detach();
 });
+
+test('unchanged saved-run polls do not publish redundant UI updates and reconnection remains visible', async () => {
+  let fail = false;
+  const h = harness(async action => {
+    if (fail) throw new Error('Synthetic disconnected transport');
+    return { run: { id: runId, thread_id: threadId, status: 'running', mode: 'work', last_seq: 1 }, events: action.startsWith('run&id=') ? [started] : [] };
+  });
+  await h.runs.load(runId); await settle(); const before = h.changes.length;
+  for (let i = 0; i < 10; i++) { h.fire(1800); await settle(); }
+  assert.equal(h.changes.length, before, 'ten empty polls do not re-render the composer or activity');
+  fail = true; h.fire(1800); await settle(); assert.equal(h.runs.snapshot().connection_state, 'reconnecting'); assert.equal(h.changes.length, before + 1);
+  fail = false; h.fire(3600); await settle(); assert.equal(h.runs.snapshot().connection_state, 'connected'); assert.equal(h.changes.length, before + 2); h.runs.detach();
+});
+
+test('a terminal event and its cancellation response finish only once', async () => {
+  let cancelled = false;
+  const receipt = event(2, 'run_cancelled', { run: { id: runId, thread_id: threadId, status: 'cancelled', last_seq: 2 }, output_text: 'Partial result.' });
+  const h = harness(async action => {
+    if (action === 'run_cancel') { cancelled = true; return { run: receipt.payload.run, events: [receipt] }; }
+    return { run: { id: runId, thread_id: threadId, status: cancelled ? 'cancelled' : 'running', last_seq: cancelled ? 2 : 1 }, events: action.startsWith('run&id=') ? [started] : [] };
+  });
+  await h.runs.load(runId); await settle(); await h.runs.cancel(); await settle();
+  assert.deepEqual(h.finishes, ['cancelled']); assert.equal(h.runs.snapshot().text, 'Partial result.'); assert.equal(h.runs.active(), false); h.runs.detach();
+});
+
+test('an older foreground poll cannot undo completion already received on the live stream', async () => {
+  let output, release;
+  const stream = new ReadableStream({ start(controller) { output = controller; output.enqueue(encode(started)); } });
+  const h = harness(async action => {
+    if (action === 'run_start') return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+    return new Promise(resolve => { release = () => resolve({ run: { id: runId, thread_id: threadId, status: 'running', last_seq: 1 }, events: [] }); });
+  });
+  const pending = h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' }); await settle(); const refresh = h.runs.refresh(); await settle();
+  output.enqueue(encode(event(2, 'run_completed', { run: { id: runId, thread_id: threadId, status: 'completed', last_seq: 2 }, output_text: 'Completed result.' }))); output.close(); await pending;
+  release(); await refresh; await settle();
+  assert.equal(h.runs.snapshot().status, 'completed'); assert.equal(h.runs.active(), false); assert.deepEqual(h.finishes, ['completed']);
+  assert.equal(h.runs.snapshot().text, 'Completed result.'); assert.equal(h.timers.size, 0); h.runs.detach();
+});

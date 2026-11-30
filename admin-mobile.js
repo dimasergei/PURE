@@ -2,13 +2,20 @@
   'use strict';
   const auth = window.PureAdminAuth, $ = id => document.getElementById(id), home = document.body.dataset.mobilePage === 'home';
   let generation = 0, loading = false, overviewTask = null, overviewController = null, foregroundTask = null;
-  let loadedAt = 0, loadedRange = '';
+  let loadedAt = 0, loadedRange = '', renderedOrders = '', renderedPaid = '';
   const overviewFreshness = 15000, overviewTimeout = 20000;
-  const number = new Intl.NumberFormat();
-  function message(text) { $('pm-notice').textContent = text || ''; $('pm-notice').hidden = !text; }
-  function money(cents, currency) { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency, currencyDisplay: 'code' }).format(cents / 100); } catch { return number.format(cents / 100) + ' ' + currency; } }
+  const number = home ? new Intl.NumberFormat() : null, currencies = new Map();
+  let updatedTime;
+  function text(node, value) { if (node.textContent !== value) node.textContent = value; }
+  function message(value) { text($('pm-notice'), value || ''); $('pm-notice').hidden = !value; }
+  function money(cents, currency) {
+    try {
+      if (!currencies.has(currency)) currencies.set(currency, new Intl.NumberFormat(undefined, { style: 'currency', currency, currencyDisplay: 'code' }));
+      return currencies.get(currency).format(cents / 100);
+    } catch { return number.format(cents / 100) + ' ' + currency; }
+  }
   function clear() {
-    generation++; overviewController?.abort(); overviewController = null; overviewTask = null; loading = false; loadedAt = 0; loadedRange = '';
+    generation++; overviewController?.abort(); overviewController = null; overviewTask = null; loading = false; loadedAt = 0; loadedRange = ''; renderedOrders = ''; renderedPaid = '';
     if (home) {
       $('pm-app').hidden = true; $('pm-app').setAttribute('aria-busy', 'false'); $('pm-login').hidden = false; $('pm-recent').replaceChildren();
       for (const id of ['pm-paid','pm-orders','pm-fulfillment','pm-pending']) $(id).textContent = '—';
@@ -16,16 +23,32 @@
     } else $('pm-menu').hidden = true;
   }
   function renderOrders(orders) {
+    const rows = orders.filter(value => value.source !== 'research_subscription').slice(0, 5).map(order => ({
+      title: order.order_number || 'Order',
+      status: String(order.fulfillment_status || 'unfulfilled').replaceAll('_', ' '),
+      amount: money(order.total_cents || 0, order.currency || 'USD')
+    }));
+    const signature = JSON.stringify(rows);
+    if (signature === renderedOrders) return;
     const list = $('pm-recent'); list.replaceChildren();
-    for (const order of orders.filter(value => value.source !== 'research_subscription').slice(0, 5)) {
+    for (const order of rows) {
       const row = document.createElement('a'); row.className = 'pm-row'; row.href = '/admin-orders.html';
       const main = document.createElement('div'); main.className = 'pm-row-main';
-      const title = document.createElement('strong'); title.textContent = order.order_number || 'Order';
-      const subtitle = document.createElement('small'); subtitle.textContent = String(order.fulfillment_status || 'unfulfilled').replaceAll('_', ' ');
-      const value = document.createElement('span'); value.className = 'pm-row-value'; value.textContent = money(order.total_cents || 0, order.currency || 'USD');
+      const title = document.createElement('strong'); title.textContent = order.title;
+      const subtitle = document.createElement('small'); subtitle.textContent = order.status;
+      const value = document.createElement('span'); value.className = 'pm-row-value'; value.textContent = order.amount;
       main.append(title, subtitle); row.append(main, value); list.append(row);
     }
     if (!list.childElementCount) { const empty = document.createElement('p'); empty.className = 'pm-empty'; empty.textContent = 'No orders in this period.'; list.append(empty); }
+    renderedOrders = signature;
+  }
+  function renderPaid(totals) {
+    const amounts = totals.map(total => money(total.total_cents, total.currency)), signature = JSON.stringify(amounts);
+    if (signature === renderedPaid) return;
+    const paid = $('pm-paid'); paid.replaceChildren();
+    if (!amounts.length) paid.textContent = '—';
+    for (const [index, amount] of amounts.entries()) { const item = document.createElement(index ? 'small' : 'span'); item.textContent = amount; paid.append(item); }
+    renderedPaid = signature;
   }
   function load({ force = false } = {}) {
     if (!home || !auth.authenticated || !auth.canAccess('orders')) return Promise.resolve();
@@ -46,12 +69,11 @@
         if (controller.signal.aborted || ticket !== generation || !auth.authenticated) return;
         if (!response.ok || !data.overview) throw new Error(data.error || 'Your overview could not load.');
         const value = data.overview;
-        $('pm-orders').textContent = number.format(value.orders); $('pm-fulfillment').textContent = number.format(value.needs_fulfillment); $('pm-pending').textContent = number.format(value.pending_payment);
-        $('pm-paid').replaceChildren();
-        if (!value.paid_order_value.length) $('pm-paid').textContent = '—';
-        for (const [index, total] of value.paid_order_value.entries()) { const item = document.createElement(index ? 'small' : 'span'); item.textContent = money(total.total_cents, total.currency); $('pm-paid').append(item); }
+        text($('pm-orders'), number.format(value.orders)); text($('pm-fulfillment'), number.format(value.needs_fulfillment)); text($('pm-pending'), number.format(value.pending_payment));
+        renderPaid(value.paid_order_value);
         renderOrders(data.orders || []); loadedAt = Date.now(); loadedRange = range;
-        $('pm-updated').textContent = 'Updated ' + new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date());
+        updatedTime ||= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+        text($('pm-updated'), 'Updated ' + updatedTime.format(new Date()));
       } catch (error) {
         if (ticket === generation && auth.authenticated) {
           message(controller.signal.aborted ? 'The update took too long. Tap Refresh to try again.' : error.message || 'Connection interrupted. Tap Refresh to try again.');
@@ -69,8 +91,8 @@
   async function open() {
     if (!auth.authenticated) return;
     if (home) { $('pm-login').hidden = true; $('pm-app').hidden = false; } else { $('pm-menu').hidden = false; $('pm-username').textContent = auth.username; $('pm-role').textContent = auth.role === 'ADMIN' ? 'Administrator' : 'Team'; }
-    $('pm-profile').textContent = auth.username.slice(0, 2).toUpperCase();
-    for (const node of document.querySelectorAll('[data-admin-workspace]')) node.hidden = !auth.canAccess(node.dataset.adminWorkspace);
+    text($('pm-profile'), auth.username.slice(0, 2).toUpperCase());
+    for (const node of document.querySelectorAll('[data-admin-workspace]')) { const hidden = !auth.canAccess(node.dataset.adminWorkspace); if (node.hidden !== hidden) node.hidden = hidden; }
     if (home) await load();
   }
   window.addEventListener('pure-admin-auth-change', () => { if (!auth.authenticated) { clear(); if (!home) location.replace('/admin-mobile-home.html'); } else void open(); });

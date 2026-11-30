@@ -6,15 +6,29 @@
   const apps = new Set(['github', 'vercel', 'supabase', 'gmail', 'stripe', 'tavily', 'chrome', 'chromium', 'venice', 'openai']);
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   modules.runs = ctx => {
-    let current = null, generation = 0, controller = null, timer = null, pending = false, hydrating = false, observing = null, pollFailures = 0;
+    let current = null, generation = 0, controller = null, timer = null, pending = false, hydrating = false, observing = null, pollFailures = 0, notificationKey = '', finishedId = null;
     const snapshot = () => current;
     const active = () => Boolean(pending || (current && !terminal(current.status)));
     const live = ticket => ticket === generation && ctx.allowed();
     function detach(clear = true) {
-      generation++; if (controller) controller.abort(); controller = null; if (timer) clearTimeout(timer); timer = null; pending = false; hydrating = false; observing = null; pollFailures = 0;
+      generation++; if (controller) controller.abort(); controller = null; if (timer) clearTimeout(timer); timer = null; pending = false; hydrating = false; observing = null; pollFailures = 0; notificationKey = ''; finishedId = null;
       if (clear) current = null;
     }
-    function notify() { if (!hydrating) ctx.onChange?.(current, pending); }
+    function notify() {
+      if (hydrating) return;
+      // Saved-run polling may return the same snapshot many times. Event sequence
+      // numbers cover progress/tool changes; these scalar fields cover snapshots
+      // and local controls without serializing the reply or receipt history.
+      const key = JSON.stringify([pending, current && [current.id, current.thread_id, current.mode, current.status, current.seq, current.advertised_seq, current.activity_revision, current.connection_state, current.cancelling, current.cancel_requested, current.approving, current.steering, current.finished_at, current.selected_model, current.wait_reason, current.reason, current.retry_at, current.error]]);
+      if (key === notificationKey) return;
+      notificationKey = key; ctx.onChange?.(current, pending);
+    }
+    function finished(thread = null, options) {
+      if (hydrating || !current?.id || !terminal(current.status) || finishedId === current.id) return;
+      // A terminal receipt can arrive through SSE, polling and the Stop response.
+      // Reconcile its saved conversation and files once for this attachment.
+      finishedId = current.id; ctx.onFinished?.(current, thread, options);
+    }
     const cleanProgress = value => typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 500).trim() : '';
     function progress(value) {
       current.progress_updates ||= [];
@@ -32,6 +46,13 @@
       current = { ...(current || { seq: 0, steps: [], artifacts: [] }), ...run, text, id: run.id || run.run_id };
       if (current.route) current.route.reason = routeReason(current.route.reason);
       const seq = run.last_seq ?? run.last_event_seq; if (Number.isSafeInteger(seq)) current.advertised_seq = seq;
+    }
+    function acceptSnapshot(run) {
+      const seq = run?.last_seq ?? run?.last_event_seq;
+      // A foreground read may finish after newer SSE events. Keep the newer
+      // event state, particularly a completed/cancelled run, in that race.
+      if (current?.id === (run?.id || run?.run_id) && (Number.isSafeInteger(seq) && seq < (current.seq || 0) || terminal(current.status) && run?.status && !terminal(run.status))) return;
+      accept(run);
     }
     function waitingMessage(data) {
       const value = data.retry_at, time = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) ? Date.parse(value) : NaN;
@@ -89,7 +110,7 @@
       else if (type === 'tool_approval' && current.approval?.step_key === data.step_key) { current.approval = null; current.status = 'queued'; current.reason = ''; current.wait_reason = null; }
       else if (['run_completed', 'run_failed', 'run_cancelled'].includes(type)) {
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
-        current.reason = ''; current.retry_at = null; current.approval = null; current.error = data.message || data.code || ''; if (!hydrating) ctx.onFinished?.(current, data.thread || null);
+        current.reason = ''; current.retry_at = null; current.approval = null; current.error = data.message || data.code || ''; finished(data.thread || null);
       }
       if (type !== 'text_delta') current.activity_revision = (current.activity_revision || 0) + 1;
       notify();
@@ -129,8 +150,8 @@
         if (!live(ticket)) return;
         const wasTerminal = terminal(current.status), beforeSeq = current.seq;
         for (const item of result.events || []) event(item, ticket);
-        if (result.run) accept(result.run); pollFailures = 0; current.connection_state = 'connected'; notify();
-        if (!wasTerminal && terminal(current.status) && !(result.events || []).some(item => item.seq > beforeSeq && ['run_completed', 'run_failed', 'run_cancelled'].includes(item.type))) ctx.onFinished?.(current, null);
+        if (result.run) acceptSnapshot(result.run); pollFailures = 0; current.connection_state = 'connected'; notify();
+        if (!wasTerminal && terminal(current.status) && !(result.events || []).some(item => item.seq > beforeSeq && ['run_completed', 'run_failed', 'run_cancelled'].includes(item.type))) finished();
       } catch (error) { if (live(ticket) && current) { pollFailures++; current.connection_state = 'reconnecting'; notify(); } }
       if (live(ticket) && current && !pending && (current.seq < (current.advertised_seq || 0) || !terminal(current.status))) {
         if (timer) clearTimeout(timer);
@@ -146,7 +167,7 @@
         const response = await ctx.api(action, body, { stream: true, signal: controller.signal });
         if (!live(ticket)) return;
         if ((response.headers?.get('content-type') || '').includes('text/event-stream')) await stream(response, ticket);
-        else { const result = await response.json(); if (live(ticket)) { for (const item of result.events || []) event(item, ticket); accept(result.run); } }
+        else { const result = await response.json(); if (live(ticket)) { for (const item of result.events || []) event(item, ticket); acceptSnapshot(result.run); finished(result.thread || null); } }
       } catch (error) {
         if (!live(ticket)) return;
         if (current?.id) { if (!terminal(current.status)) { current.connection_state = 'reconnecting'; notify(); } }
@@ -165,17 +186,17 @@
         const result = await ctx.api('run&id=' + encodeURIComponent(id)); if (!live(ticket)) return;
         hydrating = true;
         try {
-          for (const item of result.events || []) event(item, ticket); accept(result.run);
+          for (const item of result.events || []) event(item, ticket); acceptSnapshot(result.run);
           for (let page = 0; live(ticket) && current && current.seq < (current.advertised_seq || 0) && page < 200; page++) {
             const before = current.seq, next = await ctx.api('run_events&id=' + encodeURIComponent(id) + '&after_seq=' + before);
             if (!live(ticket)) return;
-            for (const item of next.events || []) event(item, ticket); accept(next.run);
+            for (const item of next.events || []) event(item, ticket); acceptSnapshot(next.run);
             if (current.seq <= before) throw new Error('Saved work is still being synchronized. Reload it in a moment.');
           }
           const savedSeq = result.run?.last_seq ?? result.run?.last_event_seq;
           if (current && current.seq === savedSeq && typeof result.run.output_text === 'string') current.text = result.run.output_text;
         } finally { if (live(ticket)) hydrating = false; }
-        if (live(ticket) && current) { if (!terminal(current.status) && current.text) ctx.onText?.(current.text, current); else if (wasActive && terminal(current.status)) ctx.onFinished?.(current, null, { replay: true }); }
+        if (live(ticket) && current) { if (!terminal(current.status) && current.text) ctx.onText?.(current.text, current); else if (wasActive && terminal(current.status)) finished(null, { replay: true }); }
         notify();
       } catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket)) { pending = false; notify(); if (current && (!terminal(current.status) || current.seq < (current.advertised_seq || 0))) void updates(ticket); } }
@@ -186,8 +207,8 @@
       try {
         const result = await ctx.api('run_cancel', { run_id: current.id, request_id: crypto.randomUUID() });
         if (!live(ticket)) return;
-        for (const item of result.events || []) event(item, ticket); if (result.run) accept(result.run);
-        if (terminal(current.status)) { controller?.abort(); ctx.onFinished?.(current, result.thread || null); }
+        for (const item of result.events || []) event(item, ticket); if (result.run) acceptSnapshot(result.run);
+        if (terminal(current.status)) { controller?.abort(); finished(result.thread || null); }
         else if (!pending && ['queued', 'waiting'].includes(current.status)) { if (timer) clearTimeout(timer); timer = null; await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }); }
         else await updates(ticket);
       } catch (error) { if (live(ticket)) ctx.onError?.(error); }
@@ -201,8 +222,8 @@
       try {
         const result = await ctx.api('run_approve', { run_id: current.id, request_id: crypto.randomUUID(), step_key: current.approval.step_key, decision, ...(decision === 'respond' ? { input_responses: inputResponses } : {}) });
         if (!live(ticket)) return;
-        current.approval = null; accept(result.run);
-        if (terminal(current.status)) ctx.onFinished?.(current, result.thread || null);
+        current.approval = null; acceptSnapshot(result.run);
+        if (terminal(current.status)) finished(result.thread || null);
         else await execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 });
       }
       catch (error) { if (live(ticket)) ctx.onError?.(error); }
@@ -210,7 +231,7 @@
     }
     function steered(runId, result = {}) {
       if (current?.id !== runId || !ctx.allowed()) return;
-      if (result.run?.id === runId) accept(result.run);
+      if (result.run?.id === runId) acceptSnapshot(result.run);
       current.steering = result.applied ? 'Instruction applied' : 'Instruction received';
       if (['queued', 'running'].includes(current.status)) { current.reason = ''; current.wait_reason = null; current.retry_at = null; }
       notify();

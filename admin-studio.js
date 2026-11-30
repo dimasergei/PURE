@@ -10,6 +10,7 @@
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
+  let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null;
   const enhanced = () => ['ready', 'needs_connection', 'error'].includes(state.status?.capabilities?.agent?.state);
   const node = (tag, cls, text) => { const value = document.createElement(tag); if (cls) value.className = cls; if (text !== undefined) value.textContent = text; return value; };
   const button = (text, cls, action) => { const value = node('button', cls || 'st-button', text); value.type = 'button'; if (action) value.addEventListener('click', action); return value; };
@@ -228,8 +229,11 @@
     $('connection-title').textContent = !status ? 'Connecting to Studio…' : !status.configured ? 'Connect Venice AI' : 'The model connection needs attention';
     $('connection-detail').textContent = !status ? 'Loading your saved work and model catalogue.' : !status.configured ? 'Venice AI is not connected. You can prepare chats and context.' : status.error?.message || 'The provider could not be reached. Your saved conversations and context are still available.';
   }
-  function resizeComposer() {
+  function resizeComposer(force = false) {
     const input = $('input'), composer = $('composer'), hasText = Boolean(input.value);
+    const layout = [composer.dataset.primaryAction, composer.classList.contains('st-steering'), input.disabled, $('app').hidden, $('model-label').textContent].join(':');
+    if (force !== true && input.value === composerValue && layout === composerLayout) return;
+    composerValue = input.value; composerLayout = layout;
     composer.classList.remove('is-expanded'); input.style.height = 'auto';
     const minimum = Number.parseFloat(getComputedStyle(input).minHeight) || 36;
     input.style.height = minimum + 'px';
@@ -396,7 +400,24 @@
   function closeReplyMenus() { for(const menu of document.querySelectorAll('.st-reply-menu:not([hidden])')) { menu.hidden=true; menu.previousElementSibling?.setAttribute('aria-expanded','false'); const sub=menu.querySelector('.st-branch-submenu'); if(sub) sub.hidden=true; menu.querySelector('.st-branch-trigger')?.setAttribute('aria-expanded','false'); } }
   document.addEventListener('click',e=>{ if(!e.target.closest?.('.st-reply-actions')) closeReplyMenus(); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const menu=document.querySelector('.st-reply-menu:not([hidden])'); if(menu){ closeReplyMenus(); menu.previousElementSibling.focus(); } } });
+  function cancelReplyPaint() { if (replyPaint) { if (replyPaint.frame) window.cancelAnimationFrame(replyPaint.id); else clearTimeout(replyPaint.id); } replyPaint = null; }
+  function clearReplyPaint() { cancelReplyPaint(); replyFrame = null; }
+  function paintReply() {
+    cancelReplyPaint();
+    const frame = replyFrame;
+    if (!frame || !alive(frame.epoch, frame.selection) || state.thread.id !== frame.threadId || !state.thread.messages.includes(frame.message) || frame.message.status !== 'pending') { replyFrame = null; return; }
+    if (!frame.article?.isConnected) frame.article = [...$('messages').querySelectorAll('.is-assistant')].findLast(item => item.dataset.requestId === frame.message.request_id);
+    if (!frame.article) return;
+    const text = frame.message.content;
+    if (frame.painted === text) return;
+    const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
+    frame.article.hidden = !text; markdown(frame.article.querySelector('.st-message-content'), text); frame.painted = text;
+    if (follow) timeline.scrollTop = timeline.scrollHeight;
+  }
   function renderMessages(scroll = false) {
+    // The full render below already includes the latest in-memory text. A queued
+    // paint must not revisit detached nodes or a subsequently selected thread.
+    clearReplyPaint();
     const timeline = $('timeline'), atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
     const messages = state.thread.messages; $('empty').hidden = messages.length > 0 || state.loading; $('messages').replaceChildren();
     for (const [index, message] of messages.entries()) {
@@ -454,7 +475,7 @@
     if (!id || state.busy || state.streaming || (!reload && state.thread.id === id)) return;
     voice?.stop(); preserveDraft(); runs?.detach(); files?.clearSelection(); const epoch = state.epoch, selection = ++state.selection;
     state.loading = true; state.thread = blank(); state.thread.id = id; state.thread.title = state.threads.find(item => item.id === id)?.title || 'Conversation'; $('input').value = ''; notice(); streamStatus(); render();
-    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = { mode: 'auto_free' }; workspace?.useProject(state.thread.project_id || null, false); void restoreRun(id); files?.load(); } }
+    try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = { mode: 'auto_free' }; if (workspace) workspace.useProject(state.thread.project_id || null, false); else void files?.load(); void restoreRun(id); } }
     catch (error) { if (alive(epoch, selection)) { notice(failure(error), true); state.thread = blank(); } }
     finally { if (alive(epoch, selection)) { state.loading = false; render(true); if (state.thread.active_request) showRemoteRequest(); } }
   }
@@ -712,18 +733,19 @@
     const n=Math.max(1,Math.round(elapsed/1000)); return 'Worked for '+(n<60?n+'s':Math.floor(n/60)+'m'+(n%60?' '+n%60+'s':''));
   }
   function progressRows(run) {
-    const entries = [];
+    const entries = [], steps = new Map((run.steps || []).map(step => [step.id, step]));
+    const waits = new Map((run.progress_updates || []).filter(update => update.kind === 'progress' && update.phase === 'waiting').map(update => [update.step_id, update.seq]));
     for (const update of run.progress_updates || []) {
       if (update.kind === 'tool') {
-        const step = run.steps?.find(value => value.id === update.step_id);
+        const step = steps.get(update.step_id);
         if (!step) continue;
         // A persisted device wait describes this same pending tool more precisely.
         // Keep that single update instead of a generic waiting line beside it.
-        if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.step_id === step.id && (run.progress_updates || []).some(value => value.kind === 'progress' && value.phase === 'waiting' && value.step_id === step.id && value.seq > update.seq)) continue;
+        if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.step_id === step.id && waits.get(step.id) > update.seq) continue;
         const stepState = activityStepState(step, run), presenter = window.PureStudioModules.activity;
         entries.push({ key: update.key, seq: update.seq, message: presenter?.summary(step, stepState) || presenter?.present(step, stepState)?.label || 'Working on this step.', app: step.app, state: stepState.state });
       } else if (update.kind === 'progress' && update.message) {
-        const step = update.step_id && run.steps?.find(value => value.id === update.step_id);
+        const step = update.step_id && steps.get(update.step_id);
         // Once a receipt arrives, show the verified result instead of retaining
         // a stale "still waiting" heartbeat for the same operation.
         if (step && ['completed', 'failed'].includes(step.status)) continue;
@@ -1030,14 +1052,19 @@
       let message = state.thread.messages.findLast(item => item.role === 'assistant' && item.request_id === run.request_id && item.status === 'pending');
       if (!message) { message = { role: 'assistant', content: '', status: 'pending', request_id: run.request_id }; state.thread.messages.push(message); renderMessages(); }
       message.content = text; message.model = run.route?.model || run.selected_model || '';
-      const article = [...$('messages').querySelectorAll('.is-assistant')].findLast(item => item.dataset.requestId === run.request_id);
-      if (article) { article.hidden = !text; const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100; markdown(article.querySelector('.st-message-content'), text); if (follow) timeline.scrollTop = timeline.scrollHeight; }
+      if (replyFrame?.message !== message) { clearReplyPaint(); replyFrame = { epoch: state.epoch, selection: state.selection, threadId: state.thread.id, message, article: null, painted: null }; }
+      // Keep every fragment in state immediately. The first text/route reset is
+      // painted immediately; subsequent fragments share the next browser frame.
+      if (!text || !replyFrame.painted) paintReply();
+      else if (!replyPaint) replyPaint = typeof window.requestAnimationFrame === 'function' ? { frame: true, id: window.requestAnimationFrame(paintReply) } : { frame: false, id: setTimeout(paintReply, 16) };
     },
     onArtifact: artifact => files?.addArtifact(artifact),
     onError: error => { voice?.settle?.({ status: 'failed', message: failure(error) }); notice(failure(error), true); void selectThread(state.thread.id, true); },
     onFinished: async (run, savedThread, options = {}) => {
+      if (run.thread_id && run.thread_id !== state.thread.id) return;
+      if (replyFrame?.message.request_id === run.request_id) { if (typeof run.text === 'string') replyFrame.message.content = run.text; paintReply(); }
       const epoch = state.epoch, selection = state.selection, id = state.thread.id;
-      try { const result = savedThread ? { thread: savedThread } : await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(result.thread); render(); renderRun(); void files?.load(); if (run.status === 'completed' && !spokenRuns.has(run.id)) { spokenRuns.add(run.id); if (!options.replay) voice?.completed([...state.thread.messages].reverse().find(message => message.role === 'assistant' && message.request_id === run.request_id)?.content || run.text || ''); } }
+      try { const result = savedThread ? { thread: savedThread } : await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(result.thread); render(); void files?.load(); if (run.status === 'completed' && !spokenRuns.has(run.id)) { spokenRuns.add(run.id); if (!options.replay) voice?.completed([...state.thread.messages].reverse().find(message => message.role === 'assistant' && message.request_id === run.request_id)?.content || run.text || ''); } }
       catch (error) { if (alive(epoch, selection)) { const message = 'Reload this conversation to check the saved response. ' + failure(error); voice?.settle?.({ status: 'failed', message }); notice(message, true); } }
     }
   });
@@ -1074,7 +1101,7 @@
   $('composer').onsubmit = event => { event.preventDefault(); void send(); }; $('stop').onclick = stop;
   $('logout').onclick = async () => { try { await auth.logout(); } catch (error) { notice(failure(error), true); } };
   window.addEventListener('pure-admin-auth-change', event => { if (!event.detail?.authenticated || !allowed() || (state.identity && state.identity !== auth.username)) reset(); if (allowed()) void unlock(); });
-  window.addEventListener('pagehide', () => { voice?.stop(); runs?.detach(false); if (state.streaming) state.streaming.controller.abort(); });
+  window.addEventListener('pagehide', () => { paintReply(); voice?.stop(); runs?.detach(false); if (state.streaming) state.streaming.controller.abort(); });
   // Returning to the installed app or a suspended page only reads saved events.
   // It never posts a new task or a Continue request.
   const refreshSavedWork = () => { if (allowed() && document.visibilityState !== 'hidden') void runs?.refresh?.(); };
@@ -1083,7 +1110,12 @@
   window.addEventListener('pageshow', refreshSavedWork);
   window.addEventListener('online', refreshSavedWork);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') voice?.stop(); else refreshSavedWork(); });
-  window.addEventListener('resize', resizeComposer);
+  window.addEventListener('resize', () => resizeComposer(true));
+  if (window.ResizeObserver) {
+    let width = null;
+    new ResizeObserver(entries => { const next = entries[0]?.contentRect.width; if (next > 0 && next !== width) { width = next; resizeComposer(true); } }).observe($('composer'));
+  }
+  document.fonts?.ready.then(() => resizeComposer(true));
   $('add-open').onclick = () => { const open = $('add-menu').hidden; $('add-menu').hidden = !open; $('add-open').setAttribute('aria-expanded', String(open)); if (open) $('add-menu').querySelector('button:not([hidden]):not(:disabled)')?.focus(); };
   $('add-open').addEventListener('keydown', event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); if ($('add-menu').hidden) $('add-open').click(); if (event.key === 'ArrowUp') [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')].at(-1)?.focus(); } });
   $('add-menu').addEventListener('keydown', event => { const items = [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')]; if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const current = items.indexOf(document.activeElement), index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items[index]?.focus(); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAddMenu(true); } else if (event.key === 'Tab') { event.preventDefault(); closeAddMenu(); (event.shiftKey ? $('add-open') : $('input')).focus(); } });

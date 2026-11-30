@@ -168,6 +168,57 @@ test('a slow context read exposes durable progress before the first model reques
   assert.equal(events.at(-1).type, 'run_completed');
 });
 
+test('independent setup reads overlap behind one durable preparation checkpoint', async () => {
+  const { run } = await start();
+  let contextStarted = false, listStarted = false, releaseContext, releaseList, observeStart;
+  const bothStarted = new Promise(resolve => { observeStart = resolve; });
+  const contextDone = new Promise(resolve => { releaseContext = resolve; }), listDone = new Promise(resolve => { releaseList = resolve; });
+  const observe = () => { if (contextStarted && listStarted) observeStart(); };
+  const writes = [];
+  prepareContext = async () => { contextStarted = true; observe(); await contextDone; return { context_text: 'Parallel synthetic context.' }; };
+  const toolRegistry = { ...registry, list: async () => { listStarted = true; observe(); await listDone; return structuredClone(toolDefinitions); } };
+  const measured = { ...store, checkpoint: async args => { writes.push(structuredClone(args)); return store.checkpoint(args); } };
+  const pending = slice(run, { toolRegistry, store: measured });
+  let timer;
+  try {
+    await Promise.race([bothStarted, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Setup reads did not overlap.')), 1000); })]);
+    const events = (await store.events(run.id)).events;
+    assert.ok(events.some(event => event.type === 'run_started'));
+    assert.ok(events.some(event => event.type === 'progress' && event.payload.phase === 'preparing'));
+    assert.equal(posts.length, 0);
+  } finally { clearTimeout(timer); releaseContext?.(); releaseList?.(); }
+  assert.equal((await pending).run.status, 'completed');
+  const preparation = writes.filter(write => write.p_events.some(event => event.type === 'run_started'));
+  assert.equal(preparation.length, 1); assert.ok(preparation[0].p_events.some(event => event.type === 'progress' && event.payload.phase === 'preparing'));
+  const dispatch = writes.filter(write => write.p_events.some(event => event.type === 'route_selected'));
+  assert.equal(dispatch.length, 1); assert.ok(dispatch[0].p_events.some(event => event.type === 'progress' && event.payload.phase === 'model'));
+});
+
+test('an unsaved route/progress boundary never dispatches the model', async () => {
+  const { run } = await start({ p_mode: 'chat' });
+  let rejected = false;
+  const interrupted = { ...store, checkpoint: async args => {
+    if (args.p_events.some(event => event.type === 'route_selected')) {
+      rejected = true; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic announcement write failure.', true);
+    }
+    return store.checkpoint(args);
+  } };
+  const result = await slice(run, { store: interrupted });
+  assert.equal(rejected, true); assert.equal(result.run.status, 'waiting'); assert.equal(posts.length, 0);
+  assert.equal((await steps(run.id))[0].status, 'failed');
+});
+
+test('model tool snapshots and their durable fingerprint stay consistent across later definition changes', async () => {
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'Read the synthetic record.' });
+  executeTool = async () => { toolDefinitions[0].input_schema.properties.query.maxLength = 5; return { content: 'Synthetic record.' }; };
+  const { run } = await start();
+  assert.equal((await slice(run)).run.status, 'completed');
+  assert.equal(posts.length, 2); assert.deepEqual(posts[0].tools, posts[1].tools);
+  const modelSteps = (await steps(run.id)).filter(step => step.kind === 'model');
+  assert.equal(modelSteps.length, 2); assert.equal(modelSteps[0].request.tools_hash, modelSteps[1].request.tools_hash);
+  assert.equal(posts[1].tools[0].function.parameters.properties.query.maxLength, 1000);
+});
+
 test('one fresh catalogue serves successive tool turns and model timings are recorded', async () => {
   generation = async () => posts.length < 3 ? stream({ calls: [callTool('fixture_read', { query: 'record ' + posts.length }, 'turn_' + posts.length)] }) : stream({ content: 'Finished after two records.' });
   const { run } = await start();

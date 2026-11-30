@@ -21,6 +21,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
 @MainActor final class StudioWebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     static let origin = URL(string: "https://getpurelabs.com")!
     private static let pool = WKProcessPool()
+    private static var webViewsCreated = 0
+    @Published private(set) var hasStarted = false
     @Published var loading = true
     @Published var errorMessage: String?
     @Published var download: SharedDownload?
@@ -28,7 +30,12 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     @Published var canGoBack = false
     var onNavigation: ((URL) -> Bool)?
     var onIdentity: ((Bool, String, String, [String]) -> Void)?
-    private(set) var webView: WKWebView!
+    private var createdWebView: WKWebView?
+    var webView: WKWebView {
+        if let createdWebView { return createdWebView }
+        let view = makeWebView(); createdWebView = view; Self.webViewsCreated += 1
+        return view
+    }
     private let initialURL: URL
     private var loaded = false
     private var requestedURL: URL?
@@ -37,6 +44,11 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     private var navigationStartedAt = Date()
     private var navigationStage = "idle"
     private var navigationGeneration = 0
+    private var pendingNavigation: WKNavigation?
+    private var contentReady = false
+    private var contentInspectionGeneration: Int?
+    private var contentInspectionRequested = false
+    private var contentInspectionCount = 0
     private var responseStatus: Int?
     #if DEBUG
     private var smokeProbe: DispatchWorkItem?
@@ -51,50 +63,79 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     init(path: String) {
         initialURL = URL(string: path, relativeTo: Self.origin)!.absoluteURL
         super.init()
+    }
+
+    private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.processPool = Self.pool
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.2"
+        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.3"
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
-          let foreground = true, refreshing = null, paintQueued = false;
-          const bounds = element => {
-            const box = element?.getBoundingClientRect();
-            return {x:Math.round(box?.x||0),y:Math.round(box?.y||0),width:Math.round(box?.width||0),height:Math.round(box?.height||0)};
+          let foreground = true, refreshing = null, paintQueued = false, contentReported = false;
+          const checks = {content:0,page:0,styles:0,reports:0};
+          const inspectVisibility = () => {
+            // Cache only within this inspection; later calls always measure the
+            // live DOM, including account changes, hidden ancestors and layout.
+            const rectangles = new WeakMap(), styles = new WeakMap();
+            const bounds = element => {
+              if (!element) return {x:0,y:0,width:0,height:0};
+              if (!rectangles.has(element)) {
+                const box = element.getBoundingClientRect();
+                rectangles.set(element,{x:Math.round(box.x),y:Math.round(box.y),width:Math.round(box.width),height:Math.round(box.height)});
+              }
+              return rectangles.get(element);
+            };
+            const visible = element => {
+              if (!element || element.hidden) return false;
+              for (let node = element; node; node = node.parentElement) {
+                if (!styles.has(node)) { styles.set(node,getComputedStyle(node)); checks.styles++; }
+                const style = styles.get(node);
+                if (node.hidden || style.display === 'none' || ['hidden','collapse'].includes(style.visibility) || style.opacity === '0') return false;
+              }
+              const box = bounds(element);
+              return box.width > 0 && box.height > 0 && box.x < innerWidth && box.y < innerHeight && box.x + box.width > 0 && box.y + box.height > 0;
+            };
+            return {bounds,visible};
           };
-          const visible = element => {
-            if (!element || element.hidden) return false;
-            for (let node = element; node; node = node.parentElement) {
-              const style = getComputedStyle(node);
-              if (node.hidden || style.display === 'none' || ['hidden','collapse'].includes(style.visibility) || style.opacity === '0') return false;
-            }
-            const box = bounds(element);
-            return box.width > 0 && box.height > 0 && box.x < innerWidth && box.y < innerHeight && box.x + box.width > 0 && box.y + box.height > 0;
+          const hasContent = visible => {
+            for (const element of document.querySelectorAll('h1,h2,form,button,input,[role="main"]')) if (visible(element)) return true;
+            return false;
+          };
+          const contentState = () => {
+            checks.content++;
+            return {path:location.pathname,contentVisible:hasContent(inspectVisibility().visible)};
           };
           const pageState = () => {
+            checks.page++;
+            const {bounds,visible} = inspectVisibility();
             const login = document.getElementById('pm-login'), form = document.getElementById('pm-login-form');
             const username = form?.querySelector('[data-admin-username]'), password = form?.querySelector('[data-admin-password]'), submit = form?.querySelector('[type="submit"]');
             const loginVisible = visible(login) && visible(username) && visible(password) && visible(submit);
             return {path:location.pathname,readyState:document.readyState,viewport:{width:innerWidth,height:innerHeight},
-              contentVisible:Array.from(document.querySelectorAll('h1,h2,form,button,input,[role="main"]')).some(visible),
+              contentVisible:hasContent(visible),checks:{...checks},
               loginVisible,loginReady:loginVisible && Boolean(window.PureAdminAuth) && window.PureAdminAuth.authenticated === false && !username.disabled && !password.disabled && !submit.disabled,
               loginBounds:bounds(login),usernameBounds:bounds(username),passwordBounds:bounds(password),submitBounds:bounds(submit)};
           };
           const reportContent = () => {
-            const state = pageState();
-            if (state.contentVisible) window.webkit.messageHandlers.pureApp.postMessage({type:'content-ready',path:state.path});
+            if (contentReported) return;
+            const state = contentState();
+            if (state.contentVisible) {
+              window.webkit.messageHandlers.pureApp.postMessage({type:'content-ready',path:state.path});
+              contentReported = true; checks.reports++;
+            }
           };
           const afterPaint = () => {
-            if (paintQueued) return;
+            if (paintQueued || contentReported) return;
             paintQueued = true;
             const frame = callback => window.requestAnimationFrame ? window.requestAnimationFrame(callback) : setTimeout(callback, 0);
             frame(() => frame(() => { paintQueued = false; reportContent(); }));
           };
           window.PureNativeLifecycle = Object.freeze({
-            pageState,
+            pageState,contentState,
             foreground() {
               foreground = true;
               if (refreshing) return;
@@ -123,6 +164,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
           window.addEventListener('load', afterPaint, {once:true});
           window.addEventListener('resize', afterPaint);
           window.visualViewport?.addEventListener('resize', afterPaint);
+          window.addEventListener('pageshow', event => { if (event.persisted) { contentReported = false; afterPaint(); } });
           const prepare = () => {
             if (!document.documentElement) return false;
             document.documentElement.dataset.pureNative = 'ios';
@@ -147,7 +189,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         """
         configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.add(self, name: "pureApp")
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self; webView.uiDelegate = self
         webView.isOpaque = false; webView.backgroundColor = UIColor(white: 0.035, alpha: 1)
         webView.overrideUserInterfaceStyle = .dark
@@ -155,19 +197,21 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = true
+        return webView
     }
 
     func open(_ url: URL) {
         guard Self.trusted(url) else { return }
         if webView.url != url && requestedURL != url { load(url) }
-        else { foreground() }
+        else { foreground(revalidate: true) }
     }
     private func load(_ url: URL) {
-        requestedURL = url; beginContentLoad()
-        webView.load(URLRequest(url: url))
+        hasStarted = true; requestedURL = url; beginContentLoad()
+        pendingNavigation = webView.load(URLRequest(url: url))
     }
     private func beginContentLoad() {
         navigationGeneration += 1; navigationStartedAt = Date(); navigationStage = "starting"; responseStatus = nil
+        contentReady = false; contentInspectionGeneration = nil; contentInspectionRequested = false; contentInspectionCount = 0
         #if DEBUG
         smokePage = [:]
         #endif
@@ -187,16 +231,23 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: deadline)
     }
     private func inspectContent() {
-        guard ["committed", "finished", "timed_out"].contains(navigationStage) else { return }
+        guard !contentReady, ["committed", "finished", "timed_out"].contains(navigationStage) else { return }
+        if contentInspectionGeneration == navigationGeneration { contentInspectionRequested = true; return }
         let generation = navigationGeneration
-        webView.evaluateJavaScript("window.PureNativeLifecycle?.pageState()") { [weak self] result, error in
+        contentInspectionGeneration = generation; contentInspectionCount += 1
+        webView.evaluateJavaScript("window.PureNativeLifecycle?.contentState()") { [weak self] result, error in
             guard let self, generation == self.navigationGeneration else { return }
+            self.contentInspectionGeneration = nil
+            let recheck = self.contentInspectionRequested; self.contentInspectionRequested = false
             let state = result as? [String: Any]
             if state?["contentVisible"] as? Bool == true, state?["path"] as? String == self.requestedURL?.path,
                state?["path"] as? String == self.webView.url?.path {
-                self.contentDeadline?.cancel(); self.contentDeadline = nil; self.loading = false; self.errorMessage = nil
+                self.contentReady = true; self.contentDeadline?.cancel(); self.contentDeadline = nil; self.loading = false; self.errorMessage = nil
             }
             self.recordSmoke("content-inspection", page: state, errorCode: (error as NSError?)?.code)
+            // Keep a readiness event that arrived during an earlier inspection;
+            // it may be the first event after the document actually painted.
+            if recheck && !self.contentReady { self.inspectContent() }
         }
     }
     private func recordSmoke(_ event: String, page: [String: Any]? = nil, errorCode: Int? = nil) {
@@ -216,6 +267,13 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
                     smokePage[key] = safe
                 }
             }
+            if let checks = page["checks"] as? [String: Any] {
+                var safe: [String: Int] = [:]
+                for key in ["content", "page", "styles", "reports"] {
+                    if let count = checks[key] as? NSNumber { safe[key] = max(0, min(100000, count.intValue)) }
+                }
+                smokePage["checks"] = safe
+            }
         }
         let visible = !webView.isHidden && webView.alpha > 0 && webView.bounds.width > 1 && webView.bounds.height > 1 &&
             (webView.window.map { webView.convert(webView.bounds, to: $0).intersects($0.bounds) } ?? false)
@@ -223,6 +281,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         smokeEvents.append(["event": event, "stage": navigationStage, "elapsed": elapsed])
         smokeEvents = Array(smokeEvents.suffix(30))
         var payload: [String: Any] = ["stage": navigationStage, "elapsed": elapsed, "navigation": navigationGeneration,
+            "webViewsCreated": Self.webViewsCreated, "contentInspections": contentInspectionCount,
             "loading": loading, "hasError": errorMessage != nil, "atHome": webView.url?.path == "/admin-mobile-home.html",
             "windowAttached": webView.window != nil, "nativeVisible": visible,
             "nativeBounds": ["width": Double(webView.bounds.width), "height": Double(webView.bounds.height)],
@@ -261,13 +320,14 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     static func trusted(_ url: URL) -> Bool { url.scheme == "https" && url.host == "getpurelabs.com" && (url.port == nil || url.port == 443) && url.user == nil && url.password == nil }
     func retry() { load(requestedURL ?? webView.url ?? initialURL) }
     func back() { if webView.canGoBack { webView.goBack() } }
-    func foreground() {
+    func foreground(revalidate: Bool = false) {
+        let entering = !isForeground
         isForeground = true
         // scenePhase and tab activation can arrive before WKWebView.url exists.
         if requestedURL == nil { load(webView.url ?? initialURL); return }
-        if loading { armContentDeadline() }
+        if loading && contentDeadline == nil { armContentDeadline() }
         inspectContent()
-        guard loaded else { return }
+        guard loaded, entering || revalidate else { return }
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
         webView.evaluateJavaScript("window.PureNativeLifecycle?.foreground()", completionHandler: nil)
     }
@@ -276,6 +336,9 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         isForeground = false
         contentDeadline?.cancel(); contentDeadline = nil
         dismissDialog()
+        // Unopened tabs have no WebView to suspend. Do not allocate one merely
+        // because the app or an unrelated page moved into the background.
+        guard let webView = createdWebView else { return }
         if loaded { webView.evaluateJavaScript("window.PureNativeLifecycle?.background()", completionHandler: nil) }
         webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
         webView.setMicrophoneCaptureState(.none, completionHandler: nil)
@@ -329,7 +392,13 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         if !navigationResponse.canShowMIMEType || (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().contains("attachment") == true { decisionHandler(.download) }
         else { decisionHandler(.allow) }
     }
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { dismissDialog(); beginContentLoad() }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        dismissDialog()
+        // load() already fenced and timed this navigation before dispatching it.
+        // Link, back/forward and script navigations start their own fence here.
+        if let pendingNavigation, navigation === pendingNavigation { self.pendingNavigation = nil }
+        else { self.pendingNavigation = nil; beginContentLoad() }
+    }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { navigationStage = "committed"; inspectContent(); recordSmoke("commit") }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded = true; requestedURL = webView.url; canGoBack = webView.canGoBack; navigationStage = "finished"
@@ -421,13 +490,17 @@ struct StudioWebView: UIViewRepresentable {
 
 struct StudioPage: View {
     @ObservedObject var session: StudioWebSession
+    var active = true
     var body: some View {
         VStack(spacing: 0) {
             if session.canGoBack {
                 HStack { Button { session.back() } label: { Label("Back", systemImage: "chevron.left") }; Spacer() }.font(.system(size: 15)).padding(.horizontal, 16).padding(.vertical, 8)
             }
             ZStack(alignment: .top) {
-                StudioWebView(session: session).frame(maxWidth: .infinity, maxHeight: .infinity)
+                // TabView may evaluate every tab body. Only an activated page
+                // mounts a WebView; once opened it remains mounted and retains
+                // its document, navigation history, form input and drafts.
+                if session.hasStarted { StudioWebView(session: session).frame(maxWidth: .infinity, maxHeight: .infinity) }
                 if session.loading {
                     HStack(spacing: 10) { ProgressView().tint(.white); Text("Loading workspace…").font(.system(size: 14)) }
                         .foregroundStyle(.white).padding(12).background(.ultraThinMaterial, in: Capsule()).padding(.top, 8)
@@ -442,9 +515,9 @@ struct StudioPage: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.035)).tint(.white)
-        .onAppear { session.foreground() }
+        .onAppear { if active { session.foreground() } }
         .sheet(item: $session.download) { item in ShareFile(url: item.url) }
-        .sheet(item: $session.externalLink, onDismiss: { session.foreground() }) { item in LinkedPage(url: item.url) }
+        .sheet(item: $session.externalLink, onDismiss: { session.foreground(revalidate: true) }) { item in LinkedPage(url: item.url) }
     }
 }
 

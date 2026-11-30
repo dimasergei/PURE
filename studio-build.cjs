@@ -4,6 +4,7 @@ const path=require('node:path');
 const {createHash}=require('node:crypto');
 const JSZip=require('jszip');
 async function build({root=process.cwd(),out=path.join(root,'public-build')}={}) {
+  await require('./scripts/build-studio-assets.cjs').buildStudioAssets({root,out});
   const zip=new JSZip(),files=['README.md','pure-desktop.swift','companion.cjs','package.json','package-lock.json'];
   const date=new Date('2026-11-01T00:00:00.000Z'),manifest={version:1,files:{}};
   for(const file of files) {

@@ -48,7 +48,7 @@ function fixture(extra = {}) {
   return api;
 }
 
-async function harness(t, page = 'home', api = fixture()) {
+async function harness(t, page = 'home', api = fixture(), prepare = () => {}) {
   const errors = [], navigations = [], virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { if (/Not implemented: navigation/.test(error.message)) navigations.push(error.message); else errors.push(error.message); });
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'admin-mobile-' + page + '.html'), 'utf8'), {
@@ -56,6 +56,7 @@ async function harness(t, page = 'home', api = fixture()) {
   });
   const { window } = dom;
   window.Headers = Headers; window.fetch = api.fetch;
+  prepare(window);
   for (const source of scripts) window.eval(source);
   await settle();
   t.after(() => { window.close(); assert.deepEqual(errors, []); });
@@ -228,4 +229,45 @@ test('Menu logout uses the authenticated logout action and immediately hides acc
   const mutations = h.api.calls.filter(call => call.method !== 'GET');
   assert.equal(mutations.length, 1); assert.deepEqual(mutations[0].body, { action: 'logout' });
   assert.equal(overviewCalls(h.api).length, 0);
+});
+
+test('repeated live Home refreshes reuse formatters and preserve unchanged order rows', async t => {
+  const formats = { number: 0, date: 0 };
+  const h = await harness(t, 'home', fixture(), window => {
+    for (const [name, key] of [['NumberFormat', 'number'], ['DateTimeFormat', 'date']]) {
+      window.Intl[name] = new Proxy(window.Intl[name], { construct(target, args) { formats[key]++; return Reflect.construct(target, args); } });
+    }
+  });
+  const originalRows = [...h.$('recent').children], originalPaid = [...h.$('paid').children];
+  for (let i = 0; i < 3; i++) { h.$('refresh').click(); await settle(); }
+  t.diagnostic(JSON.stringify({ liveOverviewReads: overviewCalls(h.api).length, formatterConstructions: formats }));
+  assert.equal(overviewCalls(h.api).length, 4, 'render reuse must never skip an explicit live read');
+  assert.deepEqual(formats, { number: 3, date: 1 }, 'one number formatter, one per currency, and one time formatter suffice for this page');
+  assert.ok([...h.$('recent').children].every((node, index) => node === originalRows[index]), 'unchanged live data must not rebuild the order list');
+  assert.ok([...h.$('paid').children].every((node, index) => node === originalPaid[index]), 'unchanged paid totals retain their DOM');
+  h.api.summary.orders[0].fulfillment_status = 'delivered';
+  h.api.summary.overview.paid_order_value[0].total_cents = 9999;
+  h.$('refresh').click(); await settle();
+  assert.notEqual(h.$('recent').firstElementChild, originalRows[0]);
+  assert.equal(h.$('recent').querySelector('small').textContent, 'delivered');
+  assert.equal(h.$('paid').firstElementChild.textContent, currency(h.window, 9999, 'CAD'));
+});
+
+test('Menu does not construct overview currency or time formatters', async t => {
+  let constructions = 0;
+  const h = await harness(t, 'menu', fixture(), window => {
+    for (const name of ['NumberFormat', 'DateTimeFormat']) window.Intl[name] = new Proxy(window.Intl[name], { construct(target, args) { constructions++; return Reflect.construct(target, args); } });
+  });
+  assert.equal(h.$('menu').hidden, false);
+  assert.equal(overviewCalls(h.api).length, 0);
+  assert.equal(constructions, 0);
+});
+
+test('a new signed-in account never reuses the previous account rendered nodes', async t => {
+  const h = await harness(t), original = h.$('recent').firstElementChild;
+  h.api.session = { ...h.api.session, username: 'secondfixture' };
+  await h.auth.refresh(); await settle();
+  assert.equal(h.$('profile').textContent, 'SE');
+  assert.notEqual(h.$('recent').firstElementChild, original);
+  assert.equal(overviewCalls(h.api).length, 2, 'an account change fetches its own overview even if the displayed values match');
 });

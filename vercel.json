@@ -1,6 +1,16 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "public-build",
+  "headers": [
+    {
+      "source": "/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/admin-studio.html",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+    }
+  ],
   "functions": {
     "api/admin-suppliers.js": {
       "includeFiles": "products.js"

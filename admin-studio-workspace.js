@@ -30,7 +30,7 @@
     async function load({ throwOnError = false } = {}) {
       const epoch = ctx.epoch(), ticket = ++loadSequence, revision = preferenceRevision;
       const current = () => ctx.alive(epoch) && ticket === loadSequence && revision === preferenceRevision;
-      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!current()) return false; projects = result.projects || []; projectsLoaded = true; acceptSettings(preferences.settings || { value: {}, version: 0 }); connections = linked.connections || []; const values = preferenceValues(); enabled = new Set(Array.isArray(values.enabled_connection_ids) ? values.enabled_connection_ids : []); if (!chosen && projects.some(item => item.id === values.default_project_id)) ctx.onProject(values.default_project_id); options(); return true; }
+      try { const [result, preferences, linked] = await Promise.all([api('projects'), api('settings'), api('connections')]); if (!current()) return false; projects = result.projects || []; projectsLoaded = true; acceptSettings(preferences.settings || { value: {}, version: 0 }); connections = linked.connections || []; const values = preferenceValues(); enabled = new Set(Array.isArray(values.enabled_connection_ids) ? values.enabled_connection_ids : []); if (!chosen && ctx.projectId() !== values.default_project_id && projects.some(item => item.id === values.default_project_id)) ctx.onProject(values.default_project_id); options(); return true; }
       catch (error) { if (current()) { ctx.notice('Workspace settings could not be loaded. ' + error.message, true); if (throwOnError) throw error; } return false; }
     }
     function preferences(changes) {

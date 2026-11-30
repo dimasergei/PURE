@@ -1,0 +1,235 @@
+#!/usr/bin/env node
+'use strict';
+
+// Actual built Studio + real loopback SSE. All business/auth/model data comes
+// from the existing integration fixture. Every other origin is blocked.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const http = require('node:http');
+const { once } = require('node:events');
+const { createHash } = require('node:crypto');
+const { performance } = require('node:perf_hooks');
+const { fixture, id } = require('../tests/helpers/admin-studio-work-fixture.cjs');
+const root = path.resolve(__dirname, '..');
+const servedRoot = path.resolve(root, process.env.PURE_UI_ROOT || 'public-build');
+const engine = process.env.PURE_UI_BROWSER || 'chromium';
+const output = path.resolve(process.env.PURE_UI_OUTPUT || path.join(root, 'build', 'studio-performance', engine));
+const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json' };
+const reads = new Set(['status', 'settings', 'models', 'threads', 'thread', 'projects', 'connections', 'files', 'runs', 'run', 'run_events']);
+const writes = new Set(['thread_save', 'run_start', 'run_cancel', 'run_steer']);
+const clock = () => performance.timeOrigin + performance.now();
+const round = value => Math.round(value * 10) / 10;
+const counts = calls => calls.reduce((out, call) => { const key = call.action || 'session'; out[key] = (out[key] || 0) + 1; return out; }, {});
+async function until(test, label, timeout = 10000) {
+  const start = performance.now();
+  while (!test()) { if (performance.now() - start > timeout) throw Error('Timed out: ' + label); await new Promise(resolve => setTimeout(resolve, 10)); }
+}
+async function checkAssets() {
+  const html = await fs.readFile(path.join(servedRoot, 'admin-studio.html'), 'utf8');
+  const manifest = JSON.parse(await fs.readFile(path.join(servedRoot, 'studio-assets-manifest.json'), 'utf8'));
+  const urls = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^\"]+)"/g)].map(match => new URL(match[1], 'http://fixture.test'));
+  for (const extension of ['css', 'js']) {
+    const asset = manifest.assets[extension];
+    assert.match(asset.file, new RegExp('^admin-studio-core\\.[a-f0-9]{16}\\.' + extension + '$'));
+    assert.equal(urls.filter(url => url.pathname === '/' + asset.file).length, 1, 'Exactly one built bundle is required.');
+    const content = await fs.readFile(path.join(servedRoot, asset.file));
+    assert.equal(createHash('sha256').update(content).digest('hex'), asset.sha256, 'Bundle must match its manifest.');
+    assert.equal(content.length, asset.bytes);
+    assert.equal(urls.some(url => asset.sources.includes(url.pathname.slice(1))), false, 'Source modules must not load twice.');
+  }
+  for (const url of urls) {
+    assert.equal(url.origin, 'http://fixture.test', 'Built assets must be local.');
+    await fs.access(path.join(servedRoot, url.pathname));
+  }
+  return manifest;
+}
+function emit(run, type, payload) {
+  const event = { run_id: run.id, seq: ++run.last_seq, type, payload: JSON.parse(JSON.stringify(payload)) };
+  run.events.push(event); run.emit?.(event);
+}
+async function serve() {
+  const api = fixture(); api.mode = 'hold';
+  const failures = [], requests = [], sockets = new Set(), original = api.fetch;
+  api.fetch = async (url, options) => {
+    if (new URL(url).searchParams.get('studio') !== 'run_steer') return original(url, options);
+    assert.equal(new Headers(options.headers).get('x-pure-admin-csrf'), 'fixture');
+    const body = JSON.parse(options.body), run = api.runs.find(item => item.id === body.run_id);
+    assert.ok(run && run.mode === 'work' && run.status === 'running'); assert.ok(body.request_id && body.text);
+    api.calls.push({ action: 'run_steer', body });
+    // Same receipt contract as the existing client test. This proves receipt,
+    // not application of the instruction by a model.
+    const thread = api.threads.find(item => item.id === run.thread_id);
+    thread.messages.push({ role: 'user', content: body.text, request_id: body.request_id, status: 'completed' }); thread.version++;
+    emit(run, 'steer_received', { request_id: body.request_id });
+    return new Response(JSON.stringify({ received: true, applied: false, run: { id: run.id, status: run.status, mode: run.mode, thread_id: run.thread_id } }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  const server = http.createServer(async (request, response) => {
+    const item = { method: request.method, path: request.url, started_at: clock(), status: null, bytes: 0 }; requests.push(item);
+    try {
+      const url = new URL(request.url, 'http://fixture.test');
+      if (url.pathname === '/api/customer-config') {
+        const action = url.searchParams.get('studio'), session = !action && url.searchParams.get('admin_auth') === 'session';
+        assert.ok(request.method === 'GET' && (session || reads.has(action)) || request.method === 'POST' && writes.has(action), 'Unexpected fixture API request: ' + request.method + ' ' + request.url);
+        const chunks = []; for await (const chunk of request) chunks.push(chunk);
+        const controller = new AbortController(); response.on('close', () => { if (!response.writableEnded) controller.abort(); });
+        const reply = await api.fetch(url.href, { method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined, signal: controller.signal });
+        item.status = reply.status;
+        response.writeHead(reply.status, { ...Object.fromEntries(reply.headers), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.flushHeaders();
+        if (reply.body) {
+          const reader = reply.body.getReader();
+          try { while (!response.destroyed) { const { value, done } = await reader.read(); if (done) break; item.bytes += value.byteLength; if (!response.write(Buffer.from(value))) await once(response, 'drain'); } }
+          catch (error) { if (!controller.signal.aborted) throw error; }
+          finally { reader.releaseLock(); }
+        }
+        response.end(); assert.ok(reply.ok, 'Synthetic API returned ' + reply.status + ' for ' + request.url);
+      } else {
+        assert.equal(request.method, 'GET');
+        const file = path.resolve(servedRoot, '.' + decodeURIComponent(url.pathname)); assert.ok(file.startsWith(servedRoot + path.sep), 'Path escaped built output.');
+        const content = await fs.readFile(file); item.status = 200; item.bytes = content.length;
+        response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Content-Length': content.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(content);
+      }
+    } catch (error) {
+      failures.push({ path: request.url, message: error.message });
+      if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'application/json' });
+      if (!response.destroyed) response.end(JSON.stringify({ error: error.message }));
+    } finally { item.finished_at = clock(); }
+  });
+  server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  return { api, failures, requests, origin: 'http://127.0.0.1:' + server.address().port,
+    close: async () => { const closed = new Promise(resolve => server.close(resolve)); for (const socket of sockets) socket.destroy(); await closed; } };
+}
+async function geometry(page, theme, stage) {
+  const metrics = await page.evaluate(() => {
+    const rect = selector => { const value = document.querySelector(selector).getBoundingClientRect(); return { x: value.x, y: value.y, width: value.width, height: value.height, right: value.right, bottom: value.bottom }; };
+    return { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, theme: document.documentElement.dataset.adminTheme,
+      colorScheme: getComputedStyle(document.documentElement).colorScheme, app: rect('#st-app'), composer: rect('#st-composer'), input: rect('#st-input'), timeline: rect('#st-timeline') };
+  });
+  assert.equal(metrics.theme, theme, stage + ': appearance is retained.'); assert.ok(metrics.colorScheme.includes(theme));
+  assert.ok(Math.max(metrics.documentWidth, metrics.bodyWidth) <= metrics.width + 1, stage + ': page must not overflow horizontally.');
+  for (const name of ['app', 'composer', 'input', 'timeline']) { const r = metrics[name]; assert.ok(r.width > 0 && r.height > 0 && r.x >= -1 && r.right <= metrics.width + 1, stage + ': ' + name + ' must fit.'); }
+  assert.ok(metrics.composer.y >= 0 && metrics.composer.bottom <= metrics.height + 1, stage + ': composer must remain onscreen.');
+  return metrics;
+}
+async function capture(page, name) {
+  const filename = name + '.png'; await page.screenshot({ path: path.join(output, filename), fullPage: false });
+  if (process.env.PURE_UI_INLINE_IMAGES === '1') { const preview = await page.screenshot({ type: 'jpeg', quality: 72 }); console.log('PURE_UI_IMAGE:' + engine + '-' + name + ':' + preview.toString('base64')); }
+  return filename;
+}
+
+async function scenario(browser, spec, manifest) {
+  const host = await serve(), errors = [], blocked = [], failedRequests = [], screenshots = [];
+  const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block' });
+  const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page, stopping = false;
+  try {
+    await context.route('**/*', route => { if (new URL(route.request().url()).origin === host.origin) return route.continue(); blocked.push(route.request().url()); return route.abort('blockedbyclient'); });
+    await context.addInitScript(theme => { localStorage.setItem('pure-admin-theme', theme); }, spec.theme);
+    page = await context.newPage(); page.setDefaultTimeout(10000);
+    page.on('pageerror', error => errors.push({ type: 'page', message: error.message }));
+    page.on('console', message => { if (message.type() === 'error') errors.push({ type: 'console', message: message.text() }); });
+    page.on('requestfailed', request => { const error = request.failure()?.errorText || ''; if (!(stopping && new URL(request.url()).searchParams.get('studio') === 'run_start' && /abort|cancel/i.test(error))) failedRequests.push({ url: request.url(), error }); });
+    const begun = clock(); await page.goto(host.origin + '/admin-studio.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.PureAdminAuth?.authenticated && !document.getElementById('st-app').hidden && document.getElementById('st-login').hidden && document.getElementById('st-connection').hidden && !document.getElementById('st-input').disabled);
+    result.ready_ms = round(clock() - begun); await page.evaluate(() => document.fonts.ready);
+    result.initial_requests = counts(host.api.calls); assert.equal(result.initial_requests.session, 1, 'Cold startup must coalesce initial session requests.');
+    result.initial_geometry = await geometry(page, spec.theme, 'initial'); screenshots.push(await capture(page, spec.name + '-initial'));
+    await page.locator('[data-mode="work"]').click(); await page.locator('#st-input').fill('Review the synthetic fixture and summarize every result.');
+    const submitted = clock(); await page.locator('#st-send').click(); await until(() => host.api.runs.length === 1, 'first synthetic run');
+    const run = host.api.runs[0]; assert.equal(run.mode, 'work');
+    await page.locator('#st-stop').waitFor({ state: 'visible' }); result.submit_to_stop_visible_ms = round(clock() - submitted); assert.equal(await page.locator('#st-stop').isEnabled(), true);
+    const progress = 'Reviewing the synthetic results and checking their totals.';
+    emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
+    await page.locator('#st-run .st-progress-updates').filter({ hasText: progress }).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#st-run .st-progress-updates').evaluate(element => Boolean(element.closest('details'))), false, 'Progress must not require expanding activity.');
+    emit(run, 'tool_started', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase' });
+    await page.locator('#st-run .st-progress-updates img[src*="supabase.svg"]').waitFor({ state: 'visible' }); screenshots.push(await capture(page, spec.name + '-progress'));
+    emit(run, 'tool_result', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase', content: JSON.stringify({ orders: [{ id: 'synthetic-order' }], pagination: { total: 1 } }) });
+    emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
+    const prefix = 'The first streamed fragment is visible.';
+    await page.evaluate(prefix => {
+      const probe = window.__studioSmoke = { firstDOM: null, firstFrame: null, batches: 0, longTasks: [] };
+      const observer = new MutationObserver(() => { probe.batches++; const article = document.querySelector('#st-messages .is-assistant:not([hidden]) .st-message-content');
+        if (probe.firstDOM !== null || !article?.textContent.includes(prefix) || !article.getClientRects().length) return;
+        probe.firstDOM = performance.timeOrigin + performance.now(); requestAnimationFrame(() => { probe.firstFrame = performance.timeOrigin + performance.now(); });
+      }); observer.observe(document.getElementById('st-messages'), { childList: true, subtree: true, characterData: true }); probe.disconnect = () => observer.disconnect();
+      if (typeof PerformanceObserver === 'function' && PerformanceObserver.supportedEntryTypes.includes('longtask')) { const tasks = new PerformanceObserver(list => { for (const entry of list.getEntries()) probe.longTasks.push({ start_ms: entry.startTime, duration_ms: entry.duration }); }); tasks.observe({ type: 'longtask' }); const disconnect = probe.disconnect; probe.disconnect = () => { disconnect(); tasks.disconnect(); }; }
+    }, prefix);
+    const firstEmitted = clock(); host.api.delta(run, prefix);
+    await page.waitForFunction(() => window.__studioSmoke.firstFrame !== null, null, { timeout: 2000 });
+    const first = await page.evaluate(() => ({ dom: window.__studioSmoke.firstDOM, frame: window.__studioSmoke.firstFrame }));
+    assert.equal(run.status, 'running'); assert.ok(run.emit, 'First text must appear while SSE remains open.');
+    result.first_text_from_server_emit_ms = round(first.dom - firstEmitted); result.first_frame_from_server_emit_ms = round(first.frame - firstEmitted); result.first_text_before_completion = true;
+    screenshots.push(await capture(page, spec.name + '-first-text'));
+    const instruction = 'Keep all quantities unchanged in this synthetic review.';
+    await page.locator('#st-input').fill(instruction); assert.equal(await page.locator('#st-send').isEnabled(), true, 'Ordinary composer must accept steering.');
+    await page.locator('#st-input').press('Enter'); await until(() => host.api.calls.some(call => call.action === 'run_steer'), 'steering receipt');
+    await page.waitForFunction(() => !document.getElementById('st-input').value);
+    assert.equal(host.api.runs.length, 1); assert.equal(host.api.calls.find(call => call.action === 'run_steer').body.run_id, run.id); assert.equal(await page.locator('#st-stop').isVisible(), true); result.steering_received_on_same_run = true;
+    const paragraphs = Array.from({ length: 28 }, (_, i) => 'Result ' + String(i + 1).padStart(2, '0') + ': the synthetic record retains its quantities, status and reference. This is isolated test data with no business effect.');
+    const tail = '\n\n## Synthetic review\n\n' + paragraphs.join('\n\n') + '\n\n**All synthetic details are present.**\n\nCompleted fixture response.';
+    const fragments = tail.match(/[\s\S]{1,31}/g), burst = clock(); for (const fragment of fragments) host.api.delta(run, fragment);
+    // Finish immediately after the burst, exercising the final pending paint.
+    host.api.finish(run); await page.locator('#st-stop').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.querySelector('#st-messages .is-assistant .st-message-content')?.textContent.endsWith('Completed fixture response.'));
+    result.burst_to_complete_ms = round(clock() - burst);
+    const reply = page.locator('#st-messages .is-assistant .st-message-content').first();
+    assert.deepEqual(await reply.locator('p').allTextContents(), [prefix, ...paragraphs, 'All synthetic details are present.', 'Completed fixture response.'], 'All streamed paragraphs must remain in order.');
+    assert.equal(await reply.locator('h3').textContent(), 'Synthetic review'); assert.equal(await reply.locator('strong').textContent(), 'All synthetic details are present.');
+    assert.equal(host.api.threads[0].messages.filter(item => item.role === 'assistant').length, 1);
+    const probe = await page.evaluate(() => { const probe = window.__studioSmoke; probe.disconnect(); return { batches: probe.batches, longTasks: probe.longTasks }; });
+    result.stream = { characters: run.output_text.length, text_events: fragments.length + 1, mutation_batches: probe.batches, long_tasks: probe.longTasks.map(item => ({ start_ms: round(item.start_ms), duration_ms: round(item.duration_ms) })) };
+    result.completed_geometry = await geometry(page, spec.theme, 'completed'); screenshots.push(await capture(page, spec.name + '-complete'));
+    // Exercise the composer's width cache through real sidebar layout changes.
+    if (!spec.mobile) { await page.locator('#st-input').fill('A retained draft whose wrapping must respond to the conversations sidebar changing the available width. '.repeat(3));
+      await page.locator('#st-history-open').click(); await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      result.sidebar_geometry = await geometry(page, spec.theme, 'sidebar resize'); screenshots.push(await capture(page, spec.name + '-sidebar'));
+      await page.locator('#st-history-open').click(); }
+    await page.locator('#st-input').fill('Start another isolated review so Stop can be checked.'); await page.locator('#st-send').click(); await until(() => host.api.runs.length === 2, 'cancellable run');
+    const cancelled = host.api.runs[1], partial = 'Keep this partial synthetic response after stopping.'; host.api.delta(cancelled, partial);
+    await page.locator('#st-messages .is-assistant .st-message-content').filter({ hasText: partial }).waitFor({ state: 'visible' });
+    stopping = true; const stopped = clock(); await page.locator('#st-stop').click(); await page.locator('#st-stop').waitFor({ state: 'hidden' });
+    await page.locator('#st-messages .st-message-note').filter({ hasText: 'Response stopped' }).waitFor({ state: 'visible' });
+    result.stop_to_terminal_ui_ms = round(clock() - stopped);
+    assert.equal(cancelled.status, 'cancelled'); assert.equal(host.api.calls.filter(call => call.action === 'run_cancel').length, 1); assert.equal(host.api.calls.filter(call => call.action === 'run_start').length, 2); assert.equal(host.api.calls.filter(call => call.action === 'run_continue').length, 0);
+    assert.equal(await page.locator('#st-messages .is-assistant .st-message-content').last().textContent(), partial); assert.equal(await page.locator('#st-input').isEnabled(), true); result.stop_preserved_partial_response = true;
+    result.stopped_geometry = await geometry(page, spec.theme, 'stopped'); screenshots.push(await capture(page, spec.name + '-stopped'));
+    result.requests = counts(host.api.calls);
+    result.assets = host.requests.filter(item => !item.path.startsWith('/api/')).map(item => ({ path: item.path, status: item.status, bytes: item.bytes, duration_ms: round(item.finished_at - item.started_at) }));
+    for (const asset of Object.values(manifest.assets)) assert.equal(result.assets.filter(item => item.path === '/' + asset.file).length, 1, 'Bundle must load once.');
+    assert.deepEqual(blocked, []); assert.deepEqual(errors, [], 'No browser console/page errors.'); assert.deepEqual(failedRequests, [], 'No unexpected request failures.'); assert.deepEqual(host.failures, [], 'No fixture failures.'); result.status = 'passed';
+  } catch (error) { result.status = 'failed'; result.error = error.stack; if (page) { try { screenshots.push(await capture(page, spec.name + '-failure')); } catch {} } }
+  finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.fixture_failures = host.failures;
+    await fs.writeFile(path.join(output, spec.name + '.json'), JSON.stringify(result, null, 2) + '\n'); await context.close(); await host.close(); }
+  return result;
+}
+
+async function selfCheck() {
+  const manifest = await checkAssets(), host = await serve();
+  const post = (action, value) => fetch(host.origin + '/api/customer-config?studio=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pure-admin-csrf': 'fixture' }, body: JSON.stringify(value) });
+  try {
+    const page = await fetch(host.origin + '/admin-studio.html'); assert.equal(page.status, 200); assert.match(await page.text(), /admin-studio-core\.[a-f0-9]{16}\.js/);
+    const auth = await fetch(host.origin + '/api/customer-config?admin_auth=session'); assert.equal((await auth.json()).authenticated, true);
+    const saved = await (await post('thread_save', { title: 'Synthetic transport check', messages: [] })).json();
+    const response = await post('run_start', { thread_id: saved.thread.id, thread_version: saved.thread.version, request_id: id(80), message: { text: 'Synthetic transport check' }, mode: 'work', routing: { mode: 'auto_free' } });
+    assert.equal(response.headers.get('content-type'), 'text/event-stream'); const reader = response.body.getReader();
+    assert.match(new TextDecoder().decode((await reader.read()).value), /event: run_started/);
+    const run = host.api.runs[0]; host.api.delta(run, 'The first fragment arrives before completion.'); assert.match(new TextDecoder().decode((await reader.read()).value), /event: text_delta/); assert.equal(run.status, 'running');
+    const receipt = await (await post('run_steer', { run_id: run.id, request_id: id(81), text: 'Retain the quantities.' })).json(); assert.equal(receipt.received, true);
+    await (await post('run_cancel', { run_id: run.id, request_id: id(82) })).json(); while (!(await reader.read()).done) {} reader.releaseLock();
+    assert.equal(run.status, 'cancelled'); assert.equal(host.api.runs.length, 1); assert.deepEqual(host.failures, []);
+    console.log('Studio smoke self-check passed: bundle hashes, local HTTP/SSE, first fragment before completion, steering and cancellation. Browser rendering was not exercised.'); return manifest;
+  } finally { await host.close(); }
+}
+async function main() {
+  assert.ok(['chromium', 'webkit'].includes(engine), 'PURE_UI_BROWSER must be chromium or webkit.');
+  if (process.argv.includes('--check')) { await selfCheck(); return; }
+  const manifest = await checkAssets(); await fs.mkdir(output, { recursive: true });
+  const browser = await require('playwright')[engine].launch({ headless: true, ...(engine === 'chromium' && process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}) });
+  const report = { engine, synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
+  try { for (const spec of [{ name: 'mobile-dark', viewport: { width: 390, height: 844 }, mobile: true, theme: 'dark' }, { name: 'desktop-light', viewport: { width: 1440, height: 1000 }, mobile: false, theme: 'light' }]) report.cases.push(await scenario(browser, spec, manifest)); }
+  finally { await browser.close(); await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(report, null, 2) + '\n'); }
+  console.log('PURE_STUDIO_PERF_RESULT:' + JSON.stringify(report)); if (report.cases.some(item => item.status !== 'passed')) process.exitCode = 1;
+}
+if (require.main === module) main().catch(error => { console.error(error.stack); process.exitCode = 1; });
+module.exports = { checkAssets, serve, selfCheck, geometry };

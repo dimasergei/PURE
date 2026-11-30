@@ -581,6 +581,73 @@ test('saved file rows never render NaN when their size metadata is absent or inv
 const activityEvent = (run, type, payload) => { const value = { run_id: run.id, seq: ++run.last_seq, type, payload }; run.events.push(value); run.emit?.(value); return value; };
 const paintActivity = async () => { await settle(); await new Promise(resolve => setTimeout(resolve, 90)); await settle(); };
 
+function visualClock(h, frames = true) {
+  const set = h.window.setTimeout.bind(h.window), clear = h.window.clearTimeout.bind(h.window), pending = new Map(); let id = 2000000;
+  h.window.setTimeout = (callback, delay, ...args) => { if (delay === 70 || delay === 16) { const key = ++id; pending.set(key, () => callback(...args)); return key; } return set(callback, delay, ...args); };
+  h.window.clearTimeout = key => { if (!pending.delete(key)) clear(key); };
+  h.window.requestAnimationFrame = frames ? callback => { const key = ++id; pending.set(key, callback); return key; } : undefined;
+  h.window.cancelAnimationFrame = key => pending.delete(key);
+  return { flush() { const callbacks = [...pending.values()]; pending.clear(); for (const callback of callbacks) callback(); } };
+}
+
+for (const frames of [true, false]) test('modern text streaming paints its first token immediately and batches a burst with ' + (frames ? 'animation frames' : 'a timer fallback'), async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Write the analysis.'); const run = api.runs[0]; await paintActivity();
+  const clock = visualClock(h, frames), replace = h.window.Element.prototype.replaceChildren; let paints = 0;
+  h.window.Element.prototype.replaceChildren = function (...args) { if (this.matches('.st-message-content') && this.closest('.is-assistant')) paints++; return replace.apply(this, args); };
+  const user = h.$('messages').querySelector('.is-user'); api.delta(run, 'First'); await settle();
+  assert.equal(h.$('messages').querySelector('.is-assistant .st-message-content').textContent, 'First'); assert.equal(paints, 1);
+  for (let i = 0; i < 200; i++) api.delta(run, ' fragment'); await settle();
+  assert.equal(paints, 1, '200 additional fragments wait for one visual paint instead of rebuilding the reply 200 times');
+  clock.flush(); assert.equal(paints, 2); assert.equal(h.$('messages').querySelector('.is-assistant .st-message-content').textContent, run.output_text);
+  assert.equal(h.$('messages').querySelector('.is-user'), user, 'streaming keeps the existing conversation DOM');
+  api.delta(run, '\n\n**Final result**'); await settle(); api.finish(run); await settle(); clock.flush();
+  assert.equal(h.$('messages').querySelectorAll('.is-assistant').length, 1); assert.equal(h.$('messages').querySelector('.is-assistant strong').textContent, 'Final result');
+  assert.equal(h.$('stop').hidden, true); assert.equal(calls(api, 'run_start').length, 1);
+});
+
+test('queued text paints cannot append an old response after changing conversations', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Earlier task.'); const run = api.runs[0]; await paintActivity();
+  const clock = visualClock(h); api.delta(run, 'First'); await settle(); api.delta(run, ' pending old text'); await settle();
+  h.$('new').click(); await settle(); clock.flush();
+  assert.doesNotMatch(h.$('messages').textContent, /First|pending old text/); assert.equal(h.$('messages').querySelector('.is-assistant'), null);
+  assert.equal(calls(api, 'run_cancel').length, 0, 'changing conversations does not cancel durable work');
+});
+
+test('quiet progress updates do not repeatedly measure an unchanged composer', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Review the task.'); const run = api.runs[0]; await paintActivity();
+  const computed = h.window.getComputedStyle; let measurements = 0;
+  h.window.getComputedStyle = function (element, ...args) { if (element === h.$('input')) measurements++; return computed.call(this, element, ...args); };
+  for (let i = 1; i <= 20; i++) activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the request.', elapsed_ms: i * 15000 });
+  await paintActivity(); assert.equal(measurements, 0, 'unchanged activity does not force textarea style/layout measurements');
+  assert.match(h.$('run').textContent, /Reviewing the request/); assert.equal(h.$('stop').disabled, false);
+  h.$('input').value = 'Use the latest figures.'; h.$('input').dispatchEvent(new h.window.Event('input'));
+  assert.equal(measurements, 1); assert.equal(h.$('send').disabled, false); assert.equal(h.$('composer').classList.contains('st-steering'), true);
+  h.window.dispatchEvent(new h.window.Event('resize')); assert.equal(measurements, 2, 'viewport changes still remeasure the draft');
+});
+
+test('a terminal Stop receipt reconciles the conversation and files once', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('A long task.'); const run = api.runs[0];
+  api.delta(run, 'Saved partial response.'); await settle(); const before = calls(api, 'files').length;
+  h.$('stop').click(); await settle();
+  assert.equal(calls(api, 'files').length - before, 1, 'the same terminal state from SSE and Stop response is reconciled once');
+  assert.equal(h.$('messages').querySelectorAll('.is-assistant').length, 1); assert.match(h.$('messages').textContent, /Saved partial response/); assert.equal(h.$('stop').hidden, true);
+});
+
+test('selecting a saved conversation requests its scoped file list once', async t => {
+  const h = await harness(t); await h.send('A saved answer.'); const thread = h.api.threads[0]; h.$('new').click(); await settle();
+  const before = calls(h.api, 'files').length; h.doc.querySelector('[data-thread-id="' + thread.id + '"]').click(); await settle();
+  assert.equal(calls(h.api, 'files').length - before, 1); assert.match(h.$('messages').textContent, /A useful result/);
+});
+
+test('fresh Work settings do not reload an unchanged default project or its files', async t => {
+  const api = fixture(); api.mode = 'hold'; api.projects = [{ id: id(80), name: 'Operations', version: 1 }]; api.settings = { value: { default_project_id: id(80) }, version: 1 };
+  const h = await harness(t, api), before = calls(api, 'files').length, settingsBefore = calls(api, 'settings').length;
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Use the current Operations project.');
+  assert.equal(calls(api, 'settings').length, settingsBefore + 1, 'Work still checks current saved preferences');
+  assert.equal(calls(api, 'files').length, before, 'the unchanged project does not cause an extra file-list request');
+  assert.equal(calls(api, 'run_start')[0].body.project_id, id(80));
+});
+
 test('plain activity preserves expanded details and keyboard focus during tokens and replays completed work', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Inspect the page and update the file.'); const run = api.runs[0]; await paintActivity();
   const row = key => h.$('run').querySelector('[data-step-id="' + key + '"]');

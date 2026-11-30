@@ -111,6 +111,7 @@ test('native readiness requires visible usable login controls without serializin
   assert.equal(state.loginReady, true); assert.equal(state.usernameBounds.width, 350);
   assert.equal(JSON.stringify(state).includes('private-'), false);
   assert.equal(Object.hasOwn(state, 'username'), false); assert.equal(Object.hasOwn(state, 'text'), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.window.PureNativeLifecycle.contentState())), { path: '/admin-mobile-home.html', contentVisible: true });
   h.window.PureAdminAuth.authenticated = true;
   assert.equal(h.window.PureNativeLifecycle.pageState().loginReady, false);
 });
@@ -124,6 +125,7 @@ test('native readiness rejects a hidden login and zero-sized rendered content', 
   h.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
   const state = h.window.PureNativeLifecycle.pageState();
   assert.equal(state.contentVisible, false); assert.equal(state.loginVisible, false); assert.equal(state.loginReady, false);
+  assert.equal(h.window.PureNativeLifecycle.contentState().contentVisible, false);
 });
 
 test('native content-ready notifications contain only the document path', async t => {
@@ -145,6 +147,7 @@ test('native readiness rejects offscreen controls and transparent ancestors', t 
   h.document.getElementById('pm-login').style.opacity = '0';
   const state = h.window.PureNativeLifecycle.pageState();
   assert.equal(state.loginVisible, false); assert.equal(state.contentVisible, false);
+  assert.equal(h.window.PureNativeLifecycle.contentState().contentVisible, false);
 });
 
 test('production resize readiness recovers a document painted before native layout', async t => {
@@ -158,4 +161,39 @@ test('production resize readiness recovers a document painted before native layo
   h.window.dispatchEvent(new h.window.Event('resize'));
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.ok(h.messages.some(message => message.type === 'content-ready'));
+});
+
+test('a rendered native document stops readiness scans and bridge messages during later resizes', async t => {
+  const h = harness(t); visibleLogin(h);
+  let styleReads = 0;
+  const computedStyle = h.window.getComputedStyle.bind(h.window);
+  h.window.getComputedStyle = element => { styleReads++; return computedStyle(element); };
+  h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const readyCount = h.messages.filter(message => message.type === 'content-ready').length, initialReads = styleReads;
+  assert.equal(readyCount, 1, 'first visible content must notify the native loader');
+  for (let i = 0; i < 4; i++) {
+    h.window.dispatchEvent(new h.window.Event('resize'));
+    h.window.dispatchEvent(new h.window.CustomEvent('pure-admin-auth-change', { detail: { authenticated: false } }));
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  const extraReports = h.messages.filter(message => message.type === 'content-ready').length - readyCount;
+  t.diagnostic(JSON.stringify({ initialStyleReads: initialReads, extraStyleReads: styleReads - initialReads, extraReadyReports: extraReports }));
+  assert.equal(extraReports, 0);
+  assert.equal(styleReads, initialReads, 'keyboard/layout and unchanged auth events must not rescan an accepted document');
+  // Explicit inspection must still measure the current DOM rather than return
+  // the old success when content is hidden or another navigation is inspected.
+  h.document.getElementById('pm-login').hidden = true;
+  assert.equal(h.window.PureNativeLifecycle.pageState().contentVisible, false);
+});
+
+test('a page restored from browser history can notify native readiness again', async t => {
+  const h = harness(t); visibleLogin(h);
+  h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 1);
+  const restored = new h.window.Event('pageshow'); Object.defineProperty(restored, 'persisted', { value: true });
+  h.window.dispatchEvent(restored);
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 2);
 });

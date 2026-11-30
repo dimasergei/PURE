@@ -149,6 +149,7 @@ def login_rendered(state, launch_id):
     bounds = state.get("nativeBounds", {})
     viewport = page.get("viewport", {})
     if not (state.get("launchId") == launch_id and state.get("atHome") is True and state.get("httpStatus") == 200 and
+            type(state.get("webViewsCreated")) is int and state.get("webViewsCreated") == 1 and
             state.get("windowAttached") is True and state.get("nativeVisible") is True and
             bounds.get("width", 0) >= 200 and bounds.get("height", 0) >= 300 and
             viewport.get("width", 0) >= 200 and viewport.get("height", 0) >= 300 and
@@ -189,9 +190,11 @@ def wait_for_login(device, pid, executable, launch_id, timeout=75, capture_after
         elapsed = time.monotonic() - start
         if state:
             (OUTPUT / "native-readiness.json").write_text(json.dumps(state, indent=2) + "\n")
+            if state.get("launchId") == launch_id and type(state.get("webViewsCreated")) is int and state["webViewsCreated"] > 1:
+                raise RuntimeError(f"Anonymous Home allocated {state['webViewsCreated']} WebViews; unopened tabs must remain unallocated.")
             stage = (state.get("stage"), state.get("windowAttached"), state.get("nativeVisible"), state.get("page", {}).get("readyState"), state.get("page", {}).get("loginReady"))
             if stage != last_stage:
-                log("Render readiness: " + json.dumps({"elapsed": round(elapsed, 1), "stage": state.get("stage"), "httpStatus": state.get("httpStatus"), "bounds": state.get("nativeBounds"), "windowAttached": state.get("windowAttached"), "page": state.get("page")}))
+                log("Render readiness: " + json.dumps({"elapsed": round(elapsed, 1), "stage": state.get("stage"), "httpStatus": state.get("httpStatus"), "bounds": state.get("nativeBounds"), "windowAttached": state.get("windowAttached"), "webViewsCreated": state.get("webViewsCreated"), "contentInspections": state.get("contentInspections"), "page": state.get("page")}))
                 last_stage = stage
             if login_rendered(state, launch_id):
                 return state
@@ -259,7 +262,7 @@ def launch(device):
     confirm_running(pid, executable)
     png = capture_screen(udid, "native-launch")
     confirm_running(pid, executable)
-    print("PURE_UI_RESULT:" + json.dumps({"name": "native-launch", "installed": True, "process_alive": True, "login_rendered": login_rendered(readiness, launch_id), "credentials_entered": False, "authenticated_workflow_tested": False, "simulator": device["name"], "runtime": device["runtime_version"], "sdk": device["sdk"], "screenshot": str(png), "scope": "Anonymous Simulator login rendering; no credentials entered or authenticated business workflow tested."}), flush=True)
+    print("PURE_UI_RESULT:" + json.dumps({"name": "native-launch", "installed": True, "process_alive": True, "login_rendered": login_rendered(readiness, launch_id), "webviews_created": readiness.get("webViewsCreated"), "content_inspections": readiness.get("contentInspections"), "page_checks": readiness.get("page", {}).get("checks"), "credentials_entered": False, "authenticated_workflow_tested": False, "simulator": device["name"], "runtime": device["runtime_version"], "sdk": device["sdk"], "screenshot": str(png), "scope": "Anonymous Simulator login rendering with one allocated WebView; no credentials entered or authenticated business workflow tested."}), flush=True)
 
 
 if __name__ == "__main__":

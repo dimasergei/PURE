@@ -4,6 +4,18 @@ const activity = require('../admin-studio-activity');
 const { activityFor, activityError } = require('../lib/studio-activity');
 const completed = (name, content, extras = {}) => ({ name, activity: activityFor(name), status: 'completed', content: JSON.stringify(content), ...extras });
 
+test('repeated presentation reuses parsed receipt data but never a changed or truncated receipt', () => {
+  let parses = 0;
+  const sandbox = { window: {}, JSON: { parse(value) { parses++; return JSON.parse(value); } } };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../admin-studio-activity.js'), 'utf8'), sandbox);
+  const presenter = sandbox.window.PureStudioModules.activity, step = completed('list_orders', { orders: [{}, {}], pagination: { total: 7 } });
+  for (let i = 0; i < 20; i++) { assert.equal(presenter.summary(step), 'Retrieved two orders from seven matching orders.'); presenter.present(step); }
+  assert.equal(parses, 1, 'progress and expanded details share one receipt parse across heartbeat renders');
+  step.content = JSON.stringify({ orders: [], pagination: { total: 0 } }); assert.equal(presenter.summary(step), 'No orders matched the requested filters.'); assert.equal(parses, 2);
+  step.truncated = true; assert.doesNotMatch(presenter.describe(step), /No orders matched/); assert.equal(parses, 2);
+  step.truncated = false; assert.equal(presenter.summary(step), 'No orders matched the requested filters.');
+});
+
 test('connection activity explains the saved six-app result without any tool payload', () => {
   const rows = ['GitHub', 'Vercel', 'Supabase', 'Tavily', 'Gmail', 'Stripe'].map((name, index) => ({ id: 'private-id-' + index, name, state: 'connected', allow_writes: index < 3, cost_kind: 'free', tool_count: 11 }));
   const step = completed('list_connections', rows, { summary: '**list_connections · completed**\nCheck account connections.' });

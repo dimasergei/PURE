@@ -1,0 +1,71 @@
+name: Studio performance and browser behavior
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'admin-studio*'
+      - 'admin-mobile*'
+      - 'lib/studio*'
+      - 'lib/admin-studio.js'
+      - 'studio-build.cjs'
+      - 'scripts/build-studio-assets.cjs'
+      - 'scripts/studio-performance-review.cjs'
+      - 'tests/helpers/admin-studio-work-fixture.cjs'
+      - 'vercel.json'
+      - '.github/workflows/studio-performance.yml'
+  pull_request:
+    paths:
+      - 'admin-studio*'
+      - 'admin-mobile*'
+      - 'lib/studio*'
+      - 'lib/admin-studio.js'
+      - 'studio-build.cjs'
+      - 'scripts/build-studio-assets.cjs'
+      - 'scripts/studio-performance-review.cjs'
+      - 'tests/helpers/admin-studio-work-fixture.cjs'
+      - 'vercel.json'
+      - '.github/workflows/studio-performance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Built Studio in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the isolated browser runner
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Assemble the production pages and content-hashed assets
+        run: npm run build
+      - name: Exercise streamed replies, progress, and controls
+        env:
+          PURE_UI_BROWSER: ${{ matrix.browser }}
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/studio-performance/${{ matrix.browser }}
+        run: node scripts/studio-performance-review.cjs
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: studio-performance-${{ matrix.browser }}
+          path: build/studio-performance
+          retention-days: 7

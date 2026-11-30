@@ -59,12 +59,20 @@
   const kindFor = step => known(copy, own(step, 'activity')) ? own(step, 'activity') : known(names, own(step, 'name')) || 'tool';
   const appFor = step => known(apps, own(step, 'app'));
   const noun = (value, singular, plural = singular + 's') => count(value) + ' ' + (value === 1 ? singular : plural);
+  const receipts = new WeakMap();
 
   function payload(step) {
     const content = own(step, 'content');
     if (own(step, 'truncated') === true || typeof content !== 'string' || content.length > 65536 || !content.trim()) return null;
-    try { const parsed = JSON.parse(content); return parsed && typeof parsed === 'object' ? parsed : null; }
-    catch { return null; }
+    const cached = receipts.get(step);
+    if (cached?.content === content) return cached.data;
+    let data = null;
+    try { const parsed = JSON.parse(content); if (parsed && typeof parsed === 'object') data = parsed; }
+    catch { /* Unstructured receipts keep their existing fixed fallback copy. */ }
+    // The same receipt appears in progress, the status line and expanded details.
+    // Cache only its parse, keyed by object and exact content; replaced steps are
+    // reclaimed with their run, and a changed/truncated receipt is never reused.
+    receipts.set(step, { content, data }); return data;
   }
 
   function errorOf(step, data) {

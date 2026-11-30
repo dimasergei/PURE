@@ -53,7 +53,7 @@ enum BusinessTab: String, CaseIterable, Identifiable {
         pages[.home]?.foreground()
     }
 
-    func foreground() { pages[selected]?.foreground(); if studioPresented { studio.foreground() } }
+    func foreground(revalidate: Bool = false) { pages[selected]?.foreground(revalidate: revalidate); if studioPresented { studio.foreground(revalidate: revalidate) } }
     func background() { for page in Array(pages.values) + [studio] { page.background() } }
 }
 
@@ -64,7 +64,7 @@ enum BusinessTab: String, CaseIterable, Identifiable {
         WindowGroup {
             PureRootView(model: model).preferredColorScheme(.dark)
                 .onChange(of: phase) { _, value in
-                    if value == .active { model.foreground() }
+                    if value == .active { model.foreground(revalidate: true) }
                     else if value == .background { model.background() }
                 }
         }
@@ -76,7 +76,7 @@ struct PureRootView: View {
     var body: some View {
         TabView(selection: $model.selected) {
             ForEach(model.signedIn ? BusinessTab.allCases : [.home]) { tab in
-                StudioPage(session: model.pages[tab]!)
+                StudioPage(session: model.pages[tab]!, active: model.selected == tab)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if model.studioAllowed {
                             Button { model.studioPresented = true } label: {

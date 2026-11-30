@@ -47,7 +47,7 @@ def completed(arguments, stdout="", code=0):
 
 
 def rendered_login():
-    return {"launchId": LAUNCH_ID, "atHome": True, "httpStatus": 200, "windowAttached": True, "nativeVisible": True,
+    return {"launchId": LAUNCH_ID, "atHome": True, "httpStatus": 200, "windowAttached": True, "nativeVisible": True, "webViewsCreated": 1,
             "nativeBounds": {"width": 393, "height": 780}, "loading": False, "hasError": False, "stage": "finished",
             "page": {"readyState": "complete", "viewport": {"width": 393, "height": 780}, "contentVisible": True, "loginVisible": True, "loginReady": True,
                      **{key: {"x": 18, "y": 160, "width": 350, "height": 48}
@@ -156,7 +156,14 @@ class NativeSmokeTests(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 4)
         pid = int(failed.exception.output.strip())
         try:
-            status = subprocess.run(["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True, timeout=2)
+            # SIGKILL delivery is asynchronous; a busy CI host can briefly
+            # report R before the already-killed child becomes a zombie.
+            deadline = time.monotonic() + 1
+            while True:
+                status = subprocess.run(["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True, timeout=2)
+                if status.returncode or not status.stdout.strip() or status.stdout.strip().startswith("Z") or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.01)
             self.assertTrue(status.returncode or not status.stdout.strip() or status.stdout.strip().startswith("Z"), status.stdout)
         finally:
             try:
@@ -190,6 +197,7 @@ class NativeSmokeTests(unittest.TestCase):
         result = json.loads(next(line.split("PURE_UI_RESULT:", 1)[1] for line in output.getvalue().splitlines() if line.startswith("PURE_UI_RESULT:")))
         self.assertTrue(result["installed"] and result["process_alive"])
         self.assertTrue(result["login_rendered"])
+        self.assertEqual(result["webviews_created"], 1)
         self.assertFalse(result["authenticated_workflow_tested"])
 
     def test_process_or_dom_presence_alone_cannot_pass_render_acceptance(self):
@@ -212,6 +220,23 @@ class NativeSmokeTests(unittest.TestCase):
             bad = copy.deepcopy(good); bad["page"][key]["y"] = 2000
             self.assertFalse(smoke.login_rendered(bad, LAUNCH_ID))
         self.assertFalse(smoke.login_rendered(good, "b" * 32), "a previous launch cannot satisfy this launch")
+
+    def test_visible_login_requires_exactly_one_allocated_webview(self):
+        for count in (None, 0, 2, 5, "1", True):
+            with self.subTest(count=count):
+                state = rendered_login(); state["webViewsCreated"] = count
+                self.assertFalse(smoke.login_rendered(state, LAUNCH_ID))
+
+    def test_extra_webviews_fail_without_waiting_for_the_render_deadline(self):
+        container = self.root / "container"
+        cache = container / "Library/Caches"; cache.mkdir(parents=True)
+        state = rendered_login(); state["webViewsCreated"] = 5
+        (cache / "pure-native-smoke.json").write_text(json.dumps(state))
+        device = smoke.choose_iphone(inventory(), "18.5")
+        with patch.object(smoke, "run", return_value=completed([], str(container))), patch.object(smoke, "confirm_running"), patch.object(smoke.time, "sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "allocated 5 WebViews"):
+                smoke.wait_for_login(device, 456, "PureStudio", LAUNCH_ID)
+            sleep.assert_not_called()
 
     def test_readiness_wait_captures_delay_then_accepts_visible_login(self):
         container = self.root / "container"
