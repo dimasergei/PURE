@@ -183,6 +183,8 @@ compatible with normalized tool transcripts.
 The private `pure-studio-private` bucket uses signed upload/download URLs. Limits
 are 20 MiB per file, 500 file records and 250 MiB per owner, and 250,000 extracted
 characters per file with explicit truncation. ZIP formats have expansion limits.
+Computer job receipts have no fixed count ceiling; terminal receipts are retained
+for seven days for safe idempotent replay, then pruned by the worker.
 WAV/MP3 input is capped at 10 MiB and requires a compatible model. Artifacts are
 private downloads; creating a document does not publish or send it.
 
