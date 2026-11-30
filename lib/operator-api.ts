@@ -63,7 +63,8 @@ export async function handleOperator(req:NextApiRequest,res:NextApiResponse,acti
     if(action==='queue'&&req.method==='POST'){
       const value=body(req,['action']);if(value.action!=='resume')throw new OperatorError('INVALID_REQUEST','Choose resume.',400);
       await store.getQueueState();const balance=await readVeniceBalance({env,fetchImpl:deps.fetchImpl});
-      if(!balance.canConsume||balance.usd<BALANCE_FLOOR_USD)throw new OperatorError('BALANCE_FLOOR','The verified USD balance remains below $2.00.',409,'capped');
+      if(balance.usd<BALANCE_FLOOR_USD)throw new OperatorError('BALANCE_FLOOR','The verified USD balance remains below $2.00.',409,'capped');
+      if(!balance.canConsume)throw new OperatorError('INFERENCE_ACCESS_DENIED','Venice denied access for the configured inference key. Check its consumption limits and credits.',409,'capped');
       return res.status(200).json({queue:await store.resumeQueue({decisionId:randomUUID(),reason:'Owner resumed the queue after a verified balance check.'})});
     }
     if(action==='run'&&req.method==='POST'&&req.query.cancel==='1'){

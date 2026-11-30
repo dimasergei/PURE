@@ -21,9 +21,12 @@ export function serverOnly(): void {
 }
 export function secret(env: NodeJS.ProcessEnv, name: 'VENICE_ADMIN_KEY' | 'VENICE_INFERENCE_KEY'): string {
   serverOnly();
-  const value = env[name]?.trim();
+  // The existing production key is inference-only. Keep its server-side name
+  // usable without granting it admin scope or requiring credential rotation.
+  const inference = env.VENICE_INFERENCE_KEY ?? env.VENICE_API_KEY;
+  const value = (name === 'VENICE_INFERENCE_KEY' ? inference : env[name])?.trim();
   if (!value || value.length > 4096 || /\s/.test(value)) throw new OperatorError('KEY_NOT_CONFIGURED', `${name} is not configured.`, 503);
-  if (env.VENICE_ADMIN_KEY && env.VENICE_ADMIN_KEY === env.VENICE_INFERENCE_KEY)
+  if (env.VENICE_ADMIN_KEY?.trim() && env.VENICE_ADMIN_KEY.trim() === inference?.trim())
     throw new OperatorError('KEY_SCOPE_COLLISION', 'Use separate Venice admin and inference keys.', 503);
   return value;
 }
@@ -58,16 +61,16 @@ export async function retryRead<T>(action: () => Promise<T>, signal?: AbortSigna
 export async function readVeniceBalance({env = process.env, fetchImpl = fetch, signal}: {
   env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; signal?: AbortSignal
 } = {}): Promise<{usd: number; canConsume: boolean; consumptionCurrency: string | null}> {
-  const key = secret(env, 'VENICE_ADMIN_KEY');
+  const key = secret(env, 'VENICE_INFERENCE_KEY');
   return retryRead(async () => {
-    const response = await fetchImpl(VENICE_ORIGIN + '/api/v1/billing/balance', {
+    const response = await fetchImpl(VENICE_ORIGIN + '/api/v1/api_keys/rate_limits', {
       method: 'GET', redirect: 'error', cache: 'no-store', signal: signal || AbortSignal.timeout(20000),
       headers: {Authorization: 'Bearer ' + key, Accept: 'application/json'}
     });
     if (!response.ok) throw new OperatorError('BALANCE_UNAVAILABLE', 'Venice balance verification failed.', 503);
-    const body = await response.json();
-    if (typeof body?.balances?.usd !== 'number' || !Number.isFinite(body.balances.usd) || typeof body.canConsume !== 'boolean')
+    const body = (await response.json())?.data;
+    if (typeof body?.balances?.USD !== 'number' || !Number.isFinite(body.balances.USD) || typeof body.accessPermitted !== 'boolean')
       throw new OperatorError('BALANCE_UNKNOWN', 'Venice did not return a verified USD balance.', 503);
-    return {usd: body.balances.usd, canConsume: body.canConsume, consumptionCurrency: body.consumptionCurrency ?? null};
+    return {usd: body.balances.USD, canConsume: body.accessPermitted, consumptionCurrency: null};
   }, signal);
 }

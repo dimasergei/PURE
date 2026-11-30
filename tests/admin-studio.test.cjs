@@ -8,7 +8,7 @@ const auth = require('../lib/admin-auth');
 const venice = require('./helpers/studio-venice-fixture.cjs');
 const env = { SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'owner@example.test',
   ADMIN_AUTH_SIGNING_SECRET: 'studio-test-signing-secret-'.repeat(3), ADMIN_ORDERS_PASSWORD: 'studio-test-legacy-password-'.repeat(3),
-  VENICE_ADMIN_KEY: 'synthetic-venice-admin-secret', VENICE_INFERENCE_KEY: 'synthetic-venice-studio-secret' };
+  VENICE_INFERENCE_KEY: 'synthetic-venice-studio-secret' };
 const token = 's'.repeat(43), threadId = '11111111-1111-4111-8111-111111111111', requestId = '22222222-2222-4222-8222-222222222222';
 const signing = createHmac('sha256', env.ADMIN_AUTH_SIGNING_SECRET).update('PURE admin authentication v1').digest();
 const sessionHash = createHmac('sha256', signing).update('session-v2\n' + token).digest('hex');
@@ -100,7 +100,7 @@ test('legacy Chat supplies the maintained project brief without importing docume
 });
 function noSecrets(response) {
   const text = JSON.stringify({ body: response.res.body, events: response.events });
-  for (const secret of [env.VENICE_ADMIN_KEY, env.VENICE_INFERENCE_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
+  for (const secret of [env.VENICE_INFERENCE_KEY, env.ADMIN_AUTH_SIGNING_SECRET, env.ADMIN_ORDERS_PASSWORD, token, 'hidden-provider-detail']) assert.ok(!text.includes(secret));
 }
 
 test('missing key is an honest setup state; saved drafts work and generation never starts', async () => {
@@ -121,11 +121,20 @@ test('status exposes only connection state and safe errors, never key details or
   assert.equal(failed.res.body.error.code, 'PROVIDER_AUTH'); noSecrets(failed);
 });
 
-test('owner provider diagnostics expose sanitized Venice access and credits without secrets', async () => {
+test('status discovers Venice with the existing server-side inference alias and no admin key', async () => {
+  const legacy = 'synthetic-existing-inference-key';
+  const f = fixture({ env: { VENICE_INFERENCE_KEY: undefined, VENICE_API_KEY: legacy } });
+  const result = await call(f, 'status');
+  assert.equal(result.res.statusCode, 200); assert.equal(result.res.body.configured, true); assert.equal(result.res.body.connected, true);
+  assert.ok(f.state.network.length > 0); assert.ok(f.state.network.every(row => row.init.headers.Authorization === 'Bearer ' + legacy));
+  assert.equal(JSON.stringify(result.res.body).includes(legacy), false); noSecrets(result);
+});
+
+test('inference-only provider diagnostics expose sanitized Venice access and credits without secrets', async () => {
   const f = fixture({ fetch: async (url, init) => {
     assert.equal(new URL(url).pathname, '/api/v1/api_keys/rate_limits'); assert.equal(init.method, 'GET');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_ADMIN_KEY);
-    return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_ADMIN_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
+    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY);
+    return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_INFERENCE_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
   } });
   const result = await call(f, 'provider_limits'); assert.equal(result.res.statusCode, 200);
   assert.deepEqual(Object.keys(result.res.body).sort(), ['access_permitted', 'api_tier', 'balances', 'checked_at', 'is_charged', 'next_reset_at', 'provider']);

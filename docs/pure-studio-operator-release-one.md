@@ -1,8 +1,10 @@
 **PURE Studio Operator — Release 1 review package**
 
-Release is not live. Production Venice keys, authenticated model verification, the database migration, webhook provisioning, and deployment remain release gates. No production environment variable, database record, webhook registration, or deployment changed during implementation. Local provider spend: **$0**. No paid model call was made.
+Release is not live. Authenticated Venice balance/model verification, the database migration, webhook provisioning, and deployment remain release gates. The existing server-side inference key is sufficient; an admin key is not required. No production environment variable, database record, webhook registration, or deployment changed during implementation. Local provider spend: **$0**. No paid model call was made.
 
 Baseline: commit `9bf355849b9298080928692ff5a829f974a00b21`. The approved local batch has an 80 authored-file cap and no live writes. This document belongs to that batch. Final source hashes and the latest core test results are recorded separately by the release owner.
+
+Inference-only correction: the owner confirmed that the existing key has inference scope and no admin key is available. This supersedes the original two-required-key setup. The correction starts from review commit `4845f49d67d43703fa5002dbc135f9b09401196f`, has a 16 authored-file cap, and makes no production writes. Its write identities and prior/new hashes are recorded in `docs/pure-studio-operator-write-manifest.json`.
 
 **Task 0 — verified baseline**
 
@@ -15,7 +17,7 @@ const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id
 const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
 ```
 
-Baseline scans of client JavaScript, `public-build`, and four live JavaScript assets returned **0 Venice key pattern matches**. The new implementation additionally passed a production build using two distinct synthetic key values and a scan of all 404 files under `public/` and `.next/static/`: **0 matches** for either value. Synthetic values were not live credentials.
+Baseline scans of client JavaScript, `public-build`, and four live JavaScript assets returned **0 Venice key pattern matches**. The corrected implementation additionally passed a production build using three distinct synthetic key values for `VENICE_INFERENCE_KEY`, `VENICE_API_KEY`, and `VENICE_ADMIN_KEY`. A scan of all 404 files under `public/` and `.next/static/` returned **0 matches** for any value. Synthetic values were not live credentials.
 
 **Current request contract**
 
@@ -63,7 +65,7 @@ Values in angle brackets are placeholders, not existing records. Keep session to
 
 | Task | Files | Implemented behavior |
 | --- | --- | --- |
-| 1 — Keys | `lib/guard.ts`, `lib/call.ts`, `lib/studio-provider.js`, `lib/admin-studio.js` | Separate server-only admin/inference names; no `VENICE_API_KEY` fallback; equal key values rejected by the operator guard |
+| 1 — Keys | `lib/guard.ts`, `lib/call.ts`, `lib/studio-provider.js`, `lib/admin-studio.js` | Server-only inference key for models, catalog, and rate-limit balance checks; canonical `VENICE_INFERENCE_KEY` takes precedence over the existing `VENICE_API_KEY` alias; no admin credential required or used |
 | 2 — Tiers | `lib/tiers.ts`, `instrumentation.ts` | Requested five-tier registry, exact live-catalog matching, drift warnings, boot validation; build skips network validation |
 | 3 — Jobs | `lib/jobs.ts` | All 12 requested jobs plus Chat; judgment jobs start at T2; mechanical jobs start at T0; tools, snapshot names, cron, and cap belong to each job |
 | 4 — Resolver | `lib/resolve.ts`, `lib/operator-runner.ts` | Job-based routing, `max` effort only on T2/T3/T4, at most one escalation with `escalated_from` |
@@ -80,12 +82,12 @@ The Next adapter preserves 28 existing rewrites, 23 redirects, the existing cach
 
 **Environment and provider gates**
 
-The production environment inspection reported that `VENICE_ADMIN_KEY` and `VENICE_INFERENCE_KEY` were absent. Their values were not created, copied, rotated, or installed during this work. Provision them only in the approved release step.
+The production environment inspection found `VENICE_API_KEY` as a sensitive production variable; `VENICE_ADMIN_KEY` and `VENICE_INFERENCE_KEY` were absent. The owner confirmed that the existing key is inference-only. Release 1 reuses that server-side variable. No key value was read, copied, rotated, or installed during this work. Creating an admin key or renaming the existing variable is not a release requirement.
 
 | Variable | Required scope and use |
 | --- | --- |
-| `VENICE_ADMIN_KEY` | Distinct Venice admin credential. Balance checks and any separately approved key rotation only. Operator balance endpoint: `GET /api/v1/billing/balance`. Legacy balance diagnostics also use this key. |
-| `VENICE_INFERENCE_KEY` | Distinct inference credential. Every model call and model-catalog read. Never substitute the admin key. |
+| `VENICE_INFERENCE_KEY` or existing `VENICE_API_KEY` | One inference credential, server-only. Used for every model call, model-catalog read, and `GET /api/v1/api_keys/rate_limits` balance/access check. The canonical name takes precedence when present; an explicitly empty canonical value is invalid and cannot fall back to the alias. |
+| `VENICE_ADMIN_KEY` | Not required or used by Release 1. The guard rejects configuring the same value under both admin and inference names. Key rotation is not implemented or enabled. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Existing server database connection; operator access goes through `public.pure_operator_rpc`. Existing preview isolation rules in `lib/inventory-db.js` still apply. |
 | Existing ADMIN authentication variables | Preserve the existing owner/session configuration. `ADMIN_AUTH_SIGNING_SECRET` also signs owner-bound rollback tokens and must have at least 32 characters. |
 | `CRON_SECRET` | At least 32 characters. Bearer authentication for Vercel cron routes. |
@@ -94,7 +96,9 @@ The production environment inspection reported that `VENICE_ADMIN_KEY` and `VENI
 | `SHIPPO_WEBHOOK_SECRET` | Provisioned Shippo HMAC signing secret for this endpoint; not a Shippo API token. |
 | Existing connected-service credentials | Keep current server-side storage and connection permissions for Stripe, Resend, Shippo, and saved MCP connections. A configured application is not proof of a connected, permitted model tool. |
 
-Both Venice variables must be encrypted in Vercel and server-only. Do not use `NEXT_PUBLIC_` names, `next.config` client `env` exports, browser storage, or client fetch authorization headers. Build canaries demonstrate bundle separation; they do not verify production encryption or scopes. The release owner must inspect those settings before deployment.
+Keep the inference credential encrypted in Vercel and server-only. Do not use `NEXT_PUBLIC_` names, `next.config` client `env` exports, browser storage, or client fetch authorization headers. Build canaries demonstrate bundle separation; the owner-confirmed scope and observed variable metadata are not a successful authenticated API check.
+
+Venice documents that `GET /api/v1/api_keys/rate_limits` supports inference keys and includes per-key limits and account-tier admission in `data.accessPermitted`. Both the operator preflight and legacy diagnostics use the configured inference credential for this endpoint. The operator requires a finite numeric `data.balances.USD` and a boolean access flag. Null, missing, string, and malformed values stop verification after one identical retry. DIEM and bundled credits do not substitute for the required **$2.00 USD** floor. Below-floor balances halt the queue; denied access with a funded USD balance also halts it with `INFERENCE_ACCESS_DENIED`, without claiming that USD is low. The endpoint does not provide consumption currency, so that field remains null.
 
 Model slugs are candidates until an authenticated catalog read confirms the exact ID, tool support, required reasoning effort, online state, and usable token pricing. No authenticated Venice catalog or balance call was made during local verification.
 
@@ -137,10 +141,10 @@ Keep the existing Stripe commerce endpoint and its event processing in place. Th
 1. Review the final source manifest, current core/schema test results, this document, and the native write boundary. Confirm the exact deployment and database targets. Preserve a database backup and the prior deployment identifier.
 2. Confirm the target already contains the existing inventory, order, ADMIN, and legacy Studio migrations referenced by the new migration. Apply `supabase/migrations/20261130220438_pure_studio_operator_release_one.sql` once through the approved migration workflow. It creates the private schema and its RPC; it does not seed live stock links or authorize automatic writes.
 3. Verify RLS on all new tables and denied direct table access for application roles. Verify service-role RPC access and owner scoping using the release tests against a controlled preview database before production use.
-4. Install the two distinct Venice keys as encrypted server-only Vercel variables after approval. Preserve existing authentication and database configuration. Keep `OPERATOR_CRON_ENABLED` absent. Read the authenticated balance and catalog; record returned model IDs, capability/pricing validation, balance, and the check time without recording secrets.
+4. Reuse the existing encrypted server-only `VENICE_API_KEY` inference credential. No admin credential, key rotation, or environment-variable rename is required. Preserve existing authentication and database configuration. Keep `OPERATOR_CRON_ENABLED` absent. Read the authenticated rate-limits balance/access response and catalog; record returned model IDs, capability/pricing validation, USD balance, access status, and check time without recording secrets.
 5. Configure and verify the webhook endpoint secrets and provider signatures only after their separate provisioning checks. Existing webhook endpoints remain in place until the new destination is verified and approved.
 6. Confirm Vercel framework is Next.js and build command is `npm run build`. Clear any dashboard output-directory override left at `public-build`; use Next's output handling. `vercel.json` deliberately retains `git.deploymentEnabled=false`. Deploy only the reviewed revision after owner approval.
-7. Test the deployed storefront and ADMIN authentication. Confirm Chat, Work, Queue, tier chips, costs, pending counts, rejection, cancellation, and native approval/rollback using explicitly authorized test records. Confirm old execution paths return 410 and unsigned webhooks are rejected. Check that both synthetic canaries and actual secret values are absent from served browser assets without printing any secret.
+7. Test the deployed storefront and ADMIN authentication. Confirm Chat, Work, Queue, tier chips, costs, pending counts, rejection, cancellation, and native approval/rollback using explicitly authorized test records. Confirm old execution paths return 410 and unsigned webhooks are rejected. Check that all synthetic canaries and actual secret values are absent from served browser assets without printing any secret.
 8. Keep scheduled execution off through the manual pilot. Eleven UTC cron definitions are present in `vercel.json`; the handler returns `CRON_DISABLED` unless the activation flag is literal `true`. Enabling those jobs is a later approved change with its own spend check. No cron activated during implementation.
 
 **Rollback order**
@@ -160,15 +164,16 @@ Then revert the application deployment to the recorded previous version, while r
 | Existing storefront build chain | Passed all build gates with `SHIPPO_VERIFY_ON_BUILD=0`; no live Shippo probe |
 | Next production build | Passed using pinned Next 16.4.6 / React 19.3.1 / TypeScript 7.0.2; no remaining compile warning |
 | API output | 8 API routes emitted, plus the static default 404 |
-| Browser secret canaries | 404 files scanned; 0 matches for either distinct synthetic Venice key |
+| Browser secret canaries | 404 files scanned; 0 matches for all three distinct synthetic Venice keys |
 | Focused bridge/config/bundle tests | 16/16 passed |
-| Consolidated operator gate | 78/78 passed: runtime, API, SQL permissions, real-runner PostgreSQL integration, native approval/rollback, cancellation, bridge, and Queue/Chat/Work DOM behavior |
+| Consolidated operator gate | 82/82 passed after the inference-only correction: runtime, API, SQL permissions, real-runner PostgreSQL integration, native approval/rollback, cancellation, bridge, and Queue/Chat/Work DOM behavior |
+| Inference-only correction gate | 86/86 passed across the six changed test files; covers canonical and legacy inference keys, no admin fallback, key precedence, invalid configuration, balance boundaries, access denial, and unknown balances; overlaps the consolidated gate |
 | Existing UI regression suites | 124/124 passed, including 19 operator/bundle checks and 105 existing Studio checks; overlaps the consolidated gate and must not be summed as unique tests |
-| Legacy provider/key-boundary suites | 174/174 passed across nine affected fixture suites |
+| Initial-release legacy provider/key-boundary suites | 174/174 passed before this correction across nine affected fixture suites; current changed-fixture results appear in the 86-test correction gate |
 | Existing document extraction test | PDF, DOCX, XLSX, PPTX extraction passed after the PDF worker path compatibility fix |
 | Development startup | Ready in the local runtime; missing-key warning did not block storefront startup |
 | Local HTTP probes | Cross-command loopback probes could not connect; stopped after one retry. No HTTP end-to-end pass is claimed. |
-| Trace contents | Run route: 18,320,886 bytes; legacy route: 19,911,688 bytes. Required catalog and PDF support assets present. These are build sizes, not latency measurements. |
+| Trace contents | Run route: 18,345,975 bytes; legacy route: 19,935,609 bytes after the correction. Required catalog and PDF support assets present. These are build sizes, not latency measurements. |
 | Source formatting | Reviewed integration and key-cleanup diffs passed `git diff --check` |
 | Live actions and external spend | 0 deployments, production env changes, database mutations, provider sends, or paid model calls; $0 provider spend |
 
@@ -184,17 +189,17 @@ The underlying command is:
 node --import tsx --test tests/operator-*.test.cjs tests/operator-*.test.ts tests/studio-operator-client.test.cjs
 ```
 
-The consolidated gate passed 78 tests. Its real-runner integration uses the actual store, runner, tools and native executor against disposable PostgreSQL, with Venice HTTP fixtures. It also verifies final approval/rejection closes the originating run and a higher provider cost receipt counts against the cap. The 174-test result above describes separate legacy provider suites; counts across suites overlap and are not a unique total. No production inference, production approval, or live webhook success is claimed by fixture tests.
+The consolidated gate passed 82 tests. Its real-runner integration uses the actual store, runner, tools and native executor against disposable PostgreSQL, with Venice HTTP fixtures and only the existing `VENICE_API_KEY` inference alias. The legacy Studio database integration uses only `VENICE_INFERENCE_KEY`. Neither integration needs an admin key. The gates verify that $0 and $1.99 stop execution, exactly $2 permits queue resume with access granted, a funded but denied key stops, and unknown USD fails after one retry. They also verify final approval/rejection closes the originating run and a higher provider cost receipt counts against the cap. Counts across suites overlap and are not a unique total. No production inference, production approval, or live webhook success is claimed by fixture tests.
 
 | Acceptance item | Local evidence | Production state |
 | --- | --- | --- |
-| Bundle contains no Venice key | Both synthetic keys absent from 404 browser-served files; legacy source key removed | New encrypted keys still need provisioning and post-deploy scan |
+| Bundle contains no Venice key | All three synthetic keys absent from 404 browser-served files; inference alias is server-only | Existing sensitive production key retained; post-deploy scan pending |
 | Job controls model routing | API rejects model/tier/routing overrides; Work posts only `job_id` | Awaiting approved deployment |
 | Write evidence is mandatory | Database constraints reject missing effect, rollback, or idempotency fields; same-run read required | Migration pending |
 | Kill leaves no partial business write | Real PostgreSQL transaction cancellation and worker cancellation tests pass | Native adapters only; external writes blocked |
-| Every run has cost | Database `cost_usd` is non-null from creation; verified token costs and unconfirmed reservations persist | Authenticated billing check pending |
+| Every run has cost | Database `cost_usd` is non-null from creation; verified token costs and unconfirmed reservations persist | Authenticated inference-key preflight pending |
 | Every run row has tier chip | Work/Chat DOM checks use saved tier and cost | Deployed visual check pending |
 
 The existing Studio interface and storefront remain in their established HTML/CSS/JavaScript. Tabs and requested operator fields changed; no replacement design was introduced. Existing `/404.html` remains available, but unknown paths now use Next's default 404. New operator replies cannot use the legacy thread-branch RPC; their branch action is disabled with a copy-to-new-chat explanation. Copy, Retry and saved history remain available. Treat these visible compatibility limits as part of release review.
 
-Provider contract references: [Venice models](https://docs.venice.ai/api-reference/endpoint/models/list), [chat completions](https://docs.venice.ai/api-reference/endpoint/chat/completions), [billing balance](https://docs.venice.ai/api-reference/endpoint/billing/balance), and [Shippo webhook security](https://docs.goshippo.com/tracking/webhook-security). Candidate IDs and capabilities still require the authenticated boot check; public documentation is not a substitute for the account's live catalog.
+Provider contract references: [Venice models](https://docs.venice.ai/api-reference/endpoint/models/list), [chat completions](https://docs.venice.ai/api-reference/endpoint/chat/completions), [rate limits and balances](https://docs.venice.ai/api-reference/endpoint/api_keys/rate_limits), [official Venice billing guidance on inference-key preflight](https://github.com/veniceai/skills/blob/main/skills/venice-billing/SKILL.md#abort-before-calling-inference-if-the-account-is-empty), and [Shippo webhook security](https://docs.goshippo.com/tracking/webhook-security). Candidate IDs and capabilities still require the authenticated boot check; public documentation is not a substitute for the account's live catalog.

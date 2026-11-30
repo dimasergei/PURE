@@ -16,7 +16,7 @@ function catalog():TierRegistry{return registryFromCatalog({data:tiers.map(tier=
   capabilities:{supportsFunctionCalling:true,supportsReasoningEffort:true,reasoningEffortOptions:['low','max']},availableContextTokens:131072,maxOutputTokens:8192,
   pricing:{input:{usd:tier==='T0'?0.165:2},output:{usd:tier==='T0'?0.55:10},cache_input:{usd:0.03},cache_write:{usd:2.5}}
 }}))},()=>{});}
-const env={VENICE_ADMIN_KEY:'fixture-admin-key',VENICE_INFERENCE_KEY:'fixture-inference-key'};
+const env={VENICE_INFERENCE_KEY:'fixture-inference-key'};
 const actor={owner_hash:'a'.repeat(64),role:'ADMIN',actor_role:'ADMIN',method:'session'};
 const json=(value:any,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 
@@ -48,9 +48,9 @@ test('inference payload carries exact persona, bounded tools, low-tier prefill a
   assert.equal(prepared.body.venice_parameters.include_venice_system_prompt,false);assert.equal(prepared.body.temperature,.2);
   assert.equal(Object.hasOwn(prepared.body,'reasoning_effort'),false);assert.ok(prepared.reservedUsd<=.35);
   let calls=0;
-  const result=await call(prepared,route,{env,fetchImpl:async(url,init)=>{
+  const result=await call(prepared,route,{env:{...env,VENICE_ADMIN_KEY:'fixture-admin-key'},fetchImpl:async(url,init)=>{
     calls++;assert.equal(url,'https://api.venice.ai/api/v1/chat/completions');assert.equal((init?.headers as any).Authorization,'Bearer '+env.VENICE_INFERENCE_KEY);
-    assert.equal(JSON.stringify(init).includes(env.VENICE_ADMIN_KEY),false);
+    assert.equal(JSON.stringify(init).includes('fixture-admin-key'),false);
     return json({choices:[{message:{content:'Verified fixture report.'}}],usage:{prompt_tokens:100,completion_tokens:20}});
   }});
   assert.equal(calls,1);assert.equal(result.cost_usd,(100*.165+20*.55)/1e6);
@@ -69,14 +69,34 @@ test('a higher provider cost receipt is charged against the cap instead of ignor
   const value=await call(prepared,route,{env,fetchImpl:async()=>json({choices:[{message:{content:'Fixture report.'}}],usage:{prompt_tokens:100,completion_tokens:20},cost:{usd:.4}})});
   assert.equal(value.cost_usd,.4);assert.equal(value.provider_cost_usd,.4);
 });
-test('balance uses admin key, rejects shared secrets and retries the same failed read once',async()=>{
+test('inference credentials support the legacy alias, prefer the canonical key and never fall back to admin',()=>{
+  assert.equal(secret({VENICE_API_KEY:'fixture-legacy-inference'},'VENICE_INFERENCE_KEY'),'fixture-legacy-inference');
+  assert.equal(secret({...env,VENICE_API_KEY:'fixture-legacy-inference'},'VENICE_INFERENCE_KEY'),env.VENICE_INFERENCE_KEY);
+  assert.throws(()=>secret({VENICE_INFERENCE_KEY:'',VENICE_API_KEY:'fixture-legacy-inference'},'VENICE_INFERENCE_KEY'),{code:'KEY_NOT_CONFIGURED'});
+  assert.throws(()=>secret({VENICE_ADMIN_KEY:'fixture-admin-only'},'VENICE_INFERENCE_KEY'),{code:'KEY_NOT_CONFIGURED'});
   assert.throws(()=>secret({VENICE_ADMIN_KEY:'same',VENICE_INFERENCE_KEY:'same'},'VENICE_INFERENCE_KEY'),{code:'KEY_SCOPE_COLLISION'});
+  assert.throws(()=>secret({VENICE_ADMIN_KEY:'same',VENICE_API_KEY:'same'},'VENICE_INFERENCE_KEY'),{code:'KEY_SCOPE_COLLISION'});
+});
+test('balance preflight uses an inference-only key and retries the identical failed read once',async()=>{
   let attempts=0;
   const balance=await readVeniceBalance({env,fetchImpl:async(url,init)=>{
-    attempts++;assert.equal(url,'https://api.venice.ai/api/v1/billing/balance');assert.equal((init?.headers as any).Authorization,'Bearer '+env.VENICE_ADMIN_KEY);
-    return attempts===1?json({},503):json({canConsume:true,balances:{usd:3,diem:99},consumptionCurrency:'usd'});
-  }});assert.equal(balance.usd,3);assert.equal(attempts,2);
+    attempts++;assert.equal(url,'https://api.venice.ai/api/v1/api_keys/rate_limits');assert.equal(init?.method,'GET');assert.equal((init?.headers as any).Authorization,'Bearer '+env.VENICE_INFERENCE_KEY);
+    return attempts===1?json({},503):json({data:{accessPermitted:true,balances:{USD:3,DIEM:99,BUNDLED_CREDITS:50}}});
+  }});assert.deepEqual(balance,{usd:3,canConsume:true,consumptionCurrency:null});assert.equal(attempts,2);
   attempts=0;await assert.rejects(readVeniceBalance({env,fetchImpl:async()=>{attempts++;return json({},503);}}),{code:'BALANCE_UNAVAILABLE'});assert.equal(attempts,2);
+});
+test('unknown USD and malformed access flags fail closed after one retry',async()=>{
+  for(const body of [
+    {data:{accessPermitted:true,balances:{USD:null,DIEM:99,BUNDLED_CREDITS:50}}},
+    {data:{accessPermitted:true,balances:{DIEM:99}}},
+    {data:{accessPermitted:true,balances:{USD:'3'}}},
+    {data:{accessPermitted:'true',balances:{USD:3}}},
+    {canConsume:true,balances:{usd:3}}
+  ]){
+    let attempts=0;await assert.rejects(readVeniceBalance({env,fetchImpl:async()=>{attempts++;return json(body);}}),{code:'BALANCE_UNKNOWN'});assert.equal(attempts,2);
+  }
+  for(const usd of [0,1.99,2])assert.deepEqual(await readVeniceBalance({env,fetchImpl:async()=>json({data:{accessPermitted:true,balances:{USD:usd,DIEM:99}}})}),{usd,canConsume:true,consumptionCurrency:null});
+  assert.deepEqual(await readVeniceBalance({env,fetchImpl:async()=>json({data:{accessPermitted:false,balances:{USD:5}}})}),{usd:5,canConsume:false,consumptionCurrency:null});
 });
 test('voice lint catches exact phrases, curly apostrophes and report length without limiting assets',()=>{
   assert.ok(lint('It’s worth noting that stock is unknown.').some(value=>value.toLowerCase()==="it's worth noting"));
@@ -98,14 +118,20 @@ function harness(jobId='stock-cover'){
     finishHop:async(v:any)=>{run.reserved_usd-=reserved.get(v.stepId)||0;reserved.delete(v.stepId);run.cost_usd+=v.actualCostUsd;if(v.costUncertain)run.cost_basis='reservation';steps.push(v);return clone();},
     recordStep:async(v:any)=>{const row={...v,id:randomUUID()};steps.push(row);return row;},listApprovals:async()=>[]
   };
-  const deps:any={store,db:{rpc:async()=>({data:[],error:null})},actor,env,catalog:catalog(),checkBalance:async()=>({usd:5,canConsume:true,consumptionCurrency:'usd'})};
+  const deps:any={store,db:{rpc:async()=>({data:[],error:null})},actor,env,catalog:catalog(),checkBalance:async()=>({usd:5,canConsume:true,consumptionCurrency:null})};
   return {store,deps,get run(){return run as AgentRun;},queue,steps,start:()=>createRun(JOBS[jobId],{},deps)};
 }
 function turn(content:string,tools?:any[]){return {assistant:{role:'assistant' as const,content,...(tools?{tool_calls:tools}:{})},usage:{prompt_tokens:100,completion_tokens:20},cost_usd:.00003,provider_cost_usd:null};}
 class NoTools{failed=new Set();definitions():any[]{return [];}remember(){}async execute():Promise<any>{throw new Error('No tool expected');}}
 test('balance floor halts queue before inference and records a zero-cost capped run',async()=>{
-  const h=harness();h.deps.checkBalance=async()=>({usd:1.99,canConsume:true});h.deps.callModel=()=>{throw new Error('Must not call model');};
-  const result=await executeRun((await h.start()).id,h.deps);assert.equal(result.status,'capped');assert.equal(result.cost_usd,0);assert.equal(h.queue.halted,true);
+  for(const [usd,canConsume] of [[0,true],[1.99,true],[1.99,false]] as const){
+    const h=harness();h.deps.checkBalance=async()=>({usd,canConsume});h.deps.callModel=()=>{throw new Error('Must not call model');};
+    const result=await executeRun((await h.start()).id,h.deps);assert.equal(result.status,'capped');assert.equal(result.cost_usd,0);assert.equal(result.hops,0);assert.equal(h.queue.halted,true);assert.match(result.reason!,/below the \$2\.00 operating floor/);
+  }
+});
+test('denied inference access halts a funded queue without misreporting its USD balance',async()=>{
+  const h=harness();h.deps.checkBalance=async()=>({usd:5,canConsume:false});h.deps.callModel=()=>{throw new Error('Must not call model');};
+  const result=await executeRun((await h.start()).id,h.deps);assert.equal(result.status,'capped');assert.equal(result.cost_usd,0);assert.equal(result.hops,0);assert.equal(h.queue.halted,true);assert.match(result.reason!,/denied access for the configured inference key/);assert.doesNotMatch(result.reason!,/below/);assert.equal(h.queue.reason,result.reason);
 });
 test('a clean run records verified snapshot and usage, with no write executor available',async()=>{
   const h=harness();h.deps.toolFactory=NoTools;h.deps.callModel=async()=>turn('Stock counts remain unknown. Read the missing demand links next. Cost is recorded with this run.');

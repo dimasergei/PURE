@@ -13,7 +13,7 @@ const model = (id, spec) => provider.normalizeModel(raw(id, spec));
 const freeModel = (id = 'venice-free-fixture', spec = {}) => model(id, { pricing: prices(0, 0), ...spec });
 const paidPolicy = { mode: 'auto_paid', allow_paid: true, budget_usd: 1 };
 const fixedRoute = value => provider.selectRoute({ models: [value], routing: { mode: 'fixed_paid', model_id: value.id, allow_paid: true, budget_usd: 5 } });
-const env = { VENICE_ADMIN_KEY: 'synthetic-venice-admin-key', VENICE_INFERENCE_KEY: 'synthetic-venice-inference-key', OPENROUTER_API_KEY: 'synthetic-retired-provider-key' };
+const env = { VENICE_INFERENCE_KEY: 'synthetic-venice-inference-key', OPENROUTER_API_KEY: 'synthetic-retired-provider-key' };
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 const frame = value => 'data: ' + JSON.stringify(value) + '\n\n';
 function stream(values, { cancel, keepOpen = false } = {}) {
@@ -162,8 +162,8 @@ test('all provider requests use the fixed Venice origin, and generation disables
   assert.equal(calls.length, 1); assert.equal(result.assistant.provider, 'venice'); assert.equal(result.usage.cost, 0);
 });
 
-test('retired Venice and OpenRouter keys cannot configure Venice or cause a request', async () => {
-  let calls = 0; const deps = { env: { VENICE_API_KEY: 'synthetic-retired-venice-key', OPENROUTER_API_KEY: 'synthetic-old-key-only' }, fetchImpl: async () => { calls++; throw Error('Must not fetch'); } };
+test('admin and OpenRouter keys cannot substitute for an inference credential or cause a request', async () => {
+  let calls = 0; const deps = { env: { VENICE_ADMIN_KEY: 'synthetic-admin-only', OPENROUTER_API_KEY: 'synthetic-old-key-only' }, fetchImpl: async () => { calls++; throw Error('Must not fetch'); } };
   assert.throws(() => provider.apiKey(deps.env), { code: 'NOT_CONFIGURED' });
   await assert.rejects(provider.catalog(deps), { code: 'NOT_CONFIGURED' });
   await assert.rejects(provider.accountLimits(deps), { code: 'NOT_CONFIGURED' });
@@ -171,21 +171,45 @@ test('retired Venice and OpenRouter keys cannot configure Venice or cause a requ
   assert.equal(calls, 0);
 });
 
-test('balance verification uses the admin key and catalogue requests use the inference key', async () => {
+test('legacy inference keys support discovery and generation; canonical keys take precedence', async () => {
+  const legacy = { VENICE_API_KEY: 'synthetic-legacy-inference-key' };
+  assert.equal(provider.apiKey(legacy), legacy.VENICE_API_KEY);
+  assert.equal(provider.apiKey({ ...legacy, ...env }), env.VENICE_INFERENCE_KEY);
+  assert.throws(() => provider.apiKey({ ...legacy, VENICE_INFERENCE_KEY: '' }), { code: 'NOT_CONFIGURED' });
+  for (const selectedEnv of [legacy, { ...legacy, ...env }]) {
+    const expectedKey = selectedEnv.VENICE_INFERENCE_KEY || legacy.VENICE_API_KEY, calls = [];
+    const deps = { env: selectedEnv, fetchImpl: async (url, init) => {
+      const pathname = new URL(url).pathname; calls.push(pathname);
+      assert.equal(init.headers.Authorization, 'Bearer ' + expectedKey);
+      if (pathname === '/api/v1/api_keys/rate_limits') return json({ data: { accessPermitted: true, balances: { USD: 5 } } });
+      if (pathname === '/api/v1/models') return json({ data: [raw('venice-free-fixture', { pricing: prices(0, 0) })] });
+      assert.equal(pathname, '/api/v1/chat/completions'); return stream(answer({ usage: { prompt_tokens: 4, completion_tokens: 4 } }));
+    } };
+    const found = await provider.discoverProviders(deps), account = found.providers.find(row => row.id === 'venice');
+    assert.equal(account.configured, true); assert.equal(account.connected, true);
+    await provider.streamTurn({ route: provider.selectRoute({ models: found.models }), messages: [{ role: 'user', content: 'Read the fixture.' }] }, deps);
+    assert.deepEqual(calls, ['/api/v1/api_keys/rate_limits', '/api/v1/models', '/api/v1/chat/completions']);
+  }
+  let calls = 0;
+  const found = await provider.discoverProviders({ env: { ...legacy, VENICE_INFERENCE_KEY: '' }, fetchImpl: async () => { calls++; throw Error('Must not fetch'); } });
+  assert.equal(found.providers.find(row => row.id === 'venice').configured, false); assert.equal(calls, 0);
+});
+
+test('balance verification and catalogue requests work with only the inference key', async () => {
   const secret = 'synthetic-private-label', nextEpoch = new Date(Date.now() + 3600000).toISOString(), calls = [];
   const deps = { env, fetchImpl: async (url, init) => {
     calls.push(url); assert.equal(new URL(url).origin, 'https://api.venice.ai'); assert.equal(init.method, 'GET'); assert.equal(init.redirect, 'error');
     if (new URL(url).pathname === '/api/v1/models') { assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY); assert.equal(new URL(url).searchParams.get('type'), 'text'); return json({ data: [raw()] }); }
     assert.equal(new URL(url).pathname, '/api/v1/api_keys/rate_limits');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_ADMIN_KEY);
-    return json({ data: { accessPermitted: true, apiTier: { id: 'pro', isCharged: true, name: secret }, balances: { USD: 4.5, DIEM: 2, BUNDLED_CREDITS: 10, secret }, nextEpochBegins: nextEpoch, key: env.VENICE_ADMIN_KEY, label: secret, requests: [{ prompt: secret }] } });
+    assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY);
+    return json({ data: { accessPermitted: true, apiTier: { id: 'pro', isCharged: true, name: secret }, balances: { USD: 4.5, DIEM: 2, BUNDLED_CREDITS: 10, secret }, nextEpochBegins: nextEpoch, key: env.VENICE_INFERENCE_KEY, label: secret, requests: [{ prompt: secret }] } });
   } };
   assert.equal((await provider.catalog(deps)).length, 1); assert.equal(calls.length, 1, 'catalogue discovery is separate from credential validation');
   const limits = await provider.accountLimits(deps);
   assert.deepEqual(Object.keys(limits).sort(), ['access_permitted', 'api_tier', 'balances', 'checked_at', 'is_charged', 'next_reset_at', 'provider']);
   assert.equal(limits.provider, 'venice'); assert.equal(limits.access_permitted, true); assert.equal(limits.api_tier, 'pro'); assert.equal(limits.is_charged, true);
   assert.deepEqual(limits.balances, { usd: 4.5, diem: 2, bundled_credits: 10 }); assert.equal(limits.next_reset_at, nextEpoch);
-  assert.ok(Number.isFinite(Date.parse(limits.checked_at))); assert.equal(JSON.stringify(limits).includes(secret), false); assert.equal(JSON.stringify(limits).includes(env.VENICE_INFERENCE_KEY), false); assert.equal(JSON.stringify(limits).includes(env.VENICE_ADMIN_KEY), false);
+  assert.ok(Number.isFinite(Date.parse(limits.checked_at))); assert.equal(JSON.stringify(limits).includes(secret), false); assert.equal(JSON.stringify(limits).includes(env.VENICE_INFERENCE_KEY), false);
   assert.equal(calls.length, 2);
 });
 

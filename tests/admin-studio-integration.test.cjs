@@ -16,7 +16,7 @@ const env = {
   SITE_URL: 'https://getpurelabs.com', ADMIN_AUTH_EMAIL: 'studio-owner@example.test',
   ADMIN_ORDERS_PASSWORD: 'studio-integration-legacy-secret-'.repeat(3),
   ADMIN_AUTH_SIGNING_SECRET: 'studio-integration-signing-secret-'.repeat(3),
-  VENICE_ADMIN_KEY: 'synthetic-studio-admin-key', VENICE_INFERENCE_KEY: 'synthetic-studio-provider-key'
+  VENICE_INFERENCE_KEY: 'synthetic-studio-provider-key'
 };
 const otherEnv = { ...env, ADMIN_AUTH_EMAIL: 'studio-other-owner@example.test' };
 const ownerHash = auth.ownerHash(env), otherHash = auth.ownerHash(otherEnv);
@@ -64,7 +64,7 @@ async function fetchImpl(input, options = {}) {
   assert.equal(url.origin, 'https://api.venice.ai', 'the only replaced network boundary is Venice AI');
   const call = { url: url.href, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null, options };
   providerCalls.push(call);
-  assert.equal(options.headers.Authorization, 'Bearer ' + (url.pathname === '/api/v1/api_keys/rate_limits' ? env.VENICE_ADMIN_KEY : env.VENICE_INFERENCE_KEY));
+  assert.equal(options.headers.Authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY);
   if (url.pathname === '/api/v1/api_keys/rate_limits') return jsonResponse({ data: { accessPermitted: true, apiTier: { id: 'paid', isCharged: true }, balances: { USD: 10, DIEM: 0, BUNDLED_CREDITS: 0 } } });
   if (url.pathname === '/api/v1/models') {
     assert.equal(call.method, 'GET');

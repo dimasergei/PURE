@@ -10,13 +10,18 @@
   "provider_spend_usd": 0,
   "auto_allow": [],
   "validation": {
-    "operator_tests_passed": 78,
+    "operator_tests_passed": 82,
     "operator_tests_failed": 0,
     "browser_files_scanned": 404,
     "synthetic_venice_key_matches": 0,
     "production_build": "passed",
-    "authenticated_venice_catalog": "not_run_missing_scoped_keys",
-    "production_deployment": "not_run_requires_owner_approval"
+    "authenticated_venice_catalog": "not_run_live_credential_not_accessed",
+    "production_deployment": "not_run_requires_owner_approval",
+    "correction_focused_tests_passed": 86,
+    "correction_focused_tests_failed": 0,
+    "synthetic_venice_key_count": 3,
+    "admin_credential_required": false,
+    "authenticated_venice_balance": "not_run_live_credential_not_accessed"
   },
   "writes": [
     {
@@ -143,8 +148,8 @@
       "target": "docs/pure-studio-operator-release-one.md",
       "current": null,
       "new": {
-        "sha256": "7ee6a9729b7e2c5042d2d0ab77cd65eb4904972403d826e26400ec572c8b6c62",
-        "bytes": 23832
+        "sha256": "4db17f205306ca88d833c68faab3eeb197591f5ee8c8be91d8ea8583c9edc264",
+        "bytes": 26653
       },
       "expected_effect": "Provide concrete release evidence and activation/rollback instructions.",
       "rollback": {
@@ -176,8 +181,8 @@
         "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
       },
       "new": {
-        "sha256": "3942f9543ea36464799e76b435d8609d42c52a510f16f33e856ef14035596354",
-        "bytes": 28359
+        "sha256": "08632b45b407db737f03f78dedcced38de1ae29d14e1b5370de8d9d39da87ca7",
+        "bytes": 28406
       },
       "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
       "rollback": {
@@ -206,8 +211,8 @@
       "target": "lib/guard.ts",
       "current": null,
       "new": {
-        "sha256": "2b02a75b425549e027e313695c0fa8f8673c4844a22200181422df8d14b30e4b",
-        "bytes": 4384
+        "sha256": "959ff135840f8625a0cd165c3b8f5d031320689593fb4c6894fbe34c93b2d37f",
+        "bytes": 4663
       },
       "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
       "rollback": {
@@ -266,8 +271,8 @@
       "target": "lib/operator-api.ts",
       "current": null,
       "new": {
-        "sha256": "00a9b327ccf4049f2ab31686e4dbae5f266ea0f0b41fca924fb510ad59a0024e",
-        "bytes": 9839
+        "sha256": "b15f1bb828b5c21c1e0b47ca7ea332f1f655572c3bbc6dcc47defce53a10b1bf",
+        "bytes": 10011
       },
       "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
       "rollback": {
@@ -326,8 +331,8 @@
       "target": "lib/operator-runner.ts",
       "current": null,
       "new": {
-        "sha256": "8be3df491f92e3e4caee45d7231c037819833050e661222a8358e0afa52bdefc",
-        "bytes": 12558
+        "sha256": "3f3f71029e267af30b1bb5e53337b5cef565f2de20e76f47339371da65b3bb6b",
+        "bytes": 12768
       },
       "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
       "rollback": {
@@ -422,8 +427,8 @@
         "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
       },
       "new": {
-        "sha256": "c48f61acb7b12ccd1aa06b4d1cca87238925f0ffce64235a0a4c5901e93c0760",
-        "bytes": 49050
+        "sha256": "f428547867d50c96d95f211ea2ab420de05ca625f718d2f4d9505661cf360247",
+        "bytes": 49134
       },
       "expected_effect": "Enforce server-only job execution, verified evidence and approval-controlled business changes.",
       "rollback": {
@@ -710,8 +715,8 @@
         "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
       },
       "new": {
-        "sha256": "6e58762823535d60fd111a06bce4904a795db9ca6e9e4f6fb568931354508381",
-        "bytes": 24821
+        "sha256": "57b4dd0386eb0c500e693bb6166c067704e802775d4dcde872cfb963f11cfaba",
+        "bytes": 24698
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -728,8 +733,8 @@
         "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
       },
       "new": {
-        "sha256": "090f03193daf394752d6e2c0fd6436fe9ae4272e3c2482e52504dd4aa01dae44",
-        "bytes": 25342
+        "sha256": "dece8f565401262713eee78d3a73a8bbe8cd98061d88f579da2cefc0551f4ed0",
+        "bytes": 25954
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -779,8 +784,8 @@
       "target": "tests/operator-api.test.ts",
       "current": null,
       "new": {
-        "sha256": "c3c1c3c9f4f23abfcedc310a0b85c39b8f9231644d8d0622edb44418755a9896",
-        "bytes": 10297
+        "sha256": "9fab8ce5c5388adc40f14585d6036d4230b17607d1d6d92cf0c924549769f19b",
+        "bytes": 12035
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -794,8 +799,8 @@
       "target": "tests/operator-integration.test.ts",
       "current": null,
       "new": {
-        "sha256": "ca346cb1600e4e051d2d7644d321518b9788fdae008f9b95d17d30b79f128723",
-        "bytes": 14216
+        "sha256": "84a239e613a63d22c475b075435400d98ee7dd81b18804b5a6c3a08feda2c8bb",
+        "bytes": 14122
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -824,8 +829,8 @@
       "target": "tests/operator-runtime.test.ts",
       "current": null,
       "new": {
-        "sha256": "021d0b6285477399dc34585c19e6da8d04da0e461fd8a29ed94f47f4c64dbeeb",
-        "bytes": 15845
+        "sha256": "30f6682dde5315c6a07b5ada1dfc3c54c1241255a4ee371034f56aad9a2efde1",
+        "bytes": 18439
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -1103,8 +1108,8 @@
         "base_commit": "9bf355849b9298080928692ff5a829f974a00b21"
       },
       "new": {
-        "sha256": "19d2cd954172f6c5583c2523966834c5da3b3b922e913e71c1920b55534543fa",
-        "bytes": 27669
+        "sha256": "094482c0f1c1ea46b2bd93d3e67140c17512b50bdbb3c9f94aa677e5a04214bc",
+        "bytes": 29518
       },
       "expected_effect": "Verify operator routing, cost, permission, and transaction behavior with local fixtures.",
       "rollback": {
@@ -1161,5 +1166,267 @@
       "path": "docs/pure-studio-operator-write-manifest.json"
     },
     "idem_key": "pure-operator-r1-9bf3558-20261130:manifest"
-  }
+  },
+  "revisions": [
+    {
+      "batch": "pure-inference-only-4845f49d-20261130",
+      "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+      "base_tree": "b944c5e74248b92fb5c488ec162943694d092e9a",
+      "source_file_cap": 16,
+      "source_files": 13,
+      "production_writes": 0,
+      "provider_spend_usd": 0,
+      "reason": "Owner confirmed the existing server-side VENICE_API_KEY has inference scope and no admin key is available. Rate-limits balance preflight supports inference credentials.",
+      "writes": [
+        {
+          "target": "docs/pure-studio-operator-release-one.md",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "7ee6a9729b7e2c5042d2d0ab77cd65eb4904972403d826e26400ec572c8b6c62",
+            "bytes": 23832
+          },
+          "new": {
+            "sha256": "4db17f205306ca88d833c68faab3eeb197591f5ee8c8be91d8ea8583c9edc264",
+            "bytes": 26653
+          },
+          "expected_effect": "Document inference-only operation and its measured local verification.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "docs/pure-studio-operator-release-one.md"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:docs/pure-studio-operator-release-one.md"
+        },
+        {
+          "target": "docs/pure-studio-operator-write-manifest.json",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "616f845af78a6cf751fe215d295c8936ab80a17bf1d404f6efc8f13bf869d33c",
+            "bytes": 46285
+          },
+          "new": {
+            "revision_batch": "pure-inference-only-4845f49d-20261130",
+            "listed_revision_changes": 12,
+            "content_binding": "containing Git commit"
+          },
+          "expected_effect": "Document inference-only operation and its measured local verification.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "docs/pure-studio-operator-write-manifest.json"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:docs/pure-studio-operator-write-manifest.json"
+        },
+        {
+          "target": "lib/admin-studio.js",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "3942f9543ea36464799e76b435d8609d42c52a510f16f33e856ef14035596354",
+            "bytes": 28359
+          },
+          "new": {
+            "sha256": "08632b45b407db737f03f78dedcced38de1ae29d14e1b5370de8d9d39da87ca7",
+            "bytes": 28406
+          },
+          "expected_effect": "Use the existing inference credential for models and verified balance/access checks without an admin dependency.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "lib/admin-studio.js"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:lib/admin-studio.js"
+        },
+        {
+          "target": "lib/guard.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "2b02a75b425549e027e313695c0fa8f8673c4844a22200181422df8d14b30e4b",
+            "bytes": 4384
+          },
+          "new": {
+            "sha256": "959ff135840f8625a0cd165c3b8f5d031320689593fb4c6894fbe34c93b2d37f",
+            "bytes": 4663
+          },
+          "expected_effect": "Use the existing inference credential for models and verified balance/access checks without an admin dependency.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "lib/guard.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:lib/guard.ts"
+        },
+        {
+          "target": "lib/operator-api.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "00a9b327ccf4049f2ab31686e4dbae5f266ea0f0b41fca924fb510ad59a0024e",
+            "bytes": 9839
+          },
+          "new": {
+            "sha256": "b15f1bb828b5c21c1e0b47ca7ea332f1f655572c3bbc6dcc47defce53a10b1bf",
+            "bytes": 10011
+          },
+          "expected_effect": "Use the existing inference credential for models and verified balance/access checks without an admin dependency.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "lib/operator-api.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:lib/operator-api.ts"
+        },
+        {
+          "target": "lib/operator-runner.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "8be3df491f92e3e4caee45d7231c037819833050e661222a8358e0afa52bdefc",
+            "bytes": 12558
+          },
+          "new": {
+            "sha256": "3f3f71029e267af30b1bb5e53337b5cef565f2de20e76f47339371da65b3bb6b",
+            "bytes": 12768
+          },
+          "expected_effect": "Use the existing inference credential for models and verified balance/access checks without an admin dependency.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "lib/operator-runner.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:lib/operator-runner.ts"
+        },
+        {
+          "target": "lib/studio-provider.js",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "c48f61acb7b12ccd1aa06b4d1cca87238925f0ffce64235a0a4c5901e93c0760",
+            "bytes": 49050
+          },
+          "new": {
+            "sha256": "f428547867d50c96d95f211ea2ab420de05ca625f718d2f4d9505661cf360247",
+            "bytes": 49134
+          },
+          "expected_effect": "Use the existing inference credential for models and verified balance/access checks without an admin dependency.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "lib/studio-provider.js"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:lib/studio-provider.js"
+        },
+        {
+          "target": "tests/admin-studio-integration.test.cjs",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "6e58762823535d60fd111a06bce4904a795db9ca6e9e4f6fb568931354508381",
+            "bytes": 24821
+          },
+          "new": {
+            "sha256": "57b4dd0386eb0c500e693bb6166c067704e802775d4dcde872cfb963f11cfaba",
+            "bytes": 24698
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/admin-studio-integration.test.cjs"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/admin-studio-integration.test.cjs"
+        },
+        {
+          "target": "tests/admin-studio.test.cjs",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "090f03193daf394752d6e2c0fd6436fe9ae4272e3c2482e52504dd4aa01dae44",
+            "bytes": 25342
+          },
+          "new": {
+            "sha256": "dece8f565401262713eee78d3a73a8bbe8cd98061d88f579da2cefc0551f4ed0",
+            "bytes": 25954
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/admin-studio.test.cjs"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/admin-studio.test.cjs"
+        },
+        {
+          "target": "tests/operator-api.test.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "c3c1c3c9f4f23abfcedc310a0b85c39b8f9231644d8d0622edb44418755a9896",
+            "bytes": 10297
+          },
+          "new": {
+            "sha256": "9fab8ce5c5388adc40f14585d6036d4230b17607d1d6d92cf0c924549769f19b",
+            "bytes": 12035
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/operator-api.test.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/operator-api.test.ts"
+        },
+        {
+          "target": "tests/operator-integration.test.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "ca346cb1600e4e051d2d7644d321518b9788fdae008f9b95d17d30b79f128723",
+            "bytes": 14216
+          },
+          "new": {
+            "sha256": "84a239e613a63d22c475b075435400d98ee7dd81b18804b5a6c3a08feda2c8bb",
+            "bytes": 14122
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/operator-integration.test.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/operator-integration.test.ts"
+        },
+        {
+          "target": "tests/operator-runtime.test.ts",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "021d0b6285477399dc34585c19e6da8d04da0e461fd8a29ed94f47f4c64dbeeb",
+            "bytes": 15845
+          },
+          "new": {
+            "sha256": "30f6682dde5315c6a07b5ada1dfc3c54c1241255a4ee371034f56aad9a2efde1",
+            "bytes": 18439
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/operator-runtime.test.ts"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/operator-runtime.test.ts"
+        },
+        {
+          "target": "tests/studio-venice-provider.test.cjs",
+          "current": {
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "sha256": "19d2cd954172f6c5583c2523966834c5da3b3b922e913e71c1920b55534543fa",
+            "bytes": 27669
+          },
+          "new": {
+            "sha256": "094482c0f1c1ea46b2bd93d3e67140c17512b50bdbb3c9f94aa677e5a04214bc",
+            "bytes": 29518
+          },
+          "expected_effect": "Verify inference-only key selection, balances, access and integration behavior with local fixtures.",
+          "rollback": {
+            "action": "restore_from_base_commit",
+            "base_commit": "4845f49d67d43703fa5002dbc135f9b09401196f",
+            "path": "tests/studio-venice-provider.test.cjs"
+          },
+          "idem_key": "pure-inference-only-4845f49d-20261130:tests/studio-venice-provider.test.cjs"
+        }
+      ]
+    }
+  ]
 }

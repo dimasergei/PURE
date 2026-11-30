@@ -50,9 +50,11 @@ export async function executeRun(id:string,deps:RunnerDependencies):Promise<Agen
     const queue=await store.getQueueState();
     const balance=await (deps.checkBalance||readVeniceBalance)({env:deps.env,fetchImpl:deps.fetchImpl,signal});
     if(!balance.canConsume||balance.usd<BALANCE_FLOOR_USD){
-      const reason=`Venice USD balance $${balance.usd.toFixed(2)} is below the $2.00 operating floor.`;
+      const lowBalance=balance.usd<BALANCE_FLOOR_USD;
+      const reason=lowBalance?`Venice USD balance $${balance.usd.toFixed(2)} is below the $2.00 operating floor.`
+        :'Venice denied access for the configured inference key. Check its consumption limits and credits.';
       await store.haltQueue(reason);
-      throw new OperatorError('BALANCE_FLOOR',reason,409,'capped');
+      throw new OperatorError(lowBalance?'BALANCE_FLOOR':'INFERENCE_ACCESS_DENIED',reason,409,'capped');
     }
     if(queue.halted)throw new OperatorError('QUEUE_HALTED',queue.reason||'The queue is halted.',409,'capped');
     registry=deps.catalog||await validateTierRegistry({env:deps.env,fetchImpl:deps.fetchImpl,signal});

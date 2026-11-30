@@ -17,8 +17,7 @@ const root = resolve(import.meta.dirname, '..');
 const owner = 'c'.repeat(64);
 const actor = { owner_hash: owner, role: 'ADMIN' };
 const env = {
-  VENICE_ADMIN_KEY: 'fixture-admin-only',
-  VENICE_INFERENCE_KEY: 'fixture-inference-only',
+  VENICE_API_KEY: 'fixture-legacy-inference-only',
   ADMIN_AUTH_SIGNING_SECRET: 'fixture-operator-signing-secret-with-at-least-32-characters',
 };
 const usage = { prompt_tokens: 200, completion_tokens: 50 };
@@ -67,11 +66,11 @@ function venice(steps: ModelStep[]) {
     assert.equal(url.origin, 'https://api.venice.ai');
     const authorization = new Headers(init?.headers).get('authorization');
     calls.push({ path: url.pathname, authorization });
-    if (url.pathname === '/api/v1/billing/balance') {
-      assert.equal(authorization, 'Bearer ' + env.VENICE_ADMIN_KEY);
-      return Response.json({ balances: { usd: 10 }, canConsume: true, consumptionCurrency: 'USD' });
+    assert.equal(authorization, 'Bearer ' + env.VENICE_API_KEY);
+    if (url.pathname === '/api/v1/api_keys/rate_limits') {
+      assert.equal(init?.method, 'GET');
+      return Response.json({ data: { balances: { USD: 10 }, accessPermitted: true } });
     }
-    assert.equal(authorization, 'Bearer ' + env.VENICE_INFERENCE_KEY);
     if (url.pathname === '/api/v1/models') {
       return Response.json({ data: Object.values(MODEL).map(id => ({ id, type: 'text', model_spec: {
         availableContextTokens: 131072, maxOutputTokens: 4096,
@@ -117,7 +116,7 @@ test.before(async () => {
 });
 test.after(async () => { await pg?.close(); });
 
-test('first real run persists persona and snapshot; tools stage a change; approve and rollback are atomic and replay once', async () => {
+test('an inference-only legacy key completes a real run; approval and rollback are atomic and replay once', async () => {
   const empty = await inspect<{ count: number }>('select count(*)::int count from pure_operator.personas');
   assert.equal(empty.rows[0].count, 0, 'The fixture does not pre-seed the required persona');
   const item = await stock(), id = randomUUID();
@@ -155,7 +154,7 @@ test('first real run persists persona and snapshot; tools stage a change; approv
   assert.equal(finished.status, 'waiting_approval', finished.reason || undefined);
   assert.equal(finished.hops, 3); assert.equal(provider.modelCalls, 3); assert.equal(finished.reserved_usd, 0);
   assert.ok(Math.abs(finished.cost_usd - 0.00009) < 1e-8);
-  assert.deepEqual(provider.calls.map(row => row.path), ['/api/v1/billing/balance', '/api/v1/models', '/api/v1/chat/completions', '/api/v1/chat/completions', '/api/v1/chat/completions']);
+  assert.deepEqual(provider.calls.map(row => row.path), ['/api/v1/api_keys/rate_limits', '/api/v1/models', '/api/v1/chat/completions', '/api/v1/chat/completions', '/api/v1/chat/completions']);
   const pending = (await store.listApprovals({ statuses: ['pending'] })).filter(row => row.run_id === id);
   assert.equal(pending.length, 1); assert.equal(pending[0].before_json && (pending[0].before_json as any).quantity, 20);
   assert.equal((pending[0].after_json as any).quantity, 18); assert.ok(pending[0].expected_effect); assert.ok(pending[0].rollback_json); assert.ok(pending[0].idem_key);

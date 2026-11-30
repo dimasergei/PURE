@@ -8,7 +8,7 @@ import { verifyHook } from '../lib/operator-hook';
 import { chatEvidence, readChatFile } from '../lib/operator-context';
 
 const actor={method:'session',role:'ADMIN',actor_role:'ADMIN',owner_hash:'a'.repeat(64),impersonating:false};
-const env={ADMIN_AUTH_SIGNING_SECRET:'fixture-signing-secret-with-more-than-32-characters',ADMIN_AUTH_EMAIL:'fixture@example.invalid',VENICE_ADMIN_KEY:'fixture-admin',VENICE_INFERENCE_KEY:'fixture-inference',CRON_SECRET:'fixture-cron-secret-with-more-than-32-characters'};
+const env={ADMIN_AUTH_SIGNING_SECRET:'fixture-signing-secret-with-more-than-32-characters',ADMIN_AUTH_EMAIL:'fixture@example.invalid',VENICE_INFERENCE_KEY:'fixture-inference',CRON_SECRET:'fixture-cron-secret-with-more-than-32-characters'};
 function response(){return {statusCode:200,headers:{} as Record<string,string>,value:undefined as any,setHeader(k:string,v:string){this.headers[k]=v;},status(n:number){this.statusCode=n;return this;},json(value:any){this.value=value;return this;}};}
 function request(body:any={},method='POST',query:any={}){return {method,body,query,headers:{'content-type':'application/json'}} as any;}
 const base:any={env,db:{rpc:async()=>({data:null,error:null})},authenticate:async()=>actor};
@@ -51,9 +51,26 @@ test('Cron requires bearer authentication and stays off until activation',async(
   const req=request(undefined,'GET',{job:'stock-cover'});req.headers.authorization='Bearer '+env.CRON_SECRET;
   const result=await api('cron',req);assert.equal(result.statusCode,503);assert.equal(result.value.error.code,'CRON_DISABLED');
 });
-test('Queue resume rechecks balance before changing halt state',async()=>{
+test('Queue resume preserves the USD floor and separately checks inference access',async()=>{
+  for(const [usd,accessPermitted,code] of [[0,true,'BALANCE_FLOOR'],[1.99,true,'BALANCE_FLOOR'],[1.99,false,'BALANCE_FLOOR'],[5,false,'INFERENCE_ACCESS_DENIED']] as const){
+    let resumed=0;const store:any={getQueueState:async()=>({halted:true}),resumeQueue:async()=>{resumed++;return {halted:false};}};
+    const result=await api('queue',request({action:'resume'}),{store,fetchImpl:async(url:string,init:RequestInit)=>{
+      assert.equal(url,'https://api.venice.ai/api/v1/api_keys/rate_limits');assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+env.VENICE_INFERENCE_KEY);
+      return Response.json({data:{accessPermitted,balances:{USD:usd,DIEM:99,BUNDLED_CREDITS:50}}});
+    }});assert.equal(result.statusCode,409);assert.equal(result.value.error.code,code);assert.equal(resumed,0);
+    if(code==='INFERENCE_ACCESS_DENIED')assert.doesNotMatch(result.value.error.message,/below/);
+  }
+});
+test('Queue resume rejects unknown USD and accepts exactly $2 with an inference-only legacy key',async()=>{
   let resumed=0;const store:any={getQueueState:async()=>({halted:true}),resumeQueue:async()=>{resumed++;return {halted:false};}};
-  const result=await api('queue',request({action:'resume'}),{store,fetchImpl:async()=>new Response(JSON.stringify({canConsume:true,balances:{usd:1.99}}))});assert.equal(result.statusCode,409);assert.equal(resumed,0);
+  for(const usd of [null,undefined,'5']){
+    let attempts=0;const result=await api('queue',request({action:'resume'}),{store,fetchImpl:async()=>{attempts++;return Response.json({data:{accessPermitted:true,balances:{USD:usd,DIEM:99}}});}});
+    assert.equal(result.statusCode,503);assert.equal(result.value.error.code,'BALANCE_UNKNOWN');assert.equal(attempts,2);assert.equal(resumed,0);
+  }
+  const result=await api('queue',request({action:'resume'}),{store,env:{...env,VENICE_INFERENCE_KEY:undefined,VENICE_API_KEY:'fixture-legacy-inference'},fetchImpl:async(url:string,init:RequestInit)=>{
+    assert.equal(url,'https://api.venice.ai/api/v1/api_keys/rate_limits');assert.equal(new Headers(init.headers).get('authorization'),'Bearer fixture-legacy-inference');
+    return Response.json({data:{accessPermitted:true,balances:{USD:2}}});
+  }});assert.equal(result.statusCode,200);assert.equal(result.value.queue.halted,false);assert.equal(resumed,1);
 });
 test('Approval retries its atomic RPC once with the same decision and rollback identity',async()=>{
   const row:any={id:randomUUID(),run_id:randomUUID(),tool:'inventory_adjust',status:'pending',idem_key:'fixture-write'};const attempts:any[]=[];
