@@ -48,6 +48,16 @@ function emit(run, type, payload) {
   const event = { run_id: run.id, seq: ++run.last_seq, type, payload: JSON.parse(JSON.stringify(payload)) };
   run.events.push(event); run.emit?.(event);
 }
+function terminalStreamAbort(request, api, origin) {
+  const url = new URL(request.url()), error = request.failure()?.errorText || '';
+  if (url.origin !== origin || url.pathname !== '/api/customer-config' || url.searchParams.get('studio') !== 'run_start' || request.method() !== 'POST' || !/abort|cancel/i.test(error)) return null;
+  let body; try { body = request.postDataJSON(); } catch { return null; }
+  const run = api.runs.find(item => item.request_id === body?.request_id && item.thread_id === body?.thread_id);
+  if (!run || !['completed', 'cancelled'].includes(run.status)) return null;
+  const type = run.status === 'completed' ? 'run_completed' : 'run_cancelled';
+  if (!run.events.some(event => event.run_id === run.id && event.type === type)) return null;
+  return { run_id: run.id, request_id: run.request_id, status: run.status, error };
+}
 async function serve() {
   const api = fixture(); api.mode = 'hold';
   const failures = [], requests = [], sockets = new Set(), original = api.fetch;
@@ -119,16 +129,18 @@ async function capture(page, name) {
 }
 
 async function scenario(browser, spec, manifest) {
-  const host = await serve(), errors = [], blocked = [], failedRequests = [], screenshots = [];
+  const host = await serve(), errors = [], blocked = [], failedRequests = [], terminalAborts = [], screenshots = [];
   const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block' });
-  const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page, stopping = false;
+  const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page;
   try {
-    await context.route('**/*', route => { if (new URL(route.request().url()).origin === host.origin) return route.continue(); blocked.push(route.request().url()); return route.abort('blockedbyclient'); });
+    // Do not proxy matching loopback requests through a test route. In
+    // particular, the browser consumes the actual server's streaming body.
+    await context.route(url => url.origin !== host.origin, route => { blocked.push(route.request().url()); return route.abort('blockedbyclient'); });
     await context.addInitScript(theme => { localStorage.setItem('pure-admin-theme', theme); }, spec.theme);
     page = await context.newPage(); page.setDefaultTimeout(10000);
     page.on('pageerror', error => errors.push({ type: 'page', message: error.message }));
     page.on('console', message => { if (message.type() === 'error') errors.push({ type: 'console', message: message.text() }); });
-    page.on('requestfailed', request => { const error = request.failure()?.errorText || ''; if (!(stopping && new URL(request.url()).searchParams.get('studio') === 'run_start' && /abort|cancel/i.test(error))) failedRequests.push({ url: request.url(), error }); });
+    page.on('requestfailed', request => { const expected = terminalStreamAbort(request, host.api, host.origin); if (expected) terminalAborts.push(expected); else failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' }); });
     const begun = clock(); await page.goto(host.origin + '/admin-studio.html', { waitUntil: 'load' });
     await page.waitForFunction(() => window.PureAdminAuth?.authenticated && !document.getElementById('st-app').hidden && document.getElementById('st-login').hidden && document.getElementById('st-connection').hidden && !document.getElementById('st-input').disabled);
     result.ready_ms = round(clock() - begun); await page.evaluate(() => document.fonts.ready);
@@ -137,7 +149,10 @@ async function scenario(browser, spec, manifest) {
     await page.locator('[data-mode="work"]').click(); await page.locator('#st-input').fill('Review the synthetic fixture and summarize every result.');
     const submitted = clock(); await page.locator('#st-send').click(); await until(() => host.api.runs.length === 1, 'first synthetic run');
     const run = host.api.runs[0]; assert.equal(run.mode, 'work');
-    await page.locator('#st-stop').waitFor({ state: 'visible' }); result.submit_to_stop_visible_ms = round(clock() - submitted); assert.equal(await page.locator('#st-stop').isEnabled(), true);
+    // Stop is already visible during submission. Wait for the actual run
+    // receipt before asserting its enabled state or injecting later events.
+    await page.waitForFunction(runId => document.getElementById('st-run').dataset.runId === runId && !document.getElementById('st-stop').hidden && !document.getElementById('st-stop').disabled, run.id);
+    result.submit_to_stop_visible_ms = round(clock() - submitted); assert.equal(await page.locator('#st-stop').isEnabled(), true);
     const progress = 'Reviewing the synthetic results and checking their totals.';
     emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
     await page.locator('#st-run .st-progress-updates').filter({ hasText: progress }).waitFor({ state: 'visible' });
@@ -182,13 +197,16 @@ async function scenario(browser, spec, manifest) {
     result.completed_geometry = await geometry(page, spec.theme, 'completed'); screenshots.push(await capture(page, spec.name + '-complete'));
     // Exercise the composer's width cache through real sidebar layout changes.
     if (!spec.mobile) { await page.locator('#st-input').fill('A retained draft whose wrapping must respond to the conversations sidebar changing the available width. '.repeat(3));
-      await page.locator('#st-history-open').click(); await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page.locator('#st-rail-toggle').click(); await page.waitForFunction(() => document.getElementById('st-app').classList.contains('st-history-pinned'));
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       result.sidebar_geometry = await geometry(page, spec.theme, 'sidebar resize'); screenshots.push(await capture(page, spec.name + '-sidebar'));
-      await page.locator('#st-history-open').click(); }
+      await page.locator('#st-rail-toggle').click(); await page.waitForFunction(() => !document.getElementById('st-app').classList.contains('st-history-pinned')); }
     await page.locator('#st-input').fill('Start another isolated review so Stop can be checked.'); await page.locator('#st-send').click(); await until(() => host.api.runs.length === 2, 'cancellable run');
-    const cancelled = host.api.runs[1], partial = 'Keep this partial synthetic response after stopping.'; host.api.delta(cancelled, partial);
+    const cancelled = host.api.runs[1], partial = 'Keep this partial synthetic response after stopping.';
+    await page.waitForFunction(runId => document.getElementById('st-run').dataset.runId === runId && !document.getElementById('st-stop').disabled, cancelled.id);
+    host.api.delta(cancelled, partial);
     await page.locator('#st-messages .is-assistant .st-message-content').filter({ hasText: partial }).waitFor({ state: 'visible' });
-    stopping = true; const stopped = clock(); await page.locator('#st-stop').click(); await page.locator('#st-stop').waitFor({ state: 'hidden' });
+    const stopped = clock(); await page.locator('#st-stop').click(); await page.locator('#st-stop').waitFor({ state: 'hidden' });
     await page.locator('#st-messages .st-message-note').filter({ hasText: 'Response stopped' }).waitFor({ state: 'visible' });
     result.stop_to_terminal_ui_ms = round(clock() - stopped);
     assert.equal(cancelled.status, 'cancelled'); assert.equal(host.api.calls.filter(call => call.action === 'run_cancel').length, 1); assert.equal(host.api.calls.filter(call => call.action === 'run_start').length, 2); assert.equal(host.api.calls.filter(call => call.action === 'run_continue').length, 0);
@@ -198,8 +216,9 @@ async function scenario(browser, spec, manifest) {
     result.assets = host.requests.filter(item => !item.path.startsWith('/api/')).map(item => ({ path: item.path, status: item.status, bytes: item.bytes, duration_ms: round(item.finished_at - item.started_at) }));
     for (const asset of Object.values(manifest.assets)) assert.equal(result.assets.filter(item => item.path === '/' + asset.file).length, 1, 'Bundle must load once.');
     assert.deepEqual(blocked, []); assert.deepEqual(errors, [], 'No browser console/page errors.'); assert.deepEqual(failedRequests, [], 'No unexpected request failures.'); assert.deepEqual(host.failures, [], 'No fixture failures.'); result.status = 'passed';
-  } catch (error) { result.status = 'failed'; result.error = error.stack; if (page) { try { screenshots.push(await capture(page, spec.name + '-failure')); } catch {} } }
-  finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.fixture_failures = host.failures;
+  } catch (error) { result.status = 'failed'; result.error = error.stack; if (page) { try { screenshots.push(await capture(page, spec.name + '-failure')); result.failure_ui = await page.evaluate(() => ({ visibility: document.visibilityState, activity: document.getElementById('st-run').textContent, run_id: document.getElementById('st-run').dataset.runId, stop_disabled: document.getElementById('st-stop').disabled })); } catch {} } }
+  finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.terminal_stream_aborts = terminalAborts; result.fixture_failures = host.failures;
+    result.run_receipts = host.api.runs.map(run => ({ id: run.id, status: run.status, events: run.events.map(event => ({ seq: event.seq, type: event.type })) }));
     await fs.writeFile(path.join(output, spec.name + '.json'), JSON.stringify(result, null, 2) + '\n'); await context.close(); await host.close(); }
   return result;
 }
@@ -215,9 +234,14 @@ async function selfCheck() {
     assert.equal(response.headers.get('content-type'), 'text/event-stream'); const reader = response.body.getReader();
     assert.match(new TextDecoder().decode((await reader.read()).value), /event: run_started/);
     const run = host.api.runs[0]; host.api.delta(run, 'The first fragment arrives before completion.'); assert.match(new TextDecoder().decode((await reader.read()).value), /event: text_delta/); assert.equal(run.status, 'running');
+    const failed = { url: () => host.origin + '/api/customer-config?studio=run_start', method: () => 'POST', failure: () => ({ errorText: 'net::ERR_ABORTED' }), postDataJSON: () => ({ request_id: run.request_id, thread_id: run.thread_id }) };
+    assert.equal(terminalStreamAbort(failed, host.api, host.origin), null, 'An active stream abort must fail the gate.');
     const receipt = await (await post('run_steer', { run_id: run.id, request_id: id(81), text: 'Retain the quantities.' })).json(); assert.equal(receipt.received, true);
     await (await post('run_cancel', { run_id: run.id, request_id: id(82) })).json(); while (!(await reader.read()).done) {} reader.releaseLock();
     assert.equal(run.status, 'cancelled'); assert.equal(host.api.runs.length, 1); assert.deepEqual(host.failures, []);
+    assert.equal(terminalStreamAbort(failed, host.api, host.origin).run_id, run.id);
+    assert.equal(terminalStreamAbort({ ...failed, postDataJSON: () => ({ request_id: id(999), thread_id: run.thread_id }) }, host.api, host.origin), null);
+    assert.equal(terminalStreamAbort({ ...failed, failure: () => ({ errorText: 'net::ERR_CONNECTION_RESET' }) }, host.api, host.origin), null);
     console.log('Studio smoke self-check passed: bundle hashes, local HTTP/SSE, first fragment before completion, steering and cancellation. Browser rendering was not exercised.'); return manifest;
   } finally { await host.close(); }
 }
@@ -232,4 +256,4 @@ async function main() {
   console.log('PURE_STUDIO_PERF_RESULT:' + JSON.stringify(report)); if (report.cases.some(item => item.status !== 'passed')) process.exitCode = 1;
 }
 if (require.main === module) main().catch(error => { console.error(error.stack); process.exitCode = 1; });
-module.exports = { checkAssets, serve, selfCheck, geometry };
+module.exports = { checkAssets, serve, selfCheck, geometry, terminalStreamAbort };
