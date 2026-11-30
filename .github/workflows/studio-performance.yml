@@ -37,15 +37,23 @@ concurrency:
 
 jobs:
   browser:
-    name: Built Studio in ${{ matrix.browser }}
-    runs-on: ubuntu-24.04
+    name: Built Studio in ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - browser: chromium
+            os: ubuntu-24.04
+          - browser: webkit
+            os: ubuntu-24.04
+          - browser: webkit
+            os: macos-15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -66,6 +74,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: studio-performance-${{ matrix.browser }}
+          name: studio-performance-${{ matrix.browser }}-${{ matrix.os }}
           path: build/studio-performance
           retention-days: 7

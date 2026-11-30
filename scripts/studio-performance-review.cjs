@@ -10,6 +10,7 @@ const http = require('node:http');
 const { once } = require('node:events');
 const { createHash } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
+const { execFileSync } = require('node:child_process');
 const { fixture, id } = require('../tests/helpers/admin-studio-work-fixture.cjs');
 const root = path.resolve(__dirname, '..');
 const servedRoot = path.resolve(root, process.env.PURE_UI_ROOT || 'public-build');
@@ -17,6 +18,7 @@ const engine = process.env.PURE_UI_BROWSER || 'chromium';
 const output = path.resolve(process.env.PURE_UI_OUTPUT || path.join(root, 'build', 'studio-performance', engine));
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json' };
 const isolationPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'none'";
+const sseHeaders = { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'private, no-store, no-transform', 'x-accel-buffering': 'no' };
 const reads = new Set(['status', 'settings', 'models', 'threads', 'thread', 'projects', 'connections', 'files', 'runs', 'run', 'run_events']);
 const writes = new Set(['thread_save', 'run_start', 'run_cancel', 'run_steer']);
 const clock = () => performance.timeOrigin + performance.now();
@@ -59,7 +61,7 @@ function terminalStreamAbort(request, api, origin) {
   if (!run.events.some(event => event.run_id === run.id && event.type === type)) return null;
   return { run_id: run.id, request_id: run.request_id, status: run.status, error };
 }
-async function serve() {
+async function serve(baselineBundle = null) {
   const api = fixture(); api.mode = 'hold';
   const failures = [], requests = [], sockets = new Set(), original = api.fetch;
   api.fetch = async (url, options) => {
@@ -79,7 +81,19 @@ async function serve() {
     const item = { method: request.method, path: request.url, started_at: clock(), status: null, bytes: 0 }; requests.push(item);
     try {
       const url = new URL(request.url, 'http://fixture.test');
-      if (url.pathname === '/api/customer-config') {
+      if (url.pathname === '/__studio_smoke__/stream') {
+        assert.equal(request.method, 'GET'); item.status = 200; item.stream_frames = [];
+        response.writeHead(200, sseHeaders); response.flushHeaders();
+        const timers = [0, 100, 250].map((delay, index) => setTimeout(() => {
+          if (response.destroyed) return;
+          const frame = 'data: ' + JSON.stringify({ seq: index + 1 }) + '\n\n';
+          response.write(frame); item.bytes += Buffer.byteLength(frame); item.stream_frames.push({ seq: index + 1, written_at: round(clock() - item.started_at) });
+        }, delay)); response.on('close', () => timers.forEach(clearTimeout));
+        return; // Quiet/open after three frames; failure diagnostic only.
+      } else if (baselineBundle && url.pathname === '/__studio_smoke__/baseline.js') {
+        item.status = 200; item.bytes = Buffer.byteLength(baselineBundle);
+        response.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' }); response.end(baselineBundle);
+      } else if (url.pathname === '/api/customer-config') {
         const action = url.searchParams.get('studio'), session = !action && url.searchParams.get('admin_auth') === 'session';
         assert.ok(request.method === 'GET' && (session || reads.has(action)) || request.method === 'POST' && writes.has(action), 'Unexpected fixture API request: ' + request.method + ' ' + request.url);
         const chunks = []; for await (const chunk of request) chunks.push(chunk);
@@ -89,12 +103,14 @@ async function serve() {
         // Match the deployed agent transport's explicit encoding and
         // intermediary-buffering policy (lib/studio-agent.js).
         const streamHeaders = reply.headers.get('content-type')?.startsWith('text/event-stream')
-          ? { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'private, no-store, no-transform', 'x-accel-buffering': 'no' }
+          ? sseHeaders
           : { 'cache-control': 'no-store' };
         response.writeHead(reply.status, { ...Object.fromEntries(reply.headers), ...streamHeaders, 'x-content-type-options': 'nosniff' }); response.flushHeaders();
         if (reply.body) {
           const reader = reply.body.getReader();
-          try { while (!response.destroyed) { const { value, done } = await reader.read(); if (done) break; item.bytes += value.byteLength; if (!response.write(Buffer.from(value))) await once(response, 'drain'); } }
+          try { while (!response.destroyed) { const { value, done } = await reader.read(); if (done) break; item.bytes += value.byteLength; const chunk = Buffer.from(value), writable = response.write(chunk);
+            if (reply.headers.get('content-type')?.startsWith('text/event-stream')) { item.stream_frames ||= []; const text = chunk.toString('utf8'); item.stream_frames.push({ seq: Number(/^id: (\d+)/m.exec(text)?.[1]) || null, type: /^event: (.+)/m.exec(text)?.[1] || null, bytes: chunk.length, written_at: round(clock() - item.started_at) }); }
+            if (!writable) await once(response, 'drain'); } }
           catch (error) { if (!controller.signal.aborted) throw error; }
           finally { reader.releaseLock(); }
         }
@@ -102,7 +118,9 @@ async function serve() {
       } else {
         assert.equal(request.method, 'GET');
         const file = path.resolve(servedRoot, '.' + decodeURIComponent(url.pathname)); assert.ok(file.startsWith(servedRoot + path.sep), 'Path escaped built output.');
-        const content = await fs.readFile(file); item.status = 200; item.bytes = content.length;
+        let content = await fs.readFile(file);
+        if (baselineBundle && url.pathname === '/admin-studio.html') content = Buffer.from(content.toString('utf8').replace(/\/admin-studio-core\.[a-f0-9]{16}\.js/g, '/__studio_smoke__/baseline.js'));
+        item.status = 200; item.bytes = content.length;
         response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Content-Length': content.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(path.extname(file) === '.html' ? { 'Content-Security-Policy': isolationPolicy } : {}) }); response.end(content);
       }
     } catch (error) {
@@ -134,20 +152,48 @@ async function capture(page, name) {
   return filename;
 }
 
-async function scenario(browser, spec, manifest) {
-  const host = await serve(), errors = [], blocked = [], failedRequests = [], terminalAborts = [], screenshots = [];
+function observeStreamReads() {
+  const fetch = window.fetch; window.__studioWire = [];
+  window.fetch = async function (...args) {
+    const response = await fetch.apply(this, args), url = new URL(typeof args[0] === 'string' ? args[0] : args[0].url, location.href);
+    if (url.searchParams.get('studio') !== 'run_start' || !response.body) return response;
+    const entry = { headers_at: performance.now(), content_type: response.headers.get('content-type'), reads: [] }; window.__studioWire.push(entry);
+    const body = response.body, getReader = body.getReader.bind(body), decoder = new TextDecoder(); let tail = '';
+    body.getReader = function (...options) {
+      const reader = getReader(...options), read = reader.read.bind(reader);
+      reader.read = function (...input) {
+        const observation = { requested_at: performance.now() }; entry.reads.push(observation);
+        const pending = read(...input);
+        // Observe the same promise and original byte view. Do not replace,
+        // clone, tee, buffer, or inject data into the application's stream.
+        pending.then(chunk => { observation.received_at = performance.now(); observation.bytes = chunk.value?.byteLength || 0; observation.done = chunk.done;
+          tail += decoder.decode(chunk.value || new Uint8Array(), { stream: !chunk.done });
+          const frames = tail.split(/\r?\n\r?\n/); tail = frames.pop(); observation.seq = frames.map(frame => Number(/^id: (\d+)/m.exec(frame)?.[1])).filter(Number.isFinite);
+        }, error => { observation.error = error.name; });
+        return pending;
+      }; return reader;
+    }; return response;
+  };
+}
+async function scenario(browser, spec, manifest, baselineBundle = null) {
+  const host = await serve(baselineBundle), errors = [], blocked = [], failedRequests = [], terminalAborts = [], diagnosticAborts = [], screenshots = [];
   const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block' });
   const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page;
   try {
+    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
     // No route() calls: Playwright enables WebKit interception globally even
     // when a route predicate excludes loopback. The fixture's CSP blocks
     // external resources/connections; an unexpected request also fails closed.
     context.on('request', request => { if (new URL(request.url()).origin !== host.origin) { blocked.push(request.url()); void context.close().catch(() => {}); } });
     await context.addInitScript(theme => { localStorage.setItem('pure-admin-theme', theme); }, spec.theme);
+    await context.addInitScript(observeStreamReads);
     page = await context.newPage(); page.setDefaultTimeout(10000);
     page.on('pageerror', error => errors.push({ type: 'page', message: error.message }));
     page.on('console', message => { if (message.type() === 'error') errors.push({ type: 'console', message: message.text() }); });
-    page.on('requestfailed', request => { const expected = terminalStreamAbort(request, host.api, host.origin); if (expected) terminalAborts.push(expected); else failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' }); });
+    page.on('requestfailed', request => { const expected = terminalStreamAbort(request, host.api, host.origin), error = request.failure()?.errorText || '';
+      if (expected) terminalAborts.push(expected);
+      else if (new URL(request.url()).pathname === '/__studio_smoke__/stream' && /abort|cancel/i.test(error)) diagnosticAborts.push({ url: request.url(), error });
+      else failedRequests.push({ url: request.url(), error }); });
     const begun = clock(); await page.goto(host.origin + '/admin-studio.html', { waitUntil: 'load' });
     await page.waitForFunction(() => window.PureAdminAuth?.authenticated && !document.getElementById('st-app').hidden && document.getElementById('st-login').hidden && document.getElementById('st-connection').hidden && !document.getElementById('st-input').disabled);
     result.ready_ms = round(clock() - begun); await page.evaluate(() => document.fonts.ready);
@@ -164,6 +210,7 @@ async function scenario(browser, spec, manifest) {
     emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
     await page.locator('#st-run .st-progress-updates').filter({ hasText: progress }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#st-run .st-progress-updates').evaluate(element => Boolean(element.closest('details'))), false, 'Progress must not require expanding activity.');
+    if (spec.baseline) { result.status = 'passed'; result.progress_delivered = true; return result; }
     emit(run, 'tool_started', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase' });
     await page.locator('#st-run .st-progress-updates img[src*="supabase.svg"]').waitFor({ state: 'visible' }); screenshots.push(await capture(page, spec.name + '-progress'));
     emit(run, 'tool_result', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase', content: JSON.stringify({ orders: [{ id: 'synthetic-order' }], pagination: { total: 1 } }) });
@@ -223,9 +270,23 @@ async function scenario(browser, spec, manifest) {
     result.assets = host.requests.filter(item => !item.path.startsWith('/api/')).map(item => ({ path: item.path, status: item.status, bytes: item.bytes, duration_ms: round(item.finished_at - item.started_at) }));
     for (const asset of Object.values(manifest.assets)) assert.equal(result.assets.filter(item => item.path === '/' + asset.file).length, 1, 'Bundle must load once.');
     assert.deepEqual(blocked, []); assert.deepEqual(errors, [], 'No browser console/page errors.'); assert.deepEqual(failedRequests, [], 'No unexpected request failures.'); assert.deepEqual(host.failures, [], 'No fixture failures.'); result.status = 'passed';
-  } catch (error) { result.status = 'failed'; result.error = error.stack; if (page) { try { screenshots.push(await capture(page, spec.name + '-failure')); result.failure_ui = await page.evaluate(() => ({ visibility: document.visibilityState, activity: document.getElementById('st-run').textContent, run_id: document.getElementById('st-run').dataset.runId, stop_disabled: document.getElementById('st-stop').disabled })); } catch {} } }
-  finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.terminal_stream_aborts = terminalAborts; result.fixture_failures = host.failures;
+  } catch (error) { result.status = 'failed'; result.error = error.stack; if (page) { try { screenshots.push(await capture(page, spec.name + '-failure')); result.failure_ui = await page.evaluate(() => ({ visibility: document.visibilityState, activity: document.getElementById('st-run').textContent, run_id: document.getElementById('st-run').dataset.runId, stop_disabled: document.getElementById('st-stop').disabled }));
+        // Separate bare reader after the product gate already failed. This
+        // never feeds Studio, repairs the failed run, or changes its outcome.
+        result.direct_stream_probe = await page.evaluate(async () => {
+          const controller = new AbortController(), start = performance.now(), received = []; let text = '', error = null;
+          const timeout = setTimeout(() => controller.abort(), 1500);
+          try { const response = await fetch('/__studio_smoke__/stream', { signal: controller.signal }), reader = response.body.getReader(), decoder = new TextDecoder();
+            while (true) { const chunk = await reader.read(); if (chunk.done) break; text += decoder.decode(chunk.value, { stream: true }); received.push({ elapsed_ms: performance.now() - start, bytes: chunk.value.length, seq: [...text.matchAll(/"seq":(\d+)/g)].map(match => Number(match[1])) }); if (text.includes('"seq":3')) break; }
+          } catch (caught) { error = caught.name + ': ' + caught.message; } finally { clearTimeout(timeout); controller.abort(); }
+          return { received, complete: text.includes('"seq":3'), error };
+        });
+      } catch {} } }
+  finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.terminal_stream_aborts = terminalAborts; result.diagnostic_stream_aborts = diagnosticAborts; result.fixture_failures = host.failures;
     result.run_receipts = host.api.runs.map(run => ({ id: run.id, status: run.status, events: run.events.map(event => ({ seq: event.seq, type: event.type })) }));
+    result.stream_transport = host.requests.filter(item => item.stream_frames).map(item => ({ path: item.path, status: item.status, frames: item.stream_frames }));
+    if (page) { try { result.browser_reads = await page.evaluate(() => window.__studioWire || []); } catch {} }
+    try { result.trace = spec.name + '-trace.zip'; await context.tracing.stop({ path: path.join(output, result.trace) }); } catch (error) { result.trace_error = error.message; }
     await fs.writeFile(path.join(output, spec.name + '.json'), JSON.stringify(result, null, 2) + '\n'); await context.close(); await host.close(); }
   return result;
 }
@@ -260,7 +321,18 @@ async function main() {
   const manifest = await checkAssets(); await fs.mkdir(output, { recursive: true });
   const browser = await require('playwright')[engine].launch({ headless: true, ...(engine === 'chromium' && process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}) });
   const report = { engine, browser_version: browser.version(), synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
-  try { for (const spec of [{ name: 'mobile-dark', viewport: { width: 390, height: 844 }, mobile: true, theme: 'dark' }, { name: 'desktop-light', viewport: { width: 1440, height: 1000 }, mobile: false, theme: 'light' }]) report.cases.push(await scenario(browser, spec, manifest)); }
+  const specs = [{ name: 'mobile-dark', viewport: { width: 390, height: 844 }, mobile: true, theme: 'dark' }, { name: 'desktop-light', viewport: { width: 1440, height: 1000 }, mobile: false, theme: 'light' }];
+  try {
+    for (const spec of specs) report.cases.push(await scenario(browser, spec, manifest));
+    if (report.cases.some(item => item.status !== 'passed')) {
+      const baselineSHA = '31acb83b4ee897c0bfd0ca9f509e9d87ec22e098';
+      report.baseline_diagnostic = { commit: baselineSHA, scope: 'Original eight Studio JS modules only; same current CSS/auth and synthetic transport. Tests initial progress delivery only.', cases: [] };
+      try {
+        const bundle = manifest.assets.js.sources.map(file => execFileSync('git', ['show', baselineSHA + ':' + file], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })).join('\n;\n');
+        for (const spec of specs) report.baseline_diagnostic.cases.push(await scenario(browser, { ...spec, name: 'baseline-' + spec.name, baseline: true }, manifest, bundle));
+      } catch (error) { report.baseline_diagnostic.error = error.message; }
+    }
+  }
   finally { await browser.close(); await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(report, null, 2) + '\n'); }
   console.log('PURE_STUDIO_PERF_RESULT:' + JSON.stringify(report)); if (report.cases.some(item => item.status !== 'passed')) process.exitCode = 1;
 }

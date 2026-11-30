@@ -117,11 +117,22 @@
     }
     async function stream(response, ticket) {
       if (!response.body?.getReader) throw new Error('Live updates are unavailable in this browser.');
-      const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', finished = false, watchdog;
+      const reader = response.body.getReader(), decoder = new TextDecoder(), streamController = controller;
+      let buffer = '', finished = false, watchdog, readAhead = null;
+      // Keep one pull armed while callbacks parse/apply the previous chunk.
+      // WebKit's fetch byte stream can strand incoming bytes when a busy
+      // consumer leaves no pull pending (WebKit bug 322545). This also keeps
+      // network receipt independent of synchronous UI work without buffering
+      // an unbounded queue or adding synthetic bytes to the wire.
+      const read = () => reader.read().then(value => ({ value }), error => ({ error }));
       try {
+        readAhead = read();
         while (live(ticket)) {
-          const next = await Promise.race([reader.read(), new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('The live connection stopped sending updates.')), 45000); })]);
+          const received = await Promise.race([readAhead, new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('The live connection stopped sending updates.')), 45000); })]);
           clearTimeout(watchdog); watchdog = null;
+          if (Object.hasOwn(received, 'error')) throw received.error;
+          const next = received.value;
+          readAhead = next.done ? null : read();
           buffer += decoder.decode(next.value || new Uint8Array(), { stream: !next.done });
           if (buffer.length > 1048576) throw new Error('The work update exceeded its size limit.');
           let boundary;
@@ -135,7 +146,14 @@
           }
           if (next.done) { finished = true; break; }
         }
-      } finally { clearTimeout(watchdog); if (!finished) { controller?.abort(); await reader.cancel().catch(() => {}); } reader.releaseLock(); }
+      } finally {
+        clearTimeout(watchdog);
+        if (!finished) { streamController?.abort(); await reader.cancel().catch(() => {}); }
+        // read() captures rejection immediately; consume the outstanding pull
+        // before releasing this reader, including malformed frames and Stop.
+        if (readAhead) await readAhead;
+        reader.releaseLock();
+      }
     }
     async function updates(ticket) {
       if (!live(ticket) || !current?.id || (terminal(current.status) && current.seq >= (current.advertised_seq || 0))) return;

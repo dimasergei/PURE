@@ -3,17 +3,49 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const source = fs.readFileSync(require.resolve('../admin-studio-runs.js'), 'utf8');
 const runId = '11111111-1111-4111-8111-111111111111', threadId = '11111111-1111-4111-8111-222222222222';
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
-function harness(api) {
+function harness(api, hooks = {}) {
   const timers = new Map(), calls = [], finishes = [], changes = []; let next = 0;
   const sandbox = { window: {}, document: { visibilityState: 'visible' }, crypto, TextDecoder, AbortController, URL, console,
     setTimeout(fn, delay) { const id = ++next; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); } };
   vm.runInNewContext(source, sandbox);
-  const runs = sandbox.window.PureStudioModules.runs({ allowed: () => true, api: async (action, body) => { calls.push({ action, body }); return api(action, body); }, onFinished: run => finishes.push(run.status), onChange: run => changes.push(run?.status), onError: error => { throw error; } });
+  const runs = sandbox.window.PureStudioModules.runs({ allowed: () => true, api: async (action, body, options) => { calls.push({ action, body }); return api(action, body, options); }, onFinished: run => finishes.push(run.status), onChange: run => { changes.push(run?.status); hooks.onChange?.(run); }, onError: error => { throw error; } });
   return { runs, calls, finishes, changes, fire(delay) { const pair = [...timers].find(([, value]) => value.delay === delay); assert.ok(pair, 'Expected a scheduled observer after ' + delay + 'ms'); timers.delete(pair[0]); pair[1].fn(); }, timers };
 }
 const event = (seq, type, payload) => ({ run_id: runId, seq, type, payload });
 const started = event(1, 'run_started', { run: { id: runId, thread_id: threadId, status: 'running', mode: 'work' } });
 const encode = value => new TextEncoder().encode('event: ' + value.type + '\ndata: ' + JSON.stringify(value) + '\n\n');
+
+test('streaming keeps one next read pending before applying event callbacks', async () => {
+  const waiting = [], pulls = []; let reads = 0, cancelled = 0, released = 0;
+  const reader = {
+    read() { reads++; return new Promise((resolve, reject) => waiting.push({ resolve, reject })); },
+    cancel() { cancelled++; for (const request of waiting.splice(0)) request.resolve({ done: true }); return Promise.resolve(); },
+    releaseLock() { released++; }
+  };
+  const h = harness(async (action, body, options) => {
+    assert.equal(action, 'run_start'); options.signal.addEventListener('abort', () => { for (const request of waiting.splice(0)) request.reject(new Error('Synthetic aborted read')); });
+    return { headers: new Headers({ 'Content-Type': 'text/event-stream' }), body: { getReader: () => reader } };
+  }, { onChange(run) { if (run?.seq) pulls.push({ seq: run.seq, pending: waiting.length }); } });
+  const running = h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' }); await settle();
+  waiting.shift().resolve({ value: encode(started), done: false }); await settle();
+  assert.equal(reads, 2); assert.equal(waiting.length, 1);
+  assert.ok(pulls.length); assert.ok(pulls.every(value => value.pending === 1), 'the next pull is armed before rendering can make the consumer busy');
+  waiting.shift().resolve({ value: encode(event(2, 'progress', { phase: 'model', message: 'A later update arrived before completion.' })), done: false }); await settle();
+  assert.equal(h.runs.snapshot().progress.message, 'A later update arrived before completion.'); assert.equal(waiting.length, 1);
+  h.runs.detach(); await running; assert.equal(waiting.length, 0); assert.equal(cancelled, 1); assert.equal(released, 1);
+});
+
+test('a malformed frame cancels and consumes the pending read before saved-event recovery', async () => {
+  let reads = 0, rejectRead, cancelled = 0, released = 0;
+  const chunk = new Uint8Array([...encode(started), ...new TextEncoder().encode('data: {broken}\n\n')]);
+  const reader = { read() { reads++; return reads === 1 ? Promise.resolve({ value: chunk, done: false }) : new Promise((resolve, reject) => { rejectRead = reject; }); },
+    cancel() { cancelled++; rejectRead?.(new Error('Pending read cancelled')); return Promise.resolve(); }, releaseLock() { released++; } };
+  const h = harness(async action => action === 'run_start' ? { headers: new Headers({ 'Content-Type': 'text/event-stream' }), body: { getReader: () => reader } }
+    : { run: { id: runId, status: 'completed', last_seq: 2 }, events: [event(2, 'run_completed', { run: { id: runId, status: 'completed' }, output_text: 'Saved response.' })] });
+  await h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' }); await settle();
+  assert.equal(reads, 2); assert.equal(cancelled, 1); assert.equal(released, 1); assert.equal(h.runs.snapshot().text, 'Saved response.');
+  assert.deepEqual(h.finishes, ['completed']); assert.equal(h.calls.filter(call => call.action === 'run_start').length, 1); h.runs.detach();
+});
 
 test('a silent stream falls back to saved events without resubmitting or cancelling the task', async () => {
   let complete = false;
