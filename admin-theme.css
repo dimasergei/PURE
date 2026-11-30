@@ -140,7 +140,12 @@ html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-log
   caret-color: var(--ap-text); color-scheme: inherit;
 }
 html[data-admin-theme] body :is(input,textarea)::placeholder { color: var(--ap-muted) !important; opacity: .8; }
-html[data-admin-theme] body :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--ap-accent); }
+/* Legacy text-field rules must not stretch native choice controls. Their
+   component styles retain the intended 17px or 18px width and height. */
+html[data-admin-theme] body :is(input[type="checkbox"],input[type="radio"]) {
+  min-width: 0 !important; min-height: 0 !important; padding: 0 !important;
+  box-sizing: border-box !important; accent-color: var(--ap-accent);
+}
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-login,#iv-login,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) select:not([multiple]):not([size]) {
   -webkit-appearance: none !important; appearance: none !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23888888' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
