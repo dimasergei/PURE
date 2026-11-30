@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8" /><title>PURE Studio controls</title
+><style>
+  :root {
+    color-scheme: light dark;
+    font: 15px system-ui;
+  }
+  body {
+    width: 290px;
+    padding: 14px;
+  }
+  label,
+  input,
+  button,
+  output {
+    display: block;
+    margin: 8px 0;
+  }
+  input,
+  button {
+    padding: 8px;
+  }
+  button {
+    cursor: pointer;
+  }
+  output {
+    overflow-wrap: anywhere;
+  }
+</style>
+<h1>PURE Studio</h1>
+<label
+  >One-use pairing code<input
+    id="code"
+    autocomplete="off"
+    type="password" /></label
+><button id="pair">Pair with Studio</button
+><label
+  >Allow one HTTPS site<input
+    id="site"
+    placeholder="https://example.org" /></label
+><button id="grant">Grant site access</button
+><label
+  >Upload file for the site above (one use, 1 MiB max)<input
+    type="file"
+    id="file" /></label
+><button id="start">Start browser work</button
+><button id="stop">Stop browser work</button
+><output id="status" aria-live="polite"></output>
+<script src="controls.js"></script>

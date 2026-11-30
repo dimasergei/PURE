@@ -1,0 +1,445 @@
+"use strict";
+const db = chrome.storage.local,
+  base = "https://getpurelabs.com",
+  read = async (k) => (await db.get(k))[k];
+let busy = false,
+  epoch = 0;
+async function api(action, body) {
+  const token = await read("token");
+  const r = await fetch(base + "/api/customer-config?studio=device_" + action, {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(18000),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw Error("Studio " + action + ": HTTP " + r.status);
+  return r.json();
+}
+async function allowed(url) {
+  const u = new URL(url);
+  if (
+    u.protocol !== "https:" ||
+    u.hostname.includes("*") ||
+    u.username ||
+    u.password ||
+    u.port ||
+    u.origin === base ||
+    !(await chrome.permissions.contains({ origins: [u.origin + "/*"] }))
+  )
+    throw Error("Grant this HTTPS site in the extension first.");
+  return u.origin;
+}
+async function badge(text) {
+  await chrome.action.setBadgeText({ text });
+}
+async function check(job, e) {
+  if (
+    epoch !== e ||
+    !(await read("enabled")) ||
+    (await api("poll", { busy_job_id: job.id })).cancel_job_id
+  )
+    throw Error("Stopped");
+  if (epoch !== e) throw Error("Stopped");
+}
+async function scope(j) {
+  const key = "scope:" + j.run_id;
+  const s = (await chrome.storage.session.get(key))[key];
+  return s?.run === j.run_id ? s : { run: j.run_id, ids: [], group: null };
+}
+async function owned(s, id) {
+  if (!s.ids.includes(id)) throw Error("Not a Studio tab");
+  const t = await chrome.tabs.get(id);
+  if (t.groupId < 0 || t.groupId !== s.group)
+    throw Error("Tab left its Studio group");
+  return t;
+}
+// Runs in Chrome's isolated world, never in the page's JS context. References are
+// actual DOM nodes, not page-controlled selector attributes. Refuse stale nodes.
+function page(op, a, origin, seed) {
+  if (location.origin !== origin) throw Error("Page changed");
+  const g = globalThis,
+    state = g.__pureSnapshot;
+  const safe = (el) =>
+    el &&
+    !el.matches(
+      "input[type=password],[autocomplete*=password],[autocomplete^=cc-],[autocomplete=one-time-code]",
+    );
+  if (
+    [
+      "browser_click",
+      "browser_fill",
+      "browser_upload",
+      "browser_download",
+      "browser_key",
+    ].includes(op)
+  ) {
+    const el =
+      op === "browser_key" ? document.activeElement : state?.get(a.selector);
+    if (!el?.isConnected || !safe(el) || !el.getClientRects().length)
+      return { stale: true };
+    if (op === "browser_upload") {
+      if (!el.matches("input[type=file]")) throw Error("Not a file picker");
+      const dt = new DataTransfer();
+      dt.items.add(
+        new File(
+          [Uint8Array.from(atob(a.file.data), (c) => c.charCodeAt(0))],
+          a.file.name,
+          { type: a.file.mime },
+        ),
+      );
+      el.files = dt.files;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (op === "browser_download") {
+      if (!el.matches("a[download]") || new URL(el.href).origin !== origin)
+        throw Error("Use a same-site download link");
+      el.click();
+      return {
+        initiated: true,
+        notice: "Chrome manages the download. Completion not verified.",
+      };
+    } else if (op === "browser_key") {
+      if (!["Enter", "Escape", "ArrowDown", "ArrowUp", "Tab"].includes(a.key))
+        throw Error("Unsupported key");
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", { key: a.key, bubbles: true }),
+      );
+      el.dispatchEvent(
+        new KeyboardEvent("keyup", { key: a.key, bubbles: true }),
+      );
+    } else if (op === "browser_click") {
+      if (el.matches("input[type=file]"))
+        throw Error("Choose an upload file in the extension");
+      el.click();
+    } else {
+      if (
+        !el.matches(
+          "input:not([type]),input[type=text],input[type=email],input[type=search],textarea",
+        )
+      )
+        throw Error("Not an editable text field");
+      el.value = a.text;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  if (op === "browser_scroll")
+    scrollBy(0, (a.direction === "up" ? -1 : 1) * a.pixels);
+  const map = new Map();
+  g.__pureSnapshot = map;
+  const elements = [];
+  for (const el of document.querySelectorAll(
+    "a[href],button,input,textarea,select,[role=button]",
+  )) {
+    if (!safe(el) || !el.getClientRects().length) continue;
+    const ref = `[data-pure-studio-ref="${seed + elements.length}"]`;
+    map.set(ref, el);
+    elements.push({
+      ref,
+      tag: el.tagName.toLowerCase(),
+      label: (
+        el.getAttribute("aria-label") ||
+        el.labels?.[0]?.innerText ||
+        el.innerText ||
+        el.name ||
+        ""
+      ).slice(0, 90),
+    });
+    if (elements.length === 40) break;
+  }
+  return {
+    url: location.origin + location.pathname,
+    title: document.title.slice(0, 160),
+    text: document.body.innerText.slice(0, 3500),
+    elements,
+  };
+}
+async function act(j, e) {
+  const op = j.operation,
+    a = j.args || {},
+    s = await scope(j);
+  await check(j, e);
+  if (op === "browser_open") {
+    await allowed(a.url);
+    await check(j, e);
+    const window =
+      s.group == null
+        ? {}
+        : await chrome.tabGroups.get(s.group).catch(() => ({}));
+    if (window.windowId === undefined) s.group = null;
+    const t = await chrome.tabs.create({
+      active: false,
+      url: "about:blank",
+      ...(window.windowId === undefined ? {} : { windowId: window.windowId }),
+    });
+    try {
+      const group = await chrome.tabs.group(
+        s.group == null
+          ? { tabIds: [t.id] }
+          : { groupId: s.group, tabIds: [t.id] },
+      );
+      await chrome.tabGroups.update(group, {
+        title: "PURE Studio",
+        color: "grey",
+      });
+      s.group = group;
+      s.ids.push(t.id);
+      s.id = t.id;
+      await chrome.storage.session.set({ ["scope:" + j.run_id]: s });
+      await owned(s, t.id);
+      await check(j, e);
+      await chrome.tabs.update(t.id, { url: a.url });
+      for (let n = 0; n < 30; n++) {
+        if (epoch !== e) throw Error("Stopped");
+        const current = await owned(s, t.id);
+        if (
+          current.status === "complete" &&
+          current.url?.startsWith("https://")
+        )
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      // Navigation was dispatched. Never repeat it because snapshotting failed.
+      try {
+        return {
+          opened: true,
+          index: s.ids.length - 1,
+          ...(await act({ ...j, operation: "browser_snapshot", args: {} }, e)),
+        };
+      } catch (err) {
+        return {
+          opened: true,
+          index: s.ids.length - 1,
+          snapshot_error: err.message,
+        };
+      }
+    } catch (err) {
+      await chrome.tabs.remove(t.id).catch(() => {});
+      throw err;
+    }
+  }
+  if (op === "browser_tabs") {
+    const tabs = [];
+    for (const [index, id] of s.ids.entries()) {
+      try {
+        const t = await owned(s, id);
+        tabs.push({ index, selected: id === s.id, group: s.group });
+      } catch {}
+    }
+    return { tabs };
+  }
+  if (op === "browser_select") {
+    await owned(s, s.ids[a.index]);
+    s.id = s.ids[a.index];
+    await chrome.storage.session.set({ ["scope:" + j.run_id]: s });
+    return { selected: a.index };
+  }
+  const t = await owned(s, s.id),
+    origin = await allowed(t.url);
+  await check(j, e);
+  if (op === "browser_back") {
+    await chrome.tabs.goBack(s.id);
+    return { navigated: true };
+  }
+  if (op === "browser_screenshot") {
+    const target = { tabId: s.id };
+    await chrome.debugger.attach(target, "1.3");
+    try {
+      const verify = async () => {
+        const current = await owned(s, s.id);
+        if (current.url !== t.url || current.pendingUrl || epoch !== e)
+          throw Error("Capture cancelled: tab changed");
+      };
+      await verify();
+      const shot = await chrome.debugger.sendCommand(
+        target,
+        "Page.captureScreenshot",
+        { format: "jpeg", quality: 50 },
+      );
+      await verify();
+      if (!shot?.data || shot.data.length > 2097152)
+        throw Error("Screenshot too large");
+      return { shot: shot.data };
+    } finally {
+      await chrome.debugger.detach(target).catch(() => {});
+    }
+  }
+  if (
+    ![
+      "browser_snapshot",
+      "browser_click",
+      "browser_fill",
+      "browser_scroll",
+      "browser_upload",
+      "browser_download",
+      "browser_key",
+    ].includes(op)
+  )
+    throw Error(
+      "Operation unavailable in this extension build; use Companion.",
+    );
+  const previous = await read("document");
+  const effect = [
+    "browser_click",
+    "browser_fill",
+    "browser_upload",
+    "browser_download",
+    "browser_key",
+  ].includes(op);
+  if (op === "browser_upload") {
+    const { upload } = await chrome.storage.session.get("upload");
+    if (
+      !upload ||
+      upload.expires < Date.now() ||
+      upload.origin !== origin ||
+      upload.name !== a.path
+    )
+      throw Error(
+        "Choose that file by basename for this site in the extension",
+      );
+    await chrome.storage.session.remove("upload");
+    a.file = upload;
+  }
+  if (effect && (!previous || previous.tab !== s.id))
+    throw Error("Refresh snapshot before acting");
+  const target = {
+    tabId: s.id,
+    ...(effect ? { documentIds: [previous.id] } : { frameIds: [0] }),
+  };
+  const seed = ((await read("seed")) || 1000) + 40;
+  if (!Number.isSafeInteger(seed)) throw Error("Reconnect the extension");
+  await db.set({ seed });
+  await owned(s, s.id);
+  if (epoch !== e) throw Error("Stopped");
+  let r;
+  try {
+    [r] = await chrome.scripting.executeScript({
+      target,
+      func: page,
+      args: [op, a, origin, seed],
+    });
+  } catch (err) {
+    if (
+      effect &&
+      /no document|document.*(removed|not found)|no frame/i.test(err.message)
+    ) {
+      return {
+        error:
+          "Document changed. Inspect the new snapshot before deciding whether to retry.",
+        snapshot: await act(
+          { ...j, operation: "browser_snapshot", args: {} },
+          e,
+        ),
+      };
+    }
+    throw err;
+  }
+  if (!r?.result) throw Error("Document no longer available");
+  if (r.result.stale) {
+    const fresh = await act(
+      { ...j, operation: "browser_snapshot", args: {} },
+      e,
+    );
+    return {
+      error: "Stale control. No action taken. Choose a fresh reference.",
+      snapshot: fresh,
+    };
+  }
+  await db.set({ document: { tab: s.id, id: r.documentId } });
+  return r.result;
+}
+async function tick() {
+  if (busy) return;
+  busy = true;
+  const e = epoch;
+  try {
+    if (!(await read("token"))) return;
+    let journal = await read("journal");
+    if (!journal) {
+      if (!(await read("enabled"))) return;
+      const { job } = await api("poll", {});
+      if (!job) return;
+      journal = {
+        job_id: job.id,
+        claim_token: job.claim_token,
+        status: "failed",
+        result: {
+          error: "Interrupted; effect uncertain. Inspect before continuing.",
+        },
+      };
+      await db.set({ journal });
+      await badge("WORK");
+      await db.set({ last: job.operation + " · in progress" });
+      try {
+        const value = await act(job, e);
+        journal = value.shot
+          ? {
+              ...journal,
+              status: "completed",
+              result: { screenshot: "Attached" },
+              artifacts: [
+                {
+                  name: "studio-tab.jpg",
+                  mime: "image/jpeg",
+                  base64: value.shot,
+                },
+              ],
+            }
+          : { ...journal, status: "completed", result: value };
+      } catch (err) {
+        journal.result = { error: err.message };
+      }
+      await db.set({ journal });
+    }
+    await api("result", journal);
+    await db.remove("journal");
+    await db.set({
+      last:
+        journal.status === "completed"
+          ? "Last operation completed"
+          : journal.result.error,
+    });
+  } catch (err) {
+    await db.set({ last: err.message });
+  } finally {
+    busy = false;
+    await badge((await read("enabled")) ? "ON" : "OFF");
+  }
+}
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (s.url !== chrome.runtime.getURL("controls.html")) return;
+  (async () => {
+    if (m.op === "pair") {
+      if (await read("token"))
+        throw Error("Already paired. Unpair in Studio before reinstalling.");
+      const r = await api("exchange", {
+        pairing_code: m.code,
+        roots: [],
+        capabilities: ["browser", "files"],
+        platform: "Chrome MV3",
+      });
+      await db.set({ token: r.device_token, enabled: false, last: "Paired" });
+    } else if (m.op === "stop") {
+      epoch++;
+      await db.set({ enabled: false, last: "Stopped locally" });
+      await badge("OFF");
+    } else if (m.op === "start") {
+      if (!(await read("token"))) throw Error("Pair first");
+      await db.set({ enabled: true, last: "Waiting for a task" });
+      await badge("ON");
+      void tick();
+    }
+    return { ok: true };
+  })().then(reply, (err) => reply({ error: err.message }));
+  return true;
+});
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === "studio") void tick();
+});
+chrome.alarms.create("studio", { periodInMinutes: 0.5 });
+db.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });

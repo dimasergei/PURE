@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto');
 const companion=require('../companion/companion.cjs');
-async function fixture(t,capabilities=['files']){const directory=await fs.mkdtemp(path.join(os.tmpdir(),'pure-companion-')),root=path.join(directory,'work'),outside=path.join(directory,'outside');await fs.mkdir(root);await fs.mkdir(outside);t.after(()=>fs.rm(directory,{recursive:true,force:true}));return {directory,root,outside,config:{roots:[root],capabilities}};}
+async function fixture(t,capabilities=['files']){const directory=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'pure-companion-'))),root=path.join(directory,'work'),outside=path.join(directory,'outside');await fs.mkdir(root);await fs.mkdir(outside);t.after(()=>fs.rm(directory,{recursive:true,force:true}));return {directory,root,outside,config:{roots:[root],capabilities}};}
 test('companion scopes paths by resolved folders and rejects traversal and escaping symlinks',async t=>{
   const {root,outside,config}=await fixture(t);await fs.writeFile(path.join(root,'plan.txt'),'inside');await fs.writeFile(path.join(outside,'secret.txt'),'outside');await fs.symlink(outside,path.join(root,'external'),'dir');
   assert.equal(await companion.scoped(config,'plan.txt'),path.join(root,'plan.txt'));

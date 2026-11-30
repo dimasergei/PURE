@@ -62,7 +62,7 @@ function fixture(options = {}) {
   const deps = { env: { ...env, ...options.env }, db, ...options.deps, fetchImpl: async (url, init) => {
     state.network.push({ url, init }); assert.equal(new URL(url).origin, 'https://api.venice.ai'); assert.equal(init.redirect, 'error');
     if (options.fetch) return options.fetch(url, init, state);
-    if (new URL(url).pathname === '/api/v1/api_keys/rate_limits') return json(venice.limits({ label: env.VENICE_API_KEY, secret: 'hidden-provider-detail' }));
+    if (new URL(url).pathname === '/api/v1/api_keys/rate_limits') return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_API_KEY, secret: 'hidden-provider-detail' }));
     if (new URL(url).pathname.startsWith('/api/v1/models')) return json({ data: [venice.model(model)] });
     return stream(normalStream('A practical plan.'));
   } };
@@ -125,7 +125,7 @@ test('owner provider diagnostics expose sanitized Venice access and credits with
   const f = fixture({ fetch: async (url, init) => {
     assert.equal(new URL(url).pathname, '/api/v1/api_keys/rate_limits'); assert.equal(init.method, 'GET');
     assert.equal(init.headers.Authorization, 'Bearer ' + env.VENICE_API_KEY);
-    return json(venice.limits({ label: env.VENICE_API_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
+    return json(venice.limits({ nextEpochBegins:new Date(Date.now()+3600000).toISOString(), label: env.VENICE_API_KEY, secret: 'hidden-provider-detail', budgets: [{ secret: 'hidden-provider-detail' }] }));
   } });
   const result = await call(f, 'provider_limits'); assert.equal(result.res.statusCode, 200);
   assert.deepEqual(Object.keys(result.res.body).sort(), ['access_permitted', 'api_tier', 'balances', 'checked_at', 'is_charged', 'next_reset_at', 'provider']);

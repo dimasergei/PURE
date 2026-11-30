@@ -329,7 +329,7 @@ test('browser speech capture is editable before sending and readback stops on lo
 });
 test('MCP setup probes real endpoints, hides tokens, and pairing never invents an online device', async t => {
   const h = await harness(t); await h.panel('Connections'); h.click('Add MCP connection'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Research'; form.elements.endpoint.value = 'https://tools.example.test/mcp'; form.elements.auth_type.value = 'bearer'; form.elements.auth_type.dispatchEvent(new h.window.Event('change')); form.elements.bearer_token.value = 'fixture-secret-token'; form.elements.cost_kind.value = 'free'; submit(h, form); assert.equal(form.elements.bearer_token.value, ''); await settle(); assert.equal(calls(h.api, 'connection_save')[0].body.bearer_token, 'fixture-secret-token'); assert.doesNotMatch(h.$('dialog-content').textContent, /fixture-secret-token/);
-  h.click('Computer'); await settle(); assert.match(h.$('dialog-content').textContent, /No paired computer/); assert.equal(h.$('dialog-content').querySelector('a').getAttribute('href'), 'https://getpurelabs.com/downloads/pure-studio-companion.zip'); form = h.$('dialog-content').querySelector('form'); submit(h, form); await settle(); assert.match(h.$('dialog-content').textContent, /FIXTURE-CODE/); assert.equal(h.api.devices.length, 0); assert.equal(calls(h.api, 'device_pair_start')[0].body.allow_shell, false);
+  h.click('Computer'); await settle(); assert.match(h.$('dialog-content').textContent, /No paired computer/); assert.equal(h.$('dialog-content').querySelector('a').href,'https://getpurelabs.com/studio-chrome-setup.html'); assert.equal(h.$('dialog-content').querySelector('a[href$="/downloads/pure-studio-companion.zip"]').href,'https://getpurelabs.com/downloads/pure-studio-companion.zip'); form = h.$('dialog-content').querySelector('form'); submit(h, form); await settle(); assert.match(h.$('dialog-content').textContent, /FIXTURE-CODE/); assert.equal(h.api.devices.length, 0); assert.equal(calls(h.api, 'device_pair_start')[0].body.allow_shell, false);
 });
 test('OAuth return opens the real connection panel and unverified service costs stay disabled', async t => {
   const api = fixture(); api.initialHash = '#connections'; api.connections.push({ id: id(89), version: 1, name: 'Account service', endpoint: 'https://tools.example.test/mcp', auth_type: 'oauth', state: 'needs_authorization', cost_kind: 'unknown' });
@@ -352,10 +352,10 @@ test('quota waits show the local retry time through live updates and saved repla
   const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'FREE_DAILY_LIMIT', message: 'The free daily allowance is exhausted.', retryable: true, retry_at: '2026-11-30T00:00:00.000Z', limit_source: 'openrouter_free_tier_daily' } };
   run.status = 'waiting'; run.events.push(waiting); run.emit(waiting); run.controller.close(); run.emit = null; run.controller = null;
   await settle(); await new Promise(resolve => setTimeout(resolve, 85));
-  assert.match(h.$('run').textContent, /free daily allowance is exhausted/); assert.match(h.$('run').textContent, /Retry after Nov 29, 2026, 7:00 PM EST/);
+  assert.match(h.$('run').textContent, /free daily allowance is exhausted/); assert.match(h.$('run').textContent, /Retry after Nov 29, 2026, 7:00 (?:PM|p\.m\.) EST/);
   assert.equal(calls(api, 'run_continue').length, 0);
   h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
-  assert.equal((h.$('run').textContent.match(/Retry after/g) || []).length, 1); assert.match(h.$('run').textContent, /Nov 29, 2026, 7:00 PM EST/);
+  assert.equal((h.$('run').textContent.match(/Retry after/g) || []).length, 1); assert.match(h.$('run').textContent, /Nov 29, 2026, 7:00 (?:PM|p\.m\.) EST/);
   assert.equal(calls(api, 'run_continue').length, 0);
   [...h.$('run').querySelectorAll('button')].find(item => item.textContent === 'Continue').click(); await settle(); await new Promise(resolve => setTimeout(resolve, 85));
   assert.equal(calls(api, 'run_continue').length, 1); assert.equal(run.status, 'completed'); assert.doesNotMatch(h.$('run').textContent, /Retry after|free daily allowance is exhausted/);
