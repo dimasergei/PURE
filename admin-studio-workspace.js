@@ -176,7 +176,7 @@
         body.append(button('New memory', 'st-button st-primary', () => edit()));
         void request('memories' + (ctx.projectId() ? '&project_id=' + encodeURIComponent(ctx.projectId()) : '')).then(result => { if (!result) return; loaded(list); const entries = result.memories || []; if (!entries.length) list.append(node('p', 'st-muted', 'No saved memory in this scope.')); for (const item of entries) { const row = resource(item.title, item.content); row.actions.append(button('Edit', 'st-text-button', () => edit(item)), button('Delete', 'st-text-button', () => confirm('Delete this saved memory?', () => perform('memory_delete', { id: item.id, version: item.version }, 'Memory deleted.')))); list.append(row.row); } }).catch(error => loadFailed(list, error));
       } else if (tab === 'tasks') {
-        body.append(node('p', 'st-dialog-description', 'Schedule free-only Work tasks once or at a fixed interval. Execution requires a verified zero-price Venice model; scheduled tasks cannot use your credit balance. Each run saves its conversation, progress, and files.'));
+        body.append(node('p', 'st-dialog-description', 'Schedule Work tasks once or at a fixed interval. Scheduled runs use your Venice credit balance without a per-run spending ceiling and continue across worker windows until finished, stopped, or provider credits/capacity are exhausted. Each run saves its conversation, progress, and files.'));
         const readiness = node('p', 'st-notice', 'Checking background execution…'), list = node('div', 'st-resource-list'); body.append(readiness, list); loading(list);
         function localTime(value) { const date = new Date(value || Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
         function edit(item = null) {
@@ -192,7 +192,7 @@
           const selected = new Set(item?.enabled_connection_ids || [...enabled]);
           const connectionFields = node('fieldset', 'st-task-connections'); connectionFields.append(node('legend', null, 'Connections'));
           const available = connections.filter(value => value.state === 'connected' && value.cost_kind === 'free');
-          if (!available.length) connectionFields.append(node('p', 'st-form-help', 'No free connections are enabled. Built-in free tools remain available.'));
+          if (!available.length) connectionFields.append(node('p', 'st-form-help', 'No verified-cost connections are enabled. Connections with unknown fees remain unavailable; built-in tools remain available.'));
           for (const item of available) { const use = toggle(connectionFields, item.name, selected.has(item.id)); use.onchange = () => { if (use.checked) selected.add(item.id); else selected.delete(item.id); }; }
           form.append(connectionFields, node('p', 'st-form-help', 'Scheduled tasks always use Auto Free and pause if Venice has no verified zero-price model. Connections with paid or unknown charges are excluded. Actions that need approval pause for your review.'));
           const enabledTask = toggle(form, 'Enable this task', item ? item.enabled === true : true), save = button('Save task', 'st-button st-primary'); save.type = 'submit'; formActions(form, save);
