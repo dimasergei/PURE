@@ -19,6 +19,19 @@ test('Venice denial does not block authenticated OpenAI model discovery',async()
   assert.equal(r.providers[1].connected,true);assert.equal(r.models.length,1);assert.equal(r.models[0].id,'openai/gpt-6-luna');
   assert.ok(!JSON.stringify(r).includes('fixture-openai'));
 });
+test('fixed and provider-scoped routes fetch only their own catalogue',async()=>{
+  const fetched=[];
+  const fetchImpl=async(url,opts)=>{
+    fetched.push(url);
+    if(url==='https://api.openai.com/v1/models'){assert.equal(opts.headers.Authorization,'Bearer fixture-openai');return json({data:[{id:'gpt-6-luna'}]});}
+    assert.equal(url,'https://api.venice.ai/api/v1/models?type=text');assert.equal(opts.headers.Authorization,'Bearer fixture-venice');return json({data:[]});
+  };
+  const models=await provider.catalog({env,fetchImpl,catalogProvider:'openai'});
+  assert.equal(models[0].id,'openai/gpt-6-luna');
+  assert.deepEqual(fetched,['https://api.openai.com/v1/models']);
+  await provider.catalog({env,fetchImpl,catalogProvider:'venice'});
+  assert.deepEqual(fetched,['https://api.openai.com/v1/models','https://api.venice.ai/api/v1/models?type=text']);
+});
 test('provider scope never spends OpenAI credits on an old Venice auto route',()=>{
   const models=[openai.modelRecord('gpt-6-luna')];
   assert.throws(()=>provider.selectRoute({models,routing:{mode:'auto_paid',allow_paid:true,budget_usd:1}}),{code:'BUDGET_EXCEEDED'});

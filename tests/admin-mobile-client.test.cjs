@@ -30,7 +30,7 @@ function fixture(extra = {}) {
   api.fetch = async (input, options = {}) => {
     const url = new URL(input, 'https://getpurelabs.com');
     const method = (options.method || 'GET').toUpperCase(), body = options.body ? JSON.parse(options.body) : null;
-    api.calls.push({ url, method, body, headers: new Headers(options.headers), credentials: options.credentials, cache: options.cache });
+    api.calls.push({ url, method, body, headers: new Headers(options.headers), credentials: options.credentials, cache: options.cache, signal: options.signal });
     if (url.pathname === '/api/customer-config' && url.searchParams.get('admin_auth') === 'session') {
       if (body?.action === 'logout') { api.session = { authenticated: false }; return json(api.session); }
       if (body?.action === 'password_login' && api.loginSession) { api.session = api.loginSession; return json(api.session); }
@@ -161,6 +161,7 @@ test('an old account response cannot replace the new account overview after a se
 
 test('foreground refresh rechecks authentication and only fetches read-only Home data', async t => {
   const h = await harness(t), start = h.api.calls.length;
+  const now = h.window.Date.now(); h.window.Date.now = () => now + 16000;
   h.window.dispatchEvent(new h.window.Event('pure-studio-foreground')); await settle();
   const calls = h.api.calls.slice(start);
   assert.deepEqual(calls.map(call => call.url.pathname), ['/api/customer-config', '/api/admin-orders']);
@@ -170,6 +171,55 @@ test('foreground refresh rechecks authentication and only fetches read-only Home
   h.window.dispatchEvent(new h.window.Event('pure-studio-foreground')); await settle();
   assert.deepEqual(h.api.calls.slice(expiredStart).map(call => call.url.pathname), ['/api/customer-config']);
   assert.equal(h.$('app').hidden, true); assert.equal(h.$('login').hidden, false);
+});
+
+test('rapid foreground events coalesce authentication and reuse a fresh overview', async t => {
+  const h = await harness(t), start = h.api.calls.length;
+  for (let i = 0; i < 4; i++) h.window.dispatchEvent(new h.window.Event('pure-studio-foreground'));
+  await settle();
+  assert.deepEqual(h.api.calls.slice(start).map(call => call.url.pathname), ['/api/customer-config']);
+  assert.equal(overviewCalls(h.api).length, 1);
+  assert.equal(h.$('app').hidden, false);
+  assert.equal(h.$('orders').textContent, new h.window.Intl.NumberFormat().format(1234));
+  h.$('refresh').click(); await settle();
+  assert.equal(overviewCalls(h.api).length, 2, 'explicit Refresh always revalidates even when data is fresh');
+});
+
+test('native foreground uses its completed authentication check without a second session request', async t => {
+  const h = await harness(t), now = h.window.Date.now(), start = h.api.calls.length;
+  h.window.Date.now = () => now + 16000;
+  h.window.dispatchEvent(new h.window.CustomEvent('pure-studio-foreground', { detail: { authChecked: true } }));
+  await settle();
+  assert.deepEqual(h.api.calls.slice(start).map(call => call.url.pathname), ['/api/admin-orders']);
+  assert.equal(h.$('app').getAttribute('aria-busy'), 'false');
+  const failedStart = h.api.calls.length;
+  h.window.dispatchEvent(new h.window.CustomEvent('pure-studio-foreground', { detail: { authChecked: true, authRefreshFailed: true } }));
+  await settle();
+  assert.equal(h.api.calls.length, failedStart);
+  assert.match(h.$('notice').textContent, /Reconnect/);
+  assert.equal(h.$('app').hidden, false, 'a network error keeps the already-rendered workspace available');
+});
+
+test('an unresponsive overview releases loading controls and ignores its late response', async t => {
+  const h = await harness(t), pending = deferred(), timers = [];
+  const originalTimeout = h.window.setTimeout.bind(h.window);
+  h.window.setTimeout = (callback, delay, ...args) => {
+    if (delay === 20000) { timers.push(callback); return 99999; }
+    return originalTimeout(callback, delay, ...args);
+  };
+  h.api.summaryReplies.push(pending.promise);
+  h.$('refresh').click(); await settle();
+  assert.equal(h.$('app').getAttribute('aria-busy'), 'true');
+  assert.equal(h.$('refresh').textContent, 'Refreshing…');
+  assert.equal(timers.length, 1); timers[0](); await settle();
+  assert.equal(overviewCalls(h.api).at(-1).signal.aborted, true);
+  assert.equal(h.$('refresh').disabled, false); assert.equal(h.$('range').disabled, false);
+  assert.equal(h.$('app').getAttribute('aria-busy'), 'false');
+  assert.match(h.$('notice').textContent, /took too long/);
+  h.api.summary.overview.orders = 7; h.$('refresh').click(); await settle();
+  assert.equal(h.$('orders').textContent, '7');
+  pending.resolve(json({ overview: { ...h.api.summary.overview, orders: 9999 }, orders: [] })); await settle();
+  assert.equal(h.$('orders').textContent, '7', 'a timed-out result cannot overwrite the successful retry');
 });
 
 test('Menu logout uses the authenticated logout action and immediately hides account navigation', async t => {

@@ -5,7 +5,7 @@ const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'admin
 const id = '11111111-1111-4111-8111-111111111111';
 async function setup(t, terminal = false, replayed = []) {
   const window = {}, calls = [], finished = [], errors = [];
-  vm.runInNewContext(source, { window, crypto: { randomUUID }, setTimeout, clearTimeout, AbortController, TextDecoder });
+  vm.runInNewContext(source, { window, document: { visibilityState: 'visible' }, crypto: { randomUUID }, setTimeout, clearTimeout, AbortController, TextDecoder });
   const approval = { kind: 'provider', step_key: 'tool:0:0', provider: 'Gmail', forms: [] };
   let status = 'waiting'; const run = () => ({ id, thread_id: id, status, last_seq: 1 });
   const runs = window.PureStudioModules.runs({ allowed: () => true, thread: () => ({ id }), onFinished: r => finished.push(r.status), onError: e => errors.push(e),

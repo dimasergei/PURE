@@ -62,6 +62,27 @@ async function harness(t, { api = apiFixture(), page = 'admin-orders.html', mobi
 function submit(window, form) { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); }
 const writes = (api, action = 'team_update') => api.calls.filter(call => call.body?.action === action);
 
+test('a pending account switch completes before queued logout without exposing the intermediate account', async t => {
+  const h = await harness(t), fetch = h.window.fetch; let release;
+  const held = new Promise(resolve => { release = resolve; });
+  h.window.fetch = async (input, options = {}) => {
+    const response = await fetch(input, options);
+    if (options.body && JSON.parse(options.body).action === 'team_view_start') await held;
+    return response;
+  };
+  const events = [];
+  h.window.addEventListener('pure-admin-auth-change', event => events.push({ authenticated: event.detail.authenticated, username: event.detail.username }));
+  const switching = h.auth.openTeamAccount(member.id); await tick();
+  assert.equal(writes(h.api, 'team_view_start').length, 1);
+  const earlyRefresh = h.auth.refresh(), logout = h.auth.logout(), ready = h.auth.ready(); await tick();
+  assert.equal(writes(h.api, 'logout').length, 0);
+  release();
+  assert.deepEqual(await Promise.all([switching, earlyRefresh, logout, ready]), [false, false, false, false]);
+  assert.deepEqual(events, [{ authenticated: false, username: '' }]);
+  assert.equal(h.api.session, null); assert.equal(h.auth.authenticated, false);
+  assert.equal(await h.auth.refresh(), false);
+});
+
 test('every workspace keeps account actions inside a native disclosure that starts collapsed', async t => {
   for (const page of ['admin-orders.html', 'admin-marketing.html', 'admin-inventory.html', 'admin-studio.html']) {
     const h = await harness(t, { page }), panel = h.doc.querySelector('.ap-account'), summary = panel.querySelector('.ap-account-identity'), actions = panel.querySelector('.ap-account-actions');

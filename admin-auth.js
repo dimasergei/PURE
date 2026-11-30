@@ -9,6 +9,7 @@
   const workspacePaths = new Set(Object.values(workspaceRoutes));
   const currentWorkspace = Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === location.pathname);
   let authenticated = false, csrf = '', expiresAt = '', readyPromise, pendingProof = '', generation = 0, initializing = false, authenticating = false;
+  let refreshPromise = null, refreshGeneration = -1, initializationPromise = null, mutationPromise = null, mutationSession = null;
   let passwordConfigured = null, linkError = '';
   let username = '', role = '', workspaces = Object.freeze([]), redirecting = false;
   let canManageTeam = false, impersonating = null;
@@ -65,53 +66,92 @@
   }
   function broadcast() { try { localStorage.setItem(syncKey, String(Date.now())); } catch {} }
   async function request(body, headers = {}, target = endpoint) {
-    const response = await fetch(target, {
-      method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'x-pure-admin-csrf': csrf } : {}), ...headers },
-      ...(body ? { body: JSON.stringify(body) } : {})
+    const controller = body ? null : new window.AbortController();
+    const operation = (async () => {
+      const response = await fetch(target, {
+        method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'x-pure-admin-csrf': csrf } : {}), ...headers },
+        ...(body ? { body: JSON.stringify(body) } : { signal: controller.signal })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(data.error || 'Admin sign-in is temporarily unavailable.');
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    })();
+    if (!controller) return operation;
+    // A suspended read must release the shared refresh so a later resume can retry.
+    let timer;
+    const deadline = new Promise((resolve, reject) => {
+      timer = window.setTimeout(() => { reject(new Error('The connection is taking too long. Try again.')); controller.abort(); }, 15000);
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(data.error || 'Admin sign-in is temporarily unavailable.');
-      error.status = response.status;
-      throw error;
-    }
-    return data;
+    try { return await Promise.race([operation, deadline]); }
+    finally { window.clearTimeout(timer); }
   }
-  async function refresh() {
-    const ticket = ++generation, data = await request();
-    if (ticket !== generation) return authenticated;
-    const result = setState(data); readyPromise = Promise.resolve(result); return result;
+  function refresh() {
+    // Focus, native activation and cross-tab notifications often arrive together.
+    // They must share a read and must never invalidate an in-flight sign-in/out.
+    if (mutationPromise) return waitForMutations();
+    if (initializationPromise && readyPromise === initializationPromise) return initializationPromise;
+    if (refreshPromise && refreshGeneration === generation) return refreshPromise;
+    const ticket = ++generation;
+    refreshGeneration = ticket;
+    const task = request().then(data => {
+      if (ticket !== generation) return authenticated;
+      const result = setState(data); readyPromise = Promise.resolve(result); return result;
+    }).catch(error => {
+      // An old focus handler must not sign out a newer login in its catch path.
+      if (ticket !== generation) return authenticated;
+      throw error;
+    }).finally(() => { if (refreshPromise === task) refreshPromise = null; });
+    refreshPromise = task;
+    return task;
   }
   async function initialize() {
     if (pendingProof || linkError) {
       // A setup link never signs in or sets a password merely by being opened.
       return false;
     }
-    const ticket = ++generation, data = await request();
+    const ticket = ++generation;
+    let data;
+    try { data = await request(); }
+    catch (error) { if (ticket !== generation) return authenticated; throw error; }
     if (ticket !== generation) return authenticated;
     if (setState(data)) { clearLegacy(); return true; }
     if (redirecting) { clearLegacy(); return false; }
     let previous = '';
     try { previous = sessionStorage.getItem(legacyKey) || ''; } catch {}
     if (!previous) return false;
-    try {
-      // Migrate the existing browser credential directly; never put it in a URL or UI.
-      const data = await request({ action: 'bootstrap' }, { 'x-admin-password': previous });
-      previous = ''; clearLegacy();
-      if (ticket !== generation) return authenticated;
-      setState(data); broadcast();
-      return authenticated;
-    } catch (error) {
-      previous = '';
-      if (error.status === 401) { clearLegacy(); return false; }
-      throw error;
-    }
+    return mutateSession(async mutationTicket => {
+      try {
+        // Migration also issues a session cookie, so it must finish before any
+        // queued sign-out or account change. Never put this credential in a URL.
+        const data = await request({ action: 'bootstrap' }, { 'x-admin-password': previous });
+        rememberMutationSession(data);
+        previous = ''; clearLegacy();
+        if (mutationTicket !== generation) return authenticated;
+        setState(data); broadcast();
+        return authenticated;
+      } catch (error) {
+        previous = '';
+        if (mutationTicket !== generation) return authenticated;
+        if (error.status === 401) { clearLegacy(); return false; }
+        // An interrupted migration may be retried on the next deliberate read.
+        readyPromise = null;
+        throw error;
+      }
+    });
   }
   function ready() {
+    if (mutationPromise) return waitForMutations();
     if (!readyPromise) {
       initializing = true;
-      readyPromise = initialize().catch(error => { readyPromise = null; throw error; }).finally(() => { initializing = false; });
+      const task = initialize().catch(error => { if (readyPromise === task) readyPromise = null; throw error; }).finally(() => {
+        if (initializationPromise === task) { initializationPromise = null; initializing = false; }
+      });
+      initializationPromise = task; readyPromise = task;
     }
     return readyPromise;
   }
@@ -125,23 +165,56 @@
     pendingProof = ''; linkError = '';
     return result;
   }
-  async function authenticate(body) {
-    const ticket = ++generation;
-    authenticating = true;
-    try {
-      const data = await request(body);
-      if (ticket !== generation) return authenticated;
-      pendingProof = ''; linkError = ''; passwordConfigured = true;
-      setState(data); clearLegacy(); broadcast();
-      readyPromise = Promise.resolve(authenticated);
-      if (!redirecting && location.pathname !== '/admin-mobile-home.html' && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
-      return authenticated;
-    } catch (error) {
-      if (body.action === 'set_password' && error.status === 401) pendingProof = '';
+  function waitForMutations() {
+    const pending = mutationPromise;
+    if (!pending) return Promise.resolve(authenticated);
+    return pending.then(() => {
+      return mutationPromise && mutationPromise !== pending ? waitForMutations() : authenticated;
+    }, error => {
+      if (mutationPromise && mutationPromise !== pending) return waitForMutations();
       throw error;
-    } finally {
-      authenticating = false;
-    }
+    });
+  }
+  function rememberMutationSession(data) {
+    // The next queued request needs the CSRF token for the cookie just issued,
+    // even when this intermediate identity must not be shown to the interface.
+    if (data?.authenticated === true && typeof data.csrf_token === 'string') csrf = data.csrf_token;
+    else if (data?.authenticated === false) csrf = '';
+    if (typeof data?.authenticated === 'boolean') mutationSession = data;
+  }
+  function mutateSession(operation) {
+    const predecessor = mutationPromise;
+    if (!predecessor) mutationSession = null;
+    const ticket = ++generation;
+    refreshPromise = null; initializationPromise = null; initializing = false; authenticating = true;
+    // Serialize the HTTP mutations, not just their UI updates: an older login
+    // must not issue a new session cookie after a later logout has completed.
+    const task = Promise.resolve(predecessor).catch(() => {}).then(() => operation(ticket)).catch(error => {
+      if (ticket === generation && mutationSession) setState(mutationSession);
+      if (readyPromise === task) readyPromise = Promise.resolve(authenticated);
+      throw error;
+    }).finally(() => {
+      if (mutationPromise === task) { mutationPromise = null; mutationSession = null; authenticating = false; }
+    });
+    mutationPromise = task; readyPromise = task;
+    return waitForMutations();
+  }
+  function authenticate(body) {
+    return mutateSession(async ticket => {
+      try {
+        const data = await request(body);
+        rememberMutationSession(data);
+        if (ticket !== generation) return authenticated;
+        pendingProof = ''; linkError = ''; passwordConfigured = true;
+        setState(data); clearLegacy(); broadcast();
+        readyPromise = Promise.resolve(authenticated);
+        if (!redirecting && location.pathname !== '/admin-mobile-home.html' && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
+        return authenticated;
+      } catch (error) {
+        if (ticket === generation && body.action === 'set_password' && error.status === 401) pendingProof = '';
+        throw error;
+      }
+    });
   }
   async function passwordLogin(accountUsername, password) {
     const normalized = loginUsername(accountUsername);
@@ -276,22 +349,32 @@
     const headers = new Headers(options.headers || {});
     headers.delete('x-admin-password');
     if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) headers.set('x-pure-admin-csrf', csrf);
+    const requestSession = csrf;
     const response = await fetch(target.href, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
-    if (response.status === 401) setState({ authenticated: false });
+    if (response.status === 401 && requestSession === csrf && !mutationPromise) {
+      ++generation; refreshPromise = null; readyPromise = Promise.resolve(false);
+      setState({ authenticated: false });
+    }
     return response;
   }
-  async function logout() {
-    ++generation;
-    await request({ action: 'logout' });
-    ++generation;
-    pendingProof = ''; linkError = ''; clearLegacy(); setState({ authenticated: false });
-    readyPromise = Promise.resolve(false); broadcast();
+  function logout() {
+    return mutateSession(async ticket => {
+      const data = await request({ action: 'logout' });
+      rememberMutationSession(data);
+      if (ticket !== generation) return authenticated;
+      ++generation;
+      pendingProof = ''; linkError = ''; clearLegacy(); setState({ authenticated: false });
+      readyPromise = Promise.resolve(false); broadcast();
+      return false;
+    });
   }
   window.addEventListener('storage', event => {
-    if (event.key === syncKey) refresh().catch(() => setState({ authenticated: false }));
+    if (event.key === syncKey) refresh().catch(() => {});
   });
   window.addEventListener('focus', () => {
-    if (readyPromise && !initializing && !authenticating && !pendingProof && !linkError) refresh().catch(() => setState({ authenticated: false }));
+    // A connection failure is not evidence that the session was revoked.
+    // Successful session responses and authenticated API 401s still lock it.
+    if (readyPromise && !initializing && !authenticating && !pendingProof && !linkError) refresh().catch(() => {});
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) { setState({ authenticated: false }); readyPromise = null; ready().catch(() => {}); }

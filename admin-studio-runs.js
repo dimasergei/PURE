@@ -2,19 +2,29 @@
   'use strict';
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   const terminal = status => ['completed', 'failed', 'cancelled', 'stopped'].includes(status);
-  const activities = new Set(['read_files', 'edit_file', 'run_commands', 'inspect_page', 'browser_action', 'search', 'connections', 'tools', 'create_file', 'generate_image', 'inspect_image', 'analyze', 'read_records', 'update_records', 'schedule', 'memory', 'computer', 'tool']);
+  const activities = new Set(['read_files', 'edit_file', 'run_commands', 'inspect_page', 'browser_action', 'search', 'connections', 'tools', 'create_file', 'generate_image', 'inspect_image', 'analyze', 'read_records', 'update_records', 'query_database', 'inspect_deployment', 'update_deployment', 'schedule', 'memory', 'computer', 'tool']);
   const apps = new Set(['github', 'vercel', 'supabase', 'gmail', 'stripe', 'tavily', 'chrome', 'chromium', 'venice', 'openai']);
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   modules.runs = ctx => {
-    let current = null, generation = 0, controller = null, timer = null, pending = false, hydrating = false;
+    let current = null, generation = 0, controller = null, timer = null, pending = false, hydrating = false, observing = null, pollFailures = 0;
     const snapshot = () => current;
     const active = () => Boolean(pending || (current && !terminal(current.status)));
     const live = ticket => ticket === generation && ctx.allowed();
     function detach(clear = true) {
-      generation++; if (controller) controller.abort(); controller = null; if (timer) clearTimeout(timer); timer = null; pending = false; hydrating = false;
+      generation++; if (controller) controller.abort(); controller = null; if (timer) clearTimeout(timer); timer = null; pending = false; hydrating = false; observing = null; pollFailures = 0;
       if (clear) current = null;
     }
-    function notify() { ctx.onChange?.(current, pending); }
+    function notify() { if (!hydrating) ctx.onChange?.(current, pending); }
+    const cleanProgress = value => typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 500).trim() : '';
+    function progress(value) {
+      current.progress_updates ||= [];
+      const previous = current.progress_updates.at(-1);
+      // Quiet-operation heartbeats update one entry rather than filling the
+      // conversation with repeated claims that another step has happened.
+      if (previous?.key === value.key) current.progress_updates[current.progress_updates.length - 1] = value;
+      else current.progress_updates.push(value);
+      if (current.progress_updates.length > 120) current.progress_updates.splice(0, current.progress_updates.length - 120);
+    }
     function routeReason(reason) { return current?.routing?.mode === 'auto_free' && reason === 'Selected by you.' ? 'Selected automatically from verified free models for the task.' : reason; }
     function accept(run, replaceText = false) {
       if (!run || !uuid.test(run.id || run.run_id || '')) return;
@@ -38,11 +48,22 @@
       if (value.seq <= current.seq) return;
       current.id = value.run_id; current.seq = value.seq;
       const data = value.payload || {}, type = value.type;
-      if (type === 'run_started') { accept(data.run); current.status = 'running'; current.thread_id = data.thread_id || current.thread_id; }
-      else if (type === 'route_selected') { current.status = 'running'; current.reason = ''; current.retry_at = null; current.text = ''; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
+      current.last_update_at = value.created_at || new Date().toISOString(); current.connection_state = 'connected';
+      if (type === 'run_started') { accept(data.run); current.status = 'running'; current.thread_id = data.thread_id || current.thread_id; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; }
+      else if (type === 'route_selected') { current.status = 'running'; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; current.text = ''; current.response_started = false; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
+      else if (type === 'progress' && ['preparing', 'routing', 'model', 'tool', 'waiting', 'resuming'].includes(data.phase)) {
+        const message = cleanProgress(data.message);
+        if (message) {
+          const update = { key: [data.phase, data.step_id || '', message].join(':'), kind: 'progress', seq: value.seq, phase: data.phase, message, detail: cleanProgress(data.detail), elapsed_ms: Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 ? data.elapsed_ms : null, step_id: typeof data.step_id === 'string' ? data.step_id : null, app: apps.has(data.app) ? data.app : null };
+          current.progress = update; progress(update);
+        }
+      }
       else if (type === 'text_delta' && typeof data.text === 'string') {
         if (current.text.length + data.text.length > 262144) throw new Error('This run reached the display limit. Reload the saved response.');
-        current.text += data.text; if (!hydrating) ctx.onText?.(current.text, current);
+        const first = !current.response_started; current.text += data.text; current.response_started = true; if (!hydrating) ctx.onText?.(current.text, current);
+        // Composer measurements and activity reconciliation need to run on the
+        // first token, not on every token in a long response.
+        if (!first) return;
       } else if (type === 'tool_started' || type === 'tool_result') {
         const id = String(data.step_id || data.name || value.seq), index = current.steps.findIndex(step => step.id === id);
         const previous = index >= 0 ? current.steps[index] : {};
@@ -53,11 +74,18 @@
         else if (data.app !== undefined && !apps.has(data.app)) delete step.app;
         if(!step.app && previous.app)step.app=previous.app;
         if (index < 0) current.steps.push(step); else current.steps[index] = step;
+        if (type === 'tool_result') current.device_wait = null;
+        progress({ key: 'tool:' + id, kind: 'tool', seq: value.seq, step_id: id });
       } else if(type==='steer_received'||type==='steer_applied'){current.steering=type==='steer_applied'?'Instruction applied':'Instruction received';} else if (type === 'artifact') {
         const artifact = data.artifact || data;
         if (artifact.id && !current.artifacts.some(item => item.id === artifact.id)) current.artifacts.push(artifact);
         ctx.onArtifact?.(artifact);
-      } else if (type === 'waiting') { current.status = 'waiting'; current.wait_reason = data.reason; current.reason = waitingMessage(data); current.retryable = data.retryable === true; current.approval = data.approval || null; }
+      } else if (type === 'waiting') {
+        current.status = 'waiting'; current.wait_reason = data.reason; current.reason = waitingMessage(data); current.retryable = data.retryable === true; current.approval = data.approval || null;
+        const waitingStep = typeof data.step_id === 'string' ? data.step_id : current.steps.findLast(step => step.status === 'running')?.id || null;
+        current.device_wait = data.reason === 'awaiting_tool' ? { step_id: waitingStep, connection_state: ['online', 'offline'].includes(data.connection_state) ? data.connection_state : null, name: cleanProgress(data.device_name).slice(0, 120), status: ['queued', 'claimed', 'running'].includes(data.status) ? data.status : null, app: apps.has(data.app) ? data.app : null } : null;
+        if (data.reason === 'awaiting_tool' && cleanProgress(data.message)) progress({ key: 'waiting:' + (data.job_id || '') + ':' + (data.connection_state || ''), kind: 'progress', seq: value.seq, phase: 'waiting', step_id: waitingStep, message: cleanProgress(data.message), app: apps.has(data.app) ? data.app : null });
+      }
       else if (type === 'tool_approval' && current.approval?.step_key === data.step_key) { current.approval = null; current.status = 'queued'; current.reason = ''; current.wait_reason = null; }
       else if (['run_completed', 'run_failed', 'run_cancelled'].includes(type)) {
         accept(data.run, true); if (typeof data.output_text === 'string') current.text = data.output_text; current.status = type === 'run_completed' ? 'completed' : type === 'run_failed' ? 'failed' : 'cancelled';
@@ -68,10 +96,12 @@
     }
     async function stream(response, ticket) {
       if (!response.body?.getReader) throw new Error('Live updates are unavailable in this browser.');
-      const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', finished = false;
+      const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', finished = false, watchdog;
       try {
         while (live(ticket)) {
-          const next = await reader.read(); buffer += decoder.decode(next.value || new Uint8Array(), { stream: !next.done });
+          const next = await Promise.race([reader.read(), new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('The live connection stopped sending updates.')), 45000); })]);
+          clearTimeout(watchdog); watchdog = null;
+          buffer += decoder.decode(next.value || new Uint8Array(), { stream: !next.done });
           if (buffer.length > 1048576) throw new Error('The work update exceeded its size limit.');
           let boundary;
           while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
@@ -84,24 +114,34 @@
           }
           if (next.done) { finished = true; break; }
         }
-      } finally { if (!finished) { controller?.abort(); await reader.cancel().catch(() => {}); } reader.releaseLock(); }
+      } finally { clearTimeout(watchdog); if (!finished) { controller?.abort(); await reader.cancel().catch(() => {}); } reader.releaseLock(); }
     }
     async function updates(ticket) {
       if (!live(ticket) || !current?.id || (terminal(current.status) && current.seq >= (current.advertised_seq || 0))) return;
+      if (observing?.ticket === ticket) return observing.promise;
+      const observation = { ticket }; observing = observation;
+      observation.promise = observe(ticket);
+      try { await observation.promise; } finally { if (observing === observation) observing = null; }
+    }
+    async function observe(ticket) {
       try {
         const result = await ctx.api('run_events&id=' + encodeURIComponent(current.id) + '&after_seq=' + (current.seq || 0));
         if (!live(ticket)) return;
         const wasTerminal = terminal(current.status), beforeSeq = current.seq;
         for (const item of result.events || []) event(item, ticket);
-        if (result.run) accept(result.run); notify();
+        if (result.run) accept(result.run); pollFailures = 0; current.connection_state = 'connected'; notify();
         if (!wasTerminal && terminal(current.status) && !(result.events || []).some(item => item.seq > beforeSeq && ['run_completed', 'run_failed', 'run_cancelled'].includes(item.type))) ctx.onFinished?.(current, null);
-      } catch (error) { if (live(ticket)) ctx.onNotice?.('Live updates paused. Your saved work can be reloaded.', true); }
-      if (live(ticket) && current && (current.seq < (current.advertised_seq || 0) || (!terminal(current.status) && (current.status !== 'waiting' || ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(current.wait_reason) || current.cancel_requested)))) timer = setTimeout(() => { timer = null; void updates(ticket); }, 1800);
+      } catch (error) { if (live(ticket) && current) { pollFailures++; current.connection_state = 'reconnecting'; notify(); } }
+      if (live(ticket) && current && !pending && (current.seq < (current.advertised_seq || 0) || !terminal(current.status))) {
+        if (timer) clearTimeout(timer);
+        const delay = pollFailures ? Math.min(15000, 1800 * 2 ** Math.min(pollFailures, 4)) : document.visibilityState === 'hidden' ? 10000 : current.status === 'waiting' && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(current.wait_reason) ? 5000 : 1800;
+        timer = setTimeout(() => { timer = null; void updates(ticket); }, delay);
+      }
     }
     async function execute(action, body) {
       if (pending || !ctx.allowed()) return;
-      if (action === 'run_start') { detach(); current = { id: null, thread_id: body.thread_id, request_id: body.request_id, status: 'starting', seq: 0, text: '', steps: [], artifacts: [] }; }
-      const ticket = generation; pending = true; controller = new AbortController(); if (current) current.status = 'running'; notify();
+      if (action === 'run_start') { detach(); current = { id: null, thread_id: body.thread_id, request_id: body.request_id, mode: body.mode, status: 'starting', seq: 0, text: '', steps: [], artifacts: [], progress_updates: [] }; }
+      const ticket = generation; pending = true; controller = new AbortController(); if (current && action !== 'run_start') current.status = 'running'; notify();
       try {
         const response = await ctx.api(action, body, { stream: true, signal: controller.signal });
         if (!live(ticket)) return;
@@ -109,13 +149,12 @@
         else { const result = await response.json(); if (live(ticket)) { for (const item of result.events || []) event(item, ticket); accept(result.run); } }
       } catch (error) {
         if (!live(ticket)) return;
-        if (current?.id) ctx.onNotice?.('The live connection was interrupted. Checking saved work…');
+        if (current?.id) { if (!terminal(current.status)) { current.connection_state = 'reconnecting'; notify(); } }
         else { current = null; ctx.onError?.(error); }
       } finally {
         if (live(ticket)) {
           pending = false; controller = null; notify();
-          if (current?.id && current.status === 'waiting' && ['awaiting_tool', 'execution_window', 'SLICE_LIMIT'].includes(current.wait_reason)) void updates(ticket);
-          else if (current?.id && !terminal(current.status) && current.status !== 'waiting') void updates(ticket);
+          if (current?.id && !terminal(current.status)) void updates(ticket);
         }
       }
     }
@@ -179,7 +218,9 @@
       // without submitting another frontend execution request.
       if (!pending) { if (timer) clearTimeout(timer); timer = null; void updates(generation); }
     }
-    const refresh = () => !pending && current?.id && ctx.allowed() ? load(current.id) : Promise.resolve();
+    // Foreground/online events reconcile only the missing events. Replaying the
+    // entire history on every app resume used to rebuild all activity rows.
+    const refresh = () => current?.id && ctx.allowed() ? updates(generation) : Promise.resolve();
     return { snapshot, active, detach, reset: detach, load, refresh, cancel, approve, steered, start: body => execute('run_start', body), resume: () => current?.id && execute('run_continue', { run_id: current.id, request_id: crypto.randomUUID(), after_seq: current.seq || 0 }) };
   };
 })();

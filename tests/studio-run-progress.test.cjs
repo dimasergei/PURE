@@ -1,0 +1,71 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const source = fs.readFileSync(require.resolve('../admin-studio-runs.js'), 'utf8');
+const runId = '11111111-1111-4111-8111-111111111111', threadId = '11111111-1111-4111-8111-222222222222';
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
+function harness(api) {
+  const timers = new Map(), calls = [], finishes = [], changes = []; let next = 0;
+  const sandbox = { window: {}, document: { visibilityState: 'visible' }, crypto, TextDecoder, AbortController, URL, console,
+    setTimeout(fn, delay) { const id = ++next; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); } };
+  vm.runInNewContext(source, sandbox);
+  const runs = sandbox.window.PureStudioModules.runs({ allowed: () => true, api: async (action, body) => { calls.push({ action, body }); return api(action, body); }, onFinished: run => finishes.push(run.status), onChange: run => changes.push(run?.status), onError: error => { throw error; } });
+  return { runs, calls, finishes, changes, fire(delay) { const pair = [...timers].find(([, value]) => value.delay === delay); assert.ok(pair, 'Expected a scheduled observer after ' + delay + 'ms'); timers.delete(pair[0]); pair[1].fn(); }, timers };
+}
+const event = (seq, type, payload) => ({ run_id: runId, seq, type, payload });
+const started = event(1, 'run_started', { run: { id: runId, thread_id: threadId, status: 'running', mode: 'work' } });
+const encode = value => new TextEncoder().encode('event: ' + value.type + '\ndata: ' + JSON.stringify(value) + '\n\n');
+
+test('a silent stream falls back to saved events without resubmitting or cancelling the task', async () => {
+  let complete = false;
+  const stream = new ReadableStream({ start(controller) { controller.enqueue(encode(started)); } });
+  const h = harness(async action => {
+    if (action === 'run_start') return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+    assert.match(action, /^run_events&/);
+    return { run: { id: runId, status: complete ? 'completed' : 'running', last_seq: complete ? 2 : 1 }, events: complete ? [event(2, 'run_completed', { run: { id: runId, status: 'completed' }, output_text: 'Saved answer.' })] : [] };
+  });
+  const pending = h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' }); await settle();
+  assert.equal(h.runs.snapshot().id, runId); complete = true; h.fire(45000); await pending; await settle();
+  assert.equal(h.runs.snapshot().status, 'completed'); assert.equal(h.runs.snapshot().text, 'Saved answer.');
+  assert.deepEqual(h.finishes, ['completed']); assert.equal(h.calls.filter(call => call.action === 'run_start').length, 1);
+  assert.equal(h.calls.some(call => ['run_continue', 'run_cancel'].includes(call.action)), false); h.runs.detach();
+});
+
+test('a timed provider wait keeps observing and sees scheduler completion without Continue', async () => {
+  let complete = false;
+  const waiting = event(2, 'waiting', { reason: 'PROVIDER_RATE_LIMITED', message: 'Provider asked for a later retry.', retryable: true, retry_at: '2099-01-01T00:00:00.000Z' });
+  const h = harness(async action => {
+    if (action === 'run_start') return new Response(new ReadableStream({ start(controller) { controller.enqueue(encode(started)); controller.enqueue(encode(waiting)); controller.close(); } }), { headers: { 'Content-Type': 'text/event-stream' } });
+    assert.match(action, /^run_events&/);
+    return { run: { id: runId, status: complete ? 'completed' : 'waiting', last_seq: complete ? 3 : 2 }, events: complete ? [event(3, 'run_completed', { run: { id: runId, status: 'completed' }, output_text: 'Completed automatically.' })] : [] };
+  });
+  await h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' }); await settle();
+  assert.equal(h.runs.snapshot().status, 'waiting'); complete = true; h.fire(5000); await settle();
+  assert.equal(h.runs.snapshot().status, 'completed'); assert.deepEqual(h.finishes, ['completed']);
+  assert.equal(h.calls.some(call => call.action === 'run_continue'), false); h.runs.detach();
+});
+
+test('concurrent foreground observations share a request and retain the current activity', async () => {
+  let release, reads = 0;
+  const h = harness(async action => {
+    if (action === 'run') return { run: { id: runId, status: 'running', last_seq: 2 }, events: [started, event(2, 'progress', { phase: 'model', message: 'Thinking through your request.' })] };
+    if (action.startsWith('run&id=')) return { run: { id: runId, status: 'running', last_seq: 2 }, events: [started, event(2, 'progress', { phase: 'model', message: 'Thinking through your request.' })] };
+    reads++; return new Promise(resolve => { release = () => resolve({ run: { id: runId, status: 'running', last_seq: 2 }, events: [] }); });
+  });
+  await h.runs.load(runId); await settle();
+  const first = h.runs.refresh(), second = h.runs.refresh(); assert.equal(reads, 1);
+  release(); await Promise.all([first, second]); await settle();
+  assert.equal(h.runs.snapshot().progress_updates.length, 1); assert.equal(h.runs.snapshot().seq, 2);
+  assert.equal(h.calls.filter(call => call.action.startsWith('run&id=')).length, 1); h.runs.detach();
+});
+
+test('a scheduler restart clears the previous offline wait before new model work', async () => {
+  const events = [started,
+    event(2, 'waiting', { reason: 'awaiting_tool', device_name: 'Office Mac', connection_state: 'offline', message: 'Waiting for Office Mac to reconnect.' }),
+    event(3, 'run_started', { run: { id: runId, thread_id: threadId, status: 'running', mode: 'work' } }),
+    event(4, 'progress', { phase: 'model', message: 'Reviewing the completed browser result.' })];
+  const h = harness(async action => ({ run: { id: runId, status: 'running', last_seq: 4 }, events: action.startsWith('run&id=') ? events : [] }));
+  await h.runs.load(runId); await settle();
+  assert.equal(h.runs.snapshot().status, 'running'); assert.equal(h.runs.snapshot().wait_reason, null);
+  assert.equal(h.runs.snapshot().device_wait, null); assert.equal(h.runs.snapshot().reason, '');
+  assert.equal(h.runs.snapshot().progress.message, 'Reviewing the completed browser result.'); h.runs.detach();
+});

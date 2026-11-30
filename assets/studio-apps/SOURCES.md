@@ -12,6 +12,8 @@ No remote favicon service is called by the interface.
   ([brand guidance](https://supabase.com/brand)).
 - Chrome, Chromium, Gmail: https://github.com/edent/SuperTinyIcons,
   `images/svg/{chrome,chromium,gmail}.svg` (CC0-1.0).
+  The outer white canvas is removed and the viewBox is tightened for legible,
+  transparent marks in both themes; the colored logo paths are retained.
 - Stripe: https://github.com/simple-icons/simple-icons,
   `icons/stripe.svg` (CC0-1.0), with Stripe purple `#635BFF`.
 

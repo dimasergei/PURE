@@ -687,10 +687,19 @@ html[data-admin-theme=dark] .st-body .st-service-icon--monochrome { filter:brigh
 .st-body .st-activity-icon,.st-body .st-step-icon { display:block; flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; }
 .st-activity-label { min-width:0; color:inherit; font-size:14px; font-weight:550; line-height:1.6; overflow-wrap:anywhere; }
 .st-activity-status[data-state=running] { color:var(--st-text); }
-.st-activity-status[data-state=waiting] { color:var(--ap-warning,var(--st-muted)); }
+.st-activity-status[data-state=waiting] { color:var(--st-muted); }
 .st-activity-status[data-state=failed] { color:var(--st-danger); }
 .st-activity-status[data-state=cancelled] { color:var(--st-muted); }
 .st-activity .st-run-route { margin-top:6px; font-size:12px; line-height:1.6; }
+.st-progress-updates { display:grid; gap:8px; max-width:70ch; min-width:0; margin:8px 0 16px; }
+.st-progress-update { display:flex; align-items:flex-start; gap:9px; margin:0; min-width:0; color:var(--st-muted); font-size:14px; line-height:1.65; font-weight:400; }
+.st-progress-update.is-current { color:var(--st-text); }
+.st-progress-update>span { min-width:0; overflow-wrap:anywhere; }
+.st-progress-elapsed { flex:none; align-self:center; color:var(--st-muted); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.st-body .st-progress-update>.st-service-icon { width:16px; height:16px; margin-top:3px; }
+.st-progress-update[data-state=failed] { color:var(--st-danger); }
+.st-progress-update[data-state=cancelled] { color:var(--st-muted); }
+.st-activity-status>.st-service-icon { width:17px; height:17px; }
 .st-activity-steps { display:grid; gap:0; min-width:0; margin-top:4px; padding:0; }
 .st-activity-steps:empty { display:none; }
 .st-activity .st-step { min-width:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--st-muted); }

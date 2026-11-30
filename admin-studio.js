@@ -6,7 +6,7 @@
   const focuses = { general: 'General', suppliers: 'Suppliers', logistics: 'Logistics', fulfillment: 'Fulfillment', strategy: 'Strategy' };
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
-  const state = { mode: 'chat', modeRevision: 0, runRevision: 0, routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
+  const state = { mode: 'chat', modeRevision: 0, runRevision: 0, preparing: null, routing: { mode: 'auto_free' }, projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
@@ -188,7 +188,7 @@
     // and file upload/extraction have separate lifecycles and are not capped here.
     // thread_save intentionally keeps its original lifecycle: an uncertain save
     // needs retry-safe reconciliation before a deadline can safely release it.
-    const bounded = !options.stream && ['projects', 'settings', 'connections', 'settings_save'].includes(action.split('&')[0]);
+    const bounded = !options.stream && ['projects', 'settings', 'connections', 'settings_save', 'run', 'runs', 'run_events'].includes(action.split('&')[0]);
     const expired = Object.assign(new Error('Studio did not respond in time. Check the connection and try again.'), { code: 'REQUEST_TIMEOUT', retryable: true });
     let timer = null, timedOut = false;
     const abort = () => controller.abort();
@@ -241,7 +241,7 @@
   let steerDraft; const steerable=()=>{const r=runs?.snapshot();return r?.mode==='work'&&r.id&&!r.cancelling&&!r.cancel_requested&&['running','waiting','queued'].includes(r.status)?r:null;};
   function controls() {
     const busy = locked(), model = state.thread.model, modern = enhanced(), running = modern && (runs?.active() || state.thread.active_run_id);
-    const responding = Boolean(state.streaming || running), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation);
+    const responding = Boolean(state.streaming || running || state.preparing), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation);
     $('send').disabled = busy || !readyToSend() || unavailableFreeRouting() || (modern && workspace?.canRun() === false) || (!modern && (!model || !state.models.some(item => item.id === model))) || (!$('input').value.trim() && !files?.selected().length) || files?.busy();
     const steering=responding && steerable() && $('input').value.trim();
     if(steering) $('send').disabled=Boolean(state.busy||steerDraft?.sending);
@@ -250,7 +250,7 @@
     $('voice-conversation').hidden = responding || hasDraft || !canOpenVoice;
     $('voice-conversation').disabled = !allowed() || Boolean(state.busy || state.loading);
     $('composer').dataset.primaryAction = responding ? 'stop' : hasDraft || !canOpenVoice ? 'send' : 'voice';
-    $('stop').disabled = Boolean(state.streaming?.stopping || runs?.snapshot()?.cancelling || runs?.snapshot()?.cancel_requested || (running && !runs?.snapshot()?.id));
+    $('stop').disabled = !state.preparing && Boolean(state.streaming?.stopping || runs?.snapshot()?.cancelling || runs?.snapshot()?.cancel_requested || (running && !runs?.snapshot()?.id));
     $('input').disabled = Boolean(state.busy || state.loading);
     $('conversation').setAttribute('aria-busy', String(Boolean(state.loading)));
     $('new').disabled = Boolean(state.busy || state.streaming); $('new-top').disabled = $('new').disabled;
@@ -402,7 +402,9 @@
     for (const [index, message] of messages.entries()) {
       const article = node('article', 'st-message' + (message.role === 'user' ? ' is-user' : ' is-assistant')), content = node('div', 'st-message-content');
       if (message.request_id) article.dataset.requestId = message.request_id;
-      if (message.role === 'user') content.textContent = message.content; else markdown(content, message.content || (message.status === 'pending' ? 'Thinking…' : ''));
+      const waitingForText = message.role === 'assistant' && message.status === 'pending' && !message.content && enhanced();
+      article.hidden = waitingForText;
+      if (message.role === 'user') content.textContent = message.content; else markdown(content, message.content || (message.status === 'pending' && !enhanced() ? 'Thinking…' : ''));
       article.append(content);
       if (['failed', 'error', 'stopped', 'interrupted'].includes(message.status)) {
         article.append(node('p', 'st-message-note', message.status === 'stopped' ? 'Response stopped. Any partial response has been kept.' : message.error_message || 'The response was interrupted. You can try again.'));
@@ -656,6 +658,9 @@
     analyze: ['Analyzing', 'Analyzed', 'Analysis'],
     read_records: ['Reading records', 'Read records', 'Read records'],
     update_records: ['Updating records', 'Updated records', 'Update records'],
+    query_database: ['Running a database query', 'Finished database query', 'Database query'],
+    inspect_deployment: ['Checking deployment', 'Checked deployment', 'Deployment status'],
+    update_deployment: ['Updating deployment', 'Finished deployment request', 'Deployment update'],
     schedule: ['Managing scheduled tasks', 'Managed scheduled tasks', 'Scheduled tasks'],
     memory: ['Working with memory', 'Worked with memory', 'Memory'],
     computer: ['Using the computer', 'Used the computer', 'Computer action'],
@@ -694,6 +699,8 @@
     if (['cancelled', 'stopped'].includes(run.status)) return { state: 'cancelled', meta: 'Stopped' };
     if (['completed', 'failed'].includes(run.status)) return { state: 'waiting', meta: 'Interrupted' };
     if (run.cancelling || run.cancel_requested) return { state: 'waiting', meta: 'Stopping' };
+    if (run.wait_reason === 'awaiting_tool' && run.device_wait?.connection_state === 'offline') return { state: 'waiting', meta: 'Reconnecting' };
+    if (run.wait_reason === 'awaiting_tool' && run.device_wait?.status === 'queued') return { state: 'waiting', meta: 'Device queued' };
     if (run.status === 'waiting' && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) return { state: 'waiting', meta: 'Paused' };
     if (run.status === 'queued' || run.status === 'starting') return { state: 'waiting', meta: 'Waiting' };
     return { state: 'running', meta: 'Running' };
@@ -704,13 +711,37 @@
     if(!Number.isFinite(elapsed)||elapsed<0) return 'Worked';
     const n=Math.max(1,Math.round(elapsed/1000)); return 'Worked for '+(n<60?n+'s':Math.floor(n/60)+'m'+(n%60?' '+n%60+'s':''));
   }
+  function progressRows(run) {
+    const entries = [];
+    for (const update of run.progress_updates || []) {
+      if (update.kind === 'tool') {
+        const step = run.steps?.find(value => value.id === update.step_id);
+        if (!step) continue;
+        // A persisted device wait describes this same pending tool more precisely.
+        // Keep that single update instead of a generic waiting line beside it.
+        if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.step_id === step.id && (run.progress_updates || []).some(value => value.kind === 'progress' && value.phase === 'waiting' && value.step_id === step.id && value.seq > update.seq)) continue;
+        const stepState = activityStepState(step, run), presenter = window.PureStudioModules.activity;
+        entries.push({ key: update.key, seq: update.seq, message: presenter?.summary(step, stepState) || presenter?.present(step, stepState)?.label || 'Working on this step.', app: step.app, state: stepState.state });
+      } else if (update.kind === 'progress' && update.message) {
+        const step = update.step_id && run.steps?.find(value => value.id === update.step_id);
+        // Once a receipt arrives, show the verified result instead of retaining
+        // a stale "still waiting" heartbeat for the same operation.
+        if (step && ['completed', 'failed'].includes(step.status)) continue;
+        entries.push({ key: update.key, seq: update.seq, message: update.message, app: update.app || step?.app, elapsed_ms: update.elapsed_ms, state: 'progress' });
+      }
+    }
+    if (!entries.length && run.progress?.message) entries.push({ key: 'preparing', message: run.progress.message, state: 'progress' });
+    return entries.filter((entry, index) => !index || entry.message !== entries[index - 1].message).slice(-3);
+  }
   function renderRun() {
-    const run = runs?.snapshot(), target = $('run'); if (!run) { window.PureStudioModules?.confirmation?.clear(); runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
+    const run = state.preparing || runs?.snapshot(), target = $('run'); if (!run) { window.PureStudioModules?.confirmation?.clear(); runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
     const route = run.route || (run.selected_model ? { model: run.selected_model } : null);
-    const viewKey = JSON.stringify([run.id, run.status, run.finished_at, run.mode, run.activity_revision || 0, run.cancelling, run.cancel_requested, run.approving, run.retryable, run.wait_reason, run.reason, run.error, run.approval, route && [modelName(route.model), route.cost_kind, route.reason]]);
+    const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
+    const viewKey = JSON.stringify([run.id, run.status, run.finished_at, run.mode, run.activity_revision || 0, Boolean(run.response_started && !liveStep), run.connection_state, run.progress, run.cancelling, run.cancel_requested, run.approving, run.retryable, run.wait_reason, run.reason, run.error, run.approval, route && [modelName(route.model), route.cost_kind, route.reason]]);
     // Keep focus, open results, and animation nodes stable during token streaming and identical polls.
     if (viewKey === runViewKey && target.firstChild) return;
     runViewKey = viewKey;
+    const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
     const sameRun = target.dataset.runId === run.id;
     const expandedActivity = sameRun && Boolean(target.querySelector('.st-activity-disclosure[open]'));
     const expandedSteps = new Set(sameRun ? [...target.querySelectorAll('details[data-step-id][open]')].map(item => item.dataset.stepId) : []);
@@ -719,12 +750,20 @@
     target.hidden = false; target.dataset.runId = run.id || ''; target.replaceChildren();
     const activity = node('div', 'st-activity'); activity.style.setProperty('--st-activity-phase', '-' + (Date.now() % 1600) + 'ms');
     const heading = node('div', 'st-run-heading'), status = node('div', 'st-activity-status');
-    const labels = { starting: 'Starting', queued: 'Queued', running: run.mode === 'work' ? 'Working' : 'Writing', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: workedLabel(run), failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
-    const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
+    const labels = { starting: 'Preparing', queued: 'Queued', running: 'Thinking', waiting: run.approval ? 'Waiting for your approval' : 'Paused', completed: workedLabel(run), failed: 'Could not finish', cancelled: 'Stopped', stopped: 'Stopped' };
     let statusState = ['starting', 'queued', 'waiting'].includes(run.status) ? 'waiting' : run.status === 'stopped' ? 'cancelled' : run.status || 'running', label = labels[run.status] || 'Working', icon = statusState;
-    if (run.status === 'running' || run.status === 'waiting' && ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { statusState = 'running'; icon = 'tool'; label = liveStep ? (window.PureStudioModules.activity?.present(liveStep,activityStepState(liveStep,run))?.label || 'Working') : run.status === 'waiting' ? 'Working' : run.route ? 'Thinking' : labels.running; }
+    if (run.status === 'running' || run.status === 'waiting' && ['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) {
+      statusState = 'running'; icon = 'tool';
+      label = liveStep ? (window.PureStudioModules.activity?.present(liveStep,activityStepState(liveStep,run))?.label || 'Working') : run.response_started ? 'Writing' : run.progress?.phase === 'preparing' ? 'Preparing' : run.status === 'waiting' ? 'Resuming' : 'Thinking';
+      if (run.wait_reason === 'awaiting_tool') label = 'Waiting for ' + (window.PureStudioModules.apps?.get(liveStep?.app || run.device_wait?.app)?.name || 'the computer');
+    }
+    if (run.status === 'waiting' && run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) label = 'Waiting for the provider';
+    if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.connection_state === 'offline') { statusState = 'waiting'; label = 'Waiting for ' + (run.device_wait.name || window.PureStudioModules.apps?.get(run.device_wait.app)?.name || 'the computer') + ' to reconnect'; }
+    if (run.connection_state === 'reconnecting' && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Reconnecting'; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
-    status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); status.append(node('span', 'st-activity-label', label)); heading.append(status);
+    status.dataset.state = statusState; status.dataset.hasActiveStep = String(Boolean(liveStep)); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true');
+    const activeLogo = window.PureStudioModules.apps?.icon(liveStep?.app || run.device_wait?.app || run.progress?.app); if (activeLogo) status.append(activeLogo);
+    status.append(node('span', 'st-activity-label', label)); heading.append(status);
     const disclosure = run.steps?.length ? node('details', 'st-activity-disclosure') : null;
     if (disclosure) {
       disclosure.open = expandedActivity;
@@ -733,9 +772,22 @@
       toggle.append(status);
       disclosure.append(toggle); activity.append(disclosure);
     }
-    if (run.status === 'waiting' && run.retryable !== false && !run.approval && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
+    if (run.status === 'waiting' && run.retryable !== false && !run.approval && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
     if(run.steering)activity.append(node('small','st-muted',run.steering));
     if (heading.childElementCount) activity.append(heading);
+    if (!['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) {
+      const updates = node('div', 'st-progress-updates'); updates.setAttribute('role', 'log'); updates.setAttribute('aria-label', 'Live progress'); updates.setAttribute('aria-live', 'polite'); updates.setAttribute('aria-relevant', 'additions text');
+      const entries = progressRows(run);
+      for (const [index, entry] of entries.entries()) {
+        const item = node('p', 'st-progress-update' + (index === entries.length - 1 ? ' is-current' : '')); item.dataset.progressKey = entry.key; item.dataset.state = entry.state;
+        const logo = window.PureStudioModules.apps?.icon(entry.app); if (logo) item.append(logo);
+        item.append(node('span', null, entry.message));
+        if (index === entries.length - 1 && entry.elapsed_ms >= 15000) { const seconds = Math.floor(entry.elapsed_ms / 1000), elapsed = node('small', 'st-progress-elapsed', seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + 'm ' + seconds % 60 + 's'); elapsed.setAttribute('aria-label', 'Time in this step'); item.append(elapsed); }
+        updates.append(item);
+      }
+      if (run.connection_state === 'reconnecting') updates.append(node('p', 'st-progress-update is-current', 'The live connection was interrupted. Checking the saved task automatically.'));
+      if (updates.childElementCount) activity.append(updates);
+    }
     if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
     if ((run.reason || run.error) && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) activity.append(node('p', 'st-run-status', run.reason || run.error));
     if (run.approval?.kind === 'provider') {
@@ -769,6 +821,7 @@
     target.append(activity);
     if (sameRun && previousScroll) { const steps = target.querySelector('.st-activity-steps'); if (steps) steps.scrollTop = previousScroll; }
     if (focused) [...target.querySelectorAll('[data-run-action]')].find(item => item.dataset.runAction === focused && !item.disabled)?.focus({ preventScroll: true });
+    if (follow) timeline.scrollTop = timeline.scrollHeight;
   }
   async function restoreRun(threadId) {
     if (!enhanced() || !runs) return;
@@ -784,20 +837,23 @@
     if (workspace?.canRun() === false) { notice('This project is archived. Start a new chat or choose another project to continue.', true); return false; }
     const message = entered || 'Please review the attached ' + (attachments.length === 1 ? 'file.' : 'files.');
     if ([...message].length > state.limits.message) { notice('Keep this message within ' + state.limits.message.toLocaleString() + ' characters.', true); return false; }
-    const epoch = state.epoch, selection = state.selection, mode = state.mode; let workContext = null; state.runRevision++; state.busy = true; notice(); controls();
+    const epoch = state.epoch, selection = state.selection, mode = state.mode, revision = ++state.runRevision, current = () => alive(epoch, selection) && state.runRevision === revision;
+    let workContext = null;
+    state.preparing = { id: '', status: 'starting', mode, progress: { phase: 'preparing', message: mode === 'work' ? 'Checking the enabled connections for this task.' : 'Preparing your message.' } };
+    state.busy = true; notice(); controls(); renderRun();
     try {
       if (mode === 'work') {
         if (!workspace?.prepareRun) throw new Error('Workspace connection settings are unavailable. Reload Studio before starting work.');
         workContext = await workspace.prepareRun();
-        if (!alive(epoch, selection)) return false;
+        if (!current()) return false;
       }
       if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: (message || attachments[0].name).replace(/\s+/g, ' ').slice(0, 72) });
     }
-    catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error) + (error.code === 'REQUEST_TIMEOUT' ? ' Your message was not submitted; your draft is still here.' : ''), true); controls(); } return false; }
-    if (!alive(epoch, selection)) return false;
+    catch (error) { if (current()) { state.preparing = null; state.busy = false; notice(failure(error) + (error.code === 'REQUEST_TIMEOUT' ? ' Your message was not submitted; your draft is still here.' : ''), true); controls(); renderRun(); } return false; }
+    if (!current()) return false;
     const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: { ...state.routing }, enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
     const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
-    state.busy = false; $('input').value = ''; drafts.delete(currentDraftKey()); files?.clearSelection();
+    state.preparing = null; state.busy = false; $('input').value = ''; drafts.delete(currentDraftKey()); files?.clearSelection();
     state.thread.messages.push({ role: 'user', content: message || 'Attached: ' + attachments.map(file => file.name).join(', '), request_id: requestId, status: 'completed' }, { role: 'assistant', content: '', status: 'pending', request_id: requestId }); render(true);
     await runs.start(body); return true;
   }
@@ -911,7 +967,7 @@
     }
     return true;
   }
-  function stop() { if (enhanced() && runs?.active()) { void runs.cancel(); return; } if (state.streaming && !state.streaming.stopping) { state.streaming.stopping = true; state.streaming.controller.abort(); streamStatus('Stopping and checking the saved response…'); controls(); } }
+  function stop() { if (state.preparing) { state.runRevision++; state.preparing = null; state.busy = false; notice('Stopped before submitting the task. Your draft is still here.'); controls(); renderRun(); return; } if (enhanced() && runs?.active()) { void runs.cancel(); return; } if (state.streaming && !state.streaming.stopping) { state.streaming.stopping = true; state.streaming.controller.abort(); streamStatus('Stopping and checking the saved response…'); controls(); } }
 
   async function loadModels() {
     const epoch = state.epoch, revision = ++modelsRevision; modelsLoading = true; modelDialogRefresh?.();
@@ -935,7 +991,7 @@
     if (runPaint) clearTimeout(runPaint); runPaint = null; spokenRuns.clear(); $('run').replaceChildren(); $('run').hidden = true;
     state.epoch++; state.selection++; voice?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = { mode: 'auto_free' }; state.mode = 'chat'; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
     for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
-    state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
+    state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.preparing = null; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
     closeMobilePanels(); summaryFingerprint = ''; $('summary-content').replaceChildren(); $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
   }
   async function unlock() {
@@ -975,7 +1031,7 @@
       if (!message) { message = { role: 'assistant', content: '', status: 'pending', request_id: run.request_id }; state.thread.messages.push(message); renderMessages(); }
       message.content = text; message.model = run.route?.model || run.selected_model || '';
       const article = [...$('messages').querySelectorAll('.is-assistant')].findLast(item => item.dataset.requestId === run.request_id);
-      if (article) { const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100; markdown(article.querySelector('.st-message-content'), text); if (follow) timeline.scrollTop = timeline.scrollHeight; }
+      if (article) { article.hidden = !text; const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100; markdown(article.querySelector('.st-message-content'), text); if (follow) timeline.scrollTop = timeline.scrollHeight; }
     },
     onArtifact: artifact => files?.addArtifact(artifact),
     onError: error => { voice?.settle?.({ status: 'failed', message: failure(error) }); notice(failure(error), true); void selectThread(state.thread.id, true); },

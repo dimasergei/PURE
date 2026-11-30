@@ -26,33 +26,22 @@ const cases = [
   ['menu', 'admin-mobile-menu.html', 'ADMIN'],
   ['orders', 'admin-orders.html', 'ADMIN'],
   ['products', 'admin-inventory.html', 'ADMIN'],
+  ['products-saved-light', 'admin-inventory.html', 'ADMIN', 'light'],
   ['team-menu', 'admin-mobile-menu.html', 'TEAM']
 ];
 
-function nativeStartScript() {
-  if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
-  const install = () => {
-    if (!document.documentElement) return false;
-    document.documentElement.dataset.pureNative = 'ios';
-    if (!document.getElementById('pure-native-review-style')) {
-      const link = document.createElement('link');
-      link.id = 'pure-native-review-style'; link.rel = 'stylesheet'; link.href = '/admin-mobile-app.css';
-      (document.head || document.documentElement).appendChild(link);
-    }
-    return true;
-  };
-  if (!install()) {
-    const observer = new MutationObserver(() => { if (install()) observer.disconnect(); });
-    observer.observe(document, { childList: true, subtree: true });
-  }
-}
-
-async function runCase(browser, name, filename, role) {
+async function runCase(browser, nativeBootstrap, name, filename, role, savedTheme = 'dark') {
   const context = await browser.newContext({ viewport: { width: 390, height: 690 }, screen: { width: 390, height: 690 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', serviceWorkers: 'block' });
   const errors = [], requests = [], blocked = [], missingAssets = [], unmockedApi = [];
-  const result = { name, filename, role, synthetic: true, metrics: null, errors, blocked, missingAssets, unmockedApi, requests };
+  const result = { name, filename, role, savedTheme, synthetic: true, metrics: null, errors, blocked, missingAssets, unmockedApi, requests };
   try {
-    await context.addInitScript(nativeStartScript);
+    await context.addInitScript({ content: `
+      if (location.origin === ${JSON.stringify(origin)}) {
+        localStorage.setItem('pure-admin-theme', ${JSON.stringify(savedTheme)});
+        window.webkit = {messageHandlers:{pureApp:{postMessage(){}}}};
+      }
+      ${nativeBootstrap}
+    ` });
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
       const respond = (status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
@@ -94,11 +83,15 @@ async function runCase(browser, name, filename, role) {
       return {
         viewport: innerWidth, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight,
         nativeFlag: document.documentElement.dataset.pureNative, role: window.PureAdminAuth?.role, authenticated: window.PureAdminAuth?.authenticated,
+        canvas: { root: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor, colorScheme: getComputedStyle(document.documentElement).colorScheme, panel: getComputedStyle(document.documentElement).getPropertyValue('--ap-panel').trim() },
         sidebars: [...document.querySelectorAll('.ap-workspace-sidebar,.ap-sidebar-toggle,.ap-nav-backdrop')].map(element => ({ class: element.className, display: getComputedStyle(element).display, visibility: getComputedStyle(element).visibility, width: element.getBoundingClientRect().width })),
         visibleActions: [...document.querySelectorAll('button,a')].filter(visible).slice(0, 60).map(element => ({ id: element.id, text: (element.innerText || element.getAttribute('aria-label') || '').trim().slice(0, 60), disabled: element.disabled === true })),
         outside: [...document.querySelectorAll('button,input,select,a')].filter(element => { const rect = element.getBoundingClientRect(); return visible(element) && (rect.left < -0.5 || rect.right > innerWidth + 0.5); }).slice(0, 20).map(element => ({ tag: element.tagName, id: element.id, text: element.innerText?.trim().slice(0, 55), left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right }))
       };
     });
+    if (errors.length) result.failure = 'Page errors: ' + errors.join('; ');
+    if (result.metrics.documentWidth > result.metrics.viewport + 1) result.failure = 'The mobile page overflows its viewport.';
+    if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(8, 8, 8)' || result.metrics.canvas.body !== 'rgb(8, 8, 8)') result.failure = 'The installed-app canvas did not stay dark.';
     const png = path.join(output, name + '.png');
     await page.screenshot({ path: png, fullPage: false });
     result.screenshot = path.relative(root, png);
@@ -113,13 +106,16 @@ async function runCase(browser, name, filename, role) {
 
 async function main() {
   await fs.mkdir(output, { recursive: true });
+  const swift = await fs.readFile(path.join(root, 'ios/PureStudio/StudioWebSession.swift'), 'utf8');
+  const match = swift.match(/let script = """\n([\s\S]*?)\n        """/);
+  if (!match) throw new Error('The native document-start script could not be located.');
+  const nativeBootstrap = match[1].split('\n').map(line => line.replace(/^        /, '')).join('\n');
   const browser = await chromium.launch({ headless: true, ...(process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const results = [];
-  try { for (const values of cases) results.push(await runCase(browser, ...values)); }
+  try { for (const values of cases) results.push(await runCase(browser, nativeBootstrap, ...values)); }
   finally { await browser.close(); }
   await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(results, null, 2) + '\n');
-  // Layout overflow and page errors are evidence to review, not arbitrary gates.
-  // Fail only if the harness could not capture one or more requested pages.
+  // This covers synthetic phone layout, not signed or authenticated iPhone use.
   if (results.some(result => result.failure)) process.exitCode = 1;
 }
 main().catch(error => { process.stdout.write('PURE_UI_RESULT:' + JSON.stringify({ fatal: String(error.message || error), synthetic: true }) + '\n'); process.exitCode = 1; });

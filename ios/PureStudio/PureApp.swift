@@ -99,7 +99,7 @@ struct PureRootView: View {
         .toolbarBackground(Color(white: 0.045), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbar(model.signedIn ? .visible : .hidden, for: .tabBar)
-        .onChange(of: model.selected) { _, _ in model.foreground() }
+        .onChange(of: model.selected) { previous, _ in model.pages[previous]?.background(); model.foreground() }
         .sheet(isPresented: $model.studioPresented, onDismiss: { model.studio.background() }) {
             NavigationStack {
                 StudioPage(session: model.studio)
@@ -112,6 +112,7 @@ struct PureRootView: View {
                     }
             }
             .tint(.white).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationBackground(Color(white: 0.035))
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .onAppear { model.studio.foreground() }
         }

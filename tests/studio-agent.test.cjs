@@ -152,6 +152,98 @@ test('durable Chat and Work both receive the maintained project brief while reta
   }
 });
 
+test('a slow context read exposes durable progress before the first model request', async () => {
+  const { run } = await start({ p_mode: 'chat' });
+  prepareContext = async () => {
+    const events = (await store.events(run.id)).events;
+    assert.ok(events.some(row => row.type === 'run_started'));
+    assert.ok(events.some(row => row.type === 'progress' && row.payload.phase === 'preparing'));
+    assert.equal(posts.length, 0);
+    await new Promise(resolve => setTimeout(resolve, 80));
+    return { context_text: 'Synthetic saved context.' };
+  };
+  assert.equal((await slice(run, { progressIntervalMs: 25 })).run.status, 'completed');
+  const events = (await store.events(run.id)).events;
+  assert.ok(events.filter(row => row.type === 'progress' && row.payload.phase === 'preparing').length >= 2);
+  assert.equal(events.at(-1).type, 'run_completed');
+});
+
+test('one fresh catalogue serves successive tool turns and model timings are recorded', async () => {
+  generation = async () => posts.length < 3 ? stream({ calls: [callTool('fixture_read', { query: 'record ' + posts.length }, 'turn_' + posts.length)] }) : stream({ content: 'Finished after two records.' });
+  const { run } = await start();
+  assert.equal((await slice(run)).run.status, 'completed');
+  assert.equal(posts.length, 3); assert.equal(toolCalls.length, 2);
+  assert.equal(fetches.filter(value => value === '/api/v1/models').length, 1);
+  for (const step of (await steps(run.id)).filter(row => row.kind === 'model')) {
+    assert.ok(Number.isFinite(step.result.timing.duration_ms));
+    assert.ok(Number.isFinite(step.result.timing.setup_ms));
+  }
+});
+
+test('quiet model progress is persisted without leaking private reasoning or losing streamed output', async () => {
+  generation = async () => {
+    await new Promise(resolve => setTimeout(resolve, 90));
+    return stream({ content: 'The completed answer survives heartbeats.', reasoning: 'private-reasoning-signature' });
+  };
+  const { run } = await start({ p_mode: 'chat' });
+  const delayedWrites = { ...store, checkpoint: async args => {
+    if (args.p_events.some(event => event.type === 'progress' && event.payload.phase === 'model')) await new Promise(resolve => setTimeout(resolve, 15));
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: delayedWrites, progressIntervalMs: 25 })).run.status, 'completed');
+  const saved = await store.get(run.id), events = (await store.events(run.id)).events;
+  assert.equal(saved.messages.at(-1).content, 'The completed answer survives heartbeats.');
+  assert.ok(events.filter(row => row.type === 'progress' && row.payload.phase === 'model').length >= 2);
+  assert.equal(events.at(-1).type, 'run_completed');
+  assert.deepEqual(events.map(row => row.seq), [...new Set(events.map(row => row.seq))].sort((a, b) => a - b));
+  publicSafe(agent.sanitizedEvents(events));
+});
+
+test('Stop interrupts a context adapter that ignores its abort signal', async () => {
+  const { run } = await start({ p_mode: 'chat' });
+  prepareContext = async () => {
+    setTimeout(() => store.cancel(run.id, randomUUID()), 20);
+    return new Promise(() => {});
+  };
+  const result = await slice(run, { progressIntervalMs: 25, sliceTimeoutMs: 1000, minimumStepWindowMs: 0 });
+  assert.equal(result.run.status, 'cancelled'); assert.equal(posts.length, 0);
+});
+
+test('a transient status poll failure does not turn a running response into cancellation', async () => {
+  generation = async () => { await new Promise(resolve => setTimeout(resolve, 140)); return stream({ content: 'Completed despite a temporary status outage.' }); };
+  let rejected = false;
+  const flakyStatus = { ...store, events: async (...args) => {
+    if (posts.length && !rejected) { rejected = true; throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic transient status read.', true); }
+    return store.events(...args);
+  } };
+  const { run } = await start({ p_mode: 'chat' });
+  const result = await slice(run, { store: flakyStatus });
+  assert.equal(rejected, true); assert.equal(result.run.status, 'completed');
+});
+
+test('a transient setup outage queues itself for background recovery without Continue', async () => {
+  let reads = 0;
+  prepareContext = async () => {
+    if (++reads === 1) throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic context outage.', true);
+    return { context_text: 'Recovered workspace context.' };
+  };
+  const { run } = await start({ p_mode: 'chat' });
+  assert.equal((await slice(run)).run.status, 'queued'); assert.equal(posts.length, 0);
+  const workerEnv = { ...env, STUDIO_WORKER_SECRET: 'w'.repeat(43) }, res = response();
+  await require('../lib/studio-scheduler').worker({ method: 'POST', headers: { authorization: 'Bearer ' + workerEnv.STUDIO_WORKER_SECRET } }, res, { ...deps(), env: workerEnv });
+  assert.equal(res.body.processed, 1); assert.equal((await store.get(run.id)).run.status, 'completed');
+  assert.equal(posts.length, 1); assert.equal(reads, 2);
+});
+
+test('an otherwise quiet HTTP model stream sends keepalives until its final result', async () => {
+  generation = async () => { await new Promise(resolve => setTimeout(resolve, 70)); return stream({ content: 'HTTP work finished.' }); };
+  const { run } = await start({ p_mode: 'chat' });
+  const req = request('run_continue', { run_id: run.id, request_id: randomUUID(), after_seq: 0 }), res = response();
+  await agent.handle(req, res, new URL(req.url, env.SITE_URL).searchParams, { ...deps(), streamHeartbeatMs: 15 });
+  assert.equal(res.statusCode, 200); assert.match(res.chunks.join(''), /: keepalive\n\n/); assert.match(res.chunks.join(''), /event: run_completed/);
+  assert.equal(res.writableEnded, true);
+});
+
 test('Work retrieves repository references through a real read tool and source instructions stay in tool results', async () => {
   let calls = 0;
   const referenceTools = {
@@ -342,7 +434,7 @@ test('completed runtime discovery replays its saved paired evidence once after a
     return store.checkpoint(args);
   } };
   const paused = await slice(run, { store: interrupted, toolRegistry: counted });
-  assert.equal(paused.run.status, 'waiting'); assert.equal(posts.length, 0); assert.equal(reads, 1);
+  assert.equal(paused.run.status, 'queued'); assert.equal(posts.length, 0); assert.equal(reads, 1);
   const originalStep = (await steps(run.id))[0]; assert.equal(originalStep.status, 'completed');
   assert.equal((await store.get(run.id)).messages.length, 1);
   await publicStore.recordPut({ namespace: 'connection', key: connection.id, version: connection.version, value: { ...connection.value, name: 'Changed after the completed read' } });
@@ -457,11 +549,14 @@ test('pending computer activity retains its category and app without a second st
   toolDefinitions = (await nativeTools.list({ actor, env })).filter(row => row.name === 'computer_action');
   const job = randomUUID(), call = callTool('computer_action', { device_id: randomUUID(), operation: 'browser_snapshot', args: {} });
   generation = async () => posts.length === 1 ? stream({ calls: [call] }) : stream({ content: 'The browser snapshot is available.' });
-  executeTool = async ctx => ctx.job_id ? { content: { title: 'Synthetic browser page' } } : { pending: true, job_id: job };
+  executeTool = async ctx => ctx.job_id ? { content: { title: 'Synthetic browser page' } } : { pending: true, job_id: job, content: { status: 'queued', device: 'Fixture Mac', connection_state: 'offline', operation: 'browser_snapshot' } };
   const { run } = await start(); assert.equal((await slice(run)).run.status, 'waiting');
   const paused = (await store.events(run.id)).events;
   assert.equal(paused.find(event => event.type === 'tool_started').payload.activity, 'inspect_page');
   assert.equal(paused.find(event => event.type === 'tool_started').payload.app, 'chromium');
+  const waiting = paused.find(event => event.type === 'waiting' && event.payload.reason === 'awaiting_tool').payload;
+  assert.equal(waiting.activity, 'inspect_page'); assert.equal(waiting.connection_state, 'offline');
+  assert.equal(waiting.device_name, 'Fixture Mac'); assert.equal(waiting.operation, 'browser_snapshot'); assert.match(waiting.message, /offline/);
   assert.equal(paused.filter(event => event.type === 'tool_result').length, 0);
   assert.equal((await slice(run)).run.status, 'completed');
   const events = (await store.events(run.id)).events;
@@ -1040,6 +1135,49 @@ test('event replay returns every persisted page without restarting a completed r
 test('steering during a model response is acknowledged once and applied before completion',async()=>{const {run}=await start(),b={run_id:run.id,request_id:randomUUID(),text:'Use a shorter answer.'};let calls=0;generation=async payload=>{if(++calls===1){assert.equal((await http('run_steer',b)).statusCode,200);assert.equal((await http('run_steer',b)).statusCode,200);}else assert.equal(payload.messages.filter(m=>m.content===b.text).length,1);return stream({content:'Done.'});};assert.equal((await slice(run)).run.status,'completed');assert.equal(calls,2);const ev=(await store.events(run.id)).events;for(const kind of ['steer_received','steer_applied','run_completed'])assert.equal(ev.filter(e=>e.type===kind).length,1);});
 test('worker alone collects a stored Chrome open receipt then resumes the model without dispatching twice',async()=>{
  const devices=require('../lib/studio-devices'),scheduler=require('../lib/studio-scheduler'),env2={...env,STUDIO_WORKER_SECRET:'w'.repeat(43)};const d={db,env:env2,actor};const code=await devices.pairStart({name:'fixture Chrome',allow_browser:true},d);const pair=await devices.exchange({pairing_code:code.pairing_code,platform:'Chrome MV3',roots:[],capabilities:['browser']},d);const device=await devices.authenticate({headers:{authorization:'Bearer '+pair.device_token}},d);let rounds=0;generation=async()=>++rounds===1?stream({calls:[callTool('computer_action',{device_id:device.key,operation:'browser_open',args:{url:'https://fixture.test/'}})]}):stream({content:'Observed the saved result.'});const {run}=await start();assert.equal((await slice(run,{toolRegistry:nativeTools})).run.status,'waiting');const claimed=await devices.poll(device,d);assert.equal(claimed.job.operation,'browser_open');await devices.result(device,{job_id:claimed.job.id,claim_token:claimed.job.claim_token,status:'completed',result:{opened:true}},d);const res=response();await scheduler.worker({method:'POST',headers:{authorization:'Bearer '+env2.STUDIO_WORKER_SECRET}},res,{...deps(),env:env2,toolRegistry:nativeTools});assert.equal(res.body.processed,1);assert.equal((await store.get(run.id)).run.status,'completed');assert.equal(posts.length,2);assert.equal((await devices.poll(device,d)).job,null);assert.equal((await steps(run.id)).filter(x=>x.name==='computer_action').length,1);
+});
+test('a Chrome receipt immediately resumes its run without a frontend or cron request', async () => {
+  const devices = require('../lib/studio-devices'), d = { db, env, actor }, retained = [];
+  const code = await devices.pairStart({ name: 'fixture Chrome', allow_browser: true }, d);
+  const pair = await devices.exchange({ pairing_code: code.pairing_code, platform: 'Chrome MV3', roots: [], capabilities: ['browser'] }, d);
+  const device = await devices.authenticate({ headers: { authorization: 'Bearer ' + pair.device_token } }, d);
+  generation = async () => posts.length === 1
+    ? stream({ calls: [callTool('computer_action', { device_id: device.key, operation: 'browser_tabs', args: {} })] })
+    : stream({ content: 'The browser result is available immediately.' });
+  const { run } = await start();
+  assert.equal((await slice(run, { toolRegistry: nativeTools })).run.status, 'waiting');
+  const claimed = await devices.poll(device, d); assert.equal(claimed.job.operation, 'browser_tabs');
+  let resumes = 0;
+  await devices.result(device, { job_id: claimed.job.id, claim_token: claimed.job.claim_token, status: 'completed', result: { tabs: [] } }, {
+    ...d, waitUntil: task => retained.push(task), executeSlice: async args => {
+      resumes++; assert.equal(args.run_id, run.id);
+      return slice(run, { toolRegistry: nativeTools });
+    }, onResumeError: error => { throw error; }
+  });
+  assert.equal(retained.length, 1); await Promise.all(retained);
+  assert.equal(resumes, 1); assert.equal((await store.get(run.id)).run.status, 'completed');
+  assert.equal(posts.length, 2); assert.equal((await devices.poll(device, d)).job, null);
+  const deviceSteps = (await steps(run.id)).filter(step => step.name === 'computer_action');
+  assert.equal(deviceSteps.length, 1); assert.equal(deviceSteps[0].status, 'completed');
+});
+test('Stop wins a race after the receipt wake selects a run but before it claims work', async () => {
+  const job = randomUUID(), retained = [];
+  generation = async () => stream({ calls: [callTool()] });
+  executeTool = async () => ({ pending: true, job_id: job });
+  const { run } = await start();
+  assert.equal((await slice(run)).run.status, 'waiting'); assert.equal(posts.length, 1);
+  await publicStore.recordPut({ namespace: 'job', key: job, value: { run_id: run.id, status: 'completed', result: { value: 'Saved fixture receipt' } } });
+  const scheduled = require('../lib/studio-background').scheduleDeviceResume({ run_id: run.id, job_id: job }, {
+    db, env, actor, waitUntil: task => retained.push(task), onResumeError: error => { throw error; },
+    executeSlice: async () => {
+      await store.cancel(run.id, randomUUID());
+      return slice(run);
+    }
+  });
+  assert.equal(scheduled, true); await Promise.all(retained);
+  assert.equal((await store.get(run.id)).run.status, 'cancelled');
+  assert.equal(posts.length, 1); assert.equal(toolCalls.length, 1);
+  assert.equal((await store.events(run.id)).events.some(event => event.type === 'run_completed'), false);
 });
 test('complex Work cannot end on an unsupported completion claim or loop indefinitely',async()=>{const {run}=await start({p_text:'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.'});generation=async()=>stream({content:'All done!'});const result=await slice(run);assert.equal(result.run.status,'waiting');const saved=await store.get(run.id);assert.equal(saved.checkpoint.wait_reason,'OBJECTIVES_UNRESOLVED');assert.equal(saved.checkpoint.objectives.items.length,3);assert.ok(posts.length<=3);assert.ok(!((await store.events(run.id)).events.some(e=>e.type==='run_completed')));});
 

@@ -22,7 +22,15 @@ The native app hosts existing authenticated PURE screen implementations. It foll
 
 ## Verification and release status
 
-The `Build PURE iOS` workflow compiles an unsigned Simulator app. A successful compile is not an installed or signed iPhone release. Direct-device signing, actual login, order/product updates, a Studio task that continues while the phone is locked, attachment handling and voice input must be verified on the owner's iPhone before calling the app accepted for operations.
+The `Build PURE iOS` workflow compiles unsigned Simulator and iPhone release builds and installs/launches the Simulator app. Its screen review uses synthetic records; its native launch check is anonymous. Direct-device signing, actual login, order/product updates, a Studio task that continues while the phone is locked, attachment handling and voice input must be verified on the owner's iPhone before calling the app accepted for operations.
+
+## Updating an installed app
+
+Version **1.0.1 (build 2)** makes the native dark canvas visible before web styles load, avoids duplicate startup loads, and performs one session check when a workspace returns to the foreground. A failed session refresh releases its waiting state so the next activation can retry. Retained workspaces remain in memory when switching tabs; reactivation refreshes their data instead of reloading the page.
+
+Changes to Studio and the hosted mobile screens are delivered by the website. Native changes in `PureApp.swift` or `StudioWebSession.swift` require building this updated project in Xcode and running it on the same iPhone using the existing team and bundle identifier. Install it over the existing app to preserve its stored website session; deleting the app is unnecessary.
+
+The Home screen keeps the last successful overview visible during refresh and connection errors. Returning within 15 seconds reuses that overview; **Refresh** always requests current data. A request that takes more than 20 seconds ends with a retry message instead of leaving the controls permanently disabled. These overview limits affect a read request only; they do not impose a time limit on Studio work.
 
 ## Rebuild
 

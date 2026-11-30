@@ -291,6 +291,283 @@ test('a delayed pre-logout status response cannot restore a revoked client sessi
   } finally { dom.window.close(); }
 });
 
+test('focus, storage and native refresh calls share one session request', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+    await dom.window.PureAdminAuth.ready();
+    const initialReads = api.calls.filter(call => call.method === 'GET').length, events = [];
+    dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
+    api.deferStatus = true;
+    const first = dom.window.PureAdminAuth.refresh(), second = dom.window.PureAdminAuth.refresh();
+    dom.window.dispatchEvent(new dom.window.Event('focus'));
+    dom.window.dispatchEvent(new dom.window.StorageEvent('storage', { key: 'pure_admin_session_change', newValue: 'shared-check' }));
+    await settle();
+    assert.equal(first, second);
+    assert.equal(api.calls.filter(call => call.method === 'GET').length, initialReads + 1);
+    api.pendingStatus(); assert.equal(await first, true); await settle();
+    assert.deepEqual(events, [true]);
+  } finally { dom.window.close(); }
+});
+
+test('native refresh during initial authentication joins the existing request', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    api.deferStatus = true;
+    const initial = dom.window.PureAdminAuth.ready(), foreground = dom.window.PureAdminAuth.refresh();
+    await settle();
+    assert.equal(initial, foreground); assert.equal(api.calls.length, 1);
+    api.pendingStatus(); assert.equal(await foreground, false);
+  } finally { dom.window.close(); }
+});
+
+test('a foreground check waits for sign-in instead of superseding its result', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    await dom.window.PureAdminAuth.ready();
+    const fetch = api.fetch.bind(api); let release;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'password_login') await held;
+      return fetch(window, input, options);
+    };
+    const login = dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase); await settle();
+    const foreground = dom.window.PureAdminAuth.refresh();
+    dom.window.dispatchEvent(new dom.window.StorageEvent('storage', { key: 'pure_admin_session_change', newValue: 'during-login' }));
+    await settle(); assert.equal(api.calls.filter(call => call.method === 'GET').length, 1);
+    release(); assert.equal(await login, true); assert.equal(await foreground, true);
+    assert.equal(dom.window.PureAdminAuth.username, adminUsername);
+    assert.equal(await dom.window.PureAdminAuth.ready(), true);
+  } finally { dom.window.close(); }
+});
+
+test('a foreground check waits for logout and cannot keep a signed-out session open', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+    await dom.window.PureAdminAuth.ready();
+    const reads = api.calls.filter(call => call.method === 'GET').length, fetch = api.fetch.bind(api); let release;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'logout') await held;
+      return fetch(window, input, options);
+    };
+    const logout = dom.window.PureAdminAuth.logout(); await settle();
+    const foreground = dom.window.PureAdminAuth.refresh(); await settle();
+    assert.equal(api.calls.filter(call => call.method === 'GET').length, reads);
+    release(); await logout; assert.equal(await foreground, false);
+    assert.equal(await dom.window.PureAdminAuth.ready(), false);
+  } finally { dom.window.close(); }
+});
+
+test('login followed by logout serializes the HTTP writes and never publishes the superseded login', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    const auth = dom.window.PureAdminAuth; await auth.ready();
+    const fetch = api.fetch.bind(api); let release;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'password_login') await held;
+      return fetch(window, input, options);
+    };
+    const events = [];
+    dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
+    const login = auth.passwordLogin(adminUsername, passphrase); await settle();
+    const earlyRefresh = auth.refresh(), logout = auth.logout(), ready = auth.ready(), lateRefresh = auth.refresh();
+    await settle();
+    assert.equal(api.calls.filter(call => call.body?.action === 'logout').length, 0, 'logout must wait for the server-issued login session');
+    release();
+    assert.deepEqual(await Promise.all([login, earlyRefresh, logout, ready, lateRefresh]), [false, false, false, false, false]);
+    assert.deepEqual(api.calls.filter(call => call.body).map(call => call.body.action), ['password_login', 'logout']);
+    assert.equal(api.calls.find(call => call.body?.action === 'logout').headers.get('x-pure-admin-csrf'), 'csrf-1');
+    assert.deepEqual(events, [false], 'the superseded account must never unlock the workspace');
+    assert.equal(api.sessions.size, 0); assert.equal(await auth.refresh(), false);
+  } finally { dom.window.close(); }
+});
+
+test('an in-flight legacy migration cannot issue a session after a queued logout', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+    const auth = dom.window.PureAdminAuth, fetch = api.fetch.bind(api); let release;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'bootstrap') await held;
+      return fetch(window, input, options);
+    };
+    const initial = auth.ready(); await settle();
+    const events = [];
+    dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
+    const logout = auth.logout(), ready = auth.ready(), refresh = auth.refresh(); await settle();
+    assert.equal(api.calls.filter(call => call.body?.action === 'logout').length, 0);
+    release();
+    assert.deepEqual(await Promise.all([initial, logout, ready, refresh]), [false, false, false, false]);
+    assert.deepEqual(api.calls.filter(call => call.body).map(call => call.body.action), ['bootstrap', 'logout']);
+    assert.equal(api.calls.find(call => call.body?.action === 'logout').headers.get('x-pure-admin-csrf'), 'csrf-1');
+    assert.deepEqual(events, [false]);
+    assert.equal(dom.window.sessionStorage.getItem('altapure_admin_password'), null);
+    assert.equal(api.sessions.size, 0); assert.equal(await auth.refresh(), false);
+  } finally { dom.window.close(); }
+});
+
+test('ready and refresh follow the latest queued session mutation through login, logout and login', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    const auth = dom.window.PureAdminAuth; await auth.ready();
+    const fetch = api.fetch.bind(api); let release, firstLogin = true;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'password_login' && firstLogin) { firstLogin = false; await held; }
+      return fetch(window, input, options);
+    };
+    const events = [];
+    dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
+    const first = auth.passwordLogin(adminUsername, passphrase); await settle();
+    const earlyReady = auth.ready(), earlyRefresh = auth.refresh(), logout = auth.logout(), last = auth.passwordLogin(adminUsername, passphrase);
+    release();
+    assert.deepEqual(await Promise.all([first, earlyReady, earlyRefresh, logout, last]), [true, true, true, true, true]);
+    assert.deepEqual(api.calls.filter(call => call.body).map(call => call.body.action), ['password_login', 'logout', 'password_login']);
+    assert.deepEqual(events, [true], 'only the final requested account state is published');
+    assert.equal(api.sessions.size, 1); assert.equal(auth.authenticated, true);
+    assert.equal((await auth.fetch('/api/admin-orders', { method: 'POST' })).status, 200);
+    assert.equal(api.calls.at(-1).headers.get('x-pure-admin-csrf'), 'csrf-2');
+  } finally { dom.window.close(); }
+});
+
+test('a failed earlier sign-in does not prevent a queued logout from completing', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    const auth = dom.window.PureAdminAuth; await auth.ready();
+    const fetch = api.fetch.bind(api); let release;
+    const held = new Promise(resolve => { release = resolve; });
+    api.fetch = async (window, input, options = {}) => {
+      if (options.body && JSON.parse(options.body).action === 'password_login') await held;
+      return fetch(window, input, options);
+    };
+    const failed = auth.passwordLogin(adminUsername, 'incorrect-password'); await settle();
+    const logout = auth.logout(); release();
+    assert.deepEqual(await Promise.all([failed, logout]), [false, false]);
+    assert.equal(auth.authenticated, false); assert.equal(await auth.ready(), false);
+    assert.deepEqual(api.calls.filter(call => call.body).map(call => call.body.action), ['password_login', 'logout']);
+  } finally { dom.window.close(); }
+});
+
+test('a failed obsolete session read cannot clear a successful newer login', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    await dom.window.PureAdminAuth.ready();
+    const fetch = api.fetch.bind(api); let reject, holdRead = true;
+    api.fetch = async (window, input, options = {}) => {
+      if (!options.body && holdRead) { holdRead = false; return new Promise((resolve, fail) => { reject = fail; }); }
+      return fetch(window, input, options);
+    };
+    const old = dom.window.PureAdminAuth.refresh(); await settle();
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    reject(new Error('Old network request failed.'));
+    assert.equal(await old, true);
+    assert.equal(dom.window.PureAdminAuth.authenticated, true);
+    assert.equal(await dom.window.PureAdminAuth.ready(), true);
+  } finally { dom.window.close(); }
+});
+
+test('a failed obsolete initial check cannot replace the new ready state', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    const fetch = api.fetch.bind(api); let reject, holdRead = true;
+    api.fetch = async (window, input, options = {}) => {
+      if (!options.body && holdRead) { holdRead = false; return new Promise((resolve, fail) => { reject = fail; }); }
+      return fetch(window, input, options);
+    };
+    const initial = dom.window.PureAdminAuth.ready(); await settle();
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    reject(new Error('Old initial request failed.'));
+    assert.equal(await initial, true);
+    const count = api.calls.length;
+    assert.equal(await dom.window.PureAdminAuth.ready(), true);
+    assert.equal(api.calls.length, count);
+  } finally { dom.window.close(); }
+});
+
+test('a temporary focus connection failure preserves the session; an API 401 still locks it', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+    await dom.window.PureAdminAuth.ready();
+    const fetch = api.fetch.bind(api); let fail = true;
+    api.fetch = async (window, input, options = {}) => {
+      if (!options.body && fail) { fail = false; throw new Error('Offline'); }
+      return fetch(window, input, options);
+    };
+    dom.window.dispatchEvent(new dom.window.Event('focus')); await settle();
+    assert.equal(dom.window.PureAdminAuth.authenticated, true);
+    api.sessions.clear();
+    assert.equal((await dom.window.PureAdminAuth.fetch('/api/admin-orders')).status, 401);
+    assert.equal(dom.window.PureAdminAuth.authenticated, false);
+  } finally { dom.window.close(); }
+});
+
+test('a stalled session read times out, releases its shared promise and permits a clean retry', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    let timeout; const originalTimeout = dom.window.setTimeout.bind(dom.window);
+    dom.window.setTimeout = (callback, delay, ...args) => {
+      if (delay === 15000) { timeout = callback; return 99999; }
+      return originalTimeout(callback, delay, ...args);
+    };
+    api.deferStatus = true;
+    const initial = dom.window.PureAdminAuth.ready();
+    const rejected = assert.rejects(initial, /connection is taking too long/);
+    await settle(); const late = api.pendingStatus; timeout(); await rejected;
+    assert.equal(await dom.window.PureAdminAuth.ready(), false);
+    api.passwordConfigured = true;
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    late(); await settle();
+    assert.equal(dom.window.PureAdminAuth.authenticated, true);
+    assert.equal(await dom.window.PureAdminAuth.ready(), true);
+  } finally { dom.window.close(); }
+});
+
+test('a late API 401 from an earlier session does not clear a newer login', async () => {
+  const api = server(); api.passwordConfigured = true;
+  const dom = browser(api, 'admin-orders.html');
+  try {
+    await dom.window.PureAdminAuth.ready();
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    const fetch = api.fetch.bind(api); let release;
+    api.fetch = async (window, input, options = {}) => {
+      if (new URL(input, window.location.href).pathname === '/api/admin-orders') {
+        return new Promise(resolve => { release = () => resolve({ ok: false, status: 401, async json() { return { error: 'Old session expired.' }; } }); });
+      }
+      return fetch(window, input, options);
+    };
+    const old = dom.window.PureAdminAuth.fetch('/api/admin-orders'); await settle();
+    await dom.window.PureAdminAuth.passwordLogin(adminUsername, passphrase);
+    release(); assert.equal((await old).status, 401);
+    assert.equal(dom.window.PureAdminAuth.authenticated, true);
+  } finally { dom.window.close(); }
+});
+
+test('an API 401 fences an already-running status read for that same session', async () => {
+  const api = server(), dom = browser(api, 'admin-orders.html');
+  try {
+    dom.window.sessionStorage.setItem('altapure_admin_password', legacy);
+    await dom.window.PureAdminAuth.ready();
+    api.deferStatus = true;
+    const status = dom.window.PureAdminAuth.refresh(); await settle();
+    api.sessions.clear();
+    assert.equal((await dom.window.PureAdminAuth.fetch('/api/admin-orders')).status, 401);
+    api.pendingStatus(); assert.equal(await status, false);
+    assert.equal(dom.window.PureAdminAuth.authenticated, false);
+    assert.equal(await dom.window.PureAdminAuth.ready(), false);
+  } finally { dom.window.close(); }
+});
+
 test('all four dashboards load shared authentication before their clients without exposing an owner email', () => {
   for (const page of ['admin-orders.html', 'admin-marketing.html', 'admin-inventory.html', 'admin-studio.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');

@@ -679,15 +679,104 @@ test('ordinary composer steering restarts read-only progress polling after an ob
   assert.equal(h.$('input').value, ''); assert.equal(h.$('stop').hidden, false);
 });
 
-test('phone foreground refresh rehydrates saved work without restarting execution', async t => {
+test('phone foreground refresh reads missing events without replaying history or restarting execution', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
   h.doc.querySelector('[data-mode=work]').click(); await h.send('Verify the saved task.');
   const run = api.runs[0]; run.status = 'waiting';
   const waiting = { run_id: run.id, seq: ++run.last_seq, type: 'waiting', payload: { reason: 'OBJECTIVES_UNRESOLVED', retryable: true, message: 'Review or steer the task.' } };
   run.events.push(waiting); run.emit(waiting); run.controller.close(); run.controller = null; run.emit = null; await settle();
   run.output_text = 'Completed while the phone was away.'; api.finish(run);
-  const before = calls(api, 'run').length;
+  const before = calls(api, 'run_events').length, fullReads = calls(api, 'run').length;
   h.window.dispatchEvent(new h.window.Event('pure-studio-foreground')); await settle();
-  assert.ok(calls(api, 'run').length > before); assert.equal(calls(api, 'run_continue').length, 0); assert.equal(calls(api, 'run_start').length, 1);
+  assert.ok(calls(api, 'run_events').length > before); assert.equal(calls(api, 'run').length, fullReads); assert.equal(calls(api, 'run_continue').length, 0); assert.equal(calls(api, 'run_start').length, 1);
   assert.match(h.$('messages').textContent, /Completed while the phone was away/); assert.equal(h.$('stop').hidden, true);
+});
+
+test('preflight is visible immediately and Stop prevents a delayed preparation from submitting', async t => {
+  const api = fixture(), fetch = api.fetch; let hold = false, release;
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options);
+    if (hold && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings') return new Promise(resolve => { release = () => resolve(response); });
+    return response;
+  };
+  const h = await harness(t, api); hold = true; h.doc.querySelector('[data-mode=work]').click();
+  await h.send('Keep my request while preparing.');
+  assert.match(h.$('run').textContent, /Preparing.*Checking the enabled connections/s);
+  assert.equal(h.$('stop').hidden, false); assert.equal(h.$('stop').disabled, false);
+  assert.equal(calls(api, 'run_start').length, 0);
+  h.$('stop').click(); await settle();
+  assert.equal(h.$('input').value, 'Keep my request while preparing.'); assert.equal(h.$('input').disabled, false);
+  release(); await settle(); assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('stop').hidden, true);
+});
+
+test('live progress remains visible outside collapsed activity with real results and integration icons', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Read current orders.'); const run = api.runs[0];
+  activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the results and planning the next step.', elapsed_ms: 15000 });
+  activityEvent(run, 'tool_started', { step_id: id(97), name: 'list_orders', activity: 'read_records', app: 'supabase' });
+  await paintActivity();
+  const disclosure = h.$('run').querySelector('.st-activity-disclosure'), progress = () => h.$('run').querySelector('.st-progress-updates');
+  assert.equal(disclosure.open, false); assert.ok(progress()); assert.equal(progress().closest('details'), null);
+  assert.match(progress().textContent, /Checking orders in Supabase/); assert.match(progress().querySelector('img').src, /supabase\.svg$/);
+  assert.match(h.$('run').querySelector('.st-activity-status img').src, /supabase\.svg$/);
+  activityEvent(run, 'tool_result', { step_id: id(97), name: 'list_orders', content: JSON.stringify({ orders: [{ id: 'private-1' }, { id: 'private-2' }], pagination: { total: 7 } }) });
+  activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the results and planning the next step.', elapsed_ms: 0 });
+  await paintActivity();
+  assert.match(progress().textContent, /Retrieved two orders from seven matching orders/);
+  assert.match(progress().textContent, /Reviewing the results/); assert.doesNotMatch(progress().textContent, /private-1|pagination|list_orders/);
+  assert.equal(h.$('messages').querySelector('.is-assistant').hidden, true, 'The active task has one thinking indicator, not a duplicate blank reply.');
+});
+
+test('quiet heartbeats update one progress entry and untrusted progress text stays inert', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Think through this request.'); const run = api.runs[0];
+  for (const elapsed_ms of [0, 15000, 30000]) activityEvent(run, 'progress', { phase: 'model', message: 'Thinking through your request.', elapsed_ms });
+  activityEvent(run, 'progress', { phase: 'private_reasoning', message: 'Should never be displayed.' });
+  await paintActivity();
+  assert.equal(h.$('run').querySelectorAll('.st-progress-update').length, 1); assert.doesNotMatch(h.$('run').textContent, /Should never/);
+  activityEvent(run, 'progress', { phase: 'model', message: '<img src=x onerror=alert(1)> is plain text.' }); await paintActivity();
+  assert.equal(h.$('run').querySelector('[onerror]'), null); assert.match(h.$('run').querySelector('.st-progress-updates').textContent, /<img/);
+  api.finish(run); await paintActivity(); assert.equal(h.$('run').querySelector('.st-progress-updates'), null);
+});
+
+test('a scheduled provider retry is observed without a Continue button or a new execution request', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Continue after provider capacity returns.'); const run = api.runs[0];
+  run.status = 'waiting'; activityEvent(run, 'waiting', { reason: 'PROVIDER_RATE_LIMITED', retryable: true, message: 'The provider asked Studio to retry later.', retry_at: '2099-01-01T01:00:00.000Z' });
+  run.controller.close(); run.controller = null; run.emit = null; await paintActivity();
+  assert.match(h.$('run').querySelector('.st-activity-label').textContent, /Waiting for the provider/);
+  assert.equal(h.$('run').querySelector('[data-run-action=continue]'), null);
+  assert.ok(calls(api, 'run_events').length); assert.equal(calls(api, 'run_continue').length, 0); assert.equal(calls(api, 'run_start').length, 1);
+});
+
+test('offline device work names the reconnect wait without Thinking or a routine Continue button', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Read browser tabs.'); const run = api.runs[0];
+  activityEvent(run, 'tool_started', { step_id: id(96), name: 'computer_action', activity: 'browser_action', app: 'chrome' });
+  run.status = 'waiting'; activityEvent(run, 'waiting', { reason: 'awaiting_tool', message: 'Chrome is offline. This step will resume when it reconnects.', device_name: 'Office Mac', connection_state: 'offline', status: 'queued', app: 'chrome', retryable: true });
+  await paintActivity();
+  assert.equal(h.$('run').querySelector('.st-activity-label').textContent, 'Waiting for Office Mac to reconnect');
+  assert.match(h.$('run').querySelector('.st-progress-updates').textContent, /Chrome is offline/);
+  assert.equal(h.$('run').querySelector('.st-progress-updates [data-progress-key="tool:' + id(96) + '"]'), null, 'The specific offline update replaces the generic tool summary.');
+  assert.doesNotMatch(h.$('run').textContent, /This step is waiting to continue/);
+  assert.match(h.$('run').querySelector('[data-step-id="' + id(96) + '"]').textContent, /computer is offline/);
+  assert.equal(h.$('run').querySelector('[data-run-action=continue]'), null);
+  assert.equal(h.$('run').querySelector('[data-step-id="' + id(96) + '"]').dataset.status, 'waiting');
+  assert.match(h.$('run').querySelector('.st-activity-status img').src, /chrome\.svg$/);
+});
+
+test('online queued Chrome work uses factual queue copy and removes its stale wait after a receipt', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Read browser tabs.'); const run = api.runs[0];
+  activityEvent(run, 'tool_started', { step_id: id(96), name: 'computer_action', activity: 'browser_action', app: 'chrome' });
+  run.status = 'waiting'; activityEvent(run, 'waiting', { reason: 'awaiting_tool', message: 'Chrome will start the queued browser step automatically.', device_name: 'Office Mac', connection_state: 'online', status: 'queued', app: 'chrome', retryable: true });
+  await paintActivity();
+  assert.equal(h.$('run').querySelector('.st-activity-label').textContent, 'Waiting for Google Chrome');
+  assert.match(h.$('run').querySelector('[data-step-id="' + id(96) + '"]').textContent, /queued on the connected computer/);
+  assert.doesNotMatch(h.$('run').textContent, /This step is waiting to continue/);
+  assert.equal(h.$('run').querySelector('.st-progress-updates [data-progress-key="tool:' + id(96) + '"]'), null);
+  assert.equal(h.$('run').querySelector('[data-run-action=continue]'), null);
+  run.status = 'running'; activityEvent(run, 'run_started', { run: { id: run.id, status: 'running' } });
+  activityEvent(run, 'tool_result', { step_id: id(96), name: 'computer_action', activity: 'browser_action', app: 'chrome', content: JSON.stringify({ tabs: [] }) });
+  activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the completed browser result.' }); await paintActivity();
+  assert.doesNotMatch(h.$('run').querySelector('.st-progress-updates').textContent, /queued browser step/);
+  assert.match(h.$('run').querySelector('.st-progress-updates').textContent, /Reviewing the completed browser result/);
 });

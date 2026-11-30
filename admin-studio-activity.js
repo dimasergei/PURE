@@ -24,12 +24,23 @@
     analyze: ['Analyzing', 'Finished analysis', 'finish the analysis', 'Working through the information.', 'Finished this analysis step.'],
     read_records: ['Checking records', 'Checked records', 'check the records', 'Checking the requested records.', 'Checked the requested records.'],
     update_records: ['Updating records', 'Finished update request', 'finish the update', 'Applying the requested update.', 'Finished the update request.'],
+    query_database: ['Running a database query', 'Finished database query', 'finish the database query', 'Running the requested database query.', 'The database query returned a response.'],
+    inspect_deployment: ['Checking deployment', 'Checked deployment', 'check the deployment', 'Reading the deployment status and details.', 'The deployment check returned a response.'],
+    update_deployment: ['Updating deployment', 'Finished deployment request', 'finish the deployment request', 'Submitting the requested deployment change.', 'The deployment request returned a response.'],
     schedule: ['Updating a scheduled task', 'Finished schedule update', 'update the scheduled task', 'Updating the requested scheduled task.', 'Finished the schedule update.'],
     memory: ['Saving a note', 'Saved a note', 'save the note', 'Saving the workspace note.', 'Saved the workspace note.'],
     computer: ['Checking computers', 'Checked computers', 'check available computers', 'Checking the available computers.', 'Checked the available computers.'],
     tool: ['Working on a step', 'Finished a step', 'finish this step', 'Carrying out this step.', 'Finished this step.']
   });
   const apps = Object.freeze({ github: 'GitHub', vercel: 'Vercel', supabase: 'Supabase', gmail: 'Gmail', stripe: 'Stripe', tavily: 'Tavily', chrome: 'Chrome', chromium: 'the browser', venice: 'Venice', openai: 'OpenAI' });
+  const nativeCopy = Object.freeze({
+    list_orders: ['Checking orders', 'Checked orders', 'check orders', 'Reading the matching orders.'],
+    order_details: ['Reading order details', 'Read order details', 'read the order details', 'Reading the selected order and its line items.'],
+    list_inventory: ['Checking inventory', 'Checked inventory', 'check inventory', 'Reading current inventory and stock levels.'],
+    business_overview: ['Checking the business overview', 'Checked the business overview', 'check the business overview', 'Reading the current business overview.'],
+    customer_requests: ['Checking customer requests', 'Checked customer requests', 'check customer requests', 'Reading the requested customer records.'],
+    stripe_balance: ['Checking the Stripe balance', 'Checked the Stripe balance', 'check the Stripe balance', 'Reading the Stripe account balance.']
+  });
   const names = Object.freeze({
     list_connections: 'connections', find_connection_tools: 'tools', list_computers: 'computer',
     workspace_files: 'read_files', search_files: 'read_files', read_file: 'read_files', project_reference: 'read_files',
@@ -139,6 +150,14 @@
     if (name === 'cancel_scheduled_task' && own(data, 'deleted') === true) return 'Removed the scheduled task.';
     if (name === 'schedule_task' && own(data, 'background_ready') === false) return 'Saved the schedule. Background execution still needs setup.';
     if (name === 'list_computers' && Array.isArray(data)) return data.length ? 'Found ' + noun(data.length, 'paired computer') + '.' : 'No computers are paired yet.';
+    if (name === 'list_orders' && Array.isArray(own(data, 'orders'))) {
+      const rows = own(data, 'orders'), total = own(own(data, 'pagination'), 'total');
+      return rows.length ? 'Retrieved ' + noun(rows.length, 'order') + (Number.isSafeInteger(total) && total > rows.length ? ' from ' + count(total) + ' matching orders' : '') + '.' : 'No orders matched the requested filters.';
+    }
+    if (name === 'list_inventory' && Array.isArray(own(data, 'items'))) {
+      const rows = own(data, 'items'), total = own(data, 'total_matches');
+      return rows.length ? 'Retrieved ' + noun(rows.length, 'inventory item') + (Number.isSafeInteger(total) && total > rows.length ? ' from ' + count(total) + ' matching items' : '') + '.' : 'No inventory items matched the requested filters.';
+    }
     if (name === 'computer_action' && own(data, 'written') === true) return 'Saved the requested file changes.';
     if (name === 'call_connection_tool' && app === 'Vercel') {
       const rows = own(data, 'content');
@@ -157,7 +176,7 @@
   }
 
   function present(step = {}, suppliedState) {
-    const kind = kindFor(step), words = copy[kind], data = payload(step), error = errorOf(step, data);
+    const kind = kindFor(step), words = known(nativeCopy, own(step, 'name')) || copy[kind], data = payload(step), error = errorOf(step, data);
     const requested = typeof suppliedState === 'string' ? suppliedState : own(suppliedState, 'state') || own(step, 'status');
     let status = ['running', 'completed', 'failed', 'cancelled', 'waiting', 'stopped', 'queued', 'starting'].includes(requested) ? requested : 'waiting';
     if (error && status === 'completed') status = 'failed';
@@ -167,6 +186,8 @@
       const meta = own(suppliedState, 'meta');
       if (meta === 'Interrupted') return { kind, status: 'waiting', label: 'Step interrupted', description: 'This step ended before a result was confirmed.' };
       if (meta === 'Stopping') return { kind, status: 'waiting', label: 'Stopping this step', description: 'Waiting for this step to stop.' };
+      if (meta === 'Reconnecting') return { kind, status: 'waiting', label: 'Waiting for the computer to reconnect', description: 'The connected computer is offline. This step will resume when it reconnects.' };
+      if (meta === 'Device queued') return { kind, status: 'waiting', label: 'Queued for ' + (appFor(step) || 'the computer'), description: 'This step is queued on the connected computer and will start automatically.' };
       if (meta === 'Paused') return { kind, status: 'waiting', label: 'Paused while ' + words[0].toLowerCase(), description: 'This step is paused and can continue when the task resumes.' };
       return { kind, status: 'waiting', label: 'Waiting to ' + words[2], description: 'This step is waiting to continue.' };
     }
@@ -178,5 +199,11 @@
     const description = completedDescription(step, kind, data, words);
     return { kind, status, label, description };
   }
-  return Object.freeze({ present, describe: (step, status) => present(step, status).description, label: (step, status) => present(step, status).label });
+  function summary(step, status) {
+    const value = present(step, status), app = appFor(step);
+    if (value.status === 'running') return value.label + (app ? ' in ' + app : '') + '.';
+    if (/No specific outcome could be verified|No verified connection count/.test(value.description)) return value.label + (app ? ' in ' + app : '') + '.';
+    return value.description;
+  }
+  return Object.freeze({ present, summary, describe: (step, status) => present(step, status).description, label: (step, status) => present(step, status).label });
 });

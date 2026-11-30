@@ -31,6 +31,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     private(set) var webView: WKWebView!
     private let initialURL: URL
     private var loaded = false
+    private var requestedURL: URL?
+    private var isForeground = false
     private var downloadPaths: [ObjectIdentifier: URL] = [:]
     private weak var dialogController: UIAlertController?
     private var cancelDialog: (() -> Void)?
@@ -43,10 +45,30 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         configuration.processPool = Self.pool
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "PURE-iOS/1.0"
+        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.1"
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
+          let foreground = true, refreshing = null;
+          window.PureNativeLifecycle = Object.freeze({
+            foreground() {
+              foreground = true;
+              if (refreshing) return;
+              let timer;
+              const check = Promise.resolve().then(() => window.PureAdminAuth?.refresh());
+              const timeout = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('Session refresh timed out.')), 15000); });
+              refreshing = Promise.race([check, timeout]).then(() => {
+                if (foreground) window.dispatchEvent(new CustomEvent('pure-studio-foreground', {detail:{authChecked:true}}));
+              }).catch(() => {
+                if (foreground) window.dispatchEvent(new CustomEvent('pure-studio-foreground', {detail:{authChecked:true,authRefreshFailed:true}}));
+              }).finally(() => { clearTimeout(timer); refreshing = null; });
+            },
+            background() {
+              foreground = false;
+              window.dispatchEvent(new Event('pure-studio-background'));
+              window.speechSynthesis?.cancel();
+            }
+          });
           window.addEventListener('pure-admin-auth-change', event => {
             const data = event.detail || {};
             window.webkit.messageHandlers.pureApp.postMessage({type:'identity',authenticated:data.authenticated===true,username:data.username||'',role:data.role||'',workspaces:Array.isArray(data.workspaces)?data.workspaces:[]});
@@ -54,8 +76,17 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
           const prepare = () => {
             if (!document.documentElement) return false;
             document.documentElement.dataset.pureNative = 'ios';
-            const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/admin-mobile-app.css';
-            (document.head || document.documentElement).appendChild(style);
+            const parent = document.head || document.documentElement;
+            // Paint the native dark canvas before any remote stylesheet arrives.
+            if (!document.getElementById('pure-native-canvas')) {
+              const canvas = document.createElement('style'); canvas.id = 'pure-native-canvas';
+              canvas.textContent = 'html[data-pure-native="ios"],html[data-pure-native="ios"] body{background:#080808!important;color:#f7f7f7!important;color-scheme:dark!important}';
+              parent.appendChild(canvas);
+            }
+            if (!document.getElementById('pure-native-style')) {
+              const style = document.createElement('link'); style.id = 'pure-native-style'; style.rel = 'stylesheet'; style.href = '/admin-mobile-app.css';
+              parent.appendChild(style);
+            }
             return true;
           };
           if (!prepare()) {
@@ -69,6 +100,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self; webView.uiDelegate = self
         webView.isOpaque = false; webView.backgroundColor = UIColor(white: 0.035, alpha: 1)
+        webView.overrideUserInterfaceStyle = .dark
+        webView.underPageBackgroundColor = UIColor(white: 0.035, alpha: 1)
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = true
@@ -76,23 +109,29 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
 
     func open(_ url: URL) {
         guard Self.trusted(url) else { return }
-        if webView.url != url { webView.load(URLRequest(url: url)) }
+        if webView.url != url && requestedURL != url { load(url) }
         else { foreground() }
     }
+    private func load(_ url: URL) {
+        requestedURL = url; loaded = false; loading = true; errorMessage = nil
+        webView.load(URLRequest(url: url))
+    }
     static func trusted(_ url: URL) -> Bool { url.scheme == "https" && url.host == "getpurelabs.com" && (url.port == nil || url.port == 443) && url.user == nil && url.password == nil }
-    func retry() { errorMessage = nil; if webView.url == nil { webView.load(URLRequest(url: initialURL)) } else { webView.reload() } }
+    func retry() { load(webView.url ?? requestedURL ?? initialURL) }
     func back() { if webView.canGoBack { webView.goBack() } }
     func foreground() {
-        if webView.url == nil { webView.load(URLRequest(url: initialURL)); return }
+        isForeground = true
+        // scenePhase and tab activation can arrive before WKWebView.url exists.
+        if requestedURL == nil { load(webView.url ?? initialURL); return }
         guard loaded else { return }
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
-        refreshIdentity()
-        webView.evaluateJavaScript("window.dispatchEvent(new Event('pure-studio-foreground'))", completionHandler: nil)
+        webView.evaluateJavaScript("window.PureNativeLifecycle?.foreground()", completionHandler: nil)
     }
     func refreshIdentity() { guard loaded else { return }; webView.evaluateJavaScript("window.PureAdminAuth?.refresh().catch(() => {})", completionHandler: nil) }
     func background() {
+        isForeground = false
         dismissDialog()
-        webView.evaluateJavaScript("window.dispatchEvent(new Event('pure-studio-background')); window.speechSynthesis?.cancel()", completionHandler: nil)
+        if loaded { webView.evaluateJavaScript("window.PureNativeLifecycle?.background()", completionHandler: nil) }
         webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
         webView.setMicrophoneCaptureState(.none, completionHandler: nil)
         webView.setCameraCaptureState(.none, completionHandler: nil)
@@ -140,11 +179,22 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         else { decisionHandler(.allow) }
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { dismissDialog(); loaded = false; loading = true; errorMessage = nil }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loading = false; loaded = true; canGoBack = webView.canGoBack; webView.setAllMediaPlaybackSuspended(false, completionHandler: nil); foreground() }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { loading = false }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loading = false; loaded = true; requestedURL = webView.url; canGoBack = webView.canGoBack
+        // The page already performs its own first authentication and data load.
+        // Re-running foreground here used to duplicate both requests on launch.
+        webView.setAllMediaPlaybackSuspended(!isForeground, completionHandler: nil)
+        if !isForeground { webView.evaluateJavaScript("window.PureNativeLifecycle?.background()", completionHandler: nil) }
+    }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     private func failed(_ error: Error) { if (error as NSError).code == NSURLErrorCancelled { return }; loading = false; errorMessage = "PURE could not connect. Check your internet connection, then try again." }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { loaded = false; webView.reload() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        let restoreURL = webView.url ?? requestedURL ?? initialURL
+        loaded = false; requestedURL = nil
+        if isForeground { load(restoreURL) }
+    }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = navigationAction.request.url else { return nil }
         if Self.trusted(url) { if onNavigation?(url) != true { webView.load(navigationAction.request) } }
