@@ -91,7 +91,7 @@ const { chromium } = require("../companion/node_modules/playwright"),
       /Grant/,
     );
     await worker.evaluate(async () => {
-      const s = await read("scope");
+      const s = (await chrome.storage.session.get("scope:one"))["scope:one"];
       await chrome.tabs.ungroup(s.id);
     });
     await assert.rejects(job("browser_snapshot"), /left its Studio group/);

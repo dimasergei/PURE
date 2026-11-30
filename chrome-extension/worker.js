@@ -48,7 +48,7 @@ async function check(job, e) {
   if (epoch !== e) throw Error("Stopped");
 }
 async function scope(j) {
-  const s = await read("scope");
+  const key="scope:"+j.run_id; const s=(await chrome.storage.session.get(key))[key];
   return s?.run === j.run_id ? s : { run: j.run_id, ids: [], group: null };
 }
 async function owned(s, id) {
@@ -180,7 +180,7 @@ async function act(j, e) {
       s.group = group;
       s.ids.push(t.id);
       s.id = t.id;
-      await db.set({ scope: s });
+      await chrome.storage.session.set({["scope:"+j.run_id]:s});
       await owned(s, t.id);
       await check(j, e);
       await chrome.tabs.update(t.id, { url: a.url });
@@ -207,7 +207,7 @@ async function act(j, e) {
   if (op === "browser_select") {
     await owned(s, s.ids[a.index]);
     s.id = s.ids[a.index];
-    await db.set({ scope: s });
+    await chrome.storage.session.set({["scope:"+j.run_id]:s});
     return { selected: a.index };
   }
   const t = await owned(s, s.id),
