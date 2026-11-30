@@ -44,12 +44,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Production negotiates HTTPS/H2. Retain a separate macOS HTTP/1.1
+          # check; Linux WebKit's HTTP/1 chunked fixture strands byte tails.
           - browser: chromium
             os: ubuntu-24.04
+            http2: '1'
           - browser: webkit
             os: ubuntu-24.04
+            http2: '1'
           - browser: webkit
             os: macos-15
+            http2: '0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -67,6 +72,7 @@ jobs:
       - name: Exercise streamed replies, progress, and controls
         env:
           PURE_UI_BROWSER: ${{ matrix.browser }}
+          PURE_UI_HTTP2: ${{ matrix.http2 }}
           PURE_UI_ROOT: public-build
           PURE_UI_OUTPUT: build/studio-performance/${{ matrix.browser }}
         run: node scripts/studio-performance-review.cjs

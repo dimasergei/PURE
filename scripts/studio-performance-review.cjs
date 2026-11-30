@@ -7,6 +7,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
+const http2 = require('node:http2');
+const os = require('node:os');
+const { Readable } = require('node:stream');
 const { once } = require('node:events');
 const { createHash } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
@@ -15,6 +18,7 @@ const { fixture, id } = require('../tests/helpers/admin-studio-work-fixture.cjs'
 const root = path.resolve(__dirname, '..');
 const servedRoot = path.resolve(root, process.env.PURE_UI_ROOT || 'public-build');
 const engine = process.env.PURE_UI_BROWSER || 'chromium';
+const useHTTP2 = process.env.PURE_UI_HTTP2 === '1';
 const output = path.resolve(process.env.PURE_UI_OUTPUT || path.join(root, 'build', 'studio-performance', engine));
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json' };
 const isolationPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'none'";
@@ -77,9 +81,10 @@ async function serve(baselineBundle = null) {
     emit(run, 'steer_received', { request_id: body.request_id });
     return new Response(JSON.stringify({ received: true, applied: false, run: { id: run.id, status: run.status, mode: run.mode, thread_id: run.thread_id } }), { headers: { 'Content-Type': 'application/json' } });
   };
-  const server = http.createServer(async (request, response) => {
-    const item = { method: request.method, path: request.url, started_at: clock(), status: null, bytes: 0 }; requests.push(item);
+  const handler = async (request, response) => {
+    const item = { method: request.method, path: request.url, http_version: request.httpVersion, alpn: request.socket.alpnProtocol || null, started_at: clock(), status: null, bytes: 0 }; requests.push(item);
     try {
+      if (useHTTP2) { assert.equal(request.httpVersion, '2.0', 'The HTTPS fixture must negotiate HTTP/2.'); assert.equal(request.socket.alpnProtocol, 'h2'); }
       const url = new URL(request.url, 'http://fixture.test');
       if (url.pathname === '/__studio_smoke__/stream') {
         assert.equal(request.method, 'GET'); item.status = 200; item.stream_frames = [];
@@ -98,7 +103,8 @@ async function serve(baselineBundle = null) {
         assert.ok(request.method === 'GET' && (session || reads.has(action)) || request.method === 'POST' && writes.has(action), 'Unexpected fixture API request: ' + request.method + ' ' + request.url);
         const chunks = []; for await (const chunk of request) chunks.push(chunk);
         const controller = new AbortController(); response.on('close', () => { if (!response.writableEnded) controller.abort(); });
-        const reply = await api.fetch(url.href, { method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined, signal: controller.signal });
+        const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !name.startsWith(':')));
+        const reply = await api.fetch(url.href, { method: request.method, headers, body: chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined, signal: controller.signal });
         item.status = reply.status;
         // Match the deployed agent transport's explicit encoding and
         // intermediary-buffering policy (lib/studio-agent.js).
@@ -128,11 +134,22 @@ async function serve(baselineBundle = null) {
       if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'application/json' });
       if (!response.destroyed) response.end(JSON.stringify({ error: error.message }));
     } finally { item.finished_at = clock(); }
-  });
+  };
+  let certificateDirectory = null, server;
+  if (useHTTP2) {
+    certificateDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'pure-studio-fixture-tls-'));
+    const key = path.join(certificateDirectory, 'key.pem'), cert = path.join(certificateDirectory, 'cert.pem'), config = path.join(certificateDirectory, 'openssl.cnf');
+    try {
+      await fs.writeFile(config, '[req]\nprompt = no\ndistinguished_name = dn\nx509_extensions = server\n[dn]\nCN = 127.0.0.1\n[server]\nsubjectAltName = IP:127.0.0.1\n');
+      execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-config', config], { stdio: ['ignore', 'pipe', 'pipe'] });
+      server = http2.createSecureServer({ key: await fs.readFile(key), cert: await fs.readFile(cert), allowHTTP1: false }, handler);
+    } catch (error) { await fs.rm(certificateDirectory, { recursive: true, force: true }); throw error; }
+  } else server = http.createServer(handler);
+  const sessions = new Set(); server.on('session', session => { sessions.add(session); session.once('close', () => sessions.delete(session)); });
   server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  return { api, failures, requests, origin: 'http://127.0.0.1:' + server.address().port,
-    close: async () => { const closed = new Promise(resolve => server.close(resolve)); for (const socket of sockets) socket.destroy(); await closed; } };
+  return { api, failures, requests, origin: (useHTTP2 ? 'https' : 'http') + '://127.0.0.1:' + server.address().port,
+    close: async () => { const closed = new Promise(resolve => server.close(resolve)); for (const session of sessions) session.destroy(); for (const socket of sockets) socket.destroy(); await closed; if (certificateDirectory) await fs.rm(certificateDirectory, { recursive: true, force: true }); } };
 }
 async function geometry(page, theme, stage) {
   const metrics = await page.evaluate(() => {
@@ -166,10 +183,10 @@ function observeStreamReads() {
         const pending = read(...input);
         // Observe the same promise and original byte view. Do not replace,
         // clone, tee, buffer, or inject data into the application's stream.
-        pending.then(chunk => { observation.received_at = performance.now(); observation.bytes = chunk.value?.byteLength || 0; observation.done = chunk.done;
+        void pending.then(chunk => { observation.received_at = performance.now(); observation.bytes = chunk.value?.byteLength || 0; observation.done = chunk.done;
           tail += decoder.decode(chunk.value || new Uint8Array(), { stream: !chunk.done });
           const frames = tail.split(/\r?\n\r?\n/); tail = frames.pop(); observation.seq = frames.map(frame => Number(/^id: (\d+)/m.exec(frame)?.[1])).filter(Number.isFinite);
-        }, error => { observation.error = error.name; });
+        }, error => { observation.error = error?.name || String(error); }).catch(error => { observation.observer_error = error?.message || String(error); });
         return pending;
       }; return reader;
     }; return response;
@@ -177,7 +194,7 @@ function observeStreamReads() {
 }
 async function scenario(browser, spec, manifest, baselineBundle = null) {
   const host = await serve(baselineBundle), errors = [], blocked = [], failedRequests = [], terminalAborts = [], diagnosticAborts = [], screenshots = [];
-  const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: spec.viewport, colorScheme: spec.theme, deviceScaleFactor: 1, hasTouch: spec.mobile, isMobile: spec.mobile, serviceWorkers: 'block', ignoreHTTPSErrors: useHTTP2 });
   const result = { name: spec.name, viewport: spec.viewport, theme: spec.theme, screenshots }; let page;
   try {
     await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
@@ -285,6 +302,7 @@ async function scenario(browser, spec, manifest, baselineBundle = null) {
   finally { result.errors = errors; result.blocked_requests = blocked; result.failed_requests = failedRequests; result.terminal_stream_aborts = terminalAborts; result.diagnostic_stream_aborts = diagnosticAborts; result.fixture_failures = host.failures;
     result.run_receipts = host.api.runs.map(run => ({ id: run.id, status: run.status, events: run.events.map(event => ({ seq: event.seq, type: event.type })) }));
     result.stream_transport = host.requests.filter(item => item.stream_frames).map(item => ({ path: item.path, status: item.status, frames: item.stream_frames }));
+    result.negotiated_protocols = [...new Set(host.requests.map(item => item.http_version + (item.alpn ? '/' + item.alpn : '')))];
     if (page) { try { result.browser_reads = await page.evaluate(() => window.__studioWire || []); } catch {} }
     try { result.trace = spec.name + '-trace.zip'; await context.tracing.stop({ path: path.join(output, result.trace) }); } catch (error) { result.trace_error = error.message; }
     await fs.writeFile(path.join(output, spec.name + '.json'), JSON.stringify(result, null, 2) + '\n'); await context.close(); await host.close(); }
@@ -293,17 +311,30 @@ async function scenario(browser, spec, manifest, baselineBundle = null) {
 
 async function selfCheck() {
   const manifest = await checkAssets(), host = await serve();
-  const post = (action, value) => fetch(host.origin + '/api/customer-config?studio=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pure-admin-csrf': 'fixture' }, body: JSON.stringify(value) });
+  let session;
+  const fetchLocal = async (url, options = {}) => {
+    if (!useHTTP2) return fetch(url, options);
+    if (!session) { session = http2.connect(host.origin, { rejectUnauthorized: false }); await once(session, 'connect'); assert.equal(session.alpnProtocol, 'h2'); }
+    const parsed = new URL(url); assert.equal(parsed.origin, host.origin);
+    const stream = session.request({ ':path': parsed.pathname + parsed.search, ':method': options.method || 'GET', ...(options.headers || {}) }); stream.end(options.body);
+    const [headers] = await once(stream, 'response');
+    return new Response(Readable.toWeb(stream), { status: headers[':status'], headers: Object.fromEntries(Object.entries(headers).filter(([key]) => !key.startsWith(':'))) });
+  };
+  const post = (action, value) => fetchLocal(host.origin + '/api/customer-config?studio=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pure-admin-csrf': 'fixture' }, body: JSON.stringify(value) });
   try {
-    const page = await fetch(host.origin + '/admin-studio.html'); assert.equal(page.status, 200); assert.equal(page.headers.get('content-security-policy'), isolationPolicy); assert.match(await page.text(), /admin-studio-core\.[a-f0-9]{16}\.js/);
-    const auth = await fetch(host.origin + '/api/customer-config?admin_auth=session'); assert.equal((await auth.json()).authenticated, true);
+    const page = await fetchLocal(host.origin + '/admin-studio.html'); assert.equal(page.status, 200); assert.equal(page.headers.get('content-security-policy'), isolationPolicy); assert.match(await page.text(), /admin-studio-core\.[a-f0-9]{16}\.js/);
+    const auth = await fetchLocal(host.origin + '/api/customer-config?admin_auth=session'); assert.equal((await auth.json()).authenticated, true);
     const saved = await (await post('thread_save', { title: 'Synthetic transport check', messages: [] })).json();
     const response = await post('run_start', { thread_id: saved.thread.id, thread_version: saved.thread.version, request_id: id(80), message: { text: 'Synthetic transport check' }, mode: 'work', routing: { mode: 'auto_free' } });
     assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
     assert.equal(response.headers.get('cache-control'), 'private, no-store, no-transform'); assert.equal(response.headers.get('x-accel-buffering'), 'no');
-    const reader = response.body.getReader();
-    assert.match(new TextDecoder().decode((await reader.read()).value), /event: run_started/);
-    const run = host.api.runs[0]; host.api.delta(run, 'The first fragment arrives before completion.'); assert.match(new TextDecoder().decode((await reader.read()).value), /event: text_delta/); assert.equal(run.status, 'running');
+    const reader = response.body.getReader(), decoder = new TextDecoder(); let received = '';
+    const readThrough = async pattern => { let timer; try { await Promise.race([
+      (async () => { while (!pattern.test(received)) { const chunk = await reader.read(); assert.equal(chunk.done, false); received += decoder.decode(chunk.value, { stream: true }); } })(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Timed out reading the self-check SSE frame.')), 2000); })
+    ]); } finally { clearTimeout(timer); } };
+    await readThrough(/event: run_started\ndata: [^\n]+\n\n/);
+    const run = host.api.runs[0]; host.api.delta(run, 'The first fragment arrives before completion.'); await readThrough(/event: text_delta\ndata: [^\n]+\n\n/); assert.equal(run.status, 'running');
     const failed = { url: () => host.origin + '/api/customer-config?studio=run_start', method: () => 'POST', failure: () => ({ errorText: 'net::ERR_ABORTED' }), postDataJSON: () => ({ request_id: run.request_id, thread_id: run.thread_id }) };
     assert.equal(terminalStreamAbort(failed, host.api, host.origin), null, 'An active stream abort must fail the gate.');
     const receipt = await (await post('run_steer', { run_id: run.id, request_id: id(81), text: 'Retain the quantities.' })).json(); assert.equal(receipt.received, true);
@@ -312,15 +343,16 @@ async function selfCheck() {
     assert.equal(terminalStreamAbort(failed, host.api, host.origin).run_id, run.id);
     assert.equal(terminalStreamAbort({ ...failed, postDataJSON: () => ({ request_id: id(999), thread_id: run.thread_id }) }, host.api, host.origin), null);
     assert.equal(terminalStreamAbort({ ...failed, failure: () => ({ errorText: 'net::ERR_CONNECTION_RESET' }) }, host.api, host.origin), null);
-    console.log('Studio smoke self-check passed: bundle hashes, local HTTP/SSE, first fragment before completion, steering and cancellation. Browser rendering was not exercised.'); return manifest;
-  } finally { await host.close(); }
+    assert.equal(host.requests.every(request => useHTTP2 ? request.http_version === '2.0' && request.alpn === 'h2' : request.http_version === '1.1'), true);
+    console.log('Studio smoke self-check passed (' + (useHTTP2 ? 'HTTPS/HTTP2' : 'HTTP1') + '): bundle hashes, local SSE, first fragment before completion, steering and cancellation. Browser rendering was not exercised.'); return manifest;
+  } finally { session?.close(); await host.close(); }
 }
 async function main() {
   assert.ok(['chromium', 'webkit'].includes(engine), 'PURE_UI_BROWSER must be chromium or webkit.');
   if (process.argv.includes('--check')) { await selfCheck(); return; }
   const manifest = await checkAssets(); await fs.mkdir(output, { recursive: true });
   const browser = await require('playwright')[engine].launch({ headless: true, ...(engine === 'chromium' && process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}) });
-  const report = { engine, browser_version: browser.version(), synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
+  const report = { engine, browser_version: browser.version(), transport: useHTTP2 ? 'https-h2' : 'http1', synthetic: true, built_assets: manifest.assets, limitations: ['Loopback timings exclude real networks, models, databases and devices.', 'Steering verifies instruction receipt, not model application.', 'First frame means the first animation callback after DOM text appears, not hardware display latency.'], cases: [] };
   const specs = [{ name: 'mobile-dark', viewport: { width: 390, height: 844 }, mobile: true, theme: 'dark' }, { name: 'desktop-light', viewport: { width: 1440, height: 1000 }, mobile: false, theme: 'light' }];
   try {
     for (const spec of specs) report.cases.push(await scenario(browser, spec, manifest));
@@ -337,4 +369,4 @@ async function main() {
   console.log('PURE_STUDIO_PERF_RESULT:' + JSON.stringify(report)); if (report.cases.some(item => item.status !== 'passed')) process.exitCode = 1;
 }
 if (require.main === module) main().catch(error => { console.error(error.stack); process.exitCode = 1; });
-module.exports = { checkAssets, serve, selfCheck, geometry, terminalStreamAbort };
+module.exports = { checkAssets, serve, selfCheck, geometry, terminalStreamAbort, observeStreamReads };

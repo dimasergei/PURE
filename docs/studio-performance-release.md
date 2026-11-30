@@ -5,6 +5,7 @@ This release reduces application overhead around the selected model. It does not
 ## Runtime changes
 
 - First streamed text paints immediately. Subsequent fragments share the next animation frame; completion flushes the final text immediately. A 16 ms fallback serves environments without animation frames. State receives every fragment immediately, and selection/account/Stop fences discard stale visual work.
+- The stream keeps one next read pending before parsing and rendering the previous chunk. Cleanup consumes that read and aborts only its captured controller, so an obsolete stream cannot abort a newer run.
 - The composer measures its geometry when text or layout changes, rather than on every quiet progress event. Actual window resizing still forces a measurement.
 - Saved-run polling skips identical UI notifications. Older foreground responses cannot overwrite newer streamed events or turn a completed task back into a running task.
 - SSE, polling and a Stop response can deliver the same terminal receipt. Its conversation/artifact reconciliation now runs once per attachment to that run. Selecting a thread loads its files once.
@@ -51,5 +52,18 @@ The first assembled bundle measured 39,058 bytes gzip for the core styles, compa
 Regression tests cover immediate first/final text, pending frame cleanup, duplicate terminal receipts, stale polling, repeated progress, fresh Work preferences, tool permissions, authentication/account changes, durable SQL replay, cancellation and budgets. The asset-build tests execute an authenticated synthetic chat through the actual assembled JavaScript and verify published branding and content-hash changes.
 
 The browser workflow serves the actual production build with isolated synthetic API responses in Chromium and WebKit. The native workflow compiles Debug Simulator and Release iPhone targets, then launches a fresh anonymous Simulator. Its gate requires a visible usable login page, HTTP 200, a live attached WebView, a fresh launch token and exactly one allocated WebView. Neither fixture claims authenticated physical-iPhone acceptance.
+
+### Completed acceptance evidence
+
+| Gate | Evidence | Result |
+| --- | --- | --- |
+| Repository build, Node suite and database workflows | [Runtime revision 30c644b](https://github.com/dimasergei/PURE/actions/runs/46469739846) | 1,923 tests passed, zero failed, one existing Polygon EVM skip; five separate database workflows passed. |
+| Chromium and Linux WebKit, negotiated HTTPS/HTTP2 | [Production-transport verification](https://github.com/dimasergei/PURE/actions/runs/46471636956) | Both mobile dark and desktop light passed first text before completion, visible progress and Supabase icon, complete burst text, same-run composer steering, Stop with retained partial output, layout and request/error gates. Every request negotiated HTTP/2 with ALPN h2. |
+| macOS WebKit, HTTP/1.1 | [Mac browser job](https://github.com/dimasergei/PURE/actions/runs/46469739859/job/142028052319) | The same strict mobile and desktop scenarios passed with zero console errors or unexpected request failures. |
+| Native app and commerce-screen review | [iOS release gate](https://github.com/dimasergei/PURE/actions/runs/46465215165) | Simulator Debug and iPhone Release builds passed; 17 native gate tests passed; Chromium and WebKit each reviewed 13 scenarios and 58 detailed captures with zero issues. Actual anonymous Simulator launch allocated exactly one WebView and rendered usable login controls. |
+
+The HTTPS verification commit changes only the test transport and workflow. Its product JavaScript and styles match the runtime revision above. The native app source is unchanged from the iOS gate's `737c00d` revision.
+
+The earlier Linux WebKit HTTP/1.1 run remains recorded as a failure. Its server wrote a complete 219-byte event, but the browser delivered 124 bytes and left the next read pending. Both the updated client and the original `31acb83` client reproduced it. Another initial-frame failure delivered only 123 bytes; including HTTP chunk prefixes, both boundaries equal 128 bytes. That is evidence of a delivery problem below the Studio parser, not proof of a particular internal WebKit defect. Bounded read-ahead did not resolve that test failure. macOS WebKit passed the identical HTTP/1.1 scenario, and Linux WebKit passed over HTTPS/HTTP2. Production independently negotiated HTTP/2. The required Linux checks therefore use the production transport, while the default HTTP/1.1 runner remains available to reproduce the issue. No payload padding, artificial keepalives, increased timing thresholds or relaxed UI assertions were used to obtain the passes.
 
 Hosted changes arrive when the updated deployment is loaded. The native allocation/lifecycle changes require installing iOS 1.0.3 (build 4) over the existing phone app once from the updated Xcode project. Subsequent normal use remains independent of the computer.
