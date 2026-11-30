@@ -33,6 +33,7 @@ function fixture(extra = {}) {
     api.calls.push({ url, method, body, headers: new Headers(options.headers), credentials: options.credentials, cache: options.cache });
     if (url.pathname === '/api/customer-config' && url.searchParams.get('admin_auth') === 'session') {
       if (body?.action === 'logout') { api.session = { authenticated: false }; return json(api.session); }
+      if (body?.action === 'password_login' && api.loginSession) { api.session = api.loginSession; return json(api.session); }
       assert.equal(method, 'GET', 'unexpected authentication mutation');
       return json(api.session);
     }
@@ -48,8 +49,8 @@ function fixture(extra = {}) {
 }
 
 async function harness(t, page = 'home', api = fixture()) {
-  const errors = [], virtualConsole = new VirtualConsole();
-  virtualConsole.on('jsdomError', error => { if (!/Not implemented: navigation/.test(error.message)) errors.push(error.message); });
+  const errors = [], navigations = [], virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => { if (/Not implemented: navigation/.test(error.message)) navigations.push(error.message); else errors.push(error.message); });
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'admin-mobile-' + page + '.html'), 'utf8'), {
     url: 'https://getpurelabs.com/admin-mobile-' + page + '.html', runScripts: 'outside-only', virtualConsole
   });
@@ -58,11 +59,23 @@ async function harness(t, page = 'home', api = fixture()) {
   for (const source of scripts) window.eval(source);
   await settle();
   t.after(() => { window.close(); assert.deepEqual(errors, []); });
-  return { api, window, doc: window.document, auth: window.PureAdminAuth, $: key => window.document.getElementById('pm-' + key) };
+  return { api, window, doc: window.document, auth: window.PureAdminAuth, navigations, $: key => window.document.getElementById('pm-' + key) };
 }
 
 const overviewCalls = api => api.calls.filter(call => call.url.pathname === '/api/admin-orders');
 const currency = (window, cents, code) => new window.Intl.NumberFormat(undefined, { style: 'currency', currency: code, currencyDisplay: 'code' }).format(cents / 100);
+
+test('signing into the mobile app lands on Home and loads its overview', async t => {
+  const loginSession = { ...fixture().session, return_to: '/admin-orders.html' };
+  const h = await harness(t, 'home', fixture({ session: { authenticated: false, password_configured: true }, loginSession }));
+  h.doc.querySelector('[data-admin-username]').value = 'ownerfixture';
+  h.doc.querySelector('[data-admin-password]').value = 'synthetic-password-123';
+  h.$('login-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  assert.equal(h.auth.authenticated, true); assert.equal(h.$('app').hidden, false); assert.equal(h.$('login').hidden, true);
+  assert.equal(h.api.calls.filter(call => call.body?.action === 'password_login').length, 1);
+  assert.equal(overviewCalls(h.api).length, 1); assert.deepEqual(h.navigations, []);
+});
 
 test('authenticated mobile Home renders separate currencies, order counts and actual recent orders', async t => {
   const h = await harness(t);

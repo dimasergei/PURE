@@ -75,7 +75,7 @@ struct PureRootView: View {
     @ObservedObject var model: PureAppModel
     var body: some View {
         TabView(selection: $model.selected) {
-            ForEach(BusinessTab.allCases) { tab in
+            ForEach(model.signedIn ? BusinessTab.allCases : [.home]) { tab in
                 StudioPage(session: model.pages[tab]!)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if model.studioAllowed {
@@ -98,6 +98,7 @@ struct PureRootView: View {
         .tint(.white)
         .toolbarBackground(Color(white: 0.045), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .toolbar(model.signedIn ? .visible : .hidden, for: .tabBar)
         .onChange(of: model.selected) { _, _ in model.foreground() }
         .sheet(isPresented: $model.studioPresented, onDismiss: { model.studio.background() }) {
             NavigationStack {

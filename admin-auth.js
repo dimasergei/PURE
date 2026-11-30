@@ -134,7 +134,7 @@
       pendingProof = ''; linkError = ''; passwordConfigured = true;
       setState(data); clearLegacy(); broadcast();
       readyPromise = Promise.resolve(authenticated);
-      if (!redirecting && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
+      if (!redirecting && location.pathname !== '/admin-mobile-home.html' && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
       return authenticated;
     } catch (error) {
       if (body.action === 'set_password' && error.status === 401) pendingProof = '';

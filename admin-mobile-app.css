@@ -1,5 +1,9 @@
 /* Only the installed app sets this attribute. Desktop layouts are unchanged. */
+@font-face{font-family:Archivo;src:url('/assets/fonts/archivo-latin-variable.woff') format('woff');font-weight:100 900;font-display:swap}
 html[data-pure-native="ios"]{color-scheme:dark;background:#080808}
+html[data-pure-native="ios"] body{background:#080808!important;font-family:Archivo,-apple-system,BlinkMacSystemFont,sans-serif!important}
+html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app).ap-workspace{background:#080808!important}
+html[data-pure-native="ios"] body[data-mobile-page="home"] .pm-section[data-admin-workspace="studio"]{display:none!important}
 html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace :is(.ap-workspace-sidebar,.ap-mobile-menu-toggle,.ap-nav-backdrop,.ap-sidebar-backdrop,[data-ap-menu-toggle],.ap-sidebar-toggle){display:none!important}
 html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace{grid-template-columns:minmax(0,1fr)!important}
 html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app,#st-app).ap-workspace .ap-workspace-body{width:100%!important;margin-left:0!important}
