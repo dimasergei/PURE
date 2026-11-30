@@ -7,6 +7,7 @@ on:
       - 'admin-orders.html'
       - 'scripts/mobile-app-review.cjs'
       - 'scripts/ios-launch-smoke.py'
+      - 'scripts/test-ios-launch-smoke.py'
       - '.github/workflows/studio-ios.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - 'admin-orders.html'
       - 'scripts/mobile-app-review.cjs'
       - 'scripts/ios-launch-smoke.py'
+      - 'scripts/test-ios-launch-smoke.py'
       - '.github/workflows/studio-ios.yml'
   workflow_dispatch:
 permissions:
@@ -22,9 +24,18 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      # Keep the proven build SDK and the launch runtime paired. The runner
+      # also ships newer iOS runtimes which this app check must not select.
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check the native launch runner
+        run: python3 scripts/test-ios-launch-smoke.py
+      - name: Prepare the matching iPhone Simulator
+        timeout-minutes: 10
+        run: python3 scripts/ios-launch-smoke.py --prepare
       - name: Compile the iPhone app for Simulator
         run: xcodebuild -project ios/PureStudio.xcodeproj -scheme PureStudio -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
       - name: Compile the release for iPhone
@@ -36,4 +47,12 @@ jobs:
           PURE_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
         run: node scripts/mobile-app-review.cjs
       - name: Launch the native app on an iPhone Simulator
+        timeout-minutes: 8
         run: python3 scripts/ios-launch-smoke.py
+      - name: Preserve native launch diagnostics and phone screens
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-launch-and-screens
+          path: build/mobile-review
+          retention-days: 7
