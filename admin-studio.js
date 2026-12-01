@@ -18,7 +18,7 @@
   let voiceState = { conversation: false, listening: false, speaking: false };
   let pendingWorkspaceRoute = location.hash === '#connections' ? 'connections' : null;
   let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null, thinkHarder = false, addMenuAnimation = null;
-  let reasoningEffort = 'high', modelPopoverAnimation = null, reasoningGestureStart = null;
+  let reasoningEffort = 'high', modelPopoverAnimation = null;
   const reasoningLevels = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
   const reasoningLabels = Object.freeze({ none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Maximum' });
   const enhanced = () => ['ready', 'needs_connection', 'error'].includes(state.status?.capabilities?.agent?.state);
@@ -141,7 +141,7 @@
   }
   function openModelPopover(focus = false) {
     if (locked() || !allowed()) return;
-    voice?.stop(); closeAddMenu(); renderModelControls();
+    closeAddMenu(); renderModelControls();
     const popover = $('model-popover'); modelPopoverAnimation?.cancel(); modelPopoverAnimation = null;
     popover.hidden = false; popover.inert = false; $('model-open').setAttribute('aria-expanded', 'true');
     if (typeof popover.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) modelPopoverAnimation = popover.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
@@ -149,7 +149,6 @@
   }
   function applyPanels() {
     const mobile = panelMobile(), historyOpen = historyVisible || (!mobile && historyPreview), overlay = mobile && (historyOpen || summaryVisible);
-    if (overlay) voice?.stop();
     $('history').hidden = !historyOpen; $('history').inert = !historyOpen;
     $('summary').hidden = !summaryVisible; $('summary').inert = !summaryVisible;
     $('app').classList.toggle('st-history-hidden', !historyOpen); $('app').classList.toggle('st-history-pinned', !mobile && historyVisible); $('app').classList.toggle('st-history-preview', !mobile && historyPreview && !historyVisible); $('app').classList.toggle('st-summary-visible', summaryVisible);
@@ -585,7 +584,6 @@
   }
   function openDialog(title, trigger) {
     closeModelPopover(false, true);
-    voice?.stop();
     closeAddMenu();
     const candidate = trigger || document.activeElement;
     const returnFocus = candidate && $('dialog').contains(candidate) ? dialogTrigger : candidate;
@@ -1280,7 +1278,7 @@
   $('workspace-open').onclick = settingsDialog;
   for (const item of document.querySelectorAll('[data-st-workspace]')) item.onclick = () => workspacePanel(item.dataset.stWorkspace, item);
   for (const item of document.querySelectorAll('[data-st-files]')) item.onclick = () => filesPanel(item);
-  for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked() && state.mode !== item.dataset.mode) { voice?.stop(); state.modeRevision++; state.mode = item.dataset.mode; state.routing = defaultRouting(state.mode); thinkHarder = false; controls(); } };
+  for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked() && state.mode !== item.dataset.mode) { state.modeRevision++; state.mode = item.dataset.mode; state.routing = defaultRouting(state.mode); thinkHarder = false; controls(); } };
 
   $('history-search').oninput = () => { state.search = $('history-search').value; renderHistory(); };
   $('history-open').onclick = () => setPanel('history', !historyVisible); $('history-close').onclick = () => setPanel('history', false);
@@ -1290,15 +1288,12 @@
   $('model-open').onclick = event => { if ($('model-open').getAttribute('aria-expanded') === 'true') closeModelPopover(); else openModelPopover(event.detail === 0); };
   $('model-open').onpointerdown = event => { if (event.pointerType === 'touch' && document.activeElement === $('input')) event.preventDefault(); };
   $('model-picker-open').onclick = modelDialog;
-  $('reasoning-slider').onpointerdown = () => { reasoningGestureStart = reasoningEffort; };
   $('reasoning-slider').oninput = () => {
     if (locked() || !thinkHarder) { renderModelControls(); return; }
-    const value = supportedReasoningLevels()[Number($('reasoning-slider').value)]; if (!value) return;
-    if (reasoningGestureStart === null) reasoningGestureStart = reasoningEffort;
-    reasoningEffort = value; renderModelControls();
+    const value = supportedReasoningLevels()[Number($('reasoning-slider').value)]; if (!value || value === reasoningEffort) return;
+    reasoningEffort = value; renderModelControls(); selectionHaptic();
   };
-  $('reasoning-slider').onchange = () => { if (reasoningGestureStart !== null && reasoningGestureStart !== reasoningEffort && !locked()) selectionHaptic(); reasoningGestureStart = null; };
-  $('reasoning-slider').onpointercancel = () => { reasoningGestureStart = null; };
+  $('reasoning-slider').onchange = $('reasoning-slider').oninput;
   $('reasoning-slider').onkeydown = event => { if (event.key === 'Enter') event.preventDefault(); };
   $('model-popover').addEventListener('focusout', event => { if (event.relatedTarget && !$('model-popover').contains(event.relatedTarget) && event.relatedTarget !== $('model-open')) closeModelPopover(); });
   document.addEventListener('pointerdown', event => { if (!$('model-popover').contains(event.target) && !$('model-open').contains(event.target)) closeModelPopover(); });

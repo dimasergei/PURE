@@ -144,7 +144,7 @@ test('the composer opens a compact settings popover and the model name opens the
   assert.equal(calls(h.api, 'run_start').length, 0); assert.equal(calls(h.api, 'thread_save').length, 0);
 });
 
-test('a stepped reasoning gesture updates the gauge and transmits the exact supported Work level once committed', async t => {
+test('a stepped reasoning gesture pulses each changed detent and transmits the exact supported Work level', async t => {
   const api = fixture(), raw = venice.model({ ...models[1], id: 'deepseek-v4-1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', supported_parameters: ['tools', 'reasoning'] });
   raw.model_spec.capabilities.reasoningEffortOptions = ['max', 'none', 'high', 'low'];
   api.models = (await modelCatalog({ veniceModels: [raw] })).body.models;
@@ -157,11 +157,14 @@ test('a stepped reasoning gesture updates the gauge and transmits the exact supp
   assert.equal(h.$('reasoning-stops').dataset.levels, 'none,low,high,max'); assert.equal(slider.value, '2');
   slider.dispatchEvent(new h.window.Event('pointerdown'));
   slider.value = '1'; slider.dispatchEvent(new h.window.Event('input'));
+  assert.deepEqual(feedback, ['selection'], 'crossing a level pulses immediately before release');
+  slider.dispatchEvent(new h.window.Event('input'));
+  assert.deepEqual(feedback, ['selection'], 'repeated input at the same level does not pulse again');
   slider.value = '3'; slider.dispatchEvent(new h.window.Event('input'));
   assert.equal(slider.getAttribute('aria-valuetext'), 'Maximum'); assert.equal(h.$('reasoning-output').textContent, 'Maximum');
   assert.equal(h.$('model-gauge').style.getPropertyValue('--st-gauge-angle'), '120deg');
-  assert.deepEqual(feedback, [], 'dragging across stops does not repeatedly vibrate');
-  slider.dispatchEvent(new h.window.Event('change')); assert.deepEqual(feedback, ['selection']);
+  assert.deepEqual(feedback, ['selection', 'selection']);
+  slider.dispatchEvent(new h.window.Event('change')); assert.deepEqual(feedback, ['selection', 'selection'], 'release does not duplicate the final detent');
   assert.equal(calls(api, 'run_start').length, 0);
   const enter = new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); slider.dispatchEvent(enter); assert.equal(enter.defaultPrevented, true);
   h.doc.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -451,13 +454,24 @@ test('voice cannot start inference when the requested model is unavailable', asy
   assert.match(h.$('notice').textContent, /GPT-6.2 Astra is unavailable/);
   assert.equal(api.recognitions.length, 0); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
-test('voice stays inline in Studio and opening another panel stops the microphone', async t => {
+test('voice stays active through model controls and other panels until X or a conversation change', async t => {
   const h = await harness(t, fixture(), true); h.$('voice-conversation').click(); await settle();
   assert.equal(h.$('voice-session').hidden, false); assert.equal(h.$('dialog').open, false); assert.equal(h.$('app').inert, false);
   assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'listening');
   const capture = h.api.recognitions[0]; assert.ok(capture.started); assert.equal(calls(h.api, 'run_start').length, 0);
-  h.openModels(); assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true);
-  assert.equal(h.$('dialog').open, true); assert.equal(h.$('voice-conversation').getAttribute('aria-pressed'), 'false');
+  const listening = () => { assert.notEqual(capture.aborted, true); assert.equal(h.$('voice-session').hidden, false); assert.equal(h.$('voice-conversation').getAttribute('aria-label'), 'End voice conversation'); };
+  h.$('model-open').click(); assert.equal(h.$('model-popover').hidden, false); listening();
+  h.$('model-picker-open').click(); assert.equal(h.$('dialog').open, true); listening();
+  h.doc.querySelector('[data-model="test/free"]').click(); await settle(); listening();
+  assert.equal(h.$('dialog').open, false);
+  h.$('summary-open').click(); assert.equal(h.$('summary').hidden, false); listening(); h.$('summary-close').click();
+  h.$('history-open').click(); assert.equal(h.$('history').hidden, false); listening();
+  h.$('workspace-open').click(); assert.equal(h.$('dialog-title').textContent, 'Studio settings'); listening(); h.$('dialog-close').click(); h.$('history-close').click();
+  h.doc.querySelector('[data-mode=work]').click(); listening();
+  assert.equal(calls(h.api, 'run_start').length, 0, 'opening controls does not submit a voice turn');
+  h.$('voice-conversation').click(); assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true);
+  h.$('voice-conversation').click(); await settle(); const nextCapture = h.api.recognitions.at(-1); assert.notEqual(nextCapture, capture);
+  h.$('new-top').click(); await settle(); assert.equal(nextCapture.aborted, true); assert.equal(h.$('voice-session').hidden, true, 'new conversations retain the voice boundary');
 });
 test('project and scoped memory forms persist records and supply the project identity to Work', async t => {
   const h = await harness(t); await h.panel('Projects'); h.click('New project'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier launch'; form.elements.instructions.value = 'Compare quality and lead times.'; submit(h, form); await settle();

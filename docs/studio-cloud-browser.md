@@ -147,10 +147,14 @@ changes. `status.capabilities.cloud_browser.configured` and `browser_status`
 report configuration presence, not successful provider authentication.
 
 The serverless workflow uses `keepAlive: true` across calls. Browserbase's
-[session API][sessions] documents that keep-alive requires Hobby or above; a
-free account alone is insufficient for this workflow. The owner must authorize
-the actual plan before any subscription or charge. Check current
-[pricing][pricing] at setup time.
+[keep-alive documentation][keep-alive] requires a paid plan. On December 1,
+2026, the entry paid plan is Developer at US$20/month, with 100 browser hours
+included and US$0.12/hour for additional regular-browser time. Older API
+references call the entry tier Hobby. A free account alone is insufficient
+for this workflow. Included usage is an allowance, not a hard spending cap;
+the subscription renews monthly and applicable taxes may be added. The owner
+must authorize the actual plan before any subscription or charge. Check
+current [pricing][pricing] at setup time.
 
 At implementation time on December 1, no Browserbase integration or production
 Browserbase environment variables were present. Do not report cloud browsing as
@@ -186,6 +190,7 @@ remaining device-specific limitations in the release handoff.
 
 [voice-docs]: https://help.openai.com/en/articles/20001274-chatgpt-voice
 [sessions]: https://docs.browserbase.com/reference/api/create-a-session
+[keep-alive]: https://docs.browserbase.com/platform/browser/long-sessions/keep-alive
 [contexts]: https://docs.browserbase.com/features/contexts
 [downloads]: https://docs.browserbase.com/platform/browser/files/downloads
 [pricing]: https://www.browserbase.com/pricing
