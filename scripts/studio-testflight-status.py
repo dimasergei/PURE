@@ -25,6 +25,7 @@ from urllib.request import build_opener, HTTPSHandler, HTTPRedirectHandler, Prox
 APP_ID = '6841474194'
 BUNDLE_ID = 'com.getpurelabs.Pure'
 EXPECTED_INTERNAL_GROUP_ID = 'd5f54b3d-ab1f-4631-bb1b-5f0902958b4c'
+GROUP_BUILDS_PATH = f'/v1/betaGroups/{EXPECTED_INTERNAL_GROUP_ID}/relationships/builds'
 ORIGIN = 'https://api.appstoreconnect.apple.com'
 SECRET_NAMES = ('ASC_API_PRIVATE_KEY', 'ASC_API_KEY_ID', 'ASC_API_ISSUER_ID')
 UUID = re.compile(r'[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}')
@@ -118,10 +119,12 @@ class AppleReader:
         self.opener = build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), NoRedirects())
 
     def get(self, path, parameters):
-        require(path in (f'/v1/apps/{APP_ID}', '/v1/builds', '/v1/betaGroups'),
+        require(path in (f'/v1/apps/{APP_ID}', '/v1/builds', '/v1/betaGroups', GROUP_BUILDS_PATH),
                 'Unsupported status endpoint.')
-        if path != f'/v1/apps/{APP_ID}':
+        if path in ('/v1/builds', '/v1/betaGroups'):
             require(parameters.get('filter[app]') == APP_ID, 'Status reads must target the PURE app.')
+        if path == GROUP_BUILDS_PATH:
+            require(parameters == {'limit': '200'}, 'Only the expected internal group may be checked.')
         request_path = path + '?' + urlencode(parameters)
         request = Request(ORIGIN + request_path, method='GET', headers={
             'Accept': 'application/json', 'Authorization': 'Bearer ' + self.key.token(request_path)})
@@ -131,7 +134,19 @@ class AppleReader:
                 require(len(data) <= 524288, 'Apple status response exceeded the expected size.')
                 value = json.loads(data)
         except HTTPError as error:
-            raise StatusError(f'Apple status GET failed with HTTP {int(error.code)}. No access was changed.') from None
+            # Name the fixed endpoint and an already known query parameter only.
+            # Never echo response details, values, tokens or names.
+            parameter = ''
+            try:
+                diagnostic = json.loads(error.read(8192))
+                for item in diagnostic.get('errors', [])[:3]:
+                    candidate = item.get('source', {}).get('parameter')
+                    if candidate in parameters:
+                        parameter = f' (parameter {candidate})'
+                        break
+            except (ValueError, TypeError, AttributeError, OSError):
+                pass
+            raise StatusError(f'Apple status GET {path} failed with HTTP {int(error.code)}{parameter}. No access was changed.') from None
         except (URLError, TimeoutError, OSError, ValueError):
             raise StatusError('Apple status could not be read within the bounded request. No changes were made.') from None
         require(isinstance(value, dict), 'Apple returned an unexpected status format.')
@@ -180,16 +195,20 @@ def read_status(reader, version, build_number):
                   audience=attributes.get('buildAudienceType') if attributes.get('buildAudienceType') in
                   {'INTERNAL_ONLY', 'APP_STORE_ELIGIBLE'} else 'UNKNOWN')
     groups = reader.get('/v1/betaGroups', {
-        'filter[app]': APP_ID, 'filter[builds]': build['id'], 'filter[isInternalGroup]': 'true',
+        'filter[app]': APP_ID, 'filter[isInternalGroup]': 'true',
         'fields[betaGroups]': 'isInternalGroup', 'limit': '200'})
     require(isinstance(groups.get('data'), list) and not groups.get('links', {}).get('next'),
             'Internal group status was incomplete.')
-    result['internal_group_count'] = sum(group.get('type') == 'betaGroups' and
-                                         group.get('attributes', {}).get('isInternalGroup') is True
-                                         for group in groups['data'])
-    result['expected_internal_group_assigned'] = any(
+    expected_group = any(
         group.get('type') == 'betaGroups' and group.get('id') == EXPECTED_INTERNAL_GROUP_ID
         and group.get('attributes', {}).get('isInternalGroup') is True for group in groups['data'])
+    if expected_group:
+        membership = reader.get(GROUP_BUILDS_PATH, {'limit': '200'})
+        require(isinstance(membership.get('data'), list) and not membership.get('links', {}).get('next'),
+                'The expected internal group build list was incomplete.')
+        result['expected_internal_group_assigned'] = any(
+            row.get('type') == 'builds' and row.get('id') == build['id'] for row in membership['data'])
+        result['internal_group_count'] = int(result['expected_internal_group_assigned'])
     result['available_for_internal_testing'] = (processing == 'VALID' and internal == 'IN_BETA_TESTING'
                                                and attributes.get('expired') is False
                                                and result['expected_internal_group_assigned'])

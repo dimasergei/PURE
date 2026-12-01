@@ -25,11 +25,16 @@ class Fixture:
         self.processing, self.internal, self.expired = 'VALID', 'IN_BETA_TESTING', False
         self.group_count, self.found, self.version = 1, True, '1.0.5'
         self.group_id = status.EXPECTED_INTERNAL_GROUP_ID
+        self.member, self.next_page = True, False
 
     def get(self, path, query):
         self.calls.append((path, query))
         if path == f'/v1/apps/{status.APP_ID}':
             return {'data': {'id': status.APP_ID, 'attributes': {'bundleId': status.BUNDLE_ID}}}
+        if path == status.GROUP_BUILDS_PATH:
+            assert query == {'limit': '200'}
+            return {'data': [{'type': 'builds', 'id': BUILD_ID if self.member else 'other-build'}],
+                    'links': {'next': 'not-followed' if self.next_page else None}}
         self.assert_app(query)
         if path == '/v1/builds':
             return {'data': ([{'type': 'builds', 'id': BUILD_ID,
@@ -41,7 +46,7 @@ class Fixture:
                               'attributes': {'version': self.version, 'platform': 'IOS'}},
                              {'type': 'buildBetaDetails', 'id': 'detail',
                               'attributes': {'internalBuildState': self.internal}}]}
-        assert path == '/v1/betaGroups' and query['filter[builds]'] == BUILD_ID
+        assert path == '/v1/betaGroups' and 'filter[builds]' not in query
         return {'data': [{'type': 'betaGroups', 'id': self.group_id if i == 0 else str(i),
                           'attributes': {'isInternalGroup': True, 'email': 'must-not-be-printed@example.test'}}
                          for i in range(self.group_count)]}
@@ -70,7 +75,7 @@ class StatusTests(unittest.TestCase):
         fixture = Fixture()
         fixture.group_id = '22222222-2222-4222-8222-222222222222'
         result = status.read_status(fixture, '1.0.5', '6')
-        self.assertEqual(result['internal_group_count'], 1)
+        self.assertEqual(result['internal_group_count'], 0)
         self.assertEqual(result['internal_state'], 'IN_BETA_TESTING')
         self.assertFalse(result['expected_internal_group_assigned'])
         self.assertFalse(result['available_for_internal_testing'])
@@ -78,7 +83,7 @@ class StatusTests(unittest.TestCase):
     def test_incomplete_failed_expired_and_unassigned_builds_cannot_pass(self):
         for changes in ({'processing': 'PROCESSING'}, {'processing': 'FAILED'},
                         {'internal': 'READY_FOR_BETA_TESTING'}, {'internal': 'MISSING_EXPORT_COMPLIANCE'},
-                        {'expired': True}, {'group_count': 0}, {'found': False}):
+                        {'expired': True}, {'group_count': 0}, {'found': False}, {'member': False}):
             with self.subTest(changes=changes):
                 fixture = Fixture()
                 for key, value in changes.items():
@@ -87,6 +92,12 @@ class StatusTests(unittest.TestCase):
                 self.assertFalse(result['available_for_internal_testing'])
                 if not fixture.found:
                     self.assertEqual(len(fixture.calls), 2)
+
+    def test_incomplete_group_membership_cannot_confirm_availability(self):
+        fixture = Fixture()
+        fixture.next_page = True
+        with self.assertRaises(status.StatusError):
+            status.read_status(fixture, '1.0.5', '6')
 
     def test_mismatched_marketing_version_stops_without_checking_groups(self):
         fixture = Fixture()
@@ -124,6 +135,24 @@ class StatusTests(unittest.TestCase):
         with patch.object(reader.opener, 'open', side_effect=error), self.assertRaises(status.StatusError) as caught:
             reader.get('/v1/builds', {'filter[app]': status.APP_ID})
         self.assertIn('HTTP 403', str(caught.exception))
+        self.assertNotIn('private', str(caught.exception))
+        self.assertIn('/v1/builds', str(caught.exception))
+        for path, params in [(status.GROUP_BUILDS_PATH, {'limit': '200', 'filter[app]': 'other'}),
+                             (status.GROUP_BUILDS_PATH.replace(status.EXPECTED_INTERNAL_GROUP_ID, BUILD_ID), {'limit': '200'})]:
+            with self.assertRaises(status.StatusError):
+                reader.get(path, params)
+
+    def test_error_diagnostic_prints_only_fixed_path_and_known_parameter(self):
+        class Key:
+            def token(self, path):
+                return 'synthetic-token-never-print'
+        reader = status.AppleReader(Key())
+        response = {'errors': [{'detail': 'private-response-never-print',
+                                'source': {'parameter': 'filter[app]'}}]}
+        error = HTTPError(status.ORIGIN, 400, 'private-title', {}, io.BytesIO(json.dumps(response).encode()))
+        with patch.object(reader.opener, 'open', side_effect=error), self.assertRaises(status.StatusError) as caught:
+            reader.get('/v1/builds', {'filter[app]': status.APP_ID})
+        self.assertIn('parameter filter[app]', str(caught.exception))
         self.assertNotIn('private', str(caught.exception))
 
     def test_jwt_has_valid_p256_signature_short_lifetime_and_exact_get_scope(self):
