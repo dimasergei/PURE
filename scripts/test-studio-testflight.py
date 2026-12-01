@@ -98,6 +98,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn(release.APP_ID, summary)
         self.assertIn('processing', summary)
         self.assertNotIn(PEM, summary)
+        self.assertIn(f'[Open App Store Connect](https://appstoreconnect.apple.com/apps/{release.APP_ID}/distribution)', summary)
+        self.assertNotIn(os.environ['ASC_API_ISSUER_ID'], summary)
+        self.assertNotIn('/teams/', summary)
         self.assertEqual(sum('-exportArchive' in command for command in self.commands), 1)
 
     def test_failed_export_cleans_key_and_does_not_retry_or_claim_success(self):

@@ -172,7 +172,7 @@ def upload():
                    f'- Version: `{metadata["version"]}`; archive build seed: `{metadata["seed"]}`\n'
                    '- Xcode manages the final increasing build number; confirm it in TestFlight.\n'
                    '- Apple processing and internal-group availability still need confirmation.\n'
-                   f'- [Open TestFlight](https://appstoreconnect.apple.com/teams/f2764998-56fb-42c5-ab0e-f31dda883c10/apps/{APP_ID}/testflight)\n')
+                   f'- [Open App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/distribution)\n')
         if os.environ.get('GITHUB_STEP_SUMMARY'):
             with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as handle:
                 handle.write(summary)
