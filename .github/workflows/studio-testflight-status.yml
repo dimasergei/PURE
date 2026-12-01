@@ -7,12 +7,12 @@ on:
       version:
         description: 'Existing uploaded app version to check (read only)'
         required: true
-        default: '1.0.5'
+        default: '1.0.6'
         type: string
       build_number:
         description: 'Existing uploaded build number to check (read only)'
         required: true
-        default: '6'
+        default: '7'
         type: string
 
 permissions:

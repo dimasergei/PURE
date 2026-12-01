@@ -620,7 +620,7 @@ body.st-body .st-dialog.st-options-dialog {
 /* A one-line composer expands with its draft, keeping model and primary
    action together on the right. Pointer focus does not add a white ring. */
 body.st-body #st-composer {
-  display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:end;
+  position:relative; display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:end;
   column-gap:6px; row-gap:0; width:100%; min-width:0;
   padding:7px 8px; border-radius:25px;
   border-color:var(--st-line)!important; background:var(--st-surface); box-shadow:none;
@@ -965,7 +965,7 @@ body.st-body #st-composer.st-steering .st-primary-action{grid-template-columns:3
 /* Translucent attachment menu, anchored to the plus button. */
 .st-body .st-add-menu { left:-4px; bottom:calc(100% + 13px); width:min(282px,calc(100vw - 32px)); max-height:min(390px,calc(var(--st-viewport-height,100dvh) - 110px)); padding:12px; border:1px solid color-mix(in srgb,var(--st-text) 10%,transparent); border-radius:30px; background:color-mix(in srgb,var(--st-surface) 84%,transparent); background-image:linear-gradient(145deg,color-mix(in srgb,var(--st-text) 6%,transparent),transparent 65%); -webkit-backdrop-filter:blur(32px) saturate(150%); backdrop-filter:blur(32px) saturate(150%); box-shadow:0 18px 60px #0005,inset 0 1px 0 #ffffff08; transform-origin:bottom left; overscroll-behavior:contain; animation:none; }
 .st-body .st-add-menu:not([hidden]) { animation:none; }
-.st-body .st-add-menu .st-menu-item { display:flex; align-items:center; gap:16px; min-height:66px; padding:9px 12px; border-radius:19px; font-size:19px; font-weight:450; line-height:1.25; transition:background .14s ease; touch-action:manipulation; }
+.st-body .st-add-menu .st-menu-item { display:flex; align-items:center; gap:16px; min-height:66px; padding:9px 12px; border-radius:19px; font-size:19px; font-weight:450!important; line-height:1.25; transition:background .14s ease; touch-action:manipulation; }
 .st-menu-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%; background:color-mix(in srgb,var(--st-text) 9%,transparent); }
 .st-body .st-menu-icon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .st-body .st-think-option { margin-top:4px; }

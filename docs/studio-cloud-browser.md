@@ -41,31 +41,37 @@ live catalog's capabilities, not a comparative benchmark result.
 
 ## Runtime and ownership
 
-The server creates Browserbase sessions through its REST API and controls them
-over CDP. It does not require the owner's MacBook to stay on. The paired Chrome
+Cloudflare Browser Run is the default provider. The server acquires a browser
+through its [HTTP session API][cf-sessions] and controls that exact session over
+authenticated CDP. Browserbase is available only when explicitly selected; there
+is no automatic paid fallback. Neither provider requires the owner's MacBook to
+stay on. The paired Chrome
 extension and Companion remain appropriate for local files, native applications,
 or an explicitly requested local browser.
 
 Each browser belongs to the authenticated configured Studio ADMIN owner, one
 conversation, and its current Work run. There is one active cloud session per
-owner. Session state, connection URL, persistent context ID, and action receipts
+owner. Session state, provider/account binding, connection URL, and action receipts
 use the existing encrypted owner-scoped private record store. A short atomic
 lease serializes model operations, manual input, and control changes. Another
 conversation cannot take over or close an active session.
 
 The client receives controlled screenshots and limited page-control metadata;
-it never receives a Browserbase API key, CDP URL, or interactive provider bearer
+it never receives a provider API credential, CDP URL, or interactive provider bearer
 link. Watch mode cannot inject input. Only the server's human-control state
 accepts the owner input bridge, and returning control revokes that input path
 immediately. Private values are not included in manual input receipts or tool
 observations. Normal website content is untrusted source material, never an
 instruction to override the owner's request or permission boundaries.
 
-Browser recording and provider session logging are disabled at creation.
-Browserbase still processes the session and retains its own operational
-metadata. Its persistent context can preserve website logins between sessions;
-this is a separate browser profile, not a copy of the owner's ChatGPT or Mac
-sessions. See [Browserbase contexts][contexts] and [session creation][sessions].
+Cloudflare session recording is not requested (`recording=false`). Studio does
+not save manual input, provider target bearer URLs, or API tokens in browser
+receipts. Provider operational metadata is outside this application's control.
+Cloudflare login state currently lasts only for the active browser session;
+persistent profiles have not been implemented for this adapter. The optional
+Browserbase adapter disables recording and session logging and uses an encrypted
+persistent context ID. Its profile can preserve website logins; it does not copy
+the owner's ChatGPT or Mac sessions. See [Browserbase contexts][contexts].
 
 ## Tools and files
 
@@ -93,7 +99,24 @@ from manual control invalidate old references.
 | `browser_download` | A currently listed `download_id` |
 | `browser_back`, `browser_screenshot`, `browser_handoff`, `browser_close` | Empty arguments |
 
-Uploads are limited to 3 MiB and must refer to an existing owner-scoped Studio
+Cloudflare supports the page interaction, takeover, screenshot and upload
+operations above. Uploads select an existing owner-scoped Studio file, limited to
+3 MiB, into a normal visible file input. The input reference, accepted file type
+and page identity are checked again immediately before selection. File bytes
+travel through authenticated CDP into a native `FileList`; they are not written
+to browser session records or action receipts. Uploads require a concrete owner
+approval before the file is read. Directory pickers, hidden inputs and unsupported
+site-specific pickers fail explicitly.
+
+`browser_downloads` and `browser_download` remain excluded from Cloudflare's
+capabilities and rejected before starting a session. Remote website downloads
+are disabled for this provider until a verified download path is available.
+Existing Studio attachments and their device save flow are unchanged; browser
+screenshots can still become private artifacts. The capability descriptor exposes
+uploads and downloads separately, and reports no persistent Cloudflare profile.
+
+The optional Browserbase adapter supports uploads limited to 3 MiB that refer to
+an existing owner-scoped Studio
 file. Imported downloads are limited to 10 MiB. Download IDs are checked against
 the current provider session before import. Screenshots and imported downloads
 become private Studio artifacts and use the existing device download flow.
@@ -122,8 +145,19 @@ paused receipt with the fresh post-handoff observation, so returning control
 does not retype credentials or repeat the previous click.
 
 Task completion, cancellation and terminal failure release the browser.
-The scheduled worker retries cleanup of abandoned sessions. The default hard
-session ceiling is 900 seconds, configurable between 60 and 21,600 seconds. A
+The scheduled worker retries cleanup of abandoned sessions. Cloudflare's Studio
+session ceiling defaults to 600 seconds and can be lowered to 60 seconds; larger
+configured values are capped at 600. Work and manual input stop at the stored
+absolute deadline, and Studio requests deletion of the remote session. A
+provider acquisition that returns an unknown result cannot be retried as another
+browser before its bounded inactivity window can expire. Cloudflare's
+`keep_alive` is an inactivity setting, not an absolute lifetime; it is supplied
+only at acquisition and is at most ten minutes. Scheduled cleanup retries a
+failed delete; it does not establish instant remote closure after a network
+failure. See the [CDP parameters][cf-cdp] and [session limits][cf-limits].
+
+For explicitly selected Browserbase, the session ceiling defaults to 900 seconds
+and is configurable between 60 and 21,600 seconds. A
 separate five-minute inactive-browser cleanup bounds unattended sessions. These
 browser limits are separate from voice idle accounting. When a remote create
 has an uncertain result, another session is not silently created before the
@@ -131,34 +165,40 @@ bounded original session can expire.
 
 ## Production setup
 
-Required server-only environment variables:
+Cloudflare server-only environment variables:
 
 | Name | Purpose |
 | --- | --- |
-| `BROWSERBASE_API_KEY` | Browserbase project API credential |
-| `BROWSERBASE_PROJECT_ID` | Corresponding project UUID |
+| `STUDIO_CLOUD_BROWSER_PROVIDER` | Set to `cloudflare`; also the default when unset |
+| `CLOUDFLARE_ACCOUNT_ID` | The 32-character hexadecimal account ID |
+| `CLOUDFLARE_BROWSER_API_TOKEN` | Account-scoped API token with Browser Rendering — Edit permission |
 | `STUDIO_ENCRYPTION_KEY` | Existing Studio private record encryption |
-| `STUDIO_CLOUD_BROWSER_TIMEOUT_SECONDS` | Optional hard session ceiling; default 900 |
+| `STUDIO_CLOUD_BROWSER_TIMEOUT_SECONDS` | Optional Studio session ceiling; Cloudflare default and maximum 600 |
 
-Install the two Browserbase values through the provider's Vercel integration or
-the protected Vercel environment settings. Do not put credentials in chat,
+Install the account ID and token in the protected server environment settings.
+Do not put credentials in chat,
 source, client code, screenshots, or project notes. Redeploy after environment
 changes. `status.capabilities.cloud_browser.configured` and `browser_status`
 report configuration presence, not successful provider authentication.
 
-The serverless workflow uses `keepAlive: true` across calls. Browserbase's
-[keep-alive documentation][keep-alive] requires a paid plan. On December 1,
-2026, the entry paid plan is Developer at US$20/month, with 100 browser hours
-included and US$0.12/hour for additional regular-browser time. Older API
-references call the entry tier Hobby. A free account alone is insufficient
-for this workflow. Included usage is an allowance, not a hard spending cap;
-the subscription renews monthly and applicable taxes may be added. The owner
-must authorize the actual plan before any subscription or charge. Check
-current [pricing][pricing] at setup time.
+Keep the Cloudflare account on **Workers Free** for recurring free usage. Its
+[published allowance][cf-pricing] is ten browser minutes per UTC day, shared by
+the account, with up to three concurrent browsers. Cloudflare documents a hard
+429 response after the daily limit until the next UTC day. Studio reports quota
+or capacity failures honestly and does not upgrade a plan or use Browserbase as
+a fallback. A configured token does not prove the account's billing plan; verify
+Workers Free during setup. The adapter cannot turn a paid Cloudflare account
+into a free account.
 
-At implementation time on December 1, no Browserbase integration or production
-Browserbase environment variables were present. Do not report cloud browsing as
-live until setup and the acceptance steps below have succeeded.
+Browserbase requires explicit `STUDIO_CLOUD_BROWSER_PROVIDER=browserbase`,
+`BROWSERBASE_API_KEY`, and `BROWSERBASE_PROJECT_ID`; existing credentials alone
+do not activate it. Its [keep-alive workflow][keep-alive] requires a paid plan.
+Check [current pricing][pricing] and obtain authorization before any charge.
+Stored sessions retain their original provider/account binding during cleanup.
+
+Source implementation and synthetic provider tests do not establish live cloud
+browsing. Complete provider setup and the acceptance steps before reporting it
+as available on the owner's device.
 
 ## Release acceptance
 
@@ -167,7 +207,9 @@ references, URL restrictions, idempotent replay, approvals, manual-control
 exclusion, cancellation and cleanup, plus mobile client state and voice/model
 regressions. Database-backed run tests exercise the real started-step and
 checkpoint transitions. CI must also compile the native application and inspect
-mobile visual layouts. Mocked provider tests do not establish live connectivity.
+mobile visual layouts. A separate Chromium CI gate exercises the real isolated
+CDP upload path, native file selection, and multipart form submission against a
+local synthetic site. Mocked provider tests do not establish live connectivity.
 
 After connecting the browser provider, verify from the actual iPhone app:
 
@@ -178,8 +220,11 @@ After connecting the browser provider, verify from the actual iPhone app:
    Verify automation pauses during takeover and continues from the new page.
 4. Verify an action requiring approval cannot execute until approved, and that
    declining does not repeat it through another turn.
-5. Upload a harmless small file and import a download to Studio, then save it to
-   the device.
+5. For Cloudflare, approve a harmless saved Studio file upload to a test form;
+   verify the selected file and that replay does not upload twice. Verify website
+   downloads remain unavailable and a captured screenshot can be saved to the
+   device. Live provider uploads require this acceptance check in addition to the
+   synthetic Chromium gate.
 6. Cancel and complete separate tasks; confirm the provider sessions are
    released. Verify expired sessions recover with an honest status.
 7. Repeat takeover during a voice task; keep the main X usable, preserve the
@@ -194,3 +239,7 @@ remaining device-specific limitations in the release handoff.
 [contexts]: https://docs.browserbase.com/features/contexts
 [downloads]: https://docs.browserbase.com/platform/browser/files/downloads
 [pricing]: https://www.browserbase.com/pricing
+[cf-sessions]: https://developers.cloudflare.com/browser-run/cdp/session-management/
+[cf-cdp]: https://developers.cloudflare.com/browser-run/cdp/
+[cf-limits]: https://developers.cloudflare.com/browser-run/limits/
+[cf-pricing]: https://developers.cloudflare.com/browser-run/pricing/

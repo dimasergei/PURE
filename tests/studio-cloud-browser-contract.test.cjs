@@ -9,7 +9,7 @@ const { fixture } = require('./helpers/studio-storage-fixture.cjs');
 const cloud = require('../lib/studio-cloud-browser');
 const vault = require('../lib/studio-crypto');
 const { problem } = require('../lib/studio-network');
-const env = { BROWSERBASE_API_KEY: 'synthetic-browser-contract-key', BROWSERBASE_PROJECT_ID: '00000000-0000-4000-8000-000000000001', STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString('base64url') };
+const env = { STUDIO_CLOUD_BROWSER_PROVIDER: 'browserbase', BROWSERBASE_API_KEY: 'synthetic-browser-contract-key', BROWSERBASE_PROJECT_ID: '00000000-0000-4000-8000-000000000001', STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString('base64url') };
 let f;
 test.before(async () => { f = await fixture(); });
 test.beforeEach(async () => { await f.reset(); });

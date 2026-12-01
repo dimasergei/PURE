@@ -79,7 +79,11 @@ async function review(browser, width, frames) {
   page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  const shot = name => page.screenshot({ path: path.join(output, width + '-' + name + '.png') });
+  const shot = async name => {
+    // Capture settled surfaces, while keeping continuous voice/activity motion live.
+    await page.evaluate(async () => { await Promise.allSettled(document.getAnimations().filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished)); });
+    return page.screenshot({ path: path.join(output, width + '-' + name + '.png') });
+  };
   const openThread = async () => { await page.locator('#st-history-open').click(); await page.locator('#st-thread-list button').filter({ hasText: 'Mobile design review' }).click(); await page.locator('.st-table-wrap').first().waitFor(); };
   try {
     await page.goto(host.origin + '/admin-studio.html');
@@ -124,8 +128,9 @@ async function review(browser, width, frames) {
     await page.getByLabel('Filter models').selectOption('all'); await page.locator('[data-model="test/paid"]').click();
     await page.locator('#st-add-open').click(); await page.locator('#st-think-harder').waitFor();
     await page.locator('#st-add-menu').evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
-    const menu = await page.locator('#st-add-menu').evaluate(element => ({ labels: [...element.querySelectorAll('button:not([hidden])')].map(button => button.textContent.trim()), rect: { left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right }, blur: getComputedStyle(element).backdropFilter, screen: innerWidth }));
+    const menu = await page.locator('#st-add-menu').evaluate(element => ({ labels: [...element.querySelectorAll('button:not([hidden])')].map(button => button.textContent.trim()), weights: [...element.querySelectorAll('button:not([hidden])')].map(button => getComputedStyle(button).fontWeight), rect: { left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right }, blur: getComputedStyle(element).backdropFilter, screen: innerWidth }));
     assert.deepEqual(menu.labels, ['Camera', 'Photos', 'Files', 'Think harder']);
+    assert.ok(menu.weights.every(weight => weight === '450'), 'The attachment menu keeps its lighter reference typography.');
     assert.ok(menu.rect.left >= 0 && menu.rect.right <= menu.screen);
     assert.match(menu.blur, /blur/); await shot('plus-menu');
     for (const [source, selector] of [['camera', '#st-camera-open'], ['photos', '#st-photos-open'], ['files', '#st-attach-open']]) {
@@ -138,8 +143,9 @@ async function review(browser, width, frames) {
     await page.locator('#st-model-open').click(); await page.locator('#st-reasoning-slider').focus(); await page.locator('#st-reasoning-slider').press('End');
     assert.equal(await page.locator('#st-reasoning-slider').getAttribute('aria-valuetext'), 'Maximum');
     await page.locator('#st-model-popover').evaluate(async element => { await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)); });
-    const reasoning = await page.locator('#st-model-popover').evaluate(element => ({ left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right, screen: innerWidth, blur: getComputedStyle(element).backdropFilter, stops: element.querySelectorAll('.st-reasoning-stops span').length, angle: document.getElementById('st-model-gauge').style.getPropertyValue('--st-gauge-angle') }));
-    assert.ok(reasoning.left >= 0 && reasoning.right <= reasoning.screen, 'The reasoning popover stays within the phone viewport.');
+    const reasoning = await page.locator('#st-model-popover').evaluate(element => { const rect = element.getBoundingClientRect(), composer = document.getElementById('st-composer').getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, screen: innerWidth, viewport: innerHeight, composerTop: composer.top, blur: getComputedStyle(element).backdropFilter, stops: element.querySelectorAll('.st-reasoning-stops span').length, angle: document.getElementById('st-model-gauge').style.getPropertyValue('--st-gauge-angle') }; });
+    assert.ok(reasoning.left >= 0 && reasoning.right <= reasoning.screen && reasoning.top >= 0 && reasoning.bottom <= reasoning.viewport, 'The entire reasoning popover stays within the phone viewport.');
+    assert.ok(reasoning.bottom <= reasoning.composerTop && reasoning.composerTop - reasoning.bottom <= 14, 'The reasoning popover stays anchored just above the composer.');
     assert.match(reasoning.blur, /blur/); assert.equal(reasoning.stops, 5); assert.equal(reasoning.angle, '120deg');
     await shot('reasoning'); await page.locator('#st-reasoning-slider').press('Escape');
     await page.locator('#st-model-popover').waitFor({ state: 'hidden' });
@@ -204,7 +210,16 @@ async function browserScenario(page, host, cloud, shot, voice) {
   await shot(prefix + 'takeover');
   await viewer.getByLabel('Website field').selectOption('field-security-code');
   const privateInput = viewer.getByLabel('Private browser input'); await privateInput.fill('246810');
-  assert.equal(await privateInput.getAttribute('type'), 'password'); await shot(prefix + 'private-input');
+  assert.equal(await privateInput.getAttribute('type'), 'password');
+  const inputUsability = await viewer.evaluate(element => {
+    const luminance = color => { const values = color.match(/[\d.]+/g).slice(0, 3).map(value => { const channel = Number(value) / 255; return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4; }); return values[0] * .2126 + values[1] * .7152 + values[2] * .0722; };
+    const fields = [...element.querySelectorAll('input,select')].map(field => { const style = getComputedStyle(field), fill = style.webkitTextFillColor && style.webkitTextFillColor !== 'currentcolor' ? style.webkitTextFillColor : style.color, foreground = luminance(fill), background = luminance(style.backgroundColor); return { label: field.getAttribute('aria-label'), contrast: (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05), height: field.getBoundingClientRect().height }; });
+    const keys = [...element.querySelectorAll('.st-browser-keys button')].map(button => { const box = button.getBoundingClientRect(), style = getComputedStyle(button), range = document.createRange(); range.selectNodeContents(button); return { label: button.textContent, width: box.width, height: box.height, textWidth: range.getBoundingClientRect().width, contentWidth: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth), textTransform: style.textTransform }; });
+    return { fields, keys };
+  });
+  assert.ok(inputUsability.fields.every(field => field.contrast >= 4.5 && field.height >= 44), 'Private browser fields remain readable and tappable on the dark phone surface.');
+  assert.ok(inputUsability.keys.every(key => key.width >= 44 && key.height >= 44 && key.textWidth <= key.contentWidth + 1 && key.textTransform === 'none'), 'Every browser key has a full touch target and an unclipped label.');
+  await shot(prefix + 'private-input');
   await viewer.getByRole('button', { name: 'Type', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('.st-browser-text')?.disabled);
   assert.equal(await privateInput.inputValue(), '');
@@ -225,7 +240,7 @@ async function browserScenario(page, host, cloud, shot, voice) {
   assert.equal(host.api.runs.length, beforeRuns + 1, 'Returning control resumes the same run.');
   await shot(prefix + 'resumed');
   if (voice) { await page.getByRole('button', { name: 'End voice conversation', exact: true }).click(); await page.locator('#st-voice-session').waitFor({ state: 'hidden' }); }
-  return { voice, placement, viewer: bounds, privateInput: 'masked and absent from chat', resumedSameRun: true, voiceResumedListening: voice };
+  return { voice, placement, viewer: bounds, inputUsability, privateInput: 'masked and absent from chat', resumedSameRun: true, voiceResumedListening: voice };
 }
 async function browserApprovalScenario(page, host, cloud, shot) {
   await page.locator('#st-new-top').click(); await page.locator('[data-mode="work"]').click();

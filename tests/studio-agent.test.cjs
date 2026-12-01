@@ -1339,7 +1339,7 @@ test('cancelled objective work cannot be woken by a new instruction or retry', a
 
 function cloudBrowserFixture(kind = 'handoff') {
   const calls = [], releases = [], receipts = new Map(); let state = 'active', session = null, effects = 0;
-  const browserEnv = { ...env, BROWSERBASE_API_KEY: 'synthetic-browserbase-key', BROWSERBASE_PROJECT_ID: '00000000-0000-4000-8000-000000000001', STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url') };
+  const browserEnv = { ...env, STUDIO_CLOUD_BROWSER_PROVIDER: 'browserbase', BROWSERBASE_API_KEY: 'synthetic-browserbase-key', BROWSERBASE_PROJECT_ID: '00000000-0000-4000-8000-000000000001', STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url') };
   const service = {
     async execute(input) {
       calls.push(structuredClone(input));

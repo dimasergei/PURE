@@ -14,6 +14,7 @@ on:
       - 'scripts/studio-mobile-polish-review.cjs'
       - 'tests/helpers/admin-studio-work-fixture.cjs'
       - 'tests/helpers/admin-studio-browser-fixture.cjs'
+      - 'tests/studio-cloud-browser*'
       - 'vercel.json'
       - '.github/workflows/studio-performance.yml'
   pull_request:
@@ -28,6 +29,7 @@ on:
       - 'scripts/studio-mobile-polish-review.cjs'
       - 'tests/helpers/admin-studio-work-fixture.cjs'
       - 'tests/helpers/admin-studio-browser-fixture.cjs'
+      - 'tests/studio-cloud-browser*'
       - 'vercel.json'
       - '.github/workflows/studio-performance.yml'
   workflow_dispatch:
@@ -71,6 +73,10 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify private CDP file upload in Chromium
+        if: ${{ matrix.browser == 'chromium' }}
+        timeout-minutes: 3
+        run: node tests/studio-cloud-browser-transfer-chromium.cjs
       - name: Assemble the production pages and content-hashed assets
         id: review_assets
         run: npm run build

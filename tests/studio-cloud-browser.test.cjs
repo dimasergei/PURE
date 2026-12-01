@@ -8,7 +8,7 @@ const { JSDOM } = require('jsdom');
 const cloud = require('../lib/studio-cloud-browser');
 const vault = require('../lib/studio-crypto');
 const OWNER = 'a'.repeat(64), OTHER = 'b'.repeat(64), THREAD = randomUUID(), RUN = randomUUID();
-const ENV = { BROWSERBASE_API_KEY: 'bb_synthetic_never_display', BROWSERBASE_PROJECT_ID: randomUUID(), STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 11).toString('base64url') };
+const ENV = { STUDIO_CLOUD_BROWSER_PROVIDER: 'browserbase', BROWSERBASE_API_KEY: 'bb_synthetic_never_display', BROWSERBASE_PROJECT_ID: randomUUID(), STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 11).toString('base64url') };
 function fixture({ records = new Map(), owner = OWNER, html } = {}) {
   let clock = Date.now(), remoteState = 'RUNNING', providerCount = 0, contextCount = 0;
   const requests = [], commands = [], runs = new Map([[RUN, { id: RUN, thread_id: THREAD, status: 'running' }]]);
