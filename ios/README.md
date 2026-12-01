@@ -16,9 +16,9 @@ TestFlight is not required for direct Xcode installation. No signing key, Apple 
 - Live Home order counts, paid order value separated by currency, date ranges and recent orders.
 - Existing Orders, Inventory and Marketing workflows and team permissions.
 - Studio available as a compact or expanded assistant panel; closing the panel preserves its conversation. Work execution belongs to the backend and paired Mac, not the phone process.
-- Native file sharing for downloads, normal iOS attachment pickers, error recovery and foreground event refresh.
+- Native Save/Share for downloads, direct Camera, Photos and Files pickers, error recovery and foreground event refresh.
 
-The native app hosts existing authenticated PURE screen implementations. It follows Shopify's navigation pattern; it does not implement every Shopify service or use Shopify's proprietary code. Studio's existing voice support remains dependent on WebKit capabilities; iPhone keyboard dictation is available. No new push notification or native speech service is claimed in this release.
+The native app hosts existing authenticated PURE screen implementations. Studio voice uses WebKit speech recognition and system speech synthesis, with explicit microphone and speech-recognition permission descriptions. The hosted voice session keeps listening between conversation turns while Studio stays open; backgrounding or closing Studio stops microphone use. Actual voice permission, recognition, playback and Bluetooth behavior require verification on the owner's device. No new push-notification service is included.
 
 ## Verification and release status
 
@@ -26,13 +26,34 @@ The `Build PURE iOS` workflow compiles unsigned Simulator and iPhone release bui
 
 ## Updating an installed app
 
-Version **1.0.3 (build 4)** creates a WebView only when its workspace first opens, even when SwiftUI evaluates the other tab bodies. Opened tabs and Studio retain their existing WebViews, navigation history and drafts. Overlapping tab/view activation callbacks share one real activation; returning from the background or an external page still validates the session. Readiness checks stop after the current document has visibly rendered, and keyboard/layout resizing no longer repeatedly scans an already-ready document.
+Version **1.0.4 (build 5)** adds a small native file bridge to the existing Studio WebView. **Camera** opens the camera, **Photos** opens the system photo library picker, and **Files** opens the document picker directly. Camera and photo-library images become JPEG attachments so Studio's image models can read HEIC photos. The photo picker accesses only the photos the user selects and does not request broad photo-library permission.
+
+**Download** passes the authenticated file's bytes to the app and opens the iOS share sheet, including **Save to Files**. The bridge accepts no remote URL or credential. Its messages must come from the top-level HTTPS Studio page on `getpurelabs.com`, while that session is active. Names are sanitized and decoded sizes are checked against Studio's existing 20 MiB per-file limit. Picker batches accept up to 20 files and 32 MiB total to bound native/web memory; large selections can be attached in multiple batches. Photo decoding and document loading run sequentially, with byte preparation off the main thread. Navigation, sign-out or backgrounding cancels pending picker results so bytes cannot reach a different document. Export copies are temporary and removed after the system share operation finishes.
+
+This version also adds the speech-recognition usage description required by WebKit's recognition service. An already-installed 1.0.3 app will receive the hosted UI improvements, but the native picker bridge and speech-permission fix require rebuilding and installing 1.0.4 over it.
+
+It retains version **1.0.3 (build 4)**'s lazy WebView creation. Opened tabs and Studio retain their existing WebViews, navigation history and drafts. Overlapping tab/view activation callbacks share one real activation; returning from the background or an external page still validates the session. Readiness checks stop after the current document has visibly rendered, and keyboard/layout resizing no longer repeatedly scans an already-ready document.
 
 It retains version 1.0.2's explicit workspace sizing and visible loading indicator until actual page content is ready. A load that has not produced visible content within 30 seconds shows a recoverable **Try again** screen. Readiness callbacks and timers are fenced to their navigation so an old page cannot clear a new page's loading state. The signed-out login hides the tab bar. Debug smoke diagnostics additionally report WebView allocations and bounded readiness-check counts; production checks still validate actual content and do not depend on the diagnostic probe.
 
 It retains version 1.0.1's dark canvas before web styles load, deduplicated startup navigation, and one session check when a workspace returns to the foreground. A failed session refresh releases its waiting state so the next activation can retry. Retained workspaces remain in memory when switching tabs; reactivation refreshes their data instead of reloading the page.
 
-Changes to Studio and the hosted mobile screens are delivered by the website. Native changes in `PureApp.swift` or `StudioWebSession.swift` require building this updated project in Xcode and running it on the same iPhone using the existing team and bundle identifier. Install it over the existing app to preserve its stored website session; deleting the app is unnecessary.
+Changes to Studio and the hosted mobile screens are delivered by the website. Native changes in `PureApp.swift`, `StudioWebSession.swift`, `StudioNativeFiles.swift` or `Info.plist` require building this updated project in Xcode and running it on the same iPhone using the existing team and bundle identifier. Install it over the existing app to preserve its stored website session; deleting the app is unnecessary.
+
+### Native files contract
+
+Only the native 1.0.4+ Studio document exposes `window.PureNativeFiles`. The web UI feature-detects it and keeps standard browser pickers/sharing as a fallback.
+
+```js
+// Run in response to the user's Camera, Photos or Files tap.
+const selected = await window.PureNativeFiles.pick('photos');
+// [{ name, mime, size, base64 }]; cancelling returns [].
+// Decode to a File, then use Studio's existing authenticated upload flow.
+
+await window.PureNativeFiles.save({ name, mime, base64 });
+// { presented: true } means the share sheet is visible. It does not claim
+// that the user completed Save to Files or selected any other share target.
+```
 
 The Home screen keeps the last successful overview visible during refresh and connection errors. Returning within 15 seconds reuses that overview; **Refresh** always requests current data. A request that takes more than 20 seconds ends with a retry message instead of leaving the controls permanently disabled. These overview limits affect a read request only; they do not impose a time limit on Studio work.
 

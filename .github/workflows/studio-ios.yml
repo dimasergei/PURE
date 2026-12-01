@@ -10,8 +10,10 @@ on:
       - 'admin-shipping-labels.*'
       - 'interac-invoice-admin.*'
       - 'admin-theme*'
+      - 'admin-studio*'
       - 'readiness-build.cjs'
       - 'scripts/mobile-app-review.cjs'
+      - 'scripts/studio-mobile-polish-review.cjs'
       - 'scripts/ios-launch-smoke.py'
       - 'scripts/test-ios-launch-smoke.py'
       - '.github/workflows/studio-ios.yml'
@@ -25,8 +27,10 @@ on:
       - 'admin-shipping-labels.*'
       - 'interac-invoice-admin.*'
       - 'admin-theme*'
+      - 'admin-studio*'
       - 'readiness-build.cjs'
       - 'scripts/mobile-app-review.cjs'
+      - 'scripts/studio-mobile-polish-review.cjs'
       - 'scripts/ios-launch-smoke.py'
       - 'scripts/test-ios-launch-smoke.py'
       - '.github/workflows/studio-ios.yml'
@@ -77,6 +81,21 @@ jobs:
           PURE_UI_ROOT: public-build
           PURE_UI_OUTPUT: build/mobile-review/webkit
         run: node scripts/mobile-app-review.cjs
+      - name: Review Studio files, tables, menu, and voice in Chromium
+        if: ${{ !cancelled() && steps.review_assets.outcome == 'success' }}
+        env:
+          PURE_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+          PURE_UI_BROWSER: chromium
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/mobile-review/studio-chromium
+        run: node scripts/studio-mobile-polish-review.cjs
+      - name: Review Studio files, tables, menu, and voice in WebKit
+        if: ${{ !cancelled() && steps.review_assets.outcome == 'success' }}
+        env:
+          PURE_UI_BROWSER: webkit
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/mobile-review/studio-webkit
+        run: node scripts/studio-mobile-polish-review.cjs
       - name: Launch the native app on an iPhone Simulator
         if: ${{ !cancelled() && steps.ios_simulator.outcome == 'success' && steps.ios_device.outcome == 'success' }}
         timeout-minutes: 8

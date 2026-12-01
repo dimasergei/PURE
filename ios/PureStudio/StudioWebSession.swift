@@ -57,6 +57,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     private var smokePage: [String: Any] = [:]
     #endif
     private var downloadPaths: [ObjectIdentifier: URL] = [:]
+    private var nativeFiles: StudioNativeFiles?
+    private var fileIdentity = ""
     private weak var dialogController: UIAlertController?
     private var cancelDialog: (() -> Void)?
 
@@ -71,10 +73,18 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         configuration.processPool = Self.pool
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.3"
+        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.4"
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
+          if (location.pathname === '/admin-studio.html' && window.webkit?.messageHandlers?.pureFiles) {
+            const bridge = window.webkit.messageHandlers.pureFiles;
+            Object.defineProperty(window, 'PureNativeFiles', {value:Object.freeze({
+              version:1,
+              pick: kind => bridge.postMessage({type:'pick',kind}),
+              save: file => bridge.postMessage({type:'save',name:file.name,mime:file.mime,base64:file.base64})
+            })});
+          }
           let foreground = true, refreshing = null, paintQueued = false, contentReported = false;
           const checks = {content:0,page:0,styles:0,reports:0};
           const inspectVisibility = () => {
@@ -189,7 +199,11 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         """
         configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.add(self, name: "pureApp")
+        let files = StudioNativeFiles()
+        files.isActive = { [weak self] in self?.isForeground == true }
+        configuration.userContentController.addScriptMessageHandler(files, contentWorld: .page, name: "pureFiles")
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        files.webView = webView; nativeFiles = files
         webView.navigationDelegate = self; webView.uiDelegate = self
         webView.isOpaque = false; webView.backgroundColor = UIColor(white: 0.035, alpha: 1)
         webView.overrideUserInterfaceStyle = .dark
@@ -210,6 +224,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         pendingNavigation = webView.load(URLRequest(url: url))
     }
     private func beginContentLoad() {
+        nativeFiles?.invalidate()
         navigationGeneration += 1; navigationStartedAt = Date(); navigationStage = "starting"; responseStatus = nil
         contentReady = false; contentInspectionGeneration = nil; contentInspectionRequested = false; contentInspectionCount = 0
         #if DEBUG
@@ -334,6 +349,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     func refreshIdentity() { guard loaded else { return }; webView.evaluateJavaScript("window.PureAdminAuth?.refresh().catch(() => {})", completionHandler: nil) }
     func background() {
         isForeground = false
+        nativeFiles?.invalidate()
         contentDeadline?.cancel(); contentDeadline = nil
         dismissDialog()
         // Unopened tabs have no WebView to suspend. Do not allocate one merely
@@ -347,6 +363,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https", message.frameInfo.securityOrigin.host == "getpurelabs.com", [0, 443].contains(message.frameInfo.securityOrigin.port), let body = message.body as? [String: Any] else { return }
         if body["type"] as? String == "identity" {
+            let nextIdentity = "\(body["authenticated"] as? Bool == true):\(body["username"] as? String ?? ""):\(body["role"] as? String ?? ""):\((body["workspaces"] as? [String] ?? []).sorted().joined(separator: ","))"
+            if nextIdentity != fileIdentity { nativeFiles?.invalidate(); fileIdentity = nextIdentity }
             onIdentity?(body["authenticated"] as? Bool == true, body["username"] as? String ?? "", body["role"] as? String ?? "", body["workspaces"] as? [String] ?? [])
         } else if body["type"] as? String == "content-ready", body["path"] as? String == requestedURL?.path {
             // Inspect the current document; an old document's delayed message

@@ -10,7 +10,7 @@
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null;
-  let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null;
+  let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null, thinkHarder = false, addMenuAnimation = null;
   const enhanced = () => ['ready', 'needs_connection', 'error'].includes(state.status?.capabilities?.agent?.state);
   const node = (tag, cls, text) => { const value = document.createElement(tag); if (cls) value.className = cls; if (text !== undefined) value.textContent = text; return value; };
   const button = (text, cls, action) => { const value = node('button', cls || 'st-button', text); value.type = 'button'; if (action) value.addEventListener('click', action); return value; };
@@ -54,7 +54,27 @@
   if (!panelMedia?.matches) { historyVisible = panelPrefs.history === true; summaryVisible = panelPrefs.summary === true; }
   const panelMobile = () => Boolean(panelMedia?.matches);
   function savePanels() { if (!panelMobile()) { panelPrefs = { history: historyVisible, summary: summaryVisible }; try { localStorage.setItem(panelKey, JSON.stringify(panelPrefs)); } catch {} } }
-  function closeAddMenu(restore = false) { $('add-menu').hidden = true; $('add-open').setAttribute('aria-expanded', 'false'); if (restore) $('add-open').focus(); }
+  function closeAddMenu(restore = false) {
+    const menu = $('add-menu'), wasOpen = $('add-open').getAttribute('aria-expanded') === 'true';
+    $('add-open').setAttribute('aria-expanded', 'false'); menu.inert = true;
+    addMenuAnimation?.cancel(); addMenuAnimation = null;
+    if (wasOpen && !menu.hidden && typeof menu.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const animation = addMenuAnimation = menu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.96)' }], { duration: 150, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      animation.finished.then(() => { if (addMenuAnimation === animation) { menu.hidden = true; animation.cancel(); addMenuAnimation = null; } }).catch(() => {});
+    } else menu.hidden = true;
+    if (restore) $('add-open').focus();
+  }
+  function openAddMenu(focus = false) {
+    const menu = $('add-menu'); addMenuAnimation?.cancel(); addMenuAnimation = null;
+    menu.hidden = false; menu.inert = false; $('add-open').setAttribute('aria-expanded', 'true');
+    if (typeof menu.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) addMenuAnimation = menu.animate([{ opacity: 0, transform: 'translateY(10px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 210, easing: 'cubic-bezier(.16,1,.3,1)' });
+    if (focus) menu.querySelector('button:not([hidden]):not(:disabled)')?.focus();
+  }
+  function supportsThinkHarder() {
+    const model = state.models.find(item => item.id === state.routing.model_id);
+    return enhanced() && !state.routing.mode.startsWith('auto_') && model?.reasoning_effort_options?.includes('high') === true;
+  }
+  const requestRouting = () => ({ ...state.routing, ...(thinkHarder && supportsThinkHarder() ? { reasoning_effort: 'high' } : {}) });
   function applyPanels() {
     const mobile = panelMobile(), historyOpen = historyVisible || (!mobile && historyPreview), overlay = mobile && (historyOpen || summaryVisible);
     $('history').hidden = !historyOpen; $('history').inert = !historyOpen;
@@ -267,12 +287,15 @@
     $('send').title = 'Send with ' + routingDescription();
     $('mode').hidden = !modern;
     for (const item of $('mode').querySelectorAll('button')) { item.setAttribute('aria-pressed', String(item.dataset.mode === state.mode)); item.disabled = busy; }
-    $('attach-open').hidden = !modern; $('attach-open').disabled = busy;
-    $('workspace-open').hidden = !modern; $('mobile-workspace').hidden = !modern; $('workspace-links').hidden = !modern;
+    for (const id of ['camera-open', 'photos-open', 'attach-open']) { $(id).hidden = !modern; $(id).disabled = busy; }
+    const reasoningAvailable = supportsThinkHarder(); if (!reasoningAvailable) thinkHarder = false;
+    $('think-harder').hidden = !reasoningAvailable; $('think-harder').disabled = busy; $('think-harder').setAttribute('aria-checked', String(thinkHarder));
+    $('composer').classList.toggle('st-thinking-enabled', thinkHarder);
+    $('workspace-open').hidden = !modern; $('workspace-links').hidden = !modern;
     for (const item of $('add-menu').querySelectorAll('[data-st-files],[data-st-workspace]')) item.hidden = !modern;
     $('save-status').textContent = state.loading ? 'Loading…' : state.busy ? 'Saving…' : state.streaming ? 'Writing…' : state.thread.active_request ? 'Reply running' : state.thread.id ? 'Saved' : 'Draft';
     $('save-status').dataset.state = state.loading || state.busy || state.streaming || state.thread.active_request ? 'busy' : state.thread.id ? 'saved' : 'new';
-    $('input-help').textContent = modern && workspace?.canRun() === false ? 'This project is archived. Start a new chat or choose another project.' : !readyToSend() ? 'Draft now. Connect Venice AI to send.' : unavailableFreeRouting() ? 'Choose a credit-funded model to send.' : modern ? state.mode === 'work' ? paidRouting() ? 'Work uses enabled tools · Provider credits' : 'Work uses enabled tools · Free by default' : 'Chat uses no external tools' : !model ? 'Choose a model to send.' : !state.models.some(item => item.id === model) ? 'Refresh the catalogue or choose another model.' : 'Enter sends · Shift + Enter adds a line';
+    $('input-help').textContent = modern && workspace?.canRun() === false ? 'This project is archived. Choose an active project.' : !readyToSend() ? 'Connect a model provider to send.' : unavailableFreeRouting() ? 'Choose a model to send.' : !modern && !model ? 'Choose a model to send.' : !modern && !state.models.some(item => item.id === model) ? 'Refresh models or choose another model.' : '';
     for (const row of document.querySelectorAll('.st-thread-row')) row.disabled = Boolean(state.busy || state.streaming);
     resizeComposer(); renderSummary();
   }
@@ -295,12 +318,13 @@
   // Build Markdown with text nodes only. Raw HTML and remote images remain inert text.
   function inline(parent, text, depth = 0) {
     if (depth > 4) { parent.append(document.createTextNode(text)); return; }
-    const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;
+    const pattern = /(\\[\\`*_{}\[\]()#+.!|>\-]|`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;
     let start = 0, match;
     while ((match = pattern.exec(text))) {
       parent.append(document.createTextNode(text.slice(start, match.index)));
       const token = match[0]; let element;
-      if (token.startsWith('`')) element = node('code', null, token.slice(1, -1));
+      if (token.startsWith('\\')) element = document.createTextNode(token.slice(1));
+      else if (token.startsWith('`')) element = node('code', null, token.slice(1, -1));
       else if (token.startsWith('**') || token.startsWith('__')) { element = node('strong'); inline(element, token.slice(2, -2), depth + 1); }
       else if (token.startsWith('*')) { element = node('em'); inline(element, token.slice(1, -1), depth + 1); }
       else {
@@ -316,9 +340,18 @@
     parent.append(document.createTextNode(text.slice(start)));
   }
   function markdown(target, content) {
+    const scrollPositions = [...target.querySelectorAll('.st-table-wrap')].map(item => item.scrollLeft); let tableIndex = 0;
     target.replaceChildren();
     const lines = content.replace(/\r\n?/g, '\n').split('\n');
-    const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(value => value.trim());
+    const cells = line => {
+      const text = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, ''), result = []; let cell = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        if (text[i] === '\\' && i + 1 < text.length) { cell += text[i] + text[++i]; continue; }
+        if (text[i] === '`') quoted = !quoted;
+        if (text[i] === '|' && !quoted) { result.push(cell.trim()); cell = ''; } else cell += text[i];
+      }
+      result.push(cell.trim()); return result;
+    };
     for (let index = 0; index < lines.length;) {
       const line = lines[index];
       if (!line.trim()) { index++; continue; }
@@ -329,10 +362,20 @@
       }
       if (index + 1 < lines.length && line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[index + 1])) {
         const wrapper = node('div', 'st-table-wrap'), table = node('table'), head = node('thead'), row = node('tr'), body = node('tbody');
-        for (const text of cells(line)) { const th = node('th'); th.scope = 'col'; inline(th, text); row.append(th); }
+        const headers = cells(line), alignments = cells(lines[index + 1]).map(value => /^:.*:$/.test(value) ? 'center' : /:$/.test(value) ? 'right' : 'left');
+        wrapper.tabIndex = 0; wrapper.setAttribute('role', 'region'); wrapper.setAttribute('aria-label', 'Table. Scroll horizontally to see all columns.');
+        for (const [column, text] of headers.entries()) { const th = node('th'); th.scope = 'col'; th.style.textAlign = alignments[column]; inline(th, text); row.append(th); }
         head.append(row); table.append(head, body); index += 2;
-        while (index < lines.length && lines[index].includes('|') && lines[index].trim()) { const tr = node('tr'); for (const text of cells(lines[index++])) { const td = node('td'); inline(td, text); tr.append(td); } body.append(tr); }
-        wrapper.append(table); target.append(wrapper); continue;
+        while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
+          const tr = node('tr'), values = cells(lines[index++]);
+          for (let column = 0; column < headers.length; column++) {
+            const text = values[column] || '', td = node('td'); td.style.textAlign = alignments[column]; inline(td, text);
+            if (/^[\s~≈+−–\-($€£¥]*\d[\d,.\s]*(?:%|[A-Z]{3})?\)?\s*$/.test(td.textContent)) td.classList.add('st-cell-numeric');
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+        wrapper.append(table); target.append(wrapper); wrapper.scrollLeft = scrollPositions[tableIndex++] || 0; continue;
       }
       const heading = /^(#{1,6})\s+(.+)$/.exec(line);
       if (heading) { const title = node('h' + Math.min(heading[1].length + 1, 4)); inline(title, heading[2]); target.append(title); index++; continue; }
@@ -873,7 +916,7 @@
     }
     catch (error) { if (current()) { state.preparing = null; state.busy = false; notice(failure(error) + (error.code === 'REQUEST_TIMEOUT' ? ' Your message was not submitted; your draft is still here.' : ''), true); controls(); renderRun(); } return false; }
     if (!current()) return false;
-    const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: { ...state.routing }, enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
+    const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: requestRouting(), enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
     const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
     state.preparing = null; state.busy = false; $('input').value = ''; drafts.delete(currentDraftKey()); files?.clearSelection();
     state.thread.messages.push({ role: 'user', content: message || 'Attached: ' + attachments.map(file => file.name).join(', '), request_id: requestId, status: 'completed' }, { role: 'assistant', content: '', status: 'pending', request_id: requestId }); render(true);
@@ -1023,13 +1066,13 @@
     reset(); state.identity = auth.username; $('app').hidden = false; $('login').hidden = true; render();
     const epoch = state.epoch;
     await Promise.allSettled([loadStatus(), loadModels(), loadThreads()]);
-    if (alive(epoch) && enhanced() && location.hash === '#connections') { history.replaceState(null, '', location.pathname + location.search); workspace?.open('connections', $('mobile-workspace')); }
+    if (alive(epoch) && enhanced() && location.hash === '#connections') { history.replaceState(null, '', location.pathname + location.search); workspace?.open('connections', $('workspace-open')); }
   }
   const moduleContext = {
     node, button, api, allowed, alive, epoch: () => state.epoch, openDialog, closeDialog,
     setDialogCleanup: cleanup => { dialogCleanup = cleanup; }, notice, controls,
-    thread: () => state.thread, projectId: () => state.projectId, status: () => state.status,
-    routing: () => ({ ...state.routing }), models: () => state.models,
+    identity: () => state.identity, thread: () => state.thread, projectId: () => state.projectId, status: () => state.status,
+    routing: requestRouting, models: () => state.models,
     ensureThread: async () => { if (!state.thread.id) await persist(); return state.thread; },
     onProject: id => { state.projectId = id || null; renderHistory(); files?.clearSelection(); void files?.load(); },
     openRun: async id => { const epoch = state.epoch; const result = await api('run&id=' + encodeURIComponent(id)); if (!alive(epoch)) return; if (!uuidPattern.test(result.run?.thread_id || '')) throw new Error('This task’s conversation is unavailable.'); closeDialog(); await selectThread(result.run.thread_id, true); },
@@ -1046,7 +1089,7 @@
   if (window.PureStudioModules?.workspace) workspace = window.PureStudioModules.workspace({ ...moduleContext, projectSelect: node('select'), openFiles: trigger => files?.open(trigger) });
   let runPaint = null; const spokenRuns = new Set();
   if (window.PureStudioModules?.runs) runs = window.PureStudioModules.runs({ ...moduleContext,
-    onChange: run => { if (['waiting', 'failed', 'cancelled'].includes(run?.status)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
+    onChange: run => { if (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
     onText: (text, run) => {
       if (run.thread_id && run.thread_id !== state.thread.id) return;
       let message = state.thread.messages.findLast(item => item.role === 'assistant' && item.request_id === run.request_id && item.status === 'pending');
@@ -1070,10 +1113,9 @@
   });
   $('voice-open').hidden = !voice; $('voice-open').onclick = () => voice?.open($('voice-open')); $('voice-stop').onclick = () => voice?.stop();
   $('voice-conversation').onclick = () => voice?.openConversation?.($('voice-conversation'));
-  $('dictate-menu').hidden = !voice; $('dictate-menu').onclick = () => voice?.open($('dictate-menu'));
-  $('attach-open').onclick = () => filesPanel($('attach-open'));
+  for (const [id, kind] of [['camera-open', 'camera'], ['photos-open', 'photos'], ['attach-open', 'files']]) $(id).onclick = () => { closeAddMenu(); void files?.pick(kind, $('add-open')); };
+  $('think-harder').onclick = () => { if (!locked() && supportsThinkHarder()) { thinkHarder = !thinkHarder; controls(); closeAddMenu(true); } };
   $('workspace-open').onclick = settingsDialog;
-  $('mobile-workspace').onclick = () => workspacePanel('projects', $('mobile-workspace'));
   for (const item of document.querySelectorAll('[data-st-workspace]')) item.onclick = () => workspacePanel(item.dataset.stWorkspace, item);
   for (const item of document.querySelectorAll('[data-st-files]')) item.onclick = () => filesPanel(item);
   for (const item of $('mode').querySelectorAll('button')) item.onclick = () => { if (!locked()) { state.modeRevision++; state.mode = item.dataset.mode; controls(); } };
@@ -1116,8 +1158,9 @@
     new ResizeObserver(entries => { const next = entries[0]?.contentRect.width; if (next > 0 && next !== width) { width = next; resizeComposer(true); } }).observe($('composer'));
   }
   document.fonts?.ready.then(() => resizeComposer(true));
-  $('add-open').onclick = () => { const open = $('add-menu').hidden; $('add-menu').hidden = !open; $('add-open').setAttribute('aria-expanded', String(open)); if (open) $('add-menu').querySelector('button:not([hidden]):not(:disabled)')?.focus(); };
-  $('add-open').addEventListener('keydown', event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); if ($('add-menu').hidden) $('add-open').click(); if (event.key === 'ArrowUp') [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')].at(-1)?.focus(); } });
+  $('add-open').onpointerdown = event => { if (event.pointerType === 'touch' && document.activeElement === $('input')) event.preventDefault(); };
+  $('add-open').onclick = event => { if ($('add-open').getAttribute('aria-expanded') === 'true') closeAddMenu(); else openAddMenu(event.detail === 0); };
+  $('add-open').addEventListener('keydown', event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); if ($('add-open').getAttribute('aria-expanded') !== 'true') openAddMenu(true); if (event.key === 'ArrowUp') [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')].at(-1)?.focus(); } });
   $('add-menu').addEventListener('keydown', event => { const items = [...$('add-menu').querySelectorAll('button:not([hidden]):not(:disabled)')]; if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const current = items.indexOf(document.activeElement), index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items[index]?.focus(); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAddMenu(true); } else if (event.key === 'Tab') { event.preventDefault(); closeAddMenu(); (event.shiftKey ? $('add-open') : $('input')).focus(); } });
   $('mode').addEventListener('keydown', event => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || locked()) return; const items = [...$('mode').querySelectorAll('button:not(:disabled)')], current = items.indexOf(document.activeElement); if (current < 0) return; event.preventDefault(); const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length; items[index]?.click(); items[index]?.focus(); });
   document.addEventListener('pointerdown', event => { if (!event.target.closest('.st-add-container')) closeAddMenu(); });

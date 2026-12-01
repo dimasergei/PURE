@@ -8,6 +8,8 @@ const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const id = n => '11111111-1111-4111-8111-' + String(n).padStart(12, '0');
 const models = [{ id: 'test/free', name: 'Free model', free_eligible: true, cost_kind: 'free', pricing: { prompt: '0', completion: '0' }, context_length: 128000, supported_parameters: ['tools'] }, { id: 'test/paid', name: 'Paid model', free_eligible: false, cost_kind: 'paid', pricing: { prompt: '0.000001', completion: '0.000002' }, context_length: 128000, supported_parameters: ['tools'] }];
 const { fixture } = require('./helpers/admin-studio-work-fixture.cjs');
+const { modelCatalog } = require('./helpers/studio-model-catalog-fixture.cjs');
+const venice = require('./helpers/studio-venice-fixture.cjs');
 async function harness(t, api = fixture(), speech = false) {
   const errors = [], virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', error => { if (!/navigation/.test(error.message)) errors.push(error.message); });
   const dom = new JSDOM(html, { url: 'https://getpurelabs.com/admin-studio.html' + (api.initialHash || ''), runScripts: 'outside-only', virtualConsole }), { window } = dom;
@@ -16,13 +18,20 @@ async function harness(t, api = fixture(), speech = false) {
   window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   api.recognitions = []; api.spoken = []; api.speechCancelled = 0;
   api.previewUrls = []; api.revokedUrls = []; window.URL.createObjectURL = value => { api.previewUrls.push(value); return 'blob:fixture-image-' + api.previewUrls.length; }; window.URL.revokeObjectURL = value => api.revokedUrls.push(value);
-  if (speech) { window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; } stop() { this.onend?.(); } abort() { this.aborted = true; } }; window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } }; window.speechSynthesis = { speak(value) { api.spoken.push(value.text); }, cancel() { api.speechCancelled++; } }; }
+  if (speech) { window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } }; window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } }; window.speechSynthesis = { speak(value) { if (value.text) api.spoken.push(value.text); }, cancel() { api.speechCancelled++; } }; }
   Object.defineProperty(window.navigator, 'clipboard', { value: { async writeText() {} } });
   for (let i = 0; i < sources.length; i++) { window.eval(sources[i]); if (i === 0) await window.PureAdminAuth.ready(); if (i === 1) window.document.dispatchEvent(new window.Event('DOMContentLoaded')); }
   await settle(); const doc = window.document, $ = key => doc.getElementById('st-' + key);
   t.after(() => { window.dispatchEvent(new window.Event('pagehide')); window.close(); assert.deepEqual(errors, []); });
   const click = text => { const target = [...$('dialog-content').querySelectorAll('button')].find(item => item.textContent === text); assert.ok(target, text); target.click(); };
-  return { api, window, doc, $, click, async send(text) { $('input').value = text; $('input').dispatchEvent(new window.Event('input')); $('composer').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await settle(); }, async panel(tab) { $('mobile-workspace').click(); await settle(); if (tab !== 'Projects') { click(tab); await settle(); } }, async upload(type = 'text/plain') { $('attach-open').click(); const input = $('dialog-content').querySelector('input[type=file]'), file = new window.File(['The supplier lead time is 12 days.'], 'quote.txt', { type }); Object.defineProperty(input, 'files', { value: [file], configurable: true }); input.dispatchEvent(new window.Event('change')); await settle(); return file; } };
+  const openSidebar = () => { if ($('dialog').open) $('dialog-close').click(); if ($('history').hidden) $('history-open').click(); };
+  const settings = async () => { openSidebar(); $('workspace-open').click(); await settle(); assert.equal($('dialog-title').textContent, 'Studio settings'); };
+  const openFiles = async () => { openSidebar(); doc.querySelector('#st-workspace-links [data-st-files]').click(); await settle(); assert.equal($('dialog-title').textContent, 'Files'); };
+  return { api, window, doc, $, click, settings, openFiles,
+    async send(text) { $('input').value = text; $('input').dispatchEvent(new window.Event('input')); $('composer').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await settle(); },
+    async panel(tab) { await settings(); click({ Projects: 'Projects and instructions', Memory: 'Saved memory', Tasks: 'Scheduled tasks', Connections: 'Connected accounts', Computer: 'Computer access' }[tab]); await settle(); },
+    async upload(type = 'text/plain') { await openFiles(); const input = $('dialog-content').querySelector('input[type=file]'), file = new window.File(['The supplier lead time is 12 days.'], 'quote.txt', { type }); assert.ok(input, 'saved Files opens its real upload input'); Object.defineProperty(input, 'files', { value: [file], configurable: true }); input.dispatchEvent(new window.Event('change')); await settle(); return file; }
+  };
 }
 const calls = (api, action) => api.calls.filter(call => call.action === action);
 const submit = (h, form) => form.dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -41,6 +50,41 @@ test('Auto Free sends without manual selection; Chat has no external tools and s
   const body = calls(h.api, 'run_start')[0].body; assert.deepEqual(body.routing, { mode: 'auto_free' }); assert.equal(body.mode, 'chat'); assert.deepEqual(body.enabled_connection_ids, []);
   assert.match(h.$('messages').textContent, /A useful result/); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /Free model.*free.*Eligible for this task/); assert.equal(calls(h.api, 'chat').length, 0);
 });
+test('Think harder uses the actual public catalog capabilities and the toggle changes the actual Work request', async t => {
+  const api = fixture(), capable = venice.model({ ...models[0], supported_parameters: ['tools', 'reasoning'] });
+  capable.model_spec.capabilities.reasoningEffortOptions = ['low', 'high'];
+  const medium = venice.model({ ...models[0], id: 'test/medium', name: 'Medium effort only', supported_parameters: ['tools', 'reasoning'] });
+  medium.model_spec.capabilities.reasoningEffortOptions = ['low', 'medium'];
+  api.models = (await modelCatalog({ veniceModels: [capable, medium, venice.model({ ...models[0], id: 'test/plain', name: 'Reasoning name without effort options', supported_parameters: ['tools', 'reasoning'] })] })).body.models;
+  const h = await harness(t, api), harder = h.$('think-harder');
+  assert.equal(harder.hidden, true, 'automatic routing must not promise support from an unselected model');
+  await h.send('Use the default route.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
+  const select = async id => { h.$('model-open').click(); h.doc.querySelector('[data-model="' + id + '"]').click(); await settle(); };
+  await select('test/free'); assert.equal(harder.hidden, false); assert.equal(harder.getAttribute('aria-checked'), 'false');
+  await h.send('Use the selected model normally.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
+  const beforeToggle = calls(api, 'run_start').length; h.$('add-open').click(); harder.click();
+  assert.equal(harder.getAttribute('aria-checked'), 'true'); assert.equal(h.$('add-open').getAttribute('aria-expanded'), 'false'); assert.equal(calls(api, 'run_start').length, beforeToggle);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Analyze this with extra reasoning.');
+  assert.equal(calls(api, 'run_start').at(-1).body.mode, 'work'); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_free', model_id: 'test/free', reasoning_effort: 'high' });
+  h.$('add-open').click(); harder.click(); await h.send('Use ordinary effort again.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
+  h.$('add-open').click(); harder.click(); await select('test/plain'); assert.equal(harder.hidden, true); assert.equal(harder.getAttribute('aria-checked'), 'false');
+  await select('test/medium'); assert.equal(harder.hidden, true, 'an advertised effort setting without high is not eligible');
+  await select('test/free'); assert.equal(harder.hidden, false); assert.equal(harder.getAttribute('aria-checked'), 'false', 'unsupported selection clears the prior override');
+});
+
+test('Think harder preserves an explicitly selected paid OpenAI route without silently changing provider or budget', async t => {
+  const api = fixture(); api.models = (await modelCatalog({ veniceModels: [venice.model(models[0])], openaiModels: ['gpt-6-luna', 'gpt-4.1-mini'] })).body.models;
+  const h = await harness(t, api); assert.equal(h.$('think-harder').hidden, true);
+  h.$('model-open').click(); const category = h.$('dialog-content').querySelector('select'); category.value = 'openai'; category.dispatchEvent(new h.window.Event('change'));
+  h.doc.querySelector('[data-model="openai/gpt-6-luna"]').click(); await settle();
+  assert.equal(h.$('think-harder').hidden, false); h.$('add-open').click(); h.$('think-harder').click(); await h.send('Consider the alternatives.');
+  assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_paid', model_id: 'openai/gpt-6-luna', allow_paid: true, reasoning_effort: 'high' });
+  assert.equal(calls(api, 'run_start').at(-1).body.mode, 'chat'); assert.equal(calls(api, 'run_start').length, 1);
+  h.$('model-open').click(); h.doc.querySelector('[data-model="openai/gpt-4.1-mini"]').click(); await settle();
+  assert.equal(h.$('think-harder').hidden, true, 'the public legacy OpenAI record does not promise reasoning support');
+  assert.equal(h.$('think-harder').getAttribute('aria-checked'), 'false');
+});
+
 test('an explicit Work selection wins over a late saved Chat run response', async t => {
   const api = fixture(), h = await harness(t, api); await h.send('Saved Chat task.'); const threadId = api.runs[0].thread_id;
   h.$('new').click(); await settle(); api.holdRunsList = true; h.doc.querySelector('[data-thread-id="' + threadId + '"]').click(); await settle();
@@ -277,7 +321,8 @@ test('a late Venice catalogue updates an open picker without approving credit us
 });
 test('voice cannot start credit-funded inference until a paid route is selected', async t => {
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api, true);
-  h.$('voice-conversation').click(); h.click('Start conversation'); await settle();
+  h.$('voice-conversation').click(); await settle();
+  assert.ok(h.$('dialog-content').querySelector('.st-voice-control[aria-label="Resume voice"]'), 'blocked voice exposes its round resume control');
   assert.match(h.$('dialog-content').textContent, /Choose a credit-funded model before starting voice/);
   assert.equal(api.recognitions.length, 0); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
@@ -298,7 +343,7 @@ test('an attachment-only send supplies a readable review request accepted by the
   assert.equal(calls(h.api, 'run_start')[0].body.message.attachment_ids.length, 1);
 });
 test('saved files can be reused in another conversation without uploading them again', async t => {
-  const h = await harness(t); await h.upload(); const file = h.api.files[0]; h.$('dialog-close').click(); h.$('new').click(); await settle(); h.$('attach-open').click(); await settle();
+  const h = await harness(t); await h.upload(); const file = h.api.files[0]; h.$('dialog-close').click(); h.$('new').click(); await settle(); await h.openFiles();
   const scope = h.$('dialog-content').querySelector('[name=file_scope]'); scope.value = 'workspace'; scope.dispatchEvent(new h.window.Event('change')); await settle(); h.click('Attach'); h.$('dialog-close').click(); await h.send('Review the saved file.');
   assert.deepEqual(calls(h.api, 'run_start')[0].body.message.attachment_ids, [file.id]); assert.equal(h.api.uploads.length, 1);
 });
@@ -313,6 +358,31 @@ test('artifact ID events resolve saved metadata and image previews use a private
   h.$('dialog-close').click(); assert.deepEqual(api.revokedUrls, ['blob:fixture-image-1']);
   api.downloadMime = 'text/html'; h.$('artifacts').querySelector('button').click(); await settle(); assert.equal(h.$('dialog-content').querySelector('img'), null); assert.match(h.$('dialog-content').textContent, /cannot be safely previewed/);
 });
+test('an artifact can be closed, found in saved Files, downloaded natively, and restored without deletion', async t => {
+  const api = fixture(); api.mode = 'hold'; api.downloadBody = 'a,b\n'; api.downloadMime = 'text/csv';
+  const h = await harness(t, api), saved = [];
+  h.window.PureNativeFiles = { async save(payload) { saved.push(payload); return { presented: true }; } };
+  await h.send('Create the export.'); const run = api.runs[0];
+  api.artifact(run, { id: id(97), name: 'export.csv', mime: 'text/csv', size: 4, status: 'ready', kind: 'artifact', version: 1, thread_id: run.thread_id, extraction: { status: 'ready' } }); await settle();
+  const dismiss = h.$('artifacts').querySelector('[aria-label="Hide export.csv from conversation"]'); assert.ok(dismiss); dismiss.click();
+  assert.equal(h.$('artifacts').hidden, true); assert.equal(api.files.length, 1); assert.equal(calls(api, 'file_delete').length, 0);
+  api.finish(run); await settle(); assert.equal(h.$('artifacts').hidden, true, 'terminal file refresh preserves the closed state');
+  await h.openFiles(); assert.match(h.$('dialog-content').textContent, /export.csv/); h.click('Download'); await settle();
+  assert.equal(saved.length, 1); assert.equal(saved[0].name, 'export.csv'); assert.equal(Buffer.from(saved[0].base64, 'base64').toString(), 'a,b\n');
+  assert.equal(api.downloads[0].credentials, 'omit'); assert.equal(calls(api, 'file_delete').length, 0);
+  h.click('Show in chat'); assert.equal(h.$('artifacts').hidden, false); assert.match(h.$('artifacts').textContent, /export.csv/);
+});
+
+test('the plus menu immediately opens the selected native picker without opening the saved-file dialog', async t => {
+  const h = await harness(t), picked = [];
+  h.window.PureNativeFiles = { pick(kind) { picked.push(kind); return Promise.resolve([]); } };
+  for (const [control, kind] of [['camera-open', 'camera'], ['photos-open', 'photos'], ['attach-open', 'files']]) {
+    h.$('add-open').click(); h.$(control).click(); assert.equal(picked.at(-1), kind);
+    assert.equal(h.$('add-open').getAttribute('aria-expanded'), 'false'); assert.equal(h.$('dialog').open, false); await settle();
+  }
+  assert.deepEqual(picked, ['camera', 'photos', 'files']); assert.equal(calls(h.api, 'upload_init').length, 0); assert.equal(calls(h.api, 'run_start').length, 0);
+});
+
 test('interactive HTML previews remain in an opaque sandbox with a restrictive injected policy and byte cap', async t => {
   const api = fixture(); api.mode = 'hold'; api.downloadMime = 'text/html'; api.downloadBody = '<h1>Interactive report</h1><button onclick="this.textContent=\'Changed\'">Try</button><script>window.previewOnly=true</script>';
   const h = await harness(t, api); await h.send('Create a report.'); const run = api.runs[0]; api.artifact(run, { id: id(94), name: 'report.html', mime: 'text/html', size: api.downloadBody.length, status: 'ready', kind: 'artifact', version: 1, thread_id: run.thread_id, extraction: { status: 'ready' } }); await settle();
@@ -391,7 +461,7 @@ test('legacy route labels reflect the saved routing policy during live updates a
   }
 });
 test('missing model setup leaves projects/files/connections available while generation stays disabled', async t => {
-  const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('mobile-workspace').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
+  const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('workspace-open').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
 });
 test('an unconfigured timestamped empty catalogue shows an empty picker and cannot approve credits or lose the draft', async t => {
   const api = fixture(), fetch = api.fetch; api.configured = false; api.models = [];
@@ -575,7 +645,7 @@ test('workspace editor and tab transitions reset modal scroll without changing i
 });
 test('saved file rows never render NaN when their size metadata is absent or invalid', async t => {
   const api = fixture(); api.files = [{ id: id(91), name: 'unknown-size.txt', mime: 'text/plain', status: 'ready', kind: 'upload', version: 1, extraction: { status: 'ready' } }, { id: id(92), name: 'invalid-size.txt', mime: 'text/plain', status: 'ready', kind: 'upload', version: 1, size: 'invalid', extraction: { status: 'ready' } }];
-  const h = await harness(t, api); h.$('attach-open').click(); await settle(); const text = h.$('dialog-content').querySelector('.st-resource-list').textContent; assert.doesNotMatch(text, /NaN/); assert.equal((text.match(/Size unavailable/g) || []).length, 2);
+  const h = await harness(t, api); await h.openFiles(); const text = h.$('dialog-content').querySelector('.st-resource-list').textContent; assert.doesNotMatch(text, /NaN/); assert.equal((text.match(/Size unavailable/g) || []).length, 2);
 });
 
 const activityEvent = (run, type, payload) => { const value = { run_id: run.id, seq: ++run.last_seq, type, payload }; run.events.push(value); run.emit?.(value); return value; };
@@ -720,9 +790,9 @@ test('composer expands from the compact text width and collapses again when clea
   input.dispatchEvent(new h.window.Event('input')); assert.equal(composer.classList.contains('is-expanded'), true);
   draft(''); assert.equal(composer.classList.contains('is-expanded'), false); assert.equal(input.style.height, '36px'); assert.equal(composer.dataset.primaryAction, 'voice');
 });
-test('empty Enter never starts voice or inference and narrow-screen dictation remains reachable from the plus menu', async t => {
+test('empty Enter never starts voice or inference and dictation remains reachable from Settings', async t => {
   const h = await harness(t, fixture(), true); h.$('input').dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await settle(); assert.equal(h.api.recognitions.length, 0); assert.equal(calls(h.api, 'run_start').length, 0);
-  h.$('add-open').click(); h.$('dictate-menu').click(); assert.equal(h.$('add-menu').hidden, true); assert.equal(h.$('dialog-title').textContent, 'Dictation'); h.click('Start listening'); const capture = h.api.recognitions[0]; capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'My editable draft.' }, isFinal: true }] }); h.click('Use transcript'); assert.equal(h.$('input').value, 'My editable draft.'); assert.equal(h.$('composer').dataset.primaryAction, 'send'); assert.equal(h.$('voice-conversation').hidden, true); assert.equal(calls(h.api, 'run_start').length, 0);
+  await h.settings(); h.click('Voice and dictation'); assert.equal(h.$('dialog-title').textContent, 'Dictation'); h.click('Start listening'); const capture = h.api.recognitions[0]; capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'My editable draft.' }, isFinal: true }] }); h.click('Use transcript'); assert.equal(h.$('input').value, 'My editable draft.'); assert.equal(h.$('composer').dataset.primaryAction, 'send'); assert.equal(h.$('voice-conversation').hidden, true); assert.equal(calls(h.api, 'run_start').length, 0);
 });
 
 test('ordinary composer steering restarts read-only progress polling after an objective pause', async t => {

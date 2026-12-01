@@ -28,7 +28,7 @@ body .uc-dialog button.psl-open {
   margin: 0 !important;
   text-align: left;
   font-size: .9375rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   color: var(--ap-text, #111);
   list-style: none;
@@ -46,11 +46,13 @@ body .uc-dialog button.psl-open {
 .uc-dialog .uc-shipping-task > summary::-webkit-details-marker {display: none}
 .uc-dialog .uc-shipping-task > summary > small {
   min-width: 0;
+  max-width: 55%;
   margin-left: auto;
   color: var(--ap-muted, #666);
   font-size: .8125rem;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  text-wrap: balance;
   text-align: right;
 }
 .uc-dialog .uc-shipping-task > summary::after,
@@ -72,7 +74,7 @@ body .uc-dialog button.psl-open {
 .uc-dialog .uc-shipping-task .uc-shipping-form {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
-  gap: 10px;
+  gap: 8px 10px;
   margin: 0;
   padding: 4px 0 14px;
   border: 0;
@@ -96,7 +98,7 @@ body .uc-dialog button.psl-open {
   gap: 4px;
   min-width: 0;
   font-size: .8125rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
 }
 .uc-dialog .uc-shipment .uc-input-field input,
@@ -137,7 +139,7 @@ body .uc-dialog button.psl-open {
 .uc-dialog .psl-billing[open] {padding-bottom: 12px}
 .uc-dialog .psl-section .psl-postage-record {grid-template-columns: minmax(0,.9fr) minmax(0,1.4fr); gap: 7px 10px}
 .uc-dialog .psl-postage-record dd {margin: 0; text-align: right}
-.uc-dialog .psl-section .psl-form fieldset {margin: 12px 0; padding: 10px; gap: 10px}
+.uc-dialog .psl-section .psl-form fieldset {margin: 12px 0; padding: 12px; gap: 10px; border-radius: 12px}
 .uc-dialog .psl-section .psl-preference-fields,
 .uc-dialog .psl-section .psl-customs-item,
 .uc-dialog .psl-section .psl-rate-controls,
@@ -149,12 +151,20 @@ body .uc-dialog button.psl-open {
 .uc-dialog .psl-section .psl-field-wide {grid-column: 1 / -1}
 .uc-dialog .psl-section .psl-toolbar {flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px}
 .uc-dialog .psl-section .psl-toolbar > button {width: auto}
-.uc-dialog .psl-section .psl-rate {padding: 10px; gap: 6px 10px}
+.uc-dialog .psl-section .psl-rate {padding: 12px; gap: 6px 10px; border-radius: 12px}
 .uc-dialog .psl-section .psl-preference-actions {flex-flow: row wrap; gap: 6px}
 .uc-dialog .psl-preference-actions > button {flex: 1 1 140px; width: auto}
 .uc-dialog .psl-section .psl-form legend {padding-inline: 4px}
 .uc-dialog .psl-panel .psl-result {padding: 12px; margin: 10px 0}
 .uc-dialog .psl-panel .psl-address {margin: 4px 0 8px; line-height: 1.4}
+body dialog.uc-order-editor .uc-shipping-task > summary > span {min-width: 0; overflow-wrap: normal}
+body dialog.uc-order-editor .psl-panel .psl-result {border-radius: 12px; box-shadow: none}
+body dialog.uc-order-editor .uc-shipping-task > summary::after,
+body dialog.uc-order-editor button.psl-open::after {transition: transform 160ms ease}
+@media (prefers-reduced-motion: reduce) {
+  body dialog.uc-order-editor .uc-shipping-task > summary::after,
+  body dialog.uc-order-editor button.psl-open::after {transition: none}
+}
 @media (max-width: 359px) {
   .uc-dialog [data-shipping-task="lots"] form > button,
   .uc-dialog .psl-section .psl-customs-item > .psl-field {grid-column: 1 / -1}

@@ -115,7 +115,7 @@ function selectionBar(){
   rows();selectionBar();
  };
  label.append(all,el('span','Select page'));
- const count=el('strong',items.length+' selected');count.setAttribute('aria-live','polite');host.append(label,count);
+ const count=el('strong',items.length+' selected');count.hidden=!items.length;count.setAttribute('aria-live','polite');host.append(label,count);
  if (restoreFocus) {
   const target = all.disabled ? root.querySelector('.uc-queue-search input') : all;
   target?.focus({preventScroll:true});
@@ -139,6 +139,7 @@ function selectionBar(){
  actions.append(btn('Clear selection',()=>{chosen.clear();rows();selectionBar()}));host.append(actions);
 }
 const queueDateFormat = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', year:'numeric'});
+const queueRecentDateFormat = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric'});
 
 function rows() {
  const host = root?.querySelector('[data-unified-list]');
@@ -152,11 +153,14 @@ function rows() {
   const card = el('article', undefined, 'uc-order-row');
   const identity = el('div', undefined, 'uc-order-identity');
   const customer = el('span', order.customer_name || order.customer_email || 'Unknown customer', 'uc-row-customer');
+  customer.title = customer.textContent;
   const metadata = el('small', undefined, 'uc-row-meta');
-  metadata.append(el('span', type(order)));
+  const orderType = el('span', type(order));
+  orderType.title = orderType.textContent;
+  metadata.append(orderType);
   const created = new Date(order.created_at);
   if (order.created_at && Number.isFinite(created.getTime())) {
-   const date = el('time', queueDateFormat.format(created));
+   const date = el('time', (created.getFullYear() === new Date().getFullYear() ? queueRecentDateFormat : queueDateFormat).format(created));
    date.dateTime = created.toISOString();
    date.title = when(order.created_at);
    metadata.append(date);
@@ -168,7 +172,7 @@ function rows() {
   const estimate = requestEstimate(order);
   const subscription = order.source === 'research_subscription';
   const status = subscription ? order.research_status : order.source === 'commerce' ? order.commerce_status : order.fulfillment_status;
-  const sum = el('div', undefined, 'uc-order-total');
+  const sum = el('div', undefined, 'uc-order-total' + (pendingCad ? ' is-quote' : ''));
   const amount = pendingCad ? 'CAD quote pending' : cash(order.total_cents, order.currency) + (subscription ? '/mo' : '');
   const summary = pendingCad && Number.isSafeInteger(estimate?.total_cents)
    ? cash(estimate.total_cents, 'USD') + ' USD estimate'
@@ -459,7 +463,9 @@ async function detail(record,origin=null){
  title.append(label,heading);
  if(priorityOrder({...row,...o,commerce_status:o.status||row.commerce_status}))title.append(priorityBadge());
  const closeButton=el('button','Close','uc-editor-close');
- closeButton.type='button';closeButton.onclick=()=>dialog.close();
+ closeButton.type='button';closeButton.setAttribute('aria-label','Close order');
+ closeButton.replaceChildren(queueIcon('M6 6l12 12M6 18 18 6'),el('span','Close','uc-visually-hidden'));
+ closeButton.onclick=()=>dialog.close();
  head.append(title,closeButton);
  const notice=el('p','','uc-message');notice.setAttribute('data-unified-message','');notice.setAttribute('role','status');
  dialog.append(head,notice);
@@ -504,8 +510,9 @@ async function detail(record,origin=null){
  if(data.quantity_error)items.append(el('p',data.quantity_error,'uc-hint'));
  const lines=row.source==='commerce'?(physical||recorded):row.source==='research_subscription'?(row.lines||[]):row.store_order_items||[];
  for(const line of lines){const item=el('div',undefined,'uc-item'),name=line.name||line.product_name||line.id||'Product',size=line.size||line.variant_size||'',qty=line.qty||line.quantity||1;
-  const description=[name+(size?' · '+size:'')+' × '+qty+(line.free?(line.purchased===0?' (free gift)':' ('+line.purchased+' paid + '+line.free+' free)'):''),row.source==='store'&&line.lot_number?'Lot: '+line.lot_number:''].filter(Boolean).join(' — ');
-  item.append(el('span',description));const cents=line.line_total_cents??line.gross_cents??(line.unit_price_cents!=null?line.unit_price_cents*(line.purchased??qty):pendingCad&&Number.isSafeInteger(line.unit_price_usd_cents)?line.unit_price_usd_cents*(line.purchased??qty):null);if(cents!==null)item.append(el('strong',cash(cents,pendingCad?'USD':o.currency||row.currency)+(pendingCad?' USD':'')));items.append(item);
+  const copy=el('div',undefined,'uc-item-copy'),title=el('span',name+(size?' · '+size:''),'uc-item-title');
+  const description=[' × '+qty+(line.free?(line.purchased===0?' (free gift)':' ('+line.purchased+' paid + '+line.free+' free)'):''),row.source==='store'&&line.lot_number?'Lot: '+line.lot_number:''].filter(Boolean).join(' — ');
+  copy.append(title,el('small',description,'uc-item-meta'));item.append(copy);const cents=line.line_total_cents??line.gross_cents??(line.unit_price_cents!=null?line.unit_price_cents*(line.purchased??qty):pendingCad&&Number.isSafeInteger(line.unit_price_usd_cents)?line.unit_price_usd_cents*(line.purchased??qty):null);if(cents!==null)item.append(el('strong',cash(cents,pendingCad?'USD':o.currency||row.currency)+(pendingCad?' USD':'')));items.append(item);
  }
  if(lines.length||data.quantity_error)panes.Summary.append(items);
  if(!research&&!pendingCad){

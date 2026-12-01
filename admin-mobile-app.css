@@ -12,7 +12,7 @@ html[data-pure-native="ios"]{
   --ap-danger:#f0a5a5!important;--ap-danger-bg:#3d2528!important;
   -webkit-text-size-adjust:100%;text-size-adjust:100%;
 }
-html[data-pure-native="ios"] body{background:#080808!important;font-family:Archivo,-apple-system,BlinkMacSystemFont,sans-serif!important}
+html[data-pure-native="ios"] body{background:#080808!important;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Archivo,sans-serif!important;-webkit-font-smoothing:antialiased}
 html[data-pure-native="ios"] body :is(.admin-page,.shell){background:#080808!important;color:var(--ap-text)!important}
 html[data-pure-native="ios"] body :is(#orders-view,#iv-app,#mk-app).ap-workspace{background:#080808!important}
 html[data-pure-native="ios"] body[data-mobile-page="home"] .pm-section[data-admin-workspace="studio"]{display:none!important}

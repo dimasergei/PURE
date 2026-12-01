@@ -15,9 +15,9 @@ async function harness(t, { width = 390, storage = {}, api = fixture(), speech =
   if (viewportHeight) { window.visualViewport = new window.EventTarget(); window.visualViewport.height = viewportHeight; window.visualViewport.scale = 1; }
   if (speech) {
     api.recognitions = []; api.spoken = [];
-    window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; } stop() { this.onend?.(); } abort() { this.aborted = true; } };
+    window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-    window.speechSynthesis = { cancel() {}, speak(value) { api.spoken.push(value); } };
+    window.speechSynthesis = { cancel() {}, speak(value) { if (value.text) api.spoken.push(value); } };
   }
   const queries = [], matches = query => { const match = /max-width:\s*(\d+)px/.exec(query); return Boolean(match && width <= Number(match[1])); };
   window.matchMedia = query => { const listeners = new Set(), value = { media: query, matches: matches(query), addEventListener(_type, callback) { listeners.add(callback); }, removeEventListener(_type, callback) { listeners.delete(callback); }, listeners }; queries.push(value); return value; };
@@ -104,11 +104,11 @@ test('team management returns to the usable Studio drawer on mobile', async t =>
   assert.equal(h.doc.activeElement, account.querySelector('summary')); assert.equal(modelCalls(h.api).length, 0);
 });
 
-test('the plus menu supports keyboard dismissal and attaches files through the real file dialog', async t => {
-  const h = await harness(t); h.$('add-open').click(); assert.equal(h.$('add-menu').hidden, false); assert.equal(h.doc.activeElement, h.$('attach-open'));
-  h.key(h.doc.activeElement, 'ArrowDown'); assert.notEqual(h.doc.activeElement, h.$('attach-open'));
+test('the plus menu supports keyboard dismissal and opens saved files separately from direct pickers', async t => {
+  const h = await harness(t); h.$('add-open').click(); assert.equal(h.$('add-menu').hidden, false); assert.equal(h.doc.activeElement, h.$('camera-open'));
+  h.key(h.doc.activeElement, 'ArrowDown'); assert.equal(h.doc.activeElement, h.$('photos-open'));
   h.key(h.doc.activeElement, 'Escape'); assert.equal(h.$('add-menu').hidden, true); assert.equal(h.doc.activeElement, h.$('add-open'));
-  h.$('add-open').click(); h.$('attach-open').click(); await settle(); assert.equal(h.$('dialog').open, true); assert.ok(h.$('dialog-content').querySelector('input[type=file]')); assert.equal(h.$('add-menu').hidden, true);
+  h.$('history-open').click(); h.$('workspace-links').querySelector('[data-st-files]').click(); await settle(); assert.equal(h.$('dialog').open, true); assert.ok(h.$('dialog-content').querySelector('input[type=file]')); assert.equal(h.$('add-menu').hidden, true);
   h.$('dialog-close').click(); assert.equal(h.$('app').inert, false); assert.equal(Boolean(h.doc.activeElement.closest('[hidden]')), false); assert.notEqual(h.doc.activeElement, h.doc.body); assert.equal(modelCalls(h.api).length, 0);
 });
 
@@ -163,7 +163,7 @@ test('voice pauses when Work connection preparation fails before any task is sub
   const api = fixture(), fetch = api.fetch; let failSettings = false;
   api.fetch = async (input, options) => { if (failSettings && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'settings') throw Error('Fixture connection settings unavailable.'); return fetch(input, options); };
   const h = await harness(t, { api, speech: true }); h.doc.querySelector('[data-mode=work]').click(); failSettings = true;
-  h.$('voice-conversation').click(); [...h.$('dialog-content').querySelectorAll('button')].find(button => button.textContent === 'Start conversation').click();
+  h.$('voice-conversation').click();
   const capture = api.recognitions[0]; assert.ok(capture?.started);
   capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'Review the latest order status.' }, isFinal: true }] }); capture.onend(); await settle();
   assert.equal(modelCalls(api).length, 0); assert.equal(h.$('dialog-content').querySelector('.st-voice-orb').dataset.state, 'paused');
@@ -188,7 +188,7 @@ test('voice pauses when a completed task cannot reload its saved conversation', 
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
   };
   const h = await harness(t, { api, speech: true });
-  h.$('voice-conversation').click(); [...h.$('dialog-content').querySelectorAll('button')].find(button => button.textContent === 'Start conversation').click();
+  h.$('voice-conversation').click();
   const capture = api.recognitions[0];
   capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'Draft a handoff checklist.' }, isFinal: true }] }); capture.onend(); await settle();
   assert.equal(modelCalls(api).length, 1); assert.equal(api.runs[0].status, 'completed');
