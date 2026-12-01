@@ -14,9 +14,13 @@
   const state = { mode: 'chat', modeRevision: 0, runRevision: 0, preparing: null, routing: defaultRouting('chat'), projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
   const controllers = new Set(), drafts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
-  let voice = null, runs = null, files = null, workspace = null;
+  let voice = null, runs = null, files = null, workspace = null, cloudBrowser = null;
+  let voiceState = { conversation: false, listening: false, speaking: false };
   let pendingWorkspaceRoute = location.hash === '#connections' ? 'connections' : null;
   let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null, thinkHarder = false, addMenuAnimation = null;
+  let reasoningEffort = 'high', modelPopoverAnimation = null, reasoningGestureStart = null;
+  const reasoningLevels = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+  const reasoningLabels = Object.freeze({ none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Maximum' });
   const enhanced = () => ['ready', 'needs_connection', 'error'].includes(state.status?.capabilities?.agent?.state);
   const node = (tag, cls, text) => { const value = document.createElement(tag); if (cls) value.className = cls; if (text !== undefined) value.textContent = text; return value; };
   const button = (text, cls, action) => { const value = node('button', cls || 'st-button', text); value.type = 'button'; if (action) value.addEventListener('click', action); return value; };
@@ -31,8 +35,9 @@
   const locked = () => Boolean(state.busy || state.loading || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active());
   const currentDraftKey = () => state.thread.id || 'new';
   const modelName = id => state.models.find(model => model.id === id)?.name || Object.values(defaultModels).find(model => model.id === id)?.name || id || 'Choose a model';
+  const displayModelName = name => name.replace(/^[^/:]+\/(?=[^/]+$)/, '').replace(/^[^:]{1,32}:\s+/, '').replace(/\s*(?:\(free\)|:free)$/i, '').replace(/\s+/g, ' ').trim();
   function compactModelName(id) {
-    const text = modelName(id).replace(/^[^/:]+\/(?=[^/]+$)/, '').replace(/^[^:]{1,32}:\s+/, '').replace(/\s*(?:\(free\)|:free)$/i, '').replace(/\s+/g, ' ').trim();
+    const text = displayModelName(modelName(id));
     return text.length > 28 ? text.slice(0, 27).trimEnd() + '…' : text;
   }
   function routingDescription() {
@@ -85,16 +90,63 @@
     if (restore) $('add-open').focus();
   }
   function openAddMenu(focus = false) {
+    closeModelPopover();
     const menu = $('add-menu'); addMenuAnimation?.cancel(); addMenuAnimation = null;
     menu.hidden = false; menu.inert = false; $('add-open').setAttribute('aria-expanded', 'true');
     if (typeof menu.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) addMenuAnimation = menu.animate([{ opacity: 0, transform: 'translateY(10px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 210, easing: 'cubic-bezier(.16,1,.3,1)' });
     if (focus) menu.querySelector('button:not([hidden]):not(:disabled)')?.focus();
   }
-  function supportsThinkHarder() {
+  function supportedReasoningLevels() {
     const model = state.models.find(item => item.id === state.routing.model_id);
-    return enhanced() && !state.routing.mode.startsWith('auto_') && model?.reasoning_effort_options?.includes('high') === true;
+    return enhanced() && !state.routing.mode.startsWith('auto_') && Array.isArray(model?.reasoning_effort_options)
+      ? reasoningLevels.filter(value => model.reasoning_effort_options.includes(value)) : [];
   }
-  const requestRouting = () => ({ ...state.routing, ...(thinkHarder && supportsThinkHarder() ? { reasoning_effort: 'high' } : {}) });
+  const supportsThinkHarder = () => supportedReasoningLevels().some(value => value !== 'none');
+  const requestRouting = () => ({ ...state.routing, ...(thinkHarder && supportedReasoningLevels().includes(reasoningEffort) ? { reasoning_effort: reasoningEffort } : {}) });
+  function selectionHaptic() { try { window.PureNative?.haptic?.('selection'); } catch {} }
+  function closeModelPopover(restore = false, immediate = false) {
+    const popover = $('model-popover'); if (!popover) return;
+    const wasOpen = $('model-open').getAttribute('aria-expanded') === 'true';
+    $('model-open').setAttribute('aria-expanded', 'false'); popover.inert = true;
+    modelPopoverAnimation?.cancel(); modelPopoverAnimation = null;
+    if (wasOpen && !immediate && typeof popover.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const animation = modelPopoverAnimation = popover.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.97)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+      animation.finished.then(() => { if (modelPopoverAnimation === animation) { popover.hidden = true; animation.cancel(); modelPopoverAnimation = null; } }).catch(() => {});
+    } else popover.hidden = true;
+    if (restore && !$('model-open').disabled) $('model-open').focus();
+  }
+  function renderModelControls() {
+    const options = supportedReasoningLevels(), available = supportsThinkHarder(), busy = locked();
+    if (!available) thinkHarder = false;
+    if (!options.includes(reasoningEffort)) reasoningEffort = options.includes('high') ? 'high' : options.filter(value => value !== 'none').at(-1) || 'high';
+    $('think-harder').hidden = !available; $('think-harder').disabled = busy; $('think-harder').setAttribute('aria-checked', String(thinkHarder));
+    $('composer').classList.toggle('st-thinking-enabled', thinkHarder);
+    $('model-label').hidden = thinkHarder; $('model-gauge').hidden = !thinkHarder; $('model-chevron').hidden = thinkHarder;
+    const current = enhanced() ? state.routing.model_id : state.thread.model;
+    $('model-picker-label').textContent = displayModelName(modelName(current)); $('model-picker-open').disabled = busy;
+    $('model-open').setAttribute('aria-label', (thinkHarder ? 'Reasoning: ' + reasoningLabels[reasoningEffort] + '. ' : '') + 'Model settings. Current: ' + modelName(current));
+    const section = $('reasoning-control'), slider = $('reasoning-slider'), stops = $('reasoning-stops');
+    section.hidden = !thinkHarder || !available;
+    const signature = options.join(',');
+    if (stops.dataset.levels !== signature) {
+      stops.dataset.levels = signature; stops.replaceChildren(...options.map(() => node('span')));
+    }
+    const index = Math.max(0, options.indexOf(reasoningEffort)), position = options.length > 1 ? index / (options.length - 1) : 1;
+    slider.max = String(Math.max(0, options.length - 1)); slider.value = String(index); slider.disabled = busy || options.length < 2;
+    slider.setAttribute('aria-valuetext', reasoningLabels[reasoningEffort]);
+    $('reasoning-output').textContent = reasoningLabels[reasoningEffort];
+    section.style.setProperty('--st-reasoning-position', String(position));
+    $('model-gauge').style.setProperty('--st-gauge-angle', (-120 + 240 * position) + 'deg');
+    if (busy || !allowed()) closeModelPopover(false, true);
+  }
+  function openModelPopover(focus = false) {
+    if (locked() || !allowed()) return;
+    voice?.stop(); closeAddMenu(); renderModelControls();
+    const popover = $('model-popover'); modelPopoverAnimation?.cancel(); modelPopoverAnimation = null;
+    popover.hidden = false; popover.inert = false; $('model-open').setAttribute('aria-expanded', 'true');
+    if (typeof popover.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) modelPopoverAnimation = popover.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
+    if (focus) $('model-picker-open').focus();
+  }
   function applyPanels() {
     const mobile = panelMobile(), historyOpen = historyVisible || (!mobile && historyPreview), overlay = mobile && (historyOpen || summaryVisible);
     if (overlay) voice?.stop();
@@ -287,7 +339,7 @@
   }
   function resizeComposer(force = false) {
     const input = $('input'), composer = $('composer'), hasText = Boolean(input.value);
-    const layout = [composer.dataset.primaryAction, composer.classList.contains('st-steering'), input.disabled, $('app').hidden, $('model-label').textContent].join(':');
+    const layout = [composer.dataset.primaryAction, composer.classList.contains('st-steering'), composer.classList.contains('st-thinking-enabled'), input.disabled, $('app').hidden, $('model-label').textContent].join(':');
     if (force !== true && input.value === composerValue && layout === composerLayout) return;
     composerValue = input.value; composerLayout = layout;
     composer.classList.remove('is-expanded'); input.style.height = 'auto';
@@ -300,16 +352,26 @@
   }
   let steerDraft; const steerable=()=>{const r=runs?.snapshot();return r?.mode==='work'&&r.id&&!r.cancelling&&!r.cancel_requested&&['running','waiting','queued'].includes(r.status)?r:null;};
   function controls() {
+    voice?.activityChanged?.();
     const busy = locked(), model = state.thread.model, modern = enhanced(), running = modern && (runs?.active() || state.thread.active_run_id);
-    const responding = Boolean(state.streaming || running || state.preparing), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation);
+    const responding = Boolean(state.streaming || running || state.preparing), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation), voiceOpen = voiceState.conversation === true;
     $('send').disabled = busy || !readyToSend() || Boolean(routingProblem()) || (modern && workspace?.canRun() === false) || (!modern && (!model || !state.models.some(item => item.id === model))) || (!$('input').value.trim() && !files?.selected().length) || files?.busy();
     const steering=responding && steerable() && $('input').value.trim();
     if(steering) $('send').disabled=Boolean(state.busy||steerDraft?.sending);
-    $('composer').classList.toggle('st-steering',Boolean(steering));
-    $('send').hidden = (responding && !steering) || (!hasDraft && canOpenVoice); $('stop').hidden = !responding;
-    $('voice-conversation').hidden = responding || hasDraft || !canOpenVoice;
-    $('voice-conversation').disabled = !allowed() || Boolean(state.busy || state.loading);
-    $('composer').dataset.primaryAction = responding ? 'stop' : hasDraft || !canOpenVoice ? 'send' : 'voice';
+    $('composer').classList.toggle('st-steering',Boolean(steering && !voiceOpen));
+    $('send').hidden = voiceOpen || (responding && !steering) || (!hasDraft && canOpenVoice); $('stop').hidden = voiceOpen || !responding;
+    $('voice-conversation').hidden = !voiceOpen && (responding || hasDraft || !canOpenVoice);
+    $('voice-conversation').disabled = !allowed() || (!voiceOpen && Boolean(state.busy || state.loading));
+    $('voice-conversation').setAttribute('aria-label', voiceOpen ? 'End voice conversation' : 'Start voice conversation');
+    $('voice-conversation').title = voiceOpen ? 'End voice conversation' : 'Voice conversation';
+    if ($('voice-conversation').dataset.action !== (voiceOpen ? 'end' : 'start')) {
+      $('voice-conversation').dataset.action = voiceOpen ? 'end' : 'start';
+      $('voice-conversation').querySelector('path')?.setAttribute('d', voiceOpen ? 'M6 6l12 12M18 6 6 18' : 'M4 10v4M8 6v12M12 3v18M16 6v12M20 10v4');
+    }
+    $('voice-open').hidden = !voice || voiceOpen;
+    $('voice-stop').hidden = voiceOpen || !(voiceState.listening || voiceState.speaking);
+    $('composer').dataset.primaryAction = voiceOpen ? 'voice-end' : responding ? 'stop' : hasDraft || !canOpenVoice ? 'send' : 'voice';
+    positionBrowserActivity();
     $('stop').disabled = !state.preparing && Boolean(state.streaming?.stopping || runs?.snapshot()?.cancelling || runs?.snapshot()?.cancel_requested || (running && !runs?.snapshot()?.id));
     $('input').disabled = Boolean(state.busy || state.loading);
     $('conversation').setAttribute('aria-busy', String(Boolean(state.loading)));
@@ -324,9 +386,7 @@
     $('mode').hidden = !modern;
     for (const item of $('mode').querySelectorAll('button')) { item.setAttribute('aria-pressed', String(item.dataset.mode === state.mode)); item.disabled = busy; }
     for (const id of ['camera-open', 'photos-open', 'attach-open']) { $(id).hidden = !modern; $(id).disabled = busy; }
-    const reasoningAvailable = supportsThinkHarder(); if (!reasoningAvailable) thinkHarder = false;
-    $('think-harder').hidden = !reasoningAvailable; $('think-harder').disabled = busy; $('think-harder').setAttribute('aria-checked', String(thinkHarder));
-    $('composer').classList.toggle('st-thinking-enabled', thinkHarder);
+    renderModelControls();
     $('workspace-open').hidden = !modern; $('workspace-links').hidden = !modern;
     for (const item of $('add-menu').querySelectorAll('[data-st-files],[data-st-workspace]')) item.hidden = !modern;
     $('save-status').textContent = state.loading ? 'Loading…' : state.busy ? 'Saving…' : state.streaming ? 'Writing…' : state.thread.active_request ? 'Reply running' : state.thread.id ? 'Saved' : 'Draft';
@@ -518,11 +578,13 @@
   function render(scroll = false) { connection(); controls(); renderHistory(); renderMessages(scroll); renderRun(); }
 
   function closeDialog(restore = true) {
+    closeModelPopover(false, true);
     const cleanup = dialogCleanup; dialogCleanup = null; cleanup?.();
     state.modal++; modelDialogRefresh = null; if ($('dialog').open) $('dialog').close(); $('dialog-content').replaceChildren(); $('app').inert = false;
     if (restore && allowed()) { if (dialogTrigger?.isConnected && !dialogTrigger.closest('[hidden],[inert]')) dialogTrigger.focus(); else { suppressPreviewFocus = true; (panelMobile() ? $('history-open') : $('rail-toggle') || $('history-open')).focus(); suppressPreviewFocus = false; } } dialogTrigger = null;
   }
   function openDialog(title, trigger) {
+    closeModelPopover(false, true);
     voice?.stop();
     closeAddMenu();
     const candidate = trigger || document.activeElement;
@@ -553,7 +615,7 @@
   }
   async function selectThread(id, reload = false) {
     if (!id || state.busy || state.streaming || (!reload && state.thread.id === id)) return;
-    voice?.stop(); preserveDraft(); runs?.detach(); files?.clearSelection(); const epoch = state.epoch, selection = ++state.selection;
+    voice?.stop(); cloudBrowser?.reset(); preserveDraft(); runs?.detach(); files?.clearSelection(); const epoch = state.epoch, selection = ++state.selection;
     state.loading = true; state.thread = blank(); state.thread.id = id; state.thread.title = state.threads.find(item => item.id === id)?.title || 'Conversation'; $('input').value = ''; notice(); streamStatus(); render();
     try { const data = await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(data.thread); if(state.thread.branch_info) state.mode=state.thread.branch_info.mode; $('input').value = drafts.get(id) || ''; if (enhanced()) { state.routing = defaultRouting(state.mode); thinkHarder = false; if (workspace) workspace.useProject(state.thread.project_id || null, false); else void files?.load(); void restoreRun(id); } }
     catch (error) { if (alive(epoch, selection)) { notice(failure(error), true); state.thread = blank(); } }
@@ -561,7 +623,7 @@
   }
   async function newThread() {
     if (state.busy || state.streaming) return;
-    voice?.stop(); closeMobilePanels(); preserveDraft(); closeDialog(); runs?.detach(); files?.clearSelection(); state.routing = defaultRouting(state.mode); thinkHarder = false; state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
+    voice?.stop(); cloudBrowser?.reset(); closeMobilePanels(); preserveDraft(); closeDialog(); runs?.detach(); files?.clearSelection(); state.routing = defaultRouting(state.mode); thinkHarder = false; state.selection++; state.loading = false; state.thread = blank(); $('input').value = ''; notice(); streamStatus();
     const epoch = state.epoch, selection = state.selection; let created = false; state.busy = true; render();
     try { await persist(); created = alive(epoch, selection); }
     catch (error) { if (alive(epoch, selection)) notice(failure(error), true); }
@@ -578,36 +640,51 @@
     input.oninput = () => { state.search = input.value; $('history-search').value = input.value; renderHistory(); }; historyList(list); input.focus();
   }
   function capabilities(model) {
-    const features = ['Text chat'], params = model.supported_parameters || [], modalities = model.architecture?.input_modalities || [];
+    const features = [], params = model.supported_parameters || [], modalities = model.architecture?.input_modalities || [];
+    if (params.includes('tools')) features.push('Tools');
+    if (model.optimized_for_code === true) features.push('Coding');
     if (params.includes('reasoning') || params.includes('include_reasoning')) features.push('Reasoning');
-    if (params.includes('tools')) features.push('Tools'); if (modalities.includes('image')) features.push('Vision'); if (modalities.includes('audio')) features.push('Audio');
-    return features.join(' · ');
+    if (modalities.includes('image')) features.push('Vision'); if (modalities.includes('audio')) features.push('Audio');
+    return features.slice(0, 3).join(' · ') || 'Text chat';
   }
-  function price(value) { const amount = Number(value); return value === null || value === undefined || value === '' || !Number.isFinite(amount) || amount < 0 ? 'Unavailable' : '$' + (amount * 1000000).toLocaleString('en-US', { maximumFractionDigits: 4 }); }
+  function orderedModels() {
+    // A practical capability order, not a benchmark ranking. These preferred
+    // Venice models advertise vision, reasoning and function calling:
+    // https://venice.ai/models/deepseek-v4-1-flash-uncensored
+    // https://venice.ai/models/deepseek-v4-1-flash-1017-uncensored
+    // https://venice.ai/models/abliteration-abliterated-model-large-flash
+    const preferred = ['deepseek-v4-1-flash-uncensored', 'deepseek-v4-1-flash-1017-uncensored', 'abliteration-abliterated-model-large-flash'];
+    const isOpenAI = model => model.id.startsWith('openai/');
+    const has = (model, capability) => model.supported_parameters?.includes(capability) === true;
+    const group = model => /uncensored|abliterat/i.test(model.id + ' ' + model.name) ? has(model, 'tools') ? 0 : 1 : has(model, 'tools') ? 2 : 3;
+    const preference = model => { const index = preferred.indexOf(model.id); return index < 0 ? preferred.length : index; };
+    const capability = model => Number(has(model, 'reasoning')) * 4 + Number(model.optimized_for_code === true) * 2 + Number(model.architecture?.input_modalities?.includes('image'));
+    const venice = state.models.filter(model => !isOpenAI(model)).sort((a, b) => group(a) - group(b) || preference(a) - preference(b) || capability(b) - capability(a) || Number(b.context_length || 0) - Number(a.context_length || 0) || (a.name || a.id).localeCompare(b.name || b.id));
+    return [...venice, ...state.models.filter(isOpenAI)];
+  }
+  function modelOption(model) {
+    const item = button('', 'st-model-option'); item.dataset.model = model.id;
+    item.append(node('strong', null, displayModelName(model.name || model.id)), node('span', 'st-model-capabilities', capabilities(model)));
+    return item;
+  }
   function modelDialog() {
     if (enhanced()) { routingDialog(); return; }
-    const content = openDialog('Choose a model', $('model-open')), modal = state.modal, epoch = state.epoch;
-    content.append(node('p', 'st-dialog-description', 'Search the live Venice AI catalogue by model or capability. This workspace sends text; model capabilities are shown for reference.'));
-    const label = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models and providers'; search.setAttribute('aria-label', 'Search models and providers'); label.append(search);
-    const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh catalogue', 'st-text-button'); summary.append(count, refresh);
+    const content = openDialog('Models', $('model-open')), modal = state.modal, epoch = state.epoch;
+    $('dialog').classList.add('st-model-dialog');
+    const label = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models'; search.setAttribute('aria-label', 'Search models'); label.append(search);
+    const summary = node('div', 'st-model-summary'), count = node('span'), refresh = button('Refresh', 'st-text-button'); summary.append(count, refresh);
     const list = node('div', 'st-model-list'); content.append(label, summary, list);
     function results() {
-      refresh.disabled = modelsLoading || locked(); refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh catalogue';
+      refresh.disabled = modelsLoading || locked(); refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh';
       list.replaceChildren(); const term = search.value.trim().toLowerCase();
-      const models = state.models.filter(model => [model.id, model.name, capabilities(model)].join(' ').toLowerCase().includes(term));
-      count.textContent = models.length + ' models' + (modelsUpdated ? ' · Live catalogue' : '');
+      const models = orderedModels().filter(model => [model.id, model.name, capabilities(model)].join(' ').toLowerCase().includes(term));
+      count.textContent = models.length + ' models';
       if (!models.length) list.append(node('p', 'st-history-empty', state.modelError || (term ? 'No models match this search.' : 'The model catalogue is loading.')));
       for (const model of models) {
-        const item = button('', 'st-model-option'); item.dataset.model = model.id; item.setAttribute('aria-pressed', String(state.thread.model === model.id));
-        item.append(node('strong', null, model.name || model.id), node('span', 'st-model-id', model.id));
-        const meta = node('div', 'st-model-meta'), context = Number(model.context_length || model.top_provider?.context_length || 0);
-        meta.append(node('span', null, context ? context.toLocaleString() + ' token context' : 'Context unavailable'));
-        if (model.pricing?.dynamic) meta.append(node('span', null, 'Dynamic pricing'));
-        else meta.append(node('span', null, 'Input ' + price(model.pricing?.prompt) + ' / 1M'), node('span', null, 'Output ' + price(model.pricing?.completion) + ' / 1M'));
-        item.append(meta, node('span', 'st-model-capabilities', capabilities(model)));
+        const item = modelOption(model); item.setAttribute('aria-pressed', String(state.thread.model === model.id)); item.disabled = locked();
         item.onclick = async () => {
-          if (locked()) return; state.busy = true; for (const option of list.querySelectorAll('button')) option.disabled = true; controls();
-          try { await persist({ model: model.id }); if (alive(epoch) && state.modal === modal) closeDialog(); }
+          if (locked()) return; const previous = state.thread.model; state.busy = true; for (const option of list.querySelectorAll('button')) option.disabled = true; controls();
+          try { await persist({ model: model.id }); if (alive(epoch) && state.modal === modal) { if (previous !== model.id) selectionHaptic(); closeDialog(); } }
           catch (error) { formError(epoch, modal, content, error); }
           finally { if (alive(epoch)) { state.busy = false; render(); if (state.modal === modal) results(); } }
         }; list.append(item);
@@ -615,7 +692,7 @@
     }
     search.oninput = results; refresh.onclick = async () => { refresh.disabled = true; await loadModels(); if (alive(epoch) && state.modal === modal) { refresh.disabled = false; results(); } };
     modelDialogRefresh = () => { if (alive(epoch) && state.modal === modal) results(); };
-    results(); search.focus();
+    results(); refresh.focus();
   }
   function contextDialog() {
     const content = openDialog('Work context', document.activeElement), modal = state.modal, epoch = state.epoch;
@@ -710,8 +787,8 @@
   }
   async function chooseRouting(routing) {
     if (locked()) return;
-    const epoch = state.epoch, selection = state.selection, modal = state.modal, content = $('dialog-content'); let selectionClosedDialog = false; state.busy = true; controls(); modelDialogRefresh?.();
-    try { await persist({ model: routing.model_id || '' }); if (!alive(epoch, selection)) return; state.routing = routing; state.modeRevision++; if (state.modal === modal) { closeDialog(false); selectionClosedDialog = true; } }
+    const epoch = state.epoch, selection = state.selection, modal = state.modal, content = $('dialog-content'), previousModel = state.routing.model_id; let selectionClosedDialog = false; state.busy = true; controls(); modelDialogRefresh?.();
+    try { await persist({ model: routing.model_id || '' }); if (!alive(epoch, selection)) return; state.routing = routing; state.modeRevision++; if (previousModel !== routing.model_id) selectionHaptic(); if (state.modal === modal) { closeDialog(false); selectionClosedDialog = true; } }
     catch (error) { if (alive(epoch, selection)) formError(epoch, modal, content, error); }
     finally { if (alive(epoch, selection)) { state.busy = false; render(); if (state.modal === modal) modelDialogRefresh?.(); if (selectionClosedDialog && state.modal === modal + 1 && !$('dialog').open) $('model-open').focus(); } }
   }
@@ -722,35 +799,35 @@
   function routingDialog() {
     const content = openDialog('Models', $('model-open'));
     $('dialog').classList.add('st-model-dialog');
+    const label = node('label', 'st-search'), search = node('input'); search.type = 'search'; search.placeholder = 'Search models'; search.setAttribute('aria-label', 'Search models'); label.append(search);
     const filter = node('label', 'st-field'), category = node('select');
     category.setAttribute('aria-label', 'Filter models');
-    for (const [value, text] of [['free', 'Free'], ['all', 'All'], ['openai', 'OpenAI'], ['venice', 'Venice']]) {
+    for (const [value, text] of [['all', 'All'], ['openai', 'OpenAI'], ['venice', 'Venice']]) {
       const option = node('option', null, text); option.value = value; category.append(option);
     }
     filter.append(category);
     const refresh = button('Refresh', 'st-text-button', () => void loadModels());
     const toolbar = node('div', 'st-model-toolbar'); toolbar.append(filter, refresh);
-    const list = node('div', 'st-model-list'); content.append(toolbar, list);
-    let categoryChosen = false;
+    const list = node('div', 'st-model-list'); content.append(label, toolbar, list);
     category.value = 'all';
     function results() {
       list.replaceChildren();
-      const connected = modelConnectionReady(), busy = locked();
-      list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy; refresh.disabled = modelsLoading || busy; refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh';
-      if (!categoryChosen && category.value === 'free' && connected && modelsUpdated && !state.models.some(isFree)) category.value = 'all';
-      const choices = state.models.filter(model => category.value === 'all' || category.value === 'free' && isFree(model) || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/'));
+      const connected = modelConnectionReady(), busy = locked(), term = search.value.trim().toLowerCase();
+      list.setAttribute('aria-busy', String(modelsLoading)); category.disabled = busy; search.disabled = busy; refresh.disabled = modelsLoading || busy; refresh.textContent = modelsLoading ? 'Refreshing…' : 'Refresh';
+      const choices = orderedModels().filter(model => (category.value === 'all' || category.value === 'openai' && model.id.startsWith('openai/') || category.value === 'venice' && !model.id.startsWith('openai/')) && [model.id, model.name, capabilities(model)].join(' ').toLowerCase().includes(term));
       if (!choices.length) {
-        const empty = node('p', 'st-history-empty', modelsLoading ? 'The model catalogue is loading.' : state.modelError ? 'Could not load the model catalogue.' : 'No models in this category.');
+        const empty = node('p', 'st-history-empty', modelsLoading ? 'The model catalogue is loading.' : state.modelError ? 'Could not load the model catalogue.' : term ? 'No models match this search.' : 'No models in this category.');
         empty.setAttribute('role', 'status'); list.append(empty);
       }
       for (const model of choices) {
-        const free = isFree(model), option = button('', 'st-model-option', () => { if (locked()) return; if (free) void chooseRouting({ mode: 'fixed_free', model_id: model.id }); else selectPaidModel(model); }); option.dataset.model = model.id;
+        const free = isFree(model), option = modelOption(model);
+        option.onclick = () => { if (locked()) return; if (free) void chooseRouting({ mode: 'fixed_free', model_id: model.id }); else selectPaidModel(model); };
         option.disabled = busy || !free && (!connected || !providerReady(model.id.startsWith('openai/') ? 'openai' : 'venice'));
         option.setAttribute('aria-pressed', String(['fixed_free', 'fixed_paid'].includes(state.routing.mode) && state.routing.model_id === model.id));
-        option.append(node('strong', null, model.name || model.id), node('span', 'st-model-id', model.id + ' · ' + (free ? 'Free' : model.id.startsWith('openai/')?'OpenAI credits':'Venice credits')), node('span', 'st-model-capabilities', capabilities(model)), node('span', 'st-model-meta', Number(model.context_length || 0).toLocaleString() + ' token context · Input ' + price(model.pricing?.prompt) + ' / 1M · Output ' + price(model.pricing?.completion) + ' / 1M')); list.append(option);
+        list.append(option);
       }
     }
-    category.onchange = () => { categoryChosen = true; results(); }; modelDialogRefresh = results;
+    category.onchange = results; search.oninput = results; modelDialogRefresh = results;
     results(); category.focus();
   }
 
@@ -845,14 +922,39 @@
     if (!entries.length && run.progress?.message) entries.push({ key: 'preparing', message: run.progress.message, state: 'progress' });
     return entries.filter((entry, index) => !index || entry.message !== entries[index - 1].message).slice(-3);
   }
+  function positionBrowserActivity(chip = document.querySelector('.st-browser-activity'), activity = $('run').querySelector('.st-activity')) {
+    for (const review of document.querySelectorAll('.st-run-confirmation')) {
+      if (voiceState.conversation) { if (review.parentElement !== $('conversation')) $('conversation').insertBefore(review, $('composer').closest('.st-composer-dock')); }
+      else if (activity && review.parentElement !== activity) activity.append(review);
+    }
+    if (!chip) return;
+    if (voiceState.conversation) {
+      if (chip.parentElement !== $('conversation')) $('conversation').insertBefore(chip, $('composer').closest('.st-composer-dock'));
+    } else if (activity && chip.parentElement !== activity) activity.append(chip);
+  }
+  function animateDisclosure(details, toggle) {
+    let animation = null, opening = details.open;
+    toggle.addEventListener('click', event => {
+      if (typeof details.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      const start = details.getBoundingClientRect().height;
+      opening = animation ? !opening : !details.open;
+      animation?.cancel(); details.open = true;
+      const end = opening ? details.getBoundingClientRect().height : toggle.getBoundingClientRect().height;
+      details.style.overflow = 'hidden';
+      const current = animation = details.animate([{ height: start + 'px', opacity: 1 }, { height: end + 'px', opacity: 1 }], { duration: 210, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      current.finished.then(() => { if (animation === current) { details.open = opening; details.style.overflow = ''; animation = null; } }).catch(() => {});
+    });
+  }
   function renderRun() {
-    const run = state.preparing || runs?.snapshot(), target = $('run'); if (!run) { window.PureStudioModules?.confirmation?.clear(); runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
+    const run = state.preparing || runs?.snapshot(), target = $('run'); if (!run) { for (const review of $('conversation').querySelectorAll(':scope > .st-run-confirmation')) review.remove(); window.PureStudioModules?.confirmation?.clear(); runViewKey = ''; target.hidden = true; target.replaceChildren(); delete target.dataset.runId; return; }
     const route = run.route || (run.selected_model ? { model: run.selected_model } : null);
     const liveStep = [...(run.steps || [])].reverse().find(step => activityStepState(step, run).state === 'running');
     const viewKey = JSON.stringify([run.id, run.status, run.finished_at, run.mode, run.activity_revision || 0, Boolean(run.response_started && !liveStep), run.connection_state, run.progress, run.cancelling, run.cancel_requested, run.approving, run.retryable, run.wait_reason, run.reason, run.error, run.approval, route && [modelName(route.model), route.cost_kind, route.reason]]);
     // Keep focus, open results, and animation nodes stable during token streaming and identical polls.
     if (viewKey === runViewKey && target.firstChild) return;
     runViewKey = viewKey;
+    for (const review of $('conversation').querySelectorAll(':scope > .st-run-confirmation')) review.remove();
     const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
     const sameRun = target.dataset.runId === run.id;
     const expandedActivity = sameRun && Boolean(target.querySelector('.st-activity-disclosure[open]'));
@@ -870,6 +972,7 @@
       if (run.wait_reason === 'awaiting_tool') label = 'Waiting for ' + (window.PureStudioModules.apps?.get(liveStep?.app || run.device_wait?.app)?.name || 'the computer');
     }
     if (run.status === 'waiting' && run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) label = 'Waiting for the provider';
+    if (run.status === 'waiting' && run.wait_reason === 'browser_handoff') label = 'Browser needs your input';
     if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.connection_state === 'offline') { statusState = 'waiting'; label = 'Waiting for ' + (run.device_wait.name || window.PureStudioModules.apps?.get(run.device_wait.app)?.name || 'the computer') + ' to reconnect'; }
     if (run.connection_state === 'reconnecting' && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Reconnecting'; }
     if ((run.cancelling || run.cancel_requested) && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) { statusState = 'waiting'; label = 'Stopping…'; icon = 'waiting'; }
@@ -882,9 +985,10 @@
       const toggle = node('summary', 'st-activity-toggle');
       toggle.dataset.runAction = 'activity';
       toggle.append(status);
+      animateDisclosure(disclosure, toggle);
       disclosure.append(toggle); activity.append(disclosure);
     }
-    if (run.status === 'waiting' && run.retryable !== false && !run.approval && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
+    if (run.status === 'waiting' && run.retryable !== false && !run.approval && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) && !['awaiting_tool','execution_window','SLICE_LIMIT','browser_handoff'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
     if(run.steering)activity.append(node('small','st-muted',run.steering));
     if (heading.childElementCount) activity.append(heading);
     if (!['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) {
@@ -900,16 +1004,21 @@
       if (run.connection_state === 'reconnecting') updates.append(node('p', 'st-progress-update is-current', 'The live connection was interrupted. Checking the saved task automatically.'));
       if (updates.childElementCount) activity.append(updates);
     }
-    if (route && !run.steps?.length) activity.append(node('p', 'st-run-route', modelName(route.model) + (route.cost_kind ? ' · ' + route.cost_kind : '') + (route.reason ? ' — ' + route.reason : '')));
-    if ((run.reason || run.error) && !['awaiting_tool','execution_window','SLICE_LIMIT'].includes(run.wait_reason)) activity.append(node('p', 'st-run-status', run.reason || run.error));
+    if ((run.reason || run.error) && !['awaiting_tool','execution_window','SLICE_LIMIT','browser_handoff'].includes(run.wait_reason)) activity.append(node('p', 'st-run-status', run.reason || run.error));
+    positionBrowserActivity(cloudBrowser?.render(run), activity);
     if (run.approval?.kind === 'provider') {
       const confirmation = window.PureStudioModules?.confirmation;
-      if (confirmation) activity.append(confirmation.render({ document, approval: run.approval, busy: Boolean(run.approving), onDecision: responses => runs.approve('respond', responses) }));
+      if (confirmation) { const review = confirmation.render({ document, approval: run.approval, busy: Boolean(run.approving), onDecision: responses => runs.approve('respond', responses) }); review.classList.add('st-run-confirmation'); activity.append(review); }
       else activity.append(node('p', 'st-run-status', 'Refresh Studio to review this account action. It has not been approved.'));
     } else if (run.approval) {
       window.PureStudioModules?.confirmation?.clear();
-      const review = node('section', 'st-notice'), actions = node('div', 'st-dialog-actions');
-      review.append(node('strong', null, 'Review action: ' + run.approval.name), node('pre', 'st-setup-code', JSON.stringify(run.approval.args, null, 2)));
+      const review = node('section', 'st-notice st-run-confirmation'), actions = node('div', 'st-dialog-actions');
+      if (run.approval.kind === 'browser' || run.approval.name === 'browser_action') {
+        review.classList.add('st-browser-confirmation');
+        review.append(node('strong', null, run.approval.review?.label || 'Continue this website action?'));
+        let host = ''; try { host = new URL(run.approval.review?.url || '').hostname; } catch {}
+        if (host) review.append(node('p', 'st-muted', host));
+      } else review.append(node('strong', null, 'Review action: ' + run.approval.name), node('pre', 'st-setup-code', JSON.stringify(run.approval.args, null, 2)));
       for (const [decision, label] of [['deny', 'Skip action'], ['approve', 'Approve action']]) { const action = button(label, decision === 'approve' ? 'st-button st-primary' : 'st-button', () => void runs.approve(decision)); action.disabled = Boolean(run.approving); action.dataset.runAction = decision; actions.append(action); } review.append(actions); activity.append(review);
     } else window.PureStudioModules?.confirmation?.clear();
     if (run.steps?.length) {
@@ -927,10 +1036,11 @@
         const description = presentation?.description || (stepState.state === 'running' ? 'This step is in progress.' : stepState.state === 'completed' ? 'This step finished.' : stepState.state === 'failed' ? 'This step could not be completed.' : 'This step has paused.');
         details.append(node('p', null, description));
         row.append(summary, details); steps.append(row);
+        animateDisclosure(row, summary);
       }
       disclosure.append(steps);
     }
-    target.append(activity);
+    target.append(activity); positionBrowserActivity();
     if (sameRun && previousScroll) { const steps = target.querySelector('.st-activity-steps'); if (steps) steps.scrollTop = previousScroll; }
     if (focused) [...target.querySelectorAll('[data-run-action]')].find(item => item.dataset.runAction === focused && !item.disabled)?.focus({ preventScroll: true });
     if (follow) timeline.scrollTop = timeline.scrollHeight;
@@ -1101,7 +1211,7 @@
   }
   function reset() {
     if (runPaint) clearTimeout(runPaint); runPaint = null; spokenRuns.clear(); $('run').replaceChildren(); $('run').hidden = true;
-    state.epoch++; state.selection++; voice?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = defaultRouting('chat'); state.mode = 'chat'; thinkHarder = false; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
+    state.epoch++; state.selection++; voice?.reset(); voiceState = { conversation: false, listening: false, speaking: false }; cloudBrowser?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = defaultRouting('chat'); state.mode = 'chat'; thinkHarder = false; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
     for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
     state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.preparing = null; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
     closeMobilePanels(); summaryFingerprint = ''; $('summary-content').replaceChildren(); $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
@@ -1127,18 +1237,21 @@
   };
   if (window.PureStudioModules?.voice) voice = window.PureStudioModules.voice({ ...moduleContext,
     voiceHost: $('voice-session'),
+    voiceIdleTimeoutMs: 300000,
+    isVoiceWorkActive: () => Boolean(state.preparing || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active()),
     fetchVoice: (body, signal) => auth.fetch('/api/customer-config?studio=voice_speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }),
     onTranscript: text => { $('input').value = [$('input').value.trim(), text].filter(Boolean).join('\n'); preserveDraft(); controls(); $('input').focus(); },
     latestReply: () => [...state.thread.messages].reverse().find(message => message.role === 'assistant')?.content || '',
     canSendVoice: () => !voiceBlockReason(), voiceBlockReason,
     sendVoice: async text => { if (voiceBlockReason() || typeof text !== 'string' || !text.trim()) return false; return await send(text) === true; },
-    onState: value => { $('voice-stop').hidden = !(value.listening || value.speaking); $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; controls(); }
+    onState: value => { voiceState = value; $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; controls(); }
   });
   if (window.PureStudioModules?.files) files = window.PureStudioModules.files({ ...moduleContext, attachments: $('attachments'), artifacts: $('artifacts') });
   if (window.PureStudioModules?.workspace) workspace = window.PureStudioModules.workspace({ ...moduleContext, projectSelect: node('select'), openFiles: trigger => files?.open(trigger) });
+  if (window.PureStudioModules?.browser) cloudBrowser = window.PureStudioModules.browser({ ...moduleContext, run: () => runs?.snapshot(), resumeRun: () => runs?.resume() });
   let runPaint = null; const spokenRuns = new Set();
   if (window.PureStudioModules?.runs) runs = window.PureStudioModules.runs({ ...moduleContext,
-    onChange: run => { if (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
+    onChange: run => { if (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT', 'browser_handoff', 'approval_required'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
     onText: (text, run) => {
       if (run.thread_id && run.thread_id !== state.thread.id) return;
       let message = state.thread.messages.findLast(item => item.role === 'assistant' && item.request_id === run.request_id && item.status === 'pending');
@@ -1161,9 +1274,9 @@
     }
   });
   $('voice-open').hidden = !voice; $('voice-open').onclick = () => voice?.open($('voice-open')); $('voice-stop').onclick = () => voice?.stop();
-  $('voice-conversation').onclick = () => voice?.openConversation?.($('voice-conversation'));
+  $('voice-conversation').onclick = () => voiceState.conversation ? voice?.stop() : voice?.openConversation?.($('voice-conversation'));
   for (const [id, kind] of [['camera-open', 'camera'], ['photos-open', 'photos'], ['attach-open', 'files']]) $(id).onclick = () => { closeAddMenu(); void files?.pick(kind, $('add-open')); };
-  $('think-harder').onclick = () => { if (!locked() && supportsThinkHarder()) { thinkHarder = !thinkHarder; controls(); closeAddMenu(true); } };
+  $('think-harder').onclick = () => { if (!locked() && supportsThinkHarder()) { thinkHarder = !thinkHarder; selectionHaptic(); controls(); closeAddMenu(true); } };
   $('workspace-open').onclick = settingsDialog;
   for (const item of document.querySelectorAll('[data-st-workspace]')) item.onclick = () => workspacePanel(item.dataset.stWorkspace, item);
   for (const item of document.querySelectorAll('[data-st-files]')) item.onclick = () => filesPanel(item);
@@ -1174,7 +1287,23 @@
   $('summary-open').onclick = () => setPanel('summary', !summaryVisible); $('summary-close').onclick = () => setPanel('summary', false);
   $('panel-backdrop').onclick = () => setPanel(historyVisible ? 'history' : 'summary', false);
   $('new').onclick = $('new-top').onclick = () => void newThread();
-  $('model-open').onclick = modelDialog; $('thread-options').onclick = threadMenu;
+  $('model-open').onclick = event => { if ($('model-open').getAttribute('aria-expanded') === 'true') closeModelPopover(); else openModelPopover(event.detail === 0); };
+  $('model-open').onpointerdown = event => { if (event.pointerType === 'touch' && document.activeElement === $('input')) event.preventDefault(); };
+  $('model-picker-open').onclick = modelDialog;
+  $('reasoning-slider').onpointerdown = () => { reasoningGestureStart = reasoningEffort; };
+  $('reasoning-slider').oninput = () => {
+    if (locked() || !thinkHarder) { renderModelControls(); return; }
+    const value = supportedReasoningLevels()[Number($('reasoning-slider').value)]; if (!value) return;
+    if (reasoningGestureStart === null) reasoningGestureStart = reasoningEffort;
+    reasoningEffort = value; renderModelControls();
+  };
+  $('reasoning-slider').onchange = () => { if (reasoningGestureStart !== null && reasoningGestureStart !== reasoningEffort && !locked()) selectionHaptic(); reasoningGestureStart = null; };
+  $('reasoning-slider').onpointercancel = () => { reasoningGestureStart = null; };
+  $('reasoning-slider').onkeydown = event => { if (event.key === 'Enter') event.preventDefault(); };
+  $('model-popover').addEventListener('focusout', event => { if (event.relatedTarget && !$('model-popover').contains(event.relatedTarget) && event.relatedTarget !== $('model-open')) closeModelPopover(); });
+  document.addEventListener('pointerdown', event => { if (!$('model-popover').contains(event.target) && !$('model-open').contains(event.target)) closeModelPopover(); });
+  document.addEventListener('click', event => { if (!$('model-popover').contains(event.target) && !$('model-open').contains(event.target)) closeModelPopover(); });
+  $('thread-options').onclick = threadMenu;
   $('connect-retry').onclick = () => void Promise.allSettled([loadStatus(), loadModels(), loadThreads()]);
   $('dialog-close').onclick = () => closeDialog(); $('dialog').addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
   let backdropPress = false;
@@ -1217,6 +1346,7 @@
   document.addEventListener('pointerdown', event => { if (!event.target.closest('.st-add-container')) closeAddMenu(); });
   document.addEventListener('keydown', event => {
     if (!allowed() || $('dialog').open) return;
+    if (event.key === 'Escape' && $('model-open').getAttribute('aria-expanded') === 'true') { event.preventDefault(); closeModelPopover(true); return; }
     if (event.key === 'Escape' && !$('add-menu').hidden) { event.preventDefault(); closeAddMenu(true); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setPanel('history', true, false); $('history-search').focus(); return; }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') { event.preventDefault(); void newThread(); return; }

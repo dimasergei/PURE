@@ -85,7 +85,8 @@ async function harness(t, api = fixture()) {
   window.eval(sources[0]); await window.PureAdminAuth.ready(); window.eval(sources[1]); window.document.dispatchEvent(new window.Event('DOMContentLoaded')); window.eval(sources[2]); await settle();
   t.after(() => { assert.deepEqual(errors, []); window.close(); });
   const doc = window.document, $ = id => doc.getElementById('st-' + id);
-  return { window, doc, $, api, auth: window.PureAdminAuth, async select(id) { doc.querySelector(`[data-thread-id="${id}"]`).click(); await settle(); }, async submit(text) { $('input').value = text; $('input').dispatchEvent(new window.Event('input')); $('composer').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await settle(); }, async choose(id) { $('model-open').click(); doc.querySelector(`[data-model="${id}"]`).click(); await settle(); }, async option(label) { $('rail-settings').click(); [...$('dialog-content').querySelectorAll('button')].find(b=>b.textContent==='Conversation tools').click(); [...$('dialog-content').querySelectorAll('button')].find(button => button.textContent === label).click(); await settle(); } };
+  const openModels = () => { if ($('model-open').getAttribute('aria-expanded') !== 'true') $('model-open').click(); $('model-picker-open').click(); };
+  return { window, doc, $, api, openModels, auth: window.PureAdminAuth, async select(id) { doc.querySelector(`[data-thread-id="${id}"]`).click(); await settle(); }, async submit(text) { $('input').value = text; $('input').dispatchEvent(new window.Event('input')); $('composer').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await settle(); }, async choose(id) { openModels(); doc.querySelector(`[data-model="${id}"]`).click(); await settle(); }, async option(label) { $('rail-settings').click(); [...$('dialog-content').querySelectorAll('button')].find(b=>b.textContent==='Conversation tools').click(); [...$('dialog-content').querySelectorAll('button')].find(button => button.textContent === label).click(); await settle(); } };
 }
 const calls = (api, action) => api.calls.filter(call => call.action === action);
 const submit = (h, form) => form.dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -115,13 +116,13 @@ test('missing provider setup honestly disables generation while models, saved th
   assert.equal(h.window.localStorage.length, 0); assert.equal(h.window.sessionStorage.length, 0);
 });
 
-test('the searchable live model picker includes unprefixed Venice IDs, context, prices and capabilities', async t => {
-  const h = await harness(t); h.$('model-open').click();
+test('the compact searchable model picker matches exact IDs while displaying names and capabilities', async t => {
+  const h = await harness(t); h.openModels();
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 4);
   const search = h.$('dialog-content').querySelector('input'); search.value = 'venice-example'; search.dispatchEvent(new h.window.Event('input'));
   assert.equal(h.doc.querySelectorAll('.st-model-option').length, 1);
-  const option = h.doc.querySelector('.st-model-option'); assert.match(option.textContent, /1,000,000 token context/); assert.match(option.textContent, /Input \$0.2 \/ 1M/); assert.match(option.textContent, /Audio/);
-  assert.equal(option.querySelector('.st-model-id').textContent, models[3].id);
+  const option = h.doc.querySelector('.st-model-option'); assert.doesNotMatch(option.textContent, /token context|Input|1M/); assert.match(option.textContent, /Audio/);
+  assert.equal(option.dataset.model, models[3].id); assert.equal(option.querySelector('.st-model-id'), null); assert.equal(option.querySelector('.st-model-meta'), null);
   option.click(); await settle(); assert.equal(h.$('model-label').textContent, models[3].name);
   const saved = calls(h.api, 'thread_save')[0].body; assert.equal(saved.model, models[3].id); assert.equal(saved.thread_id, null); assert.equal(saved.version, null);
 });
@@ -205,7 +206,7 @@ test('New chat supersedes a delayed thread load without leaving the composer per
 });
 
 test('an already open model picker refreshes when the initial catalogue request completes', async t => {
-  const api = fixture(), gate = {}; api.defer.set('models', gate); const h = await harness(t, api); h.$('model-open').click(); assert.equal(h.doc.querySelectorAll('.st-model-option').length, 0);
+  const api = fixture(), gate = {}; api.defer.set('models', gate); const h = await harness(t, api); h.openModels(); assert.equal(h.doc.querySelectorAll('.st-model-option').length, 0);
   gate.release(); await settle(); assert.equal(h.doc.querySelectorAll('.st-model-option').length, models.length);
 });
 

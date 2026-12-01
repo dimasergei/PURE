@@ -177,7 +177,8 @@ test('voice pauses when Work connection preparation fails before any task is sub
   const capture = api.recognitions[0]; assert.ok(capture?.started);
   capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'Review the latest order status.' }, isFinal: true }] }); capture.onend(); await settle();
   assert.equal(modelCalls(api).length, 0); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'paused');
-  assert.match(h.$('voice-session').querySelector('.st-voice-caption').textContent, /could not be sent|unavailable|failed/i);
+  assert.equal(h.$('voice-session').querySelector('.st-voice-caption'), null);
+  assert.match(h.$('notice').textContent, /could not be sent|unavailable|failed/i);
   assert.equal(api.recognitions.length, 1); assert.equal(api.spoken.length, 0);
 });
 test('mobile history and summary stop inline capture while a desktop sidebar keeps the controls usable', async t => {
@@ -260,7 +261,7 @@ test('failed model selection remains visible and retry restores focus without ge
     if (failSave && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'thread_save') return new Response(JSON.stringify({ error: 'Fixture model preference could not be saved.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     return fetch(input, options);
   };
-  const h = await harness(t, { api }); h.$('model-open').focus(); h.$('model-open').click();
+  const h = await harness(t, { api }); h.$('model-open').focus(); h.$('model-open').click(); h.$('model-picker-open').click();
   h.$('dialog-content').querySelector('[data-model="test/free"]').click(); await settle();
   assert.equal(h.$('dialog').open, true);
   const visibleError = [...h.$('dialog-content').querySelectorAll('.st-notice')].find(item => !item.hidden && /Fixture model preference/.test(item.textContent));

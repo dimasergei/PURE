@@ -938,7 +938,7 @@ body.st-body .st-empty h2 { font-weight:500; letter-spacing:-.035em; }
 .st-message-copy[data-copied=true] svg {display:none;} .st-message-copy[data-copied=true]::after {content:'✓';font-size:18px;}
 body.st-body #st-app #st-summary-open {display:none!important} .st-body .st-app-name #st-new-top{display:inline-flex;flex:none}.st-title-actions {position:relative}.st-body .st-chat-menu,.st-body .st-project-sub{position:absolute;z-index:15;right:0;top:100%;width:220px;padding:6px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:14px;box-shadow:0 8px 28px #0003;color:var(--st-text)}.st-body .st-chat-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;text-align:start;border:0;border-radius:9px;background:transparent;color:inherit;padding:8px;font:inherit}.st-body .st-chat-menu button:is(:hover,:focus-visible){background:var(--st-soft)}.st-chat-menu small{margin-left:auto;color:var(--st-muted)}.st-body .st-chat-menu .is-danger{color:var(--st-danger,#e55454)}.st-project-group{position:relative}.st-body .st-project-sub{right:100%;top:0;max-height:50vh;overflow:auto}.st-chat-menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.st-project-sub button{overflow-wrap:anywhere}
 .st-body .st-message.is-user{background:transparent!important;padding:0!important;border:0;box-shadow:none}.st-body .st-message.is-user .st-message-content{width:fit-content;margin-left:auto;background:var(--st-soft);padding:10px 16px;border-radius:20px}.st-message.is-user .st-reply-actions{justify-content:flex-end;opacity:0;pointer-events:none}.st-message.is-user:is(:hover,:focus-within) .st-reply-actions{opacity:1;pointer-events:auto}
-body.st-body #st-app .st-activity-disclosure>.st-activity-toggle,body.st-body #st-app .st-activity-disclosure>.st-activity-toggle:is(:hover,:focus-visible){background:transparent!important;border:0;box-shadow:none!important;list-style:none;outline:none}body.st-body #st-app .st-activity-toggle::before{content:none!important}body.st-body #st-app .st-activity-toggle::after{opacity:0}body.st-body #st-app .st-activity-toggle:is(:hover,:focus-visible)::after{opacity:1}body.st-body #st-app .st-activity-toggle:is(:hover,:focus-visible) .st-activity-label{color:var(--st-text);text-decoration:underline;text-underline-offset:3px}
+body.st-body #st-app .st-activity-disclosure>.st-activity-toggle,body.st-body #st-app .st-activity-disclosure>.st-activity-toggle:is(:hover,:focus-visible){background:transparent!important;border:0;box-shadow:none!important;list-style:none;outline:none}body.st-body #st-app .st-activity-toggle::before{content:none!important}body.st-body #st-app .st-activity-toggle::after{opacity:0}body.st-body #st-app .st-activity-toggle:is(:hover,:focus-visible)::after{opacity:1}body.st-body #st-app .st-activity-toggle:is(:hover,:focus-visible) .st-activity-label{color:var(--st-text);text-decoration:none}
 @media(max-width:600px){.st-body .st-project-sub{position:static;width:auto;margin-left:8px;box-shadow:none;max-height:32vh}.st-body #st-app .st-header-leading{min-width:0}.st-body .st-app-name{gap:3px}}
 /* Chat rows immediately follow Search, without a second navigation heading. */
 body.st-body #st-history>.st-thread-list{flex:0 1 auto;min-height:38px;max-height:38dvh;margin:0 0 6px;overflow-y:auto}body.st-body #st-history{overflow-y:auto}body.st-body #st-history>.st-workspace-links{flex:none}
@@ -974,7 +974,48 @@ body.st-body #st-composer.st-steering .st-primary-action{grid-template-columns:3
 .st-think-option[aria-checked=true] .st-menu-check { opacity:1; }
 .st-body #st-add-open svg { transition:transform .18s ease; }
 .st-body #st-add-open[aria-expanded=true] svg { transform:rotate(45deg); }
-.st-thinking-enabled #st-model-label::after { content:' · Thinking'; font-weight:450; }
+/* The model control stays small; reasoning exposes only the provider's stops. */
+body.st-body #st-composer.st-thinking-enabled #st-model-open { width:40px; min-width:40px; max-width:40px; padding:7px; justify-content:center; border-radius:50%; }
+.st-body .st-model-gauge { width:26px; height:26px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.st-gauge-needle { transform-origin:12px 12px; transform:rotate(var(--st-gauge-angle,0deg)); transition:transform .24s cubic-bezier(.2,.8,.2,1); }
+.st-body .st-model-popover { position:absolute; z-index:65; right:8px; bottom:calc(100% + 10px); width:min(330px,calc(100vw - 48px)); max-width:calc(100% - 16px); padding:12px; border:1px solid color-mix(in srgb,var(--st-text) 8%,transparent); border-radius:26px; background:var(--st-surface); background:color-mix(in srgb,var(--st-surface) 82%,transparent); -webkit-backdrop-filter:blur(26px) saturate(150%); backdrop-filter:blur(26px) saturate(150%); box-shadow:0 14px 45px #0003; transform-origin:bottom right; }
+.st-body .st-model-picker-open { display:flex; justify-content:center; align-items:center; gap:7px; width:100%; min-height:44px; padding:9px 12px; border:0; border-radius:16px; background:transparent; color:var(--st-text); font-size:17px; font-weight:600; line-height:1.3; text-transform:none; letter-spacing:-.02em; }
+.st-body .st-model-picker-open:hover { background:var(--st-soft); }
+#st-model-picker-label { min-width:0; overflow-wrap:break-word; }
+.st-model-picker-open svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; opacity:.6; }
+.st-reasoning-control { padding:9px 4px 5px; }
+.st-reasoning-caption { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 8px 9px; color:var(--st-muted); font-size:11px; line-height:1.3; }
+.st-reasoning-caption label,.st-reasoning-caption output { margin:0; font:inherit; }
+.st-reasoning-range { position:relative; width:100%; height:52px; border-radius:999px; background:#f7f7f7; box-shadow:inset 0 0 0 1px #00000009; }
+.st-reasoning-stops { position:absolute; inset:0 26px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
+.st-reasoning-stops span { width:7px; height:7px; border-radius:50%; background:#c7c7c7; }
+.st-reasoning-thumb { position:absolute; top:4px; left:calc(4px + (100% - 52px) * var(--st-reasoning-position,1)); width:44px; height:44px; border:1px solid #e4e4e4; border-radius:50%; background:#fff; box-shadow:0 1px 5px #0002; pointer-events:none; transition:left .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease; }
+body.st-body #st-reasoning-slider { position:absolute; inset:4px; display:block; width:calc(100% - 8px); height:44px; min-height:44px; margin:0; padding:0; border:0!important; border-radius:999px; outline:0; background:transparent!important; box-shadow:none!important; cursor:pointer; appearance:none; -webkit-appearance:none; touch-action:pan-y; }
+#st-reasoning-slider::-webkit-slider-runnable-track { height:44px; border:0; background:transparent; }
+#st-reasoning-slider::-webkit-slider-thumb { width:44px; height:44px; border:0; border-radius:50%; background:transparent; appearance:none; -webkit-appearance:none; }
+#st-reasoning-slider::-moz-range-track { height:44px; border:0; background:transparent; }
+#st-reasoning-slider::-moz-range-thumb { width:44px; height:44px; border:0; border-radius:50%; background:transparent; }
+.st-reasoning-range:has(input:focus-visible) { outline:2px solid #858585; outline-offset:3px; }
+.st-reasoning-range:has(input:active) .st-reasoning-thumb { box-shadow:0 2px 8px #0003; }
+body.st-body .st-dialog.st-model-dialog { width:min(420px,calc(100vw - 28px)); max-width:420px; max-height:min(660px,calc(var(--st-viewport-height,100dvh) - 24px)); border-radius:26px; background:color-mix(in srgb,var(--st-surface) 88%,transparent); -webkit-backdrop-filter:blur(24px) saturate(140%); backdrop-filter:blur(24px) saturate(140%); overflow:hidden; }
+body.st-body .st-dialog.st-model-dialog[open] { display:flex; flex-direction:column; }
+.st-model-dialog .st-dialog-header { flex:none; padding:12px 14px 8px 18px; border:0; background:transparent; }
+.st-model-dialog .st-dialog-header h2 { font-size:16px; font-weight:600; }
+.st-body .st-model-dialog .st-dialog-header .st-icon-button { width:36px; min-height:36px; padding:8px; border:0; border-radius:50%; }
+.st-model-dialog .st-dialog-content { display:flex; flex-direction:column; gap:8px; min-height:0; padding:0 10px 12px; overflow:hidden; }
+.st-model-dialog .st-search { flex:none; margin:0 4px; }
+body.st-body .st-model-dialog .st-search input { min-height:36px; padding:7px 10px; line-height:1.4; }
+.st-body .st-model-dialog .st-model-toolbar { flex:none; gap:8px; margin:0 4px; }
+.st-body .st-model-dialog .st-model-toolbar .st-field { flex:0 1 126px; margin:0; }
+body.st-body .st-model-dialog .st-field select { min-height:36px; padding:6px 28px 6px 10px; border-color:transparent; font-size:13px; line-height:1.4; }
+.st-body .st-model-dialog .st-model-toolbar>.st-text-button { min-height:36px; margin-inline-start:auto; padding:6px 10px; border:0; font-size:12px; }
+.st-model-dialog .st-model-list { gap:2px; max-height:min(54dvh,460px); min-height:0; padding:2px; overflow:auto; }
+.st-body .st-model-dialog .st-model-option { margin:0; min-height:58px; padding:10px 35px 10px 12px; border:0; border-radius:13px; background:transparent; }
+.st-body .st-model-dialog .st-model-option:hover,.st-body .st-model-dialog .st-model-option[aria-pressed=true] { background:var(--st-soft); }
+.st-body .st-model-dialog .st-model-option[aria-pressed=true]::after { top:50%; right:15px; margin-top:-6px; }
+.st-model-dialog .st-model-option strong { font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:break-word; }
+.st-model-dialog .st-model-capabilities { margin-top:3px; font-size:11px; line-height:1.4; }
+@media(prefers-reduced-motion:reduce) { .st-gauge-needle,.st-reasoning-thumb { transition:none!important; } }
 
 /* Dismissing a generated file leaves its saved record in Files. */
 .st-body .st-artifacts { gap:8px; margin-block:16px; }
@@ -1036,3 +1077,13 @@ html[data-admin-input-mode="pointer"] .st-body .st-search:focus-within { outline
 .st-body .st-model-toolbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
 .st-body .st-model-toolbar .st-field { flex:1; min-width:0; margin:0; }
 .st-body .st-model-toolbar > .st-text-button { flex:none; padding-inline:10px; }
+
+/* Activity expands through motion and tone, with no link underline. */
+body.st-body #st-app .st-activity-toggle,body.st-body #st-app .st-activity-toggle *{text-decoration:none!important}
+.st-activity-toggle::after{transition:transform .21s var(--st-ease),opacity .16s var(--st-ease)}
+.st-activity-toggle:active{opacity:.72}
+
+/* Task decisions remain available during an ongoing voice conversation. */
+.st-body .st-conversation.st-voice-active > .st-run-confirmation{order:2;flex:0 1 auto;align-self:center;width:calc(100% - 32px);max-width:760px;max-height:45%;overflow:auto;margin:0 auto 12px;border:0;border-radius:18px;background:var(--st-soft);padding:14px;font-size:14px}
+.st-body .st-browser-confirmation > p{margin:4px 0 12px}
+.st-body .st-browser-confirmation .st-dialog-actions{margin-top:12px}

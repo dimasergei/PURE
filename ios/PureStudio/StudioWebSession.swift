@@ -3,6 +3,8 @@ import SwiftUI
 import WebKit
 import SafariServices
 import UniformTypeIdentifiers
+import AVFoundation
+import Speech
 
 struct SharedDownload: Identifiable { let id = UUID(); let url: URL }
 struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
@@ -16,6 +18,174 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
 @MainActor private final class BusinessReportRenderer: UIPrintPageRenderer {
     override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 612, height: 792) }
     override var printableRect: CGRect { paperRect.insetBy(dx: 36, dy: 36) }
+}
+
+// One microphone tap feeds both transcription and the orb's volume meter.
+@MainActor private final class StudioSpeechCapture {
+    var onEvent: (([String: Any]) -> Void)?
+    private var generation = 0
+    private var identifier: String?
+    private var engine: AVAudioEngine?
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var silenceDeadline: DispatchWorkItem?
+    private var finishDeadline: DispatchWorkItem?
+    private var noSpeechDeadline: DispatchWorkItem?
+    private var lastSound = Date.distantPast
+    private var lastMeter = Date.distantPast
+    private var lastText = ""
+    private var speaking = false
+    private var finishing = false
+    private var ownsAudioSession = false
+    private var audioObservers: [NSObjectProtocol] = []
+
+    func start(id: String, language: String) {
+        invalidate(); identifier = id
+        let ticket = generation
+        emit("permission")
+        SFSpeechRecognizer.requestAuthorization { @Sendable [weak self] permission in
+            let authorized = permission == .authorized
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == ticket, self.identifier == id else { return }
+                guard authorized else { self.fail("not-allowed"); return }
+                AVAudioApplication.requestRecordPermission { @Sendable [weak self] allowed in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.generation == ticket, self.identifier == id else { return }
+                        guard allowed else { self.fail("not-allowed"); return }
+                        self.begin(language: language, ticket: ticket)
+                    }
+                }
+            }
+        }
+    }
+    private func begin(language: String, ticket: Int) {
+        guard generation == ticket, identifier != nil, !finishing else { return }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.isAvailable else { fail("service-not-allowed"); return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+            ownsAudioSession = true; try session.setActive(true)
+            let engine = AVAudioEngine(), request = SFSpeechAudioBufferRecognitionRequest()
+            let input = engine.inputNode, format = input.outputFormat(forBus: 0)
+            guard format.channelCount > 0, format.sampleRate > 0 else { fail("audio-capture"); return }
+            request.shouldReportPartialResults = true; request.taskHint = .dictation; request.addsPunctuation = true
+            self.recognizer = recognizer; self.request = request; self.engine = engine
+            task = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
+                // Callback queues are not assumed to be the main actor.
+                let text = result.map { String($0.bestTranscription.formattedString.prefix(16000)) }
+                let isFinal = result?.isFinal == true, failed = error != nil
+                Task { @MainActor [weak self] in
+                    guard let self, self.generation == ticket, self.identifier != nil else { return }
+                    if let text {
+                        if !text.isEmpty {
+                            if !self.speaking && !self.finishing { self.speaking = true; self.emit("speechstart") }
+                            self.lastText = text; self.emit("result", values: ["text": text, "final": isFinal])
+                            if !isFinal && !self.finishing { self.armSilence(ticket: ticket) }
+                        }
+                        if isFinal { self.finish(); return }
+                    }
+                    if failed { self.fail(self.lastText.isEmpty ? "no-speech" : "network") }
+                }
+            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable [weak self] buffer, _ in
+                request.append(buffer)
+                guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+                var energy: Float = 0
+                for index in 0..<Int(buffer.frameLength) { energy += samples[index] * samples[index] }
+                let rms = sqrt(energy / Float(buffer.frameLength))
+                let level = max(0, min(1, (20 * log10(max(rms, 0.00001)) + 55) / 40))
+                Task { @MainActor [weak self] in
+                    guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
+                    let now = Date()
+                    if rms > 0.012 { self.lastSound = now }
+                    if now.timeIntervalSince(self.lastMeter) >= 0.05 { self.lastMeter = now; self.emit("level", values: ["level": Double(level)]) }
+                }
+            }
+            engine.prepare(); try engine.start(); watchAudio(engine: engine, ticket: ticket); emit("start")
+            let deadline = DispatchWorkItem { [weak self] in
+                guard let self, self.generation == ticket, self.lastText.isEmpty else { return }
+                self.fail("no-speech")
+            }
+            noSpeechDeadline = deadline
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: deadline)
+        } catch { fail("audio-capture") }
+    }
+    private func watchAudio(engine: AVAudioEngine, ticket: Int) {
+        let center = NotificationCenter.default
+        audioObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { @Sendable [weak self] notification in
+            guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  type == AVAudioSession.InterruptionType.began.rawValue else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == ticket, self.identifier != nil else { return }
+                self.fail("interrupted")
+            }
+        })
+        audioObservers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { @Sendable [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
+                self.fail("interrupted")
+            }
+        })
+    }
+    private func armSilence(ticket: Int) {
+        silenceDeadline?.cancel()
+        let deadline = DispatchWorkItem { [weak self] in
+            guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
+            if Date().timeIntervalSince(self.lastSound) < 0.9 { self.armSilence(ticket: ticket); return }
+            self.endInput()
+        }
+        silenceDeadline = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15, execute: deadline)
+    }
+    func stop(id: String) { guard identifier == id else { return }; endInput() }
+    func abort(id: String) { guard identifier == id else { return }; invalidate() }
+    private func endInput() {
+        guard identifier != nil, !finishing else { return }
+        // A stop during permission must fence the later permission callback.
+        if engine == nil && request == nil { finish(); return }
+        finishing = true; silenceDeadline?.cancel(); noSpeechDeadline?.cancel()
+        stopEngine(); request?.endAudio(); task?.finish()
+        if speaking { speaking = false; emit("speechend") }
+        emit("level", values: ["level": 0])
+        let ticket = generation
+        let deadline = DispatchWorkItem { [weak self] in
+            guard let self, self.generation == ticket, self.identifier != nil else { return }
+            // An unfinished interim transcript must never become a command.
+            self.fail(self.lastText.isEmpty ? "no-speech" : "network")
+        }
+        finishDeadline = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: deadline)
+    }
+    private func emit(_ type: String, values: [String: Any] = [:]) {
+        guard let identifier else { return }
+        var payload = values; payload["id"] = identifier; payload["type"] = type
+        onEvent?(payload)
+    }
+    private func fail(_ error: String) { emit("error", values: ["error": error]); finish() }
+    private func finish() {
+        if speaking { speaking = false; emit("speechend") }
+        emit("level", values: ["level": 0]); emit("end"); invalidate()
+    }
+    private func stopEngine() {
+        if let engine { engine.stop(); engine.inputNode.removeTap(onBus: 0) }
+        engine = nil
+    }
+    func invalidate() {
+        generation += 1; identifier = nil
+        for observer in audioObservers { NotificationCenter.default.removeObserver(observer) }
+        audioObservers.removeAll()
+        silenceDeadline?.cancel(); finishDeadline?.cancel(); noSpeechDeadline?.cancel()
+        silenceDeadline = nil; finishDeadline = nil; noSpeechDeadline = nil
+        stopEngine(); request?.endAudio(); task?.cancel()
+        request = nil; task = nil; recognizer = nil
+        lastText = ""; speaking = false; finishing = false; lastSound = .distantPast; lastMeter = .distantPast
+        if ownsAudioSession {
+            ownsAudioSession = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        }
+    }
 }
 
 @MainActor private final class StudioViewportWebView: WKWebView {
@@ -78,6 +248,10 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     #endif
     private var downloadPaths: [ObjectIdentifier: URL] = [:]
     private var nativeFiles: StudioNativeFiles?
+    private var nativeSpeech: StudioSpeechCapture?
+    private let selectionFeedback = UISelectionFeedbackGenerator()
+    private let lightFeedback = UIImpactFeedbackGenerator(style: .light)
+    private var lastHaptic = Date.distantPast
     private var fileIdentity = ""
     private weak var dialogController: UIAlertController?
     private var cancelDialog: (() -> Void)?
@@ -97,6 +271,18 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
+          if (location.pathname === '/admin-studio.html' && window.webkit?.messageHandlers?.pureApp) {
+            const bridge = window.webkit.messageHandlers.pureApp;
+            Object.defineProperty(window, 'PureNative', {value:Object.freeze({
+              version:1,
+              haptic: kind => { if (kind === 'selection' || kind === 'light') bridge.postMessage({type:'haptic',kind}); },
+              speech:Object.freeze({
+                start:(id,language) => bridge.postMessage({type:'speech-start',id,language}),
+                stop:id => bridge.postMessage({type:'speech-stop',id}),
+                abort:id => bridge.postMessage({type:'speech-abort',id})
+              })
+            })});
+          }
           if (location.pathname === '/admin-studio.html' && window.webkit?.messageHandlers?.pureFiles) {
             const bridge = window.webkit.messageHandlers.pureFiles;
             Object.defineProperty(window, 'PureNativeFiles', {value:Object.freeze({
@@ -310,6 +496,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     }
     private func beginContentLoad() {
         nativeFiles?.invalidate()
+        nativeSpeech?.invalidate()
         viewportNotification?.cancel(); viewportNotification = nil
         navigationGeneration += 1; navigationStartedAt = Date(); navigationStage = "starting"; responseStatus = nil
         contentReady = false; contentInspectionGeneration = nil; contentInspectionRequested = false; contentInspectionCount = 0
@@ -438,6 +625,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     func background() {
         isForeground = false
         nativeFiles?.invalidate()
+        nativeSpeech?.invalidate()
         contentDeadline?.cancel(); contentDeadline = nil
         viewportNotification?.cancel(); viewportNotification = nil
         dismissDialog()
@@ -453,8 +641,28 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https", message.frameInfo.securityOrigin.host == "getpurelabs.com", [0, 443].contains(message.frameInfo.securityOrigin.port), let body = message.body as? [String: Any] else { return }
         if body["type"] as? String == "identity" {
             let nextIdentity = "\(body["authenticated"] as? Bool == true):\(body["username"] as? String ?? ""):\(body["role"] as? String ?? ""):\((body["workspaces"] as? [String] ?? []).sorted().joined(separator: ","))"
-            if nextIdentity != fileIdentity { nativeFiles?.invalidate(); fileIdentity = nextIdentity }
+            if nextIdentity != fileIdentity { nativeFiles?.invalidate(); nativeSpeech?.invalidate(); fileIdentity = nextIdentity }
             onIdentity?(body["authenticated"] as? Bool == true, body["username"] as? String ?? "", body["role"] as? String ?? "", body["workspaces"] as? [String] ?? [])
+        } else if body["type"] as? String == "haptic", isForeground, webView.url?.path == "/admin-studio.html" {
+            guard Date().timeIntervalSince(lastHaptic) >= 0.08 else { return }
+            if body["kind"] as? String == "selection" { selectionFeedback.selectionChanged(); selectionFeedback.prepare() }
+            else if body["kind"] as? String == "light" { lightFeedback.impactOccurred(); lightFeedback.prepare() }
+            else { return }
+            lastHaptic = Date()
+        } else if let type = body["type"] as? String, ["speech-start", "speech-stop", "speech-abort"].contains(type),
+                  let id = body["id"] as? String, !id.isEmpty, id.count <= 80,
+                  id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+                  webView.url?.path == "/admin-studio.html" {
+            if type == "speech-abort" { nativeSpeech?.abort(id: id); return }
+            guard isForeground, fileIdentity.hasPrefix("true:") else { return }
+            if type == "speech-stop" { nativeSpeech?.stop(id: id); return }
+            if nativeSpeech == nil {
+                let speech = StudioSpeechCapture()
+                speech.onEvent = { [weak self] payload in self?.sendSpeechEvent(payload) }
+                nativeSpeech = speech
+            }
+            let language = String((body["language"] as? String ?? "en-US").prefix(40))
+            nativeSpeech?.start(id: id, language: language)
         } else if body["type"] as? String == "content-ready", body["path"] as? String == requestedURL?.path {
             // Inspect the current document; an old document's delayed message
             // must never clear a newer navigation's loading state.
@@ -462,6 +670,13 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         } else if body["type"] as? String == "report", let html = body["html"] as? String, !html.isEmpty {
             shareReport(html)
         }
+    }
+    private func sendSpeechEvent(_ payload: [String: Any]) {
+        guard isForeground, let webView = createdWebView, let url = webView.url,
+              Self.trusted(url), url.path == "/admin-studio.html", fileIdentity.hasPrefix("true:"),
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let argument = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('pure-studio-speech',{detail:\(argument)}))", completionHandler: nil)
     }
     private func shareReport(_ html: String) {
         do {
@@ -536,6 +751,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         recordSmoke("navigation-failed", errorCode: (error as NSError).code)
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        nativeSpeech?.invalidate()
         let restoreURL = pendingRoute ?? requestedURL ?? webView.url ?? initialURL
         loaded = false; requestedURL = nil
         if isForeground { load(restoreURL) }

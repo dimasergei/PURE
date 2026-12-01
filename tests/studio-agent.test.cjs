@@ -1336,3 +1336,137 @@ test('cancelled objective work cannot be woken by a new instruction or retry', a
   assert.equal((await http('run_steer', { ...body, request_id: randomUUID() })).statusCode, 400);
   assert.equal((await store.claim(run.id, randomUUID())).claimed, false);
 });
+
+function cloudBrowserFixture(kind = 'handoff') {
+  const calls = [], releases = [], receipts = new Map(); let state = 'active', session = null, effects = 0;
+  const browserEnv = { ...env, BROWSERBASE_API_KEY: 'synthetic-browserbase-key', BROWSERBASE_PROJECT_ID: '00000000-0000-4000-8000-000000000001', STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url') };
+  const service = {
+    async execute(input) {
+      calls.push(structuredClone(input));
+      session ||= { id: randomUUID(), run_id: input.run_id, thread_id: input.thread_id };
+      if (receipts.has(input.idempotency_key)) return receipts.get(input.idempotency_key);
+      if (kind === 'handoff' || !input.approved) {
+        if (kind === 'handoff') state = 'human';
+        throw Object.assign(new provider.StudioError(409, kind === 'handoff' ? 'BROWSER_HANDOFF_REQUIRED' : 'BROWSER_CONFIRMATION_REQUIRED', 'Synthetic browser owner input required.'), { effect_not_started: true });
+      }
+      effects++;
+      const result = { content: { saved: true }, receipt: { operation: input.operation, browser_session_id: session.id } };
+      receipts.set(input.idempotency_key, result); return result;
+    },
+    async status({ thread_id }) { assert.equal(thread_id, session.thread_id); return { session: { ...session, state } }; },
+    async resume({ thread_id }) {
+      assert.equal(thread_id, session.thread_id); assert.equal(state, 'human'); state = 'active';
+      // Mirrors the provider's completed handoff receipt: subsequent retrieval
+      // observes the owner's result rather than replaying the old interaction.
+      receipts.set(calls[0].idempotency_key, { content: { manual_control_completed: true, text: 'Synthetic signed-in page.' }, receipt: { browser_session_id: session.id, operation: calls[0].operation } });
+      return { session: { ...session, state } };
+    },
+    async close(input) { releases.push(structuredClone(input)); return { closed: true }; }
+  };
+  return { calls, releases, service, effects: () => effects,
+    dependencies: () => ({ ...deps(), env: browserEnv, toolRegistry: nativeTools, cloudBrowser: service }),
+    async http(action, body, options = {}) {
+      const req = request(action, body, options), res = response();
+      await agent.handle(req, res, new URL(req.url, env.SITE_URL).searchParams, this.dependencies()); return res;
+    },
+    async resume(thread_id) {
+      const req = request('browser_resume', { thread_id }), res = response();
+      await require('../lib/studio-cloud-browser-api').handle(req, res, new URL(req.url, env.SITE_URL).searchParams, this.dependencies()); return res;
+    },
+    async slice(run) { return agent.executeSlice({ run_id: run.id, actor }, this.dependencies()); }
+  };
+}
+
+test('cloud browser handoff preserves one started ledger step and resumes its receipt without replay', async () => {
+  const browser = cloudBrowserFixture();
+  generation = async payload => {
+    assert.ok(payload.tools.some(row => row.function.name === 'browser_action'));
+    return posts.length === 1 ? stream({ calls: [callTool('browser_action', { operation: 'browser_handoff', args: {} })] }) : stream({ content: 'The owner returned control after signing in.' });
+  };
+  const { run } = await start();
+  assert.equal((await browser.slice(run)).run.status, 'waiting'); assert.equal(browser.calls.length, 1);
+  const paused = await store.get(run.id), originalStep = (await steps(run.id)).find(row => row.kind === 'tool');
+  assert.equal(originalStep.status, 'started'); assert.equal(paused.checkpoint.browser_wait, true);
+  assert.equal(paused.checkpoint.pending_tool.kind, 'browser'); assert.equal(paused.checkpoint.pending_approval, undefined);
+  assert.equal((await browser.slice(run)).run.status, 'waiting');
+  const originalStatus = browser.service.status;
+  for (const session of [null, { state: 'closed', run_id: run.id, thread_id: run.thread_id }, { state: 'active', run_id: randomUUID(), thread_id: run.thread_id }]) {
+    browser.service.status = async () => ({ session });
+    assert.equal((await browser.slice(run)).run.status, 'waiting', 'A missing or different browser cannot resume this step');
+  }
+  browser.service.status = originalStatus;
+  const continued = await browser.http('run_continue', { run_id: run.id, request_id: randomUUID() });
+  assert.equal(continued.statusCode, 200); assert.equal(browser.calls.length, 1); assert.equal(posts.length, 1);
+  assert.equal((await store.get(run.id)).run.version, paused.run.version, 'Waiting does not acquire or change the saved lease');
+  const resumed = await browser.resume(run.thread_id);
+  assert.equal(resumed.statusCode, 200, JSON.stringify(resumed.body)); assert.equal(resumed.body.queued, true);
+  assert.equal((await store.get(run.id)).checkpoint.browser_wait, undefined);
+  assert.equal((await browser.slice(run)).run.status, 'completed');
+  assert.equal(browser.calls.length, 2); assert.equal(browser.effects(), 0);
+  assert.deepEqual(browser.calls[1], browser.calls[0]);
+  const toolSteps = (await steps(run.id)).filter(row => row.kind === 'tool');
+  assert.equal(toolSteps.length, 1); assert.equal(toolSteps[0].status, 'completed');
+  assert.match(toolSteps[0].result.content, /manual_control_completed/);
+  assert.equal(posts.length, 2); assert.equal(browser.releases.at(-1).run_id, run.id);
+  assert.equal(browser.releases.at(-1).reason, 'completed');
+});
+
+test('cloud browser confirmation cannot be bypassed by continue and an exact approval executes once', async () => {
+  const browser = cloudBrowserFixture('confirmation'), args = { operation: 'browser_click', args: { ref: 'synthetic-snapshot:1' } };
+  generation = async () => posts.length === 1 ? stream({ calls: [callTool('browser_action', args)] }) : stream({ content: 'The approved website action completed.' });
+  const { run } = await start();
+  assert.equal((await browser.slice(run)).run.status, 'waiting');
+  const paused = await store.get(run.id), pending = paused.checkpoint.pending_approval;
+  assert.equal(pending.kind, 'browser'); assert.equal((await steps(run.id)).find(row => row.kind === 'tool').status, 'started');
+  assert.equal((await browser.http('run_continue', { run_id: run.id, request_id: randomUUID() })).statusCode, 200);
+  assert.equal((await browser.slice(run)).run.status, 'waiting');
+  assert.equal(browser.calls.length, 1); assert.equal(browser.effects(), 0); assert.equal(posts.length, 1);
+  const body = { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'approve' };
+  assert.equal((await browser.http('run_approve', body, { headers: { 'x-pure-admin-csrf': 'wrong' } })).statusCode, 403);
+  assert.equal((await browser.http('run_approve', { ...body, step_key: 'stale' })).statusCode, 409);
+  const accepted = await browser.http('run_approve', body);
+  assert.equal(accepted.statusCode, 200, JSON.stringify(accepted.body));
+  assert.equal(accepted.body.run.status, 'waiting', 'The same started browser step remains resumable');
+  assert.equal((await browser.slice(run)).run.status, 'completed'); assert.equal(browser.effects(), 1);
+  assert.equal(browser.calls.length, 2); assert.equal(browser.calls[1].approved, true);
+  assert.equal(browser.calls[1].idempotency_key, browser.calls[0].idempotency_key);
+  assert.deepEqual(browser.calls[1].args, browser.calls[0].args);
+  assert.equal((await steps(run.id)).filter(row => row.kind === 'tool').length, 1);
+  assert.equal((await browser.http('run_approve', body)).statusCode, 409);
+  await browser.http('run_continue', { run_id: run.id, request_id: randomUUID() });
+  assert.equal(browser.calls.length, 2); assert.equal(browser.effects(), 1);
+});
+
+test('declining a cloud browser confirmation ends that action without another tool or model attempt', async () => {
+  const browser = cloudBrowserFixture('confirmation');
+  generation = async () => stream({ calls: [callTool('browser_action', { operation: 'browser_click', args: { ref: 'synthetic-snapshot:1' } }), callTool('browser_action', { operation: 'browser_key', args: { key: 'Enter' } }, 'alternate')] });
+  const { run } = await start(); await browser.slice(run);
+  const pending = (await store.get(run.id)).checkpoint.pending_approval;
+  const denied = await browser.http('run_approve', { run_id: run.id, request_id: randomUUID(), step_key: pending.step_key, decision: 'deny' });
+  assert.equal(denied.statusCode, 200); assert.equal(denied.body.approved, false); assert.equal(denied.body.run.status, 'completed');
+  assert.equal(browser.releases.at(-1).run_id, run.id, 'Decline releases the browser at the terminal boundary');
+  await browser.slice(run);
+  assert.equal(browser.calls.length, 1); assert.equal(browser.effects(), 0); assert.equal(posts.length, 1);
+  const finished = (await steps(run.id)).find(row => row.kind === 'tool');
+  assert.equal(finished.status, 'failed'); assert.equal(finished.result.denied, true); assert.equal(finished.result.effect_not_started, true);
+});
+
+test('cancelling paused cloud work releases its matching session and never resumes the pending action', async () => {
+  const browser = cloudBrowserFixture();
+  generation = async () => stream({ calls: [callTool('browser_action', { operation: 'browser_handoff', args: {} })] });
+  const { run } = await start(); await browser.slice(run);
+  const cancelled = await browser.http('run_cancel', { run_id: run.id, request_id: randomUUID() });
+  assert.equal(cancelled.statusCode, 200); assert.equal(cancelled.body.run.status, 'cancelled');
+  assert.deepEqual(browser.releases.at(-1), { thread_id: run.thread_id, run_id: run.id, reason: 'cancelled' });
+  assert.equal((await browser.slice(run)).run.status, 'cancelled');
+  assert.equal(browser.calls.length, 1); assert.equal(posts.length, 1); assert.equal(browser.effects(), 0);
+});
+
+test('a terminal model failure releases a browser session without changing the saved failure', async () => {
+  const browser = cloudBrowserFixture();
+  generation = async () => new Response(JSON.stringify({ error: { message: 'Synthetic authentication failure' } }), { status: 401, headers: { 'content-type': 'application/json' } });
+  const { run } = await start(), result = await browser.slice(run);
+  assert.equal(result.run.status, 'failed');
+  assert.deepEqual(browser.releases.at(-1), { thread_id: run.thread_id, run_id: run.id, reason: 'failed' });
+  assert.equal((await store.get(run.id)).run.status, 'failed'); assert.equal(browser.calls.length, 0);
+});

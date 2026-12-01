@@ -1,15 +1,43 @@
 (() => {
   'use strict';
   const modules = window.PureStudioModules = window.PureStudioModules || {};
+  let nativeCaptureSequence = 0;
   modules.voice = ctx => {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const nativeSpeech = window.PureNative?.speech;
+    // Native recognition and the meter share one audio-engine tap. Opening a
+    // second getUserMedia stream alongside Web Speech can steal iOS audio.
+    const Recognition = nativeSpeech?.start ? class {
+      start() {
+        if (this.running) throw new Error('Speech capture is already active.');
+        this.running = true; this.id = `voice-${Date.now()}-${++nativeCaptureSequence}`;
+        this.listener = event => {
+          const value = event.detail;
+          if (!this.running || value?.id !== this.id) return;
+          if (value.type === 'start') this.onstart?.();
+          else if (value.type === 'permission') this.onpermission?.();
+          else if (value.type === 'level') this.onaudiolevel?.({ level: value.level });
+          else if (value.type === 'speechstart') this.onspeechstart?.();
+          else if (value.type === 'speechend') this.onspeechend?.();
+          else if (value.type === 'result') this.onresult?.({ resultIndex: 0, results: [{ 0: { transcript: String(value.text || '') }, isFinal: value.final === true }] });
+          else if (value.type === 'error') this.onerror?.({ error: value.error || 'audio-capture' });
+          else if (value.type === 'end') { this.detach(); this.onend?.(); }
+        };
+        window.addEventListener('pure-studio-speech', this.listener);
+        try { nativeSpeech.start(this.id, this.lang || 'en-US'); } catch (error) { this.detach(); throw error; }
+      }
+      detach() { this.running = false; window.removeEventListener('pure-studio-speech', this.listener); this.listener = null; }
+      stop() { if (this.running) nativeSpeech.stop(this.id); }
+      abort() { if (!this.running) return; this.detach(); nativeSpeech.abort(this.id); }
+    } : window.SpeechRecognition || window.webkitSpeechRecognition;
+    const idleTimeout = Math.min(60 * 60 * 1000, Math.max(10000, Number(ctx.voiceIdleTimeoutMs) || 5 * 60 * 1000));
     const preferenceKey = 'pure-studio-read-aloud';
     const preference = () => { try { return localStorage.getItem(preferenceKey) === 'true'; } catch { return false; } };
     let recognition = null, sequence = 0, readReplies = preference(), speaking = false, conversation = null, dictationReset = null, readButton = null, captureTimer = null, playbackTimer = null;
     let audio = null, playback = null, audioPrimed = false, warmup = 0;
     const silentAudio = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
     const requestSpeech = ctx.fetchVoice || (typeof ctx.api === 'function' ? (body, signal) => ctx.api('voice_speech', body, { stream: true, signal }) : null);
-    const notify = () => { if (readButton?.isConnected) { readButton.textContent = speaking ? 'Stop reading' : 'Read latest reply'; readButton.disabled = !speaking && !ctx.latestReply(); readButton.setAttribute('aria-pressed', String(speaking)); } ctx.onState?.({ listening: Boolean(recognition), speaking, readReplies, conversation: Boolean(conversation?.active), phase: conversation?.phase || 'idle' }); };
+    const audioRetry = message => message + (conversation ? ' Tap the bubble to retry audio.' : ' Choose Read latest reply to try again.');
+    const notify = () => { if (readButton?.isConnected) { readButton.textContent = speaking ? 'Stop reading' : 'Read latest reply'; readButton.disabled = !speaking && !ctx.latestReply(); readButton.setAttribute('aria-pressed', String(speaking)); } ctx.onState?.({ listening: Boolean(recognition), speaking, readReplies, conversation: Boolean(conversation), active: Boolean(conversation?.active), phase: conversation?.phase || 'idle' }); };
     const supported = () => ({ capture: typeof Recognition === 'function', readback: Boolean(requestSpeech && typeof window.Audio === 'function' && window.URL?.createObjectURL) });
     function player() {
       if (!audio) { audio = new window.Audio(); audio.preload = 'auto'; audio.setAttribute?.('playsinline', ''); }
@@ -34,9 +62,10 @@
       clearTimeout(captureTimer); captureTimer = null;
       if (recognition) {
         const current = recognition; recognition = null;
-        current.onstart = current.onresult = current.onerror = current.onend = current.onspeechstart = current.onspeechend = current.onsoundstart = current.onsoundend = null;
+        current.onstart = current.onresult = current.onerror = current.onend = current.onspeechstart = current.onspeechend = current.onsoundstart = current.onsoundend = current.onaudiolevel = current.onpermission = null;
         try { current.abort(); } catch {}
       }
+      conversation?.level?.(0);
       dictationReset?.(); dictationReset = null;
     }
     function stopPlayback(invalidate = true) {
@@ -52,7 +81,7 @@
     }
     function stop() {
       if (conversation) {
-        conversation.active = false; clearTimeout(conversation.retryTimer);
+        conversation.active = false; clearTimeout(conversation.retryTimer); clearTimeout(conversation.idleTimer);
         const host = conversation.host; conversation = null;
         host.hidden = true; host.replaceChildren(); host.closest('.st-conversation')?.classList.remove('st-voice-active');
       }
@@ -89,7 +118,7 @@
           const cancelled = new Promise((_, reject) => {
             abort = () => reject(new Error('Voice was stopped.'));
             value.controller.signal.addEventListener('abort', abort, { once: true });
-            timer = setTimeout(() => { reject(new Error('Natural voice took too long. Tap the microphone to retry audio.')); value.controller.abort(); }, 45000);
+            timer = setTimeout(() => { reject(new Error(audioRetry('Natural voice took too long.'))); value.controller.abort(); }, 45000);
           });
           const request = async () => {
             const response = await requestSpeech({ text }, value.controller.signal);
@@ -123,23 +152,23 @@
         media.onplaying = () => {
           if (!current() || ended) return;
           audioPrimed = true; clearTimeout(playbackTimer);
-          playbackTimer = setTimeout(() => finish(false, 'Audio playback stopped. Tap the microphone to retry audio.'), 75000);
+          playbackTimer = setTimeout(() => finish(false, audioRetry('Audio playback stopped.')), 75000);
           if (conversation?.active) conversation.paint('speaking', 'Speaking');
         };
         media.onended = () => { if (!current() || ended) return; ended = true; clearTimeout(playbackTimer); playbackTimer = null; void next(); };
-        media.onerror = () => { if (!current() || ended) return; ended = true; finish(false, 'Audio could not play. Tap the microphone to retry audio, or continue in chat.'); };
-        playbackTimer = setTimeout(() => finish(false, 'Audio could not start. Tap the microphone to retry audio.'), 12000);
+        media.onerror = () => { if (!current() || ended) return; ended = true; finish(false, audioRetry('Audio could not play.')); };
+        playbackTimer = setTimeout(() => finish(false, audioRetry('Audio could not start.')), 12000);
         // The next request begins only once this chunk is ready for playback.
         if (index < chunks.length) pending = fetchChunk(chunks[index]);
-        try { const started = media.play(); started?.catch?.(() => finish(false, 'Audio could not start. Tap the microphone to retry audio.')); }
-        catch { finish(false, 'Audio could not start. Tap the microphone to retry audio.'); }
+        try { const started = media.play(); started?.catch?.(() => finish(false, audioRetry('Audio could not start.'))); }
+        catch { finish(false, audioRetry('Audio could not start.')); }
       };
       speaking = true; notify(); pending = fetchChunk(chunks[0]); void next();
     }
     function open(trigger) {
       stop();
       const epoch = ctx.epoch(), content = ctx.openDialog('Dictation', trigger), features = supported();
-      content.append(ctx.node('p', 'st-dialog-description', 'Speak a message, then review and edit it before sending.'));
+      content.append(ctx.node('p', 'st-dialog-description', 'Speak a message, then review and edit it before sending. Spoken replies use an AI-generated voice.'));
       if (features.readback) {
         const label = ctx.node('label', 'st-toggle-row'), input = ctx.node('input'); input.type = 'checkbox'; input.checked = readReplies;
         label.append(input, ctx.node('span', null, 'Read completed replies aloud'));
@@ -189,38 +218,58 @@
       screen.setAttribute('aria-label', 'Voice conversation');
       orb.dataset.state = 'idle'; orb.setAttribute('aria-label', 'Voice bubble');
       for (let i = 0; i < 5; i++) { const layer = ctx.node('span'); layer.setAttribute('aria-hidden', 'true'); orb.append(layer); }
-      const copy = ctx.node('div', 'st-voice-copy'), status = ctx.node('p', 'st-voice-caption', 'Ready when you are.'), hint = ctx.node('p', 'st-voice-hint', 'Speak naturally'), transcript = ctx.node('p', 'st-voice-transcript'), disclosure = ctx.node('span', 'st-voice-disclosure', 'AI voice');
-      status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); transcript.setAttribute('aria-label', 'Your spoken message');
-      const actions = ctx.node('div', 'st-voice-actions'), toggle = ctx.button('', 'st-voice-control'), end = ctx.button('', 'st-voice-control st-voice-end', () => { stop(); trigger?.focus?.(); });
-      function controlIcon(target, path) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.8'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); shape.setAttribute('d', path); svg.append(shape); target.replaceChildren(svg);
-      }
-      const mic = 'M12 16a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v8a3 3 0 0 0 3 3Zm-7-5v2a7 7 0 0 0 14 0v-2M12 20v3M9 23h6';
-      controlIcon(toggle, mic); controlIcon(end, 'M6 6l12 12M6 18 18 6'); end.setAttribute('aria-label', 'End conversation'); end.title = 'End conversation';
-      actions.append(toggle, end); copy.append(status, hint, transcript, disclosure); screen.append(orb, copy, actions); content.append(screen);
-      const value = { active: false, awaiting: false, phase: 'idle', epoch, host: content, retryTimer: null, idleCount: 0, failures: 0, turn: null, retrySpeech: '' };
+      const status = ctx.node('span', 'st-voice-status st-sr');
+      status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+      screen.append(orb, status); content.append(screen);
+      const value = { active: false, awaiting: false, phase: 'idle', epoch, host: content, retryTimer: null, idleTimer: null, lastInput: Date.now(), userSpeaking: false, workSuspended: false, idleCount: 0, failures: 0, turn: null, retrySpeech: '', volume: 0 };
       conversation = value;
       const alive = () => conversation === value && ctx.alive(epoch) && ctx.allowed();
       const canSend = () => typeof ctx.sendVoice === 'function' && ctx.canSendVoice?.() !== false;
+      const workActive = () => ctx.isVoiceWorkActive?.() === true;
       const blocked = () => ctx.voiceBlockReason?.() || 'Finish the current task or clear your message draft before starting voice.';
+      const idle = () => {
+        clearTimeout(value.idleTimer); value.idleTimer = null;
+        if (!alive() || value.awaiting || speaking || value.userSpeaking || ['thinking', 'preparing', 'speaking'].includes(value.phase)) return;
+        if (workActive()) { value.workSuspended = true; value.idleTimer = setTimeout(idle, 1000); return; }
+        if (value.workSuspended) { value.workSuspended = false; value.lastInput = Date.now(); }
+        const remaining = idleTimeout - (Date.now() - value.lastInput);
+        value.idleTimer = setTimeout(() => {
+          if (!alive()) return;
+          if (value.awaiting || speaking || value.userSpeaking || workActive()) { idle(); return; }
+          if (Date.now() - value.lastInput < idleTimeout) { idle(); return; }
+          stop(); (ctx.notice || ctx.onNotice)?.('Voice ended after a period of inactivity. Tap voice to start again.');
+        }, Math.max(0, remaining));
+      };
+      value.activityChanged = idle;
+      value.touch = () => { value.lastInput = Date.now(); idle(); };
+      value.level = input => {
+        const number = Number(input), level = Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : 0;
+        value.volume = level ? value.volume * .35 + level * .65 : 0;
+        orb.style.setProperty('--st-voice-level', value.volume.toFixed(3));
+        orb.style.setProperty('--st-voice-scale', (1 + value.volume * .16).toFixed(3));
+      };
+      value.level(0);
       value.paint = (phase, text) => {
         if (!alive()) return;
         value.phase = phase; orb.dataset.state = phase; status.textContent = text;
         const interruptible = phase === 'speaking' || phase === 'preparing';
-        orb.disabled = !interruptible; orb.setAttribute('aria-label', interruptible ? 'Interrupt reply and listen' : 'Voice bubble');
-        hint.textContent = interruptible ? 'Tap the bubble to interrupt' : phase === 'paused' ? value.retrySpeech ? 'Tap the microphone to retry audio' : 'Tap the microphone to resume' : phase === 'thinking' ? 'Your reply will play here' : 'Speak naturally';
-        const label = value.active ? 'Mute microphone' : value.retrySpeech ? 'Retry audio' : 'Resume voice'; toggle.setAttribute('aria-label', label); toggle.title = label;
-        toggle.setAttribute('aria-pressed', String(!value.active)); toggle.classList.toggle('is-muted', !value.active); notify();
+        orb.disabled = !interruptible && phase !== 'paused';
+        orb.setAttribute('aria-label', interruptible ? 'Interrupt reply and listen' : phase === 'paused' ? value.retrySpeech ? 'Retry audio' : 'Resume voice' : 'Voice bubble');
+        if (phase !== 'listening') value.level(0);
+        idle(); notify();
       };
       value.pause = text => {
         if (!alive()) return;
+        const wasWorking = value.awaiting || speaking || ['thinking', 'preparing', 'speaking'].includes(value.phase);
         value.active = false; clearTimeout(value.retryTimer); value.retryTimer = null;
         // A pause may arrive between recognition ending and the send microtask.
         // Keep a real running turn, but discard a turn which never left the phone.
         if (value.turn && !value.turn.started) { value.turn = null; value.awaiting = false; }
         stopListening(); stopPlayback();
-        value.paint('paused', text || 'Microphone off');
+        value.userSpeaking = false;
+        if (wasWorking || !text) value.lastInput = Date.now();
+        value.paint('paused', text || 'Voice paused');
+        if (text) (ctx.notice || ctx.onNotice)?.(text, true);
       };
       value.schedule = (delay, text = 'Listening…') => {
         if (!alive() || !value.active || value.awaiting) return;
@@ -254,7 +303,7 @@
             const finalized = [...results.values()].some(text => text.trim());
             const pending = [...preview.keys()].some(index => !results.has(index));
             if (finalized && !pending) { capture.onend?.(); try { capture.abort(); } catch {} }
-            else retry('The microphone stopped responding. Tap the microphone to reconnect.');
+            else retry('The microphone stopped responding. Tap the bubble to reconnect.');
           }, 30000);
         };
         value.paint('connecting', 'Connecting microphone…');
@@ -262,42 +311,48 @@
           if (!active()) return;
           watchCapture(); value.paint('listening', 'Listening');
         };
+        capture.onpermission = () => {
+          if (!active()) return;
+          clearTimeout(captureTimer);
+          captureTimer = setTimeout(() => { if (active()) value.pause('Microphone permission is still pending. Allow access, then tap the bubble to resume.'); }, 120000);
+        };
+        capture.onaudiolevel = event => { if (active()) value.level(event.level); };
         capture.onspeechstart = () => {
           if (!active()) return;
           // A long spoken turn is not an idle microphone. Some engines emit no
           // interim result until speech ends, so do not time out active speech.
-          userSpeaking = true; watchCapture();
+          userSpeaking = value.userSpeaking = true; value.touch(); watchCapture();
         };
-        capture.onspeechend = () => { if (active()) { userSpeaking = false; watchCapture(); } };
+        capture.onspeechend = () => { if (active()) { userSpeaking = value.userSpeaking = false; value.touch(); watchCapture(); } };
         capture.onsoundstart = capture.onsoundend = () => { if (active()) watchCapture(); };
         capture.onresult = event => {
           if (!active()) return;
-          watchCapture(); value.idleCount = 0; value.failures = 0;
+          watchCapture(); value.touch(); value.idleCount = 0; value.failures = 0;
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const result = event.results[i], text = result[0]?.transcript || '';
             preview.set(i, text); if (result.isFinal) results.set(i, text); else results.delete(i);
           }
           for (const map of [preview, results]) for (const index of map.keys()) if (index >= event.results.length) map.delete(index);
-          transcript.textContent = [...preview].sort((a, b) => a[0] - b[0]).map(item => item[1]).join(' ').slice(0, 16000);
           if (value.phase !== 'listening') value.paint('listening', 'Listening');
         };
         capture.onerror = event => {
           if (!active()) return;
           if (event.error === 'no-speech') {
-            value.failures = 0; stopListening(); value.schedule(Math.min(2000, 250 * ++value.idleCount)); return;
+            value.failures = 0; value.userSpeaking = false; stopListening(); value.schedule(Math.min(2000, 250 * ++value.idleCount)); return;
           }
-          if (event.error === 'network' || event.error === 'aborted') { retry('The speech service could not reconnect. Tap the microphone to try again.'); return; }
-          value.pause(({ 'not-allowed': 'Microphone permission was denied. Allow it in Settings, then resume voice.', 'service-not-allowed': window.PureNativeLifecycle ? 'Speech recognition is unavailable. Update the iPhone app and allow Speech Recognition in Settings.' : 'Speech recognition is unavailable in this browser. Check speech and microphone permissions, then resume voice.', 'audio-capture': 'No microphone is available. Check your device, then resume voice.' })[event.error] || 'Speech capture stopped. Tap the microphone to try again.');
+          if (event.error === 'network' || event.error === 'aborted') { retry('The speech service could not reconnect. Tap the bubble to try again.'); return; }
+          value.pause(({ 'not-allowed': 'Microphone permission was denied. Allow it in Settings, then resume voice.', 'service-not-allowed': window.PureNativeLifecycle ? 'Speech recognition is unavailable. Check Speech Recognition access in iPhone Settings, then tap the bubble to resume.' : 'Speech recognition is unavailable in this browser. Check speech and microphone permissions, then resume voice.', 'audio-capture': 'No microphone is available. Check your device, then resume voice.', interrupted: 'Voice was interrupted by another audio session or a microphone change. Tap the bubble to resume.' })[event.error] || 'Speech capture stopped. Tap the bubble to try again.');
         };
         capture.onend = () => {
           if (!active()) return;
           recognition = null; clearTimeout(captureTimer); captureTimer = null;
-          capture.onstart = capture.onresult = capture.onerror = capture.onend = capture.onspeechstart = capture.onspeechend = capture.onsoundstart = capture.onsoundend = null;
+          value.userSpeaking = false; value.level(0);
+          capture.onstart = capture.onresult = capture.onerror = capture.onend = capture.onspeechstart = capture.onspeechend = capture.onsoundstart = capture.onsoundend = capture.onaudiolevel = capture.onpermission = null;
           const text = [...results].sort((a, b) => a[0] - b[0]).map(item => item[1]).join(' ').trim().slice(0, 16000);
           if (!text) { value.failures = 0; value.schedule(Math.min(2000, 250 * ++value.idleCount)); return; }
           if (!canSend()) { value.pause(blocked()); return; }
           value.idleCount = 0; value.failures = 0;
-          const turn = value.turn = { started: false }; value.awaiting = true; transcript.textContent = text; value.paint('thinking', 'Thinking');
+          const turn = value.turn = { started: false }; value.awaiting = true; value.paint('thinking', 'Thinking');
           Promise.resolve().then(() => {
             if (!alive() || !value.active || value.turn !== turn) return;
             turn.started = true; return ctx.sendVoice(text);
@@ -305,44 +360,46 @@
             if (alive() && value.turn === turn && value.awaiting && sent === false) { value.awaiting = false; value.turn = null; value.pause('Your message could not be sent. Check the conversation, then resume voice.'); }
           }).catch(() => { if (alive() && value.turn === turn) { value.awaiting = false; value.turn = null; value.pause('Your message could not be completed. Check the conversation, then resume voice.'); } });
         };
-        captureTimer = setTimeout(() => { if (active()) retry('The microphone did not start. Tap the microphone to try again.'); }, 8000);
+        captureTimer = setTimeout(() => { if (active()) retry('The microphone did not start. Tap the bubble to try again.'); }, 8000);
         try { capture.start(); } catch { if (active()) retry('Speech capture could not start. Check microphone permission, then resume voice.'); }
       };
       const resume = () => {
         if (!alive()) return;
-        value.active = true; value.idleCount = 0; value.failures = 0;
+        value.active = true; value.idleCount = 0; value.failures = 0; value.touch();
+        (ctx.notice || ctx.onNotice)?.('');
         const readiness = ctx.status?.()?.capabilities?.voice;
         if (readiness?.state === 'needs_connection') { value.pause('Natural voice is not connected yet. Continue in chat until the OpenAI connection is available.'); return; }
         primePlayback();
         if (value.retrySpeech) { const text = value.retrySpeech; value.retrySpeech = ''; value.awaiting = true; completed(text); return; }
         if (value.awaiting) value.paint('thinking', 'Waiting for your reply'); else value.listen();
       };
-      toggle.onclick = () => { if (!alive()) return; if (value.active) value.pause(); else resume(); };
+      value.resume = resume;
       orb.onclick = () => {
-        if (!alive() || !value.active || !['speaking', 'preparing'].includes(value.phase)) return;
-        stopPlayback(); value.schedule(180, 'Listening…');
+        if (!alive()) return;
+        if (value.phase === 'paused') { resume(); return; }
+        if (!value.active || !['speaking', 'preparing'].includes(value.phase)) return;
+        stopPlayback(); value.touch(); value.schedule(180, 'Listening…');
       };
-      toggle.disabled = !features.capture || !features.readback;
-      if (toggle.disabled) {
-        orb.disabled = true; toggle.setAttribute('aria-label', 'Voice unavailable');
-        status.textContent = !features.capture ? 'Voice conversation is unavailable in this browser. Use keyboard dictation in the message box.' : 'Natural voice playback is unavailable in this browser. Dictation is still available from the microphone button.';
-        hint.textContent = '';
+      const unavailable = !features.capture || !features.readback;
+      if (unavailable) {
+        value.pause(!features.capture ? 'Voice conversation is unavailable in this browser. Use keyboard dictation in the message box.' : 'Natural voice playback is unavailable in this browser. Dictation is still available from the microphone button.');
+        orb.disabled = true; orb.setAttribute('aria-label', 'Voice unavailable');
       }
       notify();
       // This function is called by the visible voice button. Start during that
       // gesture so iPhone microphone permission can open without a second tap.
-      if (!toggle.disabled) resume();
+      if (!unavailable) resume();
     }
     function completed(text) {
       const value = conversation;
       if (!value || !value.awaiting) { if (!value && readReplies) speak(text); return; }
       if (!ctx.alive(value.epoch) || !ctx.allowed()) return;
       value.awaiting = false; value.turn = null;
-      if (!value.active) { value.paint('paused', 'Your reply is ready in the conversation. Resume voice when you are ready.'); return; }
+      if (!value.active) { value.touch(); value.paint('paused', 'Your reply is ready in the conversation. Resume voice when you are ready.'); return; }
       value.retrySpeech = ''; value.paint('preparing', 'Preparing audio');
       speak(text, (ok, message) => {
         if (conversation !== value || !value.active) return;
-        if (ok) value.schedule(180); else { value.retrySpeech = text; value.pause(message || 'Audio could not play. Your reply is available in the conversation.'); }
+        if (ok) { value.touch(); value.schedule(180); } else { value.retrySpeech = text; value.pause(message || 'Audio could not play. Your reply is available in the conversation.'); }
       });
     }
     function settle(result = {}) {
@@ -350,6 +407,9 @@
       conversation.awaiting = false; conversation.turn = null;
       conversation.pause(result.message || (result.status === 'waiting' ? 'Your task is paused. Review its status in the conversation before resuming voice.' : 'The task stopped. Review the conversation before resuming voice.'));
     }
-    return { supported, open, openConversation, speak, stop, reset, completed, settle };
+    return { supported, open, openConversation, speak, stop, reset, completed, settle,
+      isOpen: () => Boolean(conversation),
+      toggleConversation: trigger => { if (conversation) { stop(); trigger?.focus?.(); } else openConversation(trigger); },
+      pause: () => conversation?.pause(), resume: () => conversation?.resume?.(), activityChanged: () => conversation?.activityChanged?.() };
   };
 })();

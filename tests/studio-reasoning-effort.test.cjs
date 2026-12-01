@@ -32,7 +32,7 @@ test('public model records retain validated effort options for raw Venice and no
     assert.equal(Object.hasOwn(record, 'model_spec'), false);
   }
   assert.deepEqual(studio.modelRecord({ ...model(), reasoning_effort_options: ['high', 'invented', null] }).reasoning_effort_options, ['high']);
-  assert.deepEqual(studio.modelRecord(openai.modelRecord('gpt-6-luna')).reasoning_effort_options, ['low', 'medium', 'high']);
+  assert.deepEqual(studio.modelRecord(openai.modelRecord('gpt-6-luna')).reasoning_effort_options, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
   assert.equal(studio.modelRecord(openai.modelRecord('gpt-4.1-mini')).reasoning_effort_options, undefined);
 });
 
@@ -59,7 +59,7 @@ test('the actual combined models endpoint keeps OpenAI and Venice effort capabil
   const result = await modelCatalog({ veniceModels: [raw({ supportsReasoningEffort: true, reasoningEffortOptions: ['high'] })], openaiModels: ['gpt-6-luna', 'gpt-4.1-mini', 'unknown-unreviewed-model'] });
   const records = new Map(result.body.models.map(row => [row.id, row]));
   assert.equal(result.body.provider.id, 'multi'); assert.equal(records.size, 3);
-  assert.deepEqual(records.get('openai/gpt-6-luna').reasoning_effort_options, ['low', 'medium', 'high']);
+  assert.deepEqual(records.get('openai/gpt-6-luna').reasoning_effort_options, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
   assert.equal(records.get('openai/gpt-6-luna').provider, 'OpenAI'); assert.equal(records.get('openai/gpt-6-luna').free_eligible, false);
   assert.equal(Object.hasOwn(records.get('openai/gpt-4.1-mini'), 'reasoning_effort_options'), false);
   assert.deepEqual(records.get('fixture-reasoning').reasoning_effort_options, ['high']);
@@ -68,20 +68,56 @@ test('the actual combined models endpoint keeps OpenAI and Venice effort capabil
   assert.deepEqual(result.rpcs, ['pure_admin_resolve_workspace_session']);
 });
 
-test('only an explicit fixed model can request high effort and default routing has no override', () => {
+test('only an explicit fixed model can request a known effort and default routing has no override', () => {
   const entry = model();
   assert.equal(Object.hasOwn(provider.normalizeRouting({}), 'reasoning_effort'), false);
   assert.equal(Object.hasOwn(provider.normalizeRouting(fixed(entry)), 'reasoning_effort'), false);
   assert.equal(provider.normalizeRouting(fixed(entry, { reasoning_effort: 'high' })).reasoning_effort, 'high');
+  for (const reasoning_effort of ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) assert.equal(provider.normalizeRouting(fixed(entry, { reasoning_effort })).reasoning_effort, reasoning_effort);
   const paid = openai.modelRecord('gpt-6-luna');
   const policy = provider.normalizeRouting(fixed(paid, { reasoning_effort: 'high' }));
   assert.equal(policy.reasoning_effort, 'high'); assert.equal(policy.allow_paid, true); assert.equal(policy.budget_usd, null);
   for (const routing of [
     { mode: 'auto_free', reasoning_effort: 'high' },
     { mode: 'auto_paid', allow_paid: true, reasoning_effort: 'high' },
-    ...['low', 'medium', 'xhigh', '', null, true].map(reasoning_effort => fixed(entry, { reasoning_effort }))
+    ...['ultra', 'maximum', '', null, true, 3, {}].map(reasoning_effort => fixed(entry, { reasoning_effort }))
   ]) assert.throws(() => provider.normalizeRouting(routing), { code: 'INVALID_ROUTING' });
   assert.throws(() => provider.normalizeRouting({ mode: 'fixed_paid', model_id: paid.id, reasoning_effort: 'high' }), { code: 'PAID_CONSENT_REQUIRED' });
+});
+
+test('the live Venice catalog preserves sparse effort levels in intensity order without inventing missing stops', async () => {
+  const row = raw({ supportsReasoningEffort: true, reasoningEffortOptions: ['max', 'none', 'high', 'low', 'max', 'unknown'], optimizedForCode: true });
+  const result = await modelCatalog({ veniceModels: [row] }), entry = result.body.models[0];
+  assert.deepEqual(entry.reasoning_effort_options, ['none', 'low', 'high', 'max']);
+  assert.equal(entry.optimized_for_code, true);
+  const normalized = provider.normalizeModel(row);
+  for (const reasoning_effort of entry.reasoning_effort_options) assert.equal(provider.requestBody({ route: route(normalized, { reasoning_effort }), messages }).reasoning_effort, reasoning_effort);
+  for (const reasoning_effort of ['minimal', 'medium', 'xhigh']) assert.throws(() => route(normalized, { reasoning_effort }), { code: 'PROVIDER_PARAMETER_MISMATCH' });
+});
+
+test('reviewed OpenAI profiles expose their real effort sets and the transport sends the chosen level unchanged', () => {
+  const sets = {
+    'gpt-6.2-astra': ['low', 'medium', 'high', 'xhigh', 'max'],
+    'gpt-6.2-sol': ['low', 'medium', 'high', 'xhigh', 'max'],
+    'gpt-6.1-terra': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+    'gpt-6-luna': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+    'gpt-5.5': ['none', 'low', 'medium', 'high', 'xhigh'],
+    'gpt-5-mini': ['low', 'medium', 'high']
+  };
+  for (const [id, options] of Object.entries(sets)) {
+    const entry = openai.modelRecord(id);
+    assert.deepEqual(entry.reasoning_effort_options, options);
+    for (const reasoning_effort of options) {
+      const request = openai.requestBody({ route: route(entry, { reasoning_effort }), messages });
+      assert.deepEqual(request.reasoning, { effort: reasoning_effort });
+      assert.equal(Object.hasOwn(request, 'reasoning_effort'), false);
+    }
+    for (const unsupported of provider.REASONING_EFFORTS.filter(value => !options.includes(value))) {
+      assert.throws(() => route(entry, { reasoning_effort: unsupported }), { code: 'PROVIDER_PARAMETER_MISMATCH' });
+      const ordinary = route(entry);
+      assert.throws(() => openai.requestBody({ route: { ...ordinary, policy: { ...ordinary.policy, reasoning_effort: unsupported } }, messages }), { code: 'PROVIDER_PARAMETER_MISMATCH' });
+    }
+  }
 });
 
 test('live route validation rejects unsupported or removed effort settings before inference', () => {

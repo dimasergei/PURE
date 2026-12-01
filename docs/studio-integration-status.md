@@ -2,6 +2,17 @@
 
 **Audit date:** 29 November 2026. The initial metadata audit ran between approximately **12:01 and 12:05 UTC**. Later owner-authorized connection setup and live Work acceptance are recorded immediately below and supersede the earlier Gmail, Stripe, companion, and model-readiness entries. These are dated observations, not a continuous health check. Final source, deployment and provider-check evidence is recorded in [release PR #144](https://github.com/dimasergei/PURE/pull/144); consult that record and the current production tools for release status.
 
+## December 1 mobile and browser candidate
+
+The 1.0.6 (7) candidate adds the centered persistent voice orb and main X,
+compact model/reasoning controls, and an owner-scoped cloud browser with in-app
+takeover and return. See [the cloud browser contract](studio-cloud-browser.md)
+for current behavior, setup, limits and release acceptance. Browserbase was not
+configured during implementation; source and mock tests do not establish live
+cloud browsing. Verify the deployed commit, TestFlight build and provider setup
+before reporting availability. The earlier baseline sections below remain dated
+records and do not override the owner's selected paid model defaults.
+
 ## Latest connection acceptance — 29 November 2026
 
 The owner approved Google client creation and read-only Gmail/Stripe authorization. Google's personal-mode **PURE Studio Gmail** web client uses the exact PURE callback documented in [Studio integrations](studio-integrations.md). Its generated credentials were transferred directly into Studio's encrypted connection configuration; no credential values are included in source, documentation, project memory, or this evidence record.

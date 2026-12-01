@@ -1,6 +1,6 @@
 # PURE documentation index
 
-Updated November 29, 2026. Start with the [complete repository README](../README.md), the [handbook](pure-project-context.md), [decisions](project-decisions.md), and [handoff](studio-handoff.md).
+Updated December 1, 2026. Start with the [complete repository README](../README.md), the [handbook](pure-project-context.md), [decisions](project-decisions.md), and [handoff](studio-handoff.md).
 
 ## How to use these documents
 
@@ -13,6 +13,7 @@ Work can call `project_reference` for the fixed allowlisted documentation snapsh
 | Document | Use and freshness |
 | --- | --- |
 | [Account and checkout experience](account-checkout-experience.md) | Specialist contract, design or release evidence; check current source and its dated scope |
+| [Studio cloud browser and conversation controls](studio-cloud-browser.md) | Current setup, runtime contract and live acceptance boundary |
 | [PURE Studio: legacy chat and shared connection](admin-studio.md) | Specialist contract, design or release evidence; check current source and its dated scope |
 | [Atomic inventory reservation — candidate implementation](atomic-inventory-reservation.md) | Specialist contract, design or release evidence; check current source and its dated scope |
 | [Reservation cancellation: transaction-safe foundation](atomic-reservation-cancellation.md) | Specialist contract, design or release evidence; check current source and its dated scope |

@@ -9,6 +9,17 @@ Read the [complete README](../README.md), [decisions](project-decisions.md),
 [handbook](pure-project-context.md), and [integration register](studio-integration-status.md).
 Use the actual current owner request to decide what to do next.
 
+## December 1 mobile and browser candidate
+
+The 1.0.6 (7) candidate adds the centered persistent voice orb and main X,
+compact model/reasoning controls, and an owner-scoped cloud browser with in-app
+takeover and return. See [the cloud browser contract](studio-cloud-browser.md)
+for current behavior, setup, limits and release acceptance. Browserbase was not
+configured during implementation; source and mock tests do not establish live
+cloud browsing. Verify the deployed commit, TestFlight build and provider setup
+before reporting availability. The earlier baseline sections below remain dated
+records and do not override the owner's selected paid model defaults.
+
 ## How a new Studio model gets oriented
 
 Every primary model request receives the maintained brief from

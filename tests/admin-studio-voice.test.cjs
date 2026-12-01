@@ -3,6 +3,103 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { JSDOM, VirtualConsole } = require('jsdom');
 const source = fs.readFileSync(path.join(__dirname, '..', 'admin-studio-voice.js'), 'utf8');
 const settle = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
+
+test('native capture meters one stream and rejects stale volume or transcripts', async t => {
+  const h = harness(t, { native: true }); h.start();
+  const orb = h.host.querySelector('.st-voice-orb'), id = h.state.nativeID;
+  assert.equal(h.state.recognitions.length, 0, 'Web Speech must not open a second microphone');
+  assert.equal(h.state.nativeCommands.length, 1); assert.equal(h.state.nativeCommands[0].type, 'start');
+  h.nativeEvent('level', { level: .8 }); assert.ok(Number(orb.style.getPropertyValue('--st-voice-level')) > .4);
+  assert.ok(Number(orb.style.getPropertyValue('--st-voice-scale')) > 1);
+  h.nativeEvent('level', { level: NaN }); assert.equal(orb.style.getPropertyValue('--st-voice-level'), '0.000');
+  h.nativeEvent('level', { level: 90 }); assert.ok(Number(orb.style.getPropertyValue('--st-voice-level')) <= 1);
+  h.nativeEvent('result', { text: 'Use the real Work tools.', final: true }); h.nativeEvent('end'); await settle();
+  assert.deepEqual(h.state.sent, ['Use the real Work tools.']); assert.equal(orb.style.getPropertyValue('--st-voice-level'), '0.000');
+  h.nativeEvent('level', { level: 1 }, id); assert.equal(orb.style.getPropertyValue('--st-voice-level'), '0.000');
+  h.voice.stop(); h.start(); const current = h.state.nativeID; assert.notEqual(current, id);
+  h.nativeEvent('result', { text: 'A stale command.', final: true }, id); h.nativeEvent('end', {}, id); await settle();
+  assert.equal(h.state.sent.length, 1); assert.equal(h.state.current.phase, 'listening');
+  h.voice.stop(); assert.deepEqual(h.state.nativeCommands.at(-1), { type: 'abort', id: current }); assert.equal(h.timers.size, 0);
+});
+
+test('ending during native permission prevents late capture and late commands', async t => {
+  const h = harness(t, { native: true }); h.state.emitStart = false; h.start(); const id = h.state.nativeID;
+  h.advance(10000); assert.equal(h.state.nativeCommands.length, 1, 'permission prompt is not a failed startup');
+  h.voice.toggleConversation(h.trigger); h.nativeEvent('start', {}, id); h.nativeEvent('result', { text: 'Late speech.', final: true }, id); h.nativeEvent('end', {}, id); await settle();
+  assert.equal(h.state.current.conversation, false); assert.equal(h.state.sent.length, 0); assert.equal(h.state.recognitions.length, 0); assert.equal(h.timers.size, 0);
+  assert.deepEqual(h.state.nativeCommands.at(-1), { type: 'abort', id });
+});
+
+test('native audio interruption pauses safely and cannot submit its unfinished transcript', async t => {
+  const h = harness(t, { native: true }); h.start(); const id = h.state.nativeID;
+  h.nativeEvent('speechstart'); h.nativeEvent('result', { text: 'An unfinished instruction', final: false });
+  h.nativeEvent('error', { error: 'interrupted' });
+  h.nativeEvent('result', { text: 'A late final after the interruption', final: true }, id); h.nativeEvent('end', {}, id); await settle();
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.current.listening, false);
+  assert.equal(h.state.sent.length, 0); assert.match(h.state.notice, /interrupted/); assert.deepEqual(h.state.nativeCommands.at(-1), { type: 'abort', id });
+  h.button('Resume voice').click(); assert.notEqual(h.state.nativeID, id); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.recognitions.length, 0);
+});
+
+test('orb-only styling leaves the separate browser handoff reachable', t => {
+  const h = harness(t), style = h.document.createElement('style');
+  style.textContent = fs.readFileSync(path.join(__dirname, '..', 'admin-studio-voice.css'), 'utf8'); h.document.head.append(style);
+  h.document.body.className = 'st-body'; h.content.className = 'st-conversation'; h.host.id = 'st-voice-session';
+  const timeline = h.document.createElement('div'); timeline.id = 'st-timeline'; timeline.textContent = 'Messages';
+  const browser = h.document.createElement('div'); browser.className = 'st-browser-activity';
+  const takeover = h.document.createElement('button'); takeover.textContent = 'Take over browser'; let clicked = 0; takeover.onclick = () => clicked++; browser.append(takeover);
+  const composer = h.document.createElement('div'); composer.className = 'st-composer-dock'; h.content.append(timeline, browser, composer);
+  h.start(); const css = element => h.window.getComputedStyle(element);
+  assert.equal(css(timeline).display, 'none'); assert.notEqual(css(browser).display, 'none'); assert.equal(css(browser).order, '2'); assert.equal(css(h.host).order, '1'); assert.equal(css(composer).order, '3');
+  takeover.click(); assert.equal(clicked, 1); assert.equal(h.voice.isOpen(), true);
+  browser.hidden = true; assert.equal(css(browser).display, 'none', 'an ended session does not leave an empty chip');
+  h.voice.stop(); assert.notEqual(css(timeline).display, 'none');
+});
+
+test('active speech suspends idle closure and interim words renew its deadline', async t => {
+  const h = harness(t, { idleTimeout: 10000 }), capture = h.start(); h.advance(9000); capture.onspeechstart(); h.advance(120000);
+  assert.equal(h.voice.isOpen(), true); assert.equal(capture.aborted, undefined);
+  capture.onspeechend(); h.advance(9000); h.result(capture, 'Still finishing the request', false); h.advance(9999);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.sent.length, 0);
+  h.advance(1); await settle(); assert.equal(h.voice.isOpen(), false); assert.equal(h.state.sent.length, 0);
+});
+
+test('synthesis wait is excluded from idle time and its error remains recoverable', async t => {
+  const h = harness(t, { idleTimeout: 10000 }), capture = h.start(); h.result(capture, 'Speak after working.'); capture.onend(); await settle();
+  h.state.pendingSpeech = true; h.voice.completed('A result.'); await settle(); h.advance(11000);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.current.phase, 'preparing');
+  h.advance(34000); await settle(); assert.equal(h.state.current.phase, 'paused'); assert.equal(h.voice.isOpen(), true);
+  h.advance(9999); assert.equal(h.voice.isOpen(), true); h.advance(1); assert.equal(h.voice.isOpen(), false);
+  assert.equal(h.state.requests[0].signal.aborted, true);
+});
+
+test('idle closes healthy silence retries without an empty command', async t => {
+  const h = harness(t, { idleTimeout: 10000 }); h.start();
+  h.advance(5000); h.state.recognitions[0].onerror({ error: 'no-speech' }); h.advance(4999);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.recognitions.length, 2);
+  h.advance(1); await settle();
+  assert.equal(h.voice.isOpen(), false); assert.equal(h.host.hidden, true); assert.equal(h.state.current.listening, false);
+  assert.match(h.state.notice, /inactivity/); assert.equal(h.state.sent.length, 0); assert.equal(h.timers.size, 0);
+  assert.equal(h.state.recognitions[1].aborted, true);
+});
+
+test('long Work execution and playback do not consume the listening idle allowance', async t => {
+  const h = harness(t, { idleTimeout: 10000 }), capture = h.start(); h.advance(9000);
+  h.result(capture, 'Run this task with the existing tools.'); capture.onend(); await settle(); h.advance(20 * 60 * 1000);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.current.phase, 'thinking'); assert.deepEqual(h.state.sent, ['Run this task with the existing tools.']);
+  h.voice.completed('The task is complete.'); await settle(); h.advance(11000);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.current.phase, 'speaking'); assert.equal(h.state.recognitions.length, 1);
+  h.state.utterances[0].onend(); await settle(); h.advance(9999);
+  assert.equal(h.voice.isOpen(), true); assert.equal(h.state.current.phase, 'listening');
+  h.advance(1); assert.equal(h.voice.isOpen(), false); assert.equal(h.timers.size, 0);
+});
+
+test('external work and browser handoff suspend idle and restore a full idle window', t => {
+  const h = harness(t, { idleTimeout: 10000 }); h.start(); h.advance(9000);
+  h.state.externalWork = true; h.voice.activityChanged(); h.advance(20000);
+  assert.equal(h.voice.isOpen(), true);
+  h.state.externalWork = false; h.voice.activityChanged(); h.advance(9999); assert.equal(h.voice.isOpen(), true);
+  h.advance(1); assert.equal(h.voice.isOpen(), false);
+});
 function harness(t, options = {}) {
   const errors = [], virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', error => errors.push(error.message));
   const dom = new JSDOM('<button id="trigger">Voice</button><section id="content"><section id="dialog"></section><section id="voice" hidden></section></section>', { url: 'https://getpurelabs.com/admin-studio.html', runScripts: 'outside-only', virtualConsole });
@@ -10,10 +107,21 @@ function harness(t, options = {}) {
   let clock = 0, timerID = 0; const timers = new Map();
   window.setTimeout = (callback, delay = 0) => { const id = ++timerID; timers.set(id, { at: clock + delay, callback }); return id; };
   window.clearTimeout = id => timers.delete(id);
+  window.Date.now = () => clock;
   const advance = ms => { const target = clock + ms; let count = 0; for (;;) { const next = [...timers].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0]; if (!next) break; assert.ok(++count < 200, 'no unbounded timer loop'); clock = next[1].at; timers.delete(next[0]); next[1].callback(); } clock = target; };
   const state = { allowed: true, epoch: 1, canSend: true, blockReason: '', recognitions: [], utterances: [], transcripts: [], sent: [], updates: [], mediaEvents: [], cancelCount: 0, cleanup: null, latest: 'A saved **reply**.', open: false, playbackUnlocked: !options.requireSpeechGesture, gesture: false, requests: [], players: [], blobs: new Map(), revoked: [], notice: '' };
   if (options.preference !== undefined) window.localStorage.setItem('pure-studio-read-aloud', options.preference);
   if (options.capture !== false) window.SpeechRecognition = class { constructor() { state.recognitions.push(this); } start() { this.started = true; state.mediaEvents.push('listen'); if (state.startError) throw Error('Capture unavailable'); if (state.emitStart !== false) this.onstart?.(); } stop() { this.stopped = true; this.onend?.(); } abort() { this.aborted = true; this.onend?.(); } };
+  state.nativeCommands = [];
+  const nativeEvent = (type, values = {}, id = state.nativeID) => window.dispatchEvent(new window.CustomEvent('pure-studio-speech', { detail: { id, type, ...values } }));
+  if (options.native) {
+    window.PureNativeLifecycle = {};
+    window.PureNative = { speech: {
+      start(id, language) { state.nativeID = id; state.nativeCommands.push({ type: 'start', id, language }); nativeEvent('permission'); if (state.emitStart !== false) nativeEvent('start'); },
+      stop(id) { state.nativeCommands.push({ type: 'stop', id }); },
+      abort(id) { state.nativeCommands.push({ type: 'abort', id }); }
+    } };
+  }
   let blobID = 0;
   window.URL.createObjectURL = blob => { const url = 'blob:voice-' + ++blobID; state.blobs.set(url, blob); return url; };
   window.URL.revokeObjectURL = url => { state.revoked.push(url); state.blobs.delete(url); };
@@ -40,8 +148,8 @@ function harness(t, options = {}) {
     openDialog(title) { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.title = title; state.open = true; dialog.replaceChildren(); return dialog; },
     closeDialog() { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.open = false; dialog.replaceChildren(); trigger.focus(); },
     setDialogCleanup(cleanup) { state.cleanup = cleanup; }, onTranscript(text) { state.transcripts.push(text); }, latestReply: () => state.latest,
-    canSendVoice: () => state.canSend, voiceBlockReason: () => state.blockReason,
-    voiceHost: host, status: () => state.serverStatus,
+    canSendVoice: () => state.canSend, voiceBlockReason: () => state.blockReason, isVoiceWorkActive: () => state.externalWork === true,
+    voiceHost: host, status: () => state.serverStatus, voiceIdleTimeoutMs: options.idleTimeout,
     async fetchVoice(body, signal) {
       state.requests.push({ body, signal });
       if (state.pendingSpeech) return await new Promise(resolve => { state.resolveSpeech = resolve; });
@@ -57,7 +165,7 @@ function harness(t, options = {}) {
   const result = (capture, text, final = true, resultIndex = 0) => { const results = []; results[resultIndex] = { 0: { transcript: text }, isFinal: final }; capture.onresult?.({ resultIndex, results }); };
   const start = () => { voice.openConversation(trigger); return state.recognitions.at(-1); };
   t.after(() => { voice.stop(); window.close(); assert.deepEqual(errors, []); });
-  return { window, document, state, ctx, voice, content, host, trigger, button, result, start, advance, timers };
+  return { window, document, state, ctx, voice, content, host, trigger, button, result, start, advance, timers, nativeEvent };
 }
 
 test('dictation stays editable and Use transcript creates only a draft', async t => {
@@ -93,7 +201,7 @@ test('one voice tap starts capture, sends a final turn once, then resumes after 
 test('a provider rate-limit wait pauses voice without another submission or microphone retry', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Review this task.'); capture.onend(); await settle(); h.state.canSend = false; h.state.blockReason = 'Venice API rate limit was reached.';
   h.voice.settle({ status: 'waiting', message: 'Venice API rate limit was reached. Retry after 7:00 PM EST.' }); await settle();
-  assert.equal(h.state.current.conversation, false); assert.equal(h.state.current.phase, 'paused'); assert.match(h.content.textContent, /Retry after 7:00 PM EST/);
+  assert.equal(h.state.current.conversation, true); assert.equal(h.state.current.phase, 'paused'); assert.match(h.content.textContent, /Retry after 7:00 PM EST/);
   assert.equal(h.state.sent.length, 1); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.utterances.length, 0);
   h.button('Resume voice').click(); await settle(); assert.equal(h.state.sent.length, 1); assert.equal(h.state.recognitions.length, 1); assert.match(h.content.textContent, /API rate limit was reached/);
 });
@@ -108,7 +216,7 @@ test('an existing draft blocks voice start until the user clears it', async t =>
   h.state.canSend = true; h.state.blockReason = ''; h.button('Resume voice').click(); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.recognitions[0].started, true);
 });
 test('closing voice after the final recognition event but before its microtask prevents sending', async t => {
-  const h = harness(t), capture = h.start(); h.result(capture, 'This turn was closed before sending.'); capture.onend(); h.button('End conversation').click(); await settle();
+  const h = harness(t), capture = h.start(); h.result(capture, 'This turn was closed before sending.'); capture.onend(); h.voice.toggleConversation(h.trigger); await settle();
   assert.equal(h.state.sent.length, 0); assert.equal(h.state.open, false); assert.equal(h.state.current.conversation, false);
 });
 test('logout stops playback and late completion cannot speak or reopen the microphone', async t => {
@@ -144,19 +252,19 @@ test('normal silence keeps voice active with delayed retries and never submits e
   h.advance(249); assert.equal(h.state.recognitions.length, 1); h.advance(1); assert.equal(h.state.recognitions.length, 2);
   h.state.recognitions[1].onend(); h.advance(499); assert.equal(h.state.recognitions.length, 2); h.advance(1); assert.equal(h.state.recognitions.length, 3);
   await settle(); assert.equal(h.state.sent.length, 0); assert.equal(h.state.current.phase, 'listening');
-  h.button('Mute microphone').click(); h.advance(10000); assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.recognitions.length, 3); assert.equal(h.state.recognitions[2].aborted, true);
+  h.voice.pause(); h.advance(10000); assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.recognitions.length, 3); assert.equal(h.state.recognitions[2].aborted, true);
 });
 
 test('mute cancels an unsent final turn and resume starts cleanly', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Do not send this after I mute.'); capture.onend();
-  h.button('Mute microphone').click(); await settle(); assert.equal(h.state.sent.length, 0); assert.equal(h.state.current.phase, 'paused');
+  h.voice.pause(); await settle(); assert.equal(h.state.sent.length, 0); assert.equal(h.state.current.phase, 'paused');
   h.button('Resume voice').click(); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.phase, 'listening');
   const next = h.state.recognitions[1]; h.result(next, 'Send only this message.'); next.onend(); await settle(); assert.deepEqual(h.state.sent, ['Send only this message.']);
 });
 
 test('mute and resume during a running turn wait for that same reply', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Keep working while muted.'); capture.onend(); await settle();
-  h.button('Mute microphone').click(); h.button('Resume voice').click(); assert.equal(h.state.current.phase, 'thinking'); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 1);
+  h.voice.pause(); h.button('Resume voice').click(); assert.equal(h.state.current.phase, 'thinking'); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 1);
   h.voice.completed('Ready.'); h.voice.completed('Duplicate completed event.'); await settle(); assert.equal(h.state.utterances.length, 1);
   h.state.utterances[0].onend(); await settle(); h.advance(180); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.recognitions.length, 2);
 });
@@ -204,7 +312,7 @@ test('playback which never starts pauses safely instead of reopening the microph
 });
 
 test('closing or resetting voice cancels pending microphone retries', t => {
-  const h = harness(t); h.start().onerror({ error: 'no-speech' }); h.button('End conversation').click(); h.advance(10000);
+  const h = harness(t); h.start().onerror({ error: 'no-speech' }); h.voice.toggleConversation(h.trigger); h.advance(10000);
   assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.current.listening, false); assert.equal(h.timers.size, 0);
   h.start().onend(); h.state.epoch++; h.voice.reset(); h.advance(10000); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.listening, false); assert.equal(h.timers.size, 0);
 });
@@ -234,7 +342,7 @@ test('Safari gesture priming unlocks later natural audio without browser speech 
   h.voice.completed('The reply arrives after the original gesture expired.'); await settle();
   assert.equal(h.state.utterances.length, 1); assert.equal(h.state.current.phase, 'speaking');
   h.state.utterances[0].onend(); await settle(); h.advance(180); assert.equal(h.state.recognitions.length, 2);
-  h.button('Mute microphone').click(); h.state.gesture = true; h.button('Resume voice').click(); h.state.gesture = false;
+  h.voice.pause(); h.state.gesture = true; h.button('Resume voice').click(); h.state.gesture = false;
   assert.equal(h.state.warmups, 1, 'do not repeatedly disturb the audio session after it is unlocked');
   assert.deepEqual(h.state.sent, ['Read this answer aloud.']);
 });
@@ -249,7 +357,7 @@ test('eventless recognition restarts are bounded and become recoverable without 
   }
   h.advance(30000); await settle();
   assert.equal(h.state.current.phase, 'paused'); assert.match(h.content.textContent, /stopped responding/);
-  assert.equal(h.state.recognitions.length, 4); assert.equal(h.state.sent.length, 0); assert.equal(h.timers.size, 0);
+  assert.equal(h.state.recognitions.length, 4); assert.equal(h.state.sent.length, 0); assert.equal(h.timers.size, 1, 'only the session idle timer remains');
   h.button('Resume voice').click(); assert.equal(h.state.recognitions.length, 5); assert.equal(h.state.current.phase, 'listening');
 });
 
@@ -285,7 +393,7 @@ test('a stalled partial transcript is not sent as a complete voice request', asy
 
 test('closing an active voice session removes speech-event callbacks and its inactivity watchdog', t => {
   const h = harness(t), capture = h.start(), lateSpeechStart = capture.onspeechstart;
-  h.button('End conversation').click(); lateSpeechStart(); h.advance(120000);
+  h.voice.toggleConversation(h.trigger); lateSpeechStart(); h.advance(120000);
   assert.equal(h.timers.size, 0); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 0);
   assert.equal(capture.onspeechstart, null); assert.equal(capture.onspeechend, null); assert.equal(capture.onsoundstart, null); assert.equal(capture.onsoundend, null);
 });
@@ -293,9 +401,9 @@ test('closing an active voice session removes speech-event callbacks and its ina
 test('voice lives inline with the conversation and end removes it without opening a modal', t => {
   const h = harness(t); h.start();
   assert.equal(h.state.open, false); assert.equal(h.state.title, undefined); assert.equal(h.host.hidden, false);
-  assert.ok(h.host.querySelector('.st-voice-inline')); assert.equal(h.host.querySelectorAll('.st-voice-control').length, 2);
-  assert.match(h.host.textContent, /AI voice/); assert.equal(h.content.querySelector('[role=dialog]'), null);
-  h.button('End conversation').click(); assert.equal(h.host.hidden, true); assert.equal(h.host.childElementCount, 0); assert.equal(h.document.activeElement, h.trigger);
+  assert.ok(h.host.querySelector('.st-voice-inline')); assert.equal(h.host.querySelectorAll('.st-voice-control').length, 0);
+  assert.equal(h.host.querySelectorAll('button').length, 1); assert.equal(h.host.querySelector('.st-voice-copy'), null); assert.equal(h.host.querySelector('.st-voice-transcript'), null); assert.ok(h.host.querySelector('.st-voice-status.st-sr')); assert.equal(h.content.querySelector('[role=dialog]'), null);
+  h.voice.toggleConversation(h.trigger); assert.equal(h.host.hidden, true); assert.equal(h.host.childElementCount, 0); assert.equal(h.document.activeElement, h.trigger);
 });
 test('natural audio failure is retryable without another model turn or robotic speech fallback', async t => {
   const h = harness(t); h.window.speechSynthesis = { speak() { assert.fail('browser speech must not be a fallback'); } };
@@ -316,7 +424,7 @@ test('a known missing natural voice connection leaves the microphone off', t => 
 test('ending during synthesis aborts the request and late audio cannot reopen or play', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Speak.'); capture.onend(); await settle(); h.state.pendingSpeech = true;
   h.voice.completed('A delayed private reply.'); await settle(); assert.equal(h.state.current.phase, 'preparing');
-  const request = h.state.requests[0]; h.button('End conversation').click(); assert.equal(request.signal.aborted, true);
+  const request = h.state.requests[0]; h.voice.toggleConversation(h.trigger); assert.equal(request.signal.aborted, true);
   h.state.resolveSpeech({ ok: true, headers: { get: () => 'audio/wav' }, blob: async () => ({ size: 10, text: 'late' }) }); await settle(); h.advance(60000);
   assert.equal(h.host.hidden, true); assert.equal(h.state.utterances.length, 0); assert.equal(h.state.recognitions.length, 1); assert.equal(h.timers.size, 0);
 });
@@ -331,7 +439,7 @@ test('playback prefetch is bounded to one extra chunk and all resources are clea
   const h = harness(t), capture = h.start(); h.result(capture, 'Read the full response.'); capture.onend(); await settle();
   h.voice.completed('A long sentence with useful information about this task. '.repeat(90)); await settle();
   assert.equal(h.state.requests.length, 2); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.blobs.size, 1);
-  h.button('Mute microphone').click(); await settle();
+  h.voice.pause(); await settle();
   assert.ok(h.state.requests.every(request => request.signal.aborted)); assert.equal(h.state.blobs.size, 0); assert.equal(h.state.revoked.length, 1);
   assert.equal(h.state.players[0].src, ''); assert.equal(h.state.current.speaking, false); assert.equal(h.state.current.phase, 'paused');
 });
@@ -339,7 +447,7 @@ test('a stalled synthesis request times out and exposes retry without a micropho
   const h = harness(t), capture = h.start(); h.result(capture, 'Please reply.'); capture.onend(); await settle(); h.state.pendingSpeech = true;
   h.voice.completed('A reply awaiting audio.'); h.advance(45000); await settle();
   assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.requests[0].signal.aborted, true); assert.equal(h.state.recognitions.length, 1); assert.match(h.host.textContent, /took too long/);
-  assert.ok(h.button('Retry audio')); h.button('End conversation').click();
+  assert.ok(h.button('Retry audio')); h.voice.toggleConversation(h.trigger);
 });
 test('invalid audio content is rejected rather than treated as a playable reply', async t => {
   const h = harness(t); h.ctx.fetchVoice = async () => ({ ok: true, headers: { get: () => 'text/html' }, blob: async () => ({ size: 100 }) });
