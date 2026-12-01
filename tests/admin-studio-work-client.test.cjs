@@ -151,7 +151,7 @@ test('a stepped reasoning gesture pulses each changed detent and transmits the e
   const h = await harness(t, api), feedback = [];
   h.window.PureNative = { haptic: kind => feedback.push(kind) };
   h.doc.querySelector('[data-mode=work]').click(); h.$('add-open').click(); h.$('think-harder').click(); feedback.length = 0;
-  assert.equal(h.$('model-label').hidden, true); assert.equal(h.$('model-gauge').hidden, false);
+  assert.equal(h.$('model-label').hidden, true); assert.equal(h.$('model-gauge').hasAttribute('hidden'), false, 'the SVG gauge must remove the actual hidden attribute');
   h.$('model-open').click(); const slider = h.$('reasoning-slider');
   assert.equal(h.$('reasoning-control').hidden, false); assert.equal(slider.max, '3');
   assert.equal(h.$('reasoning-stops').dataset.levels, 'none,low,high,max'); assert.equal(slider.value, '2');
@@ -186,7 +186,7 @@ test('the Chat slider uses reviewed OpenAI levels, resets unsupported choices, a
   h.openModels(); h.doc.querySelector('[data-model="openai/gpt-5-mini"]').click(); await settle();
   h.$('model-open').click(); assert.equal(h.$('reasoning-stops').dataset.levels, 'low,medium,high'); assert.equal(slider.getAttribute('aria-valuetext'), 'High');
   h.$('add-open').click(); h.$('think-harder').click();
-  assert.equal(h.$('model-gauge').hidden, true); assert.equal(h.$('model-label').hidden, false);
+  assert.equal(h.$('model-gauge').hasAttribute('hidden'), true); assert.equal(h.$('model-label').hidden, false);
   await h.send('Use ordinary reasoning.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
   h.openModels(); h.doc.querySelector('[data-model="openai/gpt-4.1-mini"]').click(); await settle();
   h.$('model-open').click(); assert.equal(h.$('reasoning-control').hidden, true); assert.equal(h.$('think-harder').hidden, true);

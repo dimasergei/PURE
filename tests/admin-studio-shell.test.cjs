@@ -181,15 +181,19 @@ test('voice pauses when Work connection preparation fails before any task is sub
   assert.match(h.$('notice').textContent, /could not be sent|unavailable|failed/i);
   assert.equal(api.recognitions.length, 1); assert.equal(api.spoken.length, 0);
 });
-test('mobile history and summary stop inline capture while a desktop sidebar keeps the controls usable', async t => {
-  for (const panel of ['history', 'summary']) {
-    const h = await harness(t, { speech: true }); h.$('voice-conversation').click(); const capture = h.api.recognitions[0];
+test('mobile history and summary preserve voice and restore the usable X without duplicate capture or tasks', async t => {
+  for (const width of [320, 390]) for (const panel of ['history', 'summary']) {
+    const h = await harness(t, { speech: true, width }); h.$('voice-conversation').click(); const capture = h.api.recognitions[0];
     assert.ok(capture.started); h.$(panel + '-open').click();
-    assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true); assert.equal(h.$('conversation').inert, true);
+    assert.notEqual(capture.aborted, true); assert.equal(h.$('voice-session').hidden, false); assert.equal(h.$('conversation').inert, true);
+    assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'listening');
     h.$('panel-backdrop').click(); assert.equal(h.$('conversation').inert, false); assert.equal(h.api.recognitions.length, 1);
+    const end = h.$('voice-conversation'); assert.equal(end.getAttribute('aria-label'), 'End voice conversation'); assert.equal(end.hidden, false); assert.equal(end.disabled, false);
+    assert.equal(modelCalls(h.api).length, 0); end.click(); assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true); assert.equal(h.api.recognitions.length, 1);
   }
   const desktop = await harness(t, { speech: true, width: 1440 }); desktop.$('voice-conversation').click(); const capture = desktop.api.recognitions[0];
   desktop.$('rail-toggle').click(); assert.equal(desktop.$('conversation').inert, false); assert.equal(desktop.$('voice-session').hidden, false); assert.notEqual(capture.aborted, true);
+  assert.equal(desktop.api.recognitions.length, 1); assert.equal(modelCalls(desktop.api).length, 0);
 });
 
 test('voice pauses when a completed task cannot reload its saved conversation', async t => {

@@ -121,7 +121,9 @@
     if (!options.includes(reasoningEffort)) reasoningEffort = options.includes('high') ? 'high' : options.filter(value => value !== 'none').at(-1) || 'high';
     $('think-harder').hidden = !available; $('think-harder').disabled = busy; $('think-harder').setAttribute('aria-checked', String(thinkHarder));
     $('composer').classList.toggle('st-thinking-enabled', thinkHarder);
-    $('model-label').hidden = thinkHarder; $('model-gauge').hidden = !thinkHarder; $('model-chevron').hidden = thinkHarder;
+    $('model-label').hidden = thinkHarder;
+    // SVGElement does not reflect HTMLElement.hidden; update the attribute that CSS reads.
+    $('model-gauge').toggleAttribute('hidden', !thinkHarder); $('model-chevron').hidden = thinkHarder;
     const current = enhanced() ? state.routing.model_id : state.thread.model;
     $('model-picker-label').textContent = displayModelName(modelName(current)); $('model-picker-open').disabled = busy;
     $('model-open').setAttribute('aria-label', (thinkHarder ? 'Reasoning: ' + reasoningLabels[reasoningEffort] + '. ' : '') + 'Model settings. Current: ' + modelName(current));

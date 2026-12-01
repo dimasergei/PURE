@@ -11,7 +11,9 @@ on:
       - 'studio-build.cjs'
       - 'scripts/build-studio-assets.cjs'
       - 'scripts/studio-performance-review.cjs'
+      - 'scripts/studio-mobile-polish-review.cjs'
       - 'tests/helpers/admin-studio-work-fixture.cjs'
+      - 'tests/helpers/admin-studio-browser-fixture.cjs'
       - 'vercel.json'
       - '.github/workflows/studio-performance.yml'
   pull_request:
@@ -23,7 +25,9 @@ on:
       - 'studio-build.cjs'
       - 'scripts/build-studio-assets.cjs'
       - 'scripts/studio-performance-review.cjs'
+      - 'scripts/studio-mobile-polish-review.cjs'
       - 'tests/helpers/admin-studio-work-fixture.cjs'
+      - 'tests/helpers/admin-studio-browser-fixture.cjs'
       - 'vercel.json'
       - '.github/workflows/studio-performance.yml'
   workflow_dispatch:
@@ -68,6 +72,7 @@ jobs:
           npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
       - name: Assemble the production pages and content-hashed assets
+        id: review_assets
         run: npm run build
       - name: Exercise streamed replies, progress, and controls
         env:
@@ -76,10 +81,26 @@ jobs:
           PURE_UI_ROOT: public-build
           PURE_UI_OUTPUT: build/studio-performance/${{ matrix.browser }}
         run: node scripts/studio-performance-review.cjs
+      - name: Review phone files, models, voice, and browser handoff
+        if: ${{ !cancelled() && steps.review_assets.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          PURE_UI_BROWSER: ${{ matrix.browser }}
+          PURE_UI_HTTP2: ${{ matrix.http2 }}
+          PURE_UI_ROOT: public-build
+          PURE_UI_OUTPUT: build/studio-mobile-polish/${{ matrix.browser }}
+        run: node scripts/studio-mobile-polish-review.cjs
       - name: Preserve browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: studio-performance-${{ matrix.browser }}-${{ matrix.os }}
           path: build/studio-performance
+          retention-days: 7
+      - name: Preserve Studio phone evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: studio-mobile-polish-${{ matrix.browser }}-${{ matrix.os }}
+          path: build/studio-mobile-polish
           retention-days: 7

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Isolated rendering review of the built app. Synthetic records, local HTTP,
+// Isolated rendering review of the built app. Synthetic records, loopback HTTP(S),
 // fake speech/pickers, no production session, model calls, or device access.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -59,7 +59,9 @@ async function review(browser, width, frames) {
   host.api.models[1].reasoning_effort_options = ['low', 'medium', 'high', 'xhigh', 'max'];
   host.api.threads.push({ id: id(1), title: 'Mobile design review', focus: 'general', model: 'test/paid', context: '', version: 1, messages: [{ role: 'user', content: 'Show me the launch overview.', status: 'completed', request_id: id(2) }, { role: 'assistant', content, status: 'completed', request_id: id(2), model: 'test/paid' }], active_run_id: null, active_request: null, created_at: '2026-12-01T00:00:00Z' });
   for (let n = 0; n < 3; n++) host.api.files.push({ id: id(20 + n), thread_id: id(1), name: ['pure-launch-overview.csv', 'pure-fulfillment-options.csv', 'pure-creator-outreach.csv'][n], mime: 'text/csv', size: 4096, status: 'ready', kind: 'artifact', extraction: { status: 'ready' } });
-  const context = await browser.newContext({ viewport: { width, height: 690 }, colorScheme: 'dark', isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  // The HTTP/2 fixture uses a temporary certificate for 127.0.0.1, matching the
+  // performance runner. All requests remain restricted to this loopback origin.
+  const context = await browser.newContext({ viewport: { width, height: 690 }, colorScheme: 'dark', isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block', ignoreHTTPSErrors: process.env.PURE_UI_HTTP2 === '1' });
   context.on('request', request => { if (new URL(request.url()).origin !== host.origin) { errors.push('Unexpected external request'); void context.close(); } });
   await context.addInitScript(() => {
     localStorage.setItem('pure-admin-theme', 'dark');
@@ -154,7 +156,12 @@ async function review(browser, width, frames) {
     const browserApproval = await browserApprovalScenario(page, host, cloud, shot);
     assert.deepEqual(errors, []); assert.deepEqual(host.failures, []);
     return { width, status: 'passed', tables, cardHeights, modelRows, reasoning, menu, inlineVoice, browser: browserChecks, browserApproval, limitations: 'Synthetic speech, picker, model, and browser adapters. Local page images only; no real accounts, provider session, hardware keyboard, microphone, or model calls.' };
-  } catch (error) { await shot('failure'); throw error; }
+  } catch (error) {
+    // Preserve a readable failure even if screenshots or long CI logs fail.
+    const pageState = await page.evaluate(() => ({ url: location.href, viewport: { width: innerWidth, height: innerHeight }, bodyWidth: document.body.scrollWidth, thinkHarder: document.getElementById('st-think-harder')?.getAttribute('aria-checked'), gaugeHidden: document.getElementById('st-model-gauge')?.hasAttribute('hidden'), voicePhase: document.querySelector('.st-voice-orb')?.dataset.state, browserState: document.querySelector('.st-browser-activity')?.dataset.state })).catch(() => null);
+    await fs.writeFile(path.join(output, width + '-failure.json'), JSON.stringify({ width, engine, status: 'failed', error: { name: error.name, message: error.message, stack: error.stack }, page: pageState, pageErrors: errors, fixtureFailures: host.failures }, null, 2) + '\n').catch(() => {});
+    await shot('failure').catch(() => {}); throw error;
+  }
   finally { await context.close(); await host.close(); }
 }
 async function browserScenario(page, host, cloud, shot, voice) {
@@ -243,7 +250,8 @@ async function main() {
   await checkAssets(); await fs.mkdir(output, { recursive: true });
   const browser = await require('playwright')[engine].launch({ headless: true, ...(engine === 'chromium' && process.env.PURE_CHROME_PATH ? { executablePath: process.env.PURE_CHROME_PATH } : {}) });
   const report = { engine, synthetic: true, cases: [] };
-  try { const frames = await browserImages(browser); for (const width of [390, 320]) report.cases.push(await review(browser, width, frames)); }
+  try { const frames = await browserImages(browser); for (const width of [390, 320]) report.cases.push(await review(browser, width, frames)); report.status = 'passed'; }
+  catch (error) { report.status = 'failed'; report.error = { name: error.name, message: error.message, stack: error.stack }; throw error; }
   finally { await browser.close(); await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(report, null, 2) + '\n'); }
   console.log(JSON.stringify(report));
 }
