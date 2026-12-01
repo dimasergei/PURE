@@ -15,11 +15,21 @@ const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resol
 function harness(t, url = 'https://getpurelabs.com/admin-mobile-home.html') {
   const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url, runScripts: 'outside-only' });
   t.after(() => dom.window.close());
-  const messages = [], events = [];
+  const messages = [], events = [], frames = [];
+  let frameId = 0;
+  dom.window.requestAnimationFrame = callback => { frames.push(callback); return ++frameId; };
+  // Advance complete browser frames rather than race nested timers against a
+  // short wall-clock sleep when the full suite is contending for the event loop.
+  const flushFrames = () => {
+    for (let frame = 0; frames.length; frame++) {
+      assert.ok(frame < 8, 'native paint work must settle within a bounded number of frames');
+      for (const callback of frames.splice(0)) callback(frame * 16);
+    }
+  };
   dom.window.webkit = { messageHandlers: { pureApp: { postMessage: value => messages.push(value) } } };
   dom.window.addEventListener('pure-studio-foreground', event => events.push(event.detail));
   dom.window.eval(script);
-  return { window: dom.window, document: dom.window.document, messages, events };
+  return { window: dom.window, document: dom.window.document, messages, events, flushFrames };
 }
 
 test('native document starts on a dark canvas before its stylesheet loads', t => {
@@ -89,6 +99,47 @@ test('native presentation is not injected outside the PURE origin', t => {
   assert.equal(h.document.querySelector('#pure-native-style'), null);
 });
 
+test('retained Studio routes preserve the document and draft, and allow the same action again', t => {
+  const h = harness(t, 'https://getpurelabs.com/admin-studio.html');
+  h.document.body.innerHTML = '<textarea id="draft">Keep this draft</textarea>';
+  const draft = h.document.getElementById('draft'), routes = [], historyLength = h.window.history.length;
+  h.window.addEventListener('pure-studio-route', event => routes.push(event.detail.hash));
+  h.window.history.replaceState({ retained: true }, '', h.window.location.href);
+  assert.equal(h.window.PureNativeLifecycle.navigate('https://getpurelabs.com/admin-studio.html#connections'), true);
+  assert.equal(h.window.location.hash, '#connections');
+  assert.equal(h.document.getElementById('draft'), draft);
+  assert.equal(draft.value, 'Keep this draft');
+  assert.equal(h.window.history.length, historyLength);
+  assert.equal(h.window.history.state.retained, true);
+  assert.equal(h.window.PureNativeLifecycle.navigate('https://getpurelabs.com/admin-studio.html#connections'), true);
+  assert.deepEqual(routes, ['#connections', '#connections']);
+  assert.equal(h.events.length, 0, 'routing itself must not start another session refresh');
+});
+
+test('the retained-route bridge cannot navigate to another origin, document, query or account URL', t => {
+  const h = harness(t, 'https://getpurelabs.com/admin-studio.html'); let routes = 0;
+  h.window.addEventListener('pure-studio-route', () => routes++);
+  for (const url of ['https://outside.example/admin-studio.html#connections', 'https://getpurelabs.com/admin-orders.html', 'https://getpurelabs.com/admin-studio.html?other=1#connections', 'https://user:password@getpurelabs.com/admin-studio.html#connections', 'javascript:alert(1)']) {
+    assert.equal(h.window.PureNativeLifecycle.navigate(url), false);
+  }
+  assert.equal(h.window.location.href, 'https://getpurelabs.com/admin-studio.html');
+  assert.equal(routes, 0);
+});
+
+test('native viewport notifications coalesce and sample the layout after it settles', t => {
+  const h = harness(t), frames = [], heights = [];
+  h.window.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
+  h.window.addEventListener('pure-studio-viewport', () => heights.push(h.window.innerHeight));
+  for (let i = 0; i < 5; i++) h.window.PureNativeLifecycle.viewportChanged();
+  assert.equal(frames.length, 1); assert.deepEqual(heights, []);
+  frames.shift()();
+  Object.defineProperty(h.window, 'innerHeight', { configurable: true, value: 820 });
+  assert.deepEqual(heights, []);
+  frames.shift()();
+  assert.deepEqual(heights, [820]);
+  assert.equal(h.events.length, 0, 'layout changes must not refresh authentication');
+});
+
 function visibleLogin(h) {
   const html = fs.readFileSync(path.join(root, 'admin-mobile-home.html'), 'utf8');
   h.document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1];
@@ -128,10 +179,10 @@ test('native readiness rejects a hidden login and zero-sized rendered content', 
   assert.equal(h.window.PureNativeLifecycle.contentState().contentVisible, false);
 });
 
-test('native content-ready notifications contain only the document path', async t => {
+test('native content-ready notifications contain only the document path', t => {
   const h = harness(t); visibleLogin(h);
   h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
-  await new Promise(resolve => setTimeout(resolve, 20));
+  h.flushFrames();
   const ready = h.messages.filter(message => message.type === 'content-ready');
   assert.ok(ready.length > 0);
   for (const message of ready) assert.deepEqual(JSON.parse(JSON.stringify(message)), { type: 'content-ready', path: '/admin-mobile-home.html' });
@@ -150,32 +201,46 @@ test('native readiness rejects offscreen controls and transparent ancestors', t 
   assert.equal(h.window.PureNativeLifecycle.contentState().contentVisible, false);
 });
 
-test('production resize readiness recovers a document painted before native layout', async t => {
+test('production resize readiness recovers a document painted before native layout', t => {
   const h = harness(t); visibleLogin(h);
   const rect = h.window.HTMLElement.prototype.getBoundingClientRect;
   h.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
   h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
-  await new Promise(resolve => setTimeout(resolve, 20));
+  h.flushFrames();
   assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 0);
   h.window.HTMLElement.prototype.getBoundingClientRect = rect;
   h.window.dispatchEvent(new h.window.Event('resize'));
-  await new Promise(resolve => setTimeout(resolve, 20));
+  h.flushFrames();
   assert.ok(h.messages.some(message => message.type === 'content-ready'));
 });
 
-test('a rendered native document stops readiness scans and bridge messages during later resizes', async t => {
+test('native attachment of a loaded WebView recovers readiness without a browser resize event', t => {
+  const h = harness(t); visibleLogin(h);
+  const rect = h.window.HTMLElement.prototype.getBoundingClientRect;
+  h.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
+  h.flushFrames();
+  assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 0);
+  h.window.HTMLElement.prototype.getBoundingClientRect = rect;
+  h.window.PureNativeLifecycle.viewportChanged();
+  h.flushFrames();
+  assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 1);
+});
+
+test('a rendered native document stops readiness scans and bridge messages during later resizes', t => {
   const h = harness(t); visibleLogin(h);
   let styleReads = 0;
   const computedStyle = h.window.getComputedStyle.bind(h.window);
   h.window.getComputedStyle = element => { styleReads++; return computedStyle(element); };
   h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
-  await new Promise(resolve => setTimeout(resolve, 25));
+  h.flushFrames();
   const readyCount = h.messages.filter(message => message.type === 'content-ready').length, initialReads = styleReads;
   assert.equal(readyCount, 1, 'first visible content must notify the native loader');
   for (let i = 0; i < 4; i++) {
     h.window.dispatchEvent(new h.window.Event('resize'));
+    h.window.PureNativeLifecycle.viewportChanged();
     h.window.dispatchEvent(new h.window.CustomEvent('pure-admin-auth-change', { detail: { authenticated: false } }));
-    await new Promise(resolve => setTimeout(resolve, 25));
+    h.flushFrames();
   }
   const extraReports = h.messages.filter(message => message.type === 'content-ready').length - readyCount;
   t.diagnostic(JSON.stringify({ initialStyleReads: initialReads, extraStyleReads: styleReads - initialReads, extraReadyReports: extraReports }));
@@ -187,13 +252,13 @@ test('a rendered native document stops readiness scans and bridge messages durin
   assert.equal(h.window.PureNativeLifecycle.pageState().contentVisible, false);
 });
 
-test('a page restored from browser history can notify native readiness again', async t => {
+test('a page restored from browser history can notify native readiness again', t => {
   const h = harness(t); visibleLogin(h);
   h.document.dispatchEvent(new h.window.Event('DOMContentLoaded'));
-  await new Promise(resolve => setTimeout(resolve, 25));
+  h.flushFrames();
   assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 1);
   const restored = new h.window.Event('pageshow'); Object.defineProperty(restored, 'persisted', { value: true });
   h.window.dispatchEvent(restored);
-  await new Promise(resolve => setTimeout(resolve, 25));
+  h.flushFrames();
   assert.equal(h.messages.filter(message => message.type === 'content-ready').length, 2);
 });

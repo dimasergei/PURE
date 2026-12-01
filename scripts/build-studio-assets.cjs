@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { gzipSync } = require('node:zlib');
 const groups = Object.freeze({
-  css: ['admin-dashboard.css', 'admin-experience.css', 'admin-violet.css', 'admin-workspace-shell.css', 'admin-studio.css', 'admin-theme.css'],
+  css: ['admin-dashboard.css', 'admin-experience.css', 'admin-violet.css', 'admin-workspace-shell.css', 'admin-studio.css', 'admin-studio-voice.css', 'admin-theme.css'],
   js: ['admin-studio-apps.js', 'admin-studio-voice.js', 'admin-studio-runs.js', 'admin-studio-files.js', 'admin-studio-workspace.js', 'admin-studio-activity.js', 'admin-studio-confirmation.js', 'admin-studio.js']
 });
 

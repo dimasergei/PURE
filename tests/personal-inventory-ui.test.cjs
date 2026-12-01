@@ -42,6 +42,26 @@ function mount(initial=[]){
  return {dom,w,$,state,input,submit,ready:()=>settle(()=>!$('iv-add').disabled)};
 }
 
+test('compact stock actions expand without a mutation and retain the existing stock tools',async()=>{
+ const app=mount([item({quantity:12,location:'Shelf A'})]);
+ try{
+  await app.ready();
+  const row=app.$('iv-items').querySelector('[data-item-id]'), more=row.querySelector('.iv-actions-toggle'), actions=app.w.document.getElementById(more.getAttribute('aria-controls'));
+  assert.equal(more.getAttribute('aria-expanded'),'false');
+  more.click();
+  assert.equal(more.getAttribute('aria-expanded'),'true'); assert.equal(row.classList.contains('iv-actions-open'),true);
+  assert.equal(actions,row.querySelector('.iv-row-actions')); assert.equal(row.querySelector('.iv-cell-location').textContent,'Shelf A');
+  assert.equal(app.state.posts.length,0,'opening item actions must not change stock');
+  assert.deepEqual([...actions.querySelectorAll('button')].map(node=>node.textContent),['Edit','+','−','Archive']);
+  actions.querySelector('.iv-adjust-shortcut').click();
+  assert.equal(app.$('iv-adjuster').open,true); assert.equal(app.$('iv-adjust-mode').value,'add');
+  app.$('iv-adjuster').close();
+  actions.dispatchEvent(new app.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.equal(more.getAttribute('aria-expanded'),'false'); assert.equal(row.classList.contains('iv-actions-open'),false);
+  assert.equal(app.w.document.activeElement,more); assert.equal(app.state.posts.length,0);
+ }finally{app.dom.window.close();}
+});
+
 test('manual stock distinguishes unknown, zero, low and archived; unknown can only be counted',async()=>{
  const app=mount([item(),item({id:'zero',sku:'ZERO',quantity:0}),item({id:'low',sku:'LOW',quantity:3}),item({id:'archived',sku:'OLD',quantity:0,archived:true})]);
  try{await app.ready();assert.equal(app.$('iv-stat-total').textContent,'3');assert.equal(app.$('iv-stat-low').textContent,'1');assert.equal(app.$('iv-stat-out').textContent,'1');assert.equal(app.$('iv-stat-unknown').textContent,'1');

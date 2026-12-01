@@ -27,7 +27,7 @@ class ReleaseTests(unittest.TestCase):
         self.environment = patch.dict(os.environ, {
             'RUNNER_TEMP': self.temp.name, 'GITHUB_RUN_ID': '1234', 'GITHUB_RUN_ATTEMPT': '1',
             'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
-            'PURE_TESTFLIGHT_BUILD_NUMBER': '5', 'GITHUB_STEP_SUMMARY': str(Path(self.temp.name) / 'summary'),
+            'PURE_TESTFLIGHT_BUILD_NUMBER': '6', 'GITHUB_STEP_SUMMARY': str(Path(self.temp.name) / 'summary'),
             'ASC_API_KEY_ID': 'TESTKEY123', 'ASC_API_ISSUER_ID': '11111111-1111-4111-8111-111111111111',
             'ASC_API_PRIVATE_KEY': PEM}, clear=True)
         self.environment.start()
@@ -51,7 +51,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(kwargs['stderr'], release.subprocess.PIPE)
             text = json.dumps([{'target': 'PureStudio', 'buildSettings': {
                 'PRODUCT_BUNDLE_IDENTIFIER': release.BUNDLE_ID, 'CODE_SIGN_STYLE': 'Automatic',
-                'TARGETED_DEVICE_FAMILY': '1', 'MARKETING_VERSION': '1.0.4'}}])
+                'TARGETED_DEVICE_FAMILY': '1', 'MARKETING_VERSION': '1.0.5'}}])
         elif args[-1] == 'archive':
             self.verify_archive(args)
         elif '-exportArchive' in args:
@@ -68,8 +68,8 @@ class ReleaseTests(unittest.TestCase):
         app = Path(args[args.index('-archivePath') + 1]) / 'Products/Applications/PureStudio.app'
         app.mkdir(parents=True)
         with (app / 'Info.plist').open('wb') as handle:
-            plistlib.dump({'CFBundleIdentifier': self.archive_bundle, 'CFBundleShortVersionString': '1.0.4',
-                          'CFBundleVersion': '5', 'UIDeviceFamily': [1]}, handle)
+            plistlib.dump({'CFBundleIdentifier': self.archive_bundle, 'CFBundleShortVersionString': '1.0.5',
+                          'CFBundleVersion': '6', 'UIDeviceFamily': [1]}, handle)
 
     def verify_export(self, args):
         key = Path(args[args.index('-authenticationKeyPath') + 1])

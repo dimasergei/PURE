@@ -51,8 +51,7 @@ async function review(browser, width) {
     window.__pickerCalls = [];
     window.PureNativeFiles = { pick(source) { window.__pickerCalls.push(source); return Promise.resolve([]); } };
     window.SpeechRecognition = class { start() { this.onstart?.(); } abort() {} stop() { this.onend?.(); } };
-    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-    Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, resume() {}, speak(utterance) { queueMicrotask(() => utterance.onend?.()); } } });
+    window.Audio = class { play() { this.onplaying?.(); return Promise.resolve(); } pause() {} load() {} removeAttribute(name) { delete this[name]; } };
   });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
@@ -63,6 +62,9 @@ async function review(browser, width) {
   try {
     await page.goto(host.origin + '/admin-studio.html');
     await page.waitForFunction(() => window.PureAdminAuth?.authenticated && !document.getElementById('st-input').disabled && [...document.styleSheets].some(sheet => sheet.href?.endsWith('/admin-mobile-app.css')));
+    assert.equal(await page.locator('#st-model-label').textContent(), 'GPT-6.2 Astra');
+    await page.locator('[data-mode="work"]').click(); assert.match(await page.locator('#st-model-open').getAttribute('title'), /DeepSeek V4.1 Flash Uncensored/);
+    await page.locator('[data-mode="chat"]').click();
     await openThread();
     await page.locator('.st-artifact').last().waitFor();
     const tables = await page.locator('.st-table-wrap').evaluateAll(elements => elements.map(element => ({ viewport: element.clientWidth, content: element.scrollWidth, bodyWidth: document.body.scrollWidth, screen: innerWidth, words: [...element.querySelectorAll('th,td')].map(cell => ({ text: cell.textContent, break: getComputedStyle(cell).wordBreak })), numeric: [...element.querySelectorAll('.st-cell-numeric')].map(cell => { const range = document.createRange(); range.selectNodeContents(cell); return { text: cell.textContent, lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.y))).size }; }) })));
@@ -104,9 +106,14 @@ async function review(browser, width) {
       assert.equal(await page.evaluate(() => window.__pickerCalls.at(-1)), source);
     }
     await page.locator('#st-voice-conversation').click(); await page.locator('.st-voice-orb[data-state="listening"]').waitFor();
-    await shot('voice'); await page.getByRole('button', { name: 'End conversation', exact: true }).click();
+    const inlineVoice = await page.locator('#st-voice-session').evaluate(element => ({ visible: !element.hidden, modal: document.getElementById('st-dialog').open, inert: document.getElementById('st-app').inert, height: element.getBoundingClientRect().height, composerBottom: document.getElementById('st-composer').getBoundingClientRect().bottom, viewport: innerHeight, orbBorder: getComputedStyle(element.querySelector('.st-voice-orb')).borderWidth }));
+    assert.equal(inlineVoice.visible, true); assert.equal(inlineVoice.modal, false); assert.equal(inlineVoice.inert, false); assert.ok(inlineVoice.height <= 160, 'Inline voice should leave the conversation visible.'); assert.ok(inlineVoice.composerBottom <= inlineVoice.viewport); assert.equal(inlineVoice.orbBorder, '0px');
+    await shot('voice'); await page.getByRole('button', { name: 'End conversation', exact: true }).click(); await page.locator('#st-voice-session').waitFor({ state: 'hidden' });
+    await page.evaluate(() => { history.replaceState(null, '', '/admin-studio.html#connections'); dispatchEvent(new CustomEvent('pure-studio-route', { detail: { hash: '#connections' } })); });
+    await page.locator('#st-workspace-tab-connections[aria-selected="true"]').waitFor(); await shot('connections');
+    await page.locator('#st-dialog-close').click();
     assert.deepEqual(errors, []); assert.deepEqual(host.failures, []);
-    return { width, status: 'passed', tables, cardHeights, menu, limitations: 'Synthetic speech and picker adapters; no hardware or real model calls.' };
+    return { width, status: 'passed', tables, cardHeights, menu, inlineVoice, limitations: 'Synthetic speech and picker adapters; no hardware or real model calls.' };
   } catch (error) { await shot('failure'); throw error; }
   finally { await context.close(); await host.close(); }
 }

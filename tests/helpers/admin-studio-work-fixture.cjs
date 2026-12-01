@@ -3,8 +3,12 @@ const assert = require('node:assert/strict');
 const clone = value => JSON.parse(JSON.stringify(value));
 const id = n => '11111111-1111-4111-8111-' + String(n).padStart(12, '0');
 const models = [{ id: 'test/free', name: 'Free model', free_eligible: true, cost_kind: 'free', pricing: { prompt: '0', completion: '0' }, context_length: 128000, supported_parameters: ['tools'] }, { id: 'test/paid', name: 'Paid model', free_eligible: false, cost_kind: 'paid', pricing: { prompt: '0.000001', completion: '0.000002' }, context_length: 128000, supported_parameters: ['tools'] }];
+const defaultModels = [
+  { ...models[1], id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'openai' },
+  { ...models[1], id: 'deepseek-v4-1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', provider: 'venice' }
+];
 function fixture() {
-  const api = { session: { authenticated: true, csrf_token: 'fixture', username: 'ownerfixture', role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory', 'studio'], can_manage_team: true }, calls: [], threads: [], runs: [], files: [], projects: [], memories: [], connections: [], devices: [], schedules: [], backgroundReady: false, mode: 'complete', counter: 10, uploads: [], configured: true, models: clone(models) };
+  const api = { session: { authenticated: true, csrf_token: 'fixture', username: 'ownerfixture', role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory', 'studio'], can_manage_team: true }, calls: [], threads: [], runs: [], files: [], projects: [], memories: [], connections: [], devices: [], schedules: [], backgroundReady: false, mode: 'complete', counter: 10, uploads: [], configured: true, models: clone([...models, ...defaultModels]) };
   const json = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
   const publicRun = run => { const { emit, controller, events, ...value } = run; return clone(value); };
   const event = (run, type, payload) => { const value = { run_id: run.id, seq: ++run.last_seq, type, payload: clone(payload) }; run.events.push(value); run.emit?.(value); return value; };
@@ -19,7 +23,11 @@ function fixture() {
     if (!action) { if (body?.action === 'logout') api.session = { authenticated: false }; return json(api.session); }
     if (!api.session.authenticated || api.session.role !== 'ADMIN' || api.session.impersonating) return new Response('{"error":"ADMIN required"}', { status: 403 });
     if (body) assert.equal(new Headers(options.headers).get('x-pure-admin-csrf'), 'fixture');
-    if (action === 'status') return json({ configured: api.configured, connected: api.configured, provider: { id: 'venice', name: 'Venice AI' }, capabilities: { agent: { state: api.configured ? 'ready' : 'needs_connection' } } });
+    if (action === 'status') return json({ configured: api.configured, connected: api.configured, provider: { id: 'venice', name: 'Venice AI' }, providers: api.providers, capabilities: { agent: { state: api.configured ? 'ready' : 'needs_connection' } } });
+    if (action === 'voice_speech') {
+      const wav = Buffer.alloc(48); wav.write('RIFF'); wav.writeUInt32LE(40, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(4, 40);
+      return new Response(wav, { headers: { 'Content-Type': 'audio/wav' } });
+    }
     if (action === 'settings') return json({ settings: api.settings || { value: {}, version: 0 } });
     if (action === 'settings_save') { assert.ok(Number.isSafeInteger(body.version) && body.version >= 0); api.settings = { value: body.value, version: body.version + 1 }; return json({ settings: api.settings }); }
     if (action === 'models') return json({ models: api.models, updated_at: '2026-11-29T00:00:00Z' });
@@ -58,4 +66,4 @@ function fixture() {
     return new Response(JSON.stringify({ error: 'Unexpected action: ' + action }), { status: 400 });
   }; return api;
 }
-module.exports = { fixture, id, models };
+module.exports = { fixture, id, models, defaultModels };

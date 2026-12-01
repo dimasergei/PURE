@@ -13,7 +13,7 @@ html[data-admin-theme="dark"] {
   --ap-sidebar-text: #e5e7ea;
   --ap-hover: #2d3035;
   --ap-selected: #34373d;
-  --ap-focus: #c5d1e5;
+  --ap-focus: #8196b5;
   --ap-success: #a3d8b8;
   --ap-success-bg: #20362b;
   --ap-warning: #e8cc94;
@@ -114,8 +114,12 @@ html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.ap-orders-con
   color: var(--ap-text) !important; background: var(--ap-panel) !important; border-color: var(--ap-border) !important;
   box-shadow: none !important;
 }
-html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.uc-order-row,.iv-table tbody tr,.mk-table tbody tr):hover { background: var(--ap-hover) !important; border-color: var(--ap-border) !important; }
-html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.uc-order-row.is-selected,.uc-order-row[aria-selected="true"],.uc-order-row:has(input:checked),.uc-order-row:focus-within,.mk-table tr.is-selected) { background: var(--ap-selected) !important; }
+@media (hover:hover) {
+  html[data-admin-theme] body #orders-view .uc-order-row:hover { background: var(--ap-hover) !important; border-color: var(--ap-border) !important; }
+}
+html[data-admin-theme] body :is(#iv-app,#mk-app) :is(.iv-table tbody tr,.mk-table tbody tr):hover { background: var(--ap-hover) !important; border-color: var(--ap-border) !important; }
+html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.uc-order-row.is-selected,.uc-order-row[aria-selected="true"],.uc-order-row:has(input:checked),.uc-order-row:has(.uc-open-order:active),.mk-table tr.is-selected),
+html[data-admin-theme]:not([data-admin-input-mode="pointer"]) body #orders-view .uc-order-row:focus-within { background: var(--ap-selected) !important; }
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.ap-safe-note,.mk-info,.iv-adjust-current,.iv-quantity,.iv-tabs,.uc-order-type,.uc-row-status,.uc-channel,.uc-item-type,.uc-order-source,.mk-stage-label,.mk-stage-track,.mk-empty,.iv-empty,.mk-ig-code) { background: var(--ap-panel-muted) !important; border-color: var(--ap-border) !important; color: var(--ap-muted) !important; }
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.uc-order-identity strong,.uc-order-total strong,.uc-order-line,.uc-order-product,.uc-order-product-name,.uc-customer-name,.iv-stats strong,.iv-quantity,.mk-stage-label,.mk-table .mk-name) { color: var(--ap-text) !important; }
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app) :is(.iv-table,.mk-table,.uc-order-row,.uc-queue-toolbar,.uc-order-summary,.mk-table td,.iv-table td) { border-color: var(--ap-border) !important; }
@@ -166,6 +170,16 @@ html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,#login-view,#mk-log
   border-color: var(--ap-focus) !important;
 }
 html[data-admin-theme] body #orders-view .uc-open-order:focus-visible::after { outline-color: var(--ap-focus); }
+/* The whole order is the touch target. The chevron must never acquire a second
+   button background or focus frame inside that same highlighted card. */
+html[data-admin-theme] body #orders-view #fulfillment-hub .uc-order-row button.uc-open-order {
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;
+}
+html[data-admin-theme][data-admin-input-mode="pointer"] body :focus,
+html[data-admin-theme][data-admin-input-mode="pointer"] body :focus::before,
+html[data-admin-theme][data-admin-input-mode="pointer"] body :focus::after {
+  outline:none!important;
+}
 
 /* Dialogs, order details and account forms also follow the selected appearance. */
 html[data-admin-theme] body :is(dialog,.uc-dialog,.fh-dialog,.mk-dialog,.iv-dialog,.ap-team-dialog) {

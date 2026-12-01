@@ -6,7 +6,7 @@ html[data-pure-native="ios"]{
   --ap-text:#f7f7f7!important;--ap-muted:#aaa!important;--ap-border:#353535!important;
   --ap-input:#191919!important;--ap-accent:#f7f7f7!important;--ap-accent-text:#111!important;
   --ap-sidebar:#080808!important;--ap-sidebar-text:#eee!important;--ap-hover:#292929!important;
-  --ap-selected:#333!important;--ap-focus:#ddd!important;--ap-shadow:0 16px 54px #0006!important;
+  --ap-selected:#333!important;--ap-focus:#8196b5!important;--ap-shadow:0 16px 54px #0006!important;
   --ap-success:#a3d8b8!important;--ap-success-bg:#20362b!important;
   --ap-warning:#e8cc94!important;--ap-warning-bg:#3c3221!important;
   --ap-danger:#f0a5a5!important;--ap-danger-bg:#3d2528!important;

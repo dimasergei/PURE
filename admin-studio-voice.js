@@ -3,13 +3,33 @@
   const modules = window.PureStudioModules = window.PureStudioModules || {};
   modules.voice = ctx => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const speech = window.speechSynthesis;
     const preferenceKey = 'pure-studio-read-aloud';
     const preference = () => { try { return localStorage.getItem(preferenceKey) === 'true'; } catch { return false; } };
     let recognition = null, sequence = 0, readReplies = preference(), speaking = false, conversation = null, dictationReset = null, readButton = null, captureTimer = null, playbackTimer = null;
-    let speechPrimed = false;
+    let audio = null, playback = null, audioPrimed = false, warmup = 0;
+    const silentAudio = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
+    const requestSpeech = ctx.fetchVoice || (typeof ctx.api === 'function' ? (body, signal) => ctx.api('voice_speech', body, { stream: true, signal }) : null);
     const notify = () => { if (readButton?.isConnected) { readButton.textContent = speaking ? 'Stop reading' : 'Read latest reply'; readButton.disabled = !speaking && !ctx.latestReply(); readButton.setAttribute('aria-pressed', String(speaking)); } ctx.onState?.({ listening: Boolean(recognition), speaking, readReplies, conversation: Boolean(conversation?.active), phase: conversation?.phase || 'idle' }); };
-    const supported = () => ({ capture: typeof Recognition === 'function', readback: Boolean(speech && window.SpeechSynthesisUtterance) });
+    const supported = () => ({ capture: typeof Recognition === 'function', readback: Boolean(requestSpeech && typeof window.Audio === 'function' && window.URL?.createObjectURL) });
+    function player() {
+      if (!audio) { audio = new window.Audio(); audio.preload = 'auto'; audio.setAttribute?.('playsinline', ''); }
+      return audio;
+    }
+    function primePlayback() {
+      if (!supported().readback || window.PureNativeLifecycle || audioPrimed) return;
+      // Reuse this element for every reply. Safari grants playback to the media
+      // element activated by the tap; no speech engine or audible voice fallback.
+      const media = player(), ticket = ++warmup;
+      try {
+        media.src = silentAudio;
+        const result = media.play();
+        Promise.resolve(result).then(() => {
+          if (ticket !== warmup) return;
+          audioPrimed = true;
+          if (!playback && media.src === silentAudio) media.pause();
+        }).catch(() => {});
+      } catch {}
+    }
     function stopListening() {
       clearTimeout(captureTimer); captureTimer = null;
       if (recognition) {
@@ -21,12 +41,20 @@
     }
     function stopPlayback(invalidate = true) {
       if (invalidate) sequence++; clearTimeout(playbackTimer); playbackTimer = null;
-      try { speech?.cancel(); } catch {} speaking = false;
+      warmup++;
+      const value = playback; playback = null; value?.controller.abort();
+      if (audio) {
+        audio.onplaying = audio.onended = audio.onerror = null;
+        try { audio.pause(); audio.removeAttribute?.('src'); audio.load?.(); } catch {}
+      }
+      if (value?.url) window.URL.revokeObjectURL(value.url);
+      speaking = false;
     }
     function stop() {
       if (conversation) {
         conversation.active = false; clearTimeout(conversation.retryTimer);
-        conversation.paint('paused', 'Voice has ended.'); conversation = null;
+        const host = conversation.host; conversation = null;
+        host.hidden = true; host.replaceChildren(); host.closest('.st-conversation')?.classList.remove('st-voice-active');
       }
       stopListening(); stopPlayback(); notify();
     }
@@ -36,37 +64,77 @@
       stopListening(); stopPlayback();
       const ticket = sequence, epoch = ctx.epoch();
       const clean = String(text).replace(/```[\s\S]*?```/g, ' Code is available in the conversation. ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*\|?\s*:?-{3,}[^\n]*$/gm, '').replace(/\|/g, ', ').replace(/[#*_`>]/g, '').trim();
-      if (!clean) { speaking = false; notify(); done?.(false); return; }
-      // Short utterances keep WebKit playback reliable without truncating a reply.
+      if (!clean || clean.length > 64000) { notify(); done?.(false, 'This reply is too long to read aloud. It is available in chat.'); return; }
+      // One short initial passage reduces time to first audio. Prefetch only
+      // one subsequent passage; cancelling never generates a whole long reply.
       const chunks = []; let remaining = clean;
-      while (remaining.length > 600) {
-        const section = remaining.slice(0, 600), sentence = Math.max(section.lastIndexOf('. '), section.lastIndexOf('? '), section.lastIndexOf('! '), section.lastIndexOf('\n'));
-        const boundary = sentence > 200 ? sentence + 1 : section.lastIndexOf(' ');
-        const end = boundary > 0 ? boundary : 600;
+      while (remaining) {
+        const limit = chunks.length ? 700 : 350, points = [...remaining];
+        if (points.length <= limit) { chunks.push(remaining); break; }
+        const section = points.slice(0, limit).join(''), sentence = Math.max(section.lastIndexOf('. '), section.lastIndexOf('? '), section.lastIndexOf('! '), section.lastIndexOf('\n'));
+        const boundary = sentence > 100 ? sentence + 1 : section.lastIndexOf(' '), end = boundary > 0 ? boundary : section.length;
         chunks.push(remaining.slice(0, end).trim()); remaining = remaining.slice(end).trim();
       }
-      if (remaining) chunks.push(remaining);
+      const value = playback = { controller: new AbortController(), url: null }, media = player();
       let finished = false, index = 0;
-      const current = () => !finished && ticket === sequence && ctx.alive(epoch) && ctx.allowed();
-      const finish = ok => {
+      const current = () => !finished && playback === value && ticket === sequence && ctx.alive(epoch) && ctx.allowed();
+      const finish = (ok, message) => {
         if (!current()) return;
-        finished = true; clearTimeout(playbackTimer); playbackTimer = null;
-        if (!ok) { try { speech.cancel(); } catch {} }
-        speaking = false; notify(); done?.(ok);
+        finished = true; stopPlayback(false); notify();
+        if (done) done(ok, message); else if (!ok) (ctx.notice || ctx.onNotice)?.(message || 'Audio could not play. Your reply is available in chat.', true);
       };
-      const next = () => {
+      const fetchChunk = async text => {
+        let timer, abort;
+        try {
+          const cancelled = new Promise((_, reject) => {
+            abort = () => reject(new Error('Voice was stopped.'));
+            value.controller.signal.addEventListener('abort', abort, { once: true });
+            timer = setTimeout(() => { reject(new Error('Natural voice took too long. Tap the microphone to retry audio.')); value.controller.abort(); }, 45000);
+          });
+          const request = async () => {
+            const response = await requestSpeech({ text }, value.controller.signal);
+            if (!current()) return { cancelled: true };
+            if (!response?.ok) {
+              const data = await response?.json?.().catch(() => ({}));
+              throw new Error(typeof data?.error === 'string' && /^VOICE_|^SESSION_REQUIRED$|^ACCESS_DENIED$/.test(data.code || '') ? data.error.slice(0, 300) : 'Natural voice is unavailable. Try again or continue in chat.');
+            }
+            if (!/^audio\/(?:wav|x-wav)(?:;|$)/i.test(response.headers?.get('content-type') || '')) throw new Error('The voice service returned no playable audio. Try again or continue in chat.');
+            const blob = await response.blob();
+            if (!blob.size || blob.size > 2880044) throw new Error('This voice reply could not be played. Continue reading it in chat.');
+            return { blob };
+          };
+          return await Promise.race([request(), cancelled]);
+        } catch (caught) { return { error: caught?.message || 'Natural voice is unavailable. Try again or continue in chat.' }; }
+        finally { clearTimeout(timer); value.controller.signal.removeEventListener('abort', abort); }
+      };
+      let pending;
+      const next = async () => {
         if (!current()) return;
         if (index === chunks.length) { finish(true); return; }
-        const utterance = new window.SpeechSynthesisUtterance(chunks[index++]);
-        utterance.lang = navigator.language || 'en-US';
+        if (conversation?.active) conversation.paint('preparing', 'Preparing audio');
+        const chunk = await pending;
+        if (!current()) return;
+        if (chunk.error || chunk.cancelled) { finish(false, chunk.error); return; }
+        index++;
+        if (value.url) window.URL.revokeObjectURL(value.url);
+        try { value.url = window.URL.createObjectURL(chunk.blob); media.src = value.url; }
+        catch { finish(false, 'Audio could not play. Your reply is available in chat.'); return; }
         let ended = false;
-        utterance.onstart = () => { if (!current() || ended) return; clearTimeout(playbackTimer); playbackTimer = setTimeout(() => finish(false), Math.max(30000, utterance.text.length * 180)); };
-        utterance.onend = () => { if (!current() || ended) return; ended = true; clearTimeout(playbackTimer); playbackTimer = null; next(); };
-        utterance.onerror = () => { if (!current() || ended) return; ended = true; finish(false); };
-        playbackTimer = setTimeout(() => finish(false), 12000);
-        try { speech.speak(utterance); } catch { finish(false); }
+        media.onplaying = () => {
+          if (!current() || ended) return;
+          audioPrimed = true; clearTimeout(playbackTimer);
+          playbackTimer = setTimeout(() => finish(false, 'Audio playback stopped. Tap the microphone to retry audio.'), 75000);
+          if (conversation?.active) conversation.paint('speaking', 'Speaking');
+        };
+        media.onended = () => { if (!current() || ended) return; ended = true; clearTimeout(playbackTimer); playbackTimer = null; void next(); };
+        media.onerror = () => { if (!current() || ended) return; ended = true; finish(false, 'Audio could not play. Tap the microphone to retry audio, or continue in chat.'); };
+        playbackTimer = setTimeout(() => finish(false, 'Audio could not start. Tap the microphone to retry audio.'), 12000);
+        // The next request begins only once this chunk is ready for playback.
+        if (index < chunks.length) pending = fetchChunk(chunks[index]);
+        try { const started = media.play(); started?.catch?.(() => finish(false, 'Audio could not start. Tap the microphone to retry audio.')); }
+        catch { finish(false, 'Audio could not start. Tap the microphone to retry audio.'); }
       };
-      speaking = true; notify(); next();
+      speaking = true; notify(); pending = fetchChunk(chunks[0]); void next();
     }
     function open(trigger) {
       stop();
@@ -75,9 +143,9 @@
       if (features.readback) {
         const label = ctx.node('label', 'st-toggle-row'), input = ctx.node('input'); input.type = 'checkbox'; input.checked = readReplies;
         label.append(input, ctx.node('span', null, 'Read completed replies aloud'));
-        input.onchange = () => { readReplies = input.checked; try { localStorage.setItem(preferenceKey, String(readReplies)); } catch {} if (!readReplies) stopPlayback(!recognition); notify(); };
+        input.onchange = () => { readReplies = input.checked; try { localStorage.setItem(preferenceKey, String(readReplies)); } catch {} if (!readReplies) stopPlayback(!recognition); else primePlayback(); notify(); };
         content.append(label);
-        readButton = ctx.button('Read latest reply', 'st-button', () => { if (speaking) { stopPlayback(); notify(); } else speak(ctx.latestReply()); }); readButton.disabled = !ctx.latestReply(); readButton.setAttribute('aria-pressed', 'false'); content.append(readButton);
+        readButton = ctx.button('Read latest reply', 'st-button', () => { if (speaking) { stopPlayback(); notify(); } else { primePlayback(); speak(ctx.latestReply()); } }); readButton.disabled = !ctx.latestReply(); readButton.setAttribute('aria-pressed', 'false'); content.append(readButton);
       }
       if (!features.capture) {
         content.append(ctx.node('p', 'st-notice', 'Speech capture is unavailable in this browser. Type a message or use your device keyboard’s dictation.'));
@@ -113,21 +181,25 @@
     }
     function openConversation(trigger) {
       stop();
-      const content = ctx.openDialog('Voice', trigger), features = supported(), epoch = ctx.epoch();
-      const screen = ctx.node('section', 'st-voice-screen'), orb = ctx.button('', 'st-voice-orb');
+      ctx.closeDialog?.(false);
+      const content = ctx.voiceHost || document.getElementById('st-voice-session'), features = supported(), epoch = ctx.epoch();
+      if (!content) { (ctx.notice || ctx.onNotice)?.('Voice could not open. Refresh Studio and try again.', true); return; }
+      content.hidden = false; content.replaceChildren(); content.closest('.st-conversation')?.classList.add('st-voice-active');
+      const screen = ctx.node('section', 'st-voice-inline'), orb = ctx.button('', 'st-voice-orb');
+      screen.setAttribute('aria-label', 'Voice conversation');
       orb.dataset.state = 'idle'; orb.setAttribute('aria-label', 'Voice bubble');
       for (let i = 0; i < 5; i++) { const layer = ctx.node('span'); layer.setAttribute('aria-hidden', 'true'); orb.append(layer); }
-      const status = ctx.node('p', 'st-voice-caption', 'Ready when you are.'), hint = ctx.node('p', 'st-voice-hint', 'Speak naturally. Studio listens after each reply.'), transcript = ctx.node('p', 'st-voice-transcript');
+      const copy = ctx.node('div', 'st-voice-copy'), status = ctx.node('p', 'st-voice-caption', 'Ready when you are.'), hint = ctx.node('p', 'st-voice-hint', 'Speak naturally'), transcript = ctx.node('p', 'st-voice-transcript'), disclosure = ctx.node('span', 'st-voice-disclosure', 'AI voice');
       status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); transcript.setAttribute('aria-label', 'Your spoken message');
-      const actions = ctx.node('div', 'st-voice-actions'), toggle = ctx.button('', 'st-voice-control'), end = ctx.button('', 'st-voice-control st-voice-end', () => ctx.closeDialog());
+      const actions = ctx.node('div', 'st-voice-actions'), toggle = ctx.button('', 'st-voice-control'), end = ctx.button('', 'st-voice-control st-voice-end', () => { stop(); trigger?.focus?.(); });
       function controlIcon(target, path) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.8'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); shape.setAttribute('d', path); svg.append(shape); target.replaceChildren(svg);
       }
       const mic = 'M12 16a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v8a3 3 0 0 0 3 3Zm-7-5v2a7 7 0 0 0 14 0v-2M12 20v3M9 23h6';
       controlIcon(toggle, mic); controlIcon(end, 'M6 6l12 12M6 18 18 6'); end.setAttribute('aria-label', 'End conversation'); end.title = 'End conversation';
-      actions.append(toggle, end); screen.append(orb, status, hint, transcript, actions); content.append(screen);
-      const value = { active: false, awaiting: false, phase: 'idle', epoch, retryTimer: null, idleCount: 0, failures: 0, turn: null };
+      actions.append(toggle, end); copy.append(status, hint, transcript, disclosure); screen.append(orb, copy, actions); content.append(screen);
+      const value = { active: false, awaiting: false, phase: 'idle', epoch, host: content, retryTimer: null, idleCount: 0, failures: 0, turn: null, retrySpeech: '' };
       conversation = value;
       const alive = () => conversation === value && ctx.alive(epoch) && ctx.allowed();
       const canSend = () => typeof ctx.sendVoice === 'function' && ctx.canSendVoice?.() !== false;
@@ -135,9 +207,10 @@
       value.paint = (phase, text) => {
         if (!alive()) return;
         value.phase = phase; orb.dataset.state = phase; status.textContent = text;
-        orb.disabled = phase !== 'speaking'; orb.setAttribute('aria-label', phase === 'speaking' ? 'Interrupt reply and listen' : 'Voice bubble');
-        hint.textContent = phase === 'speaking' ? 'Tap the bubble to interrupt.' : phase === 'paused' ? 'Tap the microphone to resume.' : 'Speak naturally. Studio listens after each reply.';
-        const label = value.active ? 'Mute microphone' : 'Resume voice'; toggle.setAttribute('aria-label', label); toggle.title = label;
+        const interruptible = phase === 'speaking' || phase === 'preparing';
+        orb.disabled = !interruptible; orb.setAttribute('aria-label', interruptible ? 'Interrupt reply and listen' : 'Voice bubble');
+        hint.textContent = interruptible ? 'Tap the bubble to interrupt' : phase === 'paused' ? value.retrySpeech ? 'Tap the microphone to retry audio' : 'Tap the microphone to resume' : phase === 'thinking' ? 'Your reply will play here' : 'Speak naturally';
+        const label = value.active ? 'Mute microphone' : value.retrySpeech ? 'Retry audio' : 'Resume voice'; toggle.setAttribute('aria-label', label); toggle.title = label;
         toggle.setAttribute('aria-pressed', String(!value.active)); toggle.classList.toggle('is-muted', !value.active); notify();
       };
       value.pause = text => {
@@ -238,26 +311,24 @@
       const resume = () => {
         if (!alive()) return;
         value.active = true; value.idleCount = 0; value.failures = 0;
-        // Safari unlocks later speech in speak(), not resume(). The installed
-        // app already allows playback. Warm browsers silently in this gesture.
-        if (!window.PureNativeLifecycle && !speechPrimed) {
-          try { const warm = new window.SpeechSynthesisUtterance(''); warm.volume = 0; speech.speak(warm); speech.cancel(); speechPrimed = true; } catch {}
-        }
-        try { speech?.resume?.(); } catch {}
+        const readiness = ctx.status?.()?.capabilities?.voice;
+        if (readiness?.state === 'needs_connection') { value.pause('Natural voice is not connected yet. Continue in chat until the OpenAI connection is available.'); return; }
+        primePlayback();
+        if (value.retrySpeech) { const text = value.retrySpeech; value.retrySpeech = ''; value.awaiting = true; completed(text); return; }
         if (value.awaiting) value.paint('thinking', 'Waiting for your reply'); else value.listen();
       };
       toggle.onclick = () => { if (!alive()) return; if (value.active) value.pause(); else resume(); };
       orb.onclick = () => {
-        if (!alive() || !value.active || value.phase !== 'speaking') return;
+        if (!alive() || !value.active || !['speaking', 'preparing'].includes(value.phase)) return;
         stopPlayback(); value.schedule(180, 'Listening…');
       };
       toggle.disabled = !features.capture || !features.readback;
       if (toggle.disabled) {
         orb.disabled = true; toggle.setAttribute('aria-label', 'Voice unavailable');
-        status.textContent = !features.capture ? 'Voice conversation is unavailable in this browser. Use keyboard dictation in the message box.' : 'Spoken playback is unavailable in this browser. Dictation is still available from the microphone button.';
+        status.textContent = !features.capture ? 'Voice conversation is unavailable in this browser. Use keyboard dictation in the message box.' : 'Natural voice playback is unavailable in this browser. Dictation is still available from the microphone button.';
         hint.textContent = '';
       }
-      ctx.setDialogCleanup(stop); notify();
+      notify();
       // This function is called by the visible voice button. Start during that
       // gesture so iPhone microphone permission can open without a second tap.
       if (!toggle.disabled) resume();
@@ -268,10 +339,10 @@
       if (!ctx.alive(value.epoch) || !ctx.allowed()) return;
       value.awaiting = false; value.turn = null;
       if (!value.active) { value.paint('paused', 'Your reply is ready in the conversation. Resume voice when you are ready.'); return; }
-      value.paint('speaking', 'Speaking');
-      speak(text, ok => {
+      value.retrySpeech = ''; value.paint('preparing', 'Preparing audio');
+      speak(text, (ok, message) => {
         if (conversation !== value || !value.active) return;
-        if (ok) value.schedule(180); else value.pause('Audio could not play. Your reply is available in the conversation.');
+        if (ok) value.schedule(180); else { value.retrySpeech = text; value.pause(message || 'Audio could not play. Your reply is available in the conversation.'); }
       });
     }
     function settle(result = {}) {

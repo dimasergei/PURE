@@ -230,6 +230,98 @@ async function openTask(page, key) {
   return selector;
 }
 
+async function capturePhonePolish(page, result, suffix) {
+  const name = result.name + '-' + suffix, png = path.join(output, name + '.png');
+  await page.screenshot({ path: png, fullPage: false });
+  result.captures.push({ name, screenshot: path.relative(root, png) });
+  const jpeg = await page.screenshot({ type: 'jpeg', quality: 45, fullPage: false });
+  process.stdout.write('PURE_UI_IMAGE:' + name + ':' + jpeg.toString('base64') + '\n');
+}
+
+async function reviewPhonePolish(page, result) {
+  const surface = locator => locator.evaluate(element => {
+    const style = getComputedStyle(element), rect = element.getBoundingClientRect();
+    return { outline: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, background: style.backgroundColor, radius: style.borderRadius, width: rect.width, height: rect.height };
+  });
+  const assertKeyboardFocus = value => {
+    assert.notEqual(value.outline, 'none', 'Keyboard focus must remain visible.');
+    assert.ok(parseFloat(value.outlineWidth) >= 1, 'Keyboard focus needs a visible indicator.');
+    assert.notEqual(value.outlineColor, 'rgb(221, 221, 221)', 'The native focus indicator must not be the previous white ring.');
+    assert.notEqual(value.outlineColor, 'rgb(255, 255, 255)', 'Keyboard focus uses a nonwhite indicator.');
+  };
+  if (result.name === 'home') {
+    const mark = await page.locator('.pm-workspace-brand .pm-wordmark').evaluate(element => ({ width: element.offsetWidth, height: element.offsetHeight, mask: getComputedStyle(element).webkitMaskImage }));
+    assert.deepEqual({ width: mark.width, height: mark.height }, { width: 65, height: 17 });
+    assert.match(mark.mask, /pure-wordmark\.svg/);
+    assert.equal(await page.locator('#pm-workspace-role').innerText(), 'ADMIN');
+    // Exercise the focus transferred after a pointer interaction, without opening
+    // an OS-owned select popup that browser screenshots cannot inspect.
+    await page.locator('#pm-range').dispatchEvent('pointerdown');
+    await page.locator('#pm-range').focus();
+    assert.equal((await surface(page.locator('#pm-range'))).outline, 'none');
+    await capturePhonePolish(page, result, 'brand-and-filter');
+  }
+  if (result.name.startsWith('products')) {
+    const row = page.locator('#iv-items > tr[data-item-id]').first(), more = row.locator('.iv-actions-toggle');
+    await row.waitFor();
+    await row.scrollIntoViewIfNeeded();
+    result.stockRowHeights = await page.locator('#iv-items > tr[data-item-id]').evaluateAll(rows => rows.map(element => element.getBoundingClientRect().height));
+    await capturePhonePolish(page, result, 'compact-stock');
+    assert.ok(result.stockRowHeights.length > 0 && result.stockRowHeights.every(height => height <= 115), 'Normal stock rows must stay compact at phone width: ' + result.stockRowHeights.join(', '));
+    assert.equal(await row.locator('.iv-row-actions').isVisible(), false);
+    assert.equal(await row.locator('.iv-count-unit').innerText(), 'vials');
+    const target = await surface(more);
+    assert.ok(target.width >= 44 && target.height >= 44, 'More actions needs a full phone touch target.');
+    await more.tap();
+    assert.equal(await more.getAttribute('aria-expanded'), 'true');
+    assert.equal(await row.locator('.iv-row-actions').isVisible(), true);
+    assert.equal(await row.locator('.iv-cell-location').innerText(), 'Shelf A');
+    assert.equal((await surface(more)).outline, 'none');
+    assert.equal(await row.locator('.iv-row-actions > button').count(), 4);
+    await row.scrollIntoViewIfNeeded();
+    await capturePhonePolish(page, result, 'expanded-stock-actions');
+    await row.locator('.iv-row-actions > button').first().tap();
+    await page.locator('#iv-editor[open]').waitFor();
+    assert.equal((await surface(page.locator('#iv-name'))).outline, 'none', 'A pointer-opened editor must not add a white focus ring.');
+    await page.locator('#iv-editor .iv-close').tap();
+    await more.tap();
+    await more.focus();
+    await page.keyboard.press('Shift+Tab');
+    assertKeyboardFocus(await surface(page.locator(':focus')));
+    await capturePhonePolish(page, result, 'keyboard-stock-focus');
+  }
+  if (result.name === 'orders') {
+    const filter = page.locator('#fulfillment-hub .uc-filter-toggle');
+    await filter.tap();
+    assert.equal((await surface(filter)).outline, 'none');
+    await filter.tap();
+    const row = page.locator('.uc-order-row').first(), open = row.locator('.uc-open-order');
+    await row.scrollIntoViewIfNeeded();
+    const resting = await surface(row), rect = await open.boundingBox();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(180); // Allow the intentional 140ms press transition.
+    result.orderPressed = { row: await surface(row), chevron: await surface(open) };
+    await capturePhonePolish(page, result, 'whole-row-pressed');
+    assert.ok(parseFloat(result.orderPressed.row.radius) > 0, 'The whole pressed order needs rounded corners.');
+    assert.notEqual(result.orderPressed.row.background, resting.background, 'Press feedback must cover the order row.');
+    assert.equal(result.orderPressed.chevron.background, 'rgba(0, 0, 0, 0)', 'The chevron must not paint a second button background.');
+    await page.mouse.up();
+    await page.locator('.uc-order-editor[open]').waitFor();
+    await page.locator('#uc-panel-Summary .uc-info').waitFor();
+    const summary = page.getByRole('tab', { name: 'Summary', exact: true });
+    assert.equal((await surface(summary)).outline, 'none', 'The initial Summary tab must not gain a pointer focus ring.');
+    await capturePhonePolish(page, result, 'summary-pointer-focus');
+    await summary.focus(); await page.keyboard.press('ArrowRight');
+    assertKeyboardFocus(await surface(page.getByRole('tab', { name: 'Payment', exact: true })));
+    await capturePhonePolish(page, result, 'payment-keyboard-focus');
+    const close = page.getByRole('button', { name: 'Close order', exact: true });
+    await close.dispatchEvent('pointerdown'); await close.focus();
+    assert.equal((await surface(close)).outline, 'none', 'The close control must also respect pointer focus.');
+    await close.tap();
+  }
+}
+
 async function reviewDetail(page, result, kind) {
   const order = detailOrders[kind];
   await page.locator('[data-open-order="commerce:' + order.id + '"]').click();
@@ -422,6 +514,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
     await page.goto(origin + '/' + filename, { waitUntil: 'networkidle', timeout: 20000 });
     await page.waitForTimeout(350);
     if (detailKind) await reviewDetail(page, result, detailKind);
+    await reviewPhonePolish(page, result);
     result.metrics = await page.evaluate(() => {
       const visible = element => { const rect = element.getBoundingClientRect(), style = getComputedStyle(element); return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden'; };
       return {

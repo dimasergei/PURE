@@ -3,6 +3,13 @@
   'use strict';
   const key = 'pure-admin-theme';
   const root = document.documentElement;
+  // A dialog may focus its first tab after a tap. Keep that focus usable without
+  // painting a keyboard ring until the user actually navigates with a keyboard.
+  root.dataset.adminInputMode = 'keyboard';
+  document.addEventListener('pointerdown', () => { if (root.dataset.adminInputMode !== 'pointer') root.dataset.adminInputMode = 'pointer'; }, true);
+  document.addEventListener('keydown', event => {
+    if (root.dataset.adminInputMode !== 'keyboard' && !event.metaKey && !event.ctrlKey && !event.altKey && ['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Enter',' ','Escape'].includes(event.key)) root.dataset.adminInputMode = 'keyboard';
+  }, true);
   const valid = value => value === 'light' || value === 'dark';
   let current = 'dark';
   try { const saved = localStorage.getItem(key); if (valid(saved)) current = saved; } catch {}

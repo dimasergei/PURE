@@ -1,6 +1,14 @@
 (() => {
   'use strict';
   const auth = window.PureAdminAuth, $ = id => document.getElementById(id), home = document.body.dataset.mobilePage === 'home';
+  const root = document.documentElement;
+  if (!root.dataset.adminInputMode) {
+    root.dataset.adminInputMode = 'keyboard';
+    document.addEventListener('pointerdown', () => { if (root.dataset.adminInputMode !== 'pointer') root.dataset.adminInputMode = 'pointer'; }, true);
+    document.addEventListener('keydown', event => {
+      if (root.dataset.adminInputMode !== 'keyboard' && !event.metaKey && !event.ctrlKey && !event.altKey && ['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Enter',' ','Escape'].includes(event.key)) root.dataset.adminInputMode = 'keyboard';
+    }, true);
+  }
   let generation = 0, loading = false, overviewTask = null, overviewController = null, foregroundTask = null;
   let loadedAt = 0, loadedRange = '', renderedOrders = '', renderedPaid = '';
   const overviewFreshness = 15000, overviewTimeout = 20000;
@@ -90,7 +98,7 @@
   }
   async function open() {
     if (!auth.authenticated) return;
-    if (home) { $('pm-login').hidden = true; $('pm-app').hidden = false; } else { $('pm-menu').hidden = false; $('pm-username').textContent = auth.username; $('pm-role').textContent = auth.role === 'ADMIN' ? 'Administrator' : 'Team'; }
+    if (home) { $('pm-login').hidden = true; $('pm-app').hidden = false; text($('pm-workspace-role'), auth.role === 'ADMIN' ? 'ADMIN' : 'TEAM'); } else { $('pm-menu').hidden = false; $('pm-username').textContent = auth.username; $('pm-role').textContent = auth.role === 'ADMIN' ? 'Administrator' : 'Team'; }
     text($('pm-profile'), auth.username.slice(0, 2).toUpperCase());
     for (const node of document.querySelectorAll('[data-admin-workspace]')) { const hidden = !auth.canAccess(node.dataset.adminWorkspace); if (node.hidden !== hidden) node.hidden = hidden; }
     if (home) await load();

@@ -7,7 +7,9 @@ const html = fs.readFileSync(path.join(root, 'admin-studio.html'), 'utf8'), tick
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const id = n => '11111111-1111-4111-8111-' + String(n).padStart(12, '0');
 const models = [{ id: 'test/free', name: 'Free model', free_eligible: true, cost_kind: 'free', pricing: { prompt: '0', completion: '0' }, context_length: 128000, supported_parameters: ['tools'] }, { id: 'test/paid', name: 'Paid model', free_eligible: false, cost_kind: 'paid', pricing: { prompt: '0.000001', completion: '0.000002' }, context_length: 128000, supported_parameters: ['tools'] }];
-const { fixture } = require('./helpers/admin-studio-work-fixture.cjs');
+const { fixture, defaultModels } = require('./helpers/admin-studio-work-fixture.cjs');
+const chatRouting = { mode: 'fixed_paid', model_id: 'openai/gpt-6.2-astra', allow_paid: true };
+const workRouting = { mode: 'fixed_paid', model_id: 'deepseek-v4-1-flash-uncensored', allow_paid: true };
 const { modelCatalog } = require('./helpers/studio-model-catalog-fixture.cjs');
 const venice = require('./helpers/studio-venice-fixture.cjs');
 async function harness(t, api = fixture(), speech = false) {
@@ -18,7 +20,10 @@ async function harness(t, api = fixture(), speech = false) {
   window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   api.recognitions = []; api.spoken = []; api.speechCancelled = 0;
   api.previewUrls = []; api.revokedUrls = []; window.URL.createObjectURL = value => { api.previewUrls.push(value); return 'blob:fixture-image-' + api.previewUrls.length; }; window.URL.revokeObjectURL = value => api.revokedUrls.push(value);
-  if (speech) { window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } }; window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } }; window.speechSynthesis = { speak(value) { if (value.text) api.spoken.push(value.text); }, cancel() { api.speechCancelled++; } }; }
+  if (speech) {
+    window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } };
+    window.Audio = class { constructor() { this.paused = true; } play() { this.paused = false; if (this.src?.startsWith('blob:')) api.spoken.push(this); this.onplaying?.(); return Promise.resolve(); } pause() { if (!this.paused) api.speechCancelled++; this.paused = true; } load() {} removeAttribute(name) { delete this[name]; } };
+  }
   Object.defineProperty(window.navigator, 'clipboard', { value: { async writeText() {} } });
   for (let i = 0; i < sources.length; i++) { window.eval(sources[i]); if (i === 0) await window.PureAdminAuth.ready(); if (i === 1) window.document.dispatchEvent(new window.Event('DOMContentLoaded')); }
   await settle(); const doc = window.document, $ = key => doc.getElementById('st-' + key);
@@ -45,10 +50,42 @@ function preparationClock(h) {
   return { pending, expire() { const callbacks = [...pending.values()]; pending.clear(); for (const callback of callbacks) callback(); } };
 }
 
-test('Auto Free sends without manual selection; Chat has no external tools and shows the actual route', async t => {
-  const h = await harness(t); assert.equal(h.$('model-label').textContent, 'Auto · Free'); await h.send('Plan this task.');
-  const body = calls(h.api, 'run_start')[0].body; assert.deepEqual(body.routing, { mode: 'auto_free' }); assert.equal(body.mode, 'chat'); assert.deepEqual(body.enabled_connection_ids, []);
-  assert.match(h.$('messages').textContent, /A useful result/); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /Free model.*free.*Eligible for this task/); assert.equal(calls(h.api, 'chat').length, 0);
+test('Chat starts with GPT-6.2 Astra, no external tools, and the actual provider route', async t => {
+  const h = await harness(t); assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra'); await h.send('Plan this task.');
+  const body = calls(h.api, 'run_start')[0].body; assert.deepEqual(body.routing, chatRouting); assert.equal(body.mode, 'chat'); assert.deepEqual(body.enabled_connection_ids, []);
+  assert.match(h.$('messages').textContent, /A useful result/); await new Promise(resolve => setTimeout(resolve, 85)); assert.match(h.$('run').textContent, /GPT-6.2 Astra.*paid.*Eligible for this task/); assert.equal(calls(h.api, 'chat').length, 0);
+});
+test('mode changes apply their requested defaults while explicit selection is retained within a mode', async t => {
+  const h = await harness(t);
+  h.$('model-open').click(); assert.doesNotMatch(h.$('dialog-content').textContent, /Auto\s*[·•]\s*Free/);
+  h.doc.querySelector('[data-model="test/free"]').click(); await settle();
+  h.doc.querySelector('[data-mode=chat]').click(); await h.send('Use my explicit model for this Chat.');
+  assert.deepEqual(calls(h.api, 'run_start').at(-1).body.routing, { mode: 'fixed_free', model_id: 'test/free' });
+  h.doc.querySelector('[data-mode=work]').click(); assert.match(h.$('model-label').textContent, /^DeepSeek V4.1 Flash/); assert.match(h.$('model-open').title, /DeepSeek V4.1 Flash Uncensored/);
+  await h.send('Now work with the requested default.'); assert.deepEqual(calls(h.api, 'run_start').at(-1).body.routing, workRouting);
+  h.doc.querySelector('[data-mode=chat]').click(); assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
+  await h.send('Return to Chat.'); assert.deepEqual(calls(h.api, 'run_start').at(-1).body.routing, chatRouting);
+});
+test('an unavailable OpenAI connection never falls back to a connected Venice model', async t => {
+  const api = fixture(); api.providers = [{ id: 'openai', configured: true, connected: false }, { id: 'venice', configured: true, connected: true }];
+  const h = await harness(t, api); await h.send('Keep this question for Astra.');
+  assert.equal(calls(api, 'run_start').length, 0); assert.equal(h.$('input').value, 'Keep this question for Astra.');
+  assert.match(h.$('input-help').textContent, /OpenAI is unavailable/);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Use the connected Work default.');
+  assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, workRouting);
+});
+test('model catalogue failures expose a refresh action that recovers the same requested default', async t => {
+  const api = fixture(), fetch = api.fetch; let failModels = true;
+  api.fetch = async (input, options) => {
+    if (failModels && new URL(input, 'https://getpurelabs.com').searchParams.get('studio') === 'models') return new Response(JSON.stringify({ error: 'Temporary model catalogue outage.' }), { status: 503 });
+    return fetch(input, options);
+  };
+  const h = await harness(t, api); await h.send('Keep the draft during the outage.');
+  assert.equal(calls(api, 'run_start').length, 0); assert.match(h.$('input-help').textContent, /Models could not load/);
+  h.$('model-open').click(); failModels = false; h.click('Refresh'); await settle();
+  assert.ok(h.doc.querySelector('[data-model="openai/gpt-6.2-astra"]')); assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
+  h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep the draft during the outage.');
+  await h.send(h.$('input').value); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, chatRouting);
 });
 test('Think harder uses the actual public catalog capabilities and the toggle changes the actual Work request', async t => {
   const api = fixture(), capable = venice.model({ ...models[0], supported_parameters: ['tools', 'reasoning'] });
@@ -56,15 +93,17 @@ test('Think harder uses the actual public catalog capabilities and the toggle ch
   const medium = venice.model({ ...models[0], id: 'test/medium', name: 'Medium effort only', supported_parameters: ['tools', 'reasoning'] });
   medium.model_spec.capabilities.reasoningEffortOptions = ['low', 'medium'];
   api.models = (await modelCatalog({ veniceModels: [capable, medium, venice.model({ ...models[0], id: 'test/plain', name: 'Reasoning name without effort options', supported_parameters: ['tools', 'reasoning'] })] })).body.models;
+  api.models.push(...clone(defaultModels));
   const h = await harness(t, api), harder = h.$('think-harder');
-  assert.equal(harder.hidden, true, 'automatic routing must not promise support from an unselected model');
+  assert.equal(harder.hidden, true, 'a model without advertised effort settings must not promise support');
   await h.send('Use the default route.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
+  h.doc.querySelector('[data-mode=work]').click();
   const select = async id => { h.$('model-open').click(); h.doc.querySelector('[data-model="' + id + '"]').click(); await settle(); };
   await select('test/free'); assert.equal(harder.hidden, false); assert.equal(harder.getAttribute('aria-checked'), 'false');
   await h.send('Use the selected model normally.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
   const beforeToggle = calls(api, 'run_start').length; h.$('add-open').click(); harder.click();
   assert.equal(harder.getAttribute('aria-checked'), 'true'); assert.equal(h.$('add-open').getAttribute('aria-expanded'), 'false'); assert.equal(calls(api, 'run_start').length, beforeToggle);
-  h.doc.querySelector('[data-mode=work]').click(); await h.send('Analyze this with extra reasoning.');
+  await h.send('Analyze this with extra reasoning.');
   assert.equal(calls(api, 'run_start').at(-1).body.mode, 'work'); assert.deepEqual(calls(api, 'run_start').at(-1).body.routing, { mode: 'fixed_free', model_id: 'test/free', reasoning_effort: 'high' });
   h.$('add-open').click(); harder.click(); await h.send('Use ordinary effort again.'); assert.equal(Object.hasOwn(calls(api, 'run_start').at(-1).body.routing, 'reasoning_effort'), false);
   h.$('add-open').click(); harder.click(); await select('test/plain'); assert.equal(harder.hidden, true); assert.equal(harder.getAttribute('aria-checked'), 'false');
@@ -142,7 +181,7 @@ test('Work refreshes connections authorized in another tab and preserves free co
   api.connections.push({ id: id(82), name: 'Vercel', state: 'connected', cost_kind: 'free' }, { id: id(83), name: 'Supabase', state: 'connected', cost_kind: 'free' }, { id: id(84), name: 'Paid service', state: 'connected', cost_kind: 'paid' }, { id: id(85), name: 'Unverified fees', state: 'connected', cost_kind: 'unknown' }, { id: id(86), name: 'Disconnected', state: 'error', cost_kind: 'free' });
   api.settings = { value: { enabled_connection_ids: [81, 82, 83, 84, 85, 86].map(id) }, version: 2 };
   h.doc.querySelector('[data-mode=work]').click(); await h.send('Check the three connected services.');
-  const body = calls(api, 'run_start')[0].body; assert.equal(body.mode, 'work'); assert.deepEqual(body.routing, { mode: 'auto_free' }); assert.deepEqual(body.enabled_connection_ids, [81, 82, 83].map(id));
+  const body = calls(api, 'run_start')[0].body; assert.equal(body.mode, 'work'); assert.deepEqual(body.routing, workRouting); assert.deepEqual(body.enabled_connection_ids, [81, 82, 83].map(id));
 });
 test('Work waits for queued Enable for Work preference saves before preparing its connections', async t => {
   const api = fixture(), fetch = api.fetch, releaseSaves = [];
@@ -267,22 +306,22 @@ test('a rejected connection preference save is visible and cannot silently start
   await h.panel('Connections'); assert.equal(h.$('dialog-content').querySelector('input[type=checkbox]').checked, true);
 });
 test('choosing a paid model selects it directly without a spending form', async t => {
-  const h = await harness(t); h.$('model-open').click(); assert.equal(h.doc.querySelector('[data-model="test/paid"]'), null);
+  const h = await harness(t); h.$('model-open').click(); assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
   const select = h.$('dialog-content').querySelector('select'); select.value = 'all'; select.dispatchEvent(new h.window.Event('change'));
   h.doc.querySelector('[data-model="test/paid"]').click(); await settle();
   assert.equal(h.$('dialog').open,false); assert.equal(h.$('dialog-content').querySelector('[name=budget_usd]'),null);
   await h.send('Use this paid model.');
   assert.deepEqual(calls(h.api, 'run_start')[0].body.routing, { mode: 'fixed_paid', model_id: 'test/paid', allow_paid: true });
 });
-test('a Venice catalogue without zero-price models exposes credit choices but preserves the free-only default and draft', async t => {
+test('an unavailable default never silently switches models or loses the draft', async t => {
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api);
-  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
   h.$('model-open').click(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all');
   assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
-  h.$('dialog-close').click(); await h.send('Keep this draft until I approve a budget.');
-  assert.equal(h.$('input').value, 'Keep this draft until I approve a budget.'); assert.equal(h.$('send').disabled, true);
+  h.$('dialog-close').click(); await h.send('Keep this draft until the requested model is available.');
+  assert.equal(h.$('input').value, 'Keep this draft until the requested model is available.'); assert.equal(h.$('send').disabled, true);
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
-  assert.match(h.$('notice').textContent, /choose a credit-funded model/);
+  assert.match(h.$('notice').textContent, /GPT-6.2 Astra is unavailable/);
 });
 test('OpenAI filter shows paid models without authorizing a run or changing routing', async t => {
   const api=fixture(), fetch=api.fetch;
@@ -301,7 +340,7 @@ test('OpenAI filter shows paid models without authorizing a run or changing rout
     select.value = category; select.dispatchEvent(new h.window.Event('change'));
     assert.equal(Boolean(h.doc.querySelector('[data-model="openai/gpt-6-luna"]')), visible);
   }
-  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
   assert.equal(calls(api, 'thread_save').length, 0);
   assert.equal(calls(api, 'run_start').length, 0);
   h.doc.querySelector('[data-model="openai/gpt-6-luna"]').click(); await settle();
@@ -316,15 +355,23 @@ test('a late Venice catalogue updates an open picker without approving credit us
   };
   const h = await harness(t, api); h.$('model-open').click(); assert.match(h.$('dialog-content').textContent, /catalogue is loading/);
   release(); await settle(); assert.equal(h.$('dialog-content').querySelector('select').value, 'all'); assert.ok(h.doc.querySelector('[data-model="test/paid"]'));
-  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
-test('voice cannot start credit-funded inference until a paid route is selected', async t => {
+test('voice cannot start inference when the requested model is unavailable', async t => {
   const api = fixture(); api.models = [models[1]]; const h = await harness(t, api, true);
   h.$('voice-conversation').click(); await settle();
-  assert.ok(h.$('dialog-content').querySelector('.st-voice-control[aria-label="Resume voice"]'), 'blocked voice exposes its round resume control');
-  assert.match(h.$('dialog-content').textContent, /Choose a credit-funded model before starting voice/);
+  assert.ok(h.$('voice-session').querySelector('.st-voice-control[aria-label="Resume voice"]'), 'blocked voice exposes its round resume control');
+  assert.match(h.$('voice-session').textContent, /GPT-6.2 Astra is unavailable/);
   assert.equal(api.recognitions.length, 0); assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
+});
+test('voice stays inline in Studio and opening another panel stops the microphone', async t => {
+  const h = await harness(t, fixture(), true); h.$('voice-conversation').click(); await settle();
+  assert.equal(h.$('voice-session').hidden, false); assert.equal(h.$('dialog').open, false); assert.equal(h.$('app').inert, false);
+  assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'listening');
+  const capture = h.api.recognitions[0]; assert.ok(capture.started); assert.equal(calls(h.api, 'run_start').length, 0);
+  h.$('model-open').click(); assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true);
+  assert.equal(h.$('dialog').open, true); assert.equal(h.$('voice-conversation').getAttribute('aria-pressed'), 'false');
 });
 test('project and scoped memory forms persist records and supply the project identity to Work', async t => {
   const h = await harness(t); await h.panel('Projects'); h.click('New project'); let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier launch'; form.elements.instructions.value = 'Compare quality and lead times.'; submit(h, form); await settle();
@@ -461,7 +508,7 @@ test('legacy route labels reflect the saved routing policy during live updates a
   }
 });
 test('missing model setup leaves projects/files/connections available while generation stays disabled', async t => {
-  const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'Auto · Free'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('workspace-open').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
+  const api = fixture(); api.configured = false; const h = await harness(t, api); assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra'); assert.equal(h.$('attach-open').hidden, false); assert.equal(h.$('workspace-open').hidden, false); await h.send('Draft for later.'); assert.equal(calls(api, 'run_start').length, 0); await h.panel('Connections'); assert.match(h.$('dialog-content').textContent, /Add MCP connection/);
 });
 test('an unconfigured timestamped empty catalogue shows an empty picker and cannot approve credits or lose the draft', async t => {
   const api = fixture(), fetch = api.fetch; api.configured = false; api.models = [];
@@ -473,7 +520,7 @@ test('an unconfigured timestamped empty catalogue shows an empty picker and cann
   assert.match(h.$('dialog-content').textContent, /No models in this category/);
   assert.doesNotMatch(h.$('dialog-content').textContent, /no verified zero-price|approve|credit-funded route/i);
   assert.equal(h.$('dialog-content').querySelector('[data-routing], [data-model]'), null);
-  assert.equal(h.$('dialog-content').querySelector('form'), null); assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('dialog-content').querySelector('form'), null); assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
   h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep this draft while I connect Venice.'); assert.equal(h.$('send').disabled, true);
   assert.equal(calls(api, 'run_start').length, 0); assert.equal(calls(api, 'thread_save').length, 0);
 });
@@ -519,6 +566,7 @@ test('scheduled tasks retain free routing when selected, remain scoped and repor
   api.settings = { value: { default_project_id: id(80), enabled_connection_ids: [id(81), id(82)] }, version: 1 };
   const h = await harness(t, api); await h.panel('Tasks'); assert.match(h.$('dialog-content').textContent, /Background execution needs setup/); h.click('New task');
   let form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Supplier review'; form.elements.prompt.value = 'Review changes and prepare a summary.'; form.elements.next_run_at.value = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+  form.elements.routing.value = 'auto_free';
   form.elements.repeat.value = 'interval'; form.elements.repeat.dispatchEvent(new h.window.Event('change')); form.elements.interval_hours.value = '6'; assert.equal(form.elements.project_id.value, id(80)); submit(h, form); await settle();
   const body = calls(api, 'schedule_save')[0].body; assert.equal(body.interval_minutes, 360); assert.equal(body.project_id, id(80)); assert.deepEqual(body.enabled_connection_ids, [id(81)]); assert.equal(body.enabled, true); assert.deepEqual(body.routing,{mode:'auto_free'}); assert.equal(Object.hasOwn(body, 'allow_paid'), false);
   assert.match(h.$('dialog-content').textContent, /Every 6 hours/); h.click('Edit'); form = h.$('dialog-content').querySelector('form'); form.elements.name.value = 'Updated review'; submit(h, form); await settle(); assert.equal(calls(api, 'schedule_save')[1].body.version, 1); assert.equal(api.schedules[0].name, 'Updated review');
@@ -632,6 +680,32 @@ test('OAuth return view reconciles the Stripe card and checkbox when saved prefe
   assert.ok(fallback && use); assert.ok(releases.length); assert.equal(use.checked, false);
   releases.forEach(release => release()); await settle();
   assert.equal(use.checked, true); assert.equal(fallback.hidden, true); assert.equal(calls(api, 'settings_save').length, 0);
+});
+test('native Connections routes reopen the retained workspace without reloading or discarding a draft', async t => {
+  const h = await harness(t); await h.send('A conversation to retain.');
+  const threadsBefore = calls(h.api, 'threads').length, savedId = h.api.threads[0].id;
+  h.$('input').value = 'Keep this unfinished message.';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    h.window.history.replaceState(null, '', '/admin-studio.html#connections');
+    h.window.dispatchEvent(new h.window.CustomEvent('pure-studio-route', { detail: { hash: '#connections' } })); await settle();
+    assert.equal(h.$('dialog').open, true); assert.equal(h.$('dialog-title').textContent, 'Workspace'); assert.equal(h.doc.getElementById('st-workspace-tab-connections').getAttribute('aria-selected'), 'true');
+    assert.match(h.$('dialog-content').textContent, /Add MCP connection/); assert.equal(h.window.location.hash, '');
+    h.$('dialog-close').click(); assert.equal(h.$('input').value, 'Keep this unfinished message.');
+    assert.match(h.$('messages').textContent, /A conversation to retain/);
+  }
+  assert.equal(calls(h.api, 'threads').length, threadsBefore); assert.equal(h.api.threads[0].id, savedId); assert.equal(calls(h.api, 'run_start').length, 1);
+});
+test('Connections opens after authentication status even when model and conversation loading are still pending', async t => {
+  const api = fixture(), fetch = api.fetch, releases = new Map(); api.initialHash = '#connections';
+  api.fetch = async (input, options) => {
+    const response = await fetch(input, options), action = new URL(input, 'https://getpurelabs.com').searchParams.get('studio');
+    return ['models', 'threads'].includes(action) ? new Promise(resolve => releases.set(action, () => resolve(response))) : response;
+  };
+  const h = await harness(t, api); assert.equal(releases.size, 2);
+  assert.equal(h.$('dialog').open, true); assert.equal(h.$('dialog-title').textContent, 'Workspace'); assert.equal(h.doc.getElementById('st-workspace-tab-connections').getAttribute('aria-selected'), 'true');
+  assert.match(h.$('dialog-content').textContent, /Add MCP connection/); assert.equal(calls(api, 'run_start').length, 0);
+  for (const release of releases.values()) release(); await settle();
+  assert.equal(h.$('dialog').open, true); assert.equal(h.$('dialog-title').textContent, 'Workspace'); assert.equal(h.doc.getElementById('st-workspace-tab-connections').getAttribute('aria-selected'), 'true');
 });
 
 test('workspace editor and tab transitions reset modal scroll without changing it after asynchronous data arrives', async t => {

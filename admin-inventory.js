@@ -164,13 +164,25 @@
     }
     for(const item of filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)) {
       const tr=node('tr'); tr.dataset.itemId=item.id;
-      const identity=node('td'); identity.append(button(item.product_name,()=>openEditor(item.id),'iv-product-name','Edit '+displayName(item)),node('span',item.strength || '—','iv-secondary'));
-      const sku=node('td',item.sku,'iv-sku'), count=node('td',null,'iv-number');
+      const identity=node('td',null,'iv-cell-identity'), nameButton=button(item.product_name,()=>openEditor(item.id),'iv-product-name','Edit '+displayName(item));
+      nameButton.append(node('span',item.strength || '—','iv-secondary')); identity.append(nameButton);
+      const sku=node('td',item.sku,'iv-sku'), count=node('td',null,'iv-number iv-cell-count');
       const countButton=button(item.quantity===null?'—':numberFormat.format(item.quantity),()=>openAdjustment(item.id,'set'),'iv-quantity'+(item.quantity===null?' is-unknown':''),'Record a count for '+displayName(item)+'. Current: '+quantityText(item.quantity));
+      countButton.append(node('span',item.unit+(item.quantity===1?'':'s'),'iv-count-unit'));
       countButton.disabled=Boolean(item.archived); count.append(countButton);
-      const unit=node('td',item.unit), minimum=node('td',numberFormat.format(item.minimum),'iv-number'), location=node('td',item.location || '—');
-      location.title=item.location || ''; const status=node('td'); status.append(node('span',STATUS[stockStatus(item)],'iv-status iv-status-'+stockStatus(item)));
-      const actions=node('td'), actionWrap=node('div',null,'iv-row-actions');
+      const unit=node('td',item.unit,'iv-cell-unit'), minimum=node('td',numberFormat.format(item.minimum),'iv-number iv-cell-minimum'), location=node('td',item.location || '—','iv-cell-location');
+      location.title=item.location || ''; const status=node('td',null,'iv-cell-status'); status.append(node('span',STATUS[stockStatus(item)],'iv-status iv-status-'+stockStatus(item)));
+      const actions=node('td',null,'iv-cell-actions'), actionWrap=node('div',null,'iv-row-actions');
+      actionWrap.id='iv-actions-'+item.id;
+      const more=button('⋯',()=>{
+        const expanded=tr.classList.toggle('iv-actions-open'); more.setAttribute('aria-expanded',String(expanded));
+      },'iv-actions-toggle','More actions for '+displayName(item));
+      more.setAttribute('aria-expanded','false'); more.setAttribute('aria-controls',actionWrap.id);
+      tr.addEventListener('keydown',event=>{
+        if(event.key==='Escape' && tr.classList.contains('iv-actions-open')) {
+          event.preventDefault(); tr.classList.remove('iv-actions-open'); more.setAttribute('aria-expanded','false'); more.focus();
+        }
+      });
       actionWrap.append(button('Edit',()=>openEditor(item.id),null,'Edit '+displayName(item)));
       if(!item.archived) {
         for(const [label,mode,title] of [['+','add','Stock in'],['−','remove','Stock out']]) {
@@ -179,7 +191,7 @@
         }
       }
       actionWrap.append(button(item.archived?'Restore':'Archive',event=>archiveItem(item.id,!item.archived,event.currentTarget),'iv-archive-action',(item.archived?'Restore ':'Archive ')+displayName(item)));
-      actions.append(actionWrap); tr.append(identity,sku,count,unit,minimum,location,status,actions); for(const [cell,caption] of [[sku,'SKU'],[count,'Quantity'],[unit,'Unit'],[minimum,'Minimum'],[location,'Location']]) cell.dataset.caption=caption;
+      actions.append(more,actionWrap); tr.append(identity,sku,count,unit,minimum,location,status,actions); for(const [cell,caption] of [[sku,'SKU'],[count,'Quantity'],[unit,'Unit'],[minimum,'Minimum'],[location,'Location']]) cell.dataset.caption=caption;
       target.append(tr);
     }
     $('iv-record-count').textContent=filtered.length ? (page*PAGE_SIZE+1)+'–'+Math.min((page+1)*PAGE_SIZE,filtered.length)+' of '+numberFormat.format(filtered.length)+' items' : '0 items';

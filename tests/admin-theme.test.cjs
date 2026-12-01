@@ -17,6 +17,22 @@ function browser(file = 'admin-orders.html', saved, { role = 'ADMIN', mobile = f
   return dom;
 }
 function shell(dom) { dom.window.eval(experience); dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded')); }
+test('pointer-opened dialogs retain usable focus and keyboard navigation restores its indicator', () => {
+  const dom = browser(), w = dom.window, d = w.document;
+  const dialog = d.createElement('dialog'), tab = d.createElement('button');
+  tab.textContent = 'Summary'; dialog.append(tab); d.body.append(dialog);
+  d.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  tab.focus();
+  assert.equal(d.documentElement.dataset.adminInputMode, 'pointer');
+  assert.equal(d.activeElement, tab, 'the pointer style must not blur the focused tab');
+  tab.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+  assert.equal(d.documentElement.dataset.adminInputMode, 'pointer');
+  tab.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  assert.equal(d.documentElement.dataset.adminInputMode, 'keyboard');
+  tab.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  assert.equal(d.documentElement.dataset.adminInputMode, 'pointer');
+  dom.window.close();
+});
 test('dashboard defaults to dark before shell initialization and writes no preference until the owner chooses', () => {
   const dom = browser(), w = dom.window;
   assert.equal(w.document.documentElement.dataset.adminTheme, 'dark');

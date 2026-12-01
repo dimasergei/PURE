@@ -21,7 +21,8 @@
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "pptxgenjs": "4.0.1",
-    "stripe": "18.5.0"
+    "stripe": "18.5.0",
+    "ws": "8.22.2"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

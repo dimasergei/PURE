@@ -2,28 +2,53 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const source = fs.readFileSync(path.join(__dirname, '..', 'admin-studio-voice.js'), 'utf8');
-const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+const settle = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 function harness(t, options = {}) {
   const errors = [], virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM('<button id="trigger">Voice</button><section id="content"></section>', { url: 'https://getpurelabs.com/admin-studio.html', runScripts: 'outside-only', virtualConsole });
+  const dom = new JSDOM('<button id="trigger">Voice</button><section id="content"><section id="dialog"></section><section id="voice" hidden></section></section>', { url: 'https://getpurelabs.com/admin-studio.html', runScripts: 'outside-only', virtualConsole });
   const { window } = dom, document = window.document;
   let clock = 0, timerID = 0; const timers = new Map();
   window.setTimeout = (callback, delay = 0) => { const id = ++timerID; timers.set(id, { at: clock + delay, callback }); return id; };
   window.clearTimeout = id => timers.delete(id);
   const advance = ms => { const target = clock + ms; let count = 0; for (;;) { const next = [...timers].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0]; if (!next) break; assert.ok(++count < 200, 'no unbounded timer loop'); clock = next[1].at; timers.delete(next[0]); next[1].callback(); } clock = target; };
-  const state = { allowed: true, epoch: 1, canSend: true, blockReason: '', recognitions: [], utterances: [], transcripts: [], sent: [], updates: [], mediaEvents: [], cancelCount: 0, cleanup: null, latest: 'A saved **reply**.', open: false, playbackUnlocked: !options.requireSpeechGesture, gesture: false };
+  const state = { allowed: true, epoch: 1, canSend: true, blockReason: '', recognitions: [], utterances: [], transcripts: [], sent: [], updates: [], mediaEvents: [], cancelCount: 0, cleanup: null, latest: 'A saved **reply**.', open: false, playbackUnlocked: !options.requireSpeechGesture, gesture: false, requests: [], players: [], blobs: new Map(), revoked: [], notice: '' };
   if (options.preference !== undefined) window.localStorage.setItem('pure-studio-read-aloud', options.preference);
   if (options.capture !== false) window.SpeechRecognition = class { constructor() { state.recognitions.push(this); } start() { this.started = true; state.mediaEvents.push('listen'); if (state.startError) throw Error('Capture unavailable'); if (state.emitStart !== false) this.onstart?.(); } stop() { this.stopped = true; this.onend?.(); } abort() { this.aborted = true; this.onend?.(); } };
-  if (options.playback !== false) { window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } }; window.speechSynthesis = { cancel() { state.cancelCount++; state.mediaEvents.push('cancel'); }, speak(value) { if (!value.text) { state.warmups = (state.warmups || 0) + 1; state.warmVolume = value.volume; state.mediaEvents.push('warm'); if (state.gesture) state.playbackUnlocked = true; return; } if (!state.playbackUnlocked) return; state.utterances.push(value); state.mediaEvents.push('speak'); if (state.playbackStart !== false) value.onstart?.(); }, resume() { state.mediaEvents.push('resume'); } }; }
-  const content = document.getElementById('content'), trigger = document.getElementById('trigger');
+  let blobID = 0;
+  window.URL.createObjectURL = blob => { const url = 'blob:voice-' + ++blobID; state.blobs.set(url, blob); return url; };
+  window.URL.revokeObjectURL = url => { state.revoked.push(url); state.blobs.delete(url); };
+  if (options.playback !== false) window.Audio = class {
+    constructor() { this.src = ''; state.players.push(this); }
+    setAttribute() {}
+    removeAttribute(name) { if (name === 'src') this.src = ''; }
+    load() {}
+    pause() { state.cancelCount++; state.mediaEvents.push('cancel'); }
+    play() {
+      if (this.src.startsWith('data:audio/wav;')) { state.warmups = (state.warmups || 0) + 1; state.mediaEvents.push('warm'); if (state.gesture) state.playbackUnlocked = true; return Promise.resolve(); }
+      const onstart = this.onplaying, onend = this.onended, onerror = this.onerror;
+      state.utterances.push({ text: state.blobs.get(this.src)?.text, onstart: () => onstart?.(), onend: () => onend?.(), onerror: () => onerror?.() }); state.mediaEvents.push('speak');
+      if (!state.playbackUnlocked && !window.PureNativeLifecycle || state.playbackReject) return Promise.reject(new Error('NotAllowedError'));
+      if (state.playbackStart !== false) this.onplaying?.();
+      return Promise.resolve();
+    }
+  }; else window.Audio = undefined;
+  const content = document.getElementById('content'), dialog = document.getElementById('dialog'), host = document.getElementById('voice'), trigger = document.getElementById('trigger');
   const ctx = {
     allowed: () => state.allowed, epoch: () => state.epoch, alive: epoch => state.allowed && epoch === state.epoch,
     node(tag, className, text) { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; },
     button(text, className, click) { const element = ctx.node('button', className, text); element.type = 'button'; if (click) element.onclick = click; return element; },
-    openDialog(title) { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.title = title; state.open = true; content.replaceChildren(); return content; },
-    closeDialog() { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.open = false; trigger.focus(); },
+    openDialog(title) { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.title = title; state.open = true; dialog.replaceChildren(); return dialog; },
+    closeDialog() { const cleanup = state.cleanup; state.cleanup = null; cleanup?.(); state.open = false; dialog.replaceChildren(); trigger.focus(); },
     setDialogCleanup(cleanup) { state.cleanup = cleanup; }, onTranscript(text) { state.transcripts.push(text); }, latestReply: () => state.latest,
     canSendVoice: () => state.canSend, voiceBlockReason: () => state.blockReason,
+    voiceHost: host, status: () => state.serverStatus,
+    async fetchVoice(body, signal) {
+      state.requests.push({ body, signal });
+      if (state.pendingSpeech) return await new Promise(resolve => { state.resolveSpeech = resolve; });
+      if (state.fetchError) return { ok: false, status: 503, json: async () => ({ error: state.fetchError, code: 'VOICE_UNAVAILABLE' }) };
+      return { ok: true, headers: { get: () => 'audio/wav' }, blob: async () => ({ size: 128, text: body.text }) };
+    },
+    notice: text => { state.notice = text; },
     async sendVoice(text) { state.sent.push(text); if (state.sendError) throw Error('Fixture send failure'); return state.sendResult !== false; },
     onState(value) { state.updates.push(value); state.current = value; }
   };
@@ -32,7 +57,7 @@ function harness(t, options = {}) {
   const result = (capture, text, final = true, resultIndex = 0) => { const results = []; results[resultIndex] = { 0: { transcript: text }, isFinal: final }; capture.onresult?.({ resultIndex, results }); };
   const start = () => { voice.openConversation(trigger); return state.recognitions.at(-1); };
   t.after(() => { voice.stop(); window.close(); assert.deepEqual(errors, []); });
-  return { window, document, state, ctx, voice, content, trigger, button, result, start, advance, timers };
+  return { window, document, state, ctx, voice, content, host, trigger, button, result, start, advance, timers };
 }
 
 test('dictation stays editable and Use transcript creates only a draft', async t => {
@@ -61,7 +86,7 @@ test('one voice tap starts capture, sends a final turn once, then resumes after 
   const capture = h.state.recognitions[0]; assert.equal(capture.started, true); assert.equal(h.state.current.phase, 'listening');
   h.result(capture, 'Review the orders', false); h.result(capture, 'Review the orders.'); h.result(capture, 'Review the orders.'); const ended = capture.onend; ended(); ended(); await settle();
   assert.deepEqual(h.state.sent, ['Review the orders.']); assert.equal(h.state.current.phase, 'thinking'); assert.equal(h.state.recognitions.length, 1);
-  h.voice.completed('## Review\n\nThe **orders** are ready. [Open orders](https://example.test/orders)'); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.current.phase, 'speaking');
+  h.voice.completed('## Review\n\nThe **orders** are ready. [Open orders](https://example.test/orders)'); await settle(); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.current.phase, 'speaking');
   assert.doesNotMatch(h.state.utterances[0].text, /\*\*|https:\/\/|##/); assert.equal(h.state.recognitions.length, 1, 'recognition is off during playback');
   h.state.utterances[0].onend(); await settle(); assert.equal(h.state.recognitions.length, 1); h.advance(180); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.sent.length, 1);
 });
@@ -87,13 +112,13 @@ test('closing voice after the final recognition event but before its microtask p
   assert.equal(h.state.sent.length, 0); assert.equal(h.state.open, false); assert.equal(h.state.current.conversation, false);
 });
 test('logout stops playback and late completion cannot speak or reopen the microphone', async t => {
-  const h = harness(t, { preference: 'true' }), capture = h.start(); h.result(capture, 'A private request.'); capture.onend(); await settle(); h.voice.completed('A private answer.'); const lateEnd = h.state.utterances[0].onend;
+  const h = harness(t, { preference: 'true' }), capture = h.start(); h.result(capture, 'A private request.'); capture.onend(); await settle(); h.voice.completed('A private answer.'); await settle(); const lateEnd = h.state.utterances[0].onend;
   h.state.allowed = false; h.state.epoch++; h.voice.reset(); lateEnd(); h.voice.completed('A late saved reply.'); await settle();
   assert.equal(h.state.current.conversation, false); assert.equal(h.state.current.listening, false); assert.equal(h.state.current.speaking, false); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.sent.length, 1);
   assert.equal(h.window.localStorage.getItem('pure-studio-read-aloud'), 'true', 'only a nonprivate display preference remains');
 });
 test('playback failure pauses voice instead of recording over an inaudible reply', async t => {
-  const h = harness(t), capture = h.start(); h.result(capture, 'Please answer.'); capture.onend(); await settle(); h.voice.completed('An answer.'); h.state.utterances[0].onerror(); await settle();
+  const h = harness(t), capture = h.start(); h.result(capture, 'Please answer.'); capture.onend(); await settle(); h.voice.completed('An answer.'); await settle(); h.state.utterances[0].onerror(); await settle();
   assert.equal(h.state.current.phase, 'paused'); assert.match(h.content.textContent, /Audio could not play/); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 1);
 });
 test('unsupported browser capabilities disable voice conversation without starting work', t => {
@@ -132,12 +157,12 @@ test('mute cancels an unsent final turn and resume starts cleanly', async t => {
 test('mute and resume during a running turn wait for that same reply', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Keep working while muted.'); capture.onend(); await settle();
   h.button('Mute microphone').click(); h.button('Resume voice').click(); assert.equal(h.state.current.phase, 'thinking'); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 1);
-  h.voice.completed('Ready.'); h.voice.completed('Duplicate completed event.'); assert.equal(h.state.utterances.length, 1);
-  h.state.utterances[0].onend(); h.advance(180); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.recognitions.length, 2);
+  h.voice.completed('Ready.'); h.voice.completed('Duplicate completed event.'); await settle(); assert.equal(h.state.utterances.length, 1);
+  h.state.utterances[0].onend(); await settle(); h.advance(180); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.recognitions.length, 2);
 });
 
 test('tapping the bubble interrupts playback and stale audio events cannot restart it', async t => {
-  const h = harness(t), capture = h.start(); h.result(capture, 'Read me the result.'); capture.onend(); await settle(); h.voice.completed('A longer response I want to interrupt.');
+  const h = harness(t), capture = h.start(); h.result(capture, 'Read me the result.'); capture.onend(); await settle(); h.voice.completed('A longer response I want to interrupt.'); await settle();
   const utterance = h.state.utterances[0]; h.button('Interrupt reply and listen').click();
   assert.equal(h.state.current.speaking, false); assert.equal(h.state.current.phase, 'connecting'); assert.equal(h.state.recognitions.length, 1);
   utterance.onend(); utterance.onerror(); h.advance(180); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.sent.length, 1);
@@ -145,11 +170,11 @@ test('tapping the bubble interrupts playback and stale audio events cannot resta
 
 test('long replies are spoken in bounded chunks and the microphone stays off until every chunk ends', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Read the full result.'); capture.onend(); await settle();
-  const reply = 'This is a complete sentence in a longer reply. '.repeat(50).trim(); h.voice.completed(reply);
+  const reply = 'This is a complete sentence in a longer reply. '.repeat(50).trim(); h.voice.completed(reply); await settle();
   let index = 0;
   while (h.state.current.speaking) {
-    const utterance = h.state.utterances[index++]; assert.ok(utterance.text.length <= 600); assert.equal(h.state.recognitions.length, 1);
-    const ended = utterance.onend; ended(); ended();
+    const utterance = h.state.utterances[index++]; assert.ok([...utterance.text].length <= 700); assert.equal(h.state.recognitions.length, 1);
+    const ended = utterance.onend; ended(); ended(); await settle();
   }
   assert.ok(index > 1); assert.equal(h.state.utterances.map(utterance => utterance.text).join(' '), reply);
   h.advance(180); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.phase, 'listening');
@@ -173,9 +198,9 @@ test('a silent microphone startup eventually gives a recoverable state without d
 
 test('playback which never starts pauses safely instead of reopening the microphone', async t => {
   const h = harness(t), capture = h.start(); h.result(capture, 'Wait for the answer.'); capture.onend(); await settle(); h.state.playbackStart = false;
-  h.voice.completed('This playback never starts.'); const stale = h.state.utterances[0]; h.advance(12000);
+  h.voice.completed('This playback never starts.'); await settle(); const stale = h.state.utterances[0]; h.advance(12000);
   assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.current.speaking, false); assert.equal(h.state.recognitions.length, 1);
-  stale.onstart(); stale.onend(); h.advance(20000); assert.equal(h.state.recognitions.length, 1); assert.match(h.content.textContent, /Audio could not play/);
+  stale.onstart(); stale.onend(); h.advance(20000); assert.equal(h.state.recognitions.length, 1); assert.match(h.content.textContent, /Audio could not start/);
 });
 
 test('closing or resetting voice cancels pending microphone retries', t => {
@@ -184,7 +209,7 @@ test('closing or resetting voice cancels pending microphone retries', t => {
   h.start().onend(); h.state.epoch++; h.voice.reset(); h.advance(10000); assert.equal(h.state.recognitions.length, 2); assert.equal(h.state.current.listening, false); assert.equal(h.timers.size, 0);
 });
 
-test('Safari speech is warmed only from an explicit start gesture, and native playback skips it', t => {
+test('Safari media playback is warmed only from an explicit start gesture, and native playback skips it', t => {
   const h = harness(t); h.start(); assert.equal(h.state.warmups, 1); assert.equal(h.state.utterances.length, 0);
   h.state.recognitions[0].onerror({ error: 'no-speech' }); h.advance(250); assert.equal(h.state.warmups, 1);
   h.voice.stop(); h.window.PureNativeLifecycle = {}; h.start(); assert.equal(h.state.warmups, 1);
@@ -199,16 +224,16 @@ test('an apparently started but stalled microphone rotates and cannot submit lat
   assert.equal(h.state.recognitions.length, 2, 'incoming speech renews the inactivity watchdog');
 });
 
-test('Safari gesture priming unlocks a later reply before capture starts and is not repeated on every turn', async t => {
+test('Safari gesture priming unlocks later natural audio without browser speech synthesis', async t => {
   const h = harness(t, { requireSpeechGesture: true });
   h.state.gesture = true; const capture = h.start(); h.state.gesture = false;
-  assert.equal(h.state.warmVolume, 0); assert.equal(h.state.playbackUnlocked, true);
+  assert.equal(h.state.players.length, 1); assert.equal(h.state.playbackUnlocked, true);
   assert.ok(h.state.mediaEvents.indexOf('warm') < h.state.mediaEvents.indexOf('listen'));
   assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.current.speaking, false);
   h.result(capture, 'Read this answer aloud.'); capture.onend(); await settle();
-  h.voice.completed('The reply arrives after the original gesture expired.');
+  h.voice.completed('The reply arrives after the original gesture expired.'); await settle();
   assert.equal(h.state.utterances.length, 1); assert.equal(h.state.current.phase, 'speaking');
-  h.state.utterances[0].onend(); h.advance(180); assert.equal(h.state.recognitions.length, 2);
+  h.state.utterances[0].onend(); await settle(); h.advance(180); assert.equal(h.state.recognitions.length, 2);
   h.button('Mute microphone').click(); h.state.gesture = true; h.button('Resume voice').click(); h.state.gesture = false;
   assert.equal(h.state.warmups, 1, 'do not repeatedly disturb the audio session after it is unlocked');
   assert.deepEqual(h.state.sent, ['Read this answer aloud.']);
@@ -263,4 +288,68 @@ test('closing an active voice session removes speech-event callbacks and its ina
   h.button('End conversation').click(); lateSpeechStart(); h.advance(120000);
   assert.equal(h.timers.size, 0); assert.equal(h.state.recognitions.length, 1); assert.equal(h.state.sent.length, 0);
   assert.equal(capture.onspeechstart, null); assert.equal(capture.onspeechend, null); assert.equal(capture.onsoundstart, null); assert.equal(capture.onsoundend, null);
+});
+
+test('voice lives inline with the conversation and end removes it without opening a modal', t => {
+  const h = harness(t); h.start();
+  assert.equal(h.state.open, false); assert.equal(h.state.title, undefined); assert.equal(h.host.hidden, false);
+  assert.ok(h.host.querySelector('.st-voice-inline')); assert.equal(h.host.querySelectorAll('.st-voice-control').length, 2);
+  assert.match(h.host.textContent, /AI voice/); assert.equal(h.content.querySelector('[role=dialog]'), null);
+  h.button('End conversation').click(); assert.equal(h.host.hidden, true); assert.equal(h.host.childElementCount, 0); assert.equal(h.document.activeElement, h.trigger);
+});
+test('natural audio failure is retryable without another model turn or robotic speech fallback', async t => {
+  const h = harness(t); h.window.speechSynthesis = { speak() { assert.fail('browser speech must not be a fallback'); } };
+  const capture = h.start(); h.result(capture, 'Give me a spoken reply.'); capture.onend(); await settle();
+  h.state.fetchError = 'Natural voice credits are unavailable. Your written reply is still available.';
+  h.voice.completed('Your written reply is safe.'); await settle();
+  assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.utterances.length, 0); assert.equal(h.state.recognitions.length, 1);
+  assert.match(h.host.textContent, /credits are unavailable/); assert.equal(h.button('Retry audio').disabled, false);
+  h.state.fetchError = ''; h.button('Retry audio').click(); await settle();
+  assert.equal(h.state.requests.length, 2); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.sent.length, 1);
+  assert.equal(h.state.requests[0].body.text, h.state.requests[1].body.text);
+  h.state.utterances[0].onend(); await settle(); h.advance(180); assert.equal(h.state.current.phase, 'listening');
+});
+test('a known missing natural voice connection leaves the microphone off', t => {
+  const h = harness(t); h.state.serverStatus = { capabilities: { voice: { state: 'needs_connection' } } }; h.voice.openConversation(h.trigger);
+  assert.equal(h.state.recognitions.length, 0); assert.equal(h.state.requests.length, 0); assert.equal(h.state.current.phase, 'paused'); assert.match(h.host.textContent, /not connected/);
+});
+test('ending during synthesis aborts the request and late audio cannot reopen or play', async t => {
+  const h = harness(t), capture = h.start(); h.result(capture, 'Speak.'); capture.onend(); await settle(); h.state.pendingSpeech = true;
+  h.voice.completed('A delayed private reply.'); await settle(); assert.equal(h.state.current.phase, 'preparing');
+  const request = h.state.requests[0]; h.button('End conversation').click(); assert.equal(request.signal.aborted, true);
+  h.state.resolveSpeech({ ok: true, headers: { get: () => 'audio/wav' }, blob: async () => ({ size: 10, text: 'late' }) }); await settle(); h.advance(60000);
+  assert.equal(h.host.hidden, true); assert.equal(h.state.utterances.length, 0); assert.equal(h.state.recognitions.length, 1); assert.equal(h.timers.size, 0);
+});
+test('the bubble can interrupt pending synthesis and keep the next microphone turn independent', async t => {
+  const h = harness(t), capture = h.start(); h.result(capture, 'Read the answer.'); capture.onend(); await settle(); h.state.pendingSpeech = true;
+  h.voice.completed('Pending audio.'); await settle(); h.button('Interrupt reply and listen').click();
+  assert.equal(h.state.requests[0].signal.aborted, true); h.advance(180); assert.equal(h.state.recognitions.length, 2);
+  h.state.resolveSpeech({ ok: true, headers: { get: () => 'audio/wav' }, blob: async () => ({ size: 10, text: 'late' }) }); await settle();
+  assert.equal(h.state.current.phase, 'listening'); assert.equal(h.state.utterances.length, 0); assert.equal(h.state.sent.length, 1);
+});
+test('playback prefetch is bounded to one extra chunk and all resources are cleared on mute', async t => {
+  const h = harness(t), capture = h.start(); h.result(capture, 'Read the full response.'); capture.onend(); await settle();
+  h.voice.completed('A long sentence with useful information about this task. '.repeat(90)); await settle();
+  assert.equal(h.state.requests.length, 2); assert.equal(h.state.utterances.length, 1); assert.equal(h.state.blobs.size, 1);
+  h.button('Mute microphone').click(); await settle();
+  assert.ok(h.state.requests.every(request => request.signal.aborted)); assert.equal(h.state.blobs.size, 0); assert.equal(h.state.revoked.length, 1);
+  assert.equal(h.state.players[0].src, ''); assert.equal(h.state.current.speaking, false); assert.equal(h.state.current.phase, 'paused');
+});
+test('a stalled synthesis request times out and exposes retry without a microphone loop', async t => {
+  const h = harness(t), capture = h.start(); h.result(capture, 'Please reply.'); capture.onend(); await settle(); h.state.pendingSpeech = true;
+  h.voice.completed('A reply awaiting audio.'); h.advance(45000); await settle();
+  assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.requests[0].signal.aborted, true); assert.equal(h.state.recognitions.length, 1); assert.match(h.host.textContent, /took too long/);
+  assert.ok(h.button('Retry audio')); h.button('End conversation').click();
+});
+test('invalid audio content is rejected rather than treated as a playable reply', async t => {
+  const h = harness(t); h.ctx.fetchVoice = async () => ({ ok: true, headers: { get: () => 'text/html' }, blob: async () => ({ size: 100 }) });
+  h.voice.stop(); const voice = h.window.PureStudioModules.voice(h.ctx); voice.openConversation(h.trigger);
+  const capture = h.state.recognitions.at(-1); h.result(capture, 'Reply.'); capture.onend(); await settle(); voice.completed('An answer.'); await settle();
+  assert.equal(h.state.utterances.length, 0); assert.equal(h.state.current.phase, 'paused'); assert.match(h.host.textContent, /no playable audio/); voice.stop();
+});
+test('the audio download body is covered by the synthesis deadline too', async t => {
+  const h = harness(t); h.ctx.fetchVoice = async () => ({ ok: true, headers: { get: () => 'audio/wav' }, blob: async () => new Promise(() => {}) });
+  const voice = h.window.PureStudioModules.voice(h.ctx); voice.openConversation(h.trigger);
+  const capture = h.state.recognitions.at(-1); h.result(capture, 'Reply.'); capture.onend(); await settle(); voice.completed('An answer.'); await settle(); h.advance(45000); await settle();
+  assert.equal(h.state.current.phase, 'paused'); assert.equal(h.state.utterances.length, 0); assert.match(h.host.textContent, /took too long/); voice.stop();
 });

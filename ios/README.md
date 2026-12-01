@@ -17,7 +17,7 @@ TestFlight is not required for direct Xcode installation. No signing key, Apple 
 - Native navigation with persistent signed-in web sessions shared across operational screens.
 - Live Home order counts, paid order value separated by currency, date ranges and recent orders.
 - Existing Orders, Inventory and Marketing workflows and team permissions.
-- Studio available as a compact or expanded assistant panel; closing the panel preserves its conversation. Work execution belongs to the backend and paired Mac, not the phone process.
+- Studio opens full screen from **Ask Studio** or **Menu**; closing it preserves its conversation. Work execution belongs to the backend and paired Mac, not the phone process.
 - Native Save/Share for downloads, direct Camera, Photos and Files pickers, error recovery and foreground event refresh.
 
 The native app hosts existing authenticated PURE screen implementations. Studio voice uses WebKit speech recognition and system speech synthesis, with explicit microphone and speech-recognition permission descriptions. The hosted voice session keeps listening between conversation turns while Studio stays open; backgrounding or closing Studio stops microphone use. Actual voice permission, recognition, playback and Bluetooth behavior require verification on the owner's device. No new push-notification service is included.
@@ -28,11 +28,15 @@ The `Build PURE iOS` workflow compiles unsigned Simulator and iPhone release bui
 
 ## Updating an installed app
 
-Version **1.0.4 (build 5)** adds a small native file bridge to the existing Studio WebView. **Camera** opens the camera, **Photos** opens the system photo library picker, and **Files** opens the document picker directly. Camera and photo-library images become JPEG attachments so Studio's image models can read HEIC photos. The photo picker accesses only the photos the user selects and does not request broad photo-library permission.
+Version **1.0.5 (build 6)** opens Studio full screen immediately, without an intermediate sheet size. Reattaching the retained WebView or changing its actual bounds notifies the page after layout settles, so its composer can measure the current viewport. Business tabs pause their foreground work while Studio covers them and resume when it closes.
+
+**Menu → Connections** routes within an already-loaded Studio document and preserves its conversation and draft. It does not start a native loading state for a fragment change that WebKit may complete without document-navigation callbacks. A route requested during an existing load is delivered after that document finishes. Retired navigation callbacks cannot complete or fail a newer retry.
+
+It retains version **1.0.4 (build 5)**'s native file bridge. **Camera** opens the camera, **Photos** opens the system photo library picker, and **Files** opens the document picker directly. Camera and photo-library images become JPEG attachments so Studio's image models can read HEIC photos. The photo picker accesses only the photos the user selects and does not request broad photo-library permission.
 
 **Download** passes the authenticated file's bytes to the app and opens the iOS share sheet, including **Save to Files**. The bridge accepts no remote URL or credential. Its messages must come from the top-level HTTPS Studio page on `getpurelabs.com`, while that session is active. Names are sanitized and decoded sizes are checked against Studio's existing 20 MiB per-file limit. Picker batches accept up to 20 files and 32 MiB total to bound native/web memory; large selections can be attached in multiple batches. Photo decoding and document loading run sequentially, with byte preparation off the main thread. Navigation, sign-out or backgrounding cancels pending picker results so bytes cannot reach a different document. Export copies are temporary and removed after the system share operation finishes.
 
-This version also adds the speech-recognition usage description required by WebKit's recognition service. An already-installed 1.0.3 app will receive the hosted UI improvements, but the native picker bridge and speech-permission fix require rebuilding and installing 1.0.4 over it.
+Version 1.0.4 also added the speech-recognition usage description required by WebKit's recognition service. Hosted UI improvements arrive through the website; the full-screen presentation and native routing changes require updating the installed app to 1.0.5.
 
 It retains version **1.0.3 (build 4)**'s lazy WebView creation. Opened tabs and Studio retain their existing WebViews, navigation history and drafts. Overlapping tab/view activation callbacks share one real activation; returning from the background or an external page still validates the session. Readiness checks stop after the current document has visibly rendered, and keyboard/layout resizing no longer repeatedly scans an already-ready document.
 

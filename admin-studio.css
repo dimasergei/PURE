@@ -13,7 +13,7 @@ body #st-app.ap-workspace { display: grid; grid-template-columns: 244px minmax(0
 body #st-app .ap-workspace-body { display: flex !important; flex-direction: column; padding: 0 clamp(22px,3.5vw,56px) 16px !important; height: 100dvh; min-height: 0; }
 body #st-app .ap-workspace-topbar { flex: none; margin-bottom: 20px !important; }
 .st-body button, .st-body input, .st-body textarea, .st-body select { font-family: inherit; }
-.st-body :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--st-text); outline-offset: 3px; }
+.st-body :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--ap-focus,#737373); outline-offset: 3px; }
 .st-body button { cursor: pointer; }
 .st-body button:disabled { opacity: .5; cursor: default; }
 .st-body svg { display: block; flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -46,7 +46,7 @@ body #st-app .st-title h1 { margin: 0 !important; font-size: clamp(1.85rem,3vw,2
 .st-search { display: flex; align-items: center; gap: 7px; padding: 0 10px; min-width: 0; min-height: 42px; border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-surface); }
 .st-search svg { width: 15px; height: 15px; color: var(--st-muted); }
 .st-body .st-search input { width: 100%; min-width: 0; margin: 0; padding: 10px 0; min-height: 40px; border: 0; border-radius: 0; background: transparent; color: var(--st-text); font-size: 12px; line-height: 1.5; outline: none; box-shadow: none; }
-.st-search:focus-within { outline: 2px solid var(--st-text); outline-offset: 2px; }
+.st-search:focus-within { outline: 2px solid var(--ap-focus,#737373); outline-offset: 2px; }
 .st-thread-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .st-body .st-thread-row { display: block; width: 100%; margin: 0 0 4px; padding: 10px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--st-text); text-align: left; letter-spacing: 0; text-transform: none; }
 .st-body .st-thread-row:hover { background: var(--st-soft); }
@@ -1021,3 +1021,18 @@ body.st-body #st-composer.st-steering .st-primary-action{grid-template-columns:3
 @keyframes st-voice-speak{0%,100%{transform:scale(.97)}35%{transform:scale(1.04)}70%{transform:scale(1)}}
 @media(max-width:600px){.st-body .st-timeline{padding-inline:18px}.st-body .st-message-content table{font-size:14px}.st-body .st-table-wrap :is(th,td){padding:11px 13px;max-width:19rem}.st-body .st-dialog:has(.st-voice-screen) .st-dialog-content{padding:12px 18px 22px}.st-voice-screen{padding-top:0}}
 @media(prefers-reduced-motion:reduce){.st-voice-orb,.st-voice-orb span,.st-body #st-add-open svg{animation:none!important;transition:none!important}}
+
+/* Pointer feedback is a soft surface change; keyboard navigation keeps a
+   distinct neutral focus indicator without the white tap ring on iOS. */
+html[data-admin-input-mode="pointer"] .st-body :is(button,summary,[role="button"]):focus,
+html[data-admin-input-mode="pointer"] .st-body :is(button,summary,[role="button"]):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+html[data-admin-input-mode="pointer"] .st-body .st-search:focus-within { outline: none; }
+.st-body :is(.st-icon-button,.st-text-button,.st-model-button,.st-menu-item):active:not(:disabled) {
+  background-color: var(--st-soft);
+}
+.st-body .st-model-toolbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.st-body .st-model-toolbar .st-field { flex:1; min-width:0; margin:0; }
+.st-body .st-model-toolbar > .st-text-button { flex:none; padding-inline:10px; }

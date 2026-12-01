@@ -18,6 +18,22 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     override var printableRect: CGRect { paperRect.insetBy(dx: 36, dy: 36) }
 }
 
+@MainActor private final class StudioViewportWebView: WKWebView {
+    var onViewportChange: (() -> Void)?
+    private var lastSize = CGSize.zero
+    private var wasAttached = false
+
+    override func layoutSubviews() { super.layoutSubviews(); reportViewport() }
+    override func didMoveToWindow() { super.didMoveToWindow(); reportViewport() }
+    private func reportViewport() {
+        let attached = window != nil
+        let changed = bounds.size != lastSize || attached != wasAttached
+        lastSize = bounds.size; wasAttached = attached
+        guard changed, attached, bounds.width > 1, bounds.height > 1 else { return }
+        onViewportChange?()
+    }
+}
+
 @MainActor final class StudioWebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     static let origin = URL(string: "https://getpurelabs.com")!
     private static let pool = WKProcessPool()
@@ -45,6 +61,10 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     private var navigationStage = "idle"
     private var navigationGeneration = 0
     private var pendingNavigation: WKNavigation?
+    private var activeNavigation: WKNavigation?
+    private var retiredNavigations: [WKNavigation] = []
+    private var pendingRoute: URL?
+    private var viewportNotification: DispatchWorkItem?
     private var contentReady = false
     private var contentInspectionGeneration: Int?
     private var contentInspectionRequested = false
@@ -73,7 +93,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         configuration.processPool = Self.pool
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.4"
+        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.5"
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
@@ -85,7 +105,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
               save: file => bridge.postMessage({type:'save',name:file.name,mime:file.mime,base64:file.base64})
             })});
           }
-          let foreground = true, refreshing = null, paintQueued = false, contentReported = false;
+          let foreground = true, refreshing = null, paintQueued = false, viewportQueued = false, contentReported = false;
+          const frame = callback => window.requestAnimationFrame ? window.requestAnimationFrame(callback) : setTimeout(callback, 0);
           const checks = {content:0,page:0,styles:0,reports:0};
           const inspectVisibility = () => {
             // Cache only within this inspection; later calls always measure the
@@ -141,13 +162,34 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
           const afterPaint = () => {
             if (paintQueued || contentReported) return;
             paintQueued = true;
-            const frame = callback => window.requestAnimationFrame ? window.requestAnimationFrame(callback) : setTimeout(callback, 0);
             frame(() => frame(() => { paintQueued = false; reportContent(); }));
           };
+          const viewportChanged = () => {
+            if (viewportQueued) return;
+            viewportQueued = true;
+            frame(() => frame(() => {
+              viewportQueued = false;
+              if (!foreground) return;
+              window.dispatchEvent(new Event('pure-studio-viewport'));
+              afterPaint();
+            }));
+          };
           window.PureNativeLifecycle = Object.freeze({
-            pageState,contentState,
+            pageState,contentState,viewportChanged,
+            navigate(value) {
+              let target;
+              try { target = new URL(value, location.href); } catch { return false; }
+              if (target.origin !== location.origin || target.pathname !== location.pathname || target.search !== location.search || target.username || target.password) return false;
+              // A retained workspace needs a route event, not another document
+              // load. replaceState also allows the same action to be repeated.
+              history.replaceState(history.state, '', target.pathname + target.search + target.hash);
+              window.dispatchEvent(new CustomEvent('pure-studio-route', {detail:{hash:target.hash}}));
+              viewportChanged();
+              return true;
+            },
             foreground() {
               foreground = true;
+              viewportChanged();
               if (refreshing) return;
               let timer;
               const check = Promise.resolve().then(() => window.PureAdminAuth?.refresh());
@@ -202,7 +244,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         let files = StudioNativeFiles()
         files.isActive = { [weak self] in self?.isForeground == true }
         configuration.userContentController.addScriptMessageHandler(files, contentWorld: .page, name: "pureFiles")
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = StudioViewportWebView(frame: .zero, configuration: configuration)
+        webView.onViewportChange = { [weak self] in self?.notifyViewport() }
         files.webView = webView; nativeFiles = files
         webView.navigationDelegate = self; webView.uiDelegate = self
         webView.isOpaque = false; webView.backgroundColor = UIColor(white: 0.035, alpha: 1)
@@ -216,15 +259,58 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
 
     func open(_ url: URL) {
         guard Self.trusted(url) else { return }
-        if webView.url != url && requestedURL != url { load(url) }
-        else { foreground(revalidate: true) }
+        if loaded, errorMessage == nil, let current = webView.url, Self.sameDocument(current, url) {
+            pendingRoute = url; foreground(revalidate: true); return
+        }
+        if loading, errorMessage == nil, let requestedURL, Self.sameDocument(requestedURL, url) {
+            pendingRoute = url; foreground(); return
+        }
+        load(url)
+    }
+    private static func sameDocument(_ left: URL, _ right: URL) -> Bool {
+        guard var lhs = URLComponents(url: left, resolvingAgainstBaseURL: true),
+              var rhs = URLComponents(url: right, resolvingAgainstBaseURL: true) else { return false }
+        lhs.fragment = nil; rhs.fragment = nil
+        return lhs.url == rhs.url
+    }
+    private func retireNavigation(_ navigation: WKNavigation?) {
+        guard let navigation, !retiredNavigations.contains(where: { $0 === navigation }) else { return }
+        retiredNavigations.append(navigation)
+        if retiredNavigations.count > 8 { retiredNavigations.removeFirst(retiredNavigations.count - 8) }
+    }
+    private func deliverPendingRoute() {
+        guard isForeground, loaded, let url = pendingRoute else { return }
+        pendingRoute = nil
+        guard let current = webView.url, Self.sameDocument(current, url),
+              let data = try? JSONSerialization.data(withJSONObject: [url.absoluteString]),
+              let argument = String(data: data, encoding: .utf8) else { return }
+        requestedURL = url
+        webView.evaluateJavaScript("window.PureNativeLifecycle?.navigate(\(argument)[0])", completionHandler: nil)
+    }
+    private func notifyViewport() {
+        guard isForeground, let webView = createdWebView, webView.window != nil,
+              webView.bounds.width > 1, webView.bounds.height > 1 else { return }
+        viewportNotification?.cancel()
+        let generation = navigationGeneration
+        let notification = DispatchWorkItem { [weak self] in
+            guard let self, self.isForeground, self.navigationGeneration == generation,
+                  let webView = self.createdWebView, webView.window != nil else { return }
+            self.viewportNotification = nil
+            webView.evaluateJavaScript("window.PureNativeLifecycle?.viewportChanged()", completionHandler: nil)
+        }
+        viewportNotification = notification
+        DispatchQueue.main.async(execute: notification)
     }
     private func load(_ url: URL) {
+        retireNavigation(activeNavigation); activeNavigation = nil; pendingNavigation = nil; pendingRoute = nil
         hasStarted = true; requestedURL = url; beginContentLoad()
         pendingNavigation = webView.load(URLRequest(url: url))
+        activeNavigation = pendingNavigation
+        if pendingNavigation == nil { failed(NSError(domain: "PURE.Navigation", code: 1)) }
     }
     private func beginContentLoad() {
         nativeFiles?.invalidate()
+        viewportNotification?.cancel(); viewportNotification = nil
         navigationGeneration += 1; navigationStartedAt = Date(); navigationStage = "starting"; responseStatus = nil
         contentReady = false; contentInspectionGeneration = nil; contentInspectionRequested = false; contentInspectionCount = 0
         #if DEBUG
@@ -342,6 +428,8 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         if requestedURL == nil { load(webView.url ?? initialURL); return }
         if loading && contentDeadline == nil { armContentDeadline() }
         inspectContent()
+        notifyViewport()
+        deliverPendingRoute()
         guard loaded, entering || revalidate else { return }
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
         webView.evaluateJavaScript("window.PureNativeLifecycle?.foreground()", completionHandler: nil)
@@ -351,6 +439,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         isForeground = false
         nativeFiles?.invalidate()
         contentDeadline?.cancel(); contentDeadline = nil
+        viewportNotification?.cancel(); viewportNotification = nil
         dismissDialog()
         // Unopened tabs have no WebView to suspend. Do not allocate one merely
         // because the app or an unrelated page moved into the background.
@@ -411,23 +500,35 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         else { decisionHandler(.allow) }
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard let navigation, !retiredNavigations.contains(where: { $0 === navigation }) else { return }
+        if let pendingNavigation, navigation !== pendingNavigation { retireNavigation(navigation); return }
         dismissDialog()
         // load() already fenced and timed this navigation before dispatching it.
         // Link, back/forward and script navigations start their own fence here.
         if let pendingNavigation, navigation === pendingNavigation { self.pendingNavigation = nil }
-        else { self.pendingNavigation = nil; beginContentLoad() }
+        else { retireNavigation(activeNavigation); beginContentLoad() }
+        activeNavigation = navigation
     }
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { navigationStage = "committed"; inspectContent(); recordSmoke("commit") }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard let navigation, navigation === activeNavigation else { return }
+        navigationStage = "committed"; inspectContent(); recordSmoke("commit")
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let navigation, navigation === activeNavigation else { return }
         loaded = true; requestedURL = webView.url; canGoBack = webView.canGoBack; navigationStage = "finished"
         inspectContent(); recordSmoke("finish")
+        deliverPendingRoute(); notifyViewport()
         // The page already performs its own first authentication and data load.
         // Re-running foreground here used to duplicate both requests on launch.
         webView.setAllMediaPlaybackSuspended(!isForeground, completionHandler: nil)
         if !isForeground { webView.evaluateJavaScript("window.PureNativeLifecycle?.background()", completionHandler: nil) }
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard let navigation, navigation === activeNavigation else { return }; failed(error)
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard let navigation, navigation === activeNavigation else { return }; failed(error)
+    }
     private func failed(_ error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
         contentDeadline?.cancel(); contentDeadline = nil; loading = false; navigationStage = "failed"
@@ -435,7 +536,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         recordSmoke("navigation-failed", errorCode: (error as NSError).code)
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        let restoreURL = webView.url ?? requestedURL ?? initialURL
+        let restoreURL = pendingRoute ?? requestedURL ?? webView.url ?? initialURL
         loaded = false; requestedURL = nil
         if isForeground { load(restoreURL) }
     }

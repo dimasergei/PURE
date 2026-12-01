@@ -111,7 +111,7 @@ def check_archive(directory, version, seed):
 
 
 def archive():
-    seed = build_number(os.environ.get('PURE_TESTFLIGHT_BUILD_NUMBER', '5'))
+    seed = build_number(os.environ.get('PURE_TESTFLIGHT_BUILD_NUMBER', '6'))
     xcode, sdk = check_toolchain()
     version = check_project()
     directory = release_directory()

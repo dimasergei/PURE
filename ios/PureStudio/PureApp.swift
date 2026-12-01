@@ -23,13 +23,14 @@ enum BusinessTab: String, CaseIterable, Identifiable {
             page.onNavigation = { [weak self, weak page] url in
                 guard let self, let page else { return false }
                 if page === self.studio && !self.studioAllowed { return true }
-                let visible = page === self.pages[self.selected] || (page === self.studio && self.studioPresented)
+                let visible = (page === self.pages[self.selected] && !self.studioPresented) || (page === self.studio && self.studioPresented)
                 if url.path == "/admin-studio.html", page !== self.studio {
-                    guard self.studioAllowed else { return true }
+                    guard visible, self.studioAllowed else { return true }
                     self.studio.open(url); self.studioPresented = true; return true
                 }
                 if let tab = BusinessTab.allCases.first(where: { $0.path == url.path }), self.pages[tab] !== page {
                     guard visible else { return true }
+                    if page === self.studio { self.studio.background(); self.studioPresented = false }
                     self.selected = tab; self.pages[tab]?.open(url); return true
                 }
                 return false
@@ -53,7 +54,10 @@ enum BusinessTab: String, CaseIterable, Identifiable {
         pages[.home]?.foreground()
     }
 
-    func foreground(revalidate: Bool = false) { pages[selected]?.foreground(revalidate: revalidate); if studioPresented { studio.foreground(revalidate: revalidate) } }
+    func foreground(revalidate: Bool = false) {
+        if studioPresented { studio.foreground(revalidate: revalidate) }
+        else { pages[selected]?.foreground(revalidate: revalidate) }
+    }
     func background() { for page in Array(pages.values) + [studio] { page.background() } }
 }
 
@@ -76,7 +80,7 @@ struct PureRootView: View {
     var body: some View {
         TabView(selection: $model.selected) {
             ForEach(model.signedIn ? BusinessTab.allCases : [.home]) { tab in
-                StudioPage(session: model.pages[tab]!, active: model.selected == tab)
+                StudioPage(session: model.pages[tab]!, active: model.selected == tab && !model.studioPresented)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if model.studioAllowed {
                             Button { model.studioPresented = true } label: {
@@ -100,7 +104,9 @@ struct PureRootView: View {
         .toolbarBackground(Color(white: 0.045), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .onChange(of: model.selected) { previous, _ in model.pages[previous]?.background(); model.foreground() }
-        .sheet(isPresented: $model.studioPresented, onDismiss: { model.studio.background() }) {
+        .fullScreenCover(isPresented: $model.studioPresented, onDismiss: {
+            model.studio.background(); model.foreground()
+        }) {
             NavigationStack {
                 StudioPage(session: model.studio)
                     .navigationTitle("Studio").navigationBarTitleDisplayMode(.inline)
@@ -111,10 +117,9 @@ struct PureRootView: View {
                         }
                     }
             }
-            .tint(.white).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .tint(.white)
             .presentationBackground(Color(white: 0.035))
-            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            .onAppear { model.studio.foreground() }
+            .onAppear { model.pages[model.selected]?.background(); model.studio.foreground() }
         }
     }
 }

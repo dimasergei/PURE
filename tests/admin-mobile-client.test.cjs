@@ -105,6 +105,21 @@ test('signed-out mobile Home keeps account data hidden and makes no order reques
   assert.equal(h.$('login-form').querySelector('[type=submit]').disabled, false);
 });
 
+for (const role of ['ADMIN', 'TEAM']) test('mobile Home wordmark uses the current ' + role + ' role without changing navigation', async t => {
+  const api = fixture(); api.session.role = role;
+  const h = await harness(t, 'home', api);
+  assert.equal(h.doc.querySelector('.pm-workspace-brand .pm-wordmark').textContent, 'PURE');
+  assert.equal(h.$('workspace-role').textContent, role);
+  assert.equal(h.$('profile').getAttribute('href'), '/admin-mobile-menu.html');
+  assert.equal(h.doc.querySelector('[data-admin-workspace="studio"]').hidden, role !== 'ADMIN');
+  h.$('range').dispatchEvent(new h.window.Event('pointerdown', { bubbles: true }));
+  h.$('range').focus();
+  assert.equal(h.doc.documentElement.dataset.adminInputMode, 'pointer');
+  assert.equal(h.doc.activeElement, h.$('range'));
+  h.$('range').dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  assert.equal(h.doc.documentElement.dataset.adminInputMode, 'keyboard');
+});
+
 for (const role of ['ADMIN', 'TEAM']) test('mobile Menu exposes only the ' + role + ' workspace permissions', async t => {
   const api = fixture(); api.session.role = role; api.session.username = role === 'TEAM' ? 'teamfixture' : 'ownerfixture';
   // The real auth module must clamp an overbroad TEAM response to TEAM workspaces.

@@ -12,12 +12,17 @@ async function harness(t, { width = 390, storage = {}, api = fixture(), speech =
   const errors = [], virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', error => { if (!/navigation/.test(error.message)) errors.push(error.message); });
   const dom = new JSDOM(html, { url: 'https://getpurelabs.com/admin-studio.html', runScripts: 'outside-only', virtualConsole }), { window } = dom;
   window.Headers = Headers; window.TextDecoder = TextDecoder; window.AbortController = AbortController; window.Blob = Blob; window.fetch = api.fetch;
-  if (viewportHeight) { window.visualViewport = new window.EventTarget(); window.visualViewport.height = viewportHeight; window.visualViewport.scale = 1; }
+  window.innerHeight = viewportHeight || 844;
+  const frames = new Map(); let frameId = 0;
+  if (viewportHeight) {
+    window.visualViewport = new window.EventTarget(); window.visualViewport.height = viewportHeight; window.visualViewport.scale = 1;
+    window.requestAnimationFrame = callback => { const id = ++frameId; frames.set(id, callback); return id; };
+    window.cancelAnimationFrame = id => frames.delete(id);
+  }
   if (speech) {
     api.recognitions = []; api.spoken = [];
     window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } };
-    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-    window.speechSynthesis = { cancel() {}, speak(value) { if (value.text) api.spoken.push(value); } };
+    window.Audio = class { play() { if (this.src?.startsWith('blob:')) api.spoken.push(this); this.onplaying?.(); return Promise.resolve(); } pause() {} load() {} removeAttribute(name) { delete this[name]; } };
   }
   const queries = [], matches = query => { const match = /max-width:\s*(\d+)px/.exec(query); return Boolean(match && width <= Number(match[1])); };
   window.matchMedia = query => { const listeners = new Set(), value = { media: query, matches: matches(query), addEventListener(_type, callback) { listeners.add(callback); }, removeEventListener(_type, callback) { listeners.delete(callback); }, listeners }; queries.push(value); return value; };
@@ -32,7 +37,7 @@ async function harness(t, { width = 390, storage = {}, api = fixture(), speech =
   t.after(() => { window.dispatchEvent(new window.Event('pagehide')); window.close(); assert.deepEqual(errors, []); });
   const key = (target, name, extra = {}) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
   const resize = value => { width = value; for (const media of queries) { const next = matches(media.media); if (next === media.matches) continue; media.matches = next; for (const listener of media.listeners) listener({ matches: next, media: media.media }); } window.dispatchEvent(new window.Event('resize')); };
-  return { api, window, doc, $, errors, key, resize };
+  return { api, window, doc, $, errors, key, resize, flushFrames() { for (let frame = 0; frames.size && frame < 10; frame++) { const pending = [...frames.values()]; frames.clear(); for (const callback of pending) callback(frame * 16); } assert.equal(frames.size, 0, 'Viewport work must settle within bounded frames.'); } };
 }
 
 test('mobile history and Summary panels trap focus, dismiss, and make no model requests', async t => {
@@ -132,7 +137,7 @@ test('More exposes usable settings on a new conversation and appearance changes 
 test('Summary presents saved context without generating a model summary and clears private details on logout', async t => {
   const api = fixture(); api.threads.push({ id: id(701), title: 'Private supplier plan', focus: 'suppliers', context: 'Private negotiated lead time.', model: 'test/free', version: 1, active_run_id: null, messages: [{ role: 'user', content: 'Private request.' }, { role: 'assistant', content: 'Private result.' }] });
   const h = await harness(t, { width: 1440, api }); h.doc.querySelector('[data-thread-id="' + id(701) + '"]').click(); await settle(); h.$('summary-open').click();
-  assert.match(h.$('summary-content').textContent, /Private negotiated lead time/); assert.match(h.$('summary-content').textContent, /Free models only/); assert.match(h.$('summary-content').textContent, /Messages2/);
+  assert.match(h.$('summary-content').textContent, /Private negotiated lead time/); assert.match(h.$('summary-content').textContent, /GPT-6.2 Astra.*OpenAI credits/); assert.match(h.$('summary-content').textContent, /Messages2/);
   assert.equal(modelCalls(api).length, 0); await h.window.PureAdminAuth.logout(); await settle();
   assert.equal(h.$('app').hidden, true); assert.doesNotMatch(h.$('summary-content').textContent, /Private/); assert.doesNotMatch(h.$('messages').textContent, /Private/);
 });
@@ -147,14 +152,19 @@ test('malformed synchronized panel preferences cannot break later viewport chang
 test('mobile visual viewport changes keep the composer height current without clearing drafts or following pinch zoom', async t => {
   const h = await harness(t, { viewportHeight: 844 }), viewport = h.window.visualViewport;
   const height = () => h.doc.documentElement.style.getPropertyValue('--st-viewport-height');
+  const settledFrames = () => h.flushFrames();
   assert.equal(height(), '844px');
   h.$('input').value = 'Keep this unfinished supplier question.';
-  viewport.height = 420; viewport.dispatchEvent(new h.window.Event('resize'));
+  viewport.height = 420; h.window.dispatchEvent(new h.window.Event('pure-studio-viewport')); await settledFrames();
+  assert.equal(height(), '844px', 'an unfocused retained WebView must ignore its stale half-screen visual viewport');
+  h.$('input').focus(); viewport.dispatchEvent(new h.window.Event('resize')); await settledFrames();
   assert.equal(height(), '420px');
-  viewport.scale = 2; viewport.height = 200; viewport.dispatchEvent(new h.window.Event('resize'));
+  viewport.scale = 2; viewport.height = 200; viewport.dispatchEvent(new h.window.Event('resize')); await settledFrames();
   assert.equal(height(), '420px', 'pinch zoom must not relayout the workspace');
-  viewport.scale = 1; viewport.height = 844; viewport.dispatchEvent(new h.window.Event('resize'));
+  viewport.scale = 1; h.$('input').blur(); h.window.dispatchEvent(new h.window.Event('pure-studio-viewport')); await settledFrames();
   assert.equal(height(), '844px');
+  h.window.innerHeight = 780; h.window.dispatchEvent(new h.window.Event('resize')); await settledFrames();
+  assert.equal(height(), '780px', 'the composer follows the actual native layout after presentation changes');
   assert.equal(h.$('input').value, 'Keep this unfinished supplier question.');
   assert.equal(modelCalls(h.api).length, 0);
 });
@@ -166,9 +176,19 @@ test('voice pauses when Work connection preparation fails before any task is sub
   h.$('voice-conversation').click();
   const capture = api.recognitions[0]; assert.ok(capture?.started);
   capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'Review the latest order status.' }, isFinal: true }] }); capture.onend(); await settle();
-  assert.equal(modelCalls(api).length, 0); assert.equal(h.$('dialog-content').querySelector('.st-voice-orb').dataset.state, 'paused');
-  assert.match(h.$('dialog-content').querySelector('.st-voice-caption').textContent, /could not be sent|unavailable|failed/i);
+  assert.equal(modelCalls(api).length, 0); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'paused');
+  assert.match(h.$('voice-session').querySelector('.st-voice-caption').textContent, /could not be sent|unavailable|failed/i);
   assert.equal(api.recognitions.length, 1); assert.equal(api.spoken.length, 0);
+});
+test('mobile history and summary stop inline capture while a desktop sidebar keeps the controls usable', async t => {
+  for (const panel of ['history', 'summary']) {
+    const h = await harness(t, { speech: true }); h.$('voice-conversation').click(); const capture = h.api.recognitions[0];
+    assert.ok(capture.started); h.$(panel + '-open').click();
+    assert.equal(capture.aborted, true); assert.equal(h.$('voice-session').hidden, true); assert.equal(h.$('conversation').inert, true);
+    h.$('panel-backdrop').click(); assert.equal(h.$('conversation').inert, false); assert.equal(h.api.recognitions.length, 1);
+  }
+  const desktop = await harness(t, { speech: true, width: 1440 }); desktop.$('voice-conversation').click(); const capture = desktop.api.recognitions[0];
+  desktop.$('rail-toggle').click(); assert.equal(desktop.$('conversation').inert, false); assert.equal(desktop.$('voice-session').hidden, false); assert.notEqual(capture.aborted, true);
 });
 
 test('voice pauses when a completed task cannot reload its saved conversation', async t => {
@@ -192,7 +212,7 @@ test('voice pauses when a completed task cannot reload its saved conversation', 
   const capture = api.recognitions[0];
   capture.onresult({ resultIndex: 0, results: [{ 0: { transcript: 'Draft a handoff checklist.' }, isFinal: true }] }); capture.onend(); await settle();
   assert.equal(modelCalls(api).length, 1); assert.equal(api.runs[0].status, 'completed');
-  assert.equal(h.$('dialog-content').querySelector('.st-voice-orb').dataset.state, 'paused');
+  assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'paused');
   assert.equal(api.recognitions.length, 1); assert.equal(api.spoken.length, 0);
   assert.match(h.$('notice').textContent, /saved response|saved conversation/i);
 });
@@ -245,7 +265,7 @@ test('failed model selection remains visible and retry restores focus without ge
   assert.equal(h.$('dialog').open, true);
   const visibleError = [...h.$('dialog-content').querySelectorAll('.st-notice')].find(item => !item.hidden && /Fixture model preference/.test(item.textContent));
   assert.ok(visibleError, 'failed preference saves must not be hidden by model availability notices');
-  assert.equal(h.$('model-label').textContent, 'Auto · Free');
+  assert.equal(h.$('model-label').textContent, 'GPT-6.2 Astra');
   failSave = false; h.$('dialog-content').querySelector('[data-model="test/free"]').click(); await settle();
   assert.equal(h.$('dialog').open, false); assert.equal(h.$('model-open').disabled, false); assert.equal(h.doc.activeElement, h.$('model-open'));
   assert.equal(modelCalls(api).length, 0);
