@@ -1,0 +1,42 @@
+name: Check PURE TestFlight availability
+run-name: TestFlight status · ${{ inputs.version }} (${{ inputs.build_number }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Existing uploaded app version to check (read only)'
+        required: true
+        default: '1.0.5'
+        type: string
+      build_number:
+        description: 'Existing uploaded build number to check (read only)'
+        required: true
+        default: '6'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify read-only status boundaries without credentials
+        run: python3 scripts/test-studio-testflight-status.py
+      - name: Read existing Apple build and internal-group status
+        env:
+          PURE_TESTFLIGHT_VERSION: ${{ inputs.version }}
+          PURE_TESTFLIGHT_BUILD_NUMBER: ${{ inputs.build_number }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_PRIVATE_KEY: ${{ secrets.ASC_API_PRIVATE_KEY }}
+        run: python3 scripts/studio-testflight-status.py
