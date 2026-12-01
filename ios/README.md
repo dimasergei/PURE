@@ -4,6 +4,8 @@ An installed private iPhone app with native Home, Orders, Products and Menu navi
 
 ## Install on your iPhone
 
+For releases started from a phone, use the [internal TestFlight workflow and setup guide](TESTFLIGHT.md). The hosted Mac builds the app; Apple API access and signing authorization must be configured before the first upload.
+
 1. Open `PureStudio.xcodeproj` in Xcode on your Mac.
 2. In **Xcode → Settings → Accounts**, sign in with your existing Apple Developer account. Select the **PureStudio** target, open **Signing & Capabilities**, leave automatic signing enabled, and select your team. The suggested bundle ID is `com.getpurelabs.Pure`; change it only if your account already uses it for another app.
 3. Connect your iPhone, trust the Mac if prompted, select the iPhone as the run destination and press **Run**. Enable Developer Mode on the phone if Xcode requests it. Sign in to PURE with your existing admin username and password.
