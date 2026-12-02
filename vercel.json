@@ -105,6 +105,10 @@
       "destination": "/contact.html"
     },
     {
+      "source": "/local",
+      "destination": "/local.html"
+    },
+    {
       "source": "/monthly-orders",
       "destination": "/monthly-orders.html"
     },
@@ -145,6 +149,11 @@
     "deploymentEnabled": false
   },
   "redirects": [
+    {
+      "source": "/local.html",
+      "destination": "/local",
+      "statusCode": 301
+    },
     {
       "source": "/my-account/subscriptions",
       "destination": "/account/membership",

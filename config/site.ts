@@ -63,6 +63,8 @@ const site = {
     'Reconstitution Solution & Supplies': 'Laboratory supplies'
   },
   origin: 'https://getpurelabs.com',
+  // Public ownership proof for the owner's Google Search Console property.
+  googleSiteVerification: '8Rk245nSE3kB8VHXMSg16B6aQREsAcG-aNJW8qSuej8',
   company: { phone: '647-792-9074' },
   minimumAge: 21,
   ruo: 'For in-vitro laboratory research only. Not for human or veterinary use.',

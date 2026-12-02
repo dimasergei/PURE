@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 
 const pages = {
   '/': [
@@ -24,6 +25,10 @@ const pages = {
   '/contact': [
     'Contact Support',
     'Contact PURE about a research compound, supplier documentation, an order or delivery.'
+  ],
+  '/local': [
+    'Waterloo Pickup & Free Local Delivery',
+    'Visit PURE in Waterloo or arrange free local delivery in Waterloo, Kitchener and Cambridge. Walk-ins and appointments welcome. Confirm availability before payment.'
   ],
   '/bulk-orders': [
     'Bulk Research Orders & Volume Pricing',
@@ -281,6 +286,10 @@ function buildHeadSEO(out, site) {
       const graph = [];
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
       else if (!noindex.has(route)) graph.push(breadcrumbs(route, label, origin));
+      if (route === '/local') {
+        const business = localBusinessSchema(site);
+        if (business) graph.push(business);
+      }
       if (product) {
         const productImage = images.get(product.id + ':' + product.variants[0].size);
         const image = productImage && fs.existsSync(path.join(out, productImage)) ? origin + productImage : null;
@@ -289,6 +298,9 @@ function buildHeadSEO(out, site) {
       const faq = visibleFAQs(main, canonical);
       if (faq && !noindex.has(route)) graph.push(faq);
       const tags = ['<title>' + escape(title) + '</title>', meta('name', 'description', description)];
+      if (route === '/' && site.googleSiteVerification && ![...document.head.querySelectorAll('meta[name="google-site-verification"]')].some(tag => tag.content === site.googleSiteVerification)) {
+        tags.push(meta('name', 'google-site-verification', site.googleSiteVerification));
+      }
       if (route !== '/404') tags.push('<link rel="canonical" href="' + escape(canonical) + '">');
       if (noindex.has(route)) tags.push(meta('name', 'robots', 'noindex, follow'));
       else indexed.add(route);

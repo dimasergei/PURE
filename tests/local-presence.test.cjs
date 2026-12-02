@@ -1,0 +1,114 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {JSDOM} = require('jsdom');
+const {buildLocalPresence, localBusinessSchema, googleURL} = require('../scripts/local-presence-build.cjs');
+const confirmed = require('../config/local-presence.json');
+const site = {name:'PURE', origin:'https://getpurelabs.com',company:{phone:'647-792-9074'},support:{email:'support@getpurelabs.com'},minimumAge:21,ruo:'For laboratory research only.'};
+const base = {region_name:'Waterloo Region',public_address:null,customer_hours:null,pickup_instructions:null,delivery_area:null,google_maps_url:null,google_review_url:null};
+
+function fixture(t, config=base) {
+  const out=fs.mkdtempSync(path.join(os.tmpdir(),'pure-local-'));
+  t.after(()=>fs.rmSync(out,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(out,'shipping-policy.html'),'<!doctype html><html><head><title>Policy</title><link rel="stylesheet" href="/pure-policy.css"></head><body class="ap-site pure-policy-page"><a href="#pure-policy-main">Skip to content</a><main id="pure-policy-main"><h1>Policy</h1></main><footer><a href="/contact">Contact us</a></footer><script src="/storefront-v2.js"></script></body></html>');
+  fs.writeFileSync(path.join(out,'admin-orders.html'),'<footer><a href="/contact">Contact us</a></footer>');
+  buildLocalPresence(out,site,config);
+  const dom=new JSDOM(fs.readFileSync(path.join(out,'local.html'),'utf8'));
+  t.after(()=>dom.window.close());
+  return {out,doc:dom.window.document};
+}
+
+test('unknown Google and premises details are not fabricated in the public page',t=>{
+  const {out,doc}=fixture(t);
+  assert.equal(doc.querySelector('#ap-main'),null,'client router cannot replace local page');
+  assert.equal(doc.querySelector('a[href="#pure-local-main"]').textContent,'Skip to content');
+  assert.equal(doc.querySelector('a[href*="g.page"]'),null);
+  assert.equal(doc.querySelector('address'),null);
+  assert.equal(localBusinessSchema(site,base),null);
+  assert.match(doc.querySelector('main').textContent,/before an order is placed/);
+  assert.match(doc.querySelector('main').textContent,/ask about free local delivery/i);
+  assert.equal(doc.querySelector('form[data-local-inquiry] [name="message"]').maxLength,3600);
+  assert.equal(doc.querySelector('form[data-local-inquiry] [name="consent"]').required,true);
+  assert.equal(doc.querySelector('form[data-local-inquiry]').method,'post');
+  assert.equal(doc.querySelector('form[data-local-inquiry] button[type="submit"]').disabled,true);
+  assert.equal(doc.querySelectorAll('footer a[href="/local"]').length,1);
+  assert.equal(fs.readFileSync(path.join(out,'admin-orders.html'),'utf8').includes('/local'),false);
+  for(const asset of ['local-inquiry.js','local-engagement.js','local-engagement.css'])assert.ok(fs.existsSync(path.join(out,asset)));
+  buildLocalPresence(out,site,base);
+  const second=new JSDOM(fs.readFileSync(path.join(out,'local.html'),'utf8'));
+  assert.equal(second.window.document.querySelectorAll('footer a[href="/local"]').length,1);
+  second.window.close();
+});
+
+test('a real confirmed review URL is available to every visitor without rewards or rating gates',t=>{
+  const {doc}=fixture(t,{...base,google_review_url:'https://g.page/r/confirmed-fixture/review'});
+  const link=doc.querySelector('.pure-local-review a');
+  assert.equal(link.href,'https://g.page/r/confirmed-fixture/review');
+  assert.equal(link.getAttribute('rel'),'noopener noreferrer');
+  assert.match(doc.querySelector('.pure-local-review').textContent,/honest review/);
+  assert.match(doc.querySelector('.pure-local-review').textContent,/do not earn rewards or store credit/);
+  assert.equal(doc.querySelector('.pure-local-review select, .pure-local-review input'),null);
+  assert.doesNotMatch(doc.querySelector('.pure-local-review').textContent,/5.star|five.star|\$50/i);
+});
+
+test('only actual HTTPS Google destinations can be configured',()=>{
+  for(const value of ['javascript:alert(1)','https://google.com.evil.test/maps/place/pure','https://evil.test/review','https://g.page@evil.test/r/id/review','https://www.google.com/maps/search/PURE'])assert.throws(()=>googleURL(value,'review'));
+  assert.equal(googleURL(null,'review'),null);
+  assert.equal(googleURL('https://maps.app.goo.gl/fixture','maps'),'https://maps.app.goo.gl/fixture');
+});
+
+test('premises schema requires a complete confirmed address and never invents ratings or hours',()=>{
+  assert.throws(()=>localBusinessSchema(site,{...base,public_address:{city:'Waterloo'}}),/Incomplete/);
+  const schema=localBusinessSchema(site,{...base,public_address:{street:'1 Test Street',city:'Waterloo',region:'ON',postal_code:'N2L 1A1',country:'CA'}});
+  assert.equal(schema.address.streetAddress,'1 Test Street');
+  assert.equal(schema.aggregateRating,undefined);
+  assert.equal(schema.openingHoursSpecification,undefined);
+  assert.equal(schema.areaServed,undefined);
+});
+
+test('confirmed premises publish the exact owner-supplied hours and three local service cities',()=>{
+  const schema=localBusinessSchema(site,confirmed);
+  assert.equal(schema.address.streetAddress,'145 Columbia St. W');
+  assert.equal(schema.address.postalCode,'N2L 0K7');
+  assert.deepEqual(schema.openingHoursSpecification,[
+    {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday'].map(day=>'https://schema.org/'+day),opens:'09:00',closes:'21:00'},
+    {'@type':'OpeningHoursSpecification',dayOfWeek:['Saturday','Sunday'].map(day=>'https://schema.org/'+day),opens:'11:00',closes:'18:00'}
+  ]);
+  assert.deepEqual(schema.areaServed,['Waterloo','Kitchener','Cambridge'].map(name=>({'@type':'City',name})));
+  assert.equal(schema.aggregateRating,undefined);
+  assert.equal(schema.hasMap,undefined);
+});
+
+test('invalid or duplicate confirmed hours and service areas fail instead of publishing misleading schema',()=>{
+  for(const opening_hours of [
+    'Monday 9–5',
+    [{days:['Funday'],opens:'09:00',closes:'21:00'}],
+    [{days:['Monday','Monday'],opens:'09:00',closes:'21:00'}],
+    [{days:[],opens:'09:00',closes:'21:00'}],
+    [{days:['Monday'],opens:'29:00',closes:'21:00'}],
+    [{days:['Monday'],opens:'09:00',closes:'18:90'}],
+    [{days:['Monday'],opens:900,closes:'21:00'}]
+  ])assert.throws(()=>localBusinessSchema(site,{...confirmed,opening_hours}),/opening hours/);
+  for(const service_areas of ['Waterloo',[''],['Waterloo',' waterloo '],['Waterloo\nCity'],[null]])
+    assert.throws(()=>localBusinessSchema(site,{...confirmed,service_areas}),/service area/);
+});
+
+test('confirmed local page offers free discreet delivery, real visiting details and inquiry-before-payment copy',t=>{
+  const {doc}=fixture(t,confirmed);
+  const text=doc.querySelector('main').textContent;
+  assert.match(text,/Free local delivery in Waterloo, Kitchener and Cambridge/);
+  assert.match(text,/Timing and availability are confirmed before payment/);
+  assert.match(text,/Discreet packaging/);
+  assert.match(text,/Walk-ins and appointments are welcome during pickup hours/);
+  assert.match(text,/Contact PURE to confirm item availability before visiting/);
+  assert.match(text,/Mon–Fri, 9 a\.m\.–9 p\.m\.; Sat–Sun, 11 a\.m\.–6 p\.m\. \(Eastern\)/);
+  assert.match(doc.querySelector('address').textContent,/145 Columbia St\. WWaterloo, ON N2L 0K7/);
+  assert.equal(doc.querySelector('[data-local-service="delivery"]').textContent,'Arrange free delivery');
+  assert.equal(doc.querySelector('[name="service"] option[value="delivery"]').textContent,'Free local delivery');
+  assert.match(text,/before an order is placed/);
+  assert.equal(doc.querySelector('.pure-local-review'),null);
+  assert.doesNotMatch(text,/same.day|guaranteed delivery|5.star/i);
+});
