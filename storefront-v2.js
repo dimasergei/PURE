@@ -13,7 +13,7 @@
   try{localStorage.removeItem('ap-age-verified');}catch{}
  }
  function focusHomeShop(){
-  const shop=$('[data-story-shop]')||$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)');
+  const shop=$('[data-story-shop]')||$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary,.pure-first-paint a[href])');
   shop?.focus({preventScroll:true});
  }
  function closeWelcome(){
@@ -487,7 +487,8 @@
    if(!welcomeReady||welcomeConfirmed)return;
    welcomeConfirmed=true;
    saveWelcome();
-   if($('#ap-main > [data-pure-home-pending]')){
+   const pending=$('#ap-main > [data-pure-home-pending]');
+   if(pending&&!pending.querySelector('.pure-first-paint a[href]')){
     for(const option of $$('[data-action]',age))option.setAttribute('aria-disabled','true');
     updateAgeText('#ap-age-message','welcomeOpening','Opening the homepage…');
    }else closeWelcome();

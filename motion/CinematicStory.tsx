@@ -125,7 +125,7 @@ function Stage({source}:{source:Offer}) {
     const box=section.querySelector<HTMLElement>('.cs-stage')!;
     const header=document.querySelector<HTMLElement>('.ap-header');
     const view=section.querySelector<HTMLElement>('.cs-camera')!;
-    const duplicate=section.querySelector<HTMLElement>('.cs-companion')!;
+    const duplicate=section.querySelector<HTMLElement>('.cs-gift-motion')!;
     const panels=Array.from(section.querySelectorAll<HTMLElement>('[data-cs-chapter]'));
     const meter=section.querySelector<HTMLElement>('.cs-progress-meter')!;
     const light=section.querySelector<HTMLElement>('.cs-light')!;
@@ -160,7 +160,7 @@ function Stage({source}:{source:Offer}) {
       control=tl.scrollTrigger;
       // Each value is tied to a position in the same reversible scroll timeline.
       tl.fromTo(view,{x:0,y:0,scale:1,rotation:-8},{x:()=>x(mobile()?.105:-.065),y:()=>y(.01),scale:1.20,rotation:4,duration:.32},0)
-        .to(view,{x:()=>x(mobile()?.19:-.11),y:()=>y(.07),scale:()=>mobile()?1.63:1.78,rotation:9,duration:.31},.32)
+        .to(view,{x:()=>x(mobile()?.19:-.066),y:()=>y(.07),scale:()=>mobile()?1.63:1.78,rotation:9,duration:.31},.32)
         .to(view,{x:()=>x(mobile()?-.035:-.295),y:()=>y(mobile()?-.195:-.04),scale:()=>mobile()?.83:.87,rotation:0,duration:.34},.63);
       tl.fromTo(duplicate,{x:0,y:0,rotation:0,opacity:source.offer?.78:0},{x:()=>x(.115),y:()=>y(-.015),rotation:8,opacity:0,duration:.23},0);
       tl.fromTo(light,{xPercent:-4,yPercent:3,scale:1,opacity:.72},{xPercent:9,yPercent:0,scale:1.17,opacity:1,duration:.63},0)
@@ -228,21 +228,21 @@ function Stage({source}:{source:Offer}) {
       <div className="cs-monogram" aria-hidden="true">PURE</div>
       <div className="cs-topline"><span className="cs-lab">Laboratory research only</span><a href="/testing">Lab reports <span aria-hidden="true">↗</span></a></div>
       <div data-cs-chapter="arrival" className="cs-copy cs-arrival" aria-hidden={!quiet&&index!==0} inert={!quiet&&index!==0}>
-        <h1><InkLine>{source.offer?'Buy one,':'Research'}</InkLine><InkLine><em>{source.offer?'get one free.':'compounds.'}</em></InkLine></h1><p>{source.terms}</p>
+        <h1><InkLine>{source.offer?'Buy one,':'Research'}</InkLine>{' '}<InkLine><em>{source.offer?'get one free.':'compounds.'}</em></InkLine></h1><p>{source.terms}</p>
       </div>
       <div data-cs-chapter="motion" className="cs-copy cs-motion" aria-hidden={!quiet&&index!==1} inert={!quiet&&index!==1}>
-        <span className="cs-kicker">Product detail</span><h2><InkLine>{source.product.name}</InkLine><span className="cs-strength"><InkLine>{source.product.size}</InkLine></span></h2>
+        <span className="cs-kicker">Product detail</span><h2><InkLine>{source.product.name}</InkLine>{' '}<span className="cs-strength"><InkLine>{source.product.size}</InkLine></span></h2>
         <p>Laboratory research only. Not for human or animal use.</p>
       </div>
       <div data-cs-chapter="evidence" className="cs-copy cs-evidence" aria-hidden={!quiet&&index!==2} inert={!quiet&&index!==2}>
-        <span className="cs-kicker">Certificate of analysis</span><h2><InkLine>Read the</InkLine><InkLine><em>report.</em></InkLine></h2>
+        <span className="cs-kicker">Certificate of analysis</span><h2><InkLine>Read the</InkLine>{' '}<InkLine><em>report.</em></InkLine></h2>
         <p>{report?<>{report.lab_name}<br/><span className="cs-report-id">{report.report_id}</span></>:'Explore the original supplier reports.'}</p>
         <a className="cs-link" href={evidenceHref}>View sample records <span aria-hidden="true">↗</span></a>
       </div>
       <div className="cs-scene-art" data-story-product-swipe="">
         <svg className="cs-clip" width="0" height="0" aria-hidden="true"><defs><clipPath id="cs-vial-outline" clipPathUnits="objectBoundingBox"><path d={source.clip}/></clipPath></defs></svg>
         <div className="cs-camera">
-          <div className="cs-companion" aria-hidden="true">{source.offer&&<div className="cs-crop"><img src={original} alt="" width="492" height="1167" onError={e=>{restoreOriginal(e,source.product);}}/></div>}</div>
+          <div className="cs-companion" aria-hidden="true"><div className="cs-gift-motion">{source.offer&&<div className="cs-crop"><img src={original} alt="" width="492" height="1167" onError={e=>{restoreOriginal(e,source.product);}}/></div>}</div></div>
           <div className="cs-vial-share">
             <img className="cs-previous" ref={previous} width="1081" height="1455" alt="" aria-hidden="true"/>
             <div className="cs-vial-swap" ref={swap}><div className={'cs-crop'+(lost?' cs-image-lost':'')}>

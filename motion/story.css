@@ -133,3 +133,21 @@ body.ap-site:has(#ap-main[data-cs-in-view]) .spin-save-shortcut {visibility:hidd
 @supports(height:100dvh) and (height:100svh) {
  .cs-story {--cs-stage-height:calc(min(100dvh,100svh) - var(--cs-top))}
 }
+.cs-companion {opacity:1}
+.cs-gift-motion {position:absolute;inset:0}
+@media(min-width:640px) and (max-height:460px) {
+ .cs-static .cs-stage {padding-block-start:3px;row-gap:6px;column-gap:3vw}
+ .cs-static .cs-scene-art {min-height:150px}
+ .cs-static .cs-camera {width:63px;top:49%}
+ .cs-static .cs-arrival {align-self:start}
+ html:root body.ap-site #ap-main .cs-static .cs-copy :is(h1,h2) {font-size:clamp(28px,4.7vw,44px)!important}
+ html:root body.ap-site #ap-main .cs-static .cs-copy p {font-size:12px!important;margin-block-start:5px!important;max-width:50ch}
+}
+@media (min-width:701px) and (max-width:1050px) {
+ body.ap-site .pure-home-volume-section .pm-estimate {
+  display:grid;
+  grid-column:1 / -1;
+  grid-template-columns:minmax(0,1fr) max-content;
+ }
+ body.ap-site .pure-home-volume-section .pm-prices {white-space:nowrap}
+}
