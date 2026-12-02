@@ -3,10 +3,6 @@
   "outputDirectory": "public-build",
   "headers": [
     {
-      "source": "/storefront.:hash([a-f0-9]{16}).css",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-    },
-    {
       "source": "/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
@@ -56,14 +52,9 @@
       "source": "/:policy(commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)",
       "destination": "/:policy.html"
     },
-    { "source": "/checkout", "has": [{ "type": "query", "key": "plan" }], "destination": "/account.html" },
-    { "source": "/checkout", "has": [{ "type": "query", "key": "period" }], "destination": "/account.html" },
-    { "source": "/checkout", "has": [{ "type": "query", "key": "bulk", "value": "1" }], "destination": "/account.html" },
-    { "source": "/checkout", "has": [{ "type": "query", "key": "member_stack", "value": "1" }], "destination": "/account.html" },
-    { "source": "/checkout", "has": [{ "type": "query", "key": "balance", "value": "1" }], "destination": "/account.html" },
     {
       "source": "/checkout",
-      "destination": "/flagship-checkout.html"
+      "destination": "/account.html"
     },
     {
       "source": "/account",

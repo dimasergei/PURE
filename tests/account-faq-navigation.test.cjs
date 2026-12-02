@@ -4,13 +4,12 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 
-test('the published shared account footer links its working FAQ destination', () => {
-  const {JSDOM}=require('jsdom');
-  const account=new JSDOM(readFileSync(resolve(__dirname,'../public-build/account.html'),'utf8'));
-  const faq=new JSDOM(readFileSync(resolve(__dirname,'../public-build/faq.html'),'utf8'));
-  try {
-    assert.ok(account.window.document.querySelector('footer a[href="/faq"]'));
-    assert.ok(faq.window.document.querySelector('main h1'));
-    assert.ok(faq.window.document.querySelector('main details summary'));
-  } finally {account.window.close();faq.window.close();}
+test('the shared account footer keeps its link to the homepage FAQ', () => {
+  const build = readFileSync(resolve(__dirname, '../site-build.cjs'), 'utf8');
+  const storefront = readFileSync(resolve(__dirname, '../storefront-v2.js'), 'utf8');
+  const home = require('../reference-ui-functions.cjs').store.home.toString();
+  assert.match(build, /<footer[^\n]+<a href="\/#faq">FAQ<\/a>/);
+  assert.match(build, /account=account\.includes\([^\n]+account\.replace\([^\n]+,header\)/);
+  assert.match(home, /\$\{homeFAQ\(\)\}/);
+  assert.match(storefront, /<section [^>]*id="faq"/);
 });

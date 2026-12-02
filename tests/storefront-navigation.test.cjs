@@ -26,14 +26,14 @@ test('desktop and mobile share the four primary links while FAQ stays available 
     assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
     assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
     assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
-    const labels = ['Products', 'Bulk Orders', 'Subscribe & Save', 'Testing'];
+    const labels = ['Products', 'Bulk Orders', 'Contact Us', 'Partner'];
     for (const menu of ['#ap-nav','#ap-mobile-menu nav']) {
       const nav = document.querySelector(menu);
       assert.ok(nav, menu);
       assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), labels);
     }
     assert.equal(document.querySelector('#ap-more-menu'), null);
-    assert.equal(document.querySelector('.ap-footer a[href="/faq"]')?.textContent, 'FAQs');
+    assert.equal(document.querySelector('.ap-footer a[href="/#faq"]')?.textContent, 'FAQ');
     assert.match(home, /\$\{homeFAQ\(\)\}/);
     assert.match(storefront, /<section [^>]*class="[^"]*pure-faq-section[^"]*" id="faq">/);
   } finally {

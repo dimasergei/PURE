@@ -13,7 +13,7 @@ const interac = { id: 'interac-test', kind: 'interac', provider_key: 'interac', 
 const item = { id: 'fixture', size: 'Single', key: 'fixture:Single', name: 'Catalog item', price: 40, qty: 1 };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function checkout(t, matches, { signedIn = false, geoCountry, previewDelay = 0 } = {}) {
+async function checkout(t, matches, { signedIn = false, geoCountry } = {}) {
   const dom = new JSDOM('<main></main>', { url: 'https://getpurelabs.com/checkout', runScripts: 'outside-only' });
   const w = dom.window;
   const root = w.document.querySelector('main');
@@ -54,7 +54,6 @@ async function checkout(t, matches, { signedIn = false, geoCountry, previewDelay
     const subtotal = cents(4000 * body.items.reduce((count, line) => count + line.qty, 0));
     const coupon = body.coupon === 'BLACKFRIDAY10' ? body.coupon : '';
     const discount = coupon ? Math.round(subtotal / 10) : 0;
-    if (previewDelay) await delay(previewDelay);
     return {
       ok: true,
       json: async () => ({
@@ -84,7 +83,6 @@ test('phone checkout keeps contact, delivery and the current USD total in a two-
   assert.equal(inlineDelivery.hidden, false);
   assert.equal(actions.querySelector('[data-nlx-action-total]').hidden, false);
   assert.equal(actions.querySelector('[data-nlx-action-amount]').textContent, '$52.95');
-  assert.match(root.querySelector('[data-nlx-currency-note]').textContent, /amounts are in USD.*currencies are estimates/);
   assert.equal(actions.querySelector('[data-nlx-next]').textContent, 'Continue to payment');
   assert.equal(actions.querySelector('[data-nlx-next]').form, form);
   assert.deepEqual([...root.querySelectorAll('[data-nlx-step]:not([hidden])')].map(step => step.textContent), ['1Contact & delivery', '2Payment']);
@@ -137,13 +135,15 @@ test('phone checkout keeps contact, delivery and the current USD total in a two-
   assert.equal(nextDayArrival.querySelector('time'), null);
 });
 
-test('desktop checkout combines contact and delivery, and resizing preserves the address, note and selected rate', async t => {
+test('desktop checkout retains its Delivery step and a resize preserves the address, note and selected rate', async t => {
   const { root, form, resize } = await checkout(t, false);
-  assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, false);
-  assert.equal(root.querySelectorAll('[data-nlx-step]:not([hidden])').length, 2);
+  assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, true);
+  assert.equal(root.querySelectorAll('[data-nlx-step]:not([hidden])').length, 3);
   assert.equal(root.querySelector('[data-nlx-next]').closest('.nlx-step-shipping').contains(form.elements.email), true);
   contact(form);
   form.elements.email.value = 'guest@example.test';
+  root.querySelector('[data-nlx-next]').click();
+  assert.ok(root.querySelector('.nlx-step-delivery'));
   form.elements.note.value = 'Preserve on resize';
   form.querySelector('[value=standard]').click();
   resize(true);
@@ -152,39 +152,12 @@ test('desktop checkout combines contact and delivery, and resizing preserves the
   assert.equal(form.elements.delivery_speed.value, 'standard');
   assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, false);
   resize(false);
-  assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, false);
-  assert.equal(root.querySelector('[data-nlx-next]').textContent, 'Continue to payment');
-  await delay(240);
+  assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, true);
+  assert.equal(root.querySelector('[data-nlx-next]').textContent, 'Continue');
   root.querySelector('[data-nlx-next]').click();
-  assert.ok(root.querySelector('[data-nlx-place]'), 'One continue action opens Payment on desktop');
-  assert.match(root.querySelector('.nlx-confirm').textContent, /Standard Tracked/);
-  root.querySelector('[data-nlx-edit="1"]').click();
-  assert.equal(root.querySelector('[data-nlx-inline-delivery]').hidden, false);
-  assert.equal(form.elements.email.value, 'guest@example.test');
+  assert.ok(root.querySelector('.nlx-step-delivery'));
   assert.equal(form.elements.note.value, 'Preserve on resize');
   assert.equal(form.elements.delivery_speed.value, 'standard');
-});
-
-test('one continue action waits for the changed delivery quote before opening payment', async t => {
-  const { root, form, w, requestBodies } = await checkout(t, false, { previewDelay: 40 });
-  contact(form);
-  form.elements.email.value = 'guest@example.test';
-  form.elements.country.value = 'CA';
-  form.elements.country.dispatchEvent(new w.Event('change'));
-  form.querySelector('[name=delivery_speed][value=standard]').click();
-  const requestsBefore = requestBodies.length;
-  const next = root.querySelector('[data-nlx-next]');
-  next.click();
-  next.click();
-  assert.equal(next.disabled, true);
-  assert.equal(root.querySelector('[data-nlx-place]'), null, 'Payment waits for the current price');
-  await delay(240);
-  assert.ok(root.querySelector('[data-nlx-place]'));
-  assert.equal(requestBodies.length, requestsBefore + 1, 'Repeated clicks and the pending timer do not create extra quotes');
-  assert.equal(requestBodies.at(-1).country, 'CA');
-  assert.equal(requestBodies.at(-1).delivery.shipping, 'standard');
-  assert.match(root.querySelector('[data-nlx-totals]').textContent, /\$69\.95/);
-  assert.equal(root.querySelector('[data-nlx-place]').disabled, true, 'Consent remains required after the quote resolves');
 });
 
 test('mobile order summary opens above the action, tracks edits and restores focus when closed', async t => {
@@ -240,7 +213,6 @@ test('phone payment updates the displayed amount from the signed-in CAD quote', 
   await delay(0);
   assert.equal(requestBodies.at(-1).method_id, interac.id);
   assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
-  assert.match(root.querySelector('[data-nlx-currency-note]').textContent, /amounts are in CAD/);
   assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$83.93');
   assert.equal(root.querySelector('[data-nlx-place]').textContent, 'PLACE ORDER');
 });

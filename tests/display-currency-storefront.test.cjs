@@ -8,7 +8,6 @@ const currencyConfig=require('../config/display-currencies.json');
 const checkoutConfig=require('../config/checkout.json');
 const {coupon,coupon_discount_bps:couponBps}=checkoutConfig.promotions;
 const views=require('../reference-ui-functions.cjs');
-const {home,homeHero}=require('../pure-art-home-views.cjs');
 const read=file=>fs.readFileSync(file,'utf8');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const assertCanadianPrice=price=>{
@@ -27,8 +26,7 @@ function displayRates(){
   supported_currencies:currencyConfig.supported_currencies};
 }
 function referenceSource(file,scope,anchor){
- const renderedViews=scope==='store'?{...views.store,home,homeHero}:views[scope];
- return read(file).replace(anchor,()=>Object.entries(renderedViews).map(([name,fn])=>'\n '+name+' = '+fn.toString()+';\n').join('')+anchor);
+ return read(file).replace(anchor,Object.entries(views[scope]).map(([name,fn])=>'\n '+name+' = '+fn.toString()+';\n').join('')+anchor);
 }
 async function fixture(route,{workspace=false,cart=[]}={}){
  const errors=[],requests=[],vc=new VirtualConsole();vc.on('jsdomError',error=>errors.push(error.message));
@@ -125,16 +123,11 @@ test('cart display currency changes preserve the coupon and exact quote request 
 test('homepage free-shipping threshold follows display FX without changing the USD eligibility amount',async()=>{
  const f=await fixture('/');
  try{
-  const {w,d}=f,trust=d.querySelector('.rb-services a[href="/shipping-policy"]');
-  assert.ok(trust,'the new homepage links its localized threshold to shipping policy');
-  const threshold=trust.querySelector('[data-usd-cents]');
-  assert.equal(threshold.dataset.usdCents,String(checkoutConfig.free_shipping_threshold_cents));
+  const {w,d}=f,trust=d.querySelector('.nl-trust');
   const usd=checkoutConfig.free_shipping_threshold_cents/100;
   assert.ok(trust.textContent.includes('Free shipping over $'+usd));
   await w.AltaLocale.setCurrency('CAD');await settle();
   assert.ok(trust.textContent.includes('Free shipping over $'+(usd*1.4).toFixed(2)));
-  assertCanadianPrice(threshold);
-  assert.equal(threshold.dataset.usdCents,String(checkoutConfig.free_shipping_threshold_cents));
   assert.doesNotMatch(trust.textContent,/≈|US shipping/);
   await w.AltaLocale.setCurrency('USD');await settle();
   assert.ok(trust.textContent.includes('Free shipping over $'+usd));

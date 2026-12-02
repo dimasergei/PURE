@@ -14,7 +14,7 @@ const customerRate = percent(partner.customer_discount_bps);
 const codeMinimum = dollars(affiliateMinimum);
 const payoutMinimum = dollars(partner.minimum_payout_cents);
 const description = `Refer laboratory research organizations to PURE. Earn ${firstRate} on a new customer’s first qualifying merchandise order and ${repeatRate} on later qualifying orders.`;
-const markup = `<div class="pr-partner-mast"><section class="nl-wide-hero nl-partner-hero"><div class="ap-container">
+const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-container">
   <span class="nl-capsule pure-glow-pill">PURE PARTNER PROGRAM</span>
   <h1>GOOD RESEARCH GROWS<br><em>THROUGH GOOD CONNECTIONS.</em></h1>
   <p>Introduce new research teams to PURE. Earn a commission on their first qualifying order and each qualifying order that follows.</p>
@@ -24,7 +24,6 @@ const markup = `<div class="pr-partner-mast"><section class="nl-wide-hero nl-par
   <article><span>FIRST ELIGIBLE ORDER</span><strong>${firstRate}</strong><small>Partner commission</small></article>
   <article><span>FUTURE ELIGIBLE ORDERS</span><strong>${repeatRate}</strong><small>Partner commission</small></article>
 </section>
-<img class="pr-partner-image" src="/assets/pure-studio-case.webp" alt="" width="960" height="720" decoding="async" loading="lazy"></div>
 <section class="ap-container nl-partner-steps">
   <div class="nl-partner-section-head"><span class="ap-eyebrow">HOW IT WORKS</span><h2>From referral to payout.</h2></div>
   <div class="nl-partner-step-grid">

@@ -4,20 +4,14 @@ const {JSDOM}=require('jsdom');
 const config=require('../config/conversion.json');
 const read=path=>fs.readFileSync(path,'utf8');
 
-test('public navigation reaches the account dashboard and retains Membership',()=>{
+test('the account hover menu has four destinations and the dashboard retains Membership',()=>{
  const homepage=new JSDOM(read('public-build/index.html'));
  const accountPage=new JSDOM(read('public-build/account.html'));
  for(const page of [homepage,accountPage]){
-  const doc=page.window.document;
-  if(doc.body.hasAttribute('data-fs-view')){
-   assert.ok(doc.querySelector('.fs-head a[href="/my-account"]'));
-   assert.ok(doc.querySelector('#fs-menu a[href="/my-account"]'));
-   assert.ok(doc.querySelector('#fs-menu a[href="/track-order"]'));
-  }else{
-   // This contract also runs against the intermediate commerce build.
-   const links=Array.from(doc.querySelectorAll('#ap-account-menu a')).map(x=>[x.textContent.trim(),x.getAttribute('href')]);
-   assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]);
-  }
+  const menu=page.window.document.querySelector('#ap-account-menu');
+  assert.ok(menu);
+  const links=Array.from(menu.querySelectorAll('a')).map(x=>[x.textContent.trim(),x.getAttribute('href')]);
+  assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]);
   page.window.close();
  }
  const {window}=new JSDOM('',{runScripts:'outside-only'});

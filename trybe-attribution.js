@@ -39,7 +39,7 @@
     if (!eligible()) { lastProduct = null; return; }
     const match = /^\/product\/([a-z0-9_-]+)$/i.exec(route());
     if (!match) { lastProduct = null; return; }
-    const store = window.Flagship || window.AltaStore, product = store?.product?.(match[1]);
+    const store = window.AltaStore, product = store?.product?.(match[1]);
     if (!product) return;
     const selected = store.selections?.[product.id] || new URLSearchParams(location.search).get('size');
     const variant = product.variants.find(value => value.size === selected) || product.variants[0];

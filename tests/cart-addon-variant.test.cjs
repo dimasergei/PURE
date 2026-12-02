@@ -30,8 +30,6 @@ test('cart lists optional supply sizes with their catalog price and existing add
  await pending;
  const panel=f.root.querySelector('[data-nlc-add-on]');
  assert.equal(panel.hidden,false);
- assert.equal(panel.closest('details').open,false,'Optional add-ons are collapsed before checkout');
- assert.equal(panel.closest('details').hidden,false);
  assert.equal(panel.querySelector('h3').textContent,'Optional add-ons');
  assert.equal(panel.querySelectorAll('.nlc-rec').length,2);
  assert.match(panel.textContent,/Reconstitution SolutionExtra 3 mL vial \$14\.95/);
@@ -59,6 +57,5 @@ for(const [description,options] of [
  const f=fixture(t,options);
  await f.render();
  assert.equal(f.root.querySelector('[data-nlc-add-on]').hidden,true);
- assert.equal(f.root.querySelector('.pa-cart-addons').hidden,true);
  assert.equal(f.root.querySelector('[data-action="add"]'),null);
 });

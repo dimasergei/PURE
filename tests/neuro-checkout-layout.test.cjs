@@ -47,13 +47,12 @@ function fixture(ready=false,seedUnselected=false){
  w.eval(source);
  return{dom,w,root:w.document.getElementById('checkout'),data,orders,quotes,requests,auth};
 }
-test('two-step checkout shows preselected US protection, editable order summary and global country dropdown without new rewards',async()=>{
+test('three-step checkout shows preselected US protection, editable order summary and global country dropdown without new rewards',async()=>{
  const f=fixture();
  try{
   await f.w.DirectCheckout.checkout(f.root,f.auth,user);
   await wait();
-  assert.equal(f.root.querySelectorAll('[data-nlx-step]:not([hidden])').length,2);
-  assert.equal(f.root.querySelector('[data-nlx-inline-delivery]').hidden,false);
+  assert.equal(f.root.querySelectorAll('[data-nlx-step]').length,3);
   assert.match(f.root.textContent,/Order Summary/);
   assert.doesNotMatch(f.root.textContent,/Earn .* points|membership/i);
   assert.match(f.root.textContent,/Shipping Protection/);
@@ -76,6 +75,7 @@ test('Canadian delivery offers next-day service and keeps protection selected wh
   await new Promise(r=>setTimeout(r,290));
   assert.equal(f.root.querySelector('[data-nlx-extra="protection"]').checked,true,'Protection remains selected for Canadian destinations');
   assert.equal(f.quotes.at(-1).total_cents,21995);
+  f.root.querySelector('[data-nlx-next]').click();await wait();
   assert.match(f.root.textContent,/Delivery speed/);
   const nextDay=f.root.querySelector('input[name=delivery_speed][value=next_day]');
   assert.equal(nextDay.disabled,false);
@@ -116,6 +116,7 @@ test('NMI absent never submits an order or creates a fake wallet payment',async(
  try{
   await f.w.DirectCheckout.checkout(f.root,f.auth,user);await wait();
   f.root.querySelector('[data-nlx-next]').click();await wait();
+  f.root.querySelector('[data-nlx-next]').click();await wait();
   assert.equal(f.root.querySelector('[data-nlx-place]').disabled,true);
   assert.equal(f.orders.length,0);
  }finally{f.dom.window.close();}
@@ -127,6 +128,7 @@ test('card and wallet displays stay disabled even with legacy NMI configuration'
  f.w.AltaNmiInline={available:()=>true,mount:async()=>{mounts++;return{destroy(){}}}};
  try{
   await f.w.DirectCheckout.checkout(f.root,f.auth,user);await wait();
+  f.root.querySelector('[data-nlx-next]').click();await wait();
   f.root.querySelector('[data-nlx-next]').click();await wait();
   const boxes=f.root.querySelectorAll('.nlx-terms input[type=checkbox]');
   boxes.forEach(b=>{b.checked=true;b.dispatchEvent(new f.w.Event('change',{bubbles:true}));});

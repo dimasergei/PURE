@@ -28,44 +28,16 @@ function assertCurrentView(d,route){
  assert.equal(d.querySelectorAll('#ap-main [data-promo-clock],#ap-main .nl-offer-grid').length,0,route+' has no old sale presentation');
 }
 async function setup(route,campaign=null,quote=null,Observer=null){const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});if(Observer)w.IntersectionObserver=Observer;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>({ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]});w.AltaConversionConfig=require('../config/conversion.json');w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};}
-function assertArtHero(d){
- const hero=d.querySelector('#pure-studio-stage[data-pure-home-hero]');
- assert.ok(hero,'the homepage renders the studio');
- assert.equal(hero.querySelector('h1').textContent,'Research in focus.');
- assert.equal(hero.querySelector('.nl-primary').getAttribute('href'),'/shop');
- assert.equal(d.querySelector('[data-pure-home-pending],.pure-bogo-home,.pure-floating-shop'),null);
- const scenes=[...hero.querySelectorAll('[data-art-scene]')],buttons=[...hero.querySelectorAll('[data-art-select]')],captions=[...hero.querySelectorAll('[data-art-product-link]')];
- const panels=[['Collection','wide','/shop'],['Packaging','case','#inside-the-case'],['Testing','optics','/coas']];
- assert.equal(scenes.length,panels.length);assert.equal(buttons.length,panels.length);assert.equal(captions.length,panels.length);
- for(const [i,[name,image,href]] of panels.entries()){
-  assert.equal(scenes[i].querySelector('img').getAttribute('src'),'/assets/pure-studio-'+image+'.webp');
-  assert.equal(captions[i].querySelector('a').getAttribute('href'),href);
-  assert.equal(buttons[i].textContent,name);
-  assert.equal(buttons[i].getAttribute('aria-pressed'),String(i===0));
-  assert.equal(scenes[i].hidden,i!==0);assert.equal(captions[i].hidden,i!==0);
- }
- assert.equal(scenes[0].querySelector('picture source').getAttribute('srcset'),'/assets/pure-studio-portrait.webp');
- assert.equal(scenes[0].querySelector('img').getAttribute('fetchpriority'),'high');
- assert.ok(scenes.slice(1).every(scene=>scene.querySelector('img').getAttribute('loading')==='lazy'));
- assert.equal(hero.querySelector('[aria-roledescription=carousel]').tabIndex,0);
- assert.equal(hero.querySelector('[data-art-stage-status]').getAttribute('aria-live'),'polite');
- assert.doesNotMatch(hero.textContent,/BLACKFRIDAY10|99%\+|Verified Lab Testing/i);
- return hero;
-}
 (async()=>{
  const now=Date.now();
  {
   const html=read('public-build/index.html');
-  const staticHome=new JSDOM(html),staticMain=staticHome.window.document.querySelector('#ap-main');
-  assert.equal(staticMain.querySelector('[data-pure-home-pending]'),null,'the static entry never presents an empty loading screen');
-  const staticHero=staticMain.querySelector(metadataPhase==='published'?'.rb-studio-static':'.pure-cinema-static'),staticTitle=staticMain.querySelector('h1'),staticShop=staticMain.querySelector('a[href="/shop"]');
-  assert.ok(staticHero,'the cinematic entry is present before JavaScript');
-  assert.equal(staticTitle.textContent,metadataPhase==='published'?'Research in focus.':'RESEARCH.RECONSIDERED.');
-  assert.ok(staticShop?.textContent.trim(),'the collection is reachable before JavaScript');
-  assert.equal(staticTitle.closest('[hidden],[inert]'),null);
-  assert.equal(staticShop.closest('[hidden],[inert]'),null);
-  assert.equal(staticHero.querySelector('img').getAttribute('fetchpriority'),'high');
-  assert.equal(staticHero.querySelector('noscript a').getAttribute('href'),'/shop');
+  const staticHome=new JSDOM(html);
+  const entry=staticHome.window.document.querySelector('#ap-main > [data-pure-home-pending]');
+  const noScript=entry.querySelector('noscript');
+  assert.equal(noScript.querySelector('a').getAttribute('href'),'/shop');
+  noScript.remove();
+  assert.equal(entry.textContent.trim(),'');
   assert.ok(html.indexOf('/conversion-ui.js?')<html.indexOf('/products.js?'));
   assert.ok(html.indexOf('/storefront-v2.js?')<html.indexOf('@supabase/supabase-js'));
   staticHome.window.close();
@@ -74,23 +46,40 @@ function assertArtHero(d){
   const quote={pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:[{id:'bpc-157',size:'10mg',qty:1}]}}};
   let confirm;
   const verification=new Promise(resolve=>{confirm=resolve;});
-  const {dom,d,w}=await setup('/',campaign,verification);
-  const hero=assertArtHero(d,w),firstScene=hero.querySelector('[data-art-scene]');
-  const age=d.querySelector('#ap-age-dialog'),primary=hero.querySelector('.nl-primary');
+  let onIntersection, observedCTA;
+  const Observer=class {
+   constructor(callback){onIntersection=callback;}
+   observe(target){observedCTA=target;}
+   disconnect(){}
+  };
+  const {dom,d}=await setup('/',campaign,verification,Observer);
+  const pending=d.querySelector('[data-pure-home-pending]');
+  const age=d.querySelector('#ap-age-dialog');
   const accept=age.querySelector('[data-action="age-confirm"]');
-  assert.equal(d.querySelector('.pure-card-bogo'),null,'campaign badges wait for pricing verification');
+  assert.ok(pending);
+  assert.equal(d.querySelector('.nl-hero,.pure-bogo-home'),null);
+  assert.equal(d.querySelector('.pure-card-bogo'),null);
   assert.equal(age.open,true);
   accept.click();
-  assert.equal(age.open,false,'age confirmation can enter without waiting for the campaign request');
-  assert.equal(d.activeElement,primary);
+  assert.equal(age.open,true,'an early confirmation waits for the hero');
+  assert.equal(accept.getAttribute('aria-disabled'),'true');
+  assert.equal(d.activeElement,accept);
   assert.match(d.cookie,/pure_age=21-v1/);
+  assert.equal(d.querySelector('.pure-floating-shop').hasAttribute('inert'),true);
   confirm(quote);
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(d.querySelector('#pure-studio-stage'),hero,'verified offers do not replace the hero');
-  assert.equal(hero.querySelector('[data-art-scene]'),firstScene);
-  assert.equal(d.activeElement,primary,'campaign updates do not move focus');
   assert.equal(age.open,false);
-  assertArtHero(d,w);
+  assert.equal(d.querySelector('[data-pure-home-pending],.nl-hero'),null);
+  const saleCTA=d.querySelector('[data-pure-sale-cta]');
+  assert.equal(d.activeElement,saleCTA);
+  assert.equal(observedCTA,saleCTA);
+  const sticky=d.querySelector('.pure-floating-shop');
+  assert.equal(sticky.getAttribute('href'),'/shop');
+  assert.equal(sticky.hasAttribute('inert'),true,'the button is hidden until the first visibility reading');
+  for(const isIntersecting of [true,false,true,false]){
+   onIntersection([{isIntersecting}]);
+   assert.equal(sticky.hasAttribute('inert'),isIntersecting);
+  }
   const set=d.querySelector('.pure-promo-set:not(.pure-promo-repeat)');
   const [christmas,divider,blackFriday,shipping]=set.children;
   assert.equal(christmas.querySelector('time').dateTime,ends_at);
@@ -103,6 +92,16 @@ function assertArtHero(d){
   assert.equal(shipping.getAttribute('href'),'/shipping-policy');
   assert.equal(shipping.querySelector('.pure-offer-free').textContent,'$250+');
   assert.equal(shipping.querySelector('.pure-offer-buy').textContent,'Free shipping');
+  const hero=d.querySelector('.pure-bogo-home');
+  assert.equal(hero.querySelector('h1').textContent,'Buy one, get one Free');
+  assert.equal(hero.querySelector('.pure-bogo-copy p').textContent,'Buy one, get one of the same unit FREE, added to your cart automatically. Stack with no limit, through Dec 24.');
+  assert.equal(hero.querySelector('.pure-bogo-badge').textContent,'Black Friday Sale');
+  const photos=hero.querySelectorAll('.pure-bogo-art img');
+  assert.equal(photos.length,2);
+  assert.equal(photos[0].getAttribute('src'),photos[1].getAttribute('src'));
+  assert.equal(hero.querySelector('.pure-bogo-vial-free span').textContent,'Free');
+  assert.equal(hero.querySelector('[data-pure-sale-cta]').getAttribute('href'),'/shop?category=Peptides');
+  assert.doesNotMatch(hero.textContent,/BLACKFRIDAY10/);
   const badge=d.querySelector('#nl-featured [data-product="ghk-cu"] .ap-product-image .pure-card-bogo');
   assert.equal(badge?.textContent,'BOGO');
   assert.equal(d.querySelector('#nl-featured [data-product="bpc-157"] .pure-card-bogo'),null,'only the displayed eligible SKU is badged');
@@ -112,15 +111,15 @@ function assertArtHero(d){
   dom.window.close();
   let rejectOffer;
   const unverified=await setup('/',campaign,new Promise(resolve=>{rejectOffer=resolve;}));
-  const unverifiedHero=assertArtHero(unverified.d,unverified.w),otherAge=unverified.d.querySelector('#ap-age-dialog');
+  const otherAge=unverified.d.querySelector('#ap-age-dialog');
   otherAge.querySelector('[data-action="age-confirm"]').click();
-  assert.equal(otherAge.open,false,'a pending offer does not block entry');
+  assert.equal(otherAge.open,true);
   rejectOffer({pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:{}}}});
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(otherAge.open,false,'a malformed checkout estimate cannot reopen the age dialog');
-  assert.equal(unverified.d.querySelector('#pure-studio-stage'),unverifiedHero,'a rejected offer does not replace the hero');
+  assert.equal(otherAge.open,false,'a malformed checkout estimate cannot keep the dialog open');
+  assert.equal(unverified.d.querySelector('.pure-bogo-home,[data-pure-home-pending]'),null);
   assert.equal(unverified.d.querySelector('.pure-card-bogo'),null);
-  assertArtHero(unverified.d,unverified.w);
+  assert.ok(unverified.d.querySelector('.nl-hero'));
   unverified.dom.window.close();
   const shop=await setup('/shop',campaign,quote);
   assert.equal(shop.d.querySelector('#ap-catalog-grid [data-product="ghk-cu"] .pure-card-bogo')?.textContent,'BOGO');
@@ -154,9 +153,9 @@ function assertArtHero(d){
   assert.equal(link.textContent,'25% off the second unit on eligible pairs');
   assert.equal(d.querySelector('[data-pure-home-campaign]'),null,'no duplicate hero message');
   if(route.includes('/product/')){
-   const reports=d.querySelector('.product-report-link');
-   assert.ok(reports.firstElementChild.matches('svg[aria-hidden="true"]'));
-   assert.equal(d.querySelector('.product-related h2').textContent,'Related products');
+   const reports=d.querySelector('.nl-document-link');
+   assert.ok(reports.firstElementChild.matches('svg.nl-document-icon[aria-hidden="true"]'));
+   assert.equal(d.querySelector('.nl-related-title').textContent,'RELATED PRODUCTS');
    const reportUrl=new URL(reports.href);
    assert.equal(reportUrl.pathname,'/coas');
    assert.equal(reportUrl.searchParams.get('product'),route.split('?')[0].split('/').at(-1));
@@ -193,15 +192,18 @@ function assertArtHero(d){
   assert.equal(ribbon.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
   assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
   assert.ok(ribbon.nextElementSibling.matches('.pure-shipping-slide'));
-  assertArtHero(d,w);
-  // Testing is directly reachable from both the primary menu and the footer.
-  assert.equal(d.querySelector('#ap-nav a[href="/coas"]').textContent,'Testing');
+  assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
+  // The Testing route remains discoverable in the footer.
+  assert.equal(d.querySelector('#ap-nav a[href="/coas"]'),null);
   assert.equal(d.querySelector('.ap-footer a[href="/coas"]')?.textContent,'Testing');
   assert.equal((read('public-build/storefront-v2.js').match(/coas:'Testing'/g)||[]).length,3);
+  const vials=[...d.querySelectorAll('.nl-hero .nl-vial')];
+  assert.deepEqual(vials.map(a=>a.getAttribute('href')),['/product/nad','/product/retatrutide','/product/bpc-157','/product/ghk-cu','/product/tirzepatide']);
+  assert.equal(vials[2].querySelector('img').getAttribute('fetchpriority'),'high');
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
-  assert.equal(d.querySelector('#pure-collection h2').textContent,'Featured compounds');
-  assert.doesNotMatch(d.querySelector('#pure-collection .rb-section-head').textContent,/BLACKFRIDAY10/);
-  assert.equal(featured.length,6);
+  assert.equal(d.querySelector('.nl-featured .pure-home-featured-title').textContent,'Featured Compounds');
+  assert.doesNotMatch(d.querySelector('.nl-featured .ap-section-head').textContent,/BLACKFRIDAY10/);
+  assert.equal(featured.length,10);
   for(const card of featured){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('.ap-product-image');
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
@@ -212,32 +214,84 @@ function assertArtHero(d){
    assert.ok(card.querySelector('.ap-catalog-action'));
    assert.equal(card.querySelector('.ap-catalog-view').href,photo.href);
    assert.equal(photo.contains(card.querySelector('.nl-featured-meta')),false,'name and price are outside the image');
-   assert.match(card.querySelector('.pc-card-variant').textContent,/per unit/);
+   assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
   }
-  const assurances=d.querySelector('.rb-services');
-  assert.deepEqual([...assurances.querySelectorAll('a')].map(link=>link.getAttribute('href')),['/coas','/shipping-policy','/contact']);
-  assert.match(assurances.textContent,/Testing reports/);
-  assert.match(assurances.textContent,/Free shipping over \$250/);
-  assert.match(assurances.textContent,/Order support/);
-  assert.doesNotMatch(assurances.textContent,/99%\+|Verified Lab Testing/);
+  const bulk=d.querySelector('.pure-home-volume');
+  assert.equal(d.querySelector('.nl-featured').nextElementSibling,bulk.parentElement,'bulk savings follow featured products');
+  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
   assert.equal(d.querySelector('[data-mx-membership-home]'),null);
-  const packaging=d.querySelector('#inside-the-case');
-  assert.equal(packaging.querySelector('h2').textContent,'Inside the case');
-  assert.equal(packaging.querySelectorAll('[data-art-chapter]').length,3);
-  assert.equal(packaging.querySelectorAll('[data-art-chapter]:not([hidden])').length,1);
-  assert.match(packaging.textContent,/rigid magnetic-close case/);
-  assert.match(packaging.textContent,/certificate for your fulfilled lot/);
-  assert.equal(packaging.querySelector('img').getAttribute('src'),'/assets/pure-studio-case.webp');
-  assert.ok([...packaging.querySelectorAll('[data-art-chapter]')].every(panel=>panel.querySelector('img[loading=lazy][alt]')));
-  const pathways=d.querySelector('.rb-ordering');
-  assert.deepEqual([...pathways.querySelectorAll('.rb-path')].map(link=>link.getAttribute('href')),['/bulk-orders','/subscribe-and-save']);
-  assert.equal(d.querySelector('#pure-collection').nextElementSibling,pathways);
-  assert.equal(pathways.nextElementSibling,packaging);
-  assert.equal(packaging.nextElementSibling,assurances);
-  assert.ok(assurances.nextElementSibling.querySelector('#faq'));
-  assert.equal(d.querySelector('[data-home-bulk]'),null,'volume ordering has a dedicated route');
-  assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null,'viewing pathways does not create an order draft');
-  assert.equal(w.AltaStore.cart.length,0);
+  const testing=d.querySelector('.nl-editorial');
+  assert.equal(testing.querySelector('.nl-capsule.pure-glow-pill').textContent,'PURE DOCUMENTATION');
+  const packaging=d.querySelector('.pure-home-packaging');
+  assert.equal(packaging.querySelector('.pure-glow-pill').textContent,'PURE PREMIUM PACKAGING');
+  assert.equal(packaging.querySelector('h2').textContent,'Every order ships in the box.');
+  assert.equal(packaging.querySelector('p').textContent,'A rigid magnetic-close case with a fitted insert that holds every vial in place. Sealed and protected from our lab to yours, included free with every order at no extra cost.');
+  assert.deepEqual(
+    [...packaging.querySelectorAll('img')].map(img=>img.getAttribute('src')),
+    ['/assets/pure-packaging-display-v5.webp']
+  );
+  assert.deepEqual([...testing.querySelectorAll(':scope > div:first-child > p')].map(p=>p.textContent),['Request the certificate for your fulfilled lot when you order.']);
+  const callout=testing.nextElementSibling;
+  assert.ok(callout.matches('.pure-home-research'));
+  assert.equal(callout.querySelector('h2').textContent,'Ready to start your research?');
+  assert.match(callout.querySelector('p').textContent,/available Certificates of Analysis/);
+  assert.equal(callout.querySelector('a[href="/shop"]').textContent.trim(),'Shop All Compounds');
+  assert.equal(callout.nextElementSibling.id,'faq');
+  assert.deepEqual([...testing.querySelectorAll('a[href="/coas"]')], [
+   testing.querySelector('.nl-doc-bottom > a')
+  ], 'Explore Testing appears only inside the documentation card');
+  assert.equal(bulk.querySelector('h2').textContent,'Bulk Orders');
+  assert.doesNotMatch(bulk.textContent,/BOGO|monthly auto.?billing/i);
+  const form=bulk.querySelector('form[data-home-bulk]');
+  const tiers=[...form.querySelectorAll('[data-home-bulk-tier]')];
+  assert.deepEqual(tiers.map(tier=>[tier.value,tier.labels[0].querySelector('strong').textContent,tier.labels[0].querySelector('small').textContent,tier.checked]),[['10','10 units','50% off',true],['50','50 units','60% off',false]]);
+  assert.equal(bulk.querySelector('header a.pure-home-express-more[href="/bulk-orders"]').getAttribute('aria-label'),'View all bulk products');
+  assert.equal(form.querySelector('img,article,details,[data-home-bulk-step],[data-home-bulk-remove]'),null);
+  assert.equal(form.querySelectorAll('button').length,1);
+  const checkout=form.querySelector('[data-home-bulk-checkout]');
+  assert.equal(checkout.textContent,'Bulk Checkout');
+  assert.equal(checkout.disabled,false);
+  const compound=form.querySelector('[data-home-bulk-compound]');
+  const strength=form.querySelector('[data-home-bulk-size]');
+  const estimate=form.querySelector('[data-home-bulk-estimate]');
+  assert.deepEqual([...compound.options].map(option=>option.value),['retatrutide','bpc-157','ghk-cu']);
+  const update=(field,index)=>{
+   field.selectedIndex=index;
+   field.dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  const assertTotal=quantity=>{
+   const variant=w.AltaStore.product(compound.value).variants.find(v=>v.size===strength.value);
+   const retail=Math.round(variant.price*100)*quantity;
+   const net=retail-w.PureQuantityPricing.bulkDiscountCents(retail,quantity);
+   assert.equal(estimate.querySelector('span').textContent,'Est. subtotal');
+   assert.equal(estimate.querySelector('del').textContent,w.AltaStore.money(retail/100));
+   assert.equal(estimate.querySelector('strong').textContent,w.AltaStore.money(net/100));
+  };
+  assertTotal(10);
+  assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null);
+  update(compound,1);
+  update(strength,1);
+  tiers[1].click();
+  assertTotal(50);
+  const selectedStrength=strength.value;
+  update(compound,2);
+  update(compound,1);
+  assert.equal(strength.value,selectedStrength);
+  const storage=Object.getPrototypeOf(w.localStorage),setItem=storage.setItem;
+  storage.setItem=function(key,value){
+   if(key==='ap-bulk-draft-v2')throw Error('Storage blocked.');
+   return setItem.call(this,key,value);
+  };
+  try{
+   form.dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));
+   assert.equal(form.querySelector('[data-home-bulk-notice]').textContent,'Allow browser storage to carry this order to checkout.');
+   assert.equal(checkout.disabled,false);
+  }finally{storage.setItem=setItem;}
+  w.AltaStore.render();
+  const refreshed=d.querySelector('[data-home-bulk]');
+  assert.equal(refreshed.querySelector('[data-home-bulk-compound]').value,compound.value);
+  assert.equal(refreshed.querySelector('[data-home-bulk-size]').value,selectedStrength);
+  assert.equal(refreshed.querySelector('[data-home-bulk-tier]:checked').value,'50');
   const faq=d.querySelector('#faq');
   assert.equal(faq.firstElementChild.textContent,'FAQs');
   assert.equal(faq.firstElementChild.tagName,'H2');
@@ -276,10 +330,10 @@ function assertArtHero(d){
  }
  {const{dom,d,w}=await setup('/shop');
   assert.equal(d.querySelector('h1').textContent,'ALL PRODUCTS.');
-  assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Find your compound. Choose your exact strength.');
-  assert.equal(d.querySelector('[data-collection-results]').textContent,w.AltaStore.catalog.length+' products');
+  assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Exact strengths. Clear prices. One place.');
+  assert.match(d.querySelector('.nl-shop-header p').textContent,/choose the precise strength/);
   assert.equal(d.querySelector('.nl-shop-sale'),null);assert.equal(d.querySelector('#ap-result-count'),null);
-  assert.deepEqual([...d.querySelectorAll('.nl-filter-pills button')].map(x=>x.textContent),['All products','Peptides','Sprays','Supplies']);
+  assert.deepEqual([...d.querySelectorAll('.nl-filter-pills button')].map(x=>x.textContent),['All','Peptides','Sprays','Supplies']);
   const cards=[...d.querySelectorAll('#ap-catalog-grid .ap-product-card')];assert.equal(cards.length,20);
   for(const card of cards){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('a.ap-product-image'),url=new URL(photo.href);
@@ -292,13 +346,13 @@ function assertArtHero(d){
    assert.equal(card.querySelector('select,.nl-card-actions,.nl-size-label,.ap-card-body'),null);
    assert.equal(card.querySelector('button.ap-catalog-action')?.dataset.action,p.variants.length>1?'catalog-options':'add');
    assert.equal(card.querySelector('a.ap-catalog-view').href,photo.href);
-   assert.match(card.querySelector('.pc-card-variant').textContent,/per unit/);
+   assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
   }
   const input=d.querySelector('#ap-catalog-query'),sort=d.querySelector('#ap-catalog-sort');
   assert.ok(input.closest('.nl-shop-controls')===sort.closest('.nl-shop-controls'));
-  assert.equal(input.placeholder,'Find a compound');
+  assert.equal(input.placeholder,'Search products');
   assert.equal(sort.querySelector('[value="popular"]').textContent,'Best Selling');
-  assert.equal(d.querySelector('label[for="ap-catalog-sort"]').textContent,'Sort');
+  assert.equal(d.querySelector('label[for="ap-catalog-sort"]').textContent,'Sort by:');
   d.querySelector('#ap-load-more').click();assert.ok(d.querySelectorAll('#ap-catalog-grid .ap-product-card').length>cards.length);
   input.value='BPC-157';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.ok(d.querySelector('#ap-catalog-grid').textContent.includes('BPC-157'));

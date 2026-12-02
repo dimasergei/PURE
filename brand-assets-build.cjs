@@ -4,10 +4,8 @@ const path=require('node:path');
 const businessContact = require('./lib/business-contact.cjs');
 const out=path.join(process.cwd(),'public-build');
 const theme='brand-theme.css';
-const cinemaFiles=['pure-cinema.css','pure-catalog-cinema.css','pure-commerce-cinema.css','pure-cinema-motion.js'];
 if(!fs.existsSync(out))throw new Error('public-build output is missing.');
 fs.copyFileSync(theme,path.join(out,theme));
-for(const file of cinemaFiles)fs.copyFileSync(file,path.join(out,file));
 fs.copyFileSync('pure-brand.css',path.join(out,'pure-brand.css'));
 fs.copyFileSync('mobile-parity.css',path.join(out,'mobile-parity.css'));
 fs.copyFileSync('unified-palette.css',path.join(out,'unified-palette.css'));
@@ -133,12 +131,6 @@ for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.ht
   html=html.replace(/\b(src|href)="\/((?:storefront-navigation\.(?:js|css)|mobile-parity\.css|cart-reference\.css))(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261126-header-cart"');
   html=html.replace(/href="\/storefront-navigation\.css(?:\?[^"\n]*)?"/g,'href="/storefront-navigation.css?v=20261127-business-contact"');
   html=html.replace(/href="\/cart-reference\.css(?:\?[^"\n]*)?"/g,'href="/cart-reference.css?v=20261126-quick-add-contrast"');
-  // The final design layer is scoped to the public storefront.
-  html=html.replace(/class="([^"]*\bap-site\b[^"]*)"/,(_,classes)=>`class="${classes} pure-cinema-theme"`);
-  html=html.replace('</head>',cinemaFiles.filter(file=>file.endsWith('.css')).map(file=>`<link rel="stylesheet" href="/${file}?v=20261202-cinema">`).join('')+'</head>');
-  html=html.replace(/<meta name="theme-color" content="[^"]*">/g,'<meta name="theme-color" content="#050505">');
-  if(html.includes('/storefront-v2.js'))html=html.replace('</body>','<script src="/pure-cinema-motion.js?v=20261202-cinema" defer></script></body>');
-  html=html.replace(/src="\/storefront-v2\.js(?:\?[^"]*)?"/g,'src="/storefront-v2.js?v=20261202-cinema"');
   fs.writeFileSync(target,html);
   count++;
 }

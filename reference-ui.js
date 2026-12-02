@@ -36,12 +36,11 @@
  function mountDetail(){
   updateQuantity();
   purchaseObserver?.disconnect();
-  const action=main?.querySelector('.nl-purchase .pa-purchase-buttons')||main?.querySelector('.nl-purchase'),bar=main?.querySelector('.ap-mobile-purchase');
+  const action=main?.querySelector('.nl-purchase'),bar=main?.querySelector('.ap-mobile-purchase');
   if(!action||!bar||typeof IntersectionObserver==='undefined')return;
-  const headerBottom=Math.max(0,Math.ceil(document.querySelector('.ap-header')?.getBoundingClientRect().bottom||0));
   purchaseObserver=new IntersectionObserver(([entry])=>{
-   bar.dataset.inView=String(entry.isIntersecting&&entry.intersectionRatio>=0.98);
-  },{threshold:[0,.98,1],rootMargin:'-'+headerBottom+'px 0px 0px 0px'});
+   bar.dataset.inView=String(entry.isIntersecting);
+  });
   purchaseObserver.observe(action);
  }
  if(main)new MutationObserver(records=>{

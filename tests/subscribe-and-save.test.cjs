@@ -22,25 +22,23 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
   catalog.push({ id: 'bac-3', name: 'Reconstitution Solution', category: 'supplies', variants: [{ size: '3 mL', price: 14.95 }] });
   const cart = [...initialCart];
   const added = [];
+  const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   window.fetch = async url => ({ ok: true, json: async () => ({ available: monthly && url.endsWith('repeat_orders=status') }) });
-  let opened = 0;
-  for (const p of catalog) for (const v of p.variants) {
-    v.image = p.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp';
-  }
-  window.FlagshipCatalog = catalog;
-  window.localStorage.setItem('pp-cart',JSON.stringify(cart.map(line => ({id:line.key?.split(':')[0],size:line.key?.split(':')[1],...line}))));
-  const age = document.getElementById('fs-age');
-  if(age) document.cookie='pure_age='+age.dataset.age+'-v1; Path=/';
-  window.eval(fs.readFileSync('flagship/core.js','utf8'));
-  window.addEventListener('flagship:cart-open', () => { opened++; });
-  const addItems = window.Flagship.addItems;
-  window.Flagship.addItems = (items, options) => {
-    const result = addItems(items, options);
-    added.push(...items);
-    return result;
+  window.AltaStore = {
+    catalog, cart, esc,
+    addItems: items => added.push(...items),
+    product: id => catalog.find(product => product.id === id),
+    image: product => product?.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp',
+    priceMarkup: amount => '$' + amount.toFixed(2),
+    read: key => JSON.parse(window.localStorage.getItem(key)),
+    write: (key, value) => {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    }
   };
   window.localStorage.setItem(planKey, JSON.stringify(draft));
-  window.eval(fs.readFileSync('flagship/secondary.js', 'utf8'));
+  let opened = 0;
+  document.querySelector('.ap-header [data-action="cart"]').addEventListener('click', () => { opened += 1; });
   window.eval(planner);
   document.dispatchEvent(new window.Event('DOMContentLoaded'));
   const get = selector => document.querySelector(selector);
@@ -56,10 +54,10 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
 test('preselects the exact linked strength and preserves the locally saved plan', () => {
   const view = openPlanner('?product=alpha&size=10mg', [{ id: 'beta', size: '5mg' }, { id: 'supply', size: '10mL' }]);
   try {
-    assert.equal(view.get('h1').textContent, 'Subscribe & Save');
+    assert.equal(view.get('h1').textContent, 'SUBSCRIBE & SAVE.');
     assert.ok(view.get('aside [data-pss-selection]'));
-    assert.match(view.get('.fs-program-strip').textContent,/3 deliveries/);
-    assert.equal(view.get('.fs-program-strip a[href="/coas"]'), null);
+    assert.equal(view.get('.pss-benefits').querySelectorAll('li').length, 3);
+    assert.equal(view.get('.pss-benefits a[href="/coas"]'), null);
     assert.equal(view.get('[data-pss-count]').textContent, '2 / 4');
     assert.equal(view.get('[data-pss-selection]').querySelectorAll('[data-pss-choose]').length, 2);
     assert.equal(view.card('alpha').querySelector('[data-pss-size][aria-pressed="true"]').dataset.pssSize, '10mg');
@@ -156,7 +154,7 @@ test('only offers monthly checkout for eligible complete sets after a positive r
     assert.equal(view.get('[data-pss-subtotal] del').textContent, '$58.95');
     assert.equal(view.get('[data-pss-savings]').textContent, '−$17.60');
     assert.equal(view.get('[data-pss-gift-savings]').textContent, '−$14.95');
-    assert.match(view.get('[data-pss-summary] dl').textContent, /Express shipping · US & CanadaFree/i);
+    assert.match(view.get('.pss-totals').textContent, /Express shipping U\.S\. & CanadaFREE/);
     assert.deepEqual(Array.from(view.get('[data-pss-timeline]').children, node => node.textContent), ['Month 1', 'Month 2', 'Month 3']);
     assert.equal(view.card('beta').querySelector('.pss-card-price').textContent, '$6.60 /mo');
     assert.doesNotMatch(view.card('beta').textContent, /\$11\.00/);
@@ -196,15 +194,13 @@ test('the published storefront router leaves the dedicated plan page mounted', a
     window.fetch = async () => ({ ok: true, json: async () => [] });
     window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     window.HTMLDialogElement.prototype.close = function () { this.open = false; };
-    for (const script of ['flagship/catalog-data.js','flagship/core.js','flagship/secondary.js','subscribe-and-save.js']) {
-      window.eval(fs.readFileSync('public-build/'+script,'utf8'));
+    for (const script of ['products.js', 'product-images.js', 'storefront-v2.js']) {
+      window.eval(fs.readFileSync('public-build/' + script, 'utf8'));
     }
     await new Promise(resolve => setTimeout(resolve, 0));
-    const planner = window.document.querySelector('#fs-main [data-pss-planner]');
-    assert.ok(planner);
-    assert.equal(planner.dataset.ready,'true');
-    assert.ok(planner.querySelector('[data-pss-product]'));
-    assert.equal(window.document.querySelector('.fs-skip').getAttribute('href'), '#fs-main');
+    window.AltaStore.render();
+    assert.ok(window.document.querySelector('#subscribe-and-save-main [data-pss-planner]'));
+    assert.equal(window.document.querySelector('a.ap-skip').getAttribute('href'), '#subscribe-and-save-main');
   } finally {
     window.close();
   }
