@@ -77,7 +77,7 @@
   return true;
  }
  function showDialog(id){const d=$(id);if(d&&!d.open)d.showModal();}
- function openCart(){renderCart();showDialog('#ap-cart-dialog');}
+ function openCart(){const page=$('#pure-bag-main h1');if(page){page.focus();return;}renderCart();showDialog('#ap-cart-dialog');}
  function closeDialog(button){button.closest('dialog')?.close();}
  function exportLines(lines,name='PURE-research-list.csv'){const list=normalizeLines(lines);const cell=x=>'"'+String(x).replace(/"/g,'""')+'"';const csv=['Product,Size,Quantity,Unit price USD,Line total USD',...list.map(x=>[x.name,x.size,x.qty,x.price.toFixed(2),(x.qty*x.price).toFixed(2)].map(cell).join(',')),'','"Planning document only. Shipping, tax, discounts, and payment are not included."'].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function eligibleSizes(p){return p.variants.filter(v=>window.PureCampaign?.eligible?.(p.id,v.size));}
@@ -393,6 +393,8 @@
    const cards=list.slice(0,state.limit).map(p=>card(p,{featured:true,quickAdd:true})).join('');
    grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
   }
+  const count=$('[data-collection-results]');
+  if(count)count.textContent=list.length+' '+(list.length===1?'product':'products');
   more.hidden=list.length<=state.limit;
   $$('[data-filter-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filterGroup===state.group)));
  }
@@ -412,6 +414,7 @@
  return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options">${p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('')}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="ap-mobile-purchase"><span>${esc(p.name)} · ${esc(v.size)}<strong data-mobile-total></strong></span><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-mini-benefits"><span>✓ Clear unit pricing</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}">▤ View testing reports for ${esc(v.size)}</a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free priority shipping on merchandise totals of $250 or more after any coupon and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy.html">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section><section class="ap-container ap-section"><div class="ap-section-head"><h2>Related Products</h2></div><div class="ap-grid">${catalog.filter(x=>x.id!==p.id&&(x.group===p.group||p.premixed_blend&&x.premixed_blend)).sort((a,b)=>p.premixed_blend?Number(!!b.premixed_blend)-Number(!!a.premixed_blend):0).slice(0,5).map(x=>card(x)).join('')}</div></section>`;
 }
  function renderEmptyCart(root){
+  const restoreFocus=root.contains(document.activeElement);
   const cards=['retatrutide','bpc-157','ghk-cu'].map(product).filter(Boolean).map(p=>{
    const variant=p.variants.find(v=>Number.isFinite(v.price)&&v.price>0);
    if(!variant)return '';
@@ -426,12 +429,14 @@
    <div class="nlc-empty-intro"><p>Your cart is empty.</p><a class="ap-button" href="/shop">Continue Shopping</a></div>
    ${cards?`<section aria-labelledby="nlc-empty-quick-title"><h3 id="nlc-empty-quick-title">Quick add</h3><ul>${cards}</ul></section>`:''}
   </div>`;
+  if(restoreFocus)root.querySelector('.nlc-empty-intro a')?.focus({preventScroll:true});
  }
  function renderCart() {
  const root=$('#ap-cart-content');if(!root)return;
  const count=cartItemCount();
  $('#ap-cart-title').textContent=count>0?`Your Cart (${count})`:'Your Cart';
  if(!cart.length)return renderEmptyCart(root);
+ if(window.AltaCartNmi?.renderSelection)return window.AltaCartNmi.renderSelection(root);
  const subtotal=cart.reduce((n,x)=>n+x.qty*x.price,0);
  root.innerHTML=cart.map(x=>`<div class="ap-cart-line"><img src="${esc(image(product(x.id),x.size))}" alt="${esc(x.name+' '+x.size)}"><div><a href="/product/${x.id}?size=${encodeURIComponent(x.size)}"><strong>${esc(x.name)}</strong></a><small>${esc(x.size)} · ${priceMarkup(x.price)} each</small><div class="ap-quantity"><button data-action="cart-quantity" data-key="${esc(x.key)}" data-step="-1" aria-label="Decrease ${esc(x.name)} quantity">−</button><input value="${x.qty}" readonly aria-label="Quantity"><button data-action="cart-quantity" data-key="${esc(x.key)}" data-step="1" aria-label="Increase ${esc(x.name)} quantity">+</button></div></div><div><strong>${priceMarkup(x.qty*x.price)}</strong><button class="ap-remove" data-action="cart-remove" data-key="${esc(x.key)}">Remove</button></div></div>`).join('')+`<div class="ap-cart-totals"><strong>Merchandise subtotal</strong><strong>${priceMarkup(subtotal)}</strong></div><p class="ap-fine">Coupons, delivery, tax, points and store credit are confirmed at checkout. Final totals and payment currency are confirmed at checkout.</p><a class="ap-button" href="/checkout">Proceed to Checkout</a><a class="ap-button ap-button-secondary" href="/shop">Continue Shopping</a>`;
  window.AltaCartNmi?.offer(root);
@@ -440,7 +445,7 @@
   const terms=value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const pages=[
    ['Shipping policy','/shipping-policy.html','shipping delivery rates costs transit international Canada'],
-   ['Frequently asked questions','/#faq','help faq ordering payments questions'],
+   ['Frequently asked questions','/faq','help faq ordering payments questions'],
    ['Contact Us','/contact','help support customer service'],
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],
@@ -451,9 +456,9 @@
    .map(([name,url])=>`<a class="ap-search-result ap-page-search-result" href="${url}"><strong>${esc(name)}</strong><span aria-hidden="true">↗</span></a>`).join('');
  }
  function searchResults(value=''){
-  const needle=value.trim().toLowerCase(),links=pageSearchLinks(value);
-  const matches=catalog.filter(p=>searchText(p).includes(needle)).slice(0,7);
-  const products=matches.map(p=>`<a class="ap-search-result" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt=""><span><strong>${esc(p.name)}</strong><small>${esc(p.variants.map(v=>v.size).join(' · '))}</small></span><span>${priceMarkup(Math.min(...p.variants.map(v=>v.price)))} ↗</span></a>`).join('');
+  const needle=value.trim().toLowerCase(),links=needle?pageSearchLinks(value):'';
+  const matches=catalog.filter(p=>searchText(p).includes(needle)).slice(0,needle?7:4);
+  const products=matches.map(p=>`<a class="ap-search-result" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" loading="lazy" width="52" height="62" alt=""><span><strong>${esc(p.name)}</strong><small>${esc(p.variants.map(v=>v.size).join(' · '))}</small></span><span>${priceMarkup(Math.min(...p.variants.map(v=>v.price)))}</span></a>`).join('');
   $('#ap-search-results').innerHTML=(products?`<p class="ap-fine" style="margin-top:18px">${needle?'MATCHING PRODUCTS':'EXPLORE COMPOUNDS'}</p>${products}`:'')
    +(links?`<p class="ap-fine" style="margin-top:22px">PAGES &amp; HELP</p>${links}`:'')||'<p class="ap-empty">No matches. Try a product, shipping, or help topic.</p>';
  }
@@ -478,10 +483,10 @@
  function render(){const root=$('#ap-main');if(!root)return;const r=route();if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);syncHomeFloatingShop();}else if(r==='/shop'){root.innerHTML=shop();renderCatalogResults();}else if(r.startsWith('/product/')){let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}root.innerHTML=detail(id);window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));}else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);else root.innerHTML=heading('Research workspace','Loading your workspace…');translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));}
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
- window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
+ window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,renderEmptyCart,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
-  if(action==='search'){showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();return;}
+  if(action==='search'){showDialog('#ap-search-dialog');const input=$('#ap-global-search');searchResults(input.value);input.focus();return;}
   if(action==='cart'){openCart();return;}
   if(action==='age-confirm'){
    if(!welcomeReady||welcomeConfirmed)return;
@@ -506,7 +511,7 @@
    if(action==='detail-checkout'&&!write('pp-cart',cart)){cart=previousCart;syncCart();toast('Allow browser storage to carry this order to checkout.');return;}
    if(action==='detail-checkout'){detailCheckoutPending=true;$$('[data-action="detail-checkout"],[data-action="detail-add"]').forEach(control=>{if(!control.disabled){control.disabled=true;control.setAttribute('data-detail-checkout-pending','');control.setAttribute('aria-busy','true');}});location.assign('/checkout');return;}
    if(detail||button.hasAttribute('data-open-cart'))openCart();
-   if(button.classList.contains('nlc-empty-add'))$('#ap-cart-content :is(.nlc-product-title,.ap-cart-line) a')?.focus({preventScroll:true});
+   if(button.classList.contains('nlc-empty-add'))$(':is(#ap-cart-content,#pure-bag-content) :is(.nlc-product-title,.ap-cart-line) a')?.focus({preventScroll:true});
    return;
   }
   if(action==='save'){if(!product(id))return;saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];write('ap-wishlist',saved);$$(`[data-action="save"][data-id="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',String(saved.includes(id)));b.textContent=b.classList.contains('ap-save')?(saved.includes(id)?'♥':'♡'):(saved.includes(id)?'♥ '+t('saved'):'♡ '+t('save'));});toast(saved.includes(id)?'Saved on this device.':'Removed from saved products.');return;}
@@ -519,6 +524,8 @@
    const input=$('#ap-detail-quantity');
    if(input){input.value=qty;input.dispatchEvent(new Event('input',{bubbles:true}));}
    const current=$(fromSticky?'.ap-mobile-purchase [aria-pressed="true"]':'.ap-size-options [aria-pressed="true"]');
+   const dockOptions=fromSticky&&current?.closest('details');
+   if(dockOptions)dockOptions.open=true;
    current?.focus({preventScroll:true});
    if(fromSticky&&current)current.parentElement.scrollLeft=Math.max(0,current.offsetLeft-current.parentElement.offsetLeft-16);
    return;
@@ -539,7 +546,7 @@
   if(el.id==='ap-saved-filter'){state.savedOnly=el.checked;state.limit=12;renderCatalogResults();}
  });
  document.addEventListener('input',event=>{const el=event.target;if(el.id==='ap-global-search')searchResults(el.value);if(el.id==='ap-catalog-query'){state.query=el.value;state.limit=12;renderCatalogResults();}if(el.id==='ap-price-filter'){state.maxPrice=Number(el.value);$('#ap-price-label').innerHTML=priceMarkup(state.maxPrice);renderCatalogResults();}});
- document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();}});
+ document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();showDialog('#ap-search-dialog');const input=$('#ap-global-search');searchResults(input.value);input.focus();}});
  document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!form.matches('.ap-newsletter-form'))return;
@@ -570,7 +577,7 @@
  const mega=$('#ap-mega-content');if(mega)mega.innerHTML=groups.slice(1).map(g=>`<a href="/shop?category=${encodeURIComponent(g)}">${esc(t(g,g))}<small>${catalog.filter(p=>p.group===g).length} products <span aria-hidden="true">↗</span></small></a>`).join('');
  if(state.group!=='Offers'&&!shopCategories.includes(state.group))state.group='All';
  window.addEventListener('storage',e=>{if(e.key==='pp-cart'){cart=normalizeLines(read('pp-cart',[]));syncCart();}});
- window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
+ window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();if(!$('#pure-bag-content'))renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
  render();syncCart();translateShell();
  fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{reports=Array.isArray(r)?r.filter(validReport):[];window.dispatchEvent(new CustomEvent('pure:reports-ready')); });
  if(route()==='/'||route()==='/index')fetch('/api/customer-config?reviews=summary').then(r=>r.ok?r.json():null).then(summary=>{

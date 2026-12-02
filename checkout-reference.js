@@ -52,7 +52,14 @@
   let data;
   const locale=window.AltaLocale;
   const checkoutApi=body=>window.DirectCheckout.api(auth,body,guest?'guest':'customer');
-  try{[data]=await Promise.all([checkoutApi(),locale?.countryReady]);}catch(err){root.replaceChildren(el('p','nlx-error',err.message));return;}
+  try{[data]=await Promise.all([checkoutApi(),locale?.countryReady]);}
+  catch(error){
+   const panel=el('section','nlx-empty nlx-heading'),retry=el('button','ap-button','Retry checkout');
+   retry.type='button';
+   retry.addEventListener('click',()=>{retry.disabled=true;void checkout(root,auth,user,options);},{once:true});
+   panel.append(el('h1','','Checkout unavailable'),el('p','nlx-error',error.message||'Your cart is saved. Try again to load checkout.'),retry);
+   root.classList.add('nlx-checkout-root');root.replaceChildren(panel);return;
+  }
   const {paymentKind,usdcNetwork,usdcNetworkOptions}=window.DirectCheckout;
   const guestMethodIds=new Set(data.guest_methods||[]);
   const paymentMethods=(data.methods||[]).filter(m=>paymentKind(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
@@ -92,9 +99,9 @@
   else if(state.paymentKind==='interac'&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
   root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
   const div=document.createElement('div');div.className='nlx-page';root.replaceChildren(div);
-  div.innerHTML='<div class="nlx-heading"><span class="pa-checkout-eyebrow">PURE / CHECKOUT</span><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p><a class="pa-checkout-back" href="/shop">Back to the collection <span aria-hidden="true">↗</span></a></div><div class="nlx-columns">'
+  div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Your delivery and payment details')+'</p><a class="pa-checkout-back" href="/cart">Edit cart</a></div><div class="nlx-columns">'
     +'<section class="nlx-left"><nav class="nlx-progress" aria-label="Checkout steps">'+stepTitles.map((s,i)=>'<button type="button" data-nlx-step="'+i+'"><span>'+(i+1)+'</span>'+s+'</button>').join('')+'</nav><form id="nlx-form" novalidate></form></section>'
-    +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><div class="pa-summary-brand" aria-hidden="true">PURE<span>THE COLLECTION</span></div><div class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span></div>'
+    +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><div class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span><button type="button" class="nlx-summary-close" aria-label="Close order summary" hidden>×</button></div>'
     +'<div class="nlx-products" data-nlx-products></div><div class="nlx-protect" data-nlx-protection></div>'
     +'<details class="pa-checkout-coupon"'+(state.coupon?' open':'')+'><summary>Add a promotion code</summary><p class="nlx-coupon-help">Use <strong>BLACKFRIDAY10</strong> for 10% off merchandise.</p><div class="nlx-coupon"><input aria-label="Coupon code" name="sidebar_coupon" placeholder="Enter code" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" data-nlx-coupon>APPLY</button><button type="button" data-nlx-remove-coupon hidden>REMOVE</button></div><p data-nlx-coupon-status role="status" aria-live="polite"></p></details>'
     +'<div class="nlx-total-rows" data-nlx-totals></div><p class="pa-checkout-currency" data-nlx-currency-note></p><div class="nlx-points" data-nlx-points></div><p class="nlx-quote-note" data-nlx-quote-note></p><div data-pure-membership-offer></div></div></aside></div>';
@@ -102,11 +109,33 @@
   const summary=detail.parentElement,summaryTitle=view('#nlx-summary-title',summary);
   const summaryHome=document.createComment('Order summary desktop position');summary.before(summaryHome);
   const dock=el('div','nlx-mobile-dock');dock.hidden=true;columns.append(dock);
+  const scrim=el('button','nlx-summary-scrim');
+  scrim.type='button';scrim.hidden=true;scrim.tabIndex=-1;scrim.setAttribute('aria-label','Close order summary');
+  div.append(scrim);
+  const closeSummary=view('.nlx-summary-close',summary);
+  for(const control of [closeSummary,scrim])control.addEventListener('click',()=>setSummaryOpen(false,true));
   const mobileLayout=window.matchMedia?.('(max-width: 770px)');
   const isMobile=()=>!!mobileLayout?.matches;
   const actionTotal='<button class="nlx-mobile-summary-toggle" type="button" data-nlx-action-total aria-expanded="false" aria-controls="nlx-order-summary" hidden><span>Order Summary <span class="nlx-summary-chevron" aria-hidden="true"></span></span><span class="nlx-mobile-total" aria-live="polite"><strong data-nlx-action-amount></strong> <small data-nlx-action-currency></small></span></button>';
   let stepActions=null,actionsHome=null,summaryOpen=false;
   const summaryToggle=()=>stepActions&&view('[data-nlx-action-total]',stepActions);
+  // iOS reduces the visual viewport when its keyboard opens. Leave the active
+  // contact field clear and keep an expanded receipt's coupon controls in reach.
+  const viewport=window.visualViewport;
+  function fitKeyboard(){
+   if(!viewport)return;
+   if(!div.isConnected){viewport.removeEventListener('resize',fitKeyboard);viewport.removeEventListener('scroll',fitKeyboard);return;}
+   const editing=div.contains(document.activeElement)&&document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),textarea');
+   const inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);
+   const typing=isMobile()&&editing&&viewport.scale===1&&inset>140;
+   dock.classList.toggle('nlx-typing',typing);
+   dock.style.setProperty('--nlx-keyboard-inset',typing?inset+'px':'0px');
+   dock.style.setProperty('--nlx-visible-height',Math.round(viewport.height*.88)+'px');
+  }
+  viewport?.addEventListener('resize',fitKeyboard);
+  viewport?.addEventListener('scroll',fitKeyboard);
+  div.addEventListener('focusin',fitKeyboard);
+  div.addEventListener('focusout',()=>queueMicrotask(fitKeyboard));
   function updateActionTotal(){
    if(!stepActions||!isMobile())return;
    view('[data-nlx-action-currency]',stepActions).textContent=paymentCurrency();
@@ -114,6 +143,10 @@
   }
   function setSummaryOpen(open,focus=false){
    summaryOpen=open;
+   const expanded=isMobile()&&open;
+   scrim.hidden=!expanded;
+   closeSummary.hidden=!expanded;
+   dock.classList.toggle('nlx-dock-expanded',expanded);
    const toggle=summaryToggle();
    if(focus&&!open)toggle?.focus({preventScroll:true});
    toggle?.setAttribute('aria-expanded',String(open));
@@ -414,6 +447,7 @@
   function checkRequired(selector){const input=all(selector,form).find(x=>!x.checkValidity());if(input){input.reportValidity();input.focus();return false;}return true;}
   async function goNext(){
    if(advancing||onePayment||lastPlaced)return;
+   if(summaryOpen)setSummaryOpen(false);
    if(stage===0){
      if(!checkRequired('[data-nlx-shipping] input[required], [data-nlx-shipping] select[required]'))return;
      if(!supported.includes(shippingCountry()))return note('Select a supported destination.',true);
@@ -532,25 +566,34 @@
   }
   function renderStep(){
    restoreActions();
+   form.dataset.stage=String(stage);
    if(stage===0){
-    form.innerHTML='<div class="nlx-step-shipping" data-nlx-shipping><h2>Where should it ship?</h2><h3>YOUR INFORMATION</h3>'
-      +'<div class="nlx-two"><label>First name *<input name="first_name" autocomplete="given-name" required maxlength="60" value="'+esc(state.firstName??nameFirst)+'" placeholder="First name"></label><label>Last name *<input name="last_name" required maxlength="60" autocomplete="family-name" value="'+esc(state.lastName??nameLast)+'" placeholder="Last name"></label></div>'
+    form.innerHTML='<div class="nlx-step-shipping" data-nlx-shipping><section class="nlx-field-group"><h2>Contact information</h2>'
       +(guest?'<label>Email address *<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(state.email)+'"></label><p class="nlx-email-help">We’ll send your order confirmation and tracking updates here.</p>':'')
-      +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" placeholder="Phone number" value="'+esc(state.phone||saved.phone||'')+'"></label><h3>SHIPPING ADDRESS</h3>'
-      +'<label>Country / Region *<select name="country" autocomplete="country" required>'+countries+'</select></label>'
+      +(!guest?'<label>Email (optional)<input name="email" type="email" readonly value="'+esc(state.email)+'"></label><p class="nlx-email-help">Order confirmation and tracking go here. Leave blank to use your account email.</p>':'')
+      +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" inputmode="tel" value="'+esc(state.phone||saved.phone||'')+'"></label></section><section class="nlx-field-group"><h2>Shipping address</h2>'
+      +'<div class="nlx-two"><label>First name *<input name="first_name" autocomplete="shipping given-name" required maxlength="60" value="'+esc(state.firstName??nameFirst)+'" placeholder="First name"></label><label>Last name *<input name="last_name" required maxlength="60" autocomplete="shipping family-name" value="'+esc(state.lastName??nameLast)+'" placeholder="Last name"></label></div>'
+      +'<label>Country / Region *<select name="country" autocomplete="shipping country" required>'+countries+'</select></label>'
       +'<label>Street address *<input name="line1" required maxlength="180" autocomplete="shipping address-line1" placeholder="Street address" value="'+esc(state.shippingData?.line1??savedAddress.line1)+'"></label>'
       +'<details class="pa-address-extra"'+((state.shippingData?.line2??savedAddress.line2)?' open':'')+'><summary>Add apartment, suite or unit</summary><label>Suite, building, unit (optional)<input name="line2" maxlength="180" autocomplete="shipping address-line2" placeholder="Suite, building, unit" value="'+esc(state.shippingData?.line2??savedAddress.line2)+'"></label></details>'
-      +'<div class="nlx-two"><label>City *<input name="city" required maxlength="80" autocomplete="shipping address-level2" placeholder="City" value="'+esc(state.shippingData?.city??savedAddress.city)+'"></label><label>State / Province / Region *<input name="region" required maxlength="80" autocomplete="shipping address-level1" placeholder="State or region" value="'+esc(state.shippingData?.region??savedAddress.region)+'"></label></div>'
-      +'<label>Postal / ZIP code *<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" placeholder="Postal or ZIP code" value="'+esc(state.shippingData?.postal_code??savedAddress.postal_code)+'"></label>'
-      +(!guest?'<label>Email (optional)<input name="email" type="email" readonly value="'+esc(state.email)+'"></label><p class="nlx-email-help">Order confirmation and tracking go here. Leave blank to use your account email.</p>':'')
+      +'<div class="nlx-two"><label>City *<input name="city" required maxlength="80" autocomplete="shipping address-level2" placeholder="City" value="'+esc(state.shippingData?.city??savedAddress.city)+'"></label><label><span data-nlx-region-label>State / Province / Region *</span><input name="region" required maxlength="80" autocomplete="shipping address-level1" placeholder="State or region" value="'+esc(state.shippingData?.region??savedAddress.region)+'"></label></div>'
+      +'<label><span data-nlx-postal-label>Postal / ZIP code *</span><input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" placeholder="Postal or ZIP code" value="'+esc(state.shippingData?.postal_code??savedAddress.postal_code)+'"></label>'
       +'<label class="nlx-small-check nlx-sms"><input type="checkbox" name="sms_opt" '+(state.smsOptIn?'checked':'')+'><span><strong>Text me order updates and offers.</strong><small>By providing your phone number you agree to receive informational and marketing text messages from PURE. Consent is not a condition of purchase. Message frequency will vary. Msg &amp; data rates may apply. Reply HELP for help or STOP to cancel. <a href="/terms-and-conditions.html">Terms</a> &amp; <a href="/privacy-policy.html">Privacy</a>.</small></span></label>'
       +'<label class="nlx-small-check"><input type="checkbox" name="billing_same" '+(state.billingSame?'checked':'')+'>Billing address same as shipping</label>'
       +'<div class="nlx-billing-other" hidden><h3>BILLING ADDRESS</h3>'
-      +'<label>Billing street *<input name="billing_line1" maxlength="180" placeholder="Billing street address"></label>'
-      +'<div class="nlx-two"><label>Billing city *<input name="billing_city" maxlength="80"></label><label>Billing state / region *<input name="billing_region" maxlength="80"></label></div>'
-      +'<div class="nlx-two"><label>Billing postal code *<input name="billing_postal" maxlength="20"></label><label>Billing country *<select name="billing_country">'+countries+'</select></label></div></div>'
+      +'<label>Billing street *<input name="billing_line1" autocomplete="billing address-line1" maxlength="180" placeholder="Billing street address"></label>'
+      +'<div class="nlx-two"><label>Billing city *<input name="billing_city" autocomplete="billing address-level2" maxlength="80"></label><label>Billing state / region *<input name="billing_region" autocomplete="billing address-level1" maxlength="80"></label></div>'
+      +'<div class="nlx-two"><label>Billing postal code *<input name="billing_postal" autocomplete="billing postal-code" maxlength="20"></label><label>Billing country *<select name="billing_country" autocomplete="billing country">'+countries+'</select></label></div></div></section>'
       +'<section data-nlx-inline-delivery></section><div class="nlx-next"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-next>Continue to payment</button></div>'+trustMarkup+'</div>';
     form.elements.country.value=state.country;form.elements.billing_country.value=state.billingData?.country||state.country;
+    function labelRegion() {
+     const country=form.elements.country.value;
+     view('[data-nlx-region-label]',form).textContent=country==='US'?'State *':country==='CA'?'Province or territory *':'State / Province / Region *';
+     view('[data-nlx-postal-label]',form).textContent=country==='US'?'ZIP code *':'Postal code *';
+     form.elements.region.placeholder=country==='US'?'State':country==='CA'?'Province or territory':'Region';
+     form.elements.postal_code.placeholder=country==='US'?'ZIP code':'Postal code';
+    }
+    labelRegion();
     if(!state.billingSame){
      const b=state.billingData||{};for(const [k,v] of Object.entries({billing_line1:b.line1,billing_city:b.city,billing_region:b.region,billing_postal:b.postal_code})){
       if(form.elements[k])form.elements[k].value=v||'';
@@ -558,7 +601,7 @@
      view('.nlx-billing-other',form).hidden=false;all('input',view('.nlx-billing-other',form)).forEach(x=>x.required=true);
     }
     form.elements.country.addEventListener('change',()=>{
-     state.country=shippingCountry();
+     state.country=shippingCountry();labelRegion();
      if(!availableMethods(state.paymentKind).length&&(guest||state.paymentKind==='interac')){
       state.paymentKind=(guest?paymentKind(paymentMethods.find(method=>method.countries?.includes(state.country))):null)||'card';
       state.wallet=null;
@@ -662,6 +705,10 @@
   view('[data-nlx-remove-coupon]',detail).addEventListener('click',()=>changeCoupon('','remove'));
   view('[name=sidebar_coupon]',detail).addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();view('[data-nlx-coupon]',detail).click();}});
   all('[data-nlx-step]',div).forEach(b=>b.addEventListener('click',()=>{const s=Number(b.dataset.nlxStep);if(s<stage)showStep(s);}));
+  form.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(stage===0)void goNext();
+  });
   renderStep();refresh();
  }
  const current=window.DirectCheckout;

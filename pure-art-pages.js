@@ -1,199 +1,351 @@
-/* Supporting-page presentation only. Existing forms, prices and actions own their behavior. */
-(() => {
+/* Build and hydrate the same customer-facing layouts. Commerce scripts own form state. */
+(function () {
   'use strict';
-  if (window.__pureArtPages) return;
-  window.__pureArtPages = true;
-
-  const documents = new Set([
-    'shipping-policy', 'shipping-protection', 'refund-policy', 'privacy-policy',
-    'terms-and-conditions', 'research-use-policy', 'commercial-terms',
-    'corrections-policy', 'medical-disclaimer', 'research-documentation',
-    'partner-terms', 'membership-terms', 'payment-options'
-  ]);
-  const pages = {
-    'bulk-orders': ['bulk', 'Bulk orders', 'ORDERING / 01'],
-    'subscribe-and-save': ['subscribe', 'Subscribe & Save', 'ORDERING / 02'],
-    'monthly-orders': ['monthly', 'Subscription', 'YOUR ACCOUNT'],
-    coas: ['coas', 'Testing & documentation', 'THE ARCHIVE'],
-    contact: ['contact', 'Contact', 'A DIRECT CONNECTION'],
-    'partner-program': ['partner', 'Partner program', 'THE PURE NETWORK'],
-    memberships: ['memberships', 'Memberships', 'MORE FROM PURE'],
-    'gift-cards': ['gift', 'Gift cards', 'THE GIFT OF CHOICE'],
-    'track-order': ['tracking', 'Track an order', 'IN GOOD ORDER'],
-    about: ['about', 'About PURE', 'THE PURE STANDARD'],
-    rewards: ['rewards', 'Points & credit', 'YOUR ACCOUNT'],
-    faq: ['faq', 'Questions & answers', 'GOOD TO KNOW'],
-    local: ['local', 'Local orders', 'CLOSER TO HOME']
+  const documents = new Set(['shipping-policy', 'shipping-protection', 'refund-policy', 'privacy-policy',
+    'terms-and-conditions', 'research-use-policy', 'commercial-terms', 'corrections-policy',
+    'medical-disclaimer', 'research-documentation', 'partner-terms', 'membership-terms']);
+  const routes = {
+    'bulk-orders': 'bulk', 'subscribe-and-save': 'subscribe', 'monthly-orders': 'monthly', coas: 'coas',
+    contact: 'contact', 'partner-program': 'partner', memberships: 'memberships', 'gift-cards': 'gift',
+    'track-order': 'tracking', about: 'about', rewards: 'rewards', faq: 'faq', local: 'local',
+    'payment-options': 'payments', 'spin-and-save': 'spin', '404': 'missing', 'pay': 'payment', 'guest-interac-pay': 'transfer'
   };
-  let observer;
-  let observedMain;
-  let frame = 0;
-
-  function currentPage() {
-    const path = location.pathname.replace(/\/+$/, '').replace(/\.html$/, '').toLowerCase();
-    if (/^\/(?:admin|team|studio)(?:[-/]|$)/.test(path) || /(?:^|\/)(?:checkout|research-checkout|pay|guest-interac-pay|checkout-result)(?:\/|$)/.test(path)) return null;
-    if (/^\/(?:account|my-account)(?:\/|$)/.test(path)) return ['account', 'Your account', 'IN GOOD ORDER'];
-    const slug = path.slice(1);
-    return pages[slug] || (documents.has(slug) ? ['document', 'Information & policies', 'THE DETAILS'] : null);
+  function route(path) {
+    const slug = path.toLowerCase().replace(/^\/+|\/+$/g, '').replace(/\.html$/, '');
+    if (routes[slug]) return routes[slug];
+    if (slug === 'subscribe-and-save/checkout') return 'monthly';
+    if (/(^|\/)(checkout|pay|research-checkout|guest-interac-pay)(\/|$)/.test(slug)) return '';
+    if (/^(my-account|account)(\/|$)/.test(slug)) return 'account';
+    return routes[slug] || (documents.has(slug) ? 'document' : '');
   }
-
-  function make(tag, className, text) {
-    const node = document.createElement(tag);
+  function element(doc, tag, className, text) {
+    const node = doc.createElement(tag);
     if (className) node.className = className;
     if (text) node.textContent = text;
     return node;
   }
-
-  function addWayfinding(main, page) {
-    if (page[0] === 'account' || main.querySelector(':scope > .pap-wayfinding')) return;
-    const nav = make('nav', 'pap-wayfinding');
-    nav.setAttribute('aria-label', 'Breadcrumb');
-    const trail = make('div', 'pap-wayfinding-trail');
-    const home = make('a', '', 'PURE');
-    home.href = '/';
-    const divider = make('span', 'pap-wayfinding-divider', '/');
-    divider.setAttribute('aria-hidden', 'true');
-    const current = make('span', '', page[1]);
-    current.setAttribute('aria-current', 'page');
-    const edition = make('span', 'pap-wayfinding-edition', page[2]);
-    edition.setAttribute('aria-hidden', 'true');
-    trail.append(home, divider, current);
-    nav.append(trail, edition);
-    main.prepend(nav);
+  function anchor(doc, href, label) {
+    const a = element(doc, 'a', '', label);
+    a.setAttribute('href', href);
+    return a;
   }
-
-  function addArt(parent, className, source) {
-    if (!parent || parent.querySelector(':scope > .' + className)) return;
-    const figure = make('figure', 'pap-page-art ' + className);
-    figure.setAttribute('aria-hidden', 'true');
-    const image = make('img');
-    image.src = source;
-    image.alt = '';
-    image.width = 1536;
-    image.height = 1024;
-    image.loading = 'lazy';
-    image.decoding = 'async';
-    figure.append(image);
-    parent.append(figure);
+  function image(doc, file, css) {
+    const img = element(doc, 'img', css);
+    img.src = '/assets/' + file; img.alt = ''; img.width = 960; img.height = 640;
+    img.decoding = 'async'; img.loading = 'lazy';
+    return img;
   }
-
-  function addAccountArt(main) {
-    const shell = main.querySelector('.account-shell');
-    if (!shell || shell.querySelector(':scope > .pap-account-art')) return;
-    const figure = make('figure', 'pap-account-art');
-    figure.setAttribute('aria-hidden', 'true');
-    const image = make('img');
-    image.src = '/assets/pure-packaging-assembly.webp';
-    image.alt = '';
-    image.width = 1536;
-    image.height = 1024;
-    image.loading = 'lazy';
-    image.decoding = 'async';
-    const caption = make('figcaption');
-    caption.append(make('span', '', 'PURE / YOUR ACCOUNT'), make('span', '', 'EVERY DETAIL, TOGETHER.'));
-    figure.append(image, caption);
-    shell.prepend(figure);
+  function disclosures(doc, children, label, className) {
+    const expander = element(doc, 'details', className);
+    expander.append(element(doc, 'summary', '', label), ...children);
+    return expander;
   }
-
-  function markAccountEntry(main) {
-    const path = location.pathname.replace(/\/+$/, '').replace(/\.html$/, '').toLowerCase();
-    const root = main.querySelector('#account-root');
-    const entry = /^\/(?:account|my-account)$/.test(path) && root &&
-      !document.body.classList.contains('ap-auth-page') &&
-      !root.querySelector('form, .account-nav') &&
-      root.querySelector(':scope > h1') &&
-      root.querySelector(':scope > .account-tabs a[href^="/account/login"]') &&
-      root.querySelector(':scope > .account-actions a[href^="/account/login"]') &&
-      root.querySelector(':scope > .account-actions a[href^="/account/signup"]');
-    document.body.classList.toggle('pap-account-entry', Boolean(entry));
+  function prependWorkspaceTitle(doc, container, label) {
+    if (!container || container.querySelector('.pr-work-title')) return;
+    container.prepend(element(doc, 'h2', 'pr-work-title', label));
   }
-
-  function addDocumentContents(main) {
+  function addActions(doc, parent, links, name) {
+    const nav = element(doc, 'nav', 'pr-service-actions');
+    nav.setAttribute('aria-label', name);
+    links.forEach(([url,label]) => nav.append(anchor(doc,url,label)));
+    parent.append(nav);
+  }
+  function commerce(doc, main, key) {
+    const bulk = key === 'bulk';
+    const hero = main.querySelector(bulk ? '.nl-bulk-hero' : '.pss-hero');
+    if (!hero || hero.parentElement.classList.contains('pr-commerce-mast')) return;
+    const copy = hero.querySelector('.ap-container'), rates = main.querySelector(bulk ? '.nl-bulk-benefits' : '.pss-benefits');
+    if (!copy || !rates) return;
+    const mast = element(doc, 'div', 'pr-commerce-mast');
+    hero.before(mast);
+    mast.append(hero, rates);
+    const illustration = image(doc, bulk ? 'pure-studio-case.webp' : 'pure-packaging-studio.webp', 'pr-program-art');
+    copy.append(illustration);
+    const jump = anchor(doc, bulk ? '#ap-bulk-catalog' : '#pss-catalog-title', bulk ? 'Choose quantities' : 'Choose your products');
+    jump.className = 'pr-mast-action';
+    copy.append(jump);
+    if (bulk) {
+      prependWorkspaceTitle(doc, main.querySelector('.nl-bulk-layout > div'), 'Build your bulk order');
+    } else {
+      const intro = copy.querySelector('h1');
+      intro.textContent = 'Subscribe & Save';
+    }
+  }
+  function archive(doc, main) {
+    const page = main.querySelector('.pure-coa-page');
+    if (!page || page.classList.contains('pr-archive')) return;
+    const hero = page.querySelector('.ap-coa-hero'), panel = page.querySelector('.ap-coa-search-panel');
+    const controls = panel?.querySelector('.ap-coa-controls');
+    if (!hero || !panel || !controls) return;
+    page.classList.add('pr-archive');
+    const desk = element(doc, 'div', 'pr-archive-desk');
+    hero.before(desk);
+    desk.append(hero, panel);
+    const filter = disclosures(doc, [], 'Filter by product, strength or laboratory', 'pr-filters');
+    controls.before(filter); filter.append(controls);
+    filter.open = Array.from(controls.querySelectorAll('select')).some(select => select.value || select.dataset.initialSize);
+    const title = hero.querySelector('h1');
+    title.textContent = 'Certificate library';
+    hero.querySelector('.ap-eyebrow')?.remove();
+    if (hero.querySelector('.pure-coa-hero-art')) {
+      hero.querySelector('.pure-coa-hero-art').replaceChildren(image(doc, 'pure-studio-optics.webp', 'pr-archive-art'));
+    }
+  }
+  function tracking(doc, main) {
+    const form = main.querySelector('.pure-track-form'), intro = main.querySelector('.pure-track-intro');
+    if (!form || !intro || form.closest('.pr-tracking-desk')) return;
+    const desk = element(doc, 'div', 'pr-tracking-desk');
+    intro.before(desk); desk.append(intro, form);
+    const button = form.querySelector('[type="submit"]');
+    if (button) button.textContent = 'Email my shipment update';
+    const introCopy = intro.querySelector('p'), instructions = form.querySelector('.pure-track-instructions');
+    if (introCopy && instructions) {
+      introCopy.textContent = instructions.textContent;
+      instructions.remove();
+    }
+    const help = main.querySelector('.pure-track-help');
+    if (help) {
+      const related = disclosures(doc, [], 'Order tracking help', 'pr-track-help');
+      help.before(related); related.append(help);
+    }
+  }
+  function contact(doc, main) {
+    const hero = main.querySelector('.pure-contact-hero-inner'), form = main.querySelector('.pure-contact-form-card');
+    if (!hero || !form || hero.querySelector('.pr-service-actions')) return;
+    hero.querySelector('h1').textContent = 'Contact PURE';
+    hero.querySelector('p').textContent = 'Find an order, request a report or send a message.';
+    hero.querySelector('.pure-contact-watermark')?.remove();
+    hero.querySelector('.pure-contact-chips')?.remove();
+    form.id = 'contact-inquiry';
+    addActions(doc, hero, [['/track-order','Track an order'], ['/coas','Find a certificate'], ['#contact-inquiry','Send a message']], 'Contact options');
+    main.querySelector('.pure-contact-side .pure-contact-links')?.remove();
+    main.querySelector('.pure-contact-motto')?.remove();
+    const side = main.querySelector('.pure-contact-side');
+    if (side) {
+      const h2 = side.querySelector('h2');
+      if (h2) h2.textContent = 'Direct support';
+      const address = main.querySelector('.pure-business-contact');
+      if (address && !side.contains(address)) side.append(address);
+    }
+  }
+  function gift(doc, main) {
+    const layout = main.querySelector('.pgc-layout'), form = main.querySelector('[data-gift-form]');
+    if (!layout || !form || layout.querySelector('.pr-gift-header')) return;
+    const title = layout.querySelector('.pgc-details h1'), intro = layout.querySelector('[data-gift-intro]');
+    const card = layout.querySelector('.pgc-aside');
+    if (!title || !intro || !card) return;
+    const header = element(doc, 'header', 'pr-gift-header'), copy = element(doc,'div','pr-gift-copy');
+    title.textContent = 'Digital gift card';
+    copy.append(title,intro);
+    const claim = layout.querySelector('.pgc-account-link');
+    if (claim) copy.append(claim);
+    header.append(copy,card); layout.prepend(header);
+    const range = form.querySelector('#pgc-range'), amount = form.querySelector('#pgc-amount');
+    if (range && amount) {
+      const custom = disclosures(doc, [], 'Choose a custom amount', 'pr-custom-amount');
+      const hiddenLabel = form.querySelector('label[for="pgc-range"]'), label = form.querySelector('label[for="pgc-amount"]');
+      range.before(custom);
+      if (hiddenLabel) custom.append(hiddenLabel);
+      custom.append(range);
+      if (label) custom.append(label);
+      custom.append(amount);
+    }
+  }
+  function documentLayout(doc, main) {
     const content = main.querySelector('.pure-policy-content');
-    if (!content || main.querySelector(':scope > .pap-policy-rail')) return;
-    const headings = [...content.querySelectorAll('h2')].filter(node => node.textContent.trim());
-    if (headings.length < 3) return;
-    const rail = make('aside', 'pap-policy-rail');
-    const disclosure = make('details', 'pap-policy-contents');
-    disclosure.open = !window.matchMedia || !window.matchMedia('(max-width: 840px)').matches;
-    disclosure.append(make('summary', '', 'On this page'));
-    const nav = make('nav');
-    nav.setAttribute('aria-label', 'Document contents');
-    const list = make('ol');
+    if (!content || content.querySelector('.pr-reader-heading')) return;
+    const title = content.querySelector('h1');
+    if (!title) return;
+    const head = element(doc, 'header', 'pr-reader-heading');
+    title.before(head); head.append(title);
+    const effective = content.querySelector('.effective');
+    if (effective) head.append(effective);
+    const headings = [...content.querySelectorAll('h2')].filter(h => h.textContent.trim());
+    if (!headings.length) return;
+    const list = element(doc, 'ol');
     headings.forEach((heading, index) => {
       if (!heading.id) {
-        const base = 'pure-document-' + heading.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        let id = base || 'pure-document-section-' + (index + 1);
-        let count = 1;
-        while (document.getElementById(id)) id = base + '-' + (++count);
+        const base = 'section-' + heading.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
+        let id = base;
+        while (doc.getElementById(id)) id += '-' + (index + 1);
         heading.id = id;
       }
-      const item = make('li');
-      const link = make('a', '', heading.textContent.trim().replace(/^\d+[.\s]+/, ''));
-      link.href = '#' + heading.id;
-      item.append(link);
-      list.append(item);
+      const li = element(doc, 'li');
+      li.append(anchor(doc, '#' + heading.id, heading.textContent.trim().replace(/^\d+\.\s*/, '')));
+      list.append(li);
     });
-    nav.append(list);
-    disclosure.append(nav);
-    rail.append(disclosure);
-    main.insertBefore(rail, content);
-    main.classList.add('pap-document-with-contents');
+    const nav = element(doc, 'nav', 'pr-reader-index');
+    nav.setAttribute('aria-label', 'Document sections');
+    nav.append(disclosures(doc, [list], 'Jump to a section', 'pr-index-disclosure'));
+    head.append(nav);
+    const end = element(doc,'div','pr-reader-end');
+    end.append(anchor(doc,'/faq','Frequently asked questions'),anchor(doc,'/contact','Contact support'));
+    content.append(end);
   }
-
-  function composeFAQ(main) {
+  function faq(doc, main) {
     const content = main.querySelector('.pure-policy-content');
-    if (!content || content.querySelector(':scope > .pap-faq-answers')) return;
-    const first = content.querySelector(':scope > details');
-    if (!first) return;
-    const intro = make('div', 'pap-faq-intro');
-    const answers = make('div', 'pap-faq-answers');
-    while (content.firstChild && content.firstChild !== first) intro.append(content.firstChild);
-    while (content.firstChild) answers.append(content.firstChild);
-    content.append(intro, answers);
+    if (!content || content.querySelector('.pr-faq-search')) return;
+    const questions = [...content.querySelectorAll(':scope > details')], title = content.querySelector('h1');
+    if (!questions.length || !title) return;
+    const header = element(doc, 'header','pr-faq-header');
+    title.before(header); title.textContent = 'FAQs'; header.append(title);
+    const search = element(doc, 'label','pr-faq-search');
+    search.append(element(doc, 'span','','Search questions'));
+    const input = element(doc, 'input');
+    input.type = 'search'; input.placeholder = 'Shipping, returns, reports…';
+    input.setAttribute('aria-controls','pr-faq-results');
+    search.append(input); header.append(search);
+    const results = element(doc, 'section','pr-faq-results');
+    results.id = 'pr-faq-results'; results.setAttribute('aria-label','Frequently asked questions');
+    const status = element(doc,'p','pr-faq-status');
+    status.setAttribute('role','status');
+    questions[0].before(status,results); results.append(...questions);
+    const help = element(doc,'div','pr-reader-end');
+    help.append(anchor(doc,'/track-order','Track an order'), anchor(doc,'/contact','Contact support'));
+    results.after(help);
   }
-
-  function enhance() {
-    frame = 0;
-    const page = currentPage();
-    if (!page || !document.body || document.body.classList.contains('ap-checkout-page')) {
-      if (document.body) {
-        delete document.body.dataset.pureArtPage;
-        document.body.classList.remove('pap-account-entry');
-      }
-      if (observer) observer.disconnect();
-      observedMain = null;
-      return;
+  function memberships(doc, main) {
+    const page = main.querySelector('.mx-membership-page');
+    if (!page) return;
+    const comparison = page.querySelector('.mx-comparison, [data-mx-comparison], .mx-grid');
+    const intro = page.querySelector('.mx-intro-copy');
+    if (!intro || !comparison) return;
+    comparison.id ||= 'membership-plans';
+    if (!intro.querySelector('.pr-membership-jump')) {
+      const link = anchor(doc,'#' + comparison.id,'Compare plans');
+      link.className = 'pr-membership-jump'; intro.append(link);
     }
-    document.body.dataset.pureArtPage = page[0];
-    const main = document.querySelector('main');
-    if (!main) return;
+    const wide = doc.defaultView?.matchMedia?.('(min-width: 801px)').matches;
+    for (const group of comparison.querySelectorAll('.mx-card > .mx-feature-groups')) {
+      const title = group.parentElement.querySelector('h3')?.textContent;
+      const detail = disclosures(doc,[],title ? title + ' benefits' : 'Membership benefits','pr-tier-benefits');
+      const action = group.parentElement.querySelector(':scope > .mx-choose, :scope > .mx-current-note');
+      group.before(detail); detail.append(group);
+      if (action) detail.before(action);
+      detail.open = Boolean(wide);
+    }
+  }
+  function editorial(doc, main, key) {
+    const intro = main.querySelector('.ap-page-intro, .pure-local-hero');
+    if (!intro || intro.querySelector('.pr-editorial-image')) return;
+    const copy = element(doc, 'div','pr-editorial-copy');
+    copy.append(...intro.childNodes); intro.append(copy, image(doc, 'pure-packaging-assembly.webp', 'pr-editorial-image'));
+    if (key === 'about') {
+      addActions(doc, copy, [['/shop','Browse products'],['/coas','View certificates']], 'Explore PURE');
+      const extra = main.querySelector('.pure-simple-page > .ap-section');
+      if (extra && extra.children.length === 1 && extra.querySelector('[href="/shop"]')) extra.remove();
+    }
+  }
+  function account(doc,main) {
+    const root = main.querySelector('#account-root'), shell = main.querySelector('.account-shell');
+    if (!root || !shell) return;
+    const publicEntry = !root.querySelector('form,.account-nav') && Boolean(root.querySelector('.account-actions a[href^="/account/signup"]'));
+    doc.body.classList.toggle('pap-account-entry', publicEntry);
+    if (publicEntry && !root.querySelector('.pr-guest-tracking')) {
+      const guest = anchor(doc,'/track-order','Track a guest order'); guest.className = 'pr-guest-tracking';
+      const actions = root.querySelector('.account-actions');
+      if (actions) actions.after(guest);
+    }
+    const showArt = doc.body.classList.contains('ap-auth-page') || publicEntry;
+    let art = shell.querySelector(':scope > .pap-account-art');
+    if (!showArt) { if (art) art.remove(); return; }
+    if (!art) {
+      art = element(doc,'figure','pap-account-art');
+      art.setAttribute('aria-hidden','true');
+      art.append(image(doc,'pure-hero-glass.webp',''));
+      shell.append(art);
+    }
+  }
+  function payment(doc, main, key) {
+    if (main.querySelector('.pr-payment-header')) return;
+    const summary = key === 'transfer' ? main.querySelector('h1') : main.querySelector('.native-summary');
+    const status = main.querySelector('[role="status"]');
+    if (!summary || !status) return;
+    const header = element(doc,'header','pr-payment-header');
+    summary.before(header); header.append(summary,status);
+    const link = main.querySelector(':scope > a');
+    if (link) {
+      const nav = element(doc,'nav','pr-payment-nav'); nav.setAttribute('aria-label','Payment navigation');
+      link.before(nav); nav.append(link,anchor(doc,'/contact','Contact support'));
+    }
+  }
+  function paymentOptions(doc,main) {
+    const intro = main.querySelector('.ap-page-intro'), offers = main.querySelector('#payment-options-live');
+    if (!intro || !offers || intro.classList.contains('pr-payment-options')) return;
+    intro.classList.add('pr-payment-options');
+    const title = intro.querySelector('h1');
+    if (title) title.textContent = 'Payment options';
+    addActions(doc,intro,[['#payment-options-live','View availability'],['/contact','Payment support']],'Payment options');
+  }
+  function promotion(doc,main) {
+    const intro = main.querySelector('.ap-page-intro');
+    if (!intro || intro.querySelector('.pr-service-actions')) return;
+    addActions(doc,intro,[['/shop','Browse products'],['/gift-cards','Gift cards']],'Continue browsing');
+  }
+  function compose(doc, pathname) {
+    const main = doc.querySelector('main');
+    const key = route(pathname) || (main?.querySelector('.pr-recovery-links') ? 'missing' : '');
+    if (!key || !main || doc.body.classList.contains('ap-checkout-page')) {
+      delete doc.body.dataset.pureArtPage; return;
+    }
+    doc.body.dataset.pureArtPage = key;
     main.classList.add('pap-page');
-    addWayfinding(main, page);
-    const title = main.querySelector('h1');
-    if (title) title.classList.add('pap-page-title');
-    if (page[0] === 'document') addDocumentContents(main);
-    if (page[0] === 'faq') composeFAQ(main);
-    if (page[0] === 'account') {
-      addAccountArt(main);
-      markAccountEntry(main);
-    } else document.body.classList.remove('pap-account-entry');
-    if (page[0] === 'about' || page[0] === 'rewards') addArt(main.querySelector('.ap-page-intro'), 'pap-editorial-art', '/assets/pure-packaging-assembly.webp');
-    if (page[0] === 'local') addArt(main.querySelector('.pure-local-hero'), 'pap-local-art', '/assets/pure-packaging-assembly.webp');
-    if (observedMain !== main) {
-      if (observer) observer.disconnect();
-      observer = new MutationObserver(schedule);
-      observer.observe(main, {childList: true, subtree: true});
-      observedMain = main;
+    switch (key) {
+      case 'bulk': case 'subscribe': return commerce(doc,main,key);
+      case 'coas': return archive(doc,main);
+      case 'tracking': return tracking(doc,main);
+      case 'contact': return contact(doc,main);
+      case 'gift': return gift(doc,main);
+      case 'document': return documentLayout(doc,main);
+      case 'faq': return faq(doc,main);
+      case 'memberships': return memberships(doc,main);
+      case 'about': case 'local': case 'rewards': return editorial(doc,main,key);
+      case 'account': return account(doc,main);
+      case 'payment': case 'transfer': return payment(doc,main,key);
+      case 'payments': return paymentOptions(doc,main);
+      case 'spin': return promotion(doc,main);
+      case 'missing': {
+        if (main.querySelector('.pr-recovery-links')) return;
+        const links = [...main.querySelectorAll(':scope > a')];
+        if (!links.length) return;
+        const nav = element(doc,'nav','pr-recovery-links');
+        nav.setAttribute('aria-label','Page recovery'); nav.append(...links); main.append(nav);
+      }
     }
   }
-
-  function schedule() {
-    if (!frame) frame = requestAnimationFrame(enhance);
+  if (typeof module !== 'undefined' && module.exports) { module.exports = {route,compose}; return; }
+  if (window.__pureInterior) return;
+  window.__pureInterior = true;
+  let frame = 0, observed, observer;
+  function refresh() {
+    frame = 0;
+    compose(document, location.pathname);
+    const key = document.body.dataset.pureArtPage;
+    const target = key === 'account' ? document.getElementById('account-root') : key === 'memberships' ? document.querySelector('main') : null;
+    if (observed === target) return;
+    observer?.disconnect(); observed = target;
+    if (target) {
+      observer = new MutationObserver(schedule);
+      observer.observe(target,{childList:true,subtree:key === 'memberships'});
+    }
   }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhance, {once: true});
-  else enhance();
-  window.addEventListener('pageshow', schedule);
-  window.addEventListener('popstate', schedule);
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(refresh);
+  }
+  document.addEventListener('input', event => {
+    if (!event.target.matches('.pr-faq-search input')) return;
+    const query = event.target.value.trim().toLowerCase();
+    const rows = document.querySelectorAll('#pr-faq-results > details');
+    let matches = 0;
+    rows.forEach(row => {
+      row.hidden = Boolean(query) && !row.textContent.toLowerCase().includes(query);
+      if (!row.hidden) matches++;
+    });
+    document.querySelector('.pr-faq-status').textContent = query ? (matches ? matches + (matches === 1 ? ' matching question' : ' matching questions') : 'No matching questions. Try another search or contact support.') : '';
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh, {once:true});
+  else refresh();
+  window.addEventListener('pure:storefront-view', refresh);
+  window.addEventListener('popstate',schedule);
+  window.addEventListener('pageshow',schedule);
 })();

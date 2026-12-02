@@ -13,6 +13,7 @@ function stage(root){
  const links=[...root.querySelectorAll('[data-art-product-link]')];
  let selected=0,start=null;
  const choose=index=>{
+  const previousFocus=document.activeElement;
   selected=(index+buttons.length)%buttons.length;
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
   scenes.forEach((s,i)=>{s.hidden=i!==selected;if(s.hidden)s.querySelector('video')?.pause();});
@@ -22,9 +23,17 @@ function stage(root){
   const status=root.querySelector('[data-art-stage-status]');
   if(status)status.textContent=buttons[selected]?.getAttribute('aria-label')?.replace(/^Show /,'')||'';
   root.dataset.artActive=String(selected);
+  if(root.contains(previousFocus)&&previousFocus.closest('[hidden]'))buttons[selected]?.focus({preventScroll:true});
  };
  buttons.forEach((b,i)=>b.addEventListener('click',()=>choose(i)));
- root.addEventListener('keydown',e=>{if(!e.target.closest('.pa-hero-selection')||e.target.closest('input,select,textarea'))return;if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();choose(selected+(e.key==='ArrowRight'?1:-1));}});
+ root.addEventListener('keydown',event=>{
+  if(!event.target.closest('.pa-hero-selection')||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
+  event.preventDefault();
+  if(event.key==='Home')choose(0);
+  else if(event.key==='End')choose(buttons.length-1);
+  else choose(selected+(event.key==='ArrowRight'?1:-1));
+  buttons[selected]?.focus({preventScroll:true});
+ });
  root.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest('button,a'))start={x:e.clientX,y:e.clientY};},{passive:true});
  root.addEventListener('pointerup',e=>{if(!start)return;const x=e.clientX-start.x,y=e.clientY-start.y;start=null;if(Math.abs(x)>50&&Math.abs(x)>Math.abs(y)*1.4)choose(selected+(x<0?1:-1));},{passive:true});
  root.addEventListener('pointercancel',()=>start=null,{passive:true});

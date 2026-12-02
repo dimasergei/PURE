@@ -1,17 +1,13 @@
-// Only /cart loads this entry. Open the original drawer after the original gate.
+// Both the full cart and its drawer use the same item controls and server quote.
 (() => {
   'use strict';
-  function openCart() {
-    const gate = document.getElementById('ap-age-dialog');
-    if (gate?.open) {
-      gate.addEventListener('close', openCart, {once: true});
-      return;
-    }
-    document.querySelector('header [data-action="cart"]')?.click();
+  const panel = document.getElementById('pure-bag-content');
+  if (!panel) return;
+  function render() {
+    if (!window.AltaStore || !window.AltaCartNmi?.offer) return;
+    if (window.AltaStore.cart.length) window.AltaCartNmi.offer(panel);
+    else window.AltaStore.renderEmptyCart(panel);
   }
-  function ready() {
-    Promise.resolve(window.AltaLocale?.countryReady).then(openCart,openCart);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',ready,{once:true});
-  else ready();
+  window.addEventListener('alta:cart', render);
+  render();
 })();

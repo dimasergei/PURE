@@ -276,7 +276,7 @@ test('header and catalog searches show direct shipping and help destinations',as
   search('ap-global-search','shipping rates');
   assert.ok(d.querySelector('#ap-search-results a[href="/shipping-policy.html"]'));
   search('ap-global-search','help');
-  assert.ok(d.querySelector('#ap-search-results a[href="/#faq"]'));
+  assert.ok(d.querySelector('#ap-search-results a[href="/faq"]'));
   assert.ok(d.querySelector('#ap-search-results a[href="/contact"]'));
   search('ap-catalog-query','shipping');
   assert.ok(d.querySelector('#ap-catalog-grid .ap-catalog-help a[href="/shipping-policy.html"]'));

@@ -282,12 +282,17 @@ test('hero selection keeps one visible scene and product link, announces the cho
   };
   verify(0);
   buttons[1].click(); verify(1);
-  assert.equal(hero.querySelector('[data-art-stage-status]').textContent, 'BPC-157');
-  assert.equal(hero.querySelector('[data-art-slide-count]').textContent, '02 / 03');
+  assert.equal(hero.querySelector('[data-art-stage-status]').textContent, 'Packaging');
+  assert.equal(hero.querySelector('[data-art-product-link]:not([hidden]) a').getAttribute('href'), '#inside-the-case');
   assert.equal(m.record(hero.querySelector('video')).pauses, 1);
   m.mount(); env.w.PureArt.refresh(); m.flush();
   m.key(hero.querySelector('[aria-roledescription=carousel]'), 'ArrowRight'); verify(2);
   m.key(hero.querySelector('[aria-roledescription=carousel]'), 'ArrowRight'); verify(0);
+  assert.equal(env.d.activeElement, buttons[0]);
+  m.key(env.d.activeElement, 'End'); verify(2);
+  assert.equal(env.d.activeElement, buttons[2]);
+  m.key(env.d.activeElement, 'Home'); verify(0);
+  assert.equal(env.d.activeElement, buttons[0]);
   assert.equal(env.cart().length, 0);
 });
 
@@ -296,7 +301,9 @@ test('hero keyboard navigation never leaves focus in a hidden film scene', async
   const hero = env.d.querySelector('[data-art-hero]'), filmToggle = hero.querySelector('[data-cinema-film-toggle]');
   filmToggle.focus();
   m.key(filmToggle, 'ArrowRight');
-  assert.equal(env.d.activeElement.closest('[hidden]'), null, 'The active element must remain visible after changing a scene');
+  assert.equal(env.d.activeElement, filmToggle, 'The film button keeps its own keyboard input');
+  hero.querySelector('[data-art-select="1"]').click();
+  assert.equal(env.d.activeElement, hero.querySelector('[data-art-select="1"]'), 'Focus moves to the new scene control when its old target disappears');
 });
 
 test('gallery clicks and consecutive keyboard commands update accessible selection without duplicate mounts', async t => {
@@ -339,8 +346,7 @@ test('static story layouts preserve the selected chapter through scrolling witho
   assert.equal(story.querySelector('[data-art-chapter]:not([hidden])').dataset.artChapter, '1');
   assert.equal(story.querySelector('[data-art-story-step="1"]').getAttribute('aria-pressed'), 'true');
   assert.equal(m.scrolling.length, 0);
-  assert.deepEqual(m.record(video).loads, []);
-  assert.equal(video.hasAttribute('src'), false);
+  assert.equal(video, null, 'Packaging inspection uses responsive stills and never downloads another film');
 });
 
 for (const preference of [{ reduced: true }, { saveData: true }]) test('reduced motion and data saving preserve manual access without loading the story video: ' + JSON.stringify(preference), async t => {
@@ -348,8 +354,7 @@ for (const preference of [{ reduced: true }, { saveData: true }]) test('reduced 
   const story = env.d.querySelector('[data-art-story]'), video = story.querySelector('video');
   assert.equal(env.d.body.dataset.artMotion, 'off');
   m.observers[0].emit(story);
-  assert.deepEqual(m.record(video).loads, []);
-  assert.equal(video.hasAttribute('src'), false);
+  assert.equal(video, null, 'Packaging inspection uses responsive stills and never downloads another film');
   story.querySelector('[data-art-story-step="2"]').click(); m.flush();
   assert.equal(story.querySelector('[data-art-chapter]:not([hidden])').dataset.artChapter, '2');
   assert.equal(story.querySelector('[data-art-story-step="2"]').getAttribute('aria-pressed'), 'true');

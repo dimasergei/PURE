@@ -144,3 +144,34 @@ html:root body.ap-site.pure-art-theme #pure-query-main .pc-details p{margin:0;pa
 @media(prefers-reduced-motion:reduce){
  html:root body.ap-site.pure-art-theme #pure-query-main *,html:root body.ap-site.pure-art-theme #pure-query-main *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Advanced search preserves native GET navigation and keeps the results within reach. */
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] {background:#fff;color:#151617;--pq-paper:#fff;--pq-gutter:var(--merch-pad,4.3vw)}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog]>header {min-height:0;margin:0 0 18px;padding:8px 0 18px}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog]>header::before,html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog]>header::after {content:none}
+html:root body.ap-site.pure-art-theme #pure-query-main .browse-back {display:flex;align-items:center;min-height:44px;color:#555a5e;font-size:14px}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog]>header h1 {max-width:100%;margin:3px 0 8px!important;font-size:clamp(34px,5vw,76px)!important;font-weight:650!important;line-height:1.03!important;text-transform:none}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog]>header p {font-size:16px;line-height:1.45}
+html:root body.ap-site.pure-art-theme #pure-query-main .catalog-finder {display:block;width:100%;margin:0 0 15px;padding:0;border:0}
+#pure-query-main .finder-search {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:end}
+#pure-query-main .finder-search label {grid-column:1/-1;font-size:14px;font-weight:560}
+#pure-query-main .finder-options {border:0;border-bottom:1px solid #c7c9ca;margin:6px 0 0;padding:0}
+#pure-query-main .finder-options summary {display:flex;justify-content:space-between;align-items:center;min-height:48px;color:#141516;font-size:15px;font-weight:600;list-style:none;cursor:pointer}
+#pure-query-main .finder-options summary::-webkit-details-marker {display:none}
+#pure-query-main .finder-options summary::after {content:"+"}
+#pure-query-main .finder-options[open] summary::after {content:"−"}
+#pure-query-main .finder-options>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:14px;padding:3px 0 16px}
+#pure-query-main .finder-options label {display:grid;gap:5px;min-width:0;color:#4a4d51;font-size:14px}
+#pure-query-main .finder-options .pc-form-actions {grid-column:1/-1;max-width:300px}
+html:root body.ap-site.pure-art-theme #pure-query-main .catalog-finder :is(input,select) {border-radius:4px!important;font-size:16px!important}
+html:root body.ap-site.pure-art-theme #pure-query-main .catalog-finder .ap-button,html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-actions>.ap-button {border-radius:4px!important;font-size:14px}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-result-count,html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card :is(p,.pc-compare) {font-size:14px!important}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-image {aspect-ratio:1/1.08;border:0;border-radius:5px;background:#dad9d7}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-image::after {content:none}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-image img {transform:none;mix-blend-mode:normal;filter:grayscale(1)}
+html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card h3 {font-size:clamp(16px,1.4vw,22px)!important;text-transform:none}
+@media(max-width:650px){
+ html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
+ html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-actions {grid-template-columns:1fr;gap:4px}
+ html:root body.ap-site.pure-art-theme #pure-query-main [data-public-catalog] .pc-card-actions>.ap-button {font-size:14px;min-height:44px}
+}

@@ -1,35 +1,71 @@
 'use strict';
 
-// Serialized into the existing storefront closure, so catalog/cart data stays authoritative.
-function homeHero() {
- const picks=[['retatrutide','20mg','sculpture'],['bpc-157','10mg','ring'],['ghk-cu','50mg','glass']].map(([id,size,scene])=>{const p=product(id);return p?{p,v:p.variants.find(v=>v.size===size)||p.variants[0],scene}:null;}).filter(Boolean);
- return `<section class="pa-hero" data-pure-home-hero data-art-hero aria-labelledby="pa-hero-title">
-  <div class="pa-hero-scenes">${picks.map(({scene},i)=>`<div class="pa-hero-scene" data-art-scene="${i}" ${i?'hidden':''} ${i===0?'data-cinema-film':''}><img src="/assets/pure-hero-${scene}.webp" alt="" width="1920" height="1086" ${i?'loading="lazy"':'fetchpriority="high"'} decoding="async">${i===0?'<video data-cinema-video data-src="/assets/pure-hero-orbit.mp4" poster="/assets/pure-hero-sculpture.webp" class="pa-hero-film" aria-hidden="true" muted playsinline loop preload="none" width="1280" height="720"></video><button type="button" class="pa-film-toggle" data-cinema-film-toggle aria-label="Play product film"><span data-cinema-film-label>Play film</span></button>':''}</div>`).join('')}</div>
-  <div class="pa-hero-word" aria-hidden="true">PURE</div>
-  <div class="pa-hero-top"><span><i aria-hidden="true"></i> RESEARCH MATERIALS. A NEW PERSPECTIVE.</span><span>THE PURE COLLECTION / 2026</span></div>
-  <div class="pa-hero-copy"><span class="pa-kicker">CONSIDERED FROM EVERY ANGLE</span><h1 id="pa-hero-title">PURE.<br><span>BY DESIGN.</span></h1><p>Exceptional presentation.<br>Clear documentation. Your next discovery.</p><a class="pa-button pa-button-light nl-primary" href="/shop" data-pure-sale-cta>Shop the collection <span aria-hidden="true">↗</span></a></div>
-  <div class="pa-hero-selection" role="region" aria-roledescription="carousel" aria-label="Featured PURE compounds" tabindex="0">
-   <div class="pa-hero-select-label"><span>EXPLORE THE COLLECTION</span><span data-art-slide-count>01 / ${String(picks.length).padStart(2,'0')}</span></div>
-   <div class="pa-hero-picks" role="group" aria-label="Choose a featured compound">${picks.map(({p,v},i)=>`<button type="button" data-art-select="${i}" aria-pressed="${i===0}" aria-label="Show ${esc(p.name)}"><img src="${esc(image(p,v.size))}" alt="" width="54" height="68" loading="lazy"><span><small>${String(i+1).padStart(2,'0')}</small><strong>${esc(p.name)}</strong><em>${esc(v.size)}</em></span><span aria-hidden="true">↗</span></button>`).join('')}</div>
-   <div class="pa-hero-active-product">${picks.map(({p,v},i)=>`<a href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}" data-art-product-link="${i}" ${i?'hidden':''}><span>Explore ${esc(p.name)} <small>· ${esc(v.size)}</small></span><strong>${priceMarkup(v.price)} <span aria-hidden="true">↗</span></strong></a>`).join('')}</div>
-   <span class="ap-sr" data-art-stage-status role="status" aria-live="polite"></span>
-  </div>
-  <a class="pa-scroll-cue" href="#pure-collection"><span>SCROLL TO DISCOVER</span><span aria-hidden="true">↓</span></a>
- </section>`;
+// The storefront serializes this view into its catalog closure. The initial
+// server paint uses the same image, headline and action as the interactive view.
+function homeHero(staticEntry = false) {
+  const looks = [
+    { tab: 'Collection', first: 'Research', last: 'in focus.', image: 'wide', mobile: 'portrait', alt: 'PURE research collection on a dark glass stage', link: '/shop', action: 'Shop all products' },
+    { tab: 'Packaging', first: 'Inside', last: 'the case.', image: 'case', alt: 'A close view of the PURE presentation case', link: '#inside-the-case', action: 'Explore the packaging' },
+    { tab: 'Testing', first: 'Explore', last: 'the reports.', image: 'optics', alt: 'Optical glass and brushed metal under a studio light', link: '/coas', action: 'View testing reports' }
+  ];
+  const visibleLooks = staticEntry ? looks.slice(0, 1) : looks;
+  const phone = !staticEntry && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699px)')?.matches;
+  return `<section id="pure-studio-stage" class="rb-studio${staticEntry ? ' rb-studio-static' : ''}" data-pure-home-hero${staticEntry ? '' : ' data-art-hero'} aria-label="Explore PURE">
+    <div class="rb-studio-screen">
+      ${visibleLooks.map((look, i) => `<div class="rb-studio-scene" data-art-scene="${i}" ${i ? 'hidden' : ''} ${i === 0 && !staticEntry ? 'data-cinema-film' : ''}>
+        <picture>${look.mobile ? `<source media="(max-width:699px)" srcset="/assets/pure-studio-${look.mobile}.webp">` : ''}<img src="/assets/pure-studio-${look.image}.webp" alt="${look.alt}" width="1728" height="977" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>
+        ${i === 0 && !staticEntry ? `<video data-cinema-video data-src="/assets/pure-studio-${phone ? 'mobile' : 'wide'}.mp4" muted playsinline loop preload="none" aria-hidden="true"></video><button class="rb-film-control" type="button" data-cinema-film-toggle aria-label="Play film"><span class="rb-film-icon" aria-hidden="true"></span><span class="ap-sr" data-cinema-film-label>Play film</span></button>` : ''}
+      </div>`).join('')}
+      <div class="rb-studio-copy">
+        <p class="rb-studio-label">Laboratory use only</p>
+        ${visibleLooks.map((look, i) => `<div class="rb-studio-caption" data-art-product-link="${i}" ${i ? 'hidden' : ''}>
+          <${i === 0 ? 'h1' : 'h2'} class="rb-studio-title">${look.first} <em>${look.last}</em></${i === 0 ? 'h1' : 'h2'}>
+          <a class="rb-action${i === 0 ? ' nl-primary' : ''}" href="${look.link}" ${i === 0 ? 'data-pure-sale-cta' : ''}>${look.action}</a>
+        </div>`).join('')}
+      </div>
+    </div>
+    ${staticEntry ? `<div class="rb-studio-switcher rb-studio-placeholder" aria-hidden="true">${looks.map(l => `<span>${l.tab}</span>`).join('')}</div><noscript><p class="rb-no-script">Browse <a href="/shop">all products</a>. Enable JavaScript to choose strengths and add to your cart.</p></noscript>` : `<div class="rb-studio-switcher pa-hero-selection" role="region" aria-roledescription="carousel" aria-label="Collection, packaging and testing" tabindex="0">
+      ${looks.map((look, i) => `<button type="button" data-art-select="${i}" aria-label="Show ${look.tab}" aria-pressed="${i === 0}">${look.tab}</button>`).join('')}
+      <span class="ap-sr" data-art-stage-status role="status" aria-live="polite"></span>
+    </div>`}
+  </section>`;
 }
 
 function home() {
- const featured=['retatrutide','bpc-157','ghk-cu','nad','tirzepatide','semaglutide'].map(product).filter(Boolean);
- return `<div class="pa-home">${homeHero()}
-  <section class="pa-assurance" aria-label="Shopping information"><a href="/coas"><span>01</span> Product documentation <b aria-hidden="true">↗</b></a><a href="/shipping-policy"><span>02</span> Free shipping over ${priceMarkup(250,{trimWhole:true})} <b aria-hidden="true">↗</b></a><a href="/contact"><span>03</span> Direct order support <b aria-hidden="true">↗</b></a><div data-cinema-reviews>${homeReviewSummary()}</div></section>
-  <section class="pa-collection" id="pure-collection"><div class="pa-section-heading"><div><span class="pa-kicker">01 / THE COLLECTION</span><h2>FIND YOUR<br><span>NEXT.</span></h2></div><div><p>A considered collection.<br>Exact strengths. Straightforward ordering.</p><a class="pa-text-link" href="/shop">Explore all products <span aria-hidden="true">↗</span></a></div></div><div class="pa-selected-products" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="pa-collection-footer"><span>YOUR RESEARCH. YOUR SELECTION.</span><a class="pa-button" href="/shop">The complete collection <span aria-hidden="true">↗</span></a></div></section>
-  <section class="pa-assembly" data-art-story aria-labelledby="pa-assembly-title"><div class="pa-assembly-sticky"><div class="pa-assembly-media"><img src="/assets/pure-packaging-assembly.webp" alt="PURE magnetic case, fitted insert, four vials and individual packaging in an exploded presentation" width="1920" height="1086" loading="lazy" decoding="async"><video data-art-scrub data-src="/assets/pure-assembly-film.mp4" poster="/assets/pure-packaging-assembly.webp" muted playsinline preload="none" width="1280" height="720" aria-hidden="true"></video></div><div class="pa-assembly-heading"><span class="pa-kicker">02 / FORM &amp; FUNCTION</span><h2 id="pa-assembly-title">EVERY<br>DETAIL.<br><span>CONSIDERED.</span></h2></div><div class="pa-story-captions"><div data-art-chapter="0"><span>01 — THE PRESENTATION</span><h3>First impressions.<br>Lasting details.</h3><p>A rigid magnetic-close case, included with every order.</p></div><div data-art-chapter="1" hidden><span>02 — THE ORGANIZATION</span><h3>Everything.<br>In its place.</h3><p>A fitted insert. A considered home for every vial.</p></div><div data-art-chapter="2" hidden><span>03 — THE COMPLETE PICTURE</span><h3>PURE.<br>Inside and out.</h3><p>Explore the collection. Choose the strengths for your research.</p></div></div><div class="pa-story-foot"><div class="pa-story-steps" role="group" aria-label="Packaging details"><button type="button" data-art-story-step="0" aria-pressed="true" aria-label="View the presentation"><span>01</span></button><button type="button" data-art-story-step="1" aria-pressed="false" aria-label="View the organization"><span>02</span></button><button type="button" data-art-story-step="2" aria-pressed="false" aria-label="View the complete picture"><span>03</span></button></div><span class="pa-story-scroll-label">SCROLL TO EXPLORE</span><a class="pa-text-link" href="/shop">Find your selection <span aria-hidden="true">↗</span></a></div></div></section>
-  <section class="pa-documentation"><div class="pa-documentation-art"><img src="/assets/pure-material-study.webp" alt="Macro view of PURE glass, brushed metal and label detail" width="1920" height="1086" loading="lazy" decoding="async"><span>THE CLOSER YOU LOOK.</span></div><div class="pa-documentation-copy"><span class="pa-kicker">03 / CLARITY, BY DESIGN</span><h2>THE DETAILS<br>ARE OPEN.</h2><p>Know what you’re ordering. Explore original supplier reports by compound and strength.</p><a class="pa-button" href="/coas">Open the testing library <span aria-hidden="true">↗</span></a><small>Supplier reports describe the tested sample. Request the certificate for your fulfilled lot when you order.</small></div></section>
-  <section class="pa-pathways"><div class="pa-section-heading"><div><span class="pa-kicker">04 / YOUR WAY TO PURE</span><h2>THINK AHEAD.<br><span>MAKE IT PURE.</span></h2></div><p>From a single selection to a larger project.<br>Choose the way you order.</p></div><div class="pa-pathway-grid"><a href="/bulk-orders" class="pa-pathway"><span>01 / VOLUME</span><h3>MORE.<br>FOR LESS.</h3><p>Build a bulk order across compounds and strengths.</p><strong>Explore bulk orders <b aria-hidden="true">↗</b></strong><span class="pa-pathway-number" aria-hidden="true">01</span></a><a href="/subscribe-and-save" class="pa-pathway"><span>02 / CONTINUITY</span><h3>YOUR NEXT<br>CHAPTER.</h3><p>Build a recurring selection for your research.</p><strong>Subscribe &amp; Save <b aria-hidden="true">↗</b></strong><span class="pa-pathway-number" aria-hidden="true">02</span></a></div></section>
-  <div class="pa-home-faq">${homeFAQ()}</div><div class="pa-home-club">${homeEmailUpdates()}</div>
- </div>`;
+  const featured = ['retatrutide', 'bpc-157', 'ghk-cu', 'nad', 'tirzepatide', 'semaglutide'].map(product).filter(Boolean);
+  const caseSteps = [
+    { tab: 'Case', title: 'The magnetic case', description: 'Every order includes a rigid magnetic-close case. Lift the lid to find your selection inside.', image: 'pure-studio-case', alt: 'Detail of the PURE presentation case' },
+    { tab: 'Insert', title: 'The fitted insert', description: 'Each vial has its own place in the fitted insert, keeping the selection organized in transit.', image: 'pure-four-vial-case', alt: 'Open PURE case showing four vials arranged in a fitted insert' },
+    { tab: 'Vials', title: 'The labeled vials', description: 'Compare the compound and strength on each label with your order. Request the certificate for your fulfilled lot with your order.', image: 'pure-material-study', alt: 'Macro study of the printed PURE vial label and glass' }
+  ];
+  return `<div id="pure-studio-home">
+    ${homeHero()}
+    <section id="pure-collection" class="rb-shop" aria-labelledby="rb-shop-title">
+      <div class="rb-section-head"><h2 id="rb-shop-title">Featured compounds</h2><a class="rb-quiet-link" href="/shop">View all products</a></div>
+      <div class="rb-product-rail" id="nl-featured" aria-label="Featured compounds">${featured.map(p => card(p, { featured: true, quickAdd: true })).join('')}</div>
+      <div class="rb-rail-nav" data-home-rail-controls hidden><div class="rb-rail-meter" aria-hidden="true"><i></i></div><button type="button" data-home-rail-step="-1" aria-label="Previous products" aria-controls="nl-featured" disabled><span aria-hidden="true">‹</span></button><button type="button" data-home-rail-step="1" aria-label="Next products" aria-controls="nl-featured"><span aria-hidden="true">›</span></button></div>
+    </section>
+    <section class="rb-ordering" aria-labelledby="rb-ordering-title"><div class="rb-section-head"><h2 id="rb-ordering-title">Ways to order</h2></div>
+      <div class="rb-paths">
+        <a href="/bulk-orders" class="rb-path"><img alt="" loading="lazy" decoding="async" width="900" height="560" src="/assets/pure-four-vial-case.webp"><span class="rb-path-copy"><strong>Bulk orders</strong><span>Build a larger order by compound and strength.</span><b>Explore bulk pricing</b></span></a>
+        <a href="/subscribe-and-save" class="rb-path"><img alt="" loading="lazy" decoding="async" width="900" height="560" src="/assets/pure-hero-ring.webp"><span class="rb-path-copy"><strong>Subscribe &amp; Save</strong><span>Set up a recurring selection with monthly invoicing.</span><b>Build a monthly order</b></span></a>
+      </div></section>
+    <section class="rb-unbox" id="inside-the-case" data-art-story aria-labelledby="rb-unbox-title">
+      <header class="rb-section-head"><h2 id="rb-unbox-title">Inside the case</h2></header>
+      <div class="rb-unbox-body pa-assembly-sticky"><div class="rb-unbox-looks">${caseSteps.map((step, i) => `<div class="rb-unbox-look" data-art-chapter="${i}" ${i ? 'hidden' : ''}><img src="/assets/${step.image}.webp" width="1440" height="960" loading="lazy" decoding="async" alt="${step.alt}"><div><h3>${step.title}</h3><p>${step.description}</p></div></div>`).join('')}</div>
+        <div class="rb-step-buttons" role="group" aria-label="Inspect the packaging">${caseSteps.map((step, i) => `<button type="button" data-art-story-step="${i}" aria-pressed="${i === 0}">${step.tab}</button>`).join('')}</div>
+      </div></section>
+    <section class="rb-services" aria-label="Order information">
+      <a href="/coas"><strong>Testing reports</strong><span>Browse supplier reports by compound and strength.</span></a>
+      <a href="/shipping-policy"><strong>Free shipping over ${priceMarkup(250,{trimWhole:true})}</strong><span>View destinations, delivery options and eligibility.</span></a>
+      <a href="/contact"><strong>Order support</strong><span>Get help with an order or lot documentation.</span></a>
+      <div data-cinema-reviews>${homeReviewSummary()}</div>
+    </section><div class="rb-faq">${homeFAQ()}</div><div class="rb-club">${homeEmailUpdates()}</div>
+  </div>`;
 }
 
-function staticHero(){return `<section class="pa-hero pa-hero-static" data-pure-home-hero><div class="pa-hero-scenes"><div class="pa-hero-scene"><img src="/assets/pure-hero-sculpture.webp" alt="Sculptural PURE vial and polished silver ribbon" width="1920" height="1086" fetchpriority="high"></div></div><div class="pa-hero-word" aria-hidden="true">PURE</div><div class="pa-hero-top"><span>RESEARCH MATERIALS. A NEW PERSPECTIVE.</span><span>THE PURE COLLECTION / 2026</span></div><div class="pa-hero-copy"><span class="pa-kicker">CONSIDERED FROM EVERY ANGLE</span><h1>PURE.<br><span>BY DESIGN.</span></h1><p>Exceptional presentation.<br>Clear documentation. Your next discovery.</p><a class="pa-button pa-button-light nl-primary" href="/shop">Shop the collection <span aria-hidden="true">↗</span></a></div><noscript><p class="pa-noscript">Browse <a href="/shop">all products</a>. Enable JavaScript to select strengths and use the cart.</p></noscript></section>`;}
+function staticHero() {
+  return homeHero(true);
+}
 
-module.exports={homeHero,home,staticHero};
+module.exports = { homeHero, home, staticHero };
