@@ -1240,3 +1240,52 @@ html[data-display-currency]:not([data-display-currency="USD"]) body.ap-site :is(
 }
 .pure-flow-assembly { border-radius: 1.4rem; overflow: hidden; }
 .pure-flow-close > :is(h2,a) { position: relative; }
+
+.pure-flow-progress { display: none; }
+.pure-flow-finale {
+  display: flex; justify-content: center; align-items: center;
+  width: min(82vw,34rem); min-height: 15rem; isolation: isolate;
+}
+.pure-flow-finale img { width: 39%; height: auto; }
+.pure-flow-finale img + img { margin-left: -11%; }
+.pure-flow-finale img:nth-child(2) { z-index: 1; }
+.pure-flow-close { min-height: 90svh; align-content: center; }
+.pure-flow-assembly { min-height: min(75vw,29rem); }
+.pure-flow-scan {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(112deg,transparent 29%,#fff3 49%,transparent 71%);
+}
+.pure-flow-panel { min-height: 43svh; align-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .pure-flow-progress {
+      display: block; position: fixed; inset: auto 0 0; z-index: 101; height: 3px;
+      background: #ddd; mix-blend-mode: difference; pointer-events: none;
+      transform-origin: left; animation: pure-flow-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+    .pure-flow .pure-bogo-vial:not(.pure-bogo-vial-free) {
+      animation: pure-flow-first-vial linear both; animation-timeline: view(); animation-range: exit 0% exit 95%;
+    }
+    .pure-flow .pure-bogo-vial-free {
+      animation: pure-flow-second-vial linear both; animation-timeline: view(); animation-range: exit 0% exit 95%;
+    }
+    .pure-flow .pure-bogo-art { animation: none; }
+    .pure-flow-selection:not([data-direction]) .pure-flow-vial img {
+      animation: pure-flow-product-reveal linear both; animation-timeline: view(); animation-range: entry 5% entry 92%;
+    }
+    .pure-flow-assembly .pure-flow-scan { animation: pure-flow-scan linear both; animation-timeline: view(); animation-range: entry 2% cover 60%; }
+    .pure-flow-bulk .pure-flow-assembly img:nth-of-type(1) { --assembly-x: -8rem; --assembly-y: 5rem; --assembly-angle: -34deg; }
+    .pure-flow-bulk .pure-flow-assembly img:nth-of-type(2) { --assembly-x: 0rem; --assembly-y: -9rem; --assembly-angle: 22deg; }
+    .pure-flow-bulk .pure-flow-assembly img:nth-of-type(3) { --assembly-x: 8rem; --assembly-y: 6rem; --assembly-angle: 38deg; }
+    .pure-flow-panel > div { animation: pure-flow-panel-in linear both; animation-timeline: view(); animation-range: entry 5% entry 100%; }
+    .pure-flow-finale { animation: pure-flow-product-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 95%; }
+    .pure-flow-close > :is(h2,a) { animation: pure-flow-panel-in linear both; animation-timeline: view(); animation-range: entry 5% entry 100%; }
+  }
+}
+@keyframes pure-flow-progress { from { transform: scaleX(0); } }
+@keyframes pure-flow-first-vial { to { translate: 24% 35%; rotate: 16deg; scale: .78; opacity: .18; } }
+@keyframes pure-flow-second-vial { to { translate: -24% 30%; rotate: -16deg; scale: .76; opacity: .18; } }
+@keyframes pure-flow-product-reveal { from { transform: translateY(26%) rotate(-13deg) scale(.62); opacity: .18; } }
+@keyframes pure-flow-scan { from { transform: translateX(-90%); } to { transform: translateX(90%); } }
+@keyframes pure-flow-panel-in { from { transform: translateY(2rem); opacity: .42; } }

@@ -368,7 +368,7 @@
 
  function home(){
   const inquiryForm=window.AltaWorkspace?.inquiryForm;
-  return `<div class="pure-flow">
+  return `<div class="pure-flow"><div class="pure-flow-progress" aria-hidden="true"></div>
     ${homeHero()}
     <section id="products" class="pure-flow-products" aria-labelledby="pure-flow-products-title">
       <header class="pure-flow-heading"><h2 id="pure-flow-products-title">The collection.</h2><a href="/coas">View COAs</a></header>
@@ -380,12 +380,12 @@
       <details id="catalog" class="pure-flow-catalog"><summary>Browse all products</summary>${shop()}</details>
     </section>
     <div id="bulk-orders" class="pure-flow-bulk">
-      <div class="pure-flow-assembly" aria-hidden="true">${flowLighting('bulk')}${showcaseProducts.slice(0,3).map(p=>`<img src="${esc(image(p,p.variants[0].size))}" alt="" width="1081" height="1455" loading="lazy">`).join('')}</div>
+      <div class="pure-flow-assembly" aria-hidden="true"><span class="pure-flow-scan"></span>${flowLighting('bulk')}${showcaseProducts.slice(0,3).map(p=>`<img src="${esc(image(p,p.variants[0].size))}" alt="" width="1081" height="1455" loading="lazy">`).join('')}</div>
       ${homeBulkPromo(catalog)}
     </div>
     <section id="partner-program" class="pure-flow-panel"><div><h2>Partner with PURE.</h2><p>Tell us about your audience, organization, or proposed collaboration.</p><a href="/partner-terms.html">Partner terms</a></div><details class="pure-flow-inquiry"><summary>Start a partnership inquiry</summary>${inquiryForm?.('partner')||''}</details></section>
     <section id="contact" class="pure-flow-panel"><div><h2>Let’s talk.</h2><p>Get help with an order, research documentation, or a bulk request.</p><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a></div><details class="pure-flow-inquiry"><summary>Send a message</summary>${inquiryForm?.('contact')||''}</details></section>
-    <section class="pure-flow-close">${flowLighting('closing')}<h2>Explore PURE.</h2><a class="pure-flow-button" href="#products">Shop products</a></section>
+    <section class="pure-flow-close">${flowLighting('closing')}<div class="pure-flow-finale" aria-hidden="true">${showcaseProducts.slice(0,3).map(p=>`<img src="${esc(image(p,p.variants[0].size))}" alt="" width="1081" height="1455" loading="lazy">`).join('')}</div><h2>Explore PURE.</h2><a class="pure-flow-button" href="#products">Shop products</a></section>
   </div>`;
  }
 
