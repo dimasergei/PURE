@@ -22,7 +22,9 @@ On 2026-12-02 the owner explicitly authorized acceptance of the Google Business 
 
 The shipping checkout currently has only carrier shipping. A future paid local checkout needs coordinated server/database quote validation, postal eligibility, local stock, reviewed taxes and pickup/local delivery fulfillment transitions. This page deliberately uses the existing durable inquiry workflow.
 
-Google Search Console is being connected for the current `https://getpurelabs.com/` URL-prefix property under the owner's signed-in account. `config/site.ts` contains Google's public HTML verification token, and the SEO build preserves it on the homepage without duplicate tags. After deployment, complete verification and submit `https://getpurelabs.com/sitemap.xml`; this is separate from Google Business Profile's physical-location video verification.
+Google Search Console ownership was verified on 2026-12-02 for the current `https://getpurelabs.com/` URL-prefix property under the owner's signed-in account. `config/site.ts` contains Google's public HTML verification token, and the SEO build preserves it on the homepage without duplicate tags. Google accepted `https://getpurelabs.com/sitemap.xml` with status **Success** and 71 discovered pages. The `/local` URL inspection returned **Indexing requested** and confirmed placement in the priority crawl queue; this does not mean it is already indexed. Website ownership verification is separate from Google Business Profile's physical-location video verification.
+
+Production release `233e31ea74aa71223b51ed0158709a5e3da677e2` reached READY and was aliased to `getpurelabs.com` on 2026-12-02. Live checks confirmed the local page, public contact details, hours/service-area schema, homepage verification tag, sitemap entry, inquiry asset and delivery-choice interaction. The public page is https://getpurelabs.com/local. A real production inquiry was not submitted because it would notify staff; durable submission/error handling was tested with mocks.
 
 ## Honest reviews and sharing
 
