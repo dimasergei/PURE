@@ -169,7 +169,7 @@
 
  function partnerCommissions(summary,events){
   return `<section class="ae-panel"><h3>Commission summary</h3>
-    ${partnerMetrics([['Total commission',money(summary.earned_cents||0)],['Eligible for payout',money(summary.eligible_cents||0)],['Paid',money(summary.paid_cents||0)]])}
+    ${partnerMetrics([['Total commission',money(summary.earned_cents||0)],['Eligible total',money(summary.eligible_cents||0)],['Paid',money(summary.paid_cents||0)]])}
     ${partnerMetrics([['First-order commission','40%'],['Repeat-order commission','10%'],['Lifetime orders incl. reversals',summary.orders||0]])}
    </section>
    <section class="ae-panel"><h3>Referral activity</h3>
@@ -179,15 +179,47 @@
    </section>`;
  }
 
+ const payoutMethodLabel=method=>method==='usdc_polygon'?'USDC · Polygon PoS':'Bank transfer';
+ function partnerPayoutHistory(payouts){
+  if(!Array.isArray(payouts)||!payouts.length)return '';
+  return `<section class="ae-panel"><h3>Payout history</h3><div class="rd-payout-history">${payouts.map(payout=>{
+   const destination=payout.destination||{},crypto=payout.method==='usdc_polygon';
+   const state=({prepared:'In review',processing:'Processing',paid:'Paid',canceled:'Canceled'})[payout.status]||'Pending';
+   return `<article class="rd-payout-entry"><div class="rd-payout-entry-head"><strong>${money(payout.amount_cents)}</strong><span class="rd-payout-state" data-state="${esc(payout.status)}">${state}</span></div><p>${payoutMethodLabel(payout.method)}${crypto?' · '+(Number(payout.amount_cents)/100).toFixed(2)+' USDC':''}</p><p class="rd-payout-destination">${crypto?esc(destination.address||''):esc([destination.bank_name,destination.account_type,destination.last4?'ending in '+destination.last4:''].filter(Boolean).join(' · '))}</p>${payout.tx_hash?`<details><summary>Transaction reference</summary><code class="rd-payout-destination">${esc(payout.tx_hash)}</code></details>`:payout.reference?`<p>Reference: <span class="rd-payout-destination">${esc(payout.reference)}</span></p>`:''}${['prepared','processing'].includes(payout.status)?'<p class="dc-note">This payout uses the details shown here. Wallet changes apply to future payouts. Contact support before a transfer if these details need a correction.</p>':''}</article>`;
+  }).join('')}</div></section>`;
+ }
  function partnerWallet(d,summary,notice){
+  const preference=d.payout_preference,method=preference?.method||'bank',address=preference?.address||'';
+  const reserved=(d.payouts||[]).filter(payout=>['prepared','processing'].includes(payout.status)).reduce((total,payout)=>total+Number(payout.amount_cents||0),0);
   return `<section class="ae-panel"><h3>Payout balances</h3>
-    ${partnerMetrics([['Accruing / on hold',money(summary.pending_cents||0)],['Eligible for payout',money(summary.eligible_cents||0)],['Total paid',money(summary.paid_cents||0)]])}
+    ${partnerMetrics([['Accruing / on hold',money(summary.pending_cents||0)],['Eligible total',money(summary.eligible_cents||0)],['Total paid',money(summary.paid_cents||0)]])}
+    ${reserved?`<p class="dc-note">The eligible total includes ${money(reserved)} reserved for the payout below.</p>`:''}
    </section>
    <section class="ae-panel"><h3>Payout method</h3>
-    ${d.bank?`<p>Direct deposit · ${esc(d.bank.bank_name)} · ${esc(d.bank.account_type)} ending in ${esc(d.bank.last4)}</p>`:'<p>Add your US bank details to receive partner commissions.</p>'}
+    ${preference?`<p><strong>${payoutMethodLabel(method)}</strong>${method==='usdc_polygon'?`<br><span class="rd-payout-destination">${esc(address)}</span>`:d.bank?` · ${esc(d.bank.bank_name)} · ${esc(d.bank.account_type)} ending in ${esc(d.bank.last4)}`:''}</p>`:'<p>Choose bank transfer or optional USDC on Polygon.</p>'}
     <p role="status">${esc(notice)}</p>
+    <details><summary>${preference?'Change payout method':'Choose payout method'}</summary>
+     <form class="ap-form rd-payout-preference">
+      <label>Receive commissions by<select name="method"><option value="bank" ${method==='bank'?'selected':''}>Bank transfer · USD</option><option value="usdc_polygon" ${method==='usdc_polygon'?'selected':''}>Native USDC · Polygon PoS</option></select></label>
+      <p class="dc-note" data-bank-preference ${method==='bank'?'':'hidden'}>${d.bank?'Your saved US bank details will be used for future payouts.':'Save your US bank details below, then select bank transfer here.'}</p>
+      <fieldset class="rd-crypto-fields" ${method==='usdc_polygon'?'':'hidden disabled'}>
+       <legend>Native USDC on Polygon PoS</legend>
+       <p class="dc-note">1 USDC for each US$1 of commission. PURE covers the blockchain sending fee. Your receiving service may charge separate fees.</p>
+       <label>Receiving address<input name="address" value="${esc(address)}" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="42" minlength="42" pattern="0x[0-9a-fA-F]{40}" required placeholder="0x…"></label>
+       <label>Confirm receiving address<input name="confirm_address" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="42" minlength="42" pattern="0x[0-9a-fA-F]{40}" required placeholder="Re-enter the full address"></label>
+       <p class="dc-note">Use a wallet or exchange that accepts native USDC on Polygon PoS. USDC.e and other networks are not supported. Address format checks do not verify ownership. Transfers cannot be reversed.</p>
+       ${d.crypto_payout_available===false?'<p class="dc-note">USDC payout processing is temporarily unavailable. You may save your preference or choose bank transfer.</p>':''}
+      </fieldset>
+      <label class="ap-checkbox-label"><input name="authorized" type="checkbox" required><span data-payout-consent>${method==='usdc_polygon'?'I control or am authorized to receive at this address, and my receiving service supports native USDC on Polygon PoS.':'I authorize PURE to pay my commissions to the US bank account I have saved.'}</span></label>
+      <label class="ap-checkbox-label"><input name="accepted" type="checkbox" required><span>I accept the <a href="/partner-terms.html" target="_blank" rel="noopener">Partner Terms</a> (${esc(d.terms?.version||'')}) for this payout method.</span></label>
+      <button class="ap-button" ${method==='bank'&&!d.bank?'disabled':''}>Save payout method</button><p role="status"></p>
+     </form>
+    </details>
+   </section>
+   <section class="ae-panel"><h3>US bank details</h3>
+    ${d.bank?`<p>${esc(d.bank.bank_name)} · ${esc(d.bank.account_type)} ending in ${esc(d.bank.last4)}</p>`:'<p>Add bank details if you prefer bank transfer.</p>'}
     ${d.bank_setup_available?'':'<p>Secure bank setup is temporarily unavailable.</p>'}
-    <details><summary>${d.bank?'Change payout details':'Set up payout details'}</summary>
+    <details><summary>${d.bank?'Change bank details':'Add bank details'}</summary>
      <form class="ap-form rd-bank-form">
       <div class="rd-bank-fields">
        <label>Name on bank account<input name="holder" maxlength="120" required autocomplete="name"></label>
@@ -201,13 +233,14 @@
        <label>Confirm account number<input name="confirm_account" type="password" inputmode="numeric" pattern="[0-9]{4,17}" maxlength="17" required autocomplete="off"></label>
       </div>
       <label class="ap-checkbox-label"><input name="authorized" type="checkbox" required> I confirm that I control this account and authorize PURE to use these details for partner commission deposits.</label>
-      <p class="dc-note">Bank details are encrypted and displayed with only the last four account digits. Saving does not initiate a transfer or debit. For a bank outside the US, contact support for payout setup.</p>
-      <button class="ap-button" ${d.bank_setup_available?'':'disabled data-unavailable="true"'}>Save payout details</button>
+      <p class="dc-note">Bank details are encrypted and displayed with only the last four account digits. Saving does not verify ownership, initiate a transfer or change your payout method. For a bank outside the US, contact support for payout setup.</p>
+      <button class="ap-button" ${d.bank_setup_available?'':'disabled data-unavailable="true"'}>Save bank details</button>
       <p role="status"></p>
      </form>
     </details>
    </section>
-   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum $100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms →</a></section>`;
+   ${partnerPayoutHistory(d.payouts)}
+   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum US$100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms →</a></section>`;
  }
 
  const partnerTabs=[['overview','Overview'],['commissions','Commissions'],['wallet','Wallet']];
@@ -305,6 +338,42 @@
     };
    }
 
+   const preferenceForm=root.querySelector('.rd-payout-preference');
+   const preferenceMethod=preferenceForm.elements.method;
+   const syncPayoutMethod=()=>{
+    const crypto=preferenceMethod.value==='usdc_polygon';
+    const fields=preferenceForm.querySelector('.rd-crypto-fields');
+    fields.hidden=!crypto;fields.disabled=!crypto;
+    preferenceForm.querySelector('[data-bank-preference]').hidden=crypto;
+    preferenceForm.querySelector('[data-payout-consent]').textContent=crypto?
+     'I control or am authorized to receive at this address, and my receiving service supports native USDC on Polygon PoS.':
+     'I authorize PURE to pay my commissions to the US bank account I have saved.';
+    preferenceForm.querySelector('button').disabled=!crypto&&!d.bank;
+   };
+   preferenceMethod.onchange=()=>{
+    preferenceForm.elements.authorized.checked=false;
+    preferenceForm.elements.accepted.checked=false;
+    preferenceForm.querySelector('[role=status]').textContent='';
+    syncPayoutMethod();
+   };
+   for(const field of ['address','confirm_address'])preferenceForm.elements[field].oninput=()=>preferenceForm.elements.confirm_address.setCustomValidity('');
+   preferenceForm.onsubmit=async event=>{
+    event.preventDefault();
+    const button=preferenceForm.querySelector('button'),status=preferenceForm.querySelector('[role=status]');
+    if(button.disabled)return;
+    const method=preferenceMethod.value,crypto=method==='usdc_polygon';
+    const address=preferenceForm.elements.address.value.trim(),confirmation=preferenceForm.elements.confirm_address.value.trim();
+    if(crypto&&address.toLowerCase()!==confirmation.toLowerCase())preferenceForm.elements.confirm_address.setCustomValidity('The receiving addresses must match.');
+    if(!preferenceForm.reportValidity())return;
+    button.disabled=true;preferenceMethod.disabled=true;status.textContent='Saving your payout method…';
+    try{
+     if(!d.terms?.version)throw Error('Current payout terms are unavailable. Reload before saving.');
+     await request('partner=dashboard',{action:'save_payout_preference',method,...(crypto?{address,confirm_address:confirmation}:{}),authorized:preferenceForm.elements.authorized.checked,accepted:preferenceForm.elements.accepted.checked,terms_version:d.terms.version},auth);
+     await partner(root,auth,'wallet','Payout method saved. Changes apply to future payouts.');
+     root.querySelector('[data-partner-tab=wallet]')?.focus();
+    }catch(error){status.textContent=error.message;preferenceMethod.disabled=false;syncPayoutMethod();}
+   };
+
    const bank=root.querySelector('.rd-bank-form');
    bank.onsubmit=async event=>{
     event.preventDefault();
@@ -314,7 +383,7 @@
     try{
      await request('partner=dashboard',{...Object.fromEntries(new FormData(bank)),action:'save_bank',authorized:bank.elements.authorized.checked},auth);
      bank.reset();
-     await partner(root,auth,'wallet','Payout details saved securely.');
+     await partner(root,auth,'wallet','Bank details saved securely. '+(d.payout_preference?.method==='bank'?'Changes apply to future payouts.':'Choose bank transfer above to use these details for payouts.'));
      root.querySelector('[data-partner-tab=wallet]')?.focus();
     }catch(error){
      bank.querySelector('[role=status]').textContent=error.message;

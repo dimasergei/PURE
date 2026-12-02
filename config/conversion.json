@@ -48,7 +48,7 @@
   "annual_saving_percent": 20,
   "automatic_renewal": false,
   "partner": {
-    "version": "partner-2026-11-v1",
+    "version": "partner-2026-12-v2",
     "first_order_bps": 4000,
     "repeat_order_bps": 1000,
     "customer_discount_bps": 2000,

@@ -613,6 +613,38 @@ html:root body.ap-site .account-card .rd-partner-dashboard .ap-button-secondary 
   gap: .75rem;
 }
 .rd-partner-dashboard .rd-bank-form .dc-note { margin: 0; font-size: .78rem; }
+.rd-partner-dashboard .rd-payout-preference { gap: .75rem; margin-top: .4rem; }
+.rd-partner-dashboard .rd-crypto-fields { display: grid; gap: .75rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.rd-partner-dashboard .rd-crypto-fields legend { font-size: .8rem; font-weight: 700; margin-bottom: .5rem; }
+.rd-partner-dashboard .rd-payout-preference [hidden] { display: none !important; }
+.rd-payout-destination { overflow-wrap: anywhere; word-break: break-word; font-variant-numeric: tabular-nums; }
+.rd-partner-dashboard .rd-payout-preference input[name="address"],
+.rd-partner-dashboard .rd-payout-preference input[name="confirm_address"] { font-family: monospace; font-size: .82rem; }
+.rd-payout-history { display: grid; gap: .7rem; margin-top: .7rem; }
+.rd-payout-entry { border: 1px solid #e5e5e5; border-radius: 8px; padding: .8rem; min-width: 0; }
+.rd-payout-entry-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.rd-payout-state { display: inline-block; font-size: .72rem; font-weight: 650; border-radius: 20px; padding: .25rem .55rem; background: #f1f1f1; color: #333; }
+.rd-payout-state[data-state="paid"] { background: #111; color: #fff; }
+.rd-payout-entry p:last-child { margin-bottom: 0; }
+.rd-payout-admin #partner-records { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.rd-payout-admin [hidden] { display: none !important; }
+.rd-payout-admin .rd-partner-record { margin: 0; padding: clamp(1rem, 3vw, 1.5rem); }
+.rd-payout-admin .rd-payout-stage { margin-top: 1rem; border-top: 1px solid #e5e5e5; padding-top: 1rem; }
+.rd-payout-admin .rd-payout-stage h3 { margin: 0; font-size: 1rem; }
+.rd-payout-admin .rd-payout-stage .ap-form { max-width: 42rem; gap: .75rem; margin: 1rem 0 0; }
+.rd-payout-admin .rd-payout-stage input:not([type="checkbox"]),
+.rd-payout-admin .rd-payout-stage select { width: 100%; min-width: 0; box-sizing: border-box; }
+.rd-payout-admin .rd-payout-stage .ap-checkbox-label { display: flex; align-items: flex-start; gap: .6rem; line-height: 1.5; }
+.rd-payout-admin .rd-payout-stage input[type="checkbox"] { width: 16px; flex: 0 0 16px; margin-top: .2rem; }
+.rd-payout-admin .rd-payout-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.rd-payout-admin .rd-payout-actions button { min-height: 44px; margin: 0; }
+.rd-payout-snapshot { margin: 1rem 0; display: grid; gap: .5rem; }
+.rd-payout-snapshot > div { display: grid; grid-template-columns: minmax(6.5rem, .7fr) minmax(0, 2fr); gap: .75rem; }
+.rd-payout-snapshot dt { color: #666; font-size: .8rem; }
+.rd-payout-snapshot dd { margin: 0; font-size: .86rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rd-payout-admin .rd-bank-reveal { padding: .8rem; margin-top: .5rem; background: #f6f6f6; border-radius: 8px; }
+.rd-payout-admin .rd-bank-reveal:empty { display: none; }
+.rd-payout-admin [role="status"]:empty { margin: 0; }
 
 @media (min-width: 850px) {
   .rd-partner-dashboard .rd-partner-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -30,7 +30,7 @@ const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-con
     <article><span>01</span><h3>Join</h3><p>Sign in with a verified PURE account, accept the terms and choose your referral code. Enrollment is free.</p></article>
     <article><span>02</span><h3>Refer a research team</h3><p>Share your link with laboratory research organizations and disclose that you earn a commission. The first valid referral link is remembered for ${partner.cookie_days} days.</p></article>
     <article><span>03</span><h3>Track orders</h3><p>A new customer’s first qualifying paid order links them to your account. Follow each commission from pending to eligible to paid in your dashboard.</p></article>
-    <article><span>04</span><h3>Receive payouts</h3><p>Delivered orders become eligible on the first day of the following month (UTC). PURE processes monthly payouts manually once your eligible balance reaches ${payoutMinimum} USD.</p></article>
+    <article><span>04</span><h3>Receive payouts</h3><p>Choose bank transfer or optional native USDC on Polygon in your Wallet. Delivered orders become eligible on the first day of the following month (UTC). PURE processes monthly payouts manually once your eligible balance reaches ${payoutMinimum} USD.</p></article>
   </div>
 </section>
 <section class="ap-container nl-partner-details">

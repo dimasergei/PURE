@@ -171,9 +171,10 @@ test('owner sees every listed partner’s performance through one batched report
   try{
     const w=dom.window;
     w.fetch=async()=>({ok:true,json:async()=>res.body});
+    let open;
+    w.PureAdminAuth={authenticated:true,role:'ADMIN',impersonating:null,fetch:(...args)=>w.fetch(...args),bindForm(options){open=options.onAuthenticated;}};
     w.eval(readFileSync(join(__dirname,'../admin-partners.js'),'utf8'));
-    const form=w.document.querySelector('form');form.elements.password.value=password;
-    await form.onsubmit({preventDefault(){}});
+    await open();
     const cards=[...w.document.querySelectorAll('article')];
     assert.equal(cards.length,2);
     assert.match(cards[0].textContent,/5 new link starts · 2 paid orders · 1 delivered/);assert.match(cards[0].textContent,/\$180.00 commissionable sales · \$60.00 commission accrued/);
