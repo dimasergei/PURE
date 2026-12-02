@@ -5,16 +5,18 @@ const fs = require('node:fs'), path = require('node:path'), { randomUUID } = req
 const { PGlite } = require('@electric-sql/pglite');
 const { normalizeCommand } = require('../lib/standalone-inventory');
 const directory = path.join(__dirname, '../supabase/migrations');
-const migration = fs.readFileSync(path.join(directory, '20261130112750_core_conflict_sqlstate.sql'), 'utf8');
+const migrationFile = '20261130112750_core_conflict_sqlstate.sql';
+const migration = fs.readFileSync(path.join(directory, migrationFile), 'utf8');
 const read = name => fs.readFileSync(path.join(directory, name), 'utf8');
 const pattern = /(errcode\s*=\s*)'40001'/gi;
 
-// Load the reviewed real function definitions, retaining their original bodies.
+// Load the reviewed real function definitions as they existed immediately before
+// this migration. Later migrations must not overwrite its historical fixture.
 // Non-exercised commerce dependencies need not exist to inspect a PL/pgSQL body;
 // real stock, shipping and account schemas are installed for behavioral checks.
 function definitions() {
   const latest = new Map();
-  for (const file of fs.readdirSync(directory).filter(file => file.endsWith('.sql')).sort()) {
+  for (const file of fs.readdirSync(directory).filter(file => file.endsWith('.sql') && file < migrationFile).sort()) {
     const sql = read(file);
     for (const match of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\(/gi)) {
       const suffix = sql.slice(match.index), opening = /\bas\s+(\$\w*\$)/i.exec(suffix);
