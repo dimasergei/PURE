@@ -11,7 +11,7 @@
 .fh-home .fh-cover {
   position:relative; isolation:isolate; display:grid; grid-template-rows:auto minmax(32px,1fr) auto;
   min-height:calc(100dvh - var(--fs-header,56px) - var(--fs-dock,60px));
-  padding:clamp(18px,3.1vh,48px) var(--fh-gutter) max(20px,3vh); color:white; background:#0a0b0b;
+  padding:clamp(18px,3.1dvh,48px) var(--fh-gutter) max(20px,3dvh); color:white; background:#0a0b0b;
 }
 .fh-film { position:relative; overflow:hidden; isolation:isolate; width:100%; height:100%; background:#161615; }
 .fh-film picture,.fh-film img,.fh-film video { display:block; position:absolute; inset:0; width:100%; height:100%; max-width:none; object-fit:cover; }
@@ -23,13 +23,13 @@
 .fh-film-toggle { display:grid; place-items:center; position:absolute; right:12px; bottom:12px; z-index:2; width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border:1px solid #ffffff8a; border-radius:50%; background:#0a0a0aca; color:white; cursor:pointer; }
 .fh-film-toggle span { width:0; height:0; margin-left:2px; border-style:solid; border-color:transparent transparent transparent currentColor; border-width:5px 0 5px 8px; }
 .fh-film-toggle[data-playing=true] span { width:8px; height:11px; margin:0; border:0 solid currentColor; border-width:0 2px; }
-.fh-cover .fh-film-toggle { right:var(--fh-gutter); bottom:auto; top:clamp(20px,3vh,46px); }
+.fh-cover .fh-film-toggle { right:var(--fh-gutter); bottom:auto; top:clamp(20px,3dvh,46px); }
 .fh-cover-type,.fh-cover-foot { position:relative; width:min(100%,650px); pointer-events:none; }
 .fh-cover-foot { grid-row:3; }
 .fh-cover-foot a { pointer-events:auto; }
 .fh-cover h1 { color:#f6f6f1; padding-right:36px; font-size:clamp(2.7rem,12.3vw,5.3rem); font-weight:690; line-height:.87; letter-spacing:-.08em; text-transform:uppercase; }
 .fh-cover h1 span { color:var(--fh-acid); }
-.fh-proof { display:inline-flex; align-items:center; gap:10px; min-width:44px; min-height:44px; width:max-content; padding:0 12px; margin:0 0 7px; border:1px solid #ffffff65; border-radius:24px; background:#0a0c0ab3; color:white; font-size:.86rem; font-weight:560; text-decoration:none; }
+.fh-proof { display:inline-flex; align-items:center; gap:10px; min-width:44px; min-height:44px; width:max-content; max-width:100%; padding:5px 12px; margin:0 0 7px; border:1px solid #ffffff65; border-radius:24px; background:#0a0c0ab3; color:white; font-size:.86rem; font-weight:560; text-decoration:none; }
 .fh-file-icon { position:relative; width:12px; height:14px; border:1px solid #e8e8df; }
 .fh-file-icon::after { position:absolute; content:""; left:2px; top:4px; width:6px; height:4px; border-block:1px solid #e8e8df; }
 .fh-cover-foot p { max-width:36ch; color:#f0f0ea; font-size:clamp(.97rem,2vw,1.15rem); line-height:1.4; letter-spacing:-.016em; }

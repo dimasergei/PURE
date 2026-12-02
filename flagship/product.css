@@ -7,13 +7,18 @@
 .fd-gallery {display:flex;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;overflow-x:auto;scrollbar-width:none;min-width:0;height:clamp(183px,43vw,280px)}
 .fd-gallery::-webkit-scrollbar {display:none}
 .fd-slide {position:relative;flex:0 0 100%;scroll-snap-align:start;isolation:isolate;overflow:hidden;width:100%;height:100%;background:#1a1c1a}
-.fd-slide::after {content:"";z-index:1;position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#171917 0%,#171917f4 33%,#17191777 54%,transparent 70%)}
+.fd-slide::after {content:"";z-index:1;position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#171917 0%,#171917f4 34%,#171917b8 52%,transparent 72%)}
 .fd-disc {position:absolute;left:76%;top:48%;height:89%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #f8faf260;background:radial-gradient(ellipse at 30% 23%,#fff 0,#d8dbd4 27%,#9ba199 60%,#70786f 83%,#cbd0c6);box-shadow:inset 2px 0 8px #fdfdf69c,0 9px 30px #0006}
 .fd-slide img {display:block;width:100%;height:100%;object-fit:cover}
 .fd-vial img {position:absolute;inset:0 auto 0 76%;width:auto;max-width:none;height:100%;aspect-ratio:1081/1455;object-fit:contain;transform:translateX(-50%);filter:grayscale(1)}
 .fd-vial img[src*="/products-pure/"] {clip-path:polygon(36% 8.9%,43% 8%,51% 7.7%,60% 8.2%,67% 9.8%,70.5% 11.9%,70.7% 17.8%,68.4% 19%,69.2% 24.3%,68.1% 26%,64.7% 28%,64.7% 30.6%,69% 33%,72.6% 38%,73% 83%,72.3% 86%,70% 88%,65% 88.8%,38% 88.8%,30% 88%,27.5% 86%,27% 82%,27.5% 39%,29% 36%,32% 33%,36.4% 31%,36.4% 28%,32% 26%,31% 24.5%,32.4% 19%,29.3% 17.8%,29.5% 12%,31.2% 10.7%)}
 .fd-label img {position:absolute;left:39%;width:68%;object-fit:cover;object-position:50% 56%;filter:grayscale(1)}
-.fd-case img {object-position:62% 50%}
+.fd-case :is(img,video) {object-position:62% 50%}
+.fd-case video {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
+.fd-case[data-film-ready=true] video {opacity:1}
+.fd-film-control {position:absolute;right:10px;bottom:10px;z-index:2;min-height:44px;min-width:84px;padding:0 12px;display:inline-flex;justify-content:center;align-items:center;color:white;background:#151715e6;border:1px solid #ffffff80;border-radius:22px;font-size:13px;font-weight:600;touch-action:manipulation}
+.fd-film-control:focus-visible {outline:2px solid white;outline-offset:2px}
+.fd-film-control[hidden] {display:none}
 .fd-gallery-controls {display:flex;justify-content:flex-end;padding:0 12px;gap:4px;background:#1d201e;border-top:1px solid #ffffff22}
 .fd-gallery-controls button {min-height:44px;min-width:44px;padding:0 10px;line-height:1.2;font-size:13px;font-weight:520;color:#bfc5be;border-bottom:2px solid transparent}
 .fd-gallery-controls button[aria-pressed=true] {color:white;border-bottom-color:var(--acid)}

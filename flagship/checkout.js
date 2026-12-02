@@ -99,7 +99,7 @@
    const items=F.lines(),free=quote?.pricing?.bogo_campaign?.free_units||[];
    find('[data-fx-count]').textContent=items.reduce((n,x)=>n+x.qty,0)+' selected';
    find('[data-fx-lines]').innerHTML=items.map(x=>{const line=quote?.pricing?.lines?.find(v=>v.id===x.id&&v.size===x.size&&v.qty===x.qty),bonus=free.find(v=>v.id===x.id&&v.size===x.size);
-    return '<div class="fx-item"><img src="'+e(F.image(F.product(x.id),x.size))+'" alt="" width="46" height="58"><span><strong>'+e(x.name)+'</strong><small>'+e(x.size)+' · Qty '+x.qty+(bonus?' + '+e(bonus.qty)+' free':'')+'</small></span><b>'+e(Number.isSafeInteger(line?.gross_cents)?C.money(line.gross_cents,currency()):amount(Math.round(x.price*100)*x.qty))+'</b></div>';}).join('')+(quote?.pricing?.bundled_items||[]).map(x=>'<div class="fc-row"><span>'+e(x.name)+' '+e(x.size)+'</span><strong>Included</strong></div>').join('')+'<a class="fx-edit" href="/cart">Edit items</a>';
+    return '<div class="fx-item"><img src="'+e((F.thumbnail||F.image)(F.product(x.id),x.size))+'" alt="" width="46" height="58"><span><strong>'+e(x.name)+'</strong><small>'+e(x.size)+' · Qty '+x.qty+(bonus?' + '+e(bonus.qty)+' free':'')+'</small></span><b>'+e(Number.isSafeInteger(line?.gross_cents)?C.money(line.gross_cents,currency()):amount(Math.round(x.price*100)*x.qty))+'</b></div>';}).join('')+(quote?.pricing?.bundled_items||[]).map(x=>'<div class="fc-row"><span>'+e(x.name)+' '+e(x.size)+'</span><strong>Included</strong></div>').join('')+'<a class="fx-edit" href="/cart">Edit items</a>';
    find('[data-fx-totals]').innerHTML=quote?C.rows(quote,v=>C.money(v,currency())):'';
    find('[data-fx-total]').textContent=quote?C.money(quote.total_cents,currency())+' '+currency():'Calculating…';
    find('[data-fx-currency]').textContent='Checkout amounts are in '+currency()+'.';find('[data-fx-clear]').hidden=!state.code;
@@ -110,6 +110,7 @@
   }
   async function refresh(candidate=state.code,edited=false){
    if(locked)return;
+   if(!F.lines().length){revision++;empty();return;}
    const turn=++revision,fingerprint=C.key(),current=()=>!locked&&turn===revision&&fingerprint===C.key()&&form.isConnected;
    quote=null;submit.disabled=true;status.textContent='';find('[data-fx-coupon-status]').textContent='';find('[data-fx-refresh]').hidden=true;drawDelivery();summaryLines();
    if(!state.method||!state.shipping){find('[data-fx-total]').textContent='Unavailable';return;}

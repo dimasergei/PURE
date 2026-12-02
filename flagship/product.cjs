@@ -10,6 +10,25 @@ const serviceIcons={
  delivery:'<path d="M2 6h12v10H2zm12 4h4l4 5v1h-8"/> <circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
  case:'<path d="m3 8 9-5 9 5v10l-9 4-9-4zm0 0 9 5 9-5m-9 5v9"/>'
 };
+// The same product URL serves all strengths. Resolve a requested size as soon
+// as the HTML is parsed, including when deferred application scripts are slow.
+function selectInitialSize(variants){
+ const size=new URLSearchParams(location.search).get('size');
+ if(!size||size===variants[0].size)return;
+ const v=variants.find(row=>row.size===size);
+ if(!v)return;
+ const root=document.currentScript.previousElementSibling;
+ for(const radio of root.querySelectorAll('[name="fd-strength"]'))radio.checked=radio.value===v.size;
+ for(const img of root.querySelectorAll('[data-fd-image]')){
+  img.src=v.src;
+  img.alt=root.querySelector('h1').textContent+' '+v.size+(img.closest('.fd-label')?', label detail':', full product view');
+ }
+ for(const node of root.querySelectorAll('[data-fd-list],[data-fd-total],[data-fd-dock-total]'))node.textContent=v.price;
+ root.querySelector('[data-fd-strength]').textContent=v.size;
+ root.querySelector('[data-fd-dock-strength]').textContent=v.size+' · 1 unit';
+ root.querySelector('[data-fd-breakdown]').textContent='Per unit · '+v.price;
+ for(const a of root.querySelectorAll('[data-fd-coa]')){const url=new URL(a.href);url.searchParams.set('size',v.size);a.href=url.pathname+url.search;}
+}
 function renderProduct({product:p,catalog=[]}) {
  const v=p.variants[0],unit=money(v.price),isSupply=p.category==='supplies';
  const sizeLabel=isSupply?'Size':'Strength',src=esc(art(p,v)),docs='/coas?product='+encodeURIComponent(p.id)+'&amp;size='+encodeURIComponent(v.size);
@@ -26,12 +45,12 @@ function renderProduct({product:p,catalog=[]}) {
   <nav class="fd-breadcrumb" aria-label="Breadcrumb"><a href="/shop">All products</a><span aria-hidden="true">/</span><span>${isSupply?'Laboratory supplies':'Research compounds'}</span></nav>
   <div class="fd-spread">
    <section class="fd-stage" aria-label="Product gallery">
-    <div class="fd-gallery" tabindex="0" role="region" aria-label="${esc(p.name)} photographs">
+    <div class="fd-gallery" tabindex="0" role="region" aria-label="${esc(p.name)} gallery">
      <figure class="fd-slide fd-vial"><div class="fd-disc" aria-hidden="true"></div><img data-fd-image src="${src}" alt="${imageLabel}, full product view" width="1081" height="1455" fetchpriority="high" decoding="async"></figure>
      <figure class="fd-slide fd-label"><img data-fd-image src="${src}" alt="${imageLabel}, label detail" width="1081" height="1455" decoding="async" loading="lazy"></figure>
-     <figure class="fd-slide fd-case" id="fd-packaging"><img src="/assets/pure-studio-case.webp" alt="PURE presentation case with its fitted insert" width="1080" height="806" loading="lazy" decoding="async"></figure>
+     <figure class="fd-slide fd-case" id="fd-packaging"><img src="/assets/flagship/mechanism.webp" alt="Machined detail of the PURE presentation case" width="1104" height="828" loading="lazy" decoding="async"><video id="fd-packaging-film" muted playsinline loop preload="none" data-fd-film="/assets/flagship/mechanism.mp4" aria-label="Presentation case film"></video><button hidden type="button" class="fd-film-control" data-fd-film-toggle aria-controls="fd-packaging-film" aria-label="Play packaging film">Play film</button></figure>
     </div>
-    <div class="fd-gallery-controls" role="group" aria-label="Choose photograph">${['Product','Label detail','Packaging'].map((label,i)=>`<button type="button" data-fd-slide="${i}" aria-pressed="${i===0}">${label}</button>`).join('')}</div>
+    <div class="fd-gallery-controls" role="group" aria-label="Choose gallery view">${['Product','Label detail','Packaging'].map((label,i)=>`<button type="button" data-fd-slide="${i}" aria-pressed="${i===0}">${label}</button>`).join('')}</div>
    </section>
    <header class="fd-heading"><p>${isSupply?'Laboratory supply':'Research compound'}</p><h1>${esc(p.name)}</h1><div class="fd-intro-price"><strong data-fd-list>${unit}</strong><span>per unit · <b data-fd-strength>${esc(v.size)}</b></span></div></header>
    <section class="fd-config" aria-labelledby="fd-order-title"><h2 class="fs-sr" id="fd-order-title">Select your order</h2>
@@ -46,6 +65,7 @@ function renderProduct({product:p,catalog=[]}) {
     <div class="fd-quantity"><label for="fd-quantity">Quantity</label><div><button type="button" data-fd-step="-1" aria-label="Decrease quantity">−</button><input id="fd-quantity" type="number" inputmode="numeric" step="1" min="1" max="100" value="1"><button type="button" data-fd-step="1" aria-label="Increase quantity">+</button></div></div>
     <div class="fd-quote"><div><span data-fd-total-label>Item total</span><strong data-fd-total>${unit}</strong></div><p data-fd-breakdown>${unit} per unit</p><p data-fd-saving hidden></p></div>
     <button type="button" class="fd-cta" data-fd-submit><span data-fd-cta-label>Add to cart</span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 7h14l1 14H4L5 7Zm3 0V5a4 4 0 0 1 8 0v2M9 14h6m-3-3v6"/></svg></button>
+    <aside class="fo-product" data-fo-slot="product" aria-label="Current offer for your selection" hidden></aside>
     <p class="fd-bulk-note" data-fd-bulk-note hidden>Review your bulk order before checkout. Sign-in is required for bulk pricing.</p><p role="status" class="fd-status" data-fd-status></p>
     <noscript><p>Enable JavaScript to configure your order. <a href="${docs}">View testing reports</a>.</p></noscript>
    </section>
@@ -58,6 +78,6 @@ function renderProduct({product:p,catalog=[]}) {
   </div></section>
   ${related.length?`<section class="fd-related"><header><h2>In the same collection</h2><a href="/shop">Shop all</a></header><div>${related.map(x=>`<a class="fd-related-item" href="/product/${encodeURIComponent(x.id)}?size=${encodeURIComponent(x.variants[0].size)}"><img alt="" width="65" height="76" src="${esc(art(x,x.variants[0]))}" loading="lazy"><div><strong>${esc(x.name)}</strong><span>${esc(x.variants[0].size)} · <span data-fd-related-price="${x.variants[0].price}">${esc(money(x.variants[0].price))}</span></span></div></a>`).join('')}</div></section>`:''}
   <aside class="fd-dock" aria-label="Current selection"><a href="#fd-order-title" data-fd-edit><span data-fd-dock-strength>${esc(v.size)} · 1 unit</span><strong data-fd-dock-total>${unit}</strong></a><button type="button" class="fd-cta" data-fd-submit><span data-fd-cta-label>Add to cart</span></button></aside>
- </article>`;
+ </article>${p.variants.length>1?`<script>(${selectInitialSize.toString()})(${JSON.stringify(p.variants.map(x=>({size:x.size,src:art(p,x),price:money(x.price)}))).replace(/</g,'\\u003c')})</script>`:''}`;
 }
 module.exports={renderProduct};

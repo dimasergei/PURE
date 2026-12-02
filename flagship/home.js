@@ -7,13 +7,40 @@
   const connection = navigator.connection;
   const automatic = () => !reduced.matches && !connection?.saveData;
   const players = new Map();
-  const refresh = () => players.forEach(p => p.sync());
+  let preferred = null;
+  let active = null;
+  let pageActive = true;
+  function refresh() {
+    const foreground = pageActive && !document.hidden;
+    if (!mobile.matches) {
+      players.forEach(player => player.sync(foreground));
+      return;
+    }
+    if (!foreground || !preferred?.eligible()) preferred = null;
+    let winner = preferred;
+    if (foreground && !winner) {
+      const middle = window.innerHeight / 2;
+      let nearest = Infinity;
+      for (const [panel,player] of players) {
+        if (!player.eligible()) continue;
+        const bounds = panel.getBoundingClientRect();
+        // Keep the incumbent through very small shifts between adjacent panels.
+        const distance = Math.abs(bounds.top + bounds.height / 2 - middle) - (player === active ? 32 : 0);
+        if (distance < nearest) { nearest = distance; winner = player; }
+      }
+    }
+    active = winner;
+    // Stop the former decoder before starting its successor.
+    players.forEach(player => { if (player !== winner) player.sync(false); });
+    winner?.sync(true);
+  }
 
   function mountFilm(panel) {
     const video = panel.querySelector('video');
     const button = panel.querySelector('[data-fh-film-toggle]');
     let visible = false, choice = '', current = '', pending = false, blocked = false, failed = false;
     let sequence = 0;
+    video.autoplay = false;
     function paint() {
       const playing = !video.paused || pending;
       button.dataset.playing = String(playing);
@@ -30,12 +57,12 @@
       video.load();
       panel.dataset.ready = 'false';
     }
-    function sync() {
+    function sync(selected) {
       const source = mobile.matches && video.dataset.phone ? video.dataset.phone : video.dataset.wide;
       if (current && source !== current) { release(); failed = false; blocked = false; }
       const permit = automatic() || choice === 'play';
       if (!permit) release();
-      if (!visible || document.hidden || !permit || choice === 'pause' || failed || blocked) {
+      if (!selected || !visible || document.hidden || !permit || choice === 'pause' || failed || blocked) {
         if (!video.paused || pending) { sequence++; pending = false; video.pause(); }
         paint();
         return;
@@ -66,7 +93,8 @@
       blocked = false;
       // A user can press Play before the first intersection delivery.
       visible = true;
-      sync();
+      preferred = choice === 'play' ? player : null;
+      refresh();
     });
     video.addEventListener('playing', () => { panel.dataset.ready = 'true'; paint(); });
     video.addEventListener('pause', paint);
@@ -75,12 +103,14 @@
       failed = true;
       release();
       paint();
+      refresh();
     });
     button.hidden = false;
     const player = {
       sync,
-      setVisible(value) { visible = value; sync(); },
-      preferencesChanged() { choice = ''; blocked = false; sync(); }
+      eligible() { return visible && !failed && !blocked && choice !== 'pause' && (automatic() || choice === 'play'); },
+      setVisible(value) { visible = value; },
+      preferencesChanged() { choice = ''; blocked = false; }
     };
     players.set(panel, player);
   }
@@ -90,7 +120,10 @@
   };
   home.querySelectorAll('[data-fh-film]').forEach(mountFilm);
   if ('IntersectionObserver' in window) {
-    const films = new IntersectionObserver(entries => entries.forEach(e => players.get(e.target)?.setVisible(e.isIntersecting)), {threshold:.04});
+    const films = new IntersectionObserver(entries => {
+      entries.forEach(e => players.get(e.target)?.setVisible(e.isIntersecting && e.intersectionRatio > 0));
+      refresh();
+    }, {threshold:[0,.05,.2,.4,.6,.8,1]});
     players.forEach((_,panel) => films.observe(panel));
     const reveals = new IntersectionObserver(entries => entries.forEach(entry => {
       if (!entry.isIntersecting) return;
@@ -99,12 +132,13 @@
     }), {threshold:.09});
     home.querySelectorAll('[data-fh-reveal]').forEach(el => reveals.observe(el));
   }
-  const changed = () => players.forEach(p => p.preferencesChanged());
+  const changed = () => { preferred = null; players.forEach(p => p.preferencesChanged()); refresh(); };
   reduced.addEventListener?.('change', changed);
   connection?.addEventListener?.('change', changed);
   mobile.addEventListener?.('change', refresh);
   document.addEventListener('visibilitychange', refresh);
-  window.addEventListener('pageshow', refresh);
+  window.addEventListener('pagehide', () => { pageActive = false; refresh(); });
+  window.addEventListener('pageshow', () => { pageActive = true; refresh(); });
 
   fetch('/api/customer-config?reviews=summary').then(r => r.ok ? r.json() : null).then(summary => {
     if (!Number.isSafeInteger(summary?.count) || summary.count < 1 ||

@@ -56,9 +56,14 @@
       "source": "/:policy(commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)",
       "destination": "/:policy.html"
     },
+    { "source": "/checkout", "has": [{ "type": "query", "key": "plan" }], "destination": "/account.html" },
+    { "source": "/checkout", "has": [{ "type": "query", "key": "period" }], "destination": "/account.html" },
+    { "source": "/checkout", "has": [{ "type": "query", "key": "bulk", "value": "1" }], "destination": "/account.html" },
+    { "source": "/checkout", "has": [{ "type": "query", "key": "member_stack", "value": "1" }], "destination": "/account.html" },
+    { "source": "/checkout", "has": [{ "type": "query", "key": "balance", "value": "1" }], "destination": "/account.html" },
     {
       "source": "/checkout",
-      "destination": "/account.html"
+      "destination": "/flagship-checkout.html"
     },
     {
       "source": "/account",

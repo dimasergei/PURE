@@ -130,6 +130,46 @@
   });
   const gallery=get('.fd-gallery'),slides=all('[data-fd-slide]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const packaging=get('#fd-packaging'),film=get('[data-fd-film]'),filmToggle=get('[data-fd-film-toggle]');
+  let filmVisible=false,manualPlay=false,manualPause=false;
+  function playFilm(){
+    if(!film.hasAttribute('src'))film.src=film.dataset.fdFilm;
+    film.muted=true;
+    film.play().catch(()=>{});
+  }
+  function updateFilm(){
+    const allow=manualPlay||(!reduced.matches&&!navigator.connection?.saveData&&!manualPause);
+    if(filmVisible&&!document.hidden&&allow)playFilm();
+    else film.pause();
+  }
+  function filmLabel(){
+    filmToggle.textContent=film.paused?'Play film':'Pause film';
+    filmToggle.setAttribute('aria-label',film.paused?'Play packaging film':'Pause packaging film');
+  }
+  filmToggle.hidden=false;
+  filmToggle.addEventListener('click',()=>{
+    manualPlay=film.paused;manualPause=!manualPlay;
+    if(manualPlay)playFilm();else film.pause();
+  });
+  film.addEventListener('play',filmLabel);
+  film.addEventListener('playing',()=>{packaging.dataset.filmReady='true';});
+  film.addEventListener('pause',filmLabel);
+  film.addEventListener('error',()=>{
+    delete packaging.dataset.filmReady;
+    filmToggle.hidden=true;
+  });
+  if('IntersectionObserver' in window){
+    const visibility=new IntersectionObserver(([entry])=>{
+      filmVisible=entry.intersectionRatio>=.5;
+      if(!filmVisible)manualPlay=false;
+      updateFilm();
+    },{threshold:[0,.5]});
+    visibility.observe(packaging);
+  }
+  reduced.addEventListener('change',()=>{manualPlay=false;updateFilm();});
+  navigator.connection?.addEventListener?.('change',()=>{manualPlay=false;updateFilm();});
+  document.addEventListener('visibilitychange',updateFilm);
+  window.addEventListener('pagehide',()=>film.pause());
   function activeSlide(){return Math.max(0,Math.min(slides.length-1,Math.round(gallery.scrollLeft/Math.max(1,gallery.clientWidth))));}
   function showSlide(index){gallery.scrollTo({left:gallery.clientWidth*index,behavior:reduced.matches?'auto':'smooth'});}
   slides.forEach((button,i)=>button.addEventListener('click',()=>showSlide(i)));

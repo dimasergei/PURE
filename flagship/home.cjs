@@ -4,6 +4,7 @@ const { validReport } = require('../supplier-coas.js');
 const supplierReports = require('../data/supplier-coas.json').reports.filter(validReport);
 const defaultCatalog = require('../lib/catalog.json');
 const imageRows = require('../assets/products-pure/manifest.json');
+const {thumbnail} = require('./thumb.cjs');
 const checkout = require('../config/checkout.json');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
@@ -15,7 +16,7 @@ function price(value) {
 function film(name, alt, hero = false) {
   const asset = '/assets/flagship/' + (hero ? 'hero-wide' : name);
   return `<div class="fh-film${hero ? ' fh-film-cover' : ''}" data-fh-film>
-    <picture>${hero ? '<source media="(max-width:699px)" srcset="/assets/flagship/hero-mobile.webp" width="882" height="1568">' : ''}<img src="${asset}.webp" width="1728" height="972" alt="${esc(alt)}" ${hero ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>
+    <picture>${hero ? '<source media="(max-width:699px)" srcset="/assets/flagship/hero-mobile.webp" width="882" height="1568">' : ''}<img src="${asset}.webp" width="${hero ? 1728 : 1104}" height="${hero ? 972 : 828}" alt="${esc(alt)}" ${hero ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>
     <video data-wide="${asset}.mp4"${hero ? ' data-phone="/assets/flagship/hero-mobile.mp4"' : ''} autoplay muted playsinline loop preload="none" aria-hidden="true"></video>
     <button type="button" class="fh-film-toggle" data-fh-film-toggle aria-label="Play film" hidden><span aria-hidden="true"></span></button>
   </div>`;
@@ -28,7 +29,7 @@ function indexRow(p) {
   const image = imageRows.find(row => row.product_id === p.id && row.size === variants[0].size);
   const productUrl = '/product/' + encodeURIComponent(p.id);
   return `<details class="fh-product" name="fh-index">
-    <summary>${image ? `<img src="/${esc(image.file)}" alt="" width="48" height="54" loading="lazy" decoding="async">` : ''}
+    <summary>${image ? `<img src="${esc(thumbnail(image.file))}" alt="" width="48" height="54" loading="lazy" decoding="async">` : ''}
       <span class="fh-product-title">${esc(p.name)}<small>${variants.length} ${variants.length === 1 ? 'strength' : 'strengths'}</small></span>
       <span class="fh-expand" aria-hidden="true"></span>
     </summary>
@@ -53,6 +54,7 @@ function renderHome({ catalog = defaultCatalog } = {}) {
         <a class="fh-buy" href="/shop">Shop the collection<span class="fh-bag-icon" aria-hidden="true"></span></a>
       </div>
     </section>
+    <aside class="fo-home" data-fo-slot="home" aria-label="Current offers" data-fo-code="${esc(checkout.promotions.coupon)}" data-fo-rate="${offer}" hidden></aside>
     <section class="fh-index fh-wrap" aria-labelledby="fh-index-title" id="compound-index">
       <header class="fh-section-head"><h2 id="fh-index-title">Compound index<span>.</span></h2><a class="fh-underline" href="/shop">View all ${catalog.length} products</a></header>
       <div class="fh-index-grid"><div class="fh-feature-film" data-fh-reveal>${film('showcase','Studio view of the PURE Retatrutide vial')}</div>

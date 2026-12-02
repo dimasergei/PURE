@@ -22,23 +22,19 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
   catalog.push({ id: 'bac-3', name: 'Reconstitution Solution', category: 'supplies', variants: [{ size: '3 mL', price: 14.95 }] });
   const cart = [...initialCart];
   const added = [];
-  const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   window.fetch = async url => ({ ok: true, json: async () => ({ available: monthly && url.endsWith('repeat_orders=status') }) });
-  window.AltaStore = {
-    catalog, cart, esc,
-    addItems: items => added.push(...items),
-    product: id => catalog.find(product => product.id === id),
-    image: product => product?.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp',
-    priceMarkup: amount => '$' + amount.toFixed(2),
-    read: key => JSON.parse(window.localStorage.getItem(key)),
-    write: (key, value) => {
-      window.localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    }
+  let opened = 0;
+  window.Flagship = {
+    catalog,
+    product: id => catalog.find(p => p.id === id),
+    lines: () => cart.map(line => ({id:line.key?.split(':')[0], size:line.key?.split(':')[1], ...line})),
+    thumbnail: p => p?.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp',
+    money: amount => '$' + amount.toFixed(2),
+    add: item => added.push(item),
+    openCart: () => { opened++; }
   };
   window.localStorage.setItem(planKey, JSON.stringify(draft));
-  let opened = 0;
-  document.querySelector('.ap-header [data-action="cart"]').addEventListener('click', () => { opened += 1; });
+  window.eval(fs.readFileSync('flagship/secondary.js', 'utf8'));
   window.eval(planner);
   document.dispatchEvent(new window.Event('DOMContentLoaded'));
   const get = selector => document.querySelector(selector);
@@ -54,10 +50,10 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
 test('preselects the exact linked strength and preserves the locally saved plan', () => {
   const view = openPlanner('?product=alpha&size=10mg', [{ id: 'beta', size: '5mg' }, { id: 'supply', size: '10mL' }]);
   try {
-    assert.equal(view.get('h1').textContent, 'SUBSCRIBE & SAVE.');
+    assert.equal(view.get('h1').textContent, 'Subscribe & Save');
     assert.ok(view.get('aside [data-pss-selection]'));
-    assert.equal(view.get('.pss-benefits').querySelectorAll('li').length, 3);
-    assert.equal(view.get('.pss-benefits a[href="/coas"]'), null);
+    assert.match(view.get('.fs-program-strip').textContent,/3 deliveries/);
+    assert.equal(view.get('.fs-program-strip a[href="/coas"]'), null);
     assert.equal(view.get('[data-pss-count]').textContent, '2 / 4');
     assert.equal(view.get('[data-pss-selection]').querySelectorAll('[data-pss-choose]').length, 2);
     assert.equal(view.card('alpha').querySelector('[data-pss-size][aria-pressed="true"]').dataset.pssSize, '10mg');
@@ -194,13 +190,15 @@ test('the published storefront router leaves the dedicated plan page mounted', a
     window.fetch = async () => ({ ok: true, json: async () => [] });
     window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     window.HTMLDialogElement.prototype.close = function () { this.open = false; };
-    for (const script of ['products.js', 'product-images.js', 'storefront-v2.js']) {
-      window.eval(fs.readFileSync('public-build/' + script, 'utf8'));
+    for (const script of ['flagship/catalog-data.js','flagship/core.js','flagship/secondary.js','subscribe-and-save.js']) {
+      window.eval(fs.readFileSync('public-build/'+script,'utf8'));
     }
     await new Promise(resolve => setTimeout(resolve, 0));
-    window.AltaStore.render();
-    assert.ok(window.document.querySelector('#subscribe-and-save-main [data-pss-planner]'));
-    assert.equal(window.document.querySelector('a.ap-skip').getAttribute('href'), '#subscribe-and-save-main');
+    const planner = window.document.querySelector('#fs-main [data-pss-planner]');
+    assert.ok(planner);
+    assert.equal(planner.dataset.ready,'true');
+    assert.ok(planner.querySelector('[data-pss-product]'));
+    assert.equal(window.document.querySelector('.fs-skip').getAttribute('href'), '#fs-main');
   } finally {
     window.close();
   }
