@@ -12,9 +12,13 @@
   document.cookie=welcomeCookie+'; Max-Age=2592000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
   try{localStorage.removeItem('ap-age-verified');}catch{}
  }
+ function focusHomeShop(){
+  const shop=$('[data-story-shop]')||$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)');
+  shop?.focus({preventScroll:true});
+ }
  function closeWelcome(){
   age.close();
-  $('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
+  focusHomeShop();
  }
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const dictionary={
@@ -392,7 +396,7 @@
    const restoreFocus=hero.contains(document.activeElement);
    hero.outerHTML=homeHero();
    if(welcomeConfirmed&&age?.open)closeWelcome();
-   else if(restoreFocus)$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
+   else if(restoreFocus)focusHomeShop();
    syncHomeFloatingShop();
   }
   for(const item of $$('#nl-featured .ap-product-card,.ap-related .ap-product-card')){

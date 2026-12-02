@@ -2,61 +2,51 @@
 
 import { type ReactNode, useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
-import Lenis from 'lenis';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import 'lenis/dist/lenis.css';
+import type {} from 'gsap';
 
 export default function SmoothScrollProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let release: (() => void) | undefined;
-    const configure = () => {
-      release?.();
-      release = undefined;
-      if (preference.matches) return;
-      const lenis = new Lenis({
-        autoRaf: false, lerp: 0.085, smoothWheel: true, syncTouch: false, anchors: false,
-        prevent: (node) => node instanceof HTMLElement && (
-          node.hasAttribute('data-lenis-prevent') ||
-          node.matches('dialog,[role="dialog"],textarea,select,iframe,.nl-carousel,.pc-table-scroll,[contenteditable="true"]')
-        ),
-      });
-      const advance = (seconds: number) => lenis.raf(seconds * 1000);
-      const refresh = () => { lenis.resize(); ScrollTrigger.refresh(); };
-      const update = () => ScrollTrigger.update();
-      lenis.on('scroll', update);
-      gsap.ticker.add(advance);
-      let frame = 0;
-      const queueRefresh = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(refresh);
+    const root = document.documentElement;
+    root.dataset.pureScroll = 'native';
+    const controller = new AbortController();
+    const { signal } = controller;
+    let frame = 0;
+
+    // Only the home editorial scenes use ScrollTrigger. Other routes keep the
+    // native scroller without loading a timeline or running an idle ticker.
+    if (/^\/(?:index(?:\.html)?|storefront-v2(?:\.html)?)?\/?$/.test(location.pathname)) {
+      const preference = matchMedia('(prefers-reduced-motion: reduce)');
+      let connected = false;
+      const connect = async () => {
+        if (connected || preference.matches) return;
+        connected = true;
+        const plugin = await import('gsap/ScrollTrigger').catch(() => null);
+        if (!plugin || signal.aborted) return;
+        const { ScrollTrigger } = plugin;
+        const refresh = () => {
+          if (signal.aborted || preference.matches || frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (!signal.aborted && !preference.matches && ScrollTrigger.getAll().length) {
+              ScrollTrigger.refresh();
+            }
+          });
+        };
+        // ScrollTrigger measures native wheel, touch, resize and keyboard scroll
+        // itself. Refresh only after the application changes measured content.
+        window.addEventListener('pageshow', refresh, { signal });
+        window.addEventListener('pure:storefront-view', refresh, { signal });
+        document.addEventListener('pure:motion-layout', refresh, { signal });
+        document.fonts?.addEventListener('loadingdone', refresh, { signal });
+        refresh();
       };
-      window.addEventListener('pageshow', queueRefresh);
-      window.addEventListener('load', queueRefresh);
-      window.addEventListener('pure:storefront-view', queueRefresh);
-      document.addEventListener('pure:motion-layout', queueRefresh);
-      document.documentElement.dataset.pureScroll = 'lenis';
-      queueRefresh();
-      release = () => {
-        cancelAnimationFrame(frame);
-        window.removeEventListener('pageshow', queueRefresh);
-        window.removeEventListener('load', queueRefresh);
-        window.removeEventListener('pure:storefront-view', queueRefresh);
-        document.removeEventListener('pure:motion-layout', queueRefresh);
-        gsap.ticker.remove(advance);
-        lenis.off('scroll', update);
-        lenis.destroy();
-        delete document.documentElement.dataset.pureScroll;
-      };
-    };
-    const context = gsap.context(configure);
-    preference.addEventListener('change', configure);
+      void connect();
+      preference.addEventListener('change', connect, { signal });
+    }
     return () => {
-      preference.removeEventListener('change', configure);
-      release?.();
-      context.revert();
+      controller.abort();
+      cancelAnimationFrame(frame);
+      delete root.dataset.pureScroll;
     };
   }, []);
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;

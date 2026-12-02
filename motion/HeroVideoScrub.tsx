@@ -313,7 +313,7 @@ export default function HeroVideoScrub() {
         observer.observe(main,{childList:true});
       }
       const enabled = !reduced.matches && !connection?.saveData;
-      const nextHero = enabled ? main.querySelector<HTMLElement>('[data-pure-home-hero]:not([data-pure-home-pending])') : null;
+      const nextHero = enabled && !main.querySelector('[data-cinematic-story]') ? main.querySelector<HTMLElement>('[data-pure-home-hero]:not([data-pure-home-pending])') : null;
       const nextBox = enabled ? main.querySelector<HTMLElement>('.pure-home-packaging') : null;
       if ((nextHero || nextBox) && !pluginsReady) {
         gsap.registerPlugin(ScrollTrigger,CustomEase);

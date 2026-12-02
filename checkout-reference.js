@@ -54,6 +54,7 @@
   const checkoutApi=body=>window.DirectCheckout.api(auth,body,guest?'guest':'customer');
   try{[data]=await Promise.all([checkoutApi(),locale?.countryReady]);}catch(err){root.replaceChildren(el('p','nlx-error',err.message));return;}
   const {paymentKind,usdcNetwork,usdcNetworkOptions}=window.DirectCheckout;
+  const readOnlyPreview=guest&&data.preview_read_only===true;
   const guestMethodIds=new Set(data.guest_methods||[]);
   const paymentMethods=(data.methods||[]).filter(m=>paymentKind(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
   if(guest&&!paymentMethods.length){const link=el('a','','Sign in to check out');link.href=signIn;root.replaceChildren(el('p','nlx-error','Guest checkout is temporarily unavailable.'),link);return;}
@@ -92,7 +93,7 @@
   else if(state.paymentKind==='interac'&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
   root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
   const div=document.createElement('div');div.className='nlx-page';root.replaceChildren(div);
-  div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p></div><div class="nlx-columns">'
+  div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p>'+(readOnlyPreview?'<p role="status">Preview · payments disabled</p>':'')+'</div><div class="nlx-columns">'
     +'<section class="nlx-left"><nav class="nlx-progress" aria-label="Checkout steps">'+stepTitles.map((s,i)=>'<button type="button" data-nlx-step="'+i+'"><span>'+(i+1)+'</span>'+s+'</button>').join('')+'</nav><form id="nlx-form" novalidate></form></section>'
     +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><div class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span></div>'
     +'<div class="nlx-protect" data-nlx-protection></div><div class="nlx-products" data-nlx-products></div>'
@@ -515,10 +516,10 @@
    all('.nlx-payment-choice',form).forEach(row=>{const chosen=row.querySelector('[name=payment_choice]').value===state.paymentKind;row.querySelector('.nlx-payment-choice-body').hidden=!chosen;row.classList.toggle('nlx-selected',chosen);});
    const network=view('[data-nlx-crypto-network]',form);
    if(network)network.disabled=state.paymentKind!=='crypto'||onePayment||!!lastPlaced;
-   button.disabled=!(method&&currentPreview&&!loadingPreview&&!onePayment&&!lastPlaced&&form.elements.ruo?.checked&&form.elements.responsibility?.checked);
+   button.disabled=readOnlyPreview||!(method&&currentPreview&&!loadingPreview&&!onePayment&&!lastPlaced&&form.elements.ruo?.checked&&form.elements.responsibility?.checked);
    const walletName=state.wallet==='apple'?'APPLE PAY':state.wallet==='google'?'GOOGLE PAY':null;
    const action=method?(state.paymentKind==='interac'?'PLACE ORDER':state.paymentKind==='card'?'CONTINUE TO '+(walletName||'CARD PAYMENT'):'CONTINUE TO CRYPTO PAYMENT'):state.paymentKind==='crypto'&&network?'SELECT A CRYPTO NETWORK':'PAYMENT UNAVAILABLE';
-   button.textContent=action+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents));
+   button.textContent=readOnlyPreview?'PREVIEW · PAYMENTS DISABLED':action+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents));
    const card=paymentMethods.find(m=>paymentKind(m)==='card'&&m.countries?.includes(shippingCountry()));
    // The payment-page Card route has no wallet shortcuts: hide them rather than promise a wallet that is not wired up.
    const pageCard=card?.native_provider==='pure_gateway';
@@ -642,7 +643,7 @@
     all('[name=ruo],[name=responsibility]',form).forEach(control=>control.addEventListener('change',updatePayment));
     view('[data-nlx-place]',form).addEventListener('click',async()=>{
      const method=selectedMethod();
-     if(!method||!currentPreview||loadingPreview||onePayment||lastPlaced||!form.elements.ruo?.checked||!form.elements.responsibility?.checked)return;
+     if(readOnlyPreview||!method||!currentPreview||loadingPreview||onePayment||lastPlaced||!form.elements.ruo?.checked||!form.elements.responsibility?.checked)return;
      onePayment=true;quoteVersion++;lockCheckout();
      try{
       const body={...draft(true),method_id:method.id,research_use:true,consent:true};

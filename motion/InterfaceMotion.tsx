@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { animate, useSpring } from 'framer-motion';
+import { motionCssEase, motionDistance, motionSpring, motionTiming } from './motion-language';
 import './interface.css';
 
 const primaryActions = [
@@ -18,13 +19,9 @@ const panelSelector = '#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu';
 const rowSelector = '.nlc-line, .ap-cart-line';
 const faqSelector = '#faq.pure-home-faq details, .ap-faq details, .nl-bulk-faq-list details, .mx-faq-list details, .pgc-faq details';
 const isFaqPage = () => /^\/faq(?:\.html)?\/?$/.test(location.pathname);
-const panelSpring = { type: 'spring' as const, stiffness: 350, damping: 35, mass: .82 };
-const faqSpring = { type: 'spring' as const, stiffness: 350, damping: 33, mass: .83 };
-const magneticSpring = { stiffness: 390, damping: 27, mass: .53 };
-
 function MagneticButton() {
-  const x = useSpring(0, magneticSpring);
-  const y = useSpring(0, magneticSpring);
+  const x = useSpring(0, motionSpring.control);
+  const y = useSpring(0, motionSpring.control);
 
   useEffect(() => {
     const enabled = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
@@ -57,7 +54,7 @@ function MagneticButton() {
       let removed = false;
       for (const record of records) {
         record.addedNodes.forEach(node => { if (node instanceof Element) track(node); });
-        if (record.removedNodes.length) removed = true;
+        if ([...record.removedNodes].some(node => node instanceof Element)) removed = true;
       }
       if (removed) for (const control of controls) {
         if (!control.isConnected) {
@@ -66,8 +63,18 @@ function MagneticButton() {
       }
     });
     const storefront = document.getElementById('pure-storefront-document') || document.body;
-    track(storefront);
-    mutations.observe(storefront, {childList:true, subtree:true});
+    function configureTracking() {
+      mutations.disconnect();
+      observer.disconnect();
+      controls.forEach(control => control.removeAttribute('data-pure-pressable'));
+      controls.clear();
+      visible.clear();
+      release();
+      if (!enabled.matches) return;
+      track(storefront);
+      mutations.observe(storefront, {childList:true, subtree:true});
+    }
+    configureTracking();
 
     function release() {
       cancelAnimationFrame(frame); frame = 0; point = null;
@@ -143,7 +150,7 @@ function MagneticButton() {
     window.addEventListener('resize', release);
     window.addEventListener('blur', release);
     document.addEventListener('keydown', release);
-    enabled.addEventListener('change', release);
+    enabled.addEventListener('change', configureTracking);
     return () => {
       document.removeEventListener('pointerdown', press);
       window.removeEventListener('pointerup', endPress, true);
@@ -157,7 +164,7 @@ function MagneticButton() {
       window.removeEventListener('resize', release);
       window.removeEventListener('blur', release);
       document.removeEventListener('keydown', release);
-      enabled.removeEventListener('change', release);
+      enabled.removeEventListener('change', configureTracking);
       mutations.disconnect(); observer.disconnect();
       controls.forEach(control => control.removeAttribute('data-pure-pressable'));
       offX(); offY(); release();
@@ -173,15 +180,8 @@ function usePanelsAndFaq() {
     const active = new Map<HTMLElement, () => void>();
     const cart = document.querySelector<HTMLDialogElement>('#ap-cart-dialog');
     const faqs = new Map<HTMLDetailsElement, boolean>();
-    const enteringRows = new Set<string>();
-    const managedPanels = new Set<HTMLDialogElement>();
-    function containScroll(dialog: HTMLDialogElement) {
-      if (!dialog.hasAttribute('data-lenis-prevent')) {
-        dialog.setAttribute('data-lenis-prevent', '');
-        managedPanels.add(dialog);
-      }
-    }
-
+    const quantities = new Map<string, string>();
+    let confirmedSubtotal = '';
     function stop(element: HTMLElement) { active.get(element)?.(); }
     function setMotion(element: HTMLElement, run: (done: () => void) => () => void, finish: () => void) {
       stop(element);
@@ -199,7 +199,7 @@ function usePanelsAndFaq() {
     function present(element: HTMLElement, dx: number, dy: number, delay = 0) {
       setMotion(element, done => {
         const playback = animate(0, 1, {
-          ...panelSpring, delay,
+          ...motionSpring.panel, delay,
           onUpdate(progress) {
             element.style.setProperty('--pure-arrive-x', ((1 - progress) * dx).toFixed(2) + 'px');
             element.style.setProperty('--pure-arrive-y', ((1 - progress) * dy).toFixed(2) + 'px');
@@ -217,32 +217,49 @@ function usePanelsAndFaq() {
       element.dataset.pureArriving = '';
     }
 
+    function signalChange(element: HTMLElement) {
+      if (reduced.matches) return;
+      setMotion(element, done => {
+        const animation = element.animate([
+          {transform:`translateY(${motionDistance.lift}px)`}, {transform:'translateY(0)'},
+        ], {duration:motionTiming.control*1000, easing:motionCssEase});
+        animation.onfinish = done;
+        return () => animation.cancel();
+      }, () => {});
+    }
+
     function rows() {
-      if (!cart?.open || reduced.matches) return;
-      const visible = new Set<string>();
+      if (!cart?.open) return;
+      const latest = new Map<string, string>();
       let sequence = 0;
-      cart.querySelectorAll<HTMLElement>(rowSelector).forEach(row => {
+      for (const row of cart.querySelectorAll<HTMLElement>(rowSelector)) {
         const key = row.querySelector<HTMLElement>('[data-key]')?.dataset.key;
-        if (!key) return;
-        visible.add(key);
-        if (!enteringRows.has(key)) present(row, 0, 13, Math.min(sequence++, 5) * .034);
-      });
-      enteringRows.clear();
-      visible.forEach(key => enteringRows.add(key));
+        if (!key) continue;
+        const quantity = row.querySelector<HTMLInputElement>('.ap-quantity input')?.value ?? '';
+        latest.set(key, quantity);
+        if (reduced.matches) continue;
+        if (!quantities.has(key)) {
+          present(row, 0, motionDistance.item, Math.min(sequence++, 4) * motionTiming.stagger);
+        } else if (quantities.get(key) !== quantity) {
+          const price = row.querySelector<HTMLElement>('.nlc-price strong');
+          if (price) signalChange(price);
+        }
+      }
+      quantities.clear();
+      latest.forEach((value, key) => quantities.set(key, value));
     }
 
     function panel(dialog: HTMLDialogElement) {
-      containScroll(dialog);
-      if (dialog === cart) enteringRows.clear();
+      if (dialog === cart) { quantities.clear(); confirmedSubtotal = ''; }
       stop(dialog);
       if (dialog === cart) {
         for (const element of active.keys()) if (element.matches(rowSelector)) stop(element);
       }
       if (!dialog.open || reduced.matches) return;
-      const distance = Math.min(105, Math.max(58, dialog.clientWidth * .23));
+      const distance = Math.min(motionDistance.panel, dialog.clientWidth * .2);
       if (dialog === cart) { present(dialog, distance, 0); rows(); }
       else if (dialog.id === 'ap-mobile-menu') present(dialog, -distance, 0);
-      else present(dialog, 0, -26);
+      else present(dialog, 0, -motionDistance.item * 2);
     }
     const observer = new MutationObserver(records => {
       for (const record of records) {
@@ -251,13 +268,52 @@ function usePanelsAndFaq() {
       }
     });
     observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open'] });
+    let quantityFocus: { control: HTMLButtonElement; index: number } | undefined;
+    function quantityButtons(step: string | undefined) {
+      return Array.from(cart?.querySelectorAll<HTMLButtonElement>(
+        'button[data-action="cart-quantity"]'
+      ) ?? []).filter(button => button.dataset.step === step);
+    }
+
+    // A native reprice replaces line controls. Restore keyboard focus as soon as
+    // their replacements exist, without changing focus during pointer input.
+    function retainQuantityFocus(event: MouseEvent) {
+      const control = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('button[data-action="cart-quantity"]')
+        : null;
+      quantityFocus = control && event.detail === 0 && document.activeElement === control
+        ? { control, index: quantityButtons(control.dataset.step).indexOf(control) }
+        : undefined;
+    }
+    cart?.addEventListener('click', retainQuantityFocus, true);
+    function restoreQuantityFocus() {
+      if (!quantityFocus || quantityFocus.control.isConnected) return;
+      const {control, index} = quantityFocus;
+      quantityFocus = undefined;
+      if (!cart?.open || (document.activeElement !== document.body && document.activeElement !== cart)) return;
+      const next = quantityButtons(control.dataset.step);
+      const replacement = next.find(button => button.dataset.key === control.dataset.key) ??
+        next[Math.min(index, next.length - 1)] ??
+        cart.querySelector<HTMLElement>('[data-action="close-dialog"]');
+      replacement?.focus({ preventScroll:true });
+    }
     const rowObserver = new MutationObserver(records => {
+      restoreQuantityFocus();
+      // The native checkout renderer updates this CTA only after a verified quote.
+      // Use the final amount already in the DOM, including any currency conversion.
+      if (cart?.open && records.some(record => record.target instanceof Element && record.target.matches('.nlc-proceed'))) {
+        const subtotal = cart.querySelector<HTMLElement>('.nlc-first-subtotal strong');
+        const text = subtotal?.textContent?.trim();
+        if (subtotal && text && text !== confirmedSubtotal) {
+          confirmedSubtotal = text;
+          signalChange(subtotal);
+        }
+      }
       if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
         node instanceof Element && (node.matches(rowSelector) || node.querySelector(rowSelector))))) rows();
     });
     if (cart) rowObserver.observe(cart, { childList: true, subtree: true });
     document.querySelectorAll<HTMLDialogElement>(panelSelector).forEach(dialog => {
-      containScroll(dialog);
       if (dialog.open) panel(dialog);
     });
 
@@ -282,7 +338,7 @@ function usePanelsAndFaq() {
       faqs.set(details, opening);
       setMotion(details, done => {
         const playback = animate(height, end, {
-          ...faqSpring, onUpdate(value) { details.style.height = value.toFixed(2) + 'px'; }, onComplete: done,
+          ...motionSpring.disclosure, onUpdate(value) { details.style.height = value.toFixed(2) + 'px'; }, onComplete: done,
         });
         return () => playback.stop();
       }, () => {
@@ -305,11 +361,11 @@ function usePanelsAndFaq() {
     const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
     if (!reduced.matches && !('onpageswap' in window) && nav?.type === 'navigate' && document.referrer) {
       const main = document.querySelector<HTMLElement>('main');
-      if (main && new URL(document.referrer).origin === location.origin) {
+      if (main && !main.closest('[data-pure-route="cart"]') && new URL(document.referrer).origin === location.origin) {
         const entry = main.animate([
           { transform:'translate3d(0, 26px, 0) scale(.987)', transformOrigin:'50% 0' },
           { transform:'translate3d(0, 0, 0) scale(1)', transformOrigin:'50% 0' }
-        ], {duration:310,easing:'cubic-bezier(.18,.82,.25,1)'});
+        ], {duration:motionTiming.panel*1000,easing:motionCssEase});
         const done = () => active.delete(main);
         active.set(main, () => { entry.cancel(); done(); });
         entry.addEventListener('finish', done, {once:true});
@@ -317,7 +373,7 @@ function usePanelsAndFaq() {
     }
     return () => {
       observer.disconnect(); rowObserver.disconnect();
-      managedPanels.forEach(dialog => dialog.removeAttribute('data-lenis-prevent'));
+      cart?.removeEventListener('click', retainQuantityFocus, true);
       document.removeEventListener('click', toggleFaq);
       window.removeEventListener('pagehide', finishAll);
       reduced.removeEventListener('change', preferenceChange);

@@ -41,9 +41,9 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
 #ap-cart-dialog :is(.nlc-name,.nlc-price,.nlc-size,.nlc-cart-totals,.nlc-first-subtotal,.nlc-bank-discount,.nlc-protection-static,.nlc-delivery-est,.nlc-recs,.nlc-rewards,.nlc-rec-prices,.nlc-pay-divider,.nlc-reward-tip,.nlc-empty-cart,.nlc-empty-product) :is(span,small,strong,a,del),
 #ap-cart-dialog :is(.nlc-size,.nlc-protection-static,.nlc-bank-discount,.nlc-pay-divider) { color: #f2f2f2 !important; }
 #ap-cart-dialog :is(.nlc-reward-tip,.nlc-unit-bonus,.nlc-coupon-fields,.nlc-reward-trigger,.ap-quantity) { border-color: #707070 !important; }
-#ap-cart-dialog .nlc-unit-bonus { background: #173323 !important; color: #bef4cf !important; }
+#ap-cart-dialog .nlc-unit-bonus { background: #202020 !important; color: #fff !important; }
 #ap-cart-dialog .nlc-reward-tip::before { border-top-color: #242424 !important; }
-#ap-cart-dialog .nlc-reward-trigger[data-reached="true"] > span { background-color: #1e7044 !important; color: white !important; }
+#ap-cart-dialog .nlc-reward-trigger[data-reached="true"] > span { background-color: #fff !important; color: #111 !important; }
 #ap-cart-dialog :is(.nlc-cart-totals,.nlc-cart-totals>div,.nlc-rec-prices,.nlc-pay-divider,.nlc-rewards p,.nlc-wallet-area,.nlc-wallet-or,.nlc-reward-stop) { color: #f2f2f2 !important; }
 #ap-cart-dialog .ap-quantity { background: #242424 !important; }
 #ap-cart-dialog .ap-quantity :is(button,input) { color:#fff !important; background:#292929 !important; border-color:#727272 !important; }
@@ -102,19 +102,30 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   :is(body, #pure-storefront-document) > main:first-of-type { view-transition-name: pure-page; }
+  #pure-storefront-document[data-pure-route="cart"] > main { view-transition-name:none; }
   ::view-transition { pointer-events: none; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   ::view-transition-old(root) { display: none; }
   ::view-transition-group(pure-page) { animation:none; isolation:isolate; overflow:clip; }
   ::view-transition-image-pair(pure-page) { background:#000; overflow:clip; }
-  ::view-transition-old(pure-page) { animation:pure-page-recede 340ms cubic-bezier(.2,.72,.25,1) both; transform-origin:50% 0%; }
-  ::view-transition-new(pure-page) { z-index:1; animation:pure-page-uncover 365ms cubic-bezier(.18,.82,.25,1) both; transform-origin:50% 100%; }
+  ::view-transition-old(pure-page) { animation:pure-page-recede var(--pure-motion-panel,.34s) var(--pure-motion-ease,ease-out) both; transform-origin:50% 0%; }
+  ::view-transition-new(pure-page) { z-index:1; animation:pure-page-uncover var(--pure-motion-panel,.34s) var(--pure-motion-ease,ease-out) both; transform-origin:50% 100%; }
 }
 @keyframes pure-page-recede {
   from { transform:translate3d(0,0,0) scale(1); }
-  to { transform:translate3d(0,-3.2vh,0) scale(.976); }
+  to { transform:translate3d(0,-12px,0) scale(.985); }
 }
 @keyframes pure-page-uncover {
-  from { transform:translate3d(0,100vh,0); }
+  from { transform:translate3d(0,24px,0) scale(.995); }
   to { transform:translate3d(0,0,0); }
+}
+
+#ap-cart-dialog :is(.nlc-price, .nlc-first-subtotal) strong { display:inline-block; font-variant-numeric:tabular-nums; }
+@media (prefers-reduced-motion:no-preference) {
+  [data-pure-pressable], .pure-bogo-cta, button[data-action="detail-add"] {
+    transition:scale var(--pure-motion-control,.18s) var(--pure-motion-ease,ease-out);
+  }
+  [data-pure-pressed], :is([data-pure-pressable], .pure-bogo-cta, button[data-action="detail-add"]):active {
+    transition-duration:0s;
+  }
 }

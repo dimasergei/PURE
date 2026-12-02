@@ -44,7 +44,14 @@ module.exports=async(req,res)=>{
  if(url.searchParams.has('marketing'))return require('../lib/admin-marketing')(req,res);
  if(url.searchParams.has('mobile_funnel'))return require('../lib/mobile-funnel').handle(req,res,url.searchParams.get('mobile_funnel'));
  if(url.searchParams.has('guest_interac'))return require('../lib/guest-interac').handle(req,res,url.searchParams.get('guest_interac'));
- if(url.searchParams.has('checkout'))return require('../lib/direct-checkout').handle(req,res,url.searchParams);
+ if(url.searchParams.has('checkout')){
+  const mode=url.searchParams.get('checkout');
+  if(process.env.VERCEL_ENV==='preview'&&['public','cart'].includes(mode)){
+   const preview=require('../lib/story-preview-quote.cjs');
+   if(preview.enabled(process.env))return preview.handle(req,res,mode);
+  }
+  return require('../lib/direct-checkout').handle(req,res,url.searchParams);
+ }
  if(url.searchParams.has('commerce'))return require('../lib/manual-commerce-integrated').handle(req,res,url.searchParams);
  if(url.searchParams.has('admin_operations'))return require('../lib/admin-operations').handle(req,res,url.searchParams);
  if(req.method==='GET'&&url.searchParams.get('workspace')==='requests'){

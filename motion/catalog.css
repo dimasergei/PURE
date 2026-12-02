@@ -156,3 +156,23 @@ html:root body.ap-site #ap-main .nl-detail>.ap-detail-image>img {
 @media(max-width:800px) {
   html:root body.ap-site:has(dialog[open]) #ap-main .nl-detail .ap-mobile-purchase {display:none!important}
 }
+
+/* Shared geometry connects an explicit catalog selection to its product detail. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-pure-navigating]) #pure-storefront-document[data-pure-route^="product/"] .nl-detail > .ap-detail-image > img,
+  html[data-pure-navigating] #pure-storefront-document img[data-pure-product-source] {
+    view-transition-name: pure-selected-vial;
+  }
+  ::view-transition-group(pure-selected-vial) {
+    animation-duration: var(--pure-motion-panel, .34s);
+    animation-timing-function: var(--pure-motion-ease, ease-out);
+    z-index: 1;
+  }
+  ::view-transition-new(pure-selected-vial), ::view-transition-old(pure-selected-vial) {
+    object-fit: contain;
+  }
+  ::view-transition-new(pure-selected-vial):only-child,
+  ::view-transition-old(pure-selected-vial):only-child {
+    animation: none;
+  }
+}

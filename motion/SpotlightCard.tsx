@@ -3,11 +3,11 @@
 import {useEffect} from 'react';
 import {animate} from 'framer-motion';
 import {productRail} from './product-rail';
+import { motionCssEase, motionDistance, motionSpring, motionTiming } from './motion-language';
 import './catalog.css';
 
 const cards = '.ap-product-card,.pc-card,.ap-detail-image';
 const media = '.ap-product-image img,.pc-card-image img';
-const spring = {type:'spring' as const, stiffness:300, damping:25};
 
 function tileOf(target: EventTarget | null) {
   return target instanceof Element ? target.closest<HTMLElement>(cards) : null;
@@ -26,6 +26,40 @@ export default function SpotlightCard() {
     let selectionMovement: Animation | undefined;
     let point: {tile: HTMLElement, x: number, y: number} | null = null;
 
+    // Name the exact product image in the outgoing native navigation snapshot.
+    // The destination image is already named in CSS before React hydrates.
+    let handoff: { image: HTMLImageElement; href: string } | undefined;
+    const clearHandoff = () => {
+      handoff?.image.removeAttribute('data-pure-product-source');
+      document.documentElement.removeAttribute('data-pure-navigating');
+      handoff = undefined;
+    };
+    if ('onpageswap' in window) {
+      document.addEventListener('click', event => {
+        clearHandoff();
+        if (reduced.matches || event.defaultPrevented || event.button !== 0 ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+        if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !/^\/product\/[\w-]+\/?$/.test(url.pathname)) return;
+        const card = link.closest('.ap-product-card,.pc-card');
+        const image = card?.querySelector<HTMLImageElement>(media);
+        if (image) handoff = {image, href:url.href};
+      }, {capture:true, signal});
+      window.addEventListener('pageswap', (event: Event) => {
+        const swap = event as Event & {viewTransition?: {ready: Promise<void>}; activation?: {entry?: {url?: string}}};
+        if (!swap.viewTransition || reduced.matches) return;
+        // Browsers can skip the snapshot when the next document is not ready.
+        void swap.viewTransition.ready.catch(() => {});
+        document.documentElement.dataset.pureNavigating = '';
+        if (handoff?.image.isConnected && swap.activation?.entry?.url === handoff.href) {
+          handoff.image.dataset.pureProductSource = '';
+        }
+      }, {signal});
+      window.addEventListener('pageshow', clearHandoff, {signal});
+    }
+
     function repaint(tile: HTMLElement | null) {
       if (!tile) return;
       const on = [hovered,focused,touched].includes(tile);
@@ -37,7 +71,7 @@ export default function SpotlightCard() {
       if (reduced.matches || !tile.isConnected) {
         active.delete(tile); image.style.removeProperty('transform'); return;
       }
-      const playback = animate(image,{y:on ? -6 : 0, scale:on ? 1.04 : 1},spring);
+      const playback = animate(image,{y:on ? -motionDistance.lift : 0, scale:on ? 1.04 : 1},motionSpring.product);
       active.set(tile,playback);
       playback.then(() => {
         if (active.get(tile) !== playback) return;
@@ -96,7 +130,7 @@ export default function SpotlightCard() {
       if (touched) {position(touched,e); repaint(touched);}
     }, {passive:true,signal});
     document.addEventListener('pointerup',() => {
-      if (touched) touchTimer = window.setTimeout(clearTouch,140);
+      if (touched) touchTimer = window.setTimeout(clearTouch,motionTiming.control*1000);
     }, {passive:true,signal});
     document.addEventListener('pointercancel',clearTouch,{passive:true,signal});
     document.addEventListener('click',e => {
@@ -111,7 +145,7 @@ export default function SpotlightCard() {
         selectionMovement = art.animate([
           {translate:'3px 0',scale:'1.025'},
           {translate:'0px 0',scale:'1'}
-        ],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'});
+        ],{duration:motionTiming.control*1000,easing:motionCssEase});
       });
     },{capture:true,signal});
     function reset() {
@@ -149,7 +183,7 @@ export default function SpotlightCard() {
     });
     tree.observe(document.getElementById('ap-main') || document.body,{subtree:true,childList:true});
     return () => {
-      tree.disconnect(); events.abort(); cancelAnimationFrame(railFrame); reset();
+      tree.disconnect(); events.abort(); clearHandoff(); cancelAnimationFrame(railFrame); reset();
       for (const cleanup of rails.values()) cleanup();
     };
   },[]);

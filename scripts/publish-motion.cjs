@@ -26,14 +26,11 @@ for (const name of fs.readdirSync(exported, {recursive:true})) {
   fs.mkdirSync(path.dirname(target), {recursive:true});
   fs.copyFileSync(path.join(exported, name), target);
 }
+const storyMedia = path.join(exported, 'motion-media');
+if (fs.existsSync(storyMedia)) fs.cpSync(storyMedia, path.join(publicRoot, 'motion-media'), {recursive:true});
 const film = path.join(exported,'videos','hero-vials.mp4');
 if (fs.existsSync(film)) {
   fs.mkdirSync(path.join(publicRoot,'videos'), {recursive:true});
   fs.copyFileSync(film, path.join(publicRoot,'videos','hero-vials.mp4'));
 }
 console.log('Published ' + (routes.length - 1) + ' motion storefront views and the live query shell.');
-
-require('./motion-preview.cjs').publish(publicRoot).catch(error => {
-  // A failed optional marketing proof must never take down the storefront build.
-  console.warn('Preview campaign verification unavailable:', error.message);
-});

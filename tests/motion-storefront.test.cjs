@@ -86,6 +86,20 @@ describe('published motion storefront', {skip}, () => {
     for (const chunk of chunks) assert(fs.statSync(path.join(publicRoot, decodeURIComponent(chunk))).size > 0, chunk);
   });
 
+  it('renders a real shopping link and the catalog vial before campaign or motion scripts start', () => {
+    const html = fs.readFileSync(path.join(publicRoot, 'index.html'), 'utf8');
+    checkDocument(html, 'home', '/', (page, wrapper) => {
+      const stage = wrapper.querySelector('main [data-pure-home-pending] .pure-first-paint');
+      assert.equal(stage?.querySelector('a')?.getAttribute('href'), '/shop');
+      assert.match(stage?.textContent || '', /Laboratory research only/);
+      assert.doesNotMatch(stage.textContent, /buy one|get one|bogo/i);
+      const asset = stage.querySelector('img');
+      assert.equal(asset.getAttribute('src'), '/motion-media/bpc-157-5mg.webp');
+      assert.deepEqual([asset.width, asset.height], [492, 1167]);
+      assert(fs.statSync(path.join(publicRoot, asset.getAttribute('src'))).size > 0);
+    });
+  });
+
   it('serves filtered catalog and original certificate links inside the published query shell', async () => {
     const report = reports.find(row => row.id === 'pd-retatrutide-glp-3-20mg');
     assert(report);

@@ -3,6 +3,7 @@
 import React, {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {animate} from 'framer-motion';
+import { motionSpring } from './motion-language';
 import './testing.css';
 
 // This specific revision reports a laboratory sample ID. The supplier lot is unstated.
@@ -110,7 +111,7 @@ export default function TestingMotion() {
       panel.inert=!open;
       details.setAttribute('data-mt-animating','');
       panel.style.height=from+'px';panel.style.overflow='hidden';
-      const playback=animate(from,to,{type:'spring',stiffness:320,damping:32,mass:.7,
+      const playback=animate(from,to,{...motionSpring.disclosure,
         onUpdate:height=>{panel.style.height=Math.max(0,height)+'px';}
       });
       const current={stop:()=>playback.stop(),open,panel};

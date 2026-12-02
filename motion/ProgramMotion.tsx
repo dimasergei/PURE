@@ -2,6 +2,7 @@
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {animate,LayoutGroup,motion,useReducedMotion} from 'framer-motion';
+import { motionEase, motionTiming, motionSpring } from './motion-language';
 import './programs.css';
 
 type Product={id:string;name:string;variants:{size:string;price:number}[]};
@@ -22,8 +23,6 @@ type Domain=Window & {
 };
 const domain=()=>window as Domain;
 const trio=['retatrutide','bpc-157','ghk-cu'];
-const spring={type:'spring',stiffness:490,damping:41} as const;
-const ease=[.22,.74,.22,1] as const;
 const paths={home:['/','/index','/storefront-v2'],bulk:['/bulk-orders'],subscribe:['/subscribe-and-save'],members:['/memberships']};
 type Page=keyof typeof paths;
 type Location={page:Page;host:HTMLElement;source:HTMLElement};
@@ -79,7 +78,7 @@ function Choice({label,options,value,onChange,id}:{label:string;options:{value:s
   return <fieldset className={'pm-choice pm-choice-'+id}>
     <legend>{label}</legend><div className="pm-picks">
     {options.map(option=><button key={option.value} type="button" aria-pressed={value===option.value} onClick={()=>onChange(option.value)}>
-      {value===option.value&&<motion.i aria-hidden="true" layoutId={reduce?undefined:'indicator-'+id} transition={reduce?{duration:0}:spring}/>}
+      {value===option.value&&<motion.i aria-hidden="true" layoutId={reduce?undefined:'indicator-'+id} transition={reduce?{duration:0}:motionSpring.control}/>}
       <span>{option.text}</span>{option.detail&&<small>{option.detail}</small>}
     </button>)}</div>
   </fieldset>;
@@ -89,7 +88,7 @@ function RollingPrice({cents,format}:{cents:number;format:(dollars:number)=>stri
   useLayoutEffect(()=>{
     const write=(now:number)=>{value.current=now;if(node.current)node.current.textContent=format(Math.round(now)/100);};
     if(reduce||value.current===cents){write(cents);return;}
-    const control=animate(value.current,cents,{duration:.36,ease:[...ease],onUpdate:write,onComplete:()=>write(cents)});
+    const control=animate(value.current,cents,{duration:motionTiming.panel,ease:motionEase,onUpdate:write,onComplete:()=>write(cents)});
     return ()=>control.stop();
   },[cents,format,reduce]);
   return <><span className="pm-visually-hidden">{format(cents/100)}</span><span aria-hidden="true" ref={node}/></>;
@@ -179,7 +178,7 @@ function BulkCalculator({source,home}:{source:HTMLElement;home:boolean}){
   return <LayoutGroup id={home?'home-volume':'worksheet-volume'}><section ref={section} className="pm-volume" aria-label="Bulk order calculator">
     <div className="pm-volume-inner"><header className="pm-volume-head"><Title>Bulk orders</Title><a href={home?'/bulk-orders':'#ap-bulk-catalog'}>{home?'View all products':'Full catalog'} <span aria-hidden="true">↗</span></a></header>
     <div className="pm-calculator"><figure className="pm-stage">
-      <motion.img key={id+variant.size} initial={reduce||!changedVial?false:{rotate:-3}} animate={{rotate:0}} style={{transformOrigin:'50% 88%'}} transition={reduce?{duration:0}:spring} src={store.image(product,variant.size)} alt={product.name+' '+variant.size+' product label'} width="1081" height="1455" loading="lazy"/>
+      <motion.img key={id+variant.size} initial={reduce||!changedVial?false:{rotate:-3}} animate={{rotate:0}} style={{transformOrigin:'50% 88%'}} transition={reduce?{duration:0}:motionSpring.control} src={store.image(product,variant.size)} alt={product.name+' '+variant.size+' product label'} width="1081" height="1455" loading="lazy"/>
       <figcaption><strong>{product.name}</strong><span>{variant.size}</span></figcaption>
     </figure><form className="pm-fields" onSubmit={submit}>
       <Choice label="Compound" id="compound" value={id} onChange={chooseProduct} options={products.map(p=>({value:p.id,text:p.name}))}/>
@@ -202,7 +201,7 @@ function SubscriptionProgress({source}:{source:HTMLElement}){
     return ()=>observer.disconnect();
   },[meter]);
   return <div className="pm-plan-meter" aria-hidden="true"><div><span>Your selections</span><strong>{progress.count} / {progress.total}</strong></div>
-    <span className="pm-plan-track"><motion.i animate={{scaleX:progress.count/progress.total}} initial={false} transition={reduce?{duration:0}:spring}/></span>
+    <span className="pm-plan-track"><motion.i animate={{scaleX:progress.count/progress.total}} initial={false} transition={reduce?{duration:0}:motionSpring.control}/></span>
   </div>;
 }
 function BillingSwitch({source}:{source:HTMLElement}){
@@ -249,7 +248,7 @@ function BillingSwitch({source}:{source:HTMLElement}){
     pricingTurn.current?.stop();
     if(!reduce&&selected===period){
       const prices=source.querySelectorAll<HTMLElement>('.mx-card-white .mx-price,.mx-card-black .mx-price');
-      if(prices.length)pricingTurn.current=animate(prices,{rotateX:[period==='annual'?-24:24,0]},{duration:.3,ease:[...ease]});
+      if(prices.length)pricingTurn.current=animate(prices,{rotateX:[period==='annual'?-24:24,0]},{duration:motionTiming.panel,ease:motionEase});
     }
     if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true});
   };

@@ -1,0 +1,12 @@
+/* Immediate catalog access while campaign eligibility resolves. */
+#ap-main .pure-first-paint {
+  box-sizing:border-box; position:relative; isolation:isolate; overflow:hidden;
+  min-height:calc(100svh - 106px); margin:0; display:grid;
+  align-content:center; justify-items:center; padding:24px; gap:11px;
+  background:#000; color:#fff; text-align:center; font-family:Archivo,Arial,sans-serif;
+}
+#ap-main .pure-first-paint h1 {margin:0; color:#fff; font-size:clamp(34px,8.5vw,64px); line-height:.95; text-transform:uppercase; letter-spacing:-.055em}
+#ap-main .pure-first-paint figure { margin:0; width:clamp(118px,36vw,230px); height:clamp(130px,31svh,285px); background:radial-gradient(ellipse at 45% 62%,#272727 0,transparent 67%); }
+#ap-main .pure-first-paint img {display:block;height:100%;width:100%;object-fit:contain}
+#ap-main .pure-first-paint p {margin:0;color:#cecece;font-size:14px;line-height:1.4;max-width:37ch}
+#ap-main .pure-first-paint a {display:inline-flex;align-items:center;justify-content:center;min-height:46px;min-width:150px;margin-top:7px;padding:0 24px;background:#fff;color:#000;border-radius:30px;text-decoration:none;font-weight:720}
