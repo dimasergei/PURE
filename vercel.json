@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build && cp __qa-mobile.html public-build/__qa-mobile.html",
+  "buildCommand": "npm run build && cp cinema-mobile-qa.fixture public-build/__qa-mobile.html",
   "outputDirectory": "public-build",
   "headers": [
     {
