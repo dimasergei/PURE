@@ -24,14 +24,20 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
   const added = [];
   window.fetch = async url => ({ ok: true, json: async () => ({ available: monthly && url.endsWith('repeat_orders=status') }) });
   let opened = 0;
-  window.Flagship = {
-    catalog,
-    product: id => catalog.find(p => p.id === id),
-    lines: () => cart.map(line => ({id:line.key?.split(':')[0], size:line.key?.split(':')[1], ...line})),
-    thumbnail: p => p?.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp',
-    money: amount => '$' + amount.toFixed(2),
-    add: item => added.push(item),
-    openCart: () => { opened++; }
+  for (const p of catalog) for (const v of p.variants) {
+    v.image = p.id === 'bac-3' ? '/assets/fixture-gift.webp' : '/assets/fixture.webp';
+  }
+  window.FlagshipCatalog = catalog;
+  window.localStorage.setItem('pp-cart',JSON.stringify(cart.map(line => ({id:line.key?.split(':')[0],size:line.key?.split(':')[1],...line}))));
+  const age = document.getElementById('fs-age');
+  if(age) document.cookie='pure_age='+age.dataset.age+'-v1; Path=/';
+  window.eval(fs.readFileSync('flagship/core.js','utf8'));
+  window.addEventListener('flagship:cart-open', () => { opened++; });
+  const addItems = window.Flagship.addItems;
+  window.Flagship.addItems = (items, options) => {
+    const result = addItems(items, options);
+    added.push(...items);
+    return result;
   };
   window.localStorage.setItem(planKey, JSON.stringify(draft));
   window.eval(fs.readFileSync('flagship/secondary.js', 'utf8'));
@@ -150,7 +156,7 @@ test('only offers monthly checkout for eligible complete sets after a positive r
     assert.equal(view.get('[data-pss-subtotal] del').textContent, '$58.95');
     assert.equal(view.get('[data-pss-savings]').textContent, '−$17.60');
     assert.equal(view.get('[data-pss-gift-savings]').textContent, '−$14.95');
-    assert.match(view.get('.pss-totals').textContent, /Express shipping U\.S\. & CanadaFREE/);
+    assert.match(view.get('[data-pss-summary] dl').textContent, /Express shipping · US & CanadaFree/i);
     assert.deepEqual(Array.from(view.get('[data-pss-timeline]').children, node => node.textContent), ['Month 1', 'Month 2', 'Month 3']);
     assert.equal(view.card('beta').querySelector('.pss-card-price').textContent, '$6.60 /mo');
     assert.doesNotMatch(view.card('beta').textContent, /\$11\.00/);
