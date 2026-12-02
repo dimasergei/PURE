@@ -3,6 +3,23 @@ html:root body.ap-site.pure-cinema-theme{--pc-gutter:clamp(20px,4vw,64px);backgr
 html:root body.ap-site.pure-cinema-theme .pure-cinema-home{overflow:clip;background:#000;color:#f5f3ee}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-home .ap-container{width:min(100%,1440px);max-width:1440px;margin-inline:auto;padding-inline:var(--pc-gutter);box-sizing:border-box}
 html:root body.ap-site.pure-cinema-theme .ap-header-compact{position:sticky!important;top:0;z-index:70;background:#000000f0!important;border:0!important;border-bottom:1px solid #ffffff18!important;color:#fff!important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+/* One shared border-box height keeps the two sticky bars from overlapping.
+   The legacy promo slot is 36px on desktop and 40px on mobile. */
+html:root body.ap-site.pure-cinema-theme{--pure-announcement-height:36px}
+html:root body.ap-site.pure-cinema-theme>.ap-announcement{
+  box-sizing:border-box!important;
+  height:var(--pure-announcement-height)!important;
+  min-height:var(--pure-announcement-height)!important;
+  max-height:var(--pure-announcement-height)!important;
+}
+html:root body.ap-site.pure-cinema-theme>.ap-header-compact{top:0!important}
+html:root body.ap-site.pure-cinema-theme>.ap-announcement:not([hidden]):not([aria-hidden=true])~.ap-header-compact{
+  top:var(--pure-announcement-height)!important;
+}
+html:root body.ap-site.pure-cinema-theme>.ap-announcement:is([hidden],[aria-hidden=true]){display:none!important}
+@media(max-width:767px){
+  html:root body.ap-site.pure-cinema-theme{--pure-announcement-height:40px}
+}
 html:root body.ap-site.pure-cinema-theme .ap-header-compact .ap-header-main{min-height:70px;max-width:1440px;padding:8px var(--pc-gutter)}
 html:root body.ap-site.pure-cinema-theme .ap-header-compact :is(.ap-brand,.ap-icon,.ap-nav>a){background:transparent!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}
 html:root body.ap-site.pure-cinema-theme .ap-header-compact .pure-wordmark{background-color:#fff!important;color:#fff!important;width:104px;height:24px}
