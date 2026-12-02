@@ -1,0 +1,246 @@
+#pure-motion-stage {
+  --motion-gutter: clamp(1rem, 5.2vw, 5rem);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  scroll-margin-top: 84px;
+  background: #101111;
+  color: #f7f7f3;
+  font-family: Archivo, sans-serif;
+}
+#pure-motion-stage .motion-heading,
+#pure-motion-stage .motion-console,
+#pure-motion-stage .motion-index {
+  position: relative;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  margin-inline: var(--motion-gutter);
+}
+#pure-motion-stage .motion-heading {
+  justify-content: space-between;
+  min-height: 64px;
+  border-bottom: 1px solid #ffffff36;
+}
+#pure-motion-stage .motion-heading h2 {
+  margin: 0;
+  font-size: clamp(.8rem, 1.25vw, 1.05rem);
+  font-weight: 650;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+}
+#pure-motion-stage a {
+  color: inherit;
+  text-decoration: none;
+}
+#pure-motion-stage :is(a, button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+#pure-motion-stage .motion-heading a,
+#pure-motion-stage .motion-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: .8rem;
+  font-weight: 650;
+}
+#pure-motion-stage .motion-scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: clamp(405px, 49vw, 670px);
+  margin-top: -1px;
+  overflow: hidden;
+  perspective: 900px;
+  container-type: size;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}
+#pure-motion-stage .motion-scene:active { cursor: grabbing; }
+#pure-motion-stage .motion-light {
+  position: absolute;
+  z-index: 10;
+  inset: -20% -14% -23%;
+  will-change: transform;
+  background:
+    radial-gradient(ellipse at 50% 67%, #737674 0%, #494b49 21%, #282a29 35%, transparent 59%),
+    radial-gradient(ellipse at 50% 31%, #343635, transparent 53%);
+}
+#pure-motion-stage .motion-floor {
+  position: absolute;
+  z-index: 12;
+  left: 5%;
+  right: 5%;
+  top: 70%;
+  height: 34%;
+  will-change: transform;
+  background:
+    radial-gradient(ellipse at 50% 43%, #020303ba 0%, #04050588 16%, transparent 50%),
+    radial-gradient(ellipse at center, #b0b3ae40, transparent 65%);
+}
+#pure-motion-stage .motion-words {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #cccfca;
+  opacity: .63;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  font-size: clamp(6.7rem, 18.25vw, 21rem);
+  font-weight: 900;
+  letter-spacing: -.085em;
+  line-height: .83;
+  text-transform: uppercase;
+}
+#pure-motion-stage .motion-words span {
+  position: absolute;
+  opacity: 0;
+  margin-top: -2%;
+  will-change: transform, opacity;
+}
+#pure-motion-stage .motion-words span:nth-child(3) {
+  font-size: .68em;
+}
+#pure-motion-stage .motion-vials {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  perspective: 900px;
+  pointer-events: none;
+}
+#pure-motion-stage .motion-vial {
+  position: relative;
+  grid-area: 1 / 1;
+  width: min(clamp(295px, 41vw, 560px), 79cqh);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+#pure-motion-stage .motion-vial img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#pure-motion-stage .motion-callout {
+  position: absolute;
+  z-index: 40;
+  top: 34%;
+  left: 57%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: .7rem;
+  letter-spacing: .07em;
+  font-weight: 650;
+  color: #fff;
+  pointer-events: none;
+}
+#pure-motion-stage .motion-callout::before {
+  content: "";
+  width: clamp(20px, 5.6vw, 100px);
+  height: 5px;
+  background: radial-gradient(circle closest-side, currentColor 98%, transparent) left center / 5px 5px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+}
+#pure-motion-stage .motion-console {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: clamp(.55rem, 2vw, 1.7rem);
+  min-height: 77px;
+  border-top: 1px solid #ffffff36;
+  border-bottom: 1px solid #ffffff36;
+}
+#pure-motion-stage .motion-product { min-width: 0; }
+#pure-motion-stage .motion-product h3 {
+  margin: 0;
+  font-weight: 760;
+  font-size: clamp(.98rem, 2.9vw, 2.65rem);
+  line-height: .98;
+  letter-spacing: -.035em;
+}
+#pure-motion-stage .motion-product > span {
+  display: block;
+  margin-top: .4rem;
+  color: #c6c9c5;
+  font-size: .78rem;
+}
+#pure-motion-stage .motion-details {
+  padding-inline: clamp(.6rem, 1.6vw, 1.65rem);
+  border: 1px solid #ffffff65;
+}
+#pure-motion-stage .motion-details:hover {
+  background: #f7f7f3;
+  color: #101111;
+}
+#pure-motion-stage .motion-controls { display: flex; align-items: center; }
+#pure-motion-stage button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+#pure-motion-stage .motion-controls button {
+  border: 1px solid #ffffff3d;
+  font-size: 1.25rem;
+}
+#pure-motion-stage .motion-controls button:hover { background: #ffffff20; }
+#pure-motion-stage .motion-count {
+  padding-inline: .8rem;
+  font-size: .75rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#pure-motion-stage .motion-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1.5vw, 22px);
+  padding-top: .55rem;
+}
+#pure-motion-stage .motion-index button {
+  border-bottom: 2px solid #ffffff36;
+  color: #c6c9c5;
+  padding-inline: 2px;
+  font-size: clamp(.67rem, 1.15vw, .875rem);
+  font-weight: 650;
+}
+#pure-motion-stage .motion-index button:is(:hover, [aria-pressed=true]) {
+  border-color: #f7f7f3;
+  color: #f7f7f3;
+}
+#pure-motion-stage .motion-research {
+  margin: 0;
+  padding: 1rem var(--motion-gutter) 1.4rem;
+  font-size: .72rem;
+  color: #c6c9c5;
+}
+@media (max-width: 619px) {
+  #pure-motion-stage .motion-scene {
+    height: clamp(355px, 100vw, 440px);
+  }
+  #pure-motion-stage .motion-vial {
+    width: min(83vw, 82cqh, 385px);
+  }
+  #pure-motion-stage .motion-words {
+    font-size: 24vw;
+  }
+  #pure-motion-stage .motion-words span:nth-child(3) { font-size: .49em; }
+  #pure-motion-stage .motion-callout { left: 63%; top: 29%; }
+  #pure-motion-stage .motion-count { display: none; }
+  #pure-motion-stage .motion-details { font-size: .72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pure-motion-stage { scroll-behavior: auto; }
+}

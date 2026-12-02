@@ -57,7 +57,9 @@ const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home
   </div>
  </noscript>
 </div>`;
-fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
+const motionHomeShell=shell.replace('</head>','<link rel="stylesheet" href="/pure-motion-stage.css"></head>')
+ .replace('</body>','<script defer src="/pure-motion-stage.js"></script></body>');
+fs.writeFileSync(path.join(out,'index.html'),page(motionHomeShell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
