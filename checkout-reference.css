@@ -625,11 +625,17 @@ body.pl-payment { margin:0; min-height:100dvh; display:flex; flex-direction:colu
 .pl-payment .interac-instructions { white-space:pre-wrap; }
 .pl-payment .interac-panel p+p,.pl-payment .confirm-note,.pl-payment .interac-panel h2,.pl-payment #native-total { margin-top:12px; }
 .pl-payment :is(#native-total,.interac-total,.confirm-summary strong) { font-weight:620; font-variant-numeric:tabular-nums; }
-.pl-payment :is(.pill,.ap-button) { display:inline-flex; align-items:center; justify-content:center; min-height:50px; min-width:44px; padding:10px 18px; color:#111!important; background:#f3f3ef!important; border:1px solid #f3f3ef; border-radius:0; font:560 15px/1.2 PureReceipt,Archivo,Arial,sans-serif; text-decoration:none; cursor:pointer; }
-.pl-payment :is(.pill-ghost,.ap-button-secondary) { color:#ecece8!important; background:#111!important; border-color:#696965; }
+.pl-payment :is(.pl-pay-action,.ap-button) { display:inline-flex; align-items:center; justify-content:center; min-height:50px; min-width:44px; padding:10px 18px; color:#111!important; background:#f3f3ef!important; border:1px solid #f3f3ef; border-radius:0; font:560 15px/1.2 PureReceipt,Archivo,Arial,sans-serif; text-decoration:none; cursor:pointer; }
+.pl-payment :is(.pl-pay-secondary,.ap-button-secondary) { color:#ecece8!important; background:#111!important; border-color:#696965; }
 .pl-payment .confirm-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .pl-payment .native-billing { display:grid; gap:12px; margin:0; }
 .pl-payment .native-billing :is(input:not([type=checkbox]),select) { display:block; width:100%; min-height:48px; padding:12px; border-radius:0; border:1px solid #60605e; background:#111; color:#fff; }
 .pl-payment .native-shell .ap-checkbox-label { display:flex; align-items:center; gap:12px; min-height:44px; }
 .pl-payment #native-widget:not(:empty) { margin-top:20px; }
 .pl-payment #native-widget iframe { width:100%; max-width:100%; }
+
+html:root body.ap-site.ap-checkout-page #direct-checkout-root.pl-bulk-checkout .dc-heading h1 { font-size:clamp(57px,8vw,121px)!important; line-height:.98!important; letter-spacing:-.075em!important; text-transform:none!important; }
+html:root body.ap-site.ap-checkout-page #direct-checkout-root.pl-bulk-checkout .dc-topline a { color:#c4c4c0!important; }
+html:root body.ap-site.ap-checkout-page #direct-checkout-root.pl-checkout button.nlx-primary:disabled { opacity:1!important; background:#30302e!important; color:#cececa!important; }
+html:root body.pl-payment .pl-pay-action { color:#0d0d0c!important; background:#f3f3ef!important; }
+html:root body.pl-payment .pl-pay-action.pl-pay-secondary { color:#efefea!important; background:#111!important; }

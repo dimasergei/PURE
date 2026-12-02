@@ -187,3 +187,16 @@ html[data-atlas-account] body.ap-site #ap-main-account{background:#000!important
 html[data-atlas-account] body.ap-site #account-root h1{display:block}
 html[data-atlas-account] body.ap-site #account-root .account-actions a{display:inline-flex;align-items:center;min-height:44px;color:#f2f2ee;text-decoration:underline}
 html:root body.ap-site :is(#payment-options-main,#spin-save-main)[data-atlas-service]>.ap-page-intro{background:#000!important}
+html[data-atlas-account] body.ap-site #account-root .google-button,html[data-atlas-account] body.ap-site #account-root .google-button span{background:white;color:#161616!important}
+html[data-atlas-account] body.ap-site #account-root .account-divider span{background:#121212;color:#ccc}
+html[data-atlas-account] body.ap-site #account-root .account-form :is(input:not([type=checkbox]),select,textarea){color:#141414;background:#fbfbf7;font-size:16px}
+html[data-atlas-account] body.ap-site #account-root .account-eyebrow{display:none}
+html[data-atlas-account] body.ap-site #account-root .account-form :is(button[type=submit],.pill-dark){background:#eeeee8;color:#131313!important;border:1px solid #eeeee8}
+html[data-atlas-account] body.ap-site #account-root :is(.account-order,.ap-panel){background:#191919;color:#ededeb;border:1px solid #4b4b46;box-shadow:none;border-radius:0}
+@media(max-width:669px){
+ html[data-atlas-account] body.ap-site #ap-main-account .as-account-rail .as-link{display:none}
+}
+#pure-query-main .ar-archive .ar-jump{display:inline-flex;align-items:center;min-height:44px;justify-self:start;color:#e9e9e5;text-decoration:underline;text-underline-offset:3px}
+#pure-query-main .ar-register{scroll-margin-top:6rem}
+html:root body.ap-site #pure-query-main [data-ar-searching] .ar-mast{grid-template-columns:1fr}
+html:root body.ap-site #pure-query-main [data-ar-searching] .ar-mast h1{font-size:clamp(43px,5.5vw,82px)}

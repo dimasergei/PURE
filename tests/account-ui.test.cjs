@@ -5,17 +5,28 @@ const { resolve } = require("node:path");
 
 const read = (path) => readFileSync(resolve(__dirname, "..", path), "utf8");
 
-test("storefront header puts menu and search before PURE and account and cart after it", () => {
-  const html = read("site-build.cjs");
-  const start = html.slice(html.indexOf('<div class="ap-header-start">'), html.indexOf('aria-label="PURE home"><span class="ap-mark"'));
-  const actions = html.slice(html.indexOf('<div class="ap-header-actions">'), html.indexOf('const footer='));
-  const menu = start.indexOf('aria-controls="ap-mobile-menu"');
-  const search = start.indexOf('data-action="search"');
-  const account = actions.indexOf('href="/my-account" aria-label="My account"');
-  const cart = actions.indexOf('data-action="cart"');
-  assert.ok(menu >= 0 && search > menu);
-  assert.ok(account >= 0 && cart > account);
-  assert.match(actions.slice(account, cart), /<svg[\s\S]*?<circle cx="12" cy="8"/);
+test("storefront toolbar exposes the home link, account, search, cart and controlled mobile menu", () => {
+  const { JSDOM } = require("jsdom");
+  const { header } = require("../lib/storefront-frame.cjs");
+  const page = JSDOM.fragment(header);
+  const toolbar = page.querySelector(".atlas-toolbar");
+  assert.equal(toolbar.querySelector('a[aria-label="PURE home"]').getAttribute("href"), "/");
+  const actions = toolbar.querySelector(".ap-header-actions");
+  const account = actions.querySelector('a[aria-label="My account"]');
+  assert.equal(account.getAttribute("href"), "/my-account");
+  assert.ok(page.querySelector("#" + account.getAttribute("aria-controls")));
+  assert.ok(account.querySelector('svg[aria-hidden="true"]'));
+  for (const name of ["search", "cart"]) {
+    const button = actions.querySelector('button[data-action="' + name + '"]');
+    assert.ok(button.getAttribute("aria-label"));
+    assert.equal(button.type, "button");
+  }
+  const menu = actions.querySelector('button[aria-controls="ap-mobile-menu"]');
+  assert.equal(menu.getAttribute("aria-expanded"), "false");
+  assert.equal(menu.getAttribute("aria-haspopup"), "dialog");
+  const dialog = page.getElementById(menu.getAttribute("aria-controls"));
+  assert.equal(dialog.tagName, "DIALOG");
+  assert.ok(dialog.querySelector("button[data-mobile-menu-close]"));
 });
 
 test("order detail shipping address uses real line breaks, not literal backslash-n", () => {

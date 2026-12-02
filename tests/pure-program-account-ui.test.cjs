@@ -196,7 +196,7 @@ test('partners can copy the commission disclosure beside their referral link',as
 
 test('partner links open the selected catalog variant and record the chosen referral alias', async () => {
  const env = setup({partner:{code:'LABTEAM',status:'active'},codes:[{code:'OTHER'},{code:'LABTEAM'}],events:[]});
- const storefront = fs.readFileSync('products.js','utf8') + '\n' + fs.readFileSync('storefront-v2.js','utf8');
+ const storefront = ['atlas-catalog.js','products.js','storefront-v2.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n');
  const copied = [];
  Object.defineProperty(env.w.navigator, 'clipboard', {value:{writeText:async value => copied.push(value)}});
  let visitor;
@@ -235,7 +235,7 @@ test('partner links open the selected catalog variant and record the chosen refe
   w.eval(fs.readFileSync('conversion-ui.js','utf8'));
   w.eval(storefront);
   await w.PurePartnerVisit;
-  assert.match(w.document.querySelector('#ap-main h1').textContent, /5mg\/5mg/);
+  assert.match(w.document.querySelector('.ax-options [aria-pressed=true]').textContent, /5mg\/5mg/);
   assert.equal(w.AltaStore.selections['bpc-tb-500'], '5mg/5mg');
   assert.deepEqual(visits.map(visit => visit.code), ['OTHER']);
  } finally {
@@ -246,7 +246,7 @@ test('partner links open the selected catalog variant and record the chosen refe
 
 test('bulk referral links open the builder with the selected strength and partner disclosure', async () => {
  const env = setup({partner:{code:'LABTEAM',status:'active'},codes:[{code:'OTHER'},{code:'LABTEAM'}],events:[]});
- const storefront = fs.readFileSync('products.js','utf8') + '\n' + fs.readFileSync('storefront-v2.js','utf8');
+ const storefront = ['atlas-catalog.js','products.js','storefront-v2.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n');
  const workspace = fs.readFileSync('workspace-v2.js','utf8');
  const visitors = [];
  try {
@@ -317,7 +317,7 @@ test('bulk referral links open the builder with the selected strength and partne
 });
 
 test('bulk checkout proceeds after a short grace period even when referral tracking hangs', async () => {
- const storefront = fs.readFileSync('products.js','utf8') + '\n' + fs.readFileSync('storefront-v2.js','utf8');
+ const storefront = ['atlas-catalog.js','products.js','storefront-v2.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n');
  const workspace = fs.readFileSync('workspace-v2.js','utf8');
  for (const tracking of ['none','settles','hangs','rejects']) {
   const attempts = [], console = new VirtualConsole();

@@ -151,7 +151,7 @@
   const previousTotal=root.dataset.displayedTotal;
   const nextTotal=String(Math.round(tierNet*100));
   root.dataset.displayedTotal=nextTotal;
-  if(previousTotal!==undefined&&previousTotal!==nextTotal&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(previousTotal!==undefined&&previousTotal!==nextTotal&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
    for(const amount of [root.querySelector('.vol-net strong'),barTitle]){
     amount?.animate?.([{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:200,easing:'cubic-bezier(.16,1,.3,1)'});
    }

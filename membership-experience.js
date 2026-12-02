@@ -102,7 +102,7 @@
         rate.innerHTML = replacement.querySelector('.mx-rate').innerHTML;
         const action = card.querySelector('a.mx-choose');
         if (action) action.href = replacement.querySelector('a.mx-choose').href;
-        if (card.dataset.membershipTier !== 'member' && typeof rate.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (card.dataset.membershipTier !== 'member' && typeof rate.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
           rate.animate([{transform:'translateY(5px)'},{transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});
         }
       }

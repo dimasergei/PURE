@@ -213,7 +213,10 @@
       status(store.product(id).name + ' ' + size + ' added to your plan.');
       save();
       render();
-      focusCard(id, '[data-pss-pick]');
+      if (chosen.length === capacity) {
+        const next = window.matchMedia?.('(max-width: 800px)').matches ? mobileContinue : monthly.hidden ? cart : monthly;
+        next.focus({preventScroll:true});
+      } else focusCard(id, '[data-pss-pick]');
     });
     let focusAfterDrawer = mobileReview;
     const focusSearch = () => {

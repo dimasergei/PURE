@@ -115,3 +115,5 @@
 #pure-volume .vol-product { min-width:0; }
 #pure-volume .vol-menu-line-footer strong { color:#fff; }
 #pure-volume :is(.vol-totals,.vol-totals strong,.vol-menu-variant) { color:inherit; }
+
+#pure-volume .vol-product h3 a { display:inline-flex; align-items:center; min-height:44px; }

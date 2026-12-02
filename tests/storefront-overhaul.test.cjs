@@ -14,6 +14,8 @@ test('production build creates the actual unified site and account integration w
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'altapure-overhaul-'));
  try{
   for(const file of ['site-build.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
+  fs.mkdirSync(path.join(temp,'lib'),{recursive:true});
+  fs.copyFileSync(path.join(root,'lib/storefront-frame.cjs'),path.join(temp,'lib/storefront-frame.cjs'));
   fs.mkdirSync(path.join(temp,'config'),{recursive:true});
   for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(temp,'config',file));
   const source=fs.readFileSync(path.join(temp,'products.js'),'utf8');

@@ -13,7 +13,7 @@ function generatedAccount(){
   copyFileSync(from,to){files.set(key(to),fakeFs.readFileSync(from));},
   readdirSync(){return [];}
  };
- const run=file=>vm.runInNewContext(read(file),{require:name=>name==='node:fs'?fakeFs:require(name),console:{log(){}}},{filename:file,timeout:1000});
+ const run=file=>vm.runInNewContext(read(file),{require:name=>name==='node:fs'?fakeFs:require('node:module').createRequire(path.join(root,file))(name),console:{log(){}}},{filename:file,timeout:1000});
  run('site-build.cjs');run('manual-commerce-build.cjs');
  fakeFs.copyFileSync('account.js','public-build/account.js');fakeFs.copyFileSync('account.html','public-build/account.html');
  run('direct-checkout-build.cjs');run('account-experience-build.cjs');

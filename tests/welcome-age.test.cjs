@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const { JSDOM } = require('jsdom');
 
 const dialog = fs.readFileSync('site-build.cjs', 'utf8').match(/<dialog id="ap-age-dialog"[\s\S]*?<\/dialog>/)[0];
-const storefront = fs.readFileSync('storefront-v2.js', 'utf8');
+const storefront = ['atlas-catalog.js','storefront-v2.js'].map(file=>fs.readFileSync(file, 'utf8')).join('\n');
 
 function fixture(t, {prior, cookie} = {}) {
   const dom = new JSDOM('<main id="ap-main"></main>' + dialog, { url: 'https://getpurelabs.com/shop', runScripts: 'outside-only' });

@@ -41,10 +41,14 @@ test('repeatable public build publishes restored program routes and assets while
  ];
  try{
   for(const name of fs.readdirSync(root)){const src=path.join(root,name);if(fs.statSync(src).isFile()&&/\.(js|cjs|html|css|json)$/.test(name))fs.copyFileSync(src,path.join(tmp,name));}
+  fs.mkdirSync(path.join(tmp,'lib'),{recursive:true});
+  for(const name of ['storefront-frame.cjs','public-site.cjs','public-site-facts.json','public-product-entry.cjs','atlas-home.cjs'])fs.copyFileSync(path.join(root,'lib',name),path.join(tmp,'lib',name));
   fs.mkdirSync(path.join(tmp,'config'),{recursive:true});
   for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(tmp,'config',file));
   fs.mkdirSync(path.join(tmp,'data'),{recursive:true});
-  for(const name of ['verified-coas.json','storefront-programs.json','coa-demo-samples.json'])if(fs.existsSync(path.join(root,'data',name)))fs.copyFileSync(path.join(root,'data',name),path.join(tmp,'data',name));
+  for(const name of ['verified-coas.json','storefront-programs.json','coa-demo-samples.json','supplier-coas.json'])if(fs.existsSync(path.join(root,'data',name)))fs.copyFileSync(path.join(root,'data',name),path.join(tmp,'data',name));
+  fs.mkdirSync(path.join(tmp,'assets','products-pure'),{recursive:true});
+  fs.copyFileSync(path.join(root,'assets','products-pure','manifest.json'),path.join(tmp,'assets','products-pure','manifest.json'));
   fs.cpSync(path.join(root,'assets','fonts'),path.join(tmp,'assets','fonts'),{recursive:true});
   fs.copyFileSync(path.join(root,'assets','pure-wordmark.svg'),path.join(tmp,'assets','pure-wordmark.svg'));
   for(const name of retiredPages)fs.writeFileSync(path.join(tmp,name),'retired-fixture');

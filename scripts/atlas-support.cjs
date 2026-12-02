@@ -60,7 +60,7 @@ function gift(doc,main){
 function account(doc,main){
   const shell=main.querySelector('.account-shell');
   const sidebar=doc.createElement('aside');sidebar.className='as-account-rail';
-  sidebar.innerHTML='<p class="as-label">Customer workspace</p><strong>PURE <br>Account.</strong><p>Orders, documentation requests and account benefits.</p>'+link('/track-order','Track a guest order')+link('/contact','Customer support');shell.prepend(sidebar);
+  sidebar.innerHTML='<p class="as-label">Customer workspace</p><strong>Your&nbsp;<br>account.</strong><p>Orders, documentation requests and account benefits.</p>'+link('/track-order','Track a guest order')+link('/contact','Customer support');shell.prepend(sidebar);
   const state=doc.createElement('script');state.textContent="if(/^\\/(?:my-)?account(?:[/.]|$)/.test(location.pathname))document.documentElement.dataset.atlasAccount='';";doc.head.append(state);
 }
   const policies=['faq','privacy-policy','medical-disclaimer','shipping-policy','shipping-protection','refund-policy','research-use-policy','research-documentation','commercial-terms','terms-and-conditions','partner-terms','membership-terms','corrections-policy'];

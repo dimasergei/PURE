@@ -30,7 +30,8 @@ function referenceSource(file,scope,anchor){
 }
 async function fixture(route,{workspace=false,cart=[]}={}){
  const errors=[],requests=[],vc=new VirtualConsole();vc.on('jsdomError',error=>errors.push(error.message));
- const dom=new JSDOM(read('storefront-v2.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc});
+ const shell=read('storefront-v2.html').replace(/<a class="ap-skip"[\s\S]*?<\/header>/,()=>require('../lib/storefront-frame.cjs').header);
+ const dom=new JSDOM(shell,{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc});
  const w=dom.window,d=w.document;
  w.localStorage.setItem('ap-age-verified','true');
  if(cart.length)w.localStorage.setItem('pp-cart',JSON.stringify(cart));
@@ -52,7 +53,7 @@ async function fixture(route,{workspace=false,cart=[]}={}){
   }
   return {ok:true,json:async()=>[]};
  };
- const scripts=[read('locale.js'),read('products.js'),read('product-images.js'),referenceSource('storefront-v2.js','store',' window.AltaStore=')];
+ const scripts=[read('atlas-catalog.js'),read('locale.js'),read('products.js'),read('product-images.js'),referenceSource('storefront-v2.js','store',' window.AltaStore=')];
  if(workspace)scripts.push(referenceSource('workspace-v2.js','workspace',' window.AltaWorkspace='));
  scripts.push(read('reference-ui.js'));
  w.eval(scripts.join('\n'));
@@ -71,10 +72,10 @@ test('local display refresh preserves product strength, quantity and canonical U
   assert.equal(d.getElementById('ap-detail-quantity'),input);
   assert.equal(input.value,'7');assert.equal(d.querySelector('h1'),heading);
   assert.equal(w.AltaStore.selections['bpc-157'],'10mg');
-  assertCanadianPrice(d.querySelector('.ap-detail-price .pure-price'));
+  assertCanadianPrice(d.querySelector('.ax-price .pure-price'));
   assert.equal(d.querySelector('[data-mobile-total] [data-usd-cents]').getAttribute('data-usd-cents'),String(Math.round(unit*100)*7));
   await w.AltaLocale.setCurrency('JPY');await settle();
-  assert.equal(input.value,'7');assert.match(d.querySelector('.ap-detail-price').textContent,/[¥￥]/);
+  assert.equal(input.value,'7');assert.match(d.querySelector('.ax-price').textContent,/[¥￥]/);
   d.querySelector('.nl-purchase [data-action="detail-add"]').click();
   assert.deepEqual(JSON.parse(JSON.stringify(w.AltaStore.cart)).map(({id,size,qty,price})=>({id,size,qty,price})),[{id:'bpc-157',size:'10mg',qty:7,price:unit}]);
   assert.equal(w.localStorage.getItem('ap-shipping-country'),null);
@@ -123,13 +124,16 @@ test('cart display currency changes preserve the coupon and exact quote request 
 test('homepage free-shipping threshold follows display FX without changing the USD eligibility amount',async()=>{
  const f=await fixture('/');
  try{
-  const {w,d}=f,trust=d.querySelector('.nl-trust');
-  const usd=checkoutConfig.free_shipping_threshold_cents/100;
-  assert.ok(trust.textContent.includes('Free shipping over $'+usd));
+  const {w,d}=f,offer=d.querySelector('#atlas-offers .pure-shipping-slide');
+  const price=offer.querySelector('[data-usd-cents]');
+  const basis=checkoutConfig.free_shipping_threshold_cents;
+  assert.equal(Number(price.dataset.usdCents),basis);
+  assert.equal(offer.getAttribute('href'),'/shipping-policy');
+  assert.equal(price.textContent,'$'+basis/100);
   await w.AltaLocale.setCurrency('CAD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping over $'+(usd*1.4).toFixed(2)));
-  assert.doesNotMatch(trust.textContent,/≈|US shipping/);
+  assert.equal(Number(price.dataset.usdCents),basis);
+  assert.equal(price.textContent.replace(/[^0-9.]/g,''),String((basis*1.4/100).toFixed(2)));
   await w.AltaLocale.setCurrency('USD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping over $'+usd));
+  assert.equal(price.textContent,'$'+basis/100);
  }finally{await f.close();}
 });
