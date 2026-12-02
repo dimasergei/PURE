@@ -145,3 +145,20 @@ html:root body.ap-site[data-pm-program=members] .mx-card>.mx-choose{margin-top:1
 }
 
 body.ap-site[data-pm-program=members] :is(.mx-card-white,.mx-card-black) .mx-price{transform-origin:50% 85%}
+
+
+@media (max-width:700px) {
+  body.ap-site .pm-fields { grid-template-columns:minmax(0,1fr); }
+  body.ap-site .pm-estimate {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) max-content;
+    grid-column:1 / -1;
+  }
+  body.ap-site .pm-prices { white-space:nowrap; }
+  html:root body.ap-site :is(.nl-bulk-product-body h3 a,.nl-bulk-faq-intro a,.pss-plan-note a,.mx-terms a,#ap-main a[href*="membership-terms"]) {
+    display:inline-flex;
+    align-items:center;
+    min-inline-size:44px;
+    min-block-size:44px;
+  }
+}

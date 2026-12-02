@@ -59,3 +59,15 @@
 .pure-motion-package-mask,
 .pure-motion-spec-mask { overflow:hidden; }
 .pure-motion-spec-mask { display:inline-block; vertical-align:top; }
+
+.pure-sale-eyebrow { display:inline-flex; align-items:center; gap:clamp(7px,2.3vw,14px); }
+body.ap-site .pure-sale-proof {
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+  min-height:44px; margin-block:-8px; color:#fff; text-align:start; text-decoration:none;
+  font-size:11px; font-weight:750; letter-spacing:0; line-height:1.15; white-space:nowrap;
+}
+.pure-sale-proof small { margin-top:2px; font-size:10px; font-weight:500; color:#c9c9c9; }
+.pure-sale-proof:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:2px; }
+@media (max-width:360px) {
+  .pure-sale-eyebrow .pure-bogo-badge { padding-inline:9px; letter-spacing:.075em; }
+}

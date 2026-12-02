@@ -195,8 +195,9 @@ function heroMotion(hero: HTMLElement): Cleanup {
     stage.prepend(light);
   }
   const title = maskHeadline(hero);
+  const eyebrow = hero.querySelectorAll<HTMLElement>('.pure-sale-eyebrow > .pure-bogo-badge, .pure-sale-eyebrow > .pure-sale-proof');
   const restoreStyles = preserveInlineStyles(
-    Array.from(hero.querySelectorAll<HTMLElement>('.nl-trust > div, .pure-bogo-vial')),
+    [...eyebrow, ...hero.querySelectorAll<HTMLElement>('.nl-trust > div, .pure-bogo-vial')],
     ['transform', 'opacity', '--pm-rise', '--pm-scale', '--pm-turn']
   );
   hero.dataset.pureMotionHero = 'on';
@@ -212,6 +213,11 @@ function heroMotion(hero: HTMLElement): Cleanup {
         scrollTrigger: { trigger: hero, start: 'top 95%', once: true }
       });
     }
+    if (eyebrow.length) gsap.fromTo(eyebrow, { y: 6 }, {
+      y: 0, duration: .44, stagger: .08, ease: revealCurve,
+      immediateRender: false, clearProps: 'transform',
+      scrollTrigger: { trigger: eyebrow[0], start: 'top 95%', once: true }
+    });
     const trust = hero.querySelectorAll<HTMLElement>('.nl-trust > div');
     if (trust.length) {
       gsap.fromTo(trust, {opacity:0.38,y:10}, {opacity:1,y:0,duration:0.5,stagger:0.075,ease:revealCurve,

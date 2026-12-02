@@ -290,12 +290,12 @@
     </form>
   </section>`;
  }
- function homeHighlights(){
+ function homeHighlights(sale=false){
   const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   const highlights=[
    '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">Free shipping over '+priceMarkup(250,{trimWhole:true})+'</strong>',
    '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="99%+ Purity on the linked supplier sample" title="See the purity result for the tested 5-Amino-1MQ sample">99%+<br> Purity</a>',
-   '<a href="/coas">Verified Lab Testing</a>'
+   sale?'<a href="/coas">Fulfilled-lot COA on request</a>':'<a href="/coas">Verified Lab Testing</a>'
   ];
   const rating=reviewSummary?'<p class="nl-trust-rating">'+reviewSummary.rating.toFixed(1)+'/5 · '+reviewSummary.count+' '+(reviewSummary.count===1?'review':'reviews')+'<small>Review credit offered</small></p>':'';
   return '<div class="nl-trust" aria-label="PURE product and delivery highlights">'+highlights.map(label=>'<div>'+check+'<span>'+label+'</span></div>').join('')+rating+'</div>';
@@ -319,7 +319,7 @@
    <div class="pure-bogo-hero">
     <div class="ap-container pure-bogo-inner">
      <div class="pure-bogo-copy">
-      <span class="pure-bogo-badge"><span aria-hidden="true"></span>Black Friday Sale</span>
+      <span class="pure-sale-eyebrow"><span class="pure-bogo-badge"><span aria-hidden="true"></span>Black Friday Sale</span><a class="pure-sale-proof" href="/coas">Verified lab testing<small>Supplier samples <span aria-hidden="true">↗</span></small></a></span>
       <h1 id="pure-bogo-title"><span class="pure-bogo-lead"><span class="pure-bogo-buy">Buy one,</span> <span class="pure-bogo-get">get one</span></span> <strong>Free</strong></h1>
       <p>Buy one, get one of the same unit <strong class="pure-bogo-inline-free">FREE</strong>, added to your cart automatically. Stack with no limit, through ${esc(closingDate)}.</p>
      </div>
@@ -334,7 +334,7 @@
      </div>
     </div>
    </div>
-   <div class="ap-container pure-bogo-highlights">${homeHighlights()}</div>
+   <div class="ap-container pure-bogo-highlights">${homeHighlights(true)}</div>
   </section>`;
  }
  function homeHero(){

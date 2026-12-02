@@ -152,3 +152,7 @@ html:root body.ap-site #ap-main .nl-detail>.ap-detail-image>img {
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none;max-height:none;
   object-fit:contain!important;mix-blend-mode:normal!important;
 }
+
+@media(max-width:800px) {
+  html:root body.ap-site:has(dialog[open]) #ap-main .nl-detail .ap-mobile-purchase {display:none!important}
+}
