@@ -32,6 +32,7 @@ html:root body.ap-site.pure-cinema-theme .ap-header-compact .ap-nav>a::after{dis
 html:root body.ap-site.pure-cinema-theme .ap-header-compact .pure-currency-picker{color:#aaa!important;border-color:transparent!important;background:none!important}
 html:root body.ap-site.pure-cinema-theme .ap-announcement{background:#000!important;min-height:32px!important;padding:6px 16px!important;border-bottom:1px solid #222!important;color:#eee!important;font-size:10px!important;box-shadow:none!important}
 html:root body.ap-site.pure-cinema-theme .ap-announcement::before,html:root body.ap-site.pure-cinema-theme .ap-announcement::after{display:none!important;animation:none!important}
+html:root body.ap-site.pure-cinema-theme .ap-announcement .pure-offer-free::before{content:none!important;display:none!important}
 html:root body.ap-site.pure-cinema-theme .ap-announcement .pure-offer-trigger{display:flex;align-items:center;justify-content:center;gap:6px;min-height:20px;padding:0!important;flex-wrap:wrap}
 html:root body.ap-site.pure-cinema-theme .ap-announcement :is(a,button,.pure-offer-buy,.pure-offer-free){background:none!important;color:#fff!important;min-height:20px!important;padding:0!important;font-size:10px!important;border:0!important;box-shadow:none!important;line-height:20px!important}
 html:root body.ap-site.pure-cinema-theme .ap-mobile-menu,html:root body.ap-site.pure-cinema-theme .ap-header-popover{background:#080808!important;color:#eee!important;border:1px solid #292929!important}
@@ -192,7 +193,7 @@ html:root body.ap-site.pure-cinema-theme .pure-cinema-topline>span:last-child{di
 html:root body.ap-site.pure-cinema-theme .pure-cinema-hero-layout{grid-template-columns:minmax(0,1fr);gap:0;min-height:0;padding-block:0}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-hero-copy{padding:17px 0 5px}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-kicker{font-size:8px;letter-spacing:.12em}
-html:root body.ap-site.pure-cinema-theme .pure-cinema-hero-copy h1{margin:20px 0 17px!important;font-size:clamp(38px,10.2vw,66px)!important;letter-spacing:-.065em!important;line-height:.96!important}
+html:root body.ap-site.pure-cinema-theme .pure-cinema-hero-copy h1{margin:20px 0 17px!important;font-size:clamp(32px,10.2vw,66px)!important;letter-spacing:-.065em!important;line-height:.96!important}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-hero-copy>p{font-size:13px;line-height:1.6}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-actions{gap:10px 20px;margin-top:21px}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-actions .ap-button.nl-primary{min-height:46px;padding:12px 20px;gap:16px;font-size:11px}
