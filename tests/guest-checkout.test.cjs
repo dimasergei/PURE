@@ -206,3 +206,19 @@ test('guest receipts include order updates without sending customers to account 
  assert.match(receipt.text,/guest@example.test/);
  assert.doesNotMatch(receipt.text,/account\/purchases|pay\.html/);
 });
+
+test('Trybe VID persists at order placement without changing pricing or calling analytics',async()=>{
+ const {storeId}=require('../config/trybe.json');
+ for(const privacy of[{}, {'sec-gpc':'1'}]){
+  const f=fixture();f.deps.env={...env,TRYBE_ORDERS_ENABLED:'true',TRYBE_API_KEY:'unused-fixture-key',VERCEL_ENV:'production'};
+  const visit='ugc_vid_'+storeId+'=fixture_paid_visitor_123';
+  const quote=await call(checkout.handle,'checkout=customer',f.deps,{...checkoutBody,action:'quote',trybe_vid:'untrusted_body_visitor'},{cookie:visit,...privacy});
+  assert.equal(quote.code,200);assert.equal(f.invoices.length,0);
+  const cookie=quote.headers['Set-Cookie'].split(';')[0]+'; '+visit;
+  const placed=await call(checkout.handle,'checkout=customer',f.deps,{...checkoutBody,action:'place',quote:quote.data.quote,trybe_vid:'untrusted_body_visitor'},{cookie,...privacy});
+  assert.equal(placed.code,201);assert.equal(f.requests.length,0);
+  assert.deepEqual(f.invoices[0].pricing,quote.data.pricing);
+  assert.equal(f.invoices[0].total_cents,quote.data.total_cents);
+  assert.deepEqual(f.invoices[0].request_data.attribution,privacy['sec-gpc']?undefined:{trybe_vid:'fixture_paid_visitor_123'});
+ }
+});
