@@ -46,6 +46,8 @@
  let reports=[];
  let reviewSummary=null;
  let toastTimer;
+ let detailCheckoutPending=false;
+ window.addEventListener('pageshow',event=>{if(!event.persisted)return;detailCheckoutPending=false;$$('[data-detail-checkout-pending]').forEach(button=>{button.disabled=false;button.removeAttribute('data-detail-checkout-pending');button.removeAttribute('aria-busy');});});
  function toast(text){const node=$('#ap-toast');if(!node)return;clearTimeout(toastTimer);node.textContent=text;node.hidden=false;toastTimer=setTimeout(()=>{node.hidden=true;},3400);}
  function cartItemCount(){return cart.reduce((sum,line)=>sum+line.qty,0);}
  function syncCart(modified=false){if(modified)write('ap-research-cart-origin-v1',null);write('pp-cart',cart);const count=cartItemCount();$$('.ap-cart-count').forEach(n=>{n.textContent=String(count);n.hidden=count===0;});if($('#ap-cart-dialog')?.open)renderCart();window.dispatchEvent(new CustomEvent('alta:cart',{detail:{count:cart.length}}));}
@@ -489,12 +491,16 @@
   }
   if(action==='age-exit'){if(welcomeReady&&!welcomeConfirmed)updateAgeText('#ap-age-message','welcomeBlocked','You must be {age}+ and meet any higher local age requirement to enter.');return;}
   if(action==='catalog-options'){openCatalogOptions(product(id));return;}
-  if(action==='add'||action==='detail-add'){
-   const detail=action==='detail-add';
+  if(action==='add'||action==='detail-add'||action==='detail-checkout'){
+   if(detailCheckoutPending)return;
+   const detail=action==='detail-add'||action==='detail-checkout';
    const qty=detail?Number($('#ap-detail-quantity')?.value):1;
    if(!Number.isInteger(qty)||qty<1||qty>100){toast('Choose a quantity between 1 and 100.');return;}
+   const previousCart=cart;
    try{addItems([{id,size:button.dataset.size,qty}]);}
    catch(error){toast(error.message);return;}
+   if(action==='detail-checkout'&&!write('pp-cart',cart)){cart=previousCart;syncCart();toast('Allow browser storage to carry this order to checkout.');return;}
+   if(action==='detail-checkout'){detailCheckoutPending=true;$$('[data-action="detail-checkout"],[data-action="detail-add"]').forEach(control=>{if(!control.disabled){control.disabled=true;control.setAttribute('data-detail-checkout-pending','');control.setAttribute('aria-busy','true');}});location.assign('/checkout');return;}
    if(detail||button.hasAttribute('data-open-cart'))openCart();
    if(button.classList.contains('nlc-empty-add'))$('#ap-cart-content :is(.nlc-product-title,.ap-cart-line) a')?.focus({preventScroll:true});
    return;

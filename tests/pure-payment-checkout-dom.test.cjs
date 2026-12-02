@@ -37,7 +37,7 @@ function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={
  const user={email:'fixture@example.test',user_metadata:{full_name:'Fixture Researcher',alta_profile:{shipping:{name:'Fixture Researcher',line1:'123 Test Street',city:'Test City',region:'ON',postal_code:'N2L 1A1',country,phone:'3055550157'}}}};
  for(const file of ['readiness-ui.js','direct-checkout-client.js','checkout-reference.js'])w.eval(fs.readFileSync(file,'utf8'));
  const root=w.document.getElementById('root');
- return{dom,w,root,requests,auth,fx,quote,setMobile(value){media.matches=value;for(const callback of media.listeners)callback(media);},async open(){await w.DirectCheckout.checkout(root,auth,user);await tick();},async paymentStep(){root.querySelector('[data-nlx-next]').click();await tick();if(!media.matches){root.querySelector('[data-nlx-next]').click();await tick();}}};
+ return{dom,w,root,requests,auth,fx,quote,setMobile(value){media.matches=value;for(const callback of media.listeners)callback(media);},async open(){await w.DirectCheckout.checkout(root,auth,user);await tick();},async paymentStep(){root.querySelector('[data-nlx-next]').click();await tick();}};
 }
 function change(f,control,value){if(control.type==='checkbox'||control.type==='radio')control.checked=value;else control.value=value;control.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
 function consent(f){for(const name of ['ruo','responsibility'])change(f,f.root.querySelector('[name='+name+']'),true);}
@@ -261,12 +261,11 @@ test('Interac waits for CAD pricing instead of relabeling USD and leaves the car
  }finally{f.dom.window.close();}
 });
 
-test('a preferred Interac route converts cross-sells, all shipping choices, priority, and protection with the same rate',async()=>{
+test('a preferred Interac route converts all shipping choices, priority, and protection with the same rate without checkout cross-sells',async()=>{
  const f=fixture({country:'CA',interacReady:true,query:'?method='+interacMethod.id});
  try{
   f.w.AltaStore.catalog.push({id:'extra',name:'Extra compound',variants:[{size:'5mg',price:30}]});await f.open();
-  assert.equal(f.root.querySelector('[data-nlx-cross-sell-price]').textContent,'$42.00');
-  f.root.querySelector('[data-nlx-next]').click();await tick();
+  assert.equal(f.root.querySelector('[data-nlx-cross-sell]'),null);
   const prices=[...f.root.querySelectorAll('.nlx-delivery-price')].map(target=>target.textContent);
   assert.deepEqual(prices,['$20.93','$34.93','$69.93','$90.93']);assert.equal(f.root.querySelector('[data-nlx-extra-price=priority]').textContent,'$13.99');
   assert.equal(f.root.querySelector('.nlx-protection-price').textContent,'$7.00');

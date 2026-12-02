@@ -615,7 +615,7 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCampaignStrip,{once:true});
   else startCampaignStrip();
  }
- if(/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
+ if(!document.body.classList.contains('pure-art-theme')&&/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
   document.addEventListener('mouseout',function exitOffer(event){
    if(event.relatedTarget||event.clientY>0||document.querySelector('dialog[open]'))return;
    try{

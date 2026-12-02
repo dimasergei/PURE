@@ -90,6 +90,7 @@
    }
   }
   panel.hidden=!supplies.length;
+  const disclosure=panel.closest('.pa-cart-addons');if(disclosure)disclosure.hidden=panel.hidden;
   if(!supplies.length){panel.replaceChildren();return;}
   const controls=supplies.length>1?'<div class="nlc-rec-controls"><button type="button" aria-label="Previous add-on" data-rec-step="-1">‹</button><button type="button" aria-label="Next add-on" data-rec-step="1">›</button></div>':'';
   panel.innerHTML='<header><h3>Optional add-ons</h3>'+controls+'</header><div class="nlc-rec-track">'+supplies.map(({product,variant})=>
@@ -114,7 +115,7 @@
     +'<span class="nlc-unit-bonus" data-bonus-product="'+html(x.id)+'" data-bonus-size="'+html(x.size)+'" hidden></span>'
     +'</div></div><div class="nlc-price"><strong>'+money(Math.round(x.price*100)*x.qty)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
    ).join('')+'<div data-nlc-gifts></div></section>'
-   +'<section class="nlc-recs" data-nlc-add-on hidden></section>'
+   +'<details class="pa-cart-addons" hidden><summary>Optional add-ons <span aria-hidden="true">+</span></summary><section class="nlc-recs" data-nlc-add-on hidden></section></details>'
    +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
    +'<div class="nlc-coupon-fields"><input type="text" name="nlc_coupon" aria-label="Coupon code" aria-describedby="nlc-coupon-status" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="'+html(appliedCoupon)+'"><button type="button" data-nlc-apply>Apply</button><button type="button" data-nlc-remove-coupon hidden>Remove</button></div><p id="nlc-coupon-status" data-nlc-coupon-status role="status"></p></details>'
    +'<p class="nlc-partner-sign-in" data-nlc-partner-sign-in hidden><a href="/account/login?returnTo=%2Fcheckout">Sign in to check your partner offer</a></p></div>'

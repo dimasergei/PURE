@@ -53,10 +53,10 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(form.elements.email.readOnly,false);
  root.querySelector('[data-nlx-next]').click();assert.ok(root.querySelector('.nlx-step-shipping'));
  form.elements.email.value='guest@example.test';
- root.querySelector('[data-nlx-next]').click();assert.match(root.querySelector('.nlx-address-confirm').textContent,/guest@example.test/);
- root.querySelector('[data-nlx-back-edit]').click();
+ root.querySelector('[data-nlx-next]').click();assert.match(root.querySelector('.nlx-confirm').textContent,/guest@example.test/);
+ root.querySelector('[data-nlx-edit="0"]').click();
  assert.equal(form.elements.email.value,'guest@example.test');assert.equal(form.elements.first_name.value,'Fixture');
- root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
+ root.querySelector('[data-nlx-next]').click();
  assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),['card']);
  const submit=root.querySelector('[data-nlx-place]');assert.equal(submit.disabled,true);
  for(const name of ['ruo','responsibility']){form.elements[name].checked=true;form.elements[name].dispatchEvent(new w.Event('change'));}
@@ -91,7 +91,7 @@ test('guest payment options include available Crypto and Canadian Interac',async
   await w.DirectCheckout.checkout(root,null,null);await settle();
   const form=root.querySelector('form');
   for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
-  root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
+  root.querySelector('[data-nlx-next]').click();
   assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','crypto','interac']:['card','crypto']);
   if(country==='CA'){
    form.querySelector('[value=interac]').click();await settle();

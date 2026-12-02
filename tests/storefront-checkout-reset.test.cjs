@@ -88,7 +88,7 @@ test('checkout Card order quotes and places the same purchased quantity and conf
  try{
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   f.root.querySelector('[name=sidebar_coupon]').value='BLACKFRIDAY10';f.root.querySelector('[data-nlx-coupon]').click();await tick();
-  f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
+  f.root.querySelector('[data-nlx-next]').click();await tick();
   const cardChoice=f.root.querySelector('[name=payment_choice][value=card]');cardChoice.checked=true;cardChoice.dispatchEvent(new f.w.Event('change',{bubbles:true}));await tick();
   for(const name of ['ruo','responsibility']){const input=f.root.querySelector('[name='+name+']');input.checked=true;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
   const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.disabled,false);place.click();await tick();
@@ -146,7 +146,6 @@ test('checkout membership item lines up with product prices and no redundant pay
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'','No summary shipping explanation below totals');
   f.root.querySelector('[data-nlx-next]').click();await tick();
   assert.doesNotMatch(f.root.textContent,/Next-day service is available for US and Canadian|Carrier eligibility and customs\/import requirements depend/);
-  f.root.querySelector('[data-nlx-next]').click();await tick();
   assert.equal(f.root.querySelector('[data-nlx-wallet-note]'),null);
   assert.equal(f.root.querySelector('[data-nlx-payment-currency]'),null);
   assert.doesNotMatch(f.root.textContent,/Choose a wallet, review your order|Your order is priced in USD|Shipping rates are displayed by destination/);

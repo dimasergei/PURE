@@ -28,31 +28,30 @@ function assertCurrentView(d,route){
  assert.equal(d.querySelectorAll('#ap-main [data-promo-clock],#ap-main .nl-offer-grid').length,0,route+' has no old sale presentation');
 }
 async function setup(route,campaign=null,quote=null,Observer=null){const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});if(Observer)w.IntersectionObserver=Observer;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>({ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]});w.AltaConversionConfig=require('../config/conversion.json');w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};}
-function assertCinemaHero(d,w){
- const hero=d.querySelector('.pure-cinema-hero[data-pure-home-hero]');
- assert.ok(hero,'published homepage renders the cinematic hero');
- assert.equal(hero.querySelector('h1').textContent,'RESEARCH.RECONSIDERED.');
+function assertArtHero(d,w){
+ const hero=d.querySelector('.pa-hero[data-pure-home-hero]');
+ assert.ok(hero,'the homepage renders the complete art direction');
+ assert.equal(hero.querySelector('h1').textContent,'PURE.BY DESIGN.');
  assert.equal(hero.querySelector('.nl-primary').getAttribute('href'),'/shop');
- const testingLink=hero.querySelector('.pure-cinema-actions a[href="/coas"]').cloneNode(true);
- testingLink.querySelectorAll('[aria-hidden]').forEach(node=>node.remove());
- assert.equal(testingLink.textContent.trim(),'Explore testing');
  assert.equal(d.querySelector('[data-pure-home-pending],.pure-bogo-home,.pure-floating-shop'),null);
- const slides=[...hero.querySelectorAll('[data-cinema-slide]')];
- assert.equal(slides.length,3);
- const picks=[['retatrutide','20mg'],['bpc-157','10mg'],['ghk-cu','50mg']];
- for(const [index,slide] of slides.entries()){
-  const [id,size]=picks[index],product=w.AltaStore.product(id),link=slide.querySelector('.pure-cinema-product-tag');
-  const url=new URL(link.href);
+ const scenes=[...hero.querySelectorAll('[data-art-scene]')],buttons=[...hero.querySelectorAll('[data-art-select]')],links=[...hero.querySelectorAll('[data-art-product-link]')];
+ assert.equal(scenes.length,3);assert.equal(buttons.length,3);assert.equal(links.length,3);
+ const picks=[['retatrutide','20mg','sculpture'],['bpc-157','10mg','ring'],['ghk-cu','50mg','glass']];
+ for(const [index,scene] of scenes.entries()){
+  const [id,size,art]=picks[index],product=w.AltaStore.product(id),url=new URL(links[index].href);
+  const variant=product.variants.find(variant=>variant.size===size);assert.ok(variant);
   assert.equal(url.pathname,'/product/'+id);assert.equal(url.searchParams.get('size'),size);
-  assert.ok(product.variants.some(variant=>variant.size===size));
-  assert.equal(slide.querySelector('img').getAttribute('src'),w.AltaStore.image(product,size));
-  assert.equal(slide.getAttribute('aria-hidden'),String(index!==0));
-  assert.equal(slide.hasAttribute('inert'),index!==0);
+  assert.equal(scene.querySelector('img').getAttribute('src'),'/assets/pure-hero-'+art+'.webp');
+  assert.equal(buttons[index].querySelector('img').getAttribute('src'),w.AltaStore.image(product,size));
+  assert.equal(buttons[index].getAttribute('aria-pressed'),String(index===0));
+  assert.equal(scene.hidden,index!==0);assert.equal(links[index].hidden,index!==0);
+  const price=links[index].querySelector('strong').cloneNode(true);price.querySelectorAll('[aria-hidden]').forEach(node=>node.remove());
+  assert.equal(price.textContent.trim(),w.AltaStore.money(variant.price));
  }
- assert.equal(slides[0].querySelector('img').getAttribute('fetchpriority'),'high');
- assert.ok(slides.slice(1).every(slide=>slide.querySelector('img').getAttribute('loading')==='lazy'));
- assert.equal(hero.querySelectorAll('[data-cinema-select]').length,3);
- assert.equal(hero.querySelector('[data-cinema-stage]').tabIndex,0);
+ assert.equal(scenes[0].querySelector('img').getAttribute('fetchpriority'),'high');
+ assert.ok(scenes.slice(1).every(scene=>scene.querySelector('img').getAttribute('loading')==='lazy'));
+ assert.equal(hero.querySelector('[aria-roledescription=carousel]').tabIndex,0);
+ assert.equal(hero.querySelector('[data-art-stage-status]').getAttribute('aria-live'),'polite');
  assert.doesNotMatch(hero.textContent,/BLACKFRIDAY10|99%\+|Verified Lab Testing/i);
  return hero;
 }
@@ -62,9 +61,9 @@ function assertCinemaHero(d,w){
   const html=read('public-build/index.html');
   const staticHome=new JSDOM(html),staticMain=staticHome.window.document.querySelector('#ap-main');
   assert.equal(staticMain.querySelector('[data-pure-home-pending]'),null,'the static entry never presents an empty loading screen');
-  const staticHero=staticMain.querySelector('.pure-cinema-static'),staticTitle=staticMain.querySelector('h1'),staticShop=staticMain.querySelector('a[href="/shop"]');
+  const staticHero=staticMain.querySelector(metadataPhase==='published'?'.pa-hero-static':'.pure-cinema-static'),staticTitle=staticMain.querySelector('h1'),staticShop=staticMain.querySelector('a[href="/shop"]');
   assert.ok(staticHero,'the cinematic entry is present before JavaScript');
-  assert.equal(staticTitle.textContent,'RESEARCH.RECONSIDERED.');
+  assert.equal(staticTitle.textContent,metadataPhase==='published'?'PURE.BY DESIGN.':'RESEARCH.RECONSIDERED.');
   assert.ok(staticShop?.textContent.trim(),'the collection is reachable before JavaScript');
   assert.equal(staticTitle.closest('[hidden],[inert]'),null);
   assert.equal(staticShop.closest('[hidden],[inert]'),null);
@@ -79,7 +78,7 @@ function assertCinemaHero(d,w){
   let confirm;
   const verification=new Promise(resolve=>{confirm=resolve;});
   const {dom,d,w}=await setup('/',campaign,verification);
-  const hero=assertCinemaHero(d,w),firstScene=hero.querySelector('[data-cinema-slide]');
+  const hero=assertArtHero(d,w),firstScene=hero.querySelector('[data-art-scene]');
   const age=d.querySelector('#ap-age-dialog'),primary=hero.querySelector('.nl-primary');
   const accept=age.querySelector('[data-action="age-confirm"]');
   assert.equal(d.querySelector('.pure-card-bogo'),null,'campaign badges wait for pricing verification');
@@ -90,11 +89,11 @@ function assertCinemaHero(d,w){
   assert.match(d.cookie,/pure_age=21-v1/);
   confirm(quote);
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(d.querySelector('.pure-cinema-hero'),hero,'verified offers do not replace the hero');
-  assert.equal(hero.querySelector('[data-cinema-slide]'),firstScene);
+  assert.equal(d.querySelector('.pa-hero'),hero,'verified offers do not replace the hero');
+  assert.equal(hero.querySelector('[data-art-scene]'),firstScene);
   assert.equal(d.activeElement,primary,'campaign updates do not move focus');
   assert.equal(age.open,false);
-  assertCinemaHero(d,w);
+  assertArtHero(d,w);
   const set=d.querySelector('.pure-promo-set:not(.pure-promo-repeat)');
   const [christmas,divider,blackFriday,shipping]=set.children;
   assert.equal(christmas.querySelector('time').dateTime,ends_at);
@@ -116,15 +115,15 @@ function assertCinemaHero(d,w){
   dom.window.close();
   let rejectOffer;
   const unverified=await setup('/',campaign,new Promise(resolve=>{rejectOffer=resolve;}));
-  const unverifiedHero=assertCinemaHero(unverified.d,unverified.w),otherAge=unverified.d.querySelector('#ap-age-dialog');
+  const unverifiedHero=assertArtHero(unverified.d,unverified.w),otherAge=unverified.d.querySelector('#ap-age-dialog');
   otherAge.querySelector('[data-action="age-confirm"]').click();
   assert.equal(otherAge.open,false,'a pending offer does not block entry');
   rejectOffer({pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:{}}}});
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(otherAge.open,false,'a malformed checkout estimate cannot reopen the age dialog');
-  assert.equal(unverified.d.querySelector('.pure-cinema-hero'),unverifiedHero,'a rejected offer does not replace the hero');
+  assert.equal(unverified.d.querySelector('.pa-hero'),unverifiedHero,'a rejected offer does not replace the hero');
   assert.equal(unverified.d.querySelector('.pure-card-bogo'),null);
-  assertCinemaHero(unverified.d,unverified.w);
+  assertArtHero(unverified.d,unverified.w);
   unverified.dom.window.close();
   const shop=await setup('/shop',campaign,quote);
   assert.equal(shop.d.querySelector('#ap-catalog-grid [data-product="ghk-cu"] .pure-card-bogo')?.textContent,'BOGO');
@@ -160,7 +159,7 @@ function assertCinemaHero(d,w){
   if(route.includes('/product/')){
    const reports=d.querySelector('.nl-document-link');
    assert.ok(reports.firstElementChild.matches('svg.nl-document-icon[aria-hidden="true"]'));
-   assert.equal(d.querySelector('.nl-related-title').textContent,'RELATED PRODUCTS');
+   assert.equal(d.querySelector('.nl-related-title').textContent,'THE COLLECTION.');
    const reportUrl=new URL(reports.href);
    assert.equal(reportUrl.pathname,'/coas');
    assert.equal(reportUrl.searchParams.get('product'),route.split('?')[0].split('/').at(-1));
@@ -197,15 +196,15 @@ function assertCinemaHero(d,w){
   assert.equal(ribbon.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
   assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
   assert.ok(ribbon.nextElementSibling.matches('.pure-shipping-slide'));
-  assertCinemaHero(d,w);
+  assertArtHero(d,w);
   // The Testing route remains discoverable in the footer.
   assert.equal(d.querySelector('#ap-nav a[href="/coas"]'),null);
   assert.equal(d.querySelector('.ap-footer a[href="/coas"]')?.textContent,'Testing');
   assert.equal((read('public-build/storefront-v2.js').match(/coas:'Testing'/g)||[]).length,3);
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
-  assert.equal(d.querySelector('.nl-featured .pure-home-featured-title').textContent,'A CLEARERSTANDARD.');
-  assert.doesNotMatch(d.querySelector('.nl-featured .ap-section-head').textContent,/BLACKFRIDAY10/);
-  assert.equal(featured.length,10);
+  assert.equal(d.querySelector('.pa-collection h2').textContent,'FIND YOURNEXT.');
+  assert.doesNotMatch(d.querySelector('.pa-collection .pa-section-heading').textContent,/BLACKFRIDAY10/);
+  assert.equal(featured.length,6);
   for(const card of featured){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('.ap-product-image');
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
@@ -216,100 +215,38 @@ function assertCinemaHero(d,w){
    assert.ok(card.querySelector('.ap-catalog-action'));
    assert.equal(card.querySelector('.ap-catalog-view').href,photo.href);
    assert.equal(photo.contains(card.querySelector('.nl-featured-meta')),false,'name and price are outside the image');
-   assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
+   assert.match(card.querySelector('.pc-card-variant').textContent,/per unit/);
   }
-  const assurances=d.querySelector('.pure-cinema-assurance');
+  const assurances=d.querySelector('.pa-assurance');
   assert.deepEqual([...assurances.querySelectorAll('a')].map(link=>link.getAttribute('href')),['/coas','/shipping-policy','/contact']);
   assert.match(assurances.textContent,/Product documentation/);
   assert.match(assurances.textContent,/Free shipping over \$250/);
   assert.match(assurances.textContent,/Direct order support/);
   assert.doesNotMatch(assurances.textContent,/99%\+|Verified Lab Testing/);
-  const bulk=d.querySelector('.pure-home-volume'),bulkSection=bulk.closest('.pure-cinema-bulk-section'),bulkDisclosure=bulk.closest('details');
-  assert.ok(bulkDisclosure.matches('.pure-cinema-bulk-builder'),'the quick bulk builder is an optional disclosure');
-  assert.equal(bulkDisclosure.open,false);
-  assert.match(bulkDisclosure.querySelector('summary').textContent,/Build a quick bulk order/);
-  bulkDisclosure.querySelector('summary').click();
-  assert.equal(bulkDisclosure.open,true,'customers can expand the working bulk builder');
-  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
   assert.equal(d.querySelector('[data-mx-membership-home]'),null);
-  const testing=d.querySelector('.nl-editorial'),documentation=testing.closest('.pure-cinema-documentation');
-  assert.equal(testing.querySelector('.pure-cinema-kicker').textContent,'DOCUMENTATION / 03');
-  assert.equal(testing.querySelector('.nl-doc-sheet-top span').textContent,'SUPPLIER LABORATORY REPORT');
-  const packaging=d.querySelector('.pure-home-packaging');
-  assert.equal(packaging.querySelector('h2').textContent,"IT'S ALL INTHE DETAILS.");
-  assert.equal(packaging.querySelector('p').textContent,'A rigid magnetic-close case. A fitted insert. Every vial in its place.');
-  assert.equal(packaging.querySelector('.pure-cinema-story-copy > div > span').textContent,'Included with every order.');
-  assert.deepEqual(
-    [...packaging.querySelectorAll('img')].map(img=>img.getAttribute('src')),
-    ['/assets/pure-packaging-cinema.webp']
-  );
-  assert.equal(packaging.querySelector('.pure-home-packaging-media').getAttribute('width'),'1920');
-  assert.equal(packaging.querySelector('.pure-home-packaging-media').getAttribute('height'),'1080');
-  assert.deepEqual([...testing.querySelectorAll(':scope > div:first-child > p')].map(p=>p.textContent),[
-   'Know the details before you order. Explore the original supplier reports by compound and strength.',
-   'Supplier reports describe the tested sample. Request the certificate for your fulfilled lot with your order.'
-  ]);
-  assert.equal(d.querySelector('.pure-cinema-collection').nextElementSibling,packaging);
+  const documentation=d.querySelector('.pa-documentation'),packaging=d.querySelector('.pa-assembly');
+  assert.equal(documentation.querySelector('a[href="/coas"]').textContent.trim().replace(/\s*↗$/, ''),'Open the testing library');
+  assert.match(documentation.textContent,/Supplier reports describe the tested sample/);
+  assert.match(documentation.textContent,/certificate for your fulfilled lot/);
+  assert.equal(packaging.querySelector('h2').textContent,'EVERYDETAIL.CONSIDERED.');
+  assert.equal(packaging.querySelectorAll('[data-art-chapter]').length,3);
+  assert.equal(packaging.querySelectorAll('[data-art-chapter]:not([hidden])').length,1);
+  assert.match(packaging.textContent,/rigid magnetic-close case, included with every order/);
+  const packagingImage=packaging.querySelector('img');
+  assert.equal(packagingImage.getAttribute('src'),'/assets/pure-packaging-assembly.webp');
+  assert.equal(packagingImage.getAttribute('width'),'1920');
+  assert.equal(packagingImage.getAttribute('height'),'1086');
+  const video=packaging.querySelector('[data-art-scrub]');
+  assert.equal(video.getAttribute('preload'),'none');assert.equal(video.hasAttribute('src'),false);
+  const pathways=d.querySelector('.pa-pathways');
+  assert.deepEqual([...pathways.querySelectorAll('.pa-pathway')].map(link=>link.getAttribute('href')),['/bulk-orders','/subscribe-and-save']);
+  assert.equal(d.querySelector('.pa-collection').nextElementSibling,packaging);
   assert.equal(packaging.nextElementSibling,documentation);
-  assert.equal(documentation.nextElementSibling,bulkSection,'documentation leads into the optional volume-order flow');
-  assert.equal(bulkSection.nextElementSibling.id,'faq');
-  assert.equal(d.querySelector('.pure-home-research'),null,'the old repeated shopping callout is replaced by the editorial flow');
-  assert.deepEqual([...testing.querySelectorAll('a[href="/coas"]')], [
-   testing.querySelector('.pure-cinema-doc-copy > a'),
-   testing.querySelector('.nl-doc-bottom > a')
-  ], 'documentation links are available alongside the explanation and source report');
-  assert.equal(bulk.querySelector('h2').textContent,'Bulk Orders');
-  assert.doesNotMatch(bulk.textContent,/BOGO|monthly auto.?billing/i);
-  const form=bulk.querySelector('form[data-home-bulk]');
-  const tiers=[...form.querySelectorAll('[data-home-bulk-tier]')];
-  assert.deepEqual(tiers.map(tier=>[tier.value,tier.labels[0].querySelector('strong').textContent,tier.labels[0].querySelector('small').textContent,tier.checked]),[['10','10 units','50% off',true],['50','50 units','60% off',false]]);
-  assert.equal(bulk.querySelector('header a.pure-home-express-more[href="/bulk-orders"]').getAttribute('aria-label'),'View all bulk products');
-  assert.equal(form.querySelector('img,article,details,[data-home-bulk-step],[data-home-bulk-remove]'),null);
-  assert.equal(form.querySelectorAll('button').length,1);
-  const checkout=form.querySelector('[data-home-bulk-checkout]');
-  assert.equal(checkout.textContent,'Bulk Checkout');
-  assert.equal(checkout.disabled,false);
-  const compound=form.querySelector('[data-home-bulk-compound]');
-  const strength=form.querySelector('[data-home-bulk-size]');
-  const estimate=form.querySelector('[data-home-bulk-estimate]');
-  assert.deepEqual([...compound.options].map(option=>option.value),['retatrutide','bpc-157','ghk-cu']);
-  const update=(field,index)=>{
-   field.selectedIndex=index;
-   field.dispatchEvent(new w.Event('change',{bubbles:true}));
-  };
-  const assertTotal=quantity=>{
-   const variant=w.AltaStore.product(compound.value).variants.find(v=>v.size===strength.value);
-   const retail=Math.round(variant.price*100)*quantity;
-   const net=retail-w.PureQuantityPricing.bulkDiscountCents(retail,quantity);
-   assert.equal(estimate.querySelector('span').textContent,'Est. subtotal');
-   assert.equal(estimate.querySelector('del').textContent,w.AltaStore.money(retail/100));
-   assert.equal(estimate.querySelector('strong').textContent,w.AltaStore.money(net/100));
-  };
-  assertTotal(10);
-  assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null);
-  update(compound,1);
-  update(strength,1);
-  tiers[1].click();
-  assertTotal(50);
-  const selectedStrength=strength.value;
-  update(compound,2);
-  update(compound,1);
-  assert.equal(strength.value,selectedStrength);
-  const storage=Object.getPrototypeOf(w.localStorage),setItem=storage.setItem;
-  storage.setItem=function(key,value){
-   if(key==='ap-bulk-draft-v2')throw Error('Storage blocked.');
-   return setItem.call(this,key,value);
-  };
-  try{
-   form.dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));
-   assert.equal(form.querySelector('[data-home-bulk-notice]').textContent,'Allow browser storage to carry this order to checkout.');
-   assert.equal(checkout.disabled,false);
-  }finally{storage.setItem=setItem;}
-  w.AltaStore.render();
-  const refreshed=d.querySelector('[data-home-bulk]');
-  assert.equal(refreshed.querySelector('[data-home-bulk-compound]').value,compound.value);
-  assert.equal(refreshed.querySelector('[data-home-bulk-size]').value,selectedStrength);
-  assert.equal(refreshed.querySelector('[data-home-bulk-tier]:checked').value,'50');
+  assert.equal(documentation.nextElementSibling,pathways);
+  assert.ok(pathways.nextElementSibling.querySelector('#faq'));
+  assert.equal(d.querySelector('[data-home-bulk]'),null,'volume ordering has a dedicated route');
+  assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null,'viewing pathways does not create an order draft');
+  assert.equal(w.AltaStore.cart.length,0);
   const faq=d.querySelector('#faq');
   assert.equal(faq.firstElementChild.textContent,'FAQs');
   assert.equal(faq.firstElementChild.tagName,'H2');
@@ -348,10 +285,10 @@ function assertCinemaHero(d,w){
  }
  {const{dom,d,w}=await setup('/shop');
   assert.equal(d.querySelector('h1').textContent,'ALL PRODUCTS.');
-  assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Exact strengths. Clear prices. One place.');
-  assert.match(d.querySelector('.nl-shop-header p').textContent,/choose the precise strength/);
+  assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Find your compound. Choose your exact strength.');
+  assert.match(d.querySelector('.nl-shop-header p').textContent,/Exact strengths. Clear prices/);
   assert.equal(d.querySelector('.nl-shop-sale'),null);assert.equal(d.querySelector('#ap-result-count'),null);
-  assert.deepEqual([...d.querySelectorAll('.nl-filter-pills button')].map(x=>x.textContent),['All','Peptides','Sprays','Supplies']);
+  assert.deepEqual([...d.querySelectorAll('.nl-filter-pills button')].map(x=>x.textContent),['All products','Peptides','Sprays','Supplies']);
   const cards=[...d.querySelectorAll('#ap-catalog-grid .ap-product-card')];assert.equal(cards.length,20);
   for(const card of cards){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('a.ap-product-image'),url=new URL(photo.href);
@@ -364,13 +301,13 @@ function assertCinemaHero(d,w){
    assert.equal(card.querySelector('select,.nl-card-actions,.nl-size-label,.ap-card-body'),null);
    assert.equal(card.querySelector('button.ap-catalog-action')?.dataset.action,p.variants.length>1?'catalog-options':'add');
    assert.equal(card.querySelector('a.ap-catalog-view').href,photo.href);
-   assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
+   assert.match(card.querySelector('.pc-card-variant').textContent,/per unit/);
   }
   const input=d.querySelector('#ap-catalog-query'),sort=d.querySelector('#ap-catalog-sort');
   assert.ok(input.closest('.nl-shop-controls')===sort.closest('.nl-shop-controls'));
-  assert.equal(input.placeholder,'Search products');
+  assert.equal(input.placeholder,'Find a compound');
   assert.equal(sort.querySelector('[value="popular"]').textContent,'Best Selling');
-  assert.equal(d.querySelector('label[for="ap-catalog-sort"]').textContent,'Sort by:');
+  assert.equal(d.querySelector('label[for="ap-catalog-sort"]').textContent,'Sort');
   d.querySelector('#ap-load-more').click();assert.ok(d.querySelectorAll('#ap-catalog-grid .ap-product-card').length>cards.length);
   input.value='BPC-157';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.ok(d.querySelector('#ap-catalog-grid').textContent.includes('BPC-157'));
