@@ -16,8 +16,8 @@ function decorate(html,isHome=false,isCheckoutResult=false){
  if(/class="[^"]*\bap-header-compact\b/.test(html)&&/data-default-offer\b/.test(html)){
   const config=/<script\b[^>]*src="\/conversion-config\.js(?:\?[^"\n]*)?"[^>]*><\/script>/;
   const conversion=/<script\b[^>]*src="\/conversion-ui\.js(?:\?[^"\n]*)?"[^>]*><\/script>/;
-  const configTag='<script src="/conversion-config.js?v=20261202-art" defer></script>';
-  const conversionTag='<script src="/conversion-ui.js?v=20261202-art" defer></script>';
+  const configTag='<script src="/conversion-config.js?v=20261202-art2" defer></script>';
+  const conversionTag='<script src="/conversion-ui.js?v=20261202-art2" defer></script>';
   if(!config.test(html)&&conversion.test(html))html=html.replace(conversion,match=>configTag.replace(' defer','')+match);
   if(!conversion.test(html))html=html.replace('</body>',(config.test(html)?'':configTag)+conversionTag+'</body>');
   const configMatch=html.match(config),conversionMatch=html.match(conversion);
@@ -25,9 +25,9 @@ function decorate(html,isHome=false,isCheckoutResult=false){
    html=html.replace(config,'').replace(conversion,match=>configMatch[0]+match);
   }
  }
- html=html.replace('</head>',css.map(file=>`<link rel="stylesheet" href="/${file}?v=20261202-art">`).join('')+'</head>');
- html=html.replace('</body>',js.map(file=>`<script src="/${file}?v=20261202-art" defer></script>`).join('')+'</body>');
- html=html.replace(/src="\/(storefront-v2|checkout-reference|cart-reference|conversion-ui|pure-cinema-motion)\.js(?:\?[^"\n]*)?"/g,'src="/$1.js?v=20261202-art"');
+ html=html.replace('</head>',css.map(file=>`<link rel="stylesheet" href="/${file}?v=20261202-art2">`).join('')+'</head>');
+ html=html.replace('</body>',js.map(file=>`<script src="/${file}?v=20261202-art2" defer></script>`).join('')+'</body>');
+ html=html.replace(/src="\/(storefront-v2|checkout-reference|cart-reference|conversion-ui|pure-cinema-motion)\.js(?:\?[^"\n]*)?"/g,'src="/$1.js?v=20261202-art2"');
  if(isHome)html=html.replace(/(<main\b[^>]*id="ap-main"[^>]*>)[\s\S]*?(<\/main>)/,(_,open,close)=>open+staticHero()+close);
  return html;
 }

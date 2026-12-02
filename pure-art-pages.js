@@ -95,6 +95,19 @@
     shell.prepend(figure);
   }
 
+  function markAccountEntry(main) {
+    const path = location.pathname.replace(/\/+$/, '').replace(/\.html$/, '').toLowerCase();
+    const root = main.querySelector('#account-root');
+    const entry = /^\/(?:account|my-account)$/.test(path) && root &&
+      !document.body.classList.contains('ap-auth-page') &&
+      !root.querySelector('form, .account-nav') &&
+      root.querySelector(':scope > h1') &&
+      root.querySelector(':scope > .account-tabs a[href^="/account/login"]') &&
+      root.querySelector(':scope > .account-actions a[href^="/account/login"]') &&
+      root.querySelector(':scope > .account-actions a[href^="/account/signup"]');
+    document.body.classList.toggle('pap-account-entry', Boolean(entry));
+  }
+
   function addDocumentContents(main) {
     const content = main.querySelector('.pure-policy-content');
     if (!content || main.querySelector(':scope > .pap-policy-rail')) return;
@@ -144,7 +157,10 @@
     frame = 0;
     const page = currentPage();
     if (!page || !document.body || document.body.classList.contains('ap-checkout-page')) {
-      if (document.body) delete document.body.dataset.pureArtPage;
+      if (document.body) {
+        delete document.body.dataset.pureArtPage;
+        document.body.classList.remove('pap-account-entry');
+      }
       if (observer) observer.disconnect();
       observedMain = null;
       return;
@@ -158,7 +174,10 @@
     if (title) title.classList.add('pap-page-title');
     if (page[0] === 'document') addDocumentContents(main);
     if (page[0] === 'faq') composeFAQ(main);
-    if (page[0] === 'account') addAccountArt(main);
+    if (page[0] === 'account') {
+      addAccountArt(main);
+      markAccountEntry(main);
+    } else document.body.classList.remove('pap-account-entry');
     if (page[0] === 'about' || page[0] === 'rewards') addArt(main.querySelector('.ap-page-intro'), 'pap-editorial-art', '/assets/pure-packaging-assembly.webp');
     if (page[0] === 'local') addArt(main.querySelector('.pure-local-hero'), 'pap-local-art', '/assets/pure-packaging-assembly.webp');
     if (observedMain !== main) {

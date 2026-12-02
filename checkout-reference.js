@@ -6,6 +6,7 @@
  const view=(selector,base=document)=>base.querySelector(selector);
  const all=(selector,base=document)=>Array.from(base.querySelectorAll(selector));
  const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node};
+ const renderEmptyCart=root=>{const panel=el('section','nlx-empty nlx-heading'),link=el('a','ap-button','Explore the collection');link.href='/shop';panel.append(el('h1','','Your cart is empty.'),el('p','','Choose your items to continue to checkout.'),link);root.classList.add('nlx-checkout-root');root.replaceChildren(panel);};
  const COUNTRIES=new Intl.DisplayNames(['en'],{type:'region'});
  const countryOptions=codes=>codes.map(code=>({code,label:COUNTRIES.of(code)||code})).sort((a,b)=>a.label.localeCompare(b.label)).map(c=>'<option value="'+esc(c.code)+'">'+esc(c.label)+'</option>').join('');
  const stepTitles=['Contact & delivery','Delivery','Payment'];
@@ -47,7 +48,7 @@
    return standardCheckout(root,auth,user,options);
   }
   const cart=window.AltaStore?.cart||[];
-  if(!cart.length){root.replaceChildren(el('p','nlx-empty','Your cart is empty.'));return;}
+  if(!cart.length){renderEmptyCart(root);return;}
   let data;
   const locale=window.AltaLocale;
   const checkoutApi=body=>window.DirectCheckout.api(auth,body,guest?'guest':'customer');
@@ -325,7 +326,7 @@
     if(onePayment||lastPlaced)return;
     const item=snapshotCart().find(x=>x.key===b.dataset.nlxRemove);
     if(!item)return;
-    window.AltaStore?.adjustQuantity?.(item.key,-item.qty);
+    if(window.AltaStore?.removeItem?.(item.key)!==true)return;
     invalidate();renderSummary();refresh();
    }));
    all('[data-nlx-qty]',detail).forEach(b=>b.addEventListener('click',()=>{
@@ -342,6 +343,7 @@
   function invalidate(){if(lastPlaced||onePayment)return;sessionStorage.setItem(cartKey(snapshotCart()),JSON.stringify([...state.extras]));quoteVersion++;loadingPreview=false;view('[data-nlx-place]',div)?.setAttribute('disabled','');quote=null;currentPreview=null;orderId=crypto.randomUUID();updateActionTotal();}
   const refresh=async(candidate=state.coupon,action='refresh')=>{
    if(lastPlaced||onePayment)return;
+   if(!snapshotCart().length){clearTimeout(quoteTimer);quoteVersion++;quote=null;currentPreview=null;loadingPreview=false;mobileLayout?.removeEventListener?.('change',layoutChanged);renderEmptyCart(root);return;}
    const apply=view('[data-nlx-coupon]',detail),remove=view('[data-nlx-remove-coupon]',detail),message=view('[data-nlx-coupon-status]',detail);
    const version=++quoteVersion;
    const isCurrent=()=>version===quoteVersion&&!lastPlaced&&!onePayment;

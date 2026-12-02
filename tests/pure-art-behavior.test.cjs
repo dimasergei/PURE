@@ -164,6 +164,71 @@ test('regular product and catalog add-to-cart retain the drawer behavior without
   assert.equal(shop.d.getElementById('ap-cart-dialog').open, true);
 });
 
+test('checkout summary removes a multi-unit line after payment changes and preserves other saved variants', async t => {
+  const catalog = products.map(product => product.id === 'bpc-157' ? { ...product, variants: [...product.variants, { size: '5mg', price: 30 }] } : product);
+  const env = await storefront(t, { catalog, cart: [{ id: 'retatrutide', size: '20mg', qty: 2 }, { id: 'bpc-157', size: '10mg', qty: 2 }, { id: 'bpc-157', size: '5mg', qty: 1 }] });
+  const { w, d } = env, retained = env.cart().filter(line => line.key !== 'bpc-157:10mg'), requests = [];
+  w.history.replaceState({}, '', '/checkout');
+  w.localStorage.setItem('ap-shipping-country', 'CA');
+  w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const root = d.createElement('main'); root.id = 'direct-checkout-root'; d.body.append(root);
+  const methods = [
+    { id: 'card', native_provider: 'pure_gateway', countries: ['US', 'CA'] },
+    { id: 'interac', kind: 'interac', provider_key: 'interac', currency: 'CAD', countries: ['CA'] },
+    { id: 'polygon', native_provider: 'polygon_usdc', countries: ['US', 'CA'] },
+    { id: 'base', native_provider: 'base_usdc', countries: ['US', 'CA'] }
+  ];
+  const settings = { config: require('../config/checkout.json'), delivery_options: require('../config/delivery-options.json'), shipping_zones: require('../config/shipping-zones.json'), methods, guest_methods: methods.map(method => method.id) };
+  w.fetch = async (url, options = {}) => {
+    if (url.endsWith('checkout=public')) return { ok: true, json: async () => settings };
+    assert.equal(url, '/api/customer-config?checkout=cart', 'The regression never places an order or starts a payment');
+    const body = JSON.parse(options.body); requests.push(body);
+    const cad = body.method_id === 'interac';
+    const lines = body.items.map(line => ({ ...line, gross_cents: Math.round(catalog.find(product => product.id === line.id).variants.find(variant => variant.size === line.size).price * 100 * line.qty * (cad ? 1.4 : 1)) }));
+    const subtotal = lines.reduce((sum, line) => sum + line.gross_cents, 0);
+    return { ok: true, status: 200, json: async () => ({ currency: cad ? 'CAD' : 'USD', subtotal_cents: subtotal, total_cents: subtotal, shipping_cents: 0, tax_cents: 0, ...(cad ? { fx_quote: 'fixture-cad-rate' } : {}), pricing: { subtotal_cents: subtotal, lines, delivery: { shipping_cents: 0, extras: [] }, ...(cad ? { fx_ppm: 1400000 } : {}) } }) };
+  };
+  w.eval(read('direct-checkout-client.js'));
+  w.eval(read('checkout-reference.js'));
+  await w.DirectCheckout.checkout(root, null, null); await settle();
+  const form = root.querySelector('form');
+  for (const [name, value] of Object.entries({ first_name: 'Fixture', last_name: 'Researcher', email: 'researcher@example.test', phone: '4165550100', line1: '100 Research Lane', city: 'Waterloo', region: 'ON', postal_code: 'N2L 3G1' })) form.elements[name].value = value;
+  root.querySelector('[data-nlx-next]').click(); await settle();
+  assert.ok(root.querySelector('.nlx-payment'), 'The real checkout has reached Payment');
+  for (const kind of ['interac', 'crypto', 'card']) {
+    root.querySelector('[name=payment_choice][value=' + kind + ']').click(); await settle();
+    if (kind === 'crypto') {
+      const network = root.querySelector('[data-nlx-crypto-network]'); network.value = 'polygon'; network.dispatchEvent(new w.Event('change', { bubbles: true })); await settle();
+    }
+  }
+  assert.equal(requests.at(-1).method_id, 'card');
+  let cartChanges = 0; w.addEventListener('alta:cart', () => cartChanges++);
+  root.querySelector('[data-nlx-remove="bpc-157:10mg"]').click(); await settle();
+  assert.deepEqual(env.cart(), retained, 'Remove deletes every unit of only the selected variant');
+  assert.deepEqual(env.stored(), retained, 'The removed line stays removed across navigation');
+  assert.equal(cartChanges, 1, 'Line removal is one cart mutation');
+  assert.equal(root.querySelector('[data-nlx-remove="bpc-157:10mg"]'), null);
+  assert.deepEqual(requests.at(-1).items, [{ id: 'retatrutide', size: '20mg', qty: 2 }, { id: 'bpc-157', size: '5mg', qty: 1 }], 'The checkout refresh prices the surviving variants');
+  assert.equal(w.AltaStore.adjustQuantity(retained[0].key, -2), false, 'Quantity adjustments still accept only a single step');
+  assert.deepEqual(env.cart(), retained);
+  for (const delta of [1, -1]) {
+    root.querySelector('[data-nlx-qty="' + delta + '"][data-key="' + retained[0].key + '"]').click(); await settle();
+    assert.equal(env.cart()[0].qty, delta === 1 ? 3 : 2);
+    assert.deepEqual(env.stored(), env.cart());
+  }
+  root.querySelector('[data-nlx-remove="retatrutide:20mg"]').click(); await settle();
+  assert.deepEqual(env.cart(), [retained[1]]);
+  const previewsBeforeEmpty = requests.length;
+  root.querySelector('[data-nlx-qty="-1"][data-key="bpc-157:5mg"]').click();
+  await new Promise(resolve => setTimeout(resolve, 220));
+  assert.deepEqual(env.cart(), []);
+  assert.deepEqual(env.stored(), []);
+  assert.equal(requests.length, previewsBeforeEmpty, 'Removing the last unit never submits an empty quote');
+  assert.match(root.querySelector('.nlx-empty').textContent, /Your cart is empty/);
+  assert.equal(root.querySelector('.nlx-empty a').getAttribute('href'), '/shop');
+  assert.equal(root.querySelector('.nlx-columns'), null, 'An empty selection replaces the unusable checkout');
+});
+
 test('duplicate checkout controls cannot add the same selection twice while navigation is pending', async t => {
   const env = await storefront(t);
   const buttons = [...env.d.querySelectorAll('[data-action="detail-checkout"]')];
