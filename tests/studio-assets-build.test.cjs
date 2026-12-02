@@ -70,8 +70,14 @@ test('content changes get a new URL while identical builds keep the cache key', 
   assert.ok(!html.includes(first.assets.js.file));
   const config = JSON.parse(await fs.readFile(path.join(root, 'vercel.json'), 'utf8'));
   const immutable = config.headers.filter(rule => rule.headers.some(header => /immutable/.test(header.value)));
-  assert.equal(immutable.length, 1);
-  assert.equal(immutable[0].source, '/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)');
+  assert.deepEqual(immutable.map(rule => rule.source).sort(), [
+    '/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)',
+    '/storefront.:hash([a-f0-9]{16}).css'
+  ]);
+  for (const rule of immutable) {
+    assert.ok(rule.headers.some(header => header.key.toLowerCase() === 'cache-control' &&
+      /max-age=31536000/.test(header.value) && /immutable/.test(header.value)), rule.source);
+  }
   assert.match(config.headers.find(rule => rule.source === '/admin-studio.html').headers[0].value, /max-age=0, must-revalidate/);
 });
 

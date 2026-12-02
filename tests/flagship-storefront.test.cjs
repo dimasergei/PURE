@@ -39,6 +39,7 @@ test('the cart shares priced SKU storage, read-through updates, positive-delta e
  const w=dom.window;w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  w.localStorage.setItem('pp-cart',JSON.stringify([{id:'bpc-157',size:'10mg',qty:2,price:.01}]));
  w.eval(read('flagship/catalog-data.js'));w.eval(read('flagship/core.js'));const f=w.Flagship,v=catalog.find(p=>p.id==='bpc-157').variants.find(v=>v.size==='10mg');
+ assert.equal(f.searchable('Reconstitution 3 mL'),f.searchable('Reconstitution 3mL'));assert.equal(f.searchable('20 mg'),f.searchable('20mg'));assert.ok(f.searchIndex(f.product('bpc-157')).includes('bpc157'));assert.ok(f.searchIndex(f.product('ghk-cu')).includes('ghkcu'));
  const events=[];w.addEventListener('pure:cart-added',e=>events.push(e.detail[0]));
  assert.equal(f.lines()[0].price,v.price);f.add({id:'bpc-157',size:'10mg',qty:3},{open:true});
  assert.ok(w.document.querySelector('dialog').open);assert.equal(f.lines()[0].qty,5);assert.equal(events[0].qty,3);

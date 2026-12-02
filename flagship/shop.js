@@ -26,8 +26,8 @@
     for (const card of items) {
       const product = lookup.get(card.dataset.fsItem);
       const choices = variants(product);
-      const text = [product.name,product.sku_code,product.group,...choices.map(v => v.size)].join(' ').toLowerCase();
-      const variant = choices.find(v => terms.includes(v.size.toLowerCase())) || choices[0];
+      const text = store.searchIndex(product,choices);
+      const variant = choices.find(v => terms.includes(store.searchable(v.size))) || choices[0];
       prices.set(card,variant?.price ?? Infinity);
       card.hidden = !variant || Boolean(category !== 'all' && product.category !== category || group && group !== product.group || !terms.every(t => text.includes(t)));
       if (card.hidden) continue;

@@ -68,17 +68,19 @@
     save(items.filter(x=>x.qty>0),added);return true;
   }
   const selections={};
-  const searchTerms=value=>value.toLowerCase().trim().replace(/(\d)\s+(?=(?:mg|mcg|ml|iu)\b)/g,'$1').split(/\s+/).filter(Boolean);
-  window.Flagship={catalog,lines,add,addItems,setQuantity,openCart,money,image,thumbnail,toast,selections,searchTerms,product:id=>products.get(id)};
+  const searchable=value=>String(value).toLowerCase().trim().replace(/(\d)\s+(?=(?:mg|mcg|ml|iu)\b)/g,'$1');
+  const searchTerms=value=>searchable(value).split(/\s+/).filter(Boolean);
+  const searchIndex=(product,variants=product.variants)=>searchable([product.name,searchable(product.name).replace(/[^a-z0-9]+/g,''),product.sku_code,product.group,...variants.map(v=>v.size)].join(' '));
+  window.Flagship={catalog,lines,add,addItems,setQuantity,openCart,money,image,thumbnail,toast,selections,searchTerms,searchable,searchIndex,product:id=>products.get(id)};
   window.addEventListener('storage',e=>{if(e.key==='pp-cart'||e.key===null)announceCart();});
   window.addEventListener('pageshow',announceCart);
   function results(query=''){
     const box=modal('fs-hits');if(!box)return;
     const terms=searchTerms(query);
-    const matches=catalog.filter(p=>{const text=[p.name,p.sku_code,p.group,...p.variants.map(v=>v.size)].join(' ').toLowerCase();return terms.every(t=>text.includes(t));}).slice(0,terms.length?8:4);
+    const matches=catalog.filter(p=>{const text=searchIndex(p);return terms.every(t=>text.includes(t));}).slice(0,terms.length?8:4);
     box.replaceChildren();
     for(const p of matches){
-      const v=p.variants.find(v=>terms.includes(v.size.toLowerCase()))||p.variants[0];
+      const v=p.variants.find(v=>terms.includes(searchable(v.size)))||p.variants[0];
       const a=document.createElement('a'),img=document.createElement('img'),label=document.createElement('strong'),price=document.createElement('span');
       a.href='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);img.src=thumbnail(p,v.size);img.alt='';img.width=40;img.height=48;
       label.textContent=p.name;const size=document.createElement('small');size.textContent=v.size.replace(/(\d)(mg|mcg|mL|IU)/i,'$1 $2');label.append(size);price.textContent=money(v.price);a.append(img,label,price);box.append(a);
