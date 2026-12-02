@@ -301,3 +301,26 @@ html:root body.pure-art-theme[data-pure-art-page] .pap-page{background:#fff;colo
 .pap-wayfinding,.pap-policy-rail,.pap-page-art,.pap-account-art{display:none!important}
 html:root body.pure-art-theme[data-pure-art-page=document] .pure-policy-main{display:block;width:100%;padding:0}
 }
+
+/* Preview review: readable bulk prices and controls, plus natural service-form sizing. */
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-hero p strong{color:var(--pap-ink)!important}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-mobile-bar :is(strong,small,span){color:var(--pap-ink)!important}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-sizes button>span:first-child{flex-shrink:0;white-space:nowrap;overflow-wrap:normal}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-prices{grid-template-columns:minmax(0,1fr)}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-prices :is(strong,del){white-space:nowrap;overflow-wrap:normal}
+html:root body.pure-art-theme[data-pure-art-page=coas] .pure-coa-hero-copy .ap-eyebrow{color:#b8bdb2!important}
+html:root body.pure-art-theme[data-pure-art-page=tracking] .pure-track-form{align-self:start;align-content:start}
+html:root body.pure-art-theme[data-pure-art-page=tracking] .pure-track-intro p{margin-inline:0;text-align:left}
+@media(max-width:700px){
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-sizes{grid-auto-rows:minmax(58px,auto)}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-sizes button{flex-wrap:wrap;align-content:center;column-gap:6px;row-gap:3px}
+html:root body.pure-art-theme[data-pure-art-page=bulk] .nl-bulk-product .nl-bulk-prices{flex:0 0 auto;min-width:max-content;margin-left:auto}
+}
+
+/* The late partner theme carries explicit inverse colors; keep this ivory hero explicit too. */
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero h1{color:var(--pap-ink)!important;-webkit-text-fill-color:var(--pap-ink)!important}
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero h1 em{color:#777b73!important;-webkit-text-fill-color:#777b73!important}
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero :is(p,.nl-capsule){color:var(--pap-muted)!important;-webkit-text-fill-color:var(--pap-muted)!important}
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero .nl-capsule::before{background:var(--pap-ink)!important}
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero .nl-partner-actions .ap-button.nl-primary{background:var(--pap-ink)!important;border-color:var(--pap-ink)!important;color:var(--pap-white)!important}
+html:root body.pure-art-theme[data-pure-art-page=partner] .pure-partner-program-page .nl-partner-hero .nl-partner-actions .ap-button-secondary{background:transparent!important;border-color:var(--pap-ink)!important;color:var(--pap-ink)!important}

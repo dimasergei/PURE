@@ -162,7 +162,8 @@ html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-checkout .nlc-wa
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-totals { font-size: 12px !important; }
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-totals > div { color: #b0b6a9 !important; }
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-totals .nlc-first-subtotal { font-size: 14px !important; }
-html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed {
+/* The legacy palette :is() includes a bulk-summary ID; match the cart ID to keep this action ivory. */
+html:root body.ap-site.pure-art-theme #ap-cart-dialog.ap-cart-dialog .nlc-proceed {
   display: flex !important;
   align-items: center;
   justify-content: space-between;
@@ -180,7 +181,7 @@ html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed {
   letter-spacing: .025em !important;
   text-align: left;
 }
-html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed::after { content: "↗"; font-size: 22px; font-weight: 400; flex: none; }
+html:root body.ap-site.pure-art-theme #ap-cart-dialog.ap-cart-dialog .nlc-proceed::after { content: "↗"; font-size: 22px; font-weight: 400; flex: none; }
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-wallet-area p { margin: 10px 0 0; font-size: 10px; }
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-wallet-row :is(button, .nlc-wallet-link) { border-radius: 3px; }
 html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-empty-intro { padding: 35px 28px; color: #080808; }
@@ -246,8 +247,9 @@ html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-extra-icon { backg
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-disclosure-trigger { color: inherit; font-size: 11px !important; }
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-order-note { border-inline: 0 !important; padding: 0; }
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-order-note summary { font-size: 12px; }
-html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-primary { min-height: 58px; border-radius: 3px; border: 1px solid #080808 !important; padding: 17px 20px; background: #080808 !important; color: #eeefec !important; font-size: 12px; letter-spacing: .035em !important; font-weight: 650; }
-html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-primary:disabled { opacity: .4; }
+/* Preserve action contrast on the form and dark mobile dock over the inherited ID-specific palette. */
+html:root body.ap-site.pure-art-theme #direct-checkout-root.nlx-checkout-root .nlx-primary { min-height: 58px; border-radius: 3px; border: 1px solid #080808 !important; padding: 17px 20px; background: #080808 !important; color: #eeefec !important; font-size: 12px; letter-spacing: .035em !important; font-weight: 650; }
+html:root body.ap-site.pure-art-theme #direct-checkout-root.nlx-checkout-root .nlx-primary:disabled { opacity: .4; }
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-trust { padding-top: 10px; gap: 12px; justify-content: space-between; color: #62665e; }
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-trust span { font-size: 9px; letter-spacing: .035em; }
 html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-trust svg { width: 13px; height: 13px; }
@@ -375,8 +377,8 @@ html:root body.ap-site.pure-art-theme :is(.ap-cart-dialog, .nlx-checkout-root) [
 @media (hover: hover) and (pointer: fine) {
   html:root body.ap-site.pure-art-theme .ap-cart-dialog :is(.ap-dialog-head > button, .nlc-price button, .nlc-rec-controls button):hover,
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-line .nlc-quantity-row .ap-quantity button:hover { background: #d9dfcf !important; color: #080808 !important; }
-  html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-primary:not(:disabled):hover { background: #282d20 !important; color: #eeefec !important; }
-  html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed:hover { background: #d9dfcf !important; color: #080808 !important; }
+  html:root body.ap-site.pure-art-theme #direct-checkout-root.nlx-checkout-root .nlx-primary:not(:disabled):hover { background: #282d20 !important; color: #eeefec !important; }
+  html:root body.ap-site.pure-art-theme #ap-cart-dialog.ap-cart-dialog .nlc-proceed:hover { background: #d9dfcf !important; color: #080808 !important; }
 }
 @media (min-width: 1050px) {
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-delivery-list { grid-template-columns: 1fr 1fr; }
@@ -422,7 +424,7 @@ html:root body.ap-site.pure-art-theme :is(.ap-cart-dialog, .nlx-checkout-root) [
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-mobile-summary-toggle { min-width: 0; background: #080808; color: #eeefec; font-size: 10px; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-mobile-total strong { font-size: 25px; font-weight: 550; color: #eeefec; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-mobile-total small { color: #a6aba0; font-size: 10px; }
-  html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-mobile-actions .nlx-primary { min-height: 54px; padding: 13px; background: #eeefec !important; border-color: #eeefec !important; color: #080808 !important; font-size: 11px; }
+  html:root body.ap-site.pure-art-theme #direct-checkout-root.nlx-checkout-root .nlx-mobile-actions .nlx-primary { min-height: 54px; padding: 13px; background: #eeefec !important; border-color: #eeefec !important; color: #080808 !important; font-size: 11px; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-mobile-actions .nlx-status { color: #d8dccf; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-confirm > div { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 10px; }
   html:root body.ap-site.pure-art-theme .native-shell { padding: 28px 20px; }
@@ -438,7 +440,7 @@ html:root body.ap-site.pure-art-theme :is(.ap-cart-dialog, .nlx-checkout-root) [
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-options { padding-inline: 20px !important; }
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-rewards { margin-inline: 20px !important; }
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-checkout { padding: 18px 20px max(18px, env(safe-area-inset-bottom, 0px)) !important; }
-  html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed { min-height: 56px !important; padding: 15px 16px !important; font-size: 11px !important; }
+  html:root body.ap-site.pure-art-theme #ap-cart-dialog.ap-cart-dialog .nlc-proceed { min-height: 56px !important; padding: 15px 16px !important; font-size: 11px !important; }
   html:root[data-display-currency]:not([data-display-currency="USD"]) body.ap-site.pure-art-theme .ap-cart-dialog .nlc-line { grid-template-columns: 65px minmax(0, 1fr) !important; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-product { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px 10px; }
   html:root body.ap-site.pure-art-theme .nlx-checkout-root .nlx-product > img { width: 52px; height: 70px; }
@@ -467,7 +469,7 @@ html:root body.ap-site.pure-art-theme :is(.ap-cart-dialog, .nlx-checkout-root) [
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .ap-dialog-head h2 { font-size: 28px !important; }
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .ap-dialog-head h2::before { margin-bottom: 8px; }
   html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-cart-checkout { padding-block: 12px !important; }
-  html:root body.ap-site.pure-art-theme .ap-cart-dialog .nlc-proceed { min-height: 48px !important; padding-block: 12px !important; margin-top: 10px !important; }
+  html:root body.ap-site.pure-art-theme #ap-cart-dialog.ap-cart-dialog .nlc-proceed { min-height: 48px !important; padding-block: 12px !important; margin-top: 10px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:root body.ap-site.pure-art-theme :is(.ap-cart-dialog, .nlx-checkout-root) :is(button, a, summary, input, select, textarea) { transition: none !important; }
