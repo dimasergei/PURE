@@ -25,7 +25,7 @@ for(const file of ['admin-operations-overview.html']){let html=fs.readFileSync(f
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const retiredFiles=new Set(['offers.html']);
 for(const entry of fs.readdirSync(root,{withFileTypes:true}))if(entry.isFile()&&!retiredFiles.has(entry.name)&&/\.(html|css|js)$/.test(entry.name))fs.copyFileSync(entry.name,path.join(out,entry.name));
-function copyImages(dir){if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const src=path.join(dir,entry.name);if(entry.isDirectory())copyImages(src);else if(/\.(png|jpe?g|webp|svg|gif|ico)$/i.test(entry.name)){fs.mkdirSync(path.dirname(path.join(out,src)),{recursive:true});fs.copyFileSync(src,path.join(out,src));}}}
+function copyImages(dir){if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const src=path.join(dir,entry.name);if(entry.isDirectory())copyImages(src);else if(/\.(png|jpe?g|webp|svg|gif|ico|mp4|webm)$/i.test(entry.name)){fs.mkdirSync(path.dirname(path.join(out,src)),{recursive:true});fs.copyFileSync(src,path.join(out,src));}}}
 copyImages('assets');
 fs.cpSync(path.join(root,'assets','fonts'),path.join(out,'assets','fonts'),{recursive:true});
 fs.mkdirSync(path.join(out,'data'),{recursive:true});for(const file of ['verified-coas.json','coa-demo-samples.json','supplier-references.json','supplier-coas.json'])if(fs.existsSync('data/'+file))fs.copyFileSync('data/'+file,path.join(out,'data',file));
@@ -49,14 +49,7 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home-pending>
- <noscript>
-  <div class="ap-container">
-   <p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p>
-   <a class="pure-bogo-cta" href="/shop">Shop All Products</a>
-  </div>
- </noscript>
-</div>`;
+const homeEntry=`<section class="pure-cinema-hero pure-cinema-static" data-pure-home-hero><div class="ap-container pure-cinema-hero-layout"><div class="pure-cinema-hero-copy"><span class="pure-cinema-kicker">THE PURE COLLECTION</span><h1>RESEARCH.<br><em>RECONSIDERED.</em></h1><p>Research compounds. Clear documentation.<br>A more considered way to order.</p><a class="ap-button nl-primary" href="/shop">Explore the collection ↗</a></div><div class="pure-cinema-static-art"><img src="/assets/pure-packaging-studio.webp" alt="PURE labeled research vial and box" width="1344" height="816" fetchpriority="high"></div></div><noscript><div class="ap-container"><p>Browse <a href="/shop">all products</a> or contact support@getpurelabs.com for ordering assistance. Enable JavaScript to filter products and use the cart.</p></div></noscript></section>`;
 fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':'<a href="/shop">Explore the catalog</a>';

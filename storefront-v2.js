@@ -286,6 +286,9 @@
     </form>
   </section>`;
  }
+ function homeReviewSummary(){
+  return reviewSummary?'<p class="nl-trust-rating">'+reviewSummary.rating.toFixed(1)+'/5 · '+reviewSummary.count+' '+(reviewSummary.count===1?'review':'reviews')+'<small>Review credit offered</small></p>':'';
+ }
  function homeHighlights(){
   const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   const highlights=[
@@ -334,12 +337,18 @@
   </section>`;
  }
  function homeHero(){
-  const holiday=window.PureCampaign?.holiday;
-  const sale=holiday&&homeSaleHero(holiday);
-  if(sale)return sale;
-  if(homeEntry&&window.PureCampaign?.status==='loading')return homeEntry;
- const hero=['nad','retatrutide','bpc-157','ghk-cu','tirzepatide'].map(product).filter(Boolean);
- return `<section class="nl-hero" data-pure-home-hero><div class="ap-container nl-hero-inner"><div class="nl-hero-copy"><h1>CUTTING EDGE<br><em>PURITY</em></h1><p class="nl-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>${homeHeroActions()}</div><div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${hero.map((p,i)=>`<a class="nl-vial nl-vial-${i}" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt="${esc(p.name+' '+p.variants[0].size)}" ${i===2?'fetchpriority="high"':''}></a>`).join('')}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>${homeHighlights()}</div></section>`;
+  const picks=[['retatrutide','20mg'],['bpc-157','10mg'],['ghk-cu','50mg']].map(([id,size])=>{const p=product(id);return p?{p,v:p.variants.find(v=>v.size===size)||p.variants[0]}:null;}).filter(Boolean);
+  return `<section class="pure-cinema-hero" data-pure-home-hero aria-labelledby="pure-cinema-title">
+   ${homeVialOutline()}
+   <div class="ap-container pure-cinema-topline"><span>RESEARCH MATERIALS, RECONSIDERED.</span><span>DESIGNED DOWN TO THE DETAIL.</span></div>
+   <div class="ap-container pure-cinema-hero-layout">
+    <div class="pure-cinema-hero-copy"><span class="pure-cinema-kicker"><span aria-hidden="true"></span> THE PURE COLLECTION</span><h1 id="pure-cinema-title">RESEARCH.<br><em>RECONSIDERED.</em></h1><p>Research compounds. Clear documentation.<br>A more considered way to order.</p><div class="pure-cinema-actions"><a class="ap-button nl-primary" href="/shop" data-pure-sale-cta>Explore the collection <span aria-hidden="true">↗</span></a><a class="pure-cinema-text-link" href="/coas">Explore testing <span aria-hidden="true">↗</span></a></div></div>
+    <div class="pure-cinema-product-stage" data-cinema-stage role="region" aria-roledescription="carousel" aria-label="Featured PURE compounds" tabindex="0"><span class="pure-cinema-stage-orbit" aria-hidden="true"></span>
+     <div class="pure-cinema-slides">${picks.map(({p,v},i)=>`<article class="pure-cinema-slide" data-cinema-slide data-active="${i===0}" aria-hidden="${i!==0}" ${i?'inert':''} aria-label="${esc(p.name)}, ${i+1} of ${picks.length}"><span class="pure-cinema-stage-word" aria-hidden="true">${['PURE','FORM','FOCUS'][i]}</span><div class="pure-cinema-vial"><img src="${esc(image(p,v.size))}" alt="PURE ${esc(p.name+' '+v.size)} sealed research vial" width="1081" height="1455" ${i===0?'fetchpriority="high"':'loading="lazy"'} decoding="async"></div><a class="pure-cinema-product-tag" href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}"><span><small>THE COLLECTION / ${String(i+1).padStart(2,'0')}</small><strong>${esc(p.name)} <span>${esc(v.size)}</span></strong></span><span class="pure-cinema-product-price">${priceMarkup(v.price,{trimWhole:true})}<span aria-hidden="true">↗</span></span></a></article>`).join('')}</div>
+     <div class="pure-cinema-stage-controls"><span class="pure-cinema-swipe-note">SWIPE TO EXPLORE</span><div class="pure-cinema-dots" role="group" aria-label="Choose a featured compound">${picks.map(({p},i)=>`<button type="button" data-cinema-select="${i}" aria-label="Show ${esc(p.name)}" aria-pressed="${i===0}"><span aria-hidden="true">${String(i+1).padStart(2,'0')}</span></button>`).join('')}</div><div class="pure-cinema-arrows"><button type="button" data-cinema-direction="-1" aria-label="Previous compound">←</button><button type="button" data-cinema-direction="1" aria-label="Next compound">→</button></div></div><span class="ap-sr" data-cinema-status role="status" aria-live="polite"></span>
+    </div>
+   </div><div class="ap-container pure-cinema-hero-foot"><span>01 — DISCOVER PURE</span><a href="#pure-collection">SCROLL TO THE COLLECTION <span aria-hidden="true">↓</span></a><span>FOR LABORATORY RESEARCH ONLY</span></div>
+  </section>`;
  }
  function home() {
  const featured=['retatrutide','bpc-157','ghk-cu','nad'].map(product).filter(Boolean);
@@ -383,14 +392,7 @@
  }
  window.addEventListener('pure:campaign',()=>{
   if(route()==='/shop'){renderCatalogResults();return;}
-  const hero=$('[data-pure-home-hero]');
-  if(hero&&(hero.hasAttribute('data-pure-home-pending')||hero.classList.contains('pure-bogo-home')!==Boolean(window.PureCampaign?.holiday))){
-   const restoreFocus=hero.contains(document.activeElement);
-   hero.outerHTML=homeHero();
-   if(welcomeConfirmed&&age?.open)closeWelcome();
-   else if(restoreFocus)$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
-   syncHomeFloatingShop();
-  }
+  if(welcomeConfirmed&&age?.open)closeWelcome();
   for(const item of $$('#nl-featured .ap-product-card,.ap-related .ap-product-card')){
    const p=product(item.dataset.product);
    if(p)item.outerHTML=card(p,{featured:true,quickAdd:!!item.querySelector('.ap-catalog-actions')});
@@ -560,11 +562,12 @@
  window.addEventListener('storage',e=>{if(e.key==='pp-cart'){cart=normalizeLines(read('pp-cart',[]));syncCart();}});
  window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
  render();syncCart();translateShell();
- fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{reports=Array.isArray(r)?r.filter(validReport):[];render();});
+ fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{reports=Array.isArray(r)?r.filter(validReport):[];window.dispatchEvent(new CustomEvent('pure:reports-ready')); });
  if(route()==='/'||route()==='/index')fetch('/api/customer-config?reviews=summary').then(r=>r.ok?r.json():null).then(summary=>{
   if(Number.isSafeInteger(summary?.count)&&summary.count>0&&Number.isFinite(summary.rating)&&summary.rating>=1&&summary.rating<=5){
    reviewSummary=summary;
-   render();
+   const mount=$('[data-cinema-reviews]');
+   if(mount)mount.innerHTML=homeReviewSummary();
   }
  }).catch(()=>{});
  function updateAgeText(selector,key,fallback){

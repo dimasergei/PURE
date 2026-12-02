@@ -13,7 +13,7 @@ function referenceSource(file,scope,anchor){
  assert.ok(source.includes(anchor),file+' exposes the reference view insertion point');
  return source.replace(anchor,Object.entries(views).map(([name,fn])=>'\n '+name+' = '+fn.toString()+';\n').join('')+anchor);
 }
-async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixture=null,monthlyAvailable=false}={}){
+async function fixture(route,{workspace=false,cart=[],reviews=null,reports=[],catalogFixture=null,monthlyAvailable=false}={}){
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const dom=new JSDOM(read('storefront-v2.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc}),w=dom.window;
  w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});
@@ -21,7 +21,7 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- w.fetch=async url=>({ok:true,json:async()=>String(url).includes('repeat_orders=status')?{available:monthlyAvailable}:String(url).includes('reviews=summary')?reviews:String(url).includes('/data/supplier-coas.json')?require('../data/supplier-coas.json'):[]});
+ w.fetch=async url=>({ok:true,json:async()=>String(url).includes('repeat_orders=status')?{available:monthlyAvailable}:String(url).includes('reviews=summary')?reviews:String(url).includes('/data/verified-coas.json')?reports:String(url).includes('/data/supplier-coas.json')?require('../data/supplier-coas.json'):[]});
  const scripts=['products.js','product-images.js','quantity-pricing.js'].map(read);
  if(catalogFixture)scripts.push('CATALOG.splice(0,CATALOG.length,...'+JSON.stringify(catalogFixture)+');');
  // The production build replaces these views inside the storefront closure.
@@ -32,28 +32,55 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  await settle();
  return{w,d:w.document,errors,async close(){await settle();assert.deepEqual(errors,[],route);dom.window.close();}};
 }
-test('homepage keeps the announcement, five-vial hero and product links with quick buy',async()=>{
+test('homepage shows three real compound scenes, clear shopping assurances and quick-buy product links',async()=>{
  const f=await fixture('/');
  try{
-  const {d,w}=f,hero=d.querySelector('.nl-hero');
+  const {d,w}=f,hero=d.querySelector('.pure-cinema-hero[data-pure-home-hero]');
+  assert.ok(hero,'the homepage has a visible cinematic hero without waiting for remote data');
+  assert.equal(d.querySelector('[data-pure-home-pending],.pure-bogo-home,.pure-floating-shop'),null);
   const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
   assert.equal(offer.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
   assert.equal(offer.querySelector('.pure-offer-buy').textContent,'10% off');
   assert.equal(offer.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
   assert.equal(offer.querySelector('.pure-offer-action').textContent,'Shop now');
-  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
-  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
-  const heroCopy=hero.querySelector('.nl-hero-copy');
-  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['SHOP NOW','/shop']]);
-  assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|View Testing/i);
+  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'RESEARCH.\nRECONSIDERED.');
+  const heroCopy=hero.querySelector('.pure-cinema-hero-copy');
+  assert.equal(heroCopy.querySelector('p').textContent,'Research compounds. Clear documentation.A more considered way to order.');
+  assert.deepEqual([...heroCopy.querySelectorAll('a')].map(a=>a.getAttribute('href')),['/shop','/coas']);
+  assert.match(heroCopy.querySelector('.nl-primary').textContent,/Explore the collection/);
+  assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|99%\+|Verified Lab Testing/i);
+  const scenes=[...hero.querySelectorAll('[data-cinema-slide]')];
+  assert.equal(scenes.length,3);
+  assert.equal(hero.querySelector('[data-cinema-stage]').getAttribute('aria-roledescription'),'carousel');
+  assert.equal(hero.querySelector('[data-cinema-stage]').tabIndex,0);
+  const picks=[['retatrutide','20mg'],['bpc-157','10mg'],['ghk-cu','50mg']];
+  scenes.forEach((scene,index)=>{
+   const [id,size]=picks[index],p=w.AltaStore.product(id),variant=p.variants.find(v=>v.size===size);
+   assert.ok(variant,'hero artwork uses a current catalog strength');
+   const link=scene.querySelector('.pure-cinema-product-tag'),url=new URL(link.href);
+   assert.equal(url.pathname,'/product/'+id);assert.equal(url.searchParams.get('size'),size);
+   const image=scene.querySelector('img');
+   assert.equal(image.getAttribute('src'),w.AltaStore.image(p,size));
+   assert.match(image.alt,new RegExp(p.name));
+   assert.equal(image.getAttribute('width'),'1081');assert.equal(image.getAttribute('height'),'1455');
+   assert.equal(scene.getAttribute('aria-hidden'),String(index!==0));
+   assert.equal(scene.hasAttribute('inert'),index!==0);
+   const price=scene.querySelector('.pure-cinema-product-price').cloneNode(true);
+   price.querySelectorAll('[aria-hidden]').forEach(node=>node.remove());
+   assert.equal(price.textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(variant.price)?0:2,maximumFractionDigits:2}).format(variant.price));
+  });
+  assert.equal(scenes[0].querySelector('img').getAttribute('fetchpriority'),'high');
+  assert.ok(scenes.slice(1).every(scene=>scene.querySelector('img').getAttribute('loading')==='lazy'));
+  assert.deepEqual([...hero.querySelectorAll('[data-cinema-select]')].map(button=>[button.dataset.cinemaSelect,button.getAttribute('aria-pressed')]),[['0','true'],['1','false'],['2','false']]);
+  assert.equal(hero.querySelectorAll('[data-cinema-direction]').length,2);
+  const assurance=d.querySelector('.pure-cinema-assurance');
+  assert.deepEqual([...assurance.querySelectorAll('a')].map(link=>link.getAttribute('href')),['/coas','/shipping-policy','/contact']);
+  assert.match(assurance.textContent,/Product documentation/);
+  assert.match(assurance.textContent,/Free shipping over \$250/);
+  assert.match(assurance.textContent,/Direct order support/);
+  assert.doesNotMatch(assurance.textContent,/99%\+|Verified Lab Testing|5[.]0\/5/);
   const packaging=d.querySelector('.pure-home-packaging');
-  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Shop now','/shop']]);
-  const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping over $250','99%+ Purity','Verified Lab Testing']);
-  assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
-  assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
-  assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
-  assert.equal(hero.querySelectorAll('.nl-vial').length,5);
+  assert.match(packaging.querySelector('a[href="/shop"]').textContent,/Shop now/);
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
   assert.equal(featured.length,10);
   for(const card of featured){
@@ -77,9 +104,10 @@ test('homepage keeps the announcement, five-vial hero and product links with qui
   assert.equal(supplierReport.inventory_lot_linked,false,'do not confuse the sample number with a delivered PURE lot');
   const coaCard=d.querySelector('.nl-editorial .nl-doc-sheet');
   assert.ok(coaCard,'featured COA card remains present');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top span').textContent,'VERIFIED LAB TESTING');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top a, .nl-doc-sheet-top button'),null,'verified lab testing is text, not a duplicate link');
-  assert.equal(d.querySelector('.nl-doc-bottom a').getAttribute('href'),'/coas','existing bottom Explore COAS button remains');
+  assert.equal(coaCard.querySelector('.nl-doc-sheet-top span').textContent,'SUPPLIER LABORATORY REPORT');
+  assert.equal(coaCard.querySelector('.nl-doc-sheet-top a, .nl-doc-sheet-top button'),null,'the report heading is text, not a duplicate link');
+  assert.equal(d.querySelector('.nl-doc-bottom a').getAttribute('href'),'/coas');
+  assert.equal(d.querySelector('.pure-cinema-doc-note').textContent,'Supplier reports describe the tested sample. Request the certificate for your fulfilled lot with your order.');
   const reportFields=[...coaCard.querySelectorAll('.nl-doc-sheet-row')].map(row=>[
    row.querySelector('span').textContent.trim(),row.querySelector('b').textContent.trim()
   ]);
@@ -92,19 +120,59 @@ test('homepage keeps the announcement, five-vial hero and product links with qui
   assert.doesNotMatch(d.body.textContent,retired);
  }finally{await f.close();}
 });
-test('homepage adds verified ratings with the incentive disclosure only when at least one review exists',async()=>{
- for(const [reviews,expected] of [[{count:7,rating:4.1},'4.1/5 · 7 reviews'],[{count:1,rating:3},'3.0/5 · 1 review'],[{count:0,rating:null},null]]){
+test('homepage shows server-provided ratings and incentive disclosure only for valid nonempty review summaries',async()=>{
+ for(const [reviews,expected] of [[{count:7,rating:4.1},'4.1/5 · 7 reviews'],[{count:1,rating:3},'3.0/5 · 1 review'],[{count:0,rating:null},null],[{count:-1,rating:5},null],[{count:2,rating:6},null],[{count:2,rating:'5'},null]]){
   const f=await fixture('/',{reviews});
   try{
-   const row=f.d.querySelector('.nl-trust');
-   assert.equal(row.querySelectorAll('.nl-trust-check').length,3);
+   const row=f.d.querySelector('[data-cinema-reviews]');
+   assert.ok(row,'reviews have a dedicated mount without rebuilding the hero');
    const rating=row.querySelector('.nl-trust-rating');
    if(expected){
     assert.ok(rating.textContent.includes(expected));
     assert.equal(rating.querySelector('small').textContent,'Review credit offered');
    }else assert.equal(rating,null);
+   const summaryBeforeRender=row.textContent;
+   f.w.AltaStore.render();
+   assert.equal(f.d.querySelector('[data-cinema-reviews]').textContent,summaryBeforeRender,'intentional page renders, including language changes, retain the validated review summary');
   }finally{await f.close();}
  }
+});
+test('review, report and campaign responses preserve the hero and an in-progress homepage selection',async()=>{
+ let resolveReviews,resolveReports;
+ const reviews=new Promise(resolve=>{resolveReviews=resolve;});
+ const reports=new Promise(resolve=>{resolveReports=resolve;});
+ const f=await fixture('/',{reviews,reports});
+ try{
+  const {d,w}=f,hero=d.querySelector('.pure-cinema-hero'),scene=hero.querySelector('[data-cinema-slide]'),bulk=d.querySelector('form[data-home-bulk]');
+  const primary=hero.querySelector('.nl-primary'),email=d.querySelector('#pure-home-email-address');
+  d.querySelector('[data-action="age-confirm"]').click();
+  assert.equal(d.activeElement,primary,'age confirmation hands focus directly to the ready shop link');
+  const compound=bulk.querySelector('[data-home-bulk-compound]');
+  compound.value='bpc-157';compound.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const strength=bulk.querySelector('[data-home-bulk-size]');
+  strength.value='10mg';strength.dispatchEvent(new w.Event('change',{bubbles:true}));
+  email.value='researcher@example.test';email.focus();
+  const assertStable=()=>{
+   assert.equal(d.querySelector('.pure-cinema-hero'),hero);
+   assert.equal(hero.querySelector('[data-cinema-slide]'),scene);
+   assert.equal(d.querySelector('form[data-home-bulk]'),bulk);
+   assert.equal(compound.value,'bpc-157');assert.equal(strength.value,'10mg');
+   assert.equal(d.querySelector('#pure-home-email-address'),email);
+   assert.equal(email.value,'researcher@example.test');assert.equal(d.activeElement,email);
+  };
+  resolveReviews({count:3,rating:4.3});await settle();
+  assertStable();assert.match(d.querySelector('[data-cinema-reviews]').textContent,/4[.]3\/5 · 3 reviews/);
+  let reportsReady=0;w.addEventListener('pure:reports-ready',()=>{reportsReady++;});
+  resolveReports([{status:'verified',publication_approved:true,product_id:'bpc-157',lot:'fixture-lot',report_id:'fixture-report',lab_name:'Fixture Lab',reviewer:'Fixture Reviewer',evidence_reference:'fixture-evidence',document_url:'https://getpurelabs.com/fixture-report.pdf'}]);
+  await settle();assertStable();assert.equal(reportsReady,1);assert.equal(w.AltaStore.reports[0].report_id,'fixture-report');
+  w.PureCampaign={status:'active',discountPercent:25,eligible:(id,size)=>id==='ghk-cu'&&size==='50mg'};
+  w.dispatchEvent(new w.CustomEvent('pure:campaign'));
+  assertStable();
+  assert.equal(d.querySelector('#nl-featured [data-product="ghk-cu"] .pure-card-sale').textContent,'Second unit 25% off');
+  assert.equal(d.querySelector('#nl-featured [data-product="retatrutide"] .pure-card-sale'),null);
+  assert.equal(primary.getAttribute('href'),'/shop');
+  assert.equal(w.AltaStore.cart.length,0,'background updates never purchase or add an item');
+ }finally{resolveReviews(null);resolveReports([]);await f.close();}
 });
 test('catalog photo cards preserve product navigation, exact USD prices, search, filters, sorting and pagination',async()=>{
  const f=await fixture('/shop');
