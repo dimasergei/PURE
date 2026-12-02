@@ -75,7 +75,8 @@ body.ap-site #ap-main .cs-next {background:#101314bf!important;color:#fff!import
  html:root body.ap-site #ap-main .cs-copy p {font-size:clamp(15px,1.9cqh,20px)!important;max-width:36ch;margin-top:21px}
  .cs-evidence p {max-width:27ch!important}
  .cs-camera {left:70%;top:49%;width:clamp(108px,min(18.5cqw,25cqh),260px)}
- .cs-monogram {top:60%;font-size:39cqw}
+ #ap-main[data-cs-in-view] .cs-story:not(.cs-static) .cs-camera {will-change:transform}
+ .cs-monogram {top:60%;font-size:39cqw;opacity:.22}
  .cs-companion {left:-36%;top:5%}
  .cs-cue {bottom:8%;right:auto}
  body.ap-site #ap-main .cs-primary {min-height:52px;padding-inline:25px;font-size:15px}

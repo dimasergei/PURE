@@ -460,3 +460,78 @@ body.ap-checkout-page #account-root{box-shadow:none!important;border:0!important
 .nlx-checkout-root .pm-add-to-order{width:100%;text-align:center}
 .nlx-checkout-root .pm-offer-added .pm-offer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .nlx-checkout-root .pm-offer-added .pm-offer-actions button{max-width:140px}
+
+/* Palette for the native checkout document and its shared storefront shell. */
+body.ap-site.ap-checkout-page {
+  color-scheme: dark;
+  --ck-canvas: #000; --ck-surface: #0e0e0e; --ck-field: #171717;
+  --ck-line: #393939; --ck-field-line: #686868; --ck-ink: #fafafa; --ck-muted: #b9b9b9;
+  background: var(--ck-canvas) !important; color: var(--ck-ink);
+}
+html:root body.ap-site.ap-checkout-page :is(.account-page,.ap-header,.ap-header-main,.ap-header-popover,.ap-footer,.ap-footer-main,.ap-footer-bottom) {
+  background: var(--ck-canvas) !important; color: var(--ck-ink) !important; border-color: var(--ck-line) !important;
+}
+html:root body.ap-site.ap-checkout-page :is(.ap-header,.ap-footer) :is(a,button) { color:var(--ck-ink)!important }
+html:root body.ap-site.ap-checkout-page .ap-header :is(.ap-icon,.ap-nav-more,#ap-nav) { background:transparent!important }
+html:root body.ap-site.ap-checkout-page :is(.ap-header,.ap-footer) .ap-brand :is(.pure-wordmark,.ap-mark i) { background-color:var(--ck-ink)!important }
+html:root body.ap-site.ap-checkout-page .ap-header :is(.ap-cart-count,.ap-nav-new) { background:var(--ck-ink)!important; color:var(--ck-canvas)!important }
+body.ap-checkout-page #direct-checkout-root {
+  --nx-border: var(--ck-line); --nx-text: var(--ck-ink); --nx-blue: var(--ck-ink); --nx-muted: var(--ck-muted); --nx-sky: var(--ck-field);
+  color: var(--ck-ink);
+}
+#direct-checkout-root :where(h1,h2,h3,h4,strong,p,label,small,span,a,button,summary):not(:where(.nlx-bank-logos *,.nlx-card-logos *,.nlx-wallets *)) { color:inherit!important }
+#direct-checkout-root :is(.nlx-heading p,.nlx-progress button,.nlx-email-help,.nlx-product-head,.nlx-product-price,.nlx-size-line small,
+  .nlx-coupon-help,.nlx-total-rows>div,.nlx-quote-note,.nlx-delivery-desc small,.nlx-protection-price,.nlx-trust,.nlx-status,
+  .nlx-shipping-terms,.nlx-express-label,.nlx-disclosure,.nlx-wallet-consent,.nlx-summary-head>span,.nlx-we-accept,.nlx-mobile-total small,
+  .nlx-member-offer p,.nlx-extra-box p,.nlx-payment-choice-body p,.nlx-payment-choice-body small,.nlx-confirm-details,.nlx-sms small) { color:var(--ck-muted)!important }
+#direct-checkout-root :is(.nlx-heading a,.nlx-disclosure-trigger,.nlx-disclosure a,.nlx-confirm button,.nlx-address-confirm button,.nlx-terms a,.nlx-sms a) { color:var(--ck-ink)!important; text-underline-offset:.2em }
+#direct-checkout-root .nlx-heading h1 { font-weight:770; letter-spacing:-.055em; text-transform:uppercase }
+#direct-checkout-root .nlx-heading [role=status] { margin-top:7px; font-size:12px }
+#direct-checkout-root :is(.nlx-left,.nlx-summary,.nlx-columns>.nlx-mobile-dock,.nlx-mobile-dock>.nlx-mobile-actions,.nlx-payment-option,.nlx-delivery-card,
+  .nlx-product>img,.nlx-products .nlx-qty,.nlx-order-note,.nlx-terms label,.pm-offer) {
+  background:var(--ck-surface); border-color:var(--ck-line); color:var(--ck-ink);
+}
+#direct-checkout-root :is(.nlx-left,.nlx-summary) { border-radius:12px }
+#direct-checkout-root :is(.nlx-protection-body,.nlx-extra-box,.nlx-confirm,.nlx-address-confirm,.nlx-member-offer,.nlx-provider-wallet-note,
+  .nlx-payment-choice,.nlx-payment-choice-body,.nlx-points,.nlx-payment-pending,.nlx-delivery-card:has(input:checked),.nlx-payment-choice.nlx-selected) {
+  background:var(--ck-field)!important; border-color:var(--ck-line)!important; color:var(--ck-ink)!important;
+}
+#direct-checkout-root :is(.nlx-delivery-card:has(input:checked),.nlx-payment-choice.nlx-selected,.nlx-extra-box:has(input:checked)) { border-color:#ccc!important; box-shadow:none }
+#direct-checkout-root :is(.nlx-product,.nlx-product-head,.nlx-coupon,.nlx-total-rows>div,.nlx-summary-head,.nlx-progress,.nlx-cross-sell,.nlx-cross-sell article,.nlx-confirm>div) { border-color:var(--ck-line) }
+#direct-checkout-root :is(.nlx-shield,.nlx-extra-icon,.nlx-progress button span,.nlx-qty button,.nlx-member-types button,.nlx-coupon button) { background:#252525; color:var(--ck-ink)!important; border-color:var(--ck-field-line) }
+#direct-checkout-root .nlx-progress button.nlx-step-active span,
+html:root body.ap-site.ap-checkout-page #direct-checkout-root .nlx-primary,
+#direct-checkout-root :is(.nlx-cross-sell article button,.pm-add-to-order,.nlx-member-activate) { background:var(--ck-ink)!important; border-color:var(--ck-ink)!important; color:var(--ck-canvas)!important; box-shadow:none }
+#direct-checkout-root .nlx-primary { border-radius:6px }
+html:root body.ap-site.ap-checkout-page #direct-checkout-root .nlx-primary:disabled { background:#323232!important; border-color:#484848!important; color:#c0c0c0!important }
+#direct-checkout-root .nlx-progress button { min-height:44px }
+#direct-checkout-root .nlx-progress button:not(:last-child)::after { background:var(--ck-line)!important }
+#direct-checkout-root .nlx-progress button.nlx-step-active { color:var(--ck-ink)!important }
+#direct-checkout-root .nlx-progress button.nlx-step-done span { background:#353535; color:var(--ck-ink)!important }
+#direct-checkout-root :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  background:var(--ck-field)!important; color:var(--ck-ink)!important; border-color:var(--ck-field-line)!important;
+  border-radius:7px; caret-color:#fff; color-scheme:dark;
+}
+#direct-checkout-root input::placeholder,#direct-checkout-root textarea::placeholder { color:#aaa; opacity:1 }
+#direct-checkout-root input:-webkit-autofill { -webkit-text-fill-color:var(--ck-ink)!important; caret-color:var(--ck-ink); -webkit-box-shadow:0 0 0 1000px var(--ck-field) inset!important }
+#direct-checkout-root :is(input,select,textarea,summary,label,button,a):focus-visible,
+#direct-checkout-root .nlx-wallet-button[aria-pressed=true] { outline:2px solid #fff!important; outline-offset:3px }
+#direct-checkout-root :is(input[type=checkbox],input[type=radio]) { accent-color:#f0f0f0!important }
+#direct-checkout-root :is(.nlx-grand,.nlx-mobile-total,.nlx-status.nlx-error,.nlx-error,.nlx-points a,.nlx-protection-lock,.nlx-points svg) { color:var(--ck-ink)!important }
+#direct-checkout-root .nlx-promo-free { color:#fff!important; background:#262626; border-color:#777 }
+#direct-checkout-root :is(.nlx-mobile-summary-toggle,.nlx-disclosure-trigger) { background:transparent; color:var(--ck-ink)!important }
+#direct-checkout-root .nlx-status.nlx-error:not(:empty) { border-inline-start:2px solid currentColor; padding:4px 10px }
+#direct-checkout-root .nlx-product:has(.nlx-remove) { grid-template-columns:44px minmax(34px,52px) minmax(0,1fr) auto; gap:6px }
+#direct-checkout-root .nlx-product:has(.nlx-remove) > img { max-width:100% }
+#direct-checkout-root .nlx-remove { width:44px; min-height:44px; background:transparent; border:0; color:var(--ck-muted)!important }
+#direct-checkout-root .nlx-trust svg { stroke:var(--ck-muted) }
+#direct-checkout-root .nlx-product-name .nlx-qty { height:44px!important; border-radius:6px }
+#direct-checkout-root .nlx-product-name .nlx-qty button { width:44px!important; height:44px!important }
+#direct-checkout-root :is(.nlx-mini-check,.nlx-extra-check,.nlx-disclosure-trigger,.nlx-cross-sell article button,.nlx-coupon button) { min-width:44px; min-height:44px }
+#direct-checkout-root .nlx-mini-check { display:inline-flex!important; align-items:center; justify-content:center }
+#direct-checkout-root .nlx-mobile-dock .nlx-summary { border-radius:0 }
+#direct-checkout-root .nlx-mobile-dock { box-shadow:0 -8px 24px #0008 }
+@media(max-width:770px) {
+  #direct-checkout-root .nlx-heading { margin-bottom:20px }
+  #direct-checkout-root .nlx-coupon input { min-width:0; min-height:44px }
+}

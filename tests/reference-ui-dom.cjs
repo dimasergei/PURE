@@ -37,7 +37,10 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   const noScript=entry.querySelector('noscript');
   assert.equal(noScript.querySelector('a').getAttribute('href'),'/shop');
   noScript.remove();
-  assert.equal(entry.textContent.trim(),'');
+  if(metadataPhase==='published'){
+   assert.equal(entry.querySelector('.pure-first-paint a')?.getAttribute('href'),'/shop');
+   assert.doesNotMatch(entry.textContent,/buy one|get one|BOGO/i);
+  }else assert.equal(entry.textContent.trim(),'');
   assert.ok(html.indexOf('/conversion-ui.js?')<html.indexOf('/products.js?'));
   assert.ok(html.indexOf('/storefront-v2.js?')<html.indexOf('@supabase/supabase-js'));
   staticHome.window.close();
@@ -61,9 +64,14 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(d.querySelector('.pure-card-bogo'),null);
   assert.equal(age.open,true);
   accept.click();
-  assert.equal(age.open,true,'an early confirmation waits for the hero');
-  assert.equal(accept.getAttribute('aria-disabled'),'true');
-  assert.equal(d.activeElement,accept);
+  if(metadataPhase==='published'){
+   assert.equal(age.open,false,'confirmed shoppers can browse while the offer is being verified');
+   assert.equal(d.activeElement,pending.querySelector('.pure-first-paint a'));
+  }else{
+   assert.equal(age.open,true,'the empty build template waits for the hero');
+   assert.equal(accept.getAttribute('aria-disabled'),'true');
+   assert.equal(d.activeElement,accept);
+  }
   assert.match(d.cookie,/pure_age=21-v1/);
   assert.equal(d.querySelector('.pure-floating-shop').hasAttribute('inert'),true);
   confirm(quote);
@@ -113,7 +121,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   const unverified=await setup('/',campaign,new Promise(resolve=>{rejectOffer=resolve;}));
   const otherAge=unverified.d.querySelector('#ap-age-dialog');
   otherAge.querySelector('[data-action="age-confirm"]').click();
-  assert.equal(otherAge.open,true);
+  assert.equal(otherAge.open,metadataPhase==='pre-seo');
   rejectOffer({pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:{}}}});
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(otherAge.open,false,'a malformed checkout estimate cannot keep the dialog open');

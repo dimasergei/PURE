@@ -19,6 +19,7 @@ const hasDetail = process.env.NEXT_PUBLIC_STUDIO_DETAIL === '1';
 
 const tightBpc = '/motion-media/bpc-157-5mg.webp';
 const quietQuery = '(prefers-reduced-motion: reduce), (max-height: 460px)';
+const wideStageQuery = '(min-width: 800px)';
 const initialDataMode = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 function productArt(product: Selection) {
@@ -61,6 +62,7 @@ function Stage({source}:{source:Offer}) {
   const root=useRef<HTMLElement>(null);
   const [index,setIndex]=useState(0);
   const [quiet,setQuiet]=useState(()=>matchMedia(quietQuery).matches);
+  const [wide,setWide]=useState(()=>matchMedia(wideStageQuery).matches);
   const [lite,setLite]=useState(initialDataMode);
   const [approachingDetail,setApproachingDetail]=useState(false);
   const [detailReady,setDetailReady]=useState(false);
@@ -89,10 +91,11 @@ function Stage({source}:{source:Offer}) {
   },[source.hero]);
   useEffect(()=>{
     const reduced=matchMedia(quietQuery);
+    const desktop=matchMedia(wideStageQuery);
     const conn=(navigator as Navigator & {connection?: EventTarget & {saveData?:boolean}}).connection;
-    const read=()=>{setQuiet(reduced.matches);setLite(!!conn?.saveData);};
-    read();reduced.addEventListener('change',read);conn?.addEventListener('change',read);
-    return ()=>{reduced.removeEventListener('change',read);conn?.removeEventListener('change',read);};
+    const read=()=>{setQuiet(reduced.matches);setWide(desktop.matches);setLite(!!conn?.saveData);};
+    read();reduced.addEventListener('change',read);desktop.addEventListener('change',read);conn?.addEventListener('change',read);
+    return ()=>{reduced.removeEventListener('change',read);desktop.removeEventListener('change',read);conn?.removeEventListener('change',read);};
   },[]);
   useEffect(()=>{
     if(!quiet&&!approachingDetail)return;
@@ -165,9 +168,12 @@ function Stage({source}:{source:Offer}) {
       tl.fromTo(duplicate,{x:0,y:0,rotation:0,opacity:source.offer?.78:0},{x:()=>x(.115),y:()=>y(-.015),rotation:8,opacity:0,duration:.23},0);
       tl.fromTo(light,{xPercent:-4,yPercent:3,scale:1,opacity:.72},{xPercent:9,yPercent:0,scale:1.17,opacity:1,duration:.63},0)
         .to(light,{xPercent:-11,yPercent:3,scale:.98,opacity:.64,duration:.37},.63);
-      if(plate)tl.fromTo(plate,{scale:1.012,xPercent:0},{scale:1.08,xPercent:-1.4,duration:.63},0).to(plate,{scale:1.025,xPercent:.3,duration:.37},.63);
-      tl.fromTo(type,{xPercent:0,yPercent:0,opacity:.58},{xPercent:-7,yPercent:12,opacity:.27,duration:.33},0)
-        .to(type,{xPercent:-12,yPercent:20,opacity:.08,duration:.30},.33).to(type,{xPercent:-6,yPercent:17,opacity:.20,duration:.37},.63);
+      // The wide studio is a fixed set. Only the vial, key light and foreground copy move over it.
+      if(!wide){
+        if(plate)tl.fromTo(plate,{scale:1.012,xPercent:0},{scale:1.08,xPercent:-1.4,duration:.63},0).to(plate,{scale:1.025,xPercent:.3,duration:.37},.63);
+        tl.fromTo(type,{xPercent:0,yPercent:0,opacity:.58},{xPercent:-7,yPercent:12,opacity:.27,duration:.33},0)
+          .to(type,{xPercent:-12,yPercent:20,opacity:.08,duration:.30},.33).to(type,{xPercent:-6,yPercent:17,opacity:.20,duration:.37},.63);
+      }
       const [arrival, motion, evidence, featured] = panels;
       // The offer is visible immediately; type clears the baseline without blocking shopping.
       gsap.fromTo(arrival.querySelectorAll('.cs-ink'),{yPercent:109,rotation:1.5},{yPercent:0,rotation:0,
@@ -194,7 +200,7 @@ function Stage({source}:{source:Offer}) {
     if(header)observer?.observe(header);
     window.addEventListener('orientationchange',resize);window.addEventListener('pageshow',resize);
     return ()=>{observer?.disconnect();cancelAnimationFrame(frame);window.removeEventListener('orientationchange',resize);window.removeEventListener('pageshow',resize);ctx.revert();seek.current=()=>{};delete section.dataset.storyReduced;};
-  },[source.offer,quiet]);
+  },[source.offer,quiet,wide]);
   useLayoutEffect(()=>{
     const node=art.current,carrier=swap.current,old=previous.current;
     if(!node||!carrier||!old)return;
