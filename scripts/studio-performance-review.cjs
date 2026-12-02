@@ -114,11 +114,20 @@ async function serve(baselineBundle = null) {
         response.writeHead(reply.status, { ...Object.fromEntries(reply.headers), ...streamHeaders, 'x-content-type-options': 'nosniff' }); response.flushHeaders();
         if (reply.body) {
           const reader = reply.body.getReader();
+          // Match lib/studio-agent.js's quiet-stream keepalive as well as its
+          // headers. A held fixture otherwise omits production traffic that
+          // releases a coalesced HTTP/1 byte tail in WebKit.
+          const heartbeat = streamHeaders === sseHeaders ? setInterval(() => {
+            if (response.destroyed || response.writableEnded) return;
+            const frame = ': keepalive\n\n'; response.write(frame);
+            item.bytes += Buffer.byteLength(frame); item.keepalives = (item.keepalives || 0) + 1;
+          }, 10000) : null;
+          heartbeat?.unref();
           try { while (!response.destroyed) { const { value, done } = await reader.read(); if (done) break; item.bytes += value.byteLength; const chunk = Buffer.from(value), writable = response.write(chunk);
             if (reply.headers.get('content-type')?.startsWith('text/event-stream')) { item.stream_frames ||= []; const text = chunk.toString('utf8'); item.stream_frames.push({ seq: Number(/^id: (\d+)/m.exec(text)?.[1]) || null, type: /^event: (.+)/m.exec(text)?.[1] || null, bytes: chunk.length, written_at: round(clock() - item.started_at) }); }
             if (!writable) await once(response, 'drain'); } }
           catch (error) { if (!controller.signal.aborted) throw error; }
-          finally { reader.releaseLock(); }
+          finally { clearInterval(heartbeat); reader.releaseLock(); }
         }
         response.end(); assert.ok(reply.ok, 'Synthetic API returned ' + reply.status + ' for ' + request.url);
       } else {
@@ -204,7 +213,10 @@ async function scenario(browser, spec, manifest, baselineBundle = null) {
     context.on('request', request => { if (new URL(request.url()).origin !== host.origin) { blocked.push(request.url()); void context.close().catch(() => {}); } });
     await context.addInitScript(theme => { localStorage.setItem('pure-admin-theme', theme); }, spec.theme);
     await context.addInitScript(observeStreamReads);
-    page = await context.newPage(); page.setDefaultTimeout(10000);
+    // The held HTTP/1 stream includes the live service's 10-second heartbeat.
+    // Leave time for that real transport boundary; first text retains its
+    // independent, stricter 2-second assertion below.
+    page = await context.newPage(); page.setDefaultTimeout(15000);
     page.on('pageerror', error => errors.push({ type: 'page', message: error.message }));
     page.on('console', message => { if (message.type() === 'error') errors.push({ type: 'console', message: message.text() }); });
     page.on('requestfailed', request => { const expected = terminalStreamAbort(request, host.api, host.origin), error = request.failure()?.errorText || '';
