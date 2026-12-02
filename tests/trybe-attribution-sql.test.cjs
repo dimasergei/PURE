@@ -6,7 +6,7 @@ const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const {PGlite} = require('@electric-sql/pglite');
 
-const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202010000_trybe_attribution_outbox.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202042823_trybe_attribution_outbox.sql'), 'utf8');
 let db;
 const fixtureLine = {
   id: 'fixture-product', name: 'Fixture product', size: 'pack', qty: 2,

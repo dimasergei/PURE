@@ -1,6 +1,6 @@
 # Trybe custom storefront attribution
 
-This integration is disabled by default. It does not change the native PURE partner rates, buyer discount, attribution rules, or payouts. Resolve the Trybe program terms and the order-value basis before activating it.
+This integration is disabled by default. It does not change the native PURE partner rates, buyer discount, attribution rules, or payouts. The approved separate Trybe program is 20% per attributed sale, monthly payouts, and no upfront fee. Those commercial settings are enforced in Trybe, not calculated by this integration. Confirm the order-value basis and recurring eligibility described below before activation.
 
 ## Documented provider contract
 
@@ -70,7 +70,9 @@ order by state, last_error;
 
 ## Release and verification
 
-Apply the migration before enabling either production flag. Deploy the reviewed code, set the server-only key, verify the custom domain and the official pixel configuration, and then enable the agreed program. No key value is supplied in this branch. This implementation has not been deployed or activated.
+The additive migration was applied to the verified PURE production project as `20261202042823_trybe_attribution_outbox`. Post-application checks confirmed an empty outbox with RLS, the expected paid-status trigger, service-only RPC/table access, and the unchanged existing one-minute scheduler. Its previous dispatcher matched the migration base before replacement. No customer records or payment secrets were changed.
+
+Production application deployment and tracking activation remain separate release steps. Deploy the reviewed code, set the server-only key, verify the custom domain and the official pixel configuration, and then enable the agreed program. The preview keeps both integrations disabled. No key value is supplied in this branch.
 
 Local verification uses only mock SDK/API calls, a local PGlite database and temporary HTML output:
 
@@ -78,4 +80,4 @@ Local verification uses only mock SDK/API calls, a local PGlite database and tem
 node --test tests/trybe-attribution.test.cjs tests/trybe-storefront.test.cjs tests/trybe-attribution-sql.test.cjs tests/trybe-order-paths.test.cjs tests/guest-checkout.test.cjs tests/invoice-notifications.test.cjs tests/direct-checkout.test.cjs
 ```
 
-Coverage includes paid-only eligibility, malformed optional JSON, actual checkout capture, privacy signals, canonical cart events, private-page exclusion, duplicate responses, durable retries, API errors, refunds, lease races, role denial and independent existing worker queues. Local tests cannot certify live DNS, provider ingestion, the exact visitor-cookie behavior in a real referral journey, production permissions or the eventual creator commission. Verify those with the first legitimate attributed order after activation; do not fabricate a live sale.
+Coverage includes paid-only eligibility, malformed optional JSON, actual checkout capture, privacy signals, canonical cart events, private-page exclusion, duplicate responses, durable retries, API errors, refunds, lease races, role denial and independent existing worker queues. Local tests cannot certify live DNS, provider ingestion, the exact visitor-cookie behavior in a real referral journey or the eventual creator commission. Verify those with the first legitimate attributed order after activation; do not fabricate a live sale.
