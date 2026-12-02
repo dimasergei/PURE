@@ -1,5 +1,6 @@
 /* PURE cinematic public storefront. */
-html:root body.ap-site.pure-cinema-theme{--pc-gutter:clamp(20px,4vw,64px);background:#000!important;font-family:Archivo,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+/* Each page owns its content surface; subscription pages retain their light canvas. */
+html:root body.ap-site.pure-cinema-theme{--pc-gutter:clamp(20px,4vw,64px);font-family:Archivo,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-home{overflow:clip;background:#000;color:#f5f3ee}
 html:root body.ap-site.pure-cinema-theme .pure-cinema-home .ap-container{width:min(100%,1440px);max-width:1440px;margin-inline:auto;padding-inline:var(--pc-gutter);box-sizing:border-box}
 html:root body.ap-site.pure-cinema-theme .ap-header-compact{position:sticky!important;top:0;z-index:70;background:#000000f0!important;border:0!important;border-bottom:1px solid #ffffff18!important;color:#fff!important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
