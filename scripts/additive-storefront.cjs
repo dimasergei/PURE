@@ -79,25 +79,14 @@ function buildAddedPages(out, site) {
       '@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}
     }))});
 
-  // The baseline router reads location.pathname on every refresh. For this entry
-  // only, run the very same shop renderer while preserving /cart in the address bar.
   const dom = new JSDOM(shopShell);
   const doc = dom.window.document;
   metadata(doc,'cart','Your cart','Review your saved PURE cart, available shipping and order total.');
   let robots = doc.querySelector('meta[name="robots"]');
   if (!robots) {robots=doc.createElement('meta');robots.name='robots';doc.head.append(robots);}
   robots.content='noindex,follow';
-  const client = doc.querySelector('script[src^="/storefront-v2.js"]');
-  const source = fs.readFileSync(path.join(out,'storefront-v2.js'),'utf8');
-  const shopRoute = "const route=()=>location.pathname.replace(/\\.html$/,'').replace(/\\/$/,'')||'/';";
-  if (!client || !source.includes(shopRoute)) throw Error('Unable to use original shop client for the cart entry.');
-  fs.writeFileSync(path.join(out,'saved-cart-storefront.js'),source.replace(shopRoute,"const route=()=>'/shop';"));
-  client.src=client.getAttribute('src').replace('/storefront-v2.js','/saved-cart-storefront.js');
-  const entry = doc.createElement('script');
-  entry.src='/saved-cart-entry.js';
-  doc.body.append(entry);
+  doc.querySelector('#ap-main').innerHTML=require('../cart-reference.js').pageShell();
   fs.writeFileSync(path.join(out,'cart.html'),dom.serialize());
-  fs.copyFileSync(path.join(__dirname,'saved-cart-entry.js'),path.join(out,'saved-cart-entry.js'));
   dom.window.close();
 }
 

@@ -21,8 +21,9 @@ function rates(overrides={}){
 const response=data=>({ok:true,status:200,json:async()=>data});
 function generatedShells(){
  const files=new Map();
+ const requireBuilder = require('node:module').createRequire(path.join(root,'site-build.cjs'));
  const fakeFs={readFileSync:file=>files.get(String(file))??read(String(file)),writeFileSync:(file,value)=>files.set(String(file),String(value))};
- vm.runInNewContext(read('site-build.cjs'),{require:name=>name==='node:fs'?fakeFs:require(name),console:{log(){}}},{filename:'site-build.cjs',timeout:1000});
+ vm.runInNewContext(read('site-build.cjs'),{require:name=>name==='node:fs'?fakeFs:requireBuilder(name),console:{log(){}}},{filename:'site-build.cjs',timeout:1000});
  return files;
 }
 const shells=generatedShells();

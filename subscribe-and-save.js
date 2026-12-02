@@ -43,7 +43,9 @@
     let capacity = minimumSlots();
     let group = '';
     let monthlyAvailable = false;
-    const useMonthlyPricing = () => monthlyAvailable && chosen.length <= 60;
+    let reviewOnly = false;
+    let checkingAvailability = Boolean(window.fetch);
+    const useMonthlyPricing = () => (checkingAvailability || monthlyAvailable || reviewOnly) && chosen.length <= 60;
     const itemPrice = (id, size) => {
       const amount = findVariant(id, size).price;
       return price(useMonthlyPricing() ? monthlyCents(amount) / 100 : amount);
@@ -104,7 +106,7 @@
         return `<article class="pss-card" data-pss-product="${esc(id)}">
           <img src="${esc(store.image(product, size))}" alt="" loading="lazy" width="180" height="225">
           <div class="pss-card-body">
-            <h3>${esc(product.name)}</h3>
+            <span class="pss-label">${esc(product.group)}</span><h3>${esc(product.name)}</h3>
             <div class="pss-sizes" role="group" aria-label="Strength for ${esc(product.name)}">${rows}</div>
             <button type="button" class="ap-button pss-pick" data-pss-pick aria-label="Add ${esc(product.name)} ${esc(size)} to your plan"${chosen.length === capacity ? ' disabled' : ''}>${matched ? 'Added ×' + matched + ' · Add again' : 'Add to plan'}</button>
           </div>
@@ -121,6 +123,17 @@
       const giftCents = giftUnitCents * includedCount;
       const remaining = capacity - count;
       get('count').textContent = count + ' / ' + capacity;
+      const rack = get('rack');
+      if (rack) {
+        get('rack-count').textContent = count + ' / ' + capacity;
+        const lastSet = Math.max(0, Math.ceil(count / setSize) - 1) * setSize;
+        rack.innerHTML = Array.from({length:setSize}, (_, slot) => {
+          const item = chosen[lastSet + slot];
+          const number = String(lastSet + slot + 1).padStart(2, '0');
+          const visual = item ? '<img src="' + esc(store.image(store.product(item.id), item.size)) + '" alt="' + esc(store.product(item.id).name + ' ' + item.size) + '">' : '<b aria-hidden="true">+</b>';
+          return '<span class="pss-rack-slot"><small>' + number + '</small>' + visual + '</span>';
+        }).join('');
+      }
       get('mobile-count').textContent = count + '/' + capacity;
       get('progress').max = capacity;
       get('progress').value = count;
@@ -132,12 +145,12 @@
       get('gift-line').hidden = !includedCount;
       for (const line of monthlyLines) line.hidden = !monthlyPricing;
       get('timeline').hidden = !monthlyPricing;
-      const amountLabel = 'Continue · ' + price(monthlyTotalCents / 100) + '/mo';
+      const amountLabel = (reviewOnly ? 'Review plan · ' : 'Continue · ') + price(monthlyTotalCents / 100) + '/mo';
       const chooseLabel = count ? 'Choose ' + remaining + ' more' : 'Choose four products';
       monthly.innerHTML = remaining ? chooseLabel : monthlyPricing ? amountLabel : 'Continue';
       mobileContinue.innerHTML = monthly.hidden ? cart.textContent : monthly.innerHTML;
       cart.disabled = remaining > 0;
-      monthly.disabled = !monthlyPricing || cart.disabled;
+      monthly.disabled = checkingAvailability || !monthlyPricing || cart.disabled;
       mobileContinue.disabled = monthly.hidden ? cart.disabled : monthly.disabled;
       const row = ({ id, size }, index) => {
         const product = store.product(id);
@@ -159,7 +172,7 @@
         const setRows = Array.from({ length: setSize }, (_, slot) => {
           const index = start + slot;
           return chosen[index] ? row(chosen[index], index) :
-            `<li class="pss-open-slot"><button type="button" data-pss-choose aria-label="Choose a product for selection ${index + 1}"><span aria-hidden="true">+</span>Choose a product</button></li>`;
+            `<li class="pss-open-slot"><button type="button" data-pss-choose aria-label="Choose a product for selection ${index + 1}"><span aria-hidden="true">+</span>Selection ${String(index + 1).padStart(2, '0')}</button></li>`;
         }).join('');
         const heading = `pss-set-${set + 1}`;
         return `<section class="pss-set" aria-labelledby="${heading}"><h3 id="${heading}">Set ${set + 1}</h3><ul class="pss-selection">${setRows}${set < includedCount ? bundled : ''}</ul></section>`;
@@ -275,7 +288,7 @@
       }
       try {
         store.addItems([...items.values()]);
-        status('Plan added to your cart.');
+        status('Products added to your regular cart. Standard cart pricing applies.');
         document.querySelector('.ap-header [data-action="cart"]')?.click();
       } catch (error) {
         status(error.message);
@@ -283,10 +296,12 @@
     });
 
     function unavailable() {
+      checkingAvailability = false;
       monthly.hidden = true;
       cart.hidden = false;
+      get('availability').textContent = 'Monthly checkout is unavailable. A one-time order uses regular cart pricing and promotions.';
       status('Monthly checkout is unavailable. You can still add these products to your cart.');
-      renderReview();
+      render();
     }
 
     renderFilters();
@@ -294,8 +309,14 @@
     if (window.fetch) fetch('/api/customer-config?repeat_orders=status')
       .then(response => response.ok ? response.json() : null)
       .then(config => {
+        checkingAvailability = false;
         if (config?.available === true) {
           monthlyAvailable = true;
+          render();
+        } else if (config?.preview_read_only === true) {
+          reviewOnly = true;
+          cart.hidden = false;
+          get('availability').textContent = 'Preview: review your monthly estimate here. Invoice enrollment requires a connected customer account. A separate one-time cart uses regular pricing.';
           render();
         } else unavailable();
       }).catch(unavailable);

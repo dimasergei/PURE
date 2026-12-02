@@ -49,6 +49,8 @@ test('site generation maintains authenticated membership routing and retires the
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pure-membership-routing-'));
  try{
   for(const file of ['site-build.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
+  fs.mkdirSync(path.join(temp,'lib'),{recursive:true});
+  fs.copyFileSync(path.join(root,'lib/storefront-frame.cjs'),path.join(temp,'lib/storefront-frame.cjs'));
   fs.mkdirSync(path.join(temp,'config'),{recursive:true});
   for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(temp,'config',file));
   const run=spawnSync(process.execPath,['site-build.cjs'],{cwd:temp,encoding:'utf8'});
@@ -62,7 +64,7 @@ test('site generation maintains authenticated membership routing and retires the
   assert.equal(redirect('/research-builder'),'/subscribe-and-save');
   assert.equal(redirect('/research-subscriptions'),'/subscribe-and-save');
   assert.equal(redirect('/research-checkout'),'/memberships');
-  assert.equal(routing.rewrites.find(entry=>entry.source==='/subscribe-and-save/checkout')?.destination,'/monthly-orders.html');
+  assert.equal(routing.rewrites.find(entry=>entry.source==='/subscribe-and-save/checkout')?.destination,'/monthly-plan-review.html');
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
 

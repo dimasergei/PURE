@@ -54,21 +54,18 @@ test('rewards and credit remain on the account overview after the menu is simpli
  assert.match(ui,/rd-balance-pair/);
  assert.doesNotMatch(ui,/href="\/account\/points">View points/);
 });
-test('homepage FAQ and featured laboratory sample preserve the real Testing destination',()=>{
- const home=views.store.home.toString(),storefront=read('storefront-v2.js'),css=read('pure-brand.css');
- const reports=JSON.parse(read('data/supplier-coas.json')).reports;
- const sample=reports.find(report=>report.lot.endsWith('202607-PRO-005'));
- assert.ok(sample);
- assert.equal(sample.scope,'supplier_reference');
- assert.equal(sample.inventory_lot_linked,false);
- assert.match(home,/\$\{homeFAQ\(\)\}/);
- assert.match(storefront,/pure-faq-section/);
- assert.match(storefront,/pure-faq-list/);
- assert.match(home,/nl-doc-sheet/);
- assert.match(home,/LAB SAMPLE/);
- assert.ok(home.includes(sample.lab_name));
- assert.ok(home.includes(sample.size));
- assert.match(home,/href="\/coas"/);
- assert.match(css,/\.pure-faq-list details\[open\] summary::after/);
- assert.match(css,/\.nl-doc-sheet-row/);
+test('the homepage shows the supplier scope and original sample identity alongside the Testing and FAQ links',()=>{
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM(require('../lib/atlas-home.cjs')());
+ try{
+  const page=dom.window.document,record=page.querySelector('.ah-record');
+  const sample=require('../data/supplier-coas.json').reports.find(r=>r.product_id==='bpc-157'&&r.size==='5mg');
+  assert.equal(sample.scope,'supplier_reference');
+  assert.equal(sample.inventory_lot_linked,false);
+  for(const field of ['lab_name','report_id','lot','size']) assert.ok(record.textContent.includes(sample[field]));
+  assert.equal(record.querySelector('a').getAttribute('href'),'/coas/search?product=bpc-157&size=5mg');
+  assert.match(page.querySelector('.ah-doc-copy').textContent,/supplier sample/i);
+  assert.ok(page.querySelector('#faq summary'));
+  assert.equal(page.querySelector('#faq a.ah-text-link').getAttribute('href'),'/faq');
+ } finally{dom.window.close();}
 });

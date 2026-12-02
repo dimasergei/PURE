@@ -325,10 +325,6 @@ function buildHeadSEO(out, site) {
         const schema = JSON.stringify({'@context': schemaContext, '@graph': graph}).replace(/</g, '\\u003c');
         tags.push('<script type="application/ld+json">' + schema + '</script>');
       }
-      // Reserve the first viewport while the report browser loads.
-      if (route === '/coas' && !document.head.querySelector('style[data-pure-coa-space]')) {
-        tags.push('<style data-pure-coa-space>#ap-main{min-block-size:100vh}</style>');
-      }
       if (pixelRoutes.has(route) && !document.head.querySelector('#pure-meta-pixel')) {
         tags.push(pixelPageViewTag);
       }

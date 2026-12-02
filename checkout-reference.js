@@ -50,7 +50,10 @@
    return standardCheckout(root,auth,user,options);
   }
   const cart=window.AltaStore?.cart||[];
-  const showEmpty=()=>root.replaceChildren(el('p','nlx-empty','Your cart is empty.'));
+  const showEmpty=()=>{
+   root.classList.add('pl-checkout');
+   root.innerHTML='<section class="pl-checkout-empty"><a href="/cart">← Your cart</a><h1>Checkout</h1><p class="nlx-empty">Your cart is empty.</p><a class="ap-button" href="/shop">Browse products ↗</a></section>';
+  };
   if(!cart.length){showEmpty();return;}
   let data;
   const locale=window.AltaLocale;
@@ -94,13 +97,13 @@
     coupon:initialCoupon(),paymentKind:walletPreference?'card':paymentKind(preferred)||'card',cryptoMethodId:paymentKind(preferred)==='crypto'?preferred.id:null,wallet:walletPreference,fxQuote:null,shippingData:null,billingData:null,billingSame:true,note:'',smsOptIn:false};
   if(guest)state.paymentKind=paymentKind(preferred?.countries?.includes(state.country)?preferred:paymentMethods.find(method=>method.countries?.includes(state.country)))||'card';
   else if(state.paymentKind==='interac'&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
-  root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
+  root.classList.add('nlx-checkout-root','pl-checkout');document.title='Checkout | PURE';
   const div=document.createElement('div');div.className='nlx-page';root.replaceChildren(div);
-  div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p>'+(readOnlyPreview?'<p role="status">Preview · payments disabled</p>':'')+'</div><div class="nlx-columns">'
+  div.innerHTML='<header class="nlx-heading"><nav class="pl-checkout-trail" aria-label="Checkout navigation"><a href="/cart">← Your cart</a>'+(guest?'<a href="'+esc(signIn)+'">Sign in ↗</a>':'<a href="/account/purchases">My orders ↗</a>')+'</nav><div class="pl-checkout-title"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1>'+(readOnlyPreview?'<p class="pl-preview-status" role="status">Preview · payments disabled</p>':'')+'</div></header><div class="nlx-columns">'
     +'<section class="nlx-left"><nav class="nlx-progress" aria-label="Checkout steps">'+stepTitles.map((s,i)=>'<button type="button" data-nlx-step="'+i+'"><span>'+(i+1)+'</span>'+s+'</button>').join('')+'</nav><form id="nlx-form" novalidate></form></section>'
-    +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><div class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span></div>'
-    +'<div class="nlx-protect" data-nlx-protection></div><div class="nlx-products" data-nlx-products></div>'
-    +'<p class="nlx-coupon-help">Use <strong>BLACKFRIDAY10</strong> for 10% off merchandise.</p><div class="nlx-coupon"><input aria-label="Coupon code" name="sidebar_coupon" placeholder="BLACKFRIDAY10" maxlength="40"><button type="button" data-nlx-coupon>APPLY</button><button type="button" data-nlx-remove-coupon hidden>REMOVE</button></div><p data-nlx-coupon-status role="status" aria-live="polite"></p>'
+    +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><header class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span></header>'
+    +'<div class="nlx-products" data-nlx-products></div><div class="nlx-protect" data-nlx-protection></div>'
+    +'<details class="pl-checkout-code" '+(state.coupon?'open':'')+'><summary>Add a coupon</summary><p class="nlx-coupon-help">Use <strong>BLACKFRIDAY10</strong> for 10% off merchandise.</p><div class="nlx-coupon"><input aria-label="Coupon code" name="sidebar_coupon" placeholder="Coupon code" maxlength="40"><button type="button" data-nlx-coupon>APPLY</button><button type="button" data-nlx-remove-coupon hidden>REMOVE</button></div><p data-nlx-coupon-status role="status" aria-live="polite"></p></details>'
     +'<div class="nlx-total-rows" data-nlx-totals></div><div class="nlx-points" data-nlx-points></div><p class="nlx-quote-note" data-nlx-quote-note></p><div data-pure-membership-offer></div></div></aside></div>';
   const form=view('#nlx-form',div),detail=view('.nlx-summary',div),columns=view('.nlx-columns',div);
   const summary=detail.parentElement,summaryTitle=view('#nlx-summary-title',summary);
@@ -308,7 +311,7 @@
     const freeQuantity=bonuses.find(bonus=>bonus.id===x.id&&bonus.size===x.size)?.qty||0;
     itemCount+=x.qty+freeQuantity;
     const freeBadge=freeQuantity?'<span class="nlx-promo-free">+'+esc(freeQuantity)+' FREE</span>':'';
-    return '<div class="nlx-product"><button type="button" class="nlx-remove" data-nlx-remove="'+esc(x.key)+'" aria-label="Remove '+esc(x.name)+'">×</button><img src="'+esc(image)+'" alt=""><div class="nlx-product-name"><strong>'+esc(x.name)+'</strong><div class="nlx-size-line"><small>'+esc(x.size)+'</small></div><div class="nlx-product-quantity"><div class="nlx-qty"><button data-nlx-qty="-1" data-key="'+esc(x.key)+'" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-nlx-qty="1" data-key="'+esc(x.key)+'" aria-label="Increase quantity">+</button></div>'+freeBadge+'</div></div><strong class="nlx-product-price">'+amount+'</strong></div>';
+    return '<div class="nlx-product"><button type="button" class="nlx-remove" data-nlx-remove="'+esc(x.key)+'" aria-label="Remove '+esc(x.name)+'">×</button><img src="'+esc(image)+'" alt=""><div class="nlx-product-name"><strong>'+esc(x.name)+'</strong><div class="nlx-size-line"><small>'+esc(x.size)+'</small></div><div class="nlx-product-quantity"><div class="nlx-qty"><button data-nlx-qty="-1" data-key="'+esc(x.key)+'" type="button" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-nlx-qty="1" data-key="'+esc(x.key)+'" type="button" aria-label="Increase quantity">+</button></div>'+freeBadge+'</div></div><strong class="nlx-product-price">'+amount+'</strong></div>';
    }).join('');
    view('[data-nlx-item-count]',detail).textContent=itemCount+(itemCount===1?' item':' items');
    for(const gift of gifts){
@@ -555,7 +558,7 @@
   function renderStep(){
    restoreActions();
    if(stage===0){
-    form.innerHTML='<div class="nlx-step-shipping" data-nlx-shipping><h2>Where should it ship?</h2><h3>YOUR INFORMATION</h3>'
+    form.innerHTML='<div class="nlx-step-shipping" data-nlx-shipping><h2>Delivery details</h2><h3>Contact</h3>'
       +'<div class="nlx-two"><label>First name *<input name="first_name" autocomplete="given-name" required maxlength="60" value="'+esc(state.firstName??nameFirst)+'" placeholder="First name"></label><label>Last name *<input name="last_name" required maxlength="60" autocomplete="family-name" value="'+esc(state.lastName??nameLast)+'" placeholder="Last name"></label></div>'
       +(guest?'<label>Email address *<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(state.email)+'"></label><p class="nlx-email-help">We’ll send your order confirmation and tracking updates here.</p>':'')
       +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" placeholder="Phone number" value="'+esc(state.phone||saved.phone||'')+'"></label><h3>SHIPPING ADDRESS</h3>'

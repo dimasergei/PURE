@@ -418,94 +418,6 @@
      offer.discount_bps<=0||offer.discount_bps>=10000)return null;
   return offer;
  }
- function mountPromoLoop(announcement,fallback){
-  const viewport=document.createElement('div'),track=document.createElement('div'),set=document.createElement('div');
-  const pause=document.createElement('button');
-  viewport.className='pure-promo-window';
-  track.className='pure-promo-track';
-  set.className='pure-promo-set';
-  fallback.before(viewport);
-  set.append(fallback);
-  const threshold=Number(announcement.dataset.freeShippingCents);
-  if(Number.isSafeInteger(threshold)&&threshold>0){
-   const shipping=document.createElement('a');
-   const amount=money(threshold).replace(/\.00$/,'')+'+';
-   shipping.className='pure-offer-trigger pure-shipping-slide';
-   shipping.href='/shipping-policy';
-   shipping.setAttribute('aria-label','Free shipping '+amount+'. See shipping details.');
-   shipping.innerHTML='<span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span>'+esc(amount)+'</span></strong><span class="pure-offer-action">Details</span>';
-   set.append(shipping);
-  }
-  track.append(set);
-  viewport.append(track);
-  pause.type='button';
-  pause.className='pure-promo-pause';
-  pause.setAttribute('aria-label','Pause promotions');
-  pause.textContent='Ⅱ';
-  pause.addEventListener('click',()=>{
-   const paused=announcement.classList.toggle('pure-promo-paused');
-   pause.setAttribute('aria-label',paused?'Play promotions':'Pause promotions');
-   pause.textContent=paused?'▶':'Ⅱ';
-  });
-  viewport.addEventListener('focusout',event=>{
-   if(!viewport.contains(event.relatedTarget))viewport.scrollLeft=0;
-  });
-  announcement.append(pause);
-  let copies=[],width=0,period=0;
-  function sizeLoop(removedWidth=0,rebuild=false){
-   const nextWidth=set.getBoundingClientRect().width;
-   const needed=nextWidth?Math.max(1,Math.ceil((viewport.clientWidth+4)/nextWidth)):1;
-   if(!rebuild&&nextWidth===width&&copies.length===needed)return;
-   const elapsed=set.getAnimations?.()[0]?.currentTime;
-   const cycles=period&&Number.isFinite(elapsed)?Math.floor(elapsed/period):0;
-   const offset=period&&Number.isFinite(elapsed)?(elapsed-cycles*period)/period*width:0;
-   if(rebuild)while(copies.length)copies.pop().remove();
-   while(copies.length>needed)copies.pop().remove();
-   while(copies.length<needed){
-    const repeat=set.cloneNode(true);
-    repeat.classList.add('pure-promo-repeat');
-    repeat.setAttribute('aria-hidden','true');
-    repeat.querySelectorAll('a,button').forEach(control=>control.tabIndex=-1);
-    repeat.querySelectorAll('[role=status]').forEach(status=>status.removeAttribute('role'));
-    const copied=repeat.querySelector('[data-copy-offer].is-copied');
-    if(copied){
-     copied.classList.remove('is-copied');
-     copied.querySelector('span').textContent=copied.dataset.copyOffer;
-     repeat.querySelector('[data-offer-status]').textContent='';
-    }
-    copies.push(repeat);
-    track.append(repeat);
-   }
-   if(!nextWidth)return;
-   width=nextWidth;
-   period=Math.max(6000,width*1000/64);
-   const sets=[set,...copies];
-   track.style.setProperty('--promo-entry',copies.length*width+'px');
-   track.style.setProperty('--promo-exit',-width+'px');
-   track.style.setProperty('--promo-duration',sets.length*period+'ms');
-   // Each repeat restarts past the clipped edges while the other repeats stay in motion.
-   sets.forEach((group,index)=>group.style.setProperty('--promo-delay',(index-copies.length)*period+'ms'));
-   const phase=cycles*period+Math.max(0,offset-removedWidth)%width/width*period;
-   for(const group of sets){
-    const animation=group.getAnimations?.()[0];
-    if(animation)animation.currentTime=phase;
-   }
-  }
-  function refresh(removedWidth){
-   sizeLoop(removedWidth,true);
-  }
-  function start(){
-   announcement.classList.add('pure-promo-loop');
-   const resize=()=>sizeLoop();
-   if(window.ResizeObserver){
-    const observer=new ResizeObserver(resize);
-    observer.observe(viewport);
-    observer.observe(set);
-   }else window.addEventListener('resize',resize);
-   sizeLoop();
-  }
-  return {set,track,refresh,start};
- }
  // Midnight at the start of Christmas Day in Toronto (EST).
  const christmas=Date.parse('2026-12-25T00:00:00-05:00');
  async function readChristmasOffer(campaign){
@@ -523,63 +435,43 @@
      Date.now()+offset>=end)return null;
   return {end,offset,campaign:Object.freeze({endsAt:campaign.ends_at,eligibleVariants:Object.freeze([...variants])})};
  }
- function mountChristmasOffer(loop,{end,offset}){
-  const slide=document.createElement('a'),countdown=document.createElement('time'),snowflake=document.createElement('span');
-  slide.className='pure-offer-trigger pure-christmas-slide';
-  slide.href='/shop';
-  slide.innerHTML='<span class="pure-christmas-snowflake" aria-hidden="true">❄</span><span class="pure-offer-buy pure-christmas-title"><i class="pure-christmas-hat" aria-hidden="true"></i>Christmas</span><strong class="pure-offer-free"><span>BOGO Sale</span></strong>';
-  countdown.dateTime=new Date(end).toISOString();
-  countdown.title='Ends at the end of December 24, Toronto time';
-  countdown.append(document.createElement('span'));
-  slide.append(countdown);
-  snowflake.className='pure-christmas-snowflake pure-promo-divider';
-  snowflake.setAttribute('aria-hidden','true');
-  snowflake.textContent='❄';
-  loop.set.prepend(slide,snowflake);
-  function tick(){
-   const remaining=Math.ceil((end-Date.now()-offset)/1000);
-   if(remaining<=0){
-    clearInterval(clock);
-    holidayOffer=null;
-    const removedWidth=slide.getBoundingClientRect().width+snowflake.getBoundingClientRect().width;
-    if(document.activeElement===slide)loop.set.querySelector('[data-copy-offer]')?.focus();
-    slide.remove();
-    snowflake.remove();
-    if(loop.track.isConnected&&loop.track.closest('.pure-promo-loop'))loop.refresh(removedWidth);
-    window.dispatchEvent(new Event('pure:campaign'));
-    return;
-   }
-   const days=Math.floor(remaining/86400);
-   const time=[Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60].map(value=>String(value).padStart(2,'0')).join(':');
-   for(const display of loop.track.querySelectorAll('.pure-christmas-slide time span'))display.textContent=(days?days+'d ':'')+time;
+ function mountChristmasOffer(list,{end,offset}){
+  const row=document.createElement('a');
+  row.className='atlas-offer-row pure-christmas-slide';
+  row.href='/shop?category=Peptides';
+  row.innerHTML='<div><strong>Buy one, get one free.</strong><p>One matching vial per eligible paid unit.</p></div><time>Through Dec 24</time>';
+  row.querySelector('time').dateTime=new Date(end).toISOString();
+  list.prepend(row);
+  let timer;
+  function checkEnd(){
+   clearTimeout(timer);
+   const remaining=end-(Date.now()+offset);
+   if(remaining>0){timer=setTimeout(checkEnd,Math.min(remaining,2147483647));return;}
+   holidayOffer=null;
+   if(document.activeElement===row)list.querySelector('[data-copy-offer]')?.focus();
+   row.remove();
+   window.removeEventListener('pageshow',checkEnd);
+   window.dispatchEvent(new Event('pure:campaign'));
   }
-  const clock=setInterval(tick,1000);
-  tick();
+  window.addEventListener('pageshow',checkEnd);
+  checkEnd();
  }
  async function mountCampaignStrip(){
-  const announcement=document.querySelector('.ap-announcement');
-  const fallback=announcement?.querySelector('[data-default-offer]');
+  const fallback=document.querySelector('.ap-announcement [data-default-offer]');
   const campaign=await readCampaign().catch(()=>null);
-  const holiday=fallback&&await readChristmasOffer(campaign);
+  const holiday=await readChristmasOffer(campaign);
   const offer=holiday?null:secondUnitOffer(campaign);
   const percent=offer?offer.discount_bps/100:0;
-  const active=fallback?.contains(document.activeElement)?document.activeElement:null;
-  // Keep the static coupon visible until the complete initial offer set can move together.
-  const loop=fallback&&mountPromoLoop(announcement,fallback);
   if(holiday){
    holidayOffer=holiday.campaign;
-   mountChristmasOffer(loop,holiday);
+   if(fallback)mountChristmasOffer(fallback.parentElement,holiday);
   }
   if(offer&&fallback){
-   const trigger=document.createElement('a');
-   trigger.href='/shop?offer=second-unit';
-   trigger.className='pure-offer-trigger';
-   trigger.textContent=percent+'% off the second unit on eligible pairs';
-   announcement.classList.add('pure-offer-active');
-   fallback.replaceWith(trigger);
+   const link=document.createElement('a');
+   link.href='/shop?offer=second-unit';link.className='atlas-offer-row pure-offer-trigger';
+   link.textContent=percent+'% off the second unit on eligible pairs';
+   fallback.before(link);
   }
-  loop?.start();
-  if(active?.isConnected)active.focus({preventScroll:true});
   publishCampaign(campaign?(offer?'active':'inactive'):'unavailable',offer?.eligible_variants,percent);
  }
  async function mountCountdown(root){

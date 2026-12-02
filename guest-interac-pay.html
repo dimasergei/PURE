@@ -7,21 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <title>Interac e-Transfer | PURE</title>
   <link rel="stylesheet" href="/storefront-v2.css">
-  <style>
-    .interac-shell{max-width:640px;margin:36px auto;padding:20px}
-    .interac-shell h1{font-size:clamp(28px,7vw,46px);margin:6px 0 12px}
-    .interac-panel{padding:20px;margin:16px 0;border:1px solid #ddd;border-radius:14px}
-    .interac-panel p{margin:0 0 14px}
-    .interac-panel p:last-child{margin-bottom:0}
-    .interac-total{font-size:1.4rem}
-    .interac-instructions{white-space:pre-wrap;overflow-wrap:anywhere}
-    .interac-shell [hidden]{display:none!important}
-    .interac-refresh{margin:0 0 18px}
-  </style>
+  <link rel="preload" as="font" href="/assets/fonts/archivo-latin-variable.woff" type="font/woff" crossorigin><link rel="stylesheet" href="/checkout-reference.css"><link rel="icon" href="/assets/pure-icon-32.png">
 </head>
-<body class="ap-site">
+<body class="ap-site pl-payment"><header class="pl-payment-header"><a class="pl-payment-mark" href="/" aria-label="PURE home"><img src="/assets/pure-wordmark-white.png" alt="" width="640" height="148"></a><a href="/contact">Order support ↗</a></header>
   <main class="interac-shell">
-    <a class="ap-text-link" href="/shop">PURE shop</a>
+    <a class="ap-text-link pl-invoice-back" href="/shop">← Products</a>
     <h1>Interac e-Transfer</h1>
     <p id="interac-status" role="status" aria-live="polite">Loading your order…</p>
     <section class="interac-panel" id="interac-summary" aria-label="Order summary" hidden>
@@ -38,7 +28,7 @@
     </section>
     <button class="ap-button ap-button-secondary interac-refresh" id="interac-refresh" type="button">Refresh status</button>
     <p>Questions about this order? <a href="mailto:support@getpurelabs.com">Contact PURE support</a>.</p>
-  </main>
+  </main><footer class="pl-payment-footer"><span>© <span id="year">2026</span> PURE</span><a href="/privacy-policy.html">Privacy policy</a><a href="/terms-and-conditions.html">Terms</a><a href="/refund-policy.html">Refund policy</a></footer>
   <script src="/guest-interac-pay.js?v=1" defer></script>
 </body>
 </html>

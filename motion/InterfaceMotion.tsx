@@ -17,7 +17,7 @@ const primaryActions = [
 ].join(',');
 const panelSelector = '#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu';
 const rowSelector = '.nlc-line, .ap-cart-line';
-const faqSelector = '#faq.pure-home-faq details, .ap-faq details, .nl-bulk-faq-list details, .mx-faq-list details, .pgc-faq details';
+const faqSelector = '#faq.pure-home-faq details, .ap-faq details, .vol-faq-list details, .mx-faq-list details, .pgc-faq details';
 const isFaqPage = () => /^\/faq(?:\.html)?\/?$/.test(location.pathname);
 function MagneticButton() {
   const x = useSpring(0, motionSpring.control);

@@ -101,9 +101,9 @@
    onEstimate?.(null,true);
    if(status&&action!=='refresh')status.textContent=action==='remove'?'Removing coupon…':'Checking coupon…';
    try{
-    const session=await auth.auth.getSession(),headers={'Content-Type':'application/json'};if(session.data.session)headers.Authorization='Bearer '+session.data.session.access_token;
+    const session=await auth?.auth?.getSession(),headers={'Content-Type':'application/json'};if(session?.data?.session)headers.Authorization='Bearer '+session.data.session.access_token;
     const method=(data.methods||[]).find(item=>item.id===form.elements.method_id.value),interac=window.DirectCheckout.paymentKind(method)==='interac';
-    const r=await fetch('/api/customer-config?checkout=cart',{method:'POST',cache:'no-store',headers,body:JSON.stringify({items:cart.map(({id,size,qty})=>({id,size,qty})),bulk_order:bulk,coupon:bulk?'':candidate,method_id:form.elements.method_id.value,country:form.elements.country?.value||'US',delivery:selection(form),...(interac&&form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{})})}),q=await r.json();
+    const r=await fetch('/api/customer-config?checkout=cart',{method:'POST',cache:'no-store',headers,body:JSON.stringify({items:cart.map(({id,size,qty})=>({id,size,qty})),bulk_order:bulk,coupon:bulk?'':candidate,method_id:data.preview_read_only&&bulk?null:form.elements.method_id.value,country:form.elements.country?.value||'US',delivery:selection(form),...(interac&&form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{})})}),q=await r.json();
     if(n!==sequence)return;if(!r.ok||!Number.isSafeInteger(q.total_cents))throw Error(q.error||'Could not calculate your total.');
     if(q.currency!==(interac?'CAD':'USD')||q.request_only===true||interac&&(!q.fx_quote||!Number.isSafeInteger(q.pricing?.fx_ppm)||q.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
     if(interac)form.dataset.fxQuote=q.fx_quote;else delete form.dataset.fxQuote;

@@ -174,7 +174,7 @@ export default function SpotlightCard() {
       if (focused && !focused.isConnected) {const old = focused;focused = null;repaint(old);}
     }
     registerRails();
-    // PDP size changes replace the entire product view. The home campaign also replaces cards.
+    // Register rails when a storefront route or a collection changes its cards.
     const tree = new MutationObserver(changes => {
       if (railFrame) return;
       const relevant = changes.some(change => [...change.addedNodes,...change.removedNodes].some(el =>

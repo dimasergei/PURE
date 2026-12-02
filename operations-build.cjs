@@ -25,6 +25,13 @@ for(const file of ['admin-operations-overview.html']){let html=fs.readFileSync(f
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const retiredFiles=new Set(['offers.html']);
 for(const entry of fs.readdirSync(root,{withFileTypes:true}))if(entry.isFile()&&!retiredFiles.has(entry.name)&&/\.(html|css|js)$/.test(entry.name))fs.copyFileSync(entry.name,path.join(out,entry.name));
+const presentation=require('./atlas-catalog.js');
+const siteFacts=require('./lib/public-site-facts.json');
+const productArt=new Map(require('./assets/products-pure/manifest.json').map(row=>[row.product_id+':'+row.size,'/'+row.file]));
+const {price:initialPrice}=require('./lib/public-product-entry.cjs');
+const catalogIO={image:(p,size)=>productArt.get(p.id+':'+size),groups:siteFacts.catalogGroups,ruo:siteFacts.ruo,price:initialPrice};
+const storeRuntime=path.join(out,'storefront-v2.js');
+fs.writeFileSync(storeRuntime,fs.readFileSync('atlas-catalog.js','utf8')+'\nwindow.PureCatalog.groups='+JSON.stringify(siteFacts.catalogGroups)+';\n'+fs.readFileSync(storeRuntime,'utf8'));
 function copyImages(dir){if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const src=path.join(dir,entry.name);if(entry.isDirectory())copyImages(src);else if(/\.(png|jpe?g|webp|svg|gif|ico)$/i.test(entry.name)){fs.mkdirSync(path.dirname(path.join(out,src)),{recursive:true});fs.copyFileSync(src,path.join(out,src));}}}
 copyImages('assets');
 fs.cpSync(path.join(root,'assets','fonts'),path.join(out,'assets','fonts'),{recursive:true});
@@ -34,7 +41,7 @@ for(const file of ['monthly-orders.html','monthly-orders.js','monthly-orders.css
 // Do not copy an entire hidden directory or generate a substitute verification file.
 const appleAssociation='.well-known/apple-developer-merchantid-domain-association';
 if(fs.existsSync(appleAssociation)){fs.mkdirSync(path.join(out,'.well-known'),{recursive:true});fs.copyFileSync(appleAssociation,path.join(out,appleAssociation));}
-const shell=fs.readFileSync('storefront-v2.html','utf8').replace('</head>','<link rel="stylesheet" href="/supplier-coas.css"></head>').replace('<script src="/workspace-v2.js','<script src="/supplier-coas.js?v=2"></script><script src="/workspace-v2.js');
+const shell=fs.readFileSync('storefront-v2.html','utf8').replace('</head>','<link rel="stylesheet" href="/supplier-coas.css"><link rel="stylesheet" href="/atlas-catalog.css"></head>').replace('<script src="/workspace-v2.js','<script src="/supplier-coas.js?v=2"></script><script src="/workspace-v2.js');
 function page(html,url,title,description,main,structured){html=html.replace(/<title>[\s\S]*?<\/title>/,'<title>'+esc(title)+'</title>');html=html.replace(/<meta name="description"[^>]*>/,'<meta name="description" content="'+esc(description)+'">');html=html.replace('</head>','<link rel="canonical" href="'+esc(base+url)+'"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(description)+'"><meta property="og:url" content="'+esc(base+url)+'"><meta property="og:type" content="website">'+(structured?'<script type="application/ld+json">'+JSON.stringify(structured).replace(/</g,'\\u003c')+'</script>':'')+'</head>');if(main)html=html.replace(/<main id="ap-main">[\s\S]*?<\/main>/,'<main id="ap-main">'+main+'</main>');return html;}
 const routes={
  '/memberships':['PURE Memberships','Explore PURE WHITE and PURE BLACK prepaid memberships, with account benefits and clear terms.'],
@@ -49,23 +56,16 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home-pending>
- <noscript>
-  <div class="ap-container">
-   <p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p>
-   <a class="pure-bogo-cta" href="/shop">Shop All Products</a>
-  </div>
- </noscript>
-</div>`;
+const homeEntry=require('./lib/atlas-home.cjs')();
 fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
- const body='<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>';
+ const body=url==='/shop'?presentation.collection(catalog,{group:'All',sort:'popular',query:''},catalogIO,catalog.slice(0,20).map(p=>presentation.card(p,p.variants[0],catalogIO)).join('')):'<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>';
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});
-for(const p of catalog){const sizes=p.variants.map(v=>esc(v.size)).join(', '),url='/product/'+p.id;const main='<section class="ap-container ap-page-intro"><p>'+esc(p.group)+'</p><h1>'+esc(p.name)+'</h1><p>'+esc(p.blurb)+'</p><p>Listed sizes: '+sizes+'.</p><p>For controlled laboratory research only. Review the product and select your quantity to order.</p><a href="/coas?product='+encodeURIComponent(p.id)+'">Product documentation</a></section>';fs.writeFileSync(path.join(out,'product',p.id+'.html'),page(shell,url,p.name+' | PURE',p.blurb+' Sizes: '+p.variants.map(v=>v.size).join(', ')+'.',main,{'@context':'https://schema.org','@type':'Product',name:p.name,description:p.blurb,sku:p.id,brand:{'@type':'Brand',name:'PURE'},url:base+url}));}
+for(const p of catalog){const sizes=p.variants.map(v=>esc(v.size)).join(', '),url='/product/'+p.id;const main=presentation.detail(p,p.variants[0],catalogIO,catalog.filter(x=>x.id!==p.id&&x.group===p.group).slice(0,6));fs.writeFileSync(path.join(out,'product',p.id+'.html'),page(shell,url,p.name+' | PURE',p.blurb+' Sizes: '+p.variants.map(v=>v.size).join(', ')+'.',main,{'@context':'https://schema.org','@type':'Product',name:p.name,description:p.blurb,sku:p.id,brand:{'@type':'Brand',name:'PURE'},url:base+url}));}
 const urls=['/',...Object.keys(routes).filter(url=>!['/research-checkout','/research-builder'].includes(url)),...catalog.map(p=>'/product/'+p.id)];
 const feed = catalog.flatMap(product => product.variants.map(variant => ({
   variant_id: product.id + ':' + variant.size,

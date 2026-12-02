@@ -39,7 +39,7 @@
     },
     {
       "source": "/testing",
-      "destination": "/api/customer-config?catalog_view=coas"
+      "destination": "/api/customer-config?catalog_view=coas&catalog_entry=testing"
     },
     {
       "source": "/coas/search",
@@ -83,6 +83,11 @@
     },
     {
       "source": "/product/:slug",
+      "has": [{"type": "query", "key": "size"}],
+      "destination": "/api/customer-config?catalog_view=product&product=:slug"
+    },
+    {
+      "source": "/product/:slug",
       "destination": "/product/:slug.html"
     },
     {
@@ -91,7 +96,7 @@
     },
     {
       "source": "/subscribe-and-save/checkout",
-      "destination": "/monthly-orders.html"
+      "destination": "/monthly-plan-review.html"
     },
     {
       "source": "/bulk-orders",
@@ -99,7 +104,7 @@
     },
     {
       "source": "/coas",
-      "destination": "/coas.html"
+      "destination": "/api/customer-config?catalog_view=coas&catalog_entry=index"
     },
     {
       "source": "/about",

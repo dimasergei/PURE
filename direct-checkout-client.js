@@ -126,6 +126,7 @@
   try{
    const params=new URLSearchParams(location.search);if(!options.bulk&&(params.has('plan')||params.has('period')))return window.PureMembershipCheckout.checkout(root,auth,user);
    const bulk=options.bulk||location.pathname?.replace(/\/$/,'')==='/bulk-orders/checkout'||params.get('bulk')==='1',stack=!bulk&&params.get('member_stack')==='1',data=await api(auth,null,bulk&&!user?'guest':'customer');
+   if(bulk)root.classList.add('pl-bulk-checkout');
    if(!user&&bulk)data.balances={points:0,credit_cents:0};
     if(stack&&!['vip','elite'].includes(data.membership?.plan))throw Error('An active PURE WHITE or PURE BLACK membership unlocks Member Stack.');
     const stackShipping=stack?(data.membership.plan==='vip'?'standard':'express'):null;
@@ -193,13 +194,15 @@
    form.addEventListener('change',event=>{if(event.target.name==='method_id'){syncPaymentDetails();syncBalances();}});
    const {box:aside,estimate}=cartSummary(cart),layout=node('div');layout.className='dc-layout';
    if(bulk){
-    root.querySelector('.dc-heading h1').textContent='Complete your bulk order';
-    const note=node('p','Bulk pricing applies to this order. Your regular cart stays saved for later.');
+    root.querySelector('.dc-heading h1').textContent='Bulk checkout';
+    const unitCount=cart.reduce((sum,line)=>sum+line.qty,0);
+    const count=node('span',unitCount+' '+(unitCount===1?'unit':'units')+' · '+cart.length+' '+(cart.length===1?'selection':'selections'));count.className='pl-bulk-count';root.querySelector('.dc-heading').append(count);
+    const note=node('p',data.preview_read_only?'Preview · review bulk pricing. Account sign-in and payment are unavailable.':'Bulk pricing applies to this order. Your regular cart stays saved for later.');
     root.querySelector('.dc-heading').append(note);
     aside.querySelector('h2').textContent='Bulk order summary';
     const edit=link('Change quantities','/bulk-orders');
     edit.className='ap-text-link';
-    aside.insertBefore(edit,estimate);
+    const receiptHead=node('header');receiptHead.className='pl-bulk-receipt-head';aside.prepend(receiptHead);receiptHead.append(aside.querySelector('h2'),edit);
    }
    const review=node('div'),status=node('p');status.className='dc-confirm-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');aside.append(review,status);layout.append(form,aside);root.append(layout);const steps=checkoutSteps(form,root,data,cart);
    const button=form.querySelector('button[type="submit"]');
@@ -213,7 +216,7 @@
    }
    window.ReadinessUI.enhanceCheckout(form,aside,auth,cart,data,bulk?(quote,pending)=>{
     visibleEstimate=quote;
-    button.disabled=pending;
+    button.disabled=pending||(!user&&data.preview_read_only===true);
    }:undefined);
     if(stack){
       form.querySelectorAll('[name=shipping_speed]').forEach(input=>{input.checked=input.value===stackShipping;input.disabled=input.value!==stackShipping;input.closest('label')?.toggleAttribute('hidden',input.value!==stackShipping);});
@@ -223,7 +226,7 @@
     }
    if(bulk&&!user){
     const signIn=link('Sign in to complete your order','/account/login?returnTo='+encodeURIComponent('/bulk-orders/checkout'));
-    button.replaceWith(signIn);
+    if(data.preview_read_only){button.disabled=true;button.textContent='Preview · sign-in unavailable';}else button.replaceWith(signIn);
     form.onsubmit=e=>e.preventDefault();
     return;
    }

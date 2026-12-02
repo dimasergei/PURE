@@ -13,6 +13,7 @@
   field.sendDate.value = dateUTC(today);
   field.sendDate.max = dateUTC(new Date(today.getTime() + 28 * 86400000));
   let token = '', accountId = '', sale = null, pending = false, completed = false, draft;
+  let authState = 'loading', availabilityError = false;
   let generation = 0, accountRequest = 0, accountOffset = 0;
 
   function el(tag, value, className) {
@@ -41,14 +42,17 @@
     for (const input of find('recipient').querySelectorAll('input, textarea')) input.disabled = !gift || pending || completed;
     field.recipientEmail.required = field.confirmEmail.required = Boolean(gift && sale);
     field.confirmEmail.setCustomValidity(gift && field.recipientEmail.value.trim().toLowerCase() !== field.confirmEmail.value.trim().toLowerCase() ? 'Enter the same email address in both fields.' : '');
-    const waiting = sale === null;
-    find('terms').textContent = waiting ? 'Checking purchase availability…' : sale
+    const waiting = sale === null && !availabilityError;
+    find('terms').textContent = waiting ? 'Checking purchase availability…' : availabilityError ? 'Purchase availability could not be confirmed. Contact PURE before arranging a transfer.' : sale
       ? 'Pay the full amount by USD bank transfer. Your order includes transfer instructions.' : 'Purchasing is currently unavailable. Support can respond to an availability inquiry.';
     submit.textContent = completed ? (sale ? 'Order created' : 'Request received') : (sale ? 'Continue to payment · ' : 'Request availability · ') + label;
-    submit.disabled = waiting || pending || completed;
+    submit.disabled = sale === null || pending || completed;
     submit.hidden = !token;
-    find('login').hidden = Boolean(token);
-    find('account-login').hidden = Boolean(token);
+    find('login').hidden = Boolean(token) || authState !== 'ready' || sale === null;
+    find('login').textContent = sale ? 'Sign in to purchase' : 'Sign in to request availability';
+    find('account-login').hidden = Boolean(token) || authState !== 'ready';
+    const support = find('support');
+    if (support) support.hidden = !(availabilityError || authState === 'unavailable');
     find('refresh').hidden = !token;
     for (const node of form.querySelectorAll('fieldset, [name=consent]')) node.disabled = pending || completed;
   }
@@ -158,8 +162,8 @@
     try {
       const auth = (await window.AltaWorkspace.authClient()).auth;
       auth.onAuthStateChange((_event, session) => setSession(session));
-      const {data} = await auth.getSession(); setSession(data.session);
-    } catch { status.textContent = 'Account sign-in is unavailable. Please try again or email support@getpurelabs.com.'; }
+      const {data,error} = await auth.getSession(); if(error) throw error; authState = 'ready'; setSession(data.session);
+    } catch { authState = 'unavailable'; status.textContent = 'Account sign-in is unavailable. Contact PURE for assistance.'; accountStatus.textContent = 'Gift card history requires an available account connection.'; refresh(); }
   }
   for (const preset of form.querySelectorAll('[data-value]')) preset.addEventListener('click', () => { field.amount.value = preset.dataset.value; refresh(); });
   field.range.addEventListener('input', () => { field.amount.value = field.range.value; });
@@ -195,6 +199,6 @@
     finally { if (started === generation) { pending = false; refresh(); } }
   });
   refresh();
-  void request('gift_order=availability', null, false).then(data => {sale = data.available === true && data.currency === 'USD';}, () => {sale = false;}).finally(refresh);
+  void request('gift_order=availability', null, false).then(data => {sale = data.available === true && data.currency === 'USD';}, () => {availabilityError = true; sale = null;}).finally(refresh);
   void connect();
 })();

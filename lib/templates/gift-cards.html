@@ -31,9 +31,10 @@
           <label for="pgc-date">Send on <small>(UTC)</small></label><input id="pgc-date" name="sendDate" type="date" required>
         </fieldset>
         <label class="pgc-consent"><input required name="consent" type="checkbox"><span data-gift-consent>I confirm the amount, recipient and delivery date.</span></label>
-        <p class="pgc-caption" data-gift-terms></p>
-        <a data-gift-login class="pgc-submit" href="/account/login?returnTo=%2Fgift-cards" target="_blank" rel="noopener">Sign in to continue</a>
+        <p class="pgc-caption" data-gift-terms>Checking purchase availability…</p>
+        <a hidden data-gift-login class="pgc-submit" href="/account/login?returnTo=%2Fgift-cards" target="_blank" rel="noopener">Sign in to continue</a>
         <button data-gift-submit class="pgc-submit" type="submit" hidden>Continue</button>
+        <a hidden data-gift-support class="pgc-secondary" href="/contact">Contact gift card support</a>
         <div class="pgc-state" data-gift-status role="status"></div>
         <a data-gift-requests href="/account/requests" hidden>View support requests</a>
         <noscript><p>For gift card assistance, email <a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a>.</p></noscript>
@@ -44,7 +45,7 @@
   <section id="gift-card-account" class="ap-container pgc-account" aria-labelledby="pgc-account-heading">
     <h2 id="pgc-account-heading">Your gift cards</h2>
     <p data-gift-account-status aria-live="polite">Sign in with the email used for your purchase or gift.</p>
-    <a data-gift-account-login href="/account/login?returnTo=%2Fgift-cards" target="_blank" rel="noopener">Sign in to view gift cards</a>
+    <a hidden data-gift-account-login href="/account/login?returnTo=%2Fgift-cards" target="_blank" rel="noopener">Sign in to view gift cards</a>
     <button class="pgc-secondary" type="button" data-gift-refresh hidden>Refresh gift cards</button>
     <div data-gift-account-list></div>
   </section>

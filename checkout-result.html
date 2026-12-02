@@ -5,28 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Order Confirmation — PURE</title>
   <meta name="robots" content="noindex,nofollow">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23163832'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-size='22' font-family='Arial' fill='white'%3EAP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=20261127-business-contact">
+  <link rel="preload" as="font" href="/assets/fonts/archivo-latin-variable.woff" type="font/woff" crossorigin><link rel="stylesheet" href="/checkout-reference.css"><link rel="icon" href="/assets/pure-icon-32.png">
 </head>
 
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="brand-name pure-wordmark">PURE</span>
-    </a>
-
-    <nav class="top-links">
-      <a href="/shop">Shop</a>
-      <a href="/#faq">FAQ</a>
-      <a href="/terms-and-conditions.html">Policies</a>
-      <a href="/account">Account</a>
-    </nav>
-  </header>
+<body class="pl-payment"><header class="pl-payment-header"><a class="pl-payment-mark" href="/" aria-label="PURE home"><img src="/assets/pure-wordmark-white.png" alt="" width="640" height="148"></a><a href="/contact">Order support ↗</a></header>
 
   <main class="confirm-page">
     <div class="confirm-card">
-      <p class="confirm-eyebrow">Order confirmation</p>
+      <p class="pl-payment-type">Order confirmation</p>
       <h1 id="confirm-title">Checking your order…</h1>
       <p id="confirm-message" role="status">Please wait while we verify your payment.</p>
 
@@ -49,13 +35,13 @@
         </div>
 
         <div class="confirm-note">
-          A confirmation email has been sent to the address used at checkout. If you do not see it, please check your spam or promotions folder.
+          Use your order number when contacting PURE about payment or fulfillment.
         </div>
       </div>
 
       <div class="confirm-actions">
         <a class="pill pill-dark" href="/shop">Continue shopping</a>
-        <a class="pill pill-ghost" href="/">Return home</a>
+        <a class="pill pill-ghost" href="/cart">View cart</a>
       </div>
 
       <p class="confirm-disclaimer">
@@ -65,19 +51,7 @@
     </div>
   </main>
 
-  <footer class="footer">
-    <div class="footer-bottom">
-      <p>© <span id="year"></span> PURE. All rights reserved.</p>
-      <div>
-        <!-- business-contact -->
-        <p>
-          <a href="/privacy-policy.html">Privacy Policy</a>
-          <a href="/terms-and-conditions.html">Terms &amp; Conditions</a>
-          <a href="/refund-policy.html">Refund Policy</a>
-        </p>
-      </div>
-    </div>
-  </footer>
+  <footer class="pl-payment-footer"><span>© <span id="year">2026</span> PURE</span><a href="/privacy-policy.html">Privacy policy</a><a href="/terms-and-conditions.html">Terms</a><a href="/refund-policy.html">Refund policy</a></footer>
 
   <script src="checkout-result.js"></script>
 </body>

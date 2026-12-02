@@ -163,7 +163,7 @@
     const id=plan?.id||sessionStorage.getItem(key)||crypto.randomUUID();
     if(!plan) sessionStorage.setItem(key,id);
     const billing=previous.billing?.address||address;
-    const title=plan?'Change your monthly plan':kind==='builder'?'Start your Subscribe & Save plan':'Start your monthly order';
+    const title=plan?'Change your monthly plan':kind==='builder'?'Review your monthly set':'Start your monthly order';
     document.querySelector('main h1').textContent=title;
     const fields=(prefix,a,name)=>{
       const nameField=(label,n,v,auto,required=true)=>field(label,prefix+n,v,(prefix?'shipping ':'billing ')+auto,required);
@@ -289,9 +289,37 @@
     };
     await refresh();
   }
+  async function previewReview() {
+    const selections = initialItems(null);
+    if (!Array.isArray(selections) || !selections.length) {
+      root.innerHTML='<h2>Choose four products to begin.</h2><p>Your selected strengths and monthly estimate will appear here.</p>'+link('/subscribe-and-save','Build your set');
+      return;
+    }
+    const reply = await fetch('/api/customer-config?repeat_orders=estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:selections,country:'US'})});
+    const estimate = await reply.json();
+    if (!reply.ok || estimate.preview_read_only !== true) throw Error(estimate.error || 'The plan estimate is temporarily unavailable.');
+    const {pricing,total_cents} = estimate;
+    root.innerHTML = '<div class="monthly-checkout-layout monthly-preview"><section class="plan-card"><h2>Your selections</h2>'+
+      planSets(pricing.lines,pricing.bundled_items,readDraftOrder())+link('/subscribe-and-save','Change selections')+'</section>'+
+      '<aside class="plan-card"><h2>Monthly estimate</h2>'+line('Merchandise at retail',money(pricing.subtotal_cents),'retail-value')+
+      line('Plan savings (40%)','−'+money(pricing.discount_cents))+line('Express shipping · U.S. / Canada','Included')+
+      line('Per delivery (USD)',money(total_cents),'total')+deliveryTimeline+
+      '<p>Three deliveries, invoiced separately. Optional extras and any applicable payment fees are confirmed at enrollment.</p>'+
+      '<p class="monthly-config-note">Invoice enrollment requires a connected customer account. This preview supports plan review only.</p>'+
+      '<a href="/commercial-terms.html#subscribe-and-save-plan">Review plan terms</a></aside></div>';
+  }
   try{
     const config=await fetch('/api/customer-config',{cache:'no-store'}).then(r=>r.json());
-    if (!window.supabase||!config.supabaseUrl)throw Error('Customer accounts are temporarily unavailable.');
+    if (!window.supabase||!config.supabaseUrl) {
+      const response = await fetch('/api/customer-config?repeat_orders=status',{cache:'no-store'});
+      const readiness = response.ok ? await response.json() : {};
+      if (readiness.preview_read_only === true) {
+        if (builderRoute) { document.querySelector('main h1').textContent='Review your monthly set'; await previewReview(); }
+        else { root.innerHTML='<section class="plan-card"><h2>Account access</h2><p>This preview supports browsing the four-product plan. Managing subscriptions and invoices requires a connected customer account.</p>'+link('/subscribe-and-save','Explore Subscribe & Save')+'</section>'; }
+        return;
+      }
+      throw Error('Customer accounts are temporarily unavailable.');
+    }
     auth=window.supabase.createClient(config.supabaseUrl,config.anonKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
     const session=(await auth.auth.getSession()).data.session;
     if (!session && (!builderRoute&&!params.has('product')||params.has('edit')||params.has('invoice'))) {
@@ -327,6 +355,6 @@
       return;
     }
     await formView(plan);
-  }catch(error){root.replaceChildren();status.textContent=error.message;}
+  }catch(error){root.innerHTML=link('/subscribe-and-save','Return to Subscribe & Save');status.textContent=error.message;}
   finally{root.removeAttribute('aria-busy');}
 })();

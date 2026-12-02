@@ -219,7 +219,8 @@ for(const example of [
   assert.equal(f.requests[0].country,example.country);
   assert.equal(f.requests[0].delivery.shipping,'economy');
   assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+example.shipping));
-  assert.equal(button.textContent,'Proceed to Checkout ('+example.total+')');
+  assert.equal(button.firstElementChild.textContent,'Proceed to Checkout');
+  assert.equal(button.querySelector('[data-nlc-checkout-amount]').textContent,example.total);
   assert.equal(button.querySelector('[data-usd-cents]').dataset.usdCents,String(example.cents));
  }finally{f.dom.window.close();}
 });

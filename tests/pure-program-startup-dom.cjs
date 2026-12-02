@@ -187,7 +187,7 @@ test('program route ownership leaves ordinary workspace routes intact',async()=>
   try {
     const root=env.d.querySelector('#ap-main');
     env.w.AltaWorkspace.render('/bulk-orders',root);
-    assert.equal(env.d.title,'Bulk Orders | PURE');assert.ok(root.querySelector('.nl-bulk-hero'));
+    assert.equal(env.d.title,'Bulk Orders | PURE');assert.ok(root.querySelector('.vol-hero'));
     env.w.AltaWorkspace.render('/coas',root);
     assert.equal(env.d.title,'COA Library | PURE');assert.ok(root.querySelector('.pure-coa-page'));
     await tick();assert.deepEqual(env.errors,[]);

@@ -89,11 +89,16 @@ describe('published motion storefront', {skip}, () => {
   it('renders a real shopping link and the catalog vial before campaign or motion scripts start', () => {
     const html = fs.readFileSync(path.join(publicRoot, 'index.html'), 'utf8');
     checkDocument(html, 'home', '/', (page, wrapper) => {
-      const stage = wrapper.querySelector('main [data-pure-home-pending] .pure-first-paint');
-      assert.equal(stage?.querySelector('a')?.getAttribute('href'), '/shop');
-      assert.match(stage?.textContent || '', /Laboratory research only/);
+      const stage = wrapper.querySelector('main [data-atlas-hero]');
+      assert.equal(wrapper.querySelectorAll('main h1').length, 1);
+      assert.equal(wrapper.querySelectorAll('main [data-pure-home-pending]').length, 0);
+      assert.equal(stage?.querySelector('[data-story-shop]')?.getAttribute('href'), '/shop');
+      assert.match(stage?.textContent || '', /laboratory research only/i);
+      assert.equal(wrapper.querySelectorAll('[data-atlas-select]').length, 4);
+      assert(wrapper.querySelector('[data-atlas-home] [data-home-bulk]'));
+      assert(wrapper.querySelector('[data-atlas-home] a[href*="coas/search"]'));
       assert.doesNotMatch(stage.textContent, /buy one|get one|bogo/i);
-      const asset = stage.querySelector('img');
+      const asset = stage.querySelector('.ah-vial-motion img');
       assert.equal(asset.getAttribute('src'), '/motion-media/bpc-157-5mg.webp');
       assert.deepEqual([asset.width, asset.height], [492, 1167]);
       assert(fs.statSync(path.join(publicRoot, asset.getAttribute('src'))).size > 0);

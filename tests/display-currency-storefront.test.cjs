@@ -93,10 +93,10 @@ test('local display refresh preserves bulk quantities, search and draft contents
   assert.equal(d.getElementById('ap-bulk-query'),search);assert.equal(search.value,'BPC');
   assert.equal(d.querySelector('[data-bulk-id="bpc-157"]'),input);assert.equal(input.value,'10');
   assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),before);
-  assertCanadianPrice(d.querySelector('.nl-bulk-estimate-total .pure-price'));
+  assertCanadianPrice(d.querySelector('.vol-estimate-total .pure-price'));
   await w.AltaLocale.setCurrency('USD');await settle();
   assert.equal(input.value,'10');assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),before);
-  assert.doesNotMatch(d.querySelector('.nl-bulk-estimate-total').textContent,/CAD|≈/);
+  assert.doesNotMatch(d.querySelector('.vol-estimate-total').textContent,/CAD|≈/);
  }finally{await f.close();}
 });
 

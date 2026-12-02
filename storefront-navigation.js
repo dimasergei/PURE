@@ -57,11 +57,19 @@
   });
   mobileMenu.addEventListener('close',()=>mobileToggle.setAttribute('aria-expanded','false'));
  }
- const footerSections = document.querySelectorAll('.pure-footer-links');
- if(footerSections.length){
-  const mobile = window.matchMedia('(max-width: 700px)');
-  const updateFooter = () => footerSections.forEach(section => { section.open = !mobile.matches; });
-  updateFooter();
-  mobile.addEventListener?.('change', updateFooter);
+ const offers=document.getElementById('atlas-offers');
+ if(offers){
+  let opener;
+  document.querySelectorAll('[data-atlas-offers]').forEach(button=>button.addEventListener('click',()=>{
+   opener=mobileMenu?.open?mobileToggle:button;
+   if(mobileMenu?.open)mobileMenu.close();
+   offers.showModal();
+  }));
+  offers.querySelector('[data-atlas-offers-close]')?.addEventListener('click',()=>offers.close());
+  offers.addEventListener('close',()=>opener?.focus({preventScroll:true}));
  }
+ const current=location.pathname.replace(/\.html$|\/$/g,'')||'/';
+ document.querySelectorAll('#pure-header nav a[href], #pure-footer details a[href]').forEach(link=>{
+  if(link.pathname===current)link.setAttribute('aria-current','page');
+ });
 })();

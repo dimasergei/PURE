@@ -28,3 +28,11 @@ const html = shell
   .replace('</body>', scripts + '</body>');
 
 fs.writeFileSync(path.join(output, 'monthly-orders.html'), html);
+
+// The plan review and account management URLs share their controller, but each
+// direct link gets the right title and initial structure before authentication.
+const review = html
+  .replace(/<title>[\s\S]*?<\/title>/, '<title>Review your monthly set | PURE</title>')
+  .replace('<h1>Subscription</h1>','<h1>Review your monthly set</h1>')
+  .replace('Loading your subscription…','Loading your plan selections…');
+fs.writeFileSync(path.join(output, 'monthly-plan-review.html'), review);

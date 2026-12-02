@@ -3,7 +3,7 @@
   'use strict';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   const money = cents => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(cents / 100);
-  const price = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{showCode:false}) : esc(money(cents));
+  const price = cents => typeof window !== 'undefined' && window.AltaLocale?.price ? window.AltaLocale.price(cents,{showCode:false}) : '<span data-usd-cents="'+cents+'">'+esc(money(cents))+'</span>';
   const names = {member:'MEMBER', vip:'PURE WHITE', elite:'PURE BLACK'};
   const displayName = id => names[id] || 'MEMBER';
   const billingMode = config => config?.billing_mode === 'automatic_recurring' && config?.recurring_available === true ? 'automatic_recurring' : 'prepaid';
@@ -43,14 +43,14 @@
       else action = '<button class="mx-choose" type="button" disabled>Enrollment unavailable</button>';
       return `<article class="mx-card mx-card-${tier} mx-card-${id}" data-membership-tier="${id}"${current ? ' aria-label="'+displayName(id)+', current tier"' : ''}>
         ${badge ? '<div class="mx-card-top"><span class="mx-tier-label">'+badge+'</span></div>' : ''}
-        <h3>${displayName(id)}</h3>
-        <p class="mx-description">${free ? 'Track orders and manage your account.' : id === 'vip' ? 'Shipping, savings and early access.' : 'Priority fulfillment and additional account credit.'}</p>
-        <div class="mx-price">${free ? 'Free' : Number.isSafeInteger(fee) ? price(fee) : '—'}${free ? '' : `<span class="mx-price-period">/ ${period === 'annual' ? 'year' : 'month'}</span>`}</div>
-        <p class="mx-billing-note">${free ? 'No membership fee.' : recurring ? `Renews ${period === 'annual' ? 'annually' : 'monthly'} until canceled.` : `${period === 'annual' ? '12-month' : 'Monthly'} access · pay each term separately.`}</p>
-        <div class="mx-feature-groups">${['Savings & rewards','Shipping & fulfillment','Account benefits'].map(group=>{
+        <div class="mx-tier-identity"><span class="mx-tier-kind">${free ? 'ACCOUNT' : 'PAID ACCESS'}</span><h3>${displayName(id)}</h3>
+        <p class="mx-description">${free ? 'Track orders and manage your account.' : id === 'vip' ? 'Shipping, savings and early access.' : 'Priority fulfillment and additional account credit.'}</p></div>
+        <div class="mx-rate"><div class="mx-price">${free ? 'Free' : Number.isSafeInteger(fee) ? price(fee) : '—'}${free ? '' : `<span class="mx-price-period">/ ${period === 'annual' ? 'year' : 'month'}</span>`}</div>
+        <p class="mx-billing-note">${free ? 'No membership fee.' : recurring ? `Renews ${period === 'annual' ? 'annually' : 'monthly'} until canceled.` : `${period === 'annual' ? '12-month' : 'Monthly'} access · pay each term separately.`}</p></div>
+        <details class="mx-benefit-list"><summary>View benefits <span aria-hidden="true">+</span></summary><div class="mx-feature-groups">${['Savings & rewards','Shipping & fulfillment','Account benefits'].map(group=>{
           const rows=benefits(config,id).filter(benefit=>benefit.group===group);
           return rows.length?`<section><h4>${esc(group)}</h4><ul class="mx-features">${rows.map(row => `<li${row.strong ? ' class="mx-feature-emphasis"' : ''}><span class="mx-check" aria-hidden="true">✓</span><span>${esc(row.text)}${row.creditTerms ? '<a class="mx-benefit-footnote" href="/membership-terms.html#pure-black-credit" aria-label="Read the PURE BLACK monthly credit terms"><span aria-hidden="true">†</span></a>' : ''}</span></li>`).join('')}</ul></section>`:'';
-        }).join('')}</div>
+        }).join('')}</div></details>
         ${action}
       </article>`;
     }).join('')}</div>`;
@@ -78,23 +78,55 @@
     return `<section class="mx-faq" aria-labelledby="mx-faq-heading"><div><span class="mx-kicker">THE DETAILS</span><h2 id="mx-faq-heading">Membership FAQ</h2><a href="/membership-terms.html">Read membership terms <span aria-hidden="true">↗</span></a></div><div class="mx-faq-list">${answers.map(([question,answer]) => `<details><summary>${esc(question)}<span aria-hidden="true">+</span></summary><p>${esc(answer)}</p></details>`).join('')}</div></section>`;
   }
 
+  function comparisonMarkup(config, period, options) {
+    return `<div class="mx-comparison"><header class="mx-compare-head"><h2>Choose your access</h2>${toggle(period)}</header>${renderCards(config,period,options)}<p class="mx-terms"><a href="/membership-terms.html">See full terms.</a></p></div>`;
+  }
+
   function mount(root, config, options = {}) {
     if (!root || !config?.plans) return;
     let period = options.period === 'annual' ? 'annual' : 'monthly';
-    const render = focus => {
-      root.innerHTML = `<div class="mx-comparison">${toggle(period)}${renderCards(config,period,options)}<p class="mx-terms"><a href="/membership-terms.html">See full terms.</a></p></div>`;
-      root.querySelectorAll('[data-mx-period]').forEach(button => button.addEventListener('click',() => {period = button.dataset.mxPeriod; render(true);}));
-      if (focus) root.querySelector(`[data-mx-period="${period}"]`)?.focus();
-    };
-    render(false);
+    if (!root.querySelector('.mx-comparison')) root.innerHTML = comparisonMarkup(config,period,options);
+    if (root.dataset.mxBound) return;
+    root.dataset.mxBound = 'true';
+    root.addEventListener('click', event => {
+      const button = event.target.closest('[data-mx-period]');
+      if (!button || period === button.dataset.mxPeriod) return;
+      period = button.dataset.mxPeriod;
+      for (const option of root.querySelectorAll('[data-mx-period]')) option.setAttribute('aria-pressed', String(option === button));
+      const fragment = document.createElement('template');
+      fragment.innerHTML = renderCards(config,period,options);
+      for (const card of root.querySelectorAll('[data-membership-tier]')) {
+        const replacement = fragment.content.querySelector('[data-membership-tier="'+card.dataset.membershipTier+'"]');
+        const rate = card.querySelector('.mx-rate');
+        if (!rate || !replacement) continue;
+        rate.innerHTML = replacement.querySelector('.mx-rate').innerHTML;
+        const action = card.querySelector('a.mx-choose');
+        if (action) action.href = replacement.querySelector('a.mx-choose').href;
+        if (card.dataset.membershipTier !== 'member' && typeof rate.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          rate.animate([{transform:'translateY(5px)'},{transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'});
+        }
+      }
+      button.focus({preventScroll:true});
+    });
+  }
+
+  function pageMarkup(config, embedded = false) {
+    const title = embedded ? 'h2' : 'h1';
+    return `<section class="mx-membership-page mx-access${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-access-lead">
+      <div><span class="mx-kicker">PURE / MEMBERSHIPS</span><${title} id="mx-title">MEMBER <br>ACCESS.</${title}><p>Choose a level of access for your research orders. Compare eligible savings, shipping and account benefits below.</p></div>
+      <div class="mx-passes" aria-label="Paid membership levels"><div class="mx-pass mx-pass-white"><strong>PURE</strong><span>WHITE / MEMBERSHIP</span></div><div class="mx-pass mx-pass-black"><strong>PURE</strong><span>BLACK / MEMBERSHIP</span></div></div>
+    </header><div data-mx-comparison>${comparisonMarkup(config,'monthly',{})}</div>${embedded ? '' : faq(config)}</section>`;
   }
 
   function page(root, config, embedded) {
-    root.innerHTML = `<section class="mx-membership-page${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-intro"><div><span class="mx-kicker">PURE MEMBERSHIPS</span><${embedded ? 'h2' : 'h1'} id="mx-title">MORE FROM<br>EVERY ORDER.</${embedded ? 'h2' : 'h1'}></div><div class="mx-intro-copy"><p>Compare prices, shipping and rewards for each PURE membership.</p>${embedded ? '<a href="/memberships">Explore memberships <span aria-hidden="true">↗</span></a>' : '<span class="mx-intro-detail">Monthly or annual access</span>'}</div></header><div data-mx-comparison></div>${embedded ? '' : faq(config)}</section>`;
+    if (!root.querySelector('.mx-access')) root.innerHTML = pageMarkup(config,embedded);
     mount(root.querySelector('[data-mx-comparison]'),config);
   }
 
-  window.PureMemberships = {displayName, benefits, billingMode, renderCards, mount, page, terms, paidTerm};
+  const experience = {displayName, benefits, billingMode, renderCards, mount, page, pageMarkup, terms, paidTerm};
+  if (typeof module === 'object' && module.exports) module.exports = experience;
+  if (typeof window === 'undefined') return;
+  window.PureMemberships = experience;
   function boot() {
     const path = location.pathname.replace(/\/+$/,'').replace(/\.html$/,'') || '/';
     const fullPage = path === '/memberships', homePage = path === '/' || path === '/index';
@@ -102,7 +134,7 @@
     if ((!fullPage && !homePage) || !config?.plans || !main) return;
     const render = () => {
       const root = fullPage ? main : main.querySelector('[data-mx-membership-home]');
-      if (root && !root.querySelector('.mx-membership-page')) page(root,config,!fullPage);
+      if (root && !root.querySelector('[data-mx-bound]')) page(root,config,!fullPage);
     };
     render();
     if (fullPage) document.title = 'PURE Memberships | PURE';

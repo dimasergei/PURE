@@ -54,7 +54,7 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
 test('preselects the exact linked strength and preserves the locally saved plan', () => {
   const view = openPlanner('?product=alpha&size=10mg', [{ id: 'beta', size: '5mg' }, { id: 'supply', size: '10mL' }]);
   try {
-    assert.equal(view.get('h1').textContent, 'SUBSCRIBE & SAVE.');
+    assert.equal(view.get('h1').textContent, 'THE MONTHLY SET.');
     assert.ok(view.get('aside [data-pss-selection]'));
     assert.equal(view.get('.pss-benefits').querySelectorAll('li').length, 3);
     assert.equal(view.get('.pss-benefits a[href="/coas"]'), null);
@@ -69,9 +69,10 @@ test('preselects the exact linked strength and preserves the locally saved plan'
   } finally { view.close(); }
 });
 
-test('shows the chosen strength in the summary and adds the four selected variants through the normal cart', () => {
+test('shows the chosen strength in the summary and adds the four selected variants through the normal cart', async () => {
   const view = openPlanner();
   try {
+    await new Promise(resolve => setTimeout(resolve, 0));
     view.card('alpha').querySelector('[data-pss-size="10mg"]').click();
     for (const id of ['alpha', 'beta', 'gamma', 'delta']) view.pick(id);
     view.card('alpha').querySelector('[data-pss-size="5mg"]').click();
@@ -108,11 +109,12 @@ test('preserves a full plan and prevents cart quantity truncation', () => {
   } finally { view.close(); }
 });
 
-test('restores an older larger draft and consolidates repeated variants for the cart', () => {
+test('restores an older larger draft and consolidates repeated variants for the cart', async () => {
   const draft = Array.from({ length: 4 }, () => ({ id: 'alpha', size: '5mg' }));
   draft.push({ id: 'alpha', size: '10mg' });
   const view = openPlanner('', draft);
   try {
+    await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(view.get('[data-pss-count]').textContent, '5 / 8');
     assert.equal(view.get('[data-pss-cart]').disabled, true);
     for (let i = 0; i < 3; i++) view.pick('beta');
@@ -123,6 +125,7 @@ test('restores an older larger draft and consolidates repeated variants for the 
     assert.deepEqual([...view.get('[data-pss-selection]').querySelectorAll('.pss-set')].map(set => set.querySelectorAll('.pss-selected').length), [4, 4]);
     const restored = openPlanner('', view.saved());
     try {
+      await new Promise(resolve => setTimeout(resolve, 0));
       assert.equal(restored.get('[data-pss-subtotal]').textContent, '$93.00');
       restored.get('[data-pss-cart]').click();
       assert.deepEqual(JSON.parse(JSON.stringify(restored.added)), [

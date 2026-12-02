@@ -7,6 +7,7 @@ const {buildHeadSEO} = require('../seo-build.cjs');
 const {buildAddedPages} = require('./additive-storefront.cjs');
 const {buildQueries} = require('../restore-query-build.cjs');
 const {buildTrybe} = require('../trybe-build.cjs');
+const {publishSupport} = require('./atlas-support.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
 
 async function publish(out = path.resolve('public-build')) {
@@ -14,7 +15,9 @@ async function publish(out = path.resolve('public-build')) {
   fs.writeFileSync(path.resolve('lib/public-site-facts.json'), JSON.stringify(site) + '\n');
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
+  publishSupport(out, site);
   await buildHeadSEO(out, site);
+  require('./atlas-programs.cjs').publish(out);
   buildTrybe(out);
   await buildQueries(out, site);
 }

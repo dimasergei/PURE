@@ -52,6 +52,24 @@ test('preview keeps only eligible guest card and forwards an unsigned anonymous 
   }
 });
 
+test('anonymous bulk accepts only a merchandise estimate with no payment or customer data', async () => {
+  const bulk = {items:[{id:'bpc-157',size:'10mg',qty:10}],country:'CA',delivery:selected,coupon:'',bulk_order:true};
+  let calls = 0;
+  const upstream = async (url, options) => {
+    calls++;
+    assert.equal(url, canonical + '/api/customer-config?checkout=cart');
+    assert.deepEqual(JSON.parse(options.body),bulk);
+    return response({...quote,method_id:null,pricing:{...quote.pricing,lines:bulk.items}});
+  };
+  const result=await run(post(bulk),'cart',upstream);
+  assert.equal(result.code,200);
+  assert.equal(result.body.preview_read_only,true);
+  for(const extra of [{guest:true},{method_id:card.id},{coupon:'BLACKFRIDAY10'},{address:{line1:'Private'}},{action:'place'}]){
+    assert.equal((await run(post({...bulk,...extra}),'cart',upstream)).code,400);
+  }
+  assert.equal(calls,1);
+});
+
 test('sensitive, invalid and unknown inputs fail before a request can leave the preview', async () => {
   const refuseNetwork = () => { throw Error('Attempted upstream request'); };
   for (const field of ['address','billing_address','email','token','fx_quote','name','invoice','action','points','membership_addon','phone','quote','customer_id']) {

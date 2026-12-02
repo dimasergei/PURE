@@ -1,47 +1,32 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
 const {JSDOM} = require('jsdom');
-const read = file => readFileSync(file, 'utf8');
-const home = require('../reference-ui-functions.cjs').store.home.toString();
-const storefront = read('storefront-v2.js');
+const frame = require('../lib/storefront-frame.cjs');
+const home = require('../lib/atlas-home.cjs');
 
-test('desktop and mobile share the four primary links while FAQ stays available in the footer', () => {
-  const files = new Map();
-  const fs = {
-    readFileSync: file => files.get(file) ?? read(file),
-    writeFileSync: (file, value) => files.set(file, value)
-  };
-  require('node:vm').runInNewContext(read('site-build.cjs'), {
-    require: name => name === 'node:fs' ? fs : require(name),
-    console: {log() {}}
-  }, {filename: 'site-build.cjs', timeout: 1000});
-  const dom = new JSDOM(files.get('index.html'));
+test('desktop and mobile expose the same catalog, testing and ordering routes', () => {
+  const dom = new JSDOM(frame.header + '<main>' + home() + '</main>' + frame.footer);
   try {
-    const {document} = dom.window;
-    const header = document.querySelector('.ap-header-main');
-    assert.deepEqual([...header.children].map(node => node.className), ['ap-header-start', 'ap-brand', 'ap-header-actions']);
-    assert.equal(header.querySelector('.ap-header-start > [data-action="search"]').getAttribute('aria-label'), 'Search products');
-    assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
-    assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
-    assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
-    const labels = ['Products', 'Bulk Orders', 'Contact Us', 'Partner'];
-    for (const menu of ['#ap-nav','#ap-mobile-menu nav']) {
-      const nav = document.querySelector(menu);
-      assert.ok(nav, menu);
-      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), labels);
+    const page = dom.window.document;
+    for (const nav of ['#ap-nav', '#ap-mobile-menu .atlas-menu-primary']) {
+      const links = [...page.querySelector(nav).querySelectorAll('a')];
+      assert.deepEqual(links.map(a=>a.getAttribute('href')), ['/shop','/coas','/bulk-orders','/subscribe-and-save']);
     }
-    assert.equal(document.querySelector('#ap-more-menu'), null);
-    assert.equal(document.querySelector('.ap-footer a[href="/#faq"]')?.textContent, 'FAQ');
-    assert.match(home, /\$\{homeFAQ\(\)\}/);
-    assert.match(storefront, /<section [^>]*class="[^"]*pure-faq-section[^"]*" id="faq">/);
-  } finally {
-    dom.window.close();
-  }
+    assert.ok(page.querySelector('#pure-header [data-action="cart"]'));
+    assert.ok(page.querySelector('#pure-header [data-action="search"]'));
+    assert.ok(page.querySelector('#pure-header [aria-controls="ap-mobile-menu"]'));
+    assert.ok(page.querySelector('#pure-footer a[href="/faq"]'));
+  } finally {dom.window.close();}
 });
 
-test('the homepage FAQ heading leads directly into the accordion', () => {
-  assert.match(storefront, /id="faq">\s*<h2 id="pure-home-faq-title">FAQs<\/h2>\s*<div class="ap-faq pure-faq-list">/);
-  assert.match(storefront, /<a href="\/track-order">Track Order/);
+test('the homepage offers a native keyboard-operable help disclosure and order tracking', () => {
+  const dom = new JSDOM(home());
+  try {
+    const faq = dom.window.document.getElementById('faq');
+    assert.ok(faq.querySelector('h3'));
+    assert.equal(faq.querySelectorAll('details > summary').length, 2);
+    assert.ok(faq.querySelector('a[href="/track-order"]'));
+    assert.ok(faq.querySelector('a[href="/faq"]'));
+  } finally {dom.window.close();}
 });

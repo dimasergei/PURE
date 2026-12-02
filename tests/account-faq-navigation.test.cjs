@@ -1,15 +1,16 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
+const {JSDOM} = require('jsdom');
+const {footer} = require('../lib/storefront-frame.cjs');
+const home = require('../lib/atlas-home.cjs');
 
-test('the shared account footer keeps its link to the homepage FAQ', () => {
-  const build = readFileSync(resolve(__dirname, '../site-build.cjs'), 'utf8');
-  const storefront = readFileSync(resolve(__dirname, '../storefront-v2.js'), 'utf8');
-  const home = require('../reference-ui-functions.cjs').store.home.toString();
-  assert.match(build, /<footer[^\n]+<a href="\/#faq">FAQ<\/a>/);
-  assert.match(build, /account=account\.includes\([^\n]+account\.replace\([^\n]+,header\)/);
-  assert.match(home, /\$\{homeFAQ\(\)\}/);
-  assert.match(storefront, /<section [^>]*id="faq"/);
+test('account and home both link directly to FAQs and the home FAQ anchor stays usable', () => {
+  const dom = new JSDOM(home() + footer);
+  try {
+    const page = dom.window.document;
+    assert.ok(page.querySelector('footer a[href="/faq"]'));
+    assert.ok(page.querySelector('#faq a[href="/faq"]'));
+    assert.ok(page.querySelector('#faq details > summary'));
+  } finally {dom.window.close();}
 });

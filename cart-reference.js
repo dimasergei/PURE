@@ -6,7 +6,8 @@
  const couponKeys=['ap-checkout-coupon','ap-cart-coupon'];
  const saveCoupon=value=>couponKeys.forEach(key=>value?localStorage.setItem(key,value):localStorage.removeItem(key));
  const storedCoupon=()=>{const code=(localStorage.getItem(couponKeys[0])||localStorage.getItem(couponKeys[1])||'').trim().toUpperCase();const valid=/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)&&code!=='BOGO'?code:'';saveCoupon(valid);return valid;};
- let seq=0,config=null;
+ const versions=new WeakMap();
+ let config=null;
  const methods=async()=>{
   if(config)return config;
   const r=await fetch('/api/customer-config?checkout=public',{cache:'no-store'});
@@ -31,6 +32,9 @@
   return [...selected];
  }
  const giftIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z"/></svg>';
+ function pageShell(){
+  return '<section class="pl-bag" data-atlas-cart-page><header class="pl-bag-heading"><div><a class="pl-breadcrumb" href="/shop">Products</a><h1>Your cart<span>.</span></h1></div><a class="pl-back" href="/shop">Continue shopping <span aria-hidden="true">↗</span></a></header><div data-atlas-cart-body aria-label="Cart contents"><p role="status">Loading saved items…</p></div></section>';
+ }
  function renderRewards(root,quote,country){
   const panel=root.querySelector('.nlc-rewards');
   const shipping=country==='US'?'free priority shipping':country==='CA'?'free standard shipping':'';
@@ -51,7 +55,7 @@
    if(reached)earnedTarget=tier.target;
    const label=tier.kind==='recon'&&shipping?shipping+' + recon solution':tier.label;
    const title=label[0].toUpperCase()+label.slice(1);
-   const id='nlc-reward-'+tier.kind;
+   const id=(root.hasAttribute('data-atlas-cart-body')?'page':'drawer')+'-nlc-reward-'+tier.kind;
    return '<span class="nlc-reward-stop" style="left:'+tier.target/finalTarget*100+'%"><button type="button" class="nlc-reward-trigger" data-reached="'+reached+'" aria-label="'+title+'" aria-describedby="'+id+'" aria-expanded="false"><span>'+giftIcon+'</span></button><span id="'+id+'" class="nlc-reward-tip" role="tooltip" hidden>'+money(tier.target)+'+ · '+title+'</span></span>';
   }).join('');
   panel.hidden=false;
@@ -105,24 +109,31 @@
   const items=window.AltaStore?.cart||[];
   if(!items.length)return;
   let appliedCoupon=storedCoupon(),hasQuote=false;
+  const page=root.hasAttribute('data-atlas-cart-body');
+  const prefix=page?'page':'drawer';
+  root.classList.add('pl-ledger');
+  const unitCount=items.reduce((sum,line)=>sum+line.qty,0);
+  const couponId=prefix+'-nlc-coupon-status';
   root.innerHTML='<div class="nlc-scrollable-items cart__body" data-testid="cart-product-scroll">'
-   +'<section class="nlc-cart-lines">'+items.map(x=>
-    '<div class="nlc-line"><img src="'+html(window.AltaStore.image(window.AltaStore.product(x.id),x.size))+'" alt="">'
-    +'<div class="nlc-name"><div class="nlc-product-title"><a href="/product/'+encodeURIComponent(x.id)+'?size='+encodeURIComponent(x.size)+'"><strong>'+html(x.name)+'</strong></a><span class="nlc-size">– '+html(x.size)+'</span></div>'
+   +'<section class="nlc-cart-lines" aria-label="Selected products"><div class="pl-ledger-head"><h2>Order items</h2><span>'+unitCount+(unitCount===1?' paid unit':' paid units')+'</span></div>'+items.map(x=>
+    '<div class="nlc-line ap-cart-line"><div class="pl-item-stage"><img src="'+html(window.AltaStore.image(window.AltaStore.product(x.id),x.size))+'" alt="" width="80" height="106"></div>'
+    +'<div class="nlc-name"><div class="nlc-product-title"><a href="/product/'+encodeURIComponent(x.id)+'?size='+encodeURIComponent(x.size)+'"><strong>'+html(x.name)+'</strong></a><span class="nlc-size">'+html(x.size)+' <span aria-hidden="true">/</span> '+money(Math.round(x.price*100))+' each</span></div>'
     +'<div class="nlc-product-actions"><div class="nlc-quantity-row"><div class="ap-quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="-1" aria-label="Decrease '+html(x.name)+' quantity">−</button>'
     +'<input value="'+x.qty+'" readonly aria-label="Quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="1" aria-label="Increase '+html(x.name)+' quantity">+</button></div></div>'
     +'<span class="nlc-unit-bonus" data-bonus-product="'+html(x.id)+'" data-bonus-size="'+html(x.size)+'" hidden></span>'
     +'</div></div><div class="nlc-price"><strong>'+money(Math.round(x.price*100)*x.qty)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
    ).join('')+'<div data-nlc-gifts></div></section>'
+   +'<section class="nlc-rewards" aria-label="Cart rewards" hidden><p data-nlc-unlock-copy role="status"></p><div class="nlc-reward-rail"></div></section>'
    +'<section class="nlc-recs" data-nlc-add-on hidden></section>'
    +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
-   +'<div class="nlc-coupon-fields"><input type="text" name="nlc_coupon" aria-label="Coupon code" aria-describedby="nlc-coupon-status" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="'+html(appliedCoupon)+'"><button type="button" data-nlc-apply>Apply</button><button type="button" data-nlc-remove-coupon hidden>Remove</button></div><p id="nlc-coupon-status" data-nlc-coupon-status role="status"></p></details>'
+   +'<div class="nlc-coupon-fields"><input type="text" name="nlc_coupon" aria-label="Coupon code" aria-describedby="'+couponId+'" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="'+html(appliedCoupon)+'"><button type="button" data-nlc-apply>Apply</button><button type="button" data-nlc-remove-coupon hidden>Remove</button></div><p id="'+couponId+'" data-nlc-coupon-status role="status"></p></details>'
    +'<p class="nlc-partner-sign-in" data-nlc-partner-sign-in hidden><a href="/account/login?returnTo=%2Fcheckout">Sign in to check your partner offer</a></p></div>'
-   +'<section class="nlc-rewards" aria-label="Cart rewards" hidden><p data-nlc-unlock-copy role="status"></p><div class="nlc-reward-rail"></div></section>'
    +'</div><div class="nlc-cart-checkout cart__checkout" data-testid="cart-fixed-footer">'
+   +'<details class="pl-receipt-disclosure" '+(page?'open':'')+'><summary class="pl-receipt-heading"><span>Order summary</span><span class="pl-summary-indicator" aria-hidden="true"></span></summary>'
    +'<p class="nlc-delivery-est" data-nlc-estimate><a href="/shipping-policy.html">Estimated delivery</a> · 4–10 business days after payment</p>'
    +'<div class="nlc-cart-totals" data-nlc-cart-totals><p role="status">Calculating your order total…</p></div>'
-   +'<a class="nlc-proceed" href="/checkout">Proceed to Checkout</a>'
+   +'</details><a class="nlc-proceed" href="/checkout"><span>Proceed to Checkout</span><span aria-hidden="true">↗</span></a>'
+   +(page?'':'<a class="pl-open-bag" href="/cart">View full cart <span aria-hidden="true">↗</span></a>')
    +'<div class="nlc-wallet-area"><div class="nlc-express" hidden><div class="nlc-pay-divider">OR PAY WITH</div><div class="nlc-wallet-row" data-nlc-wallets>'
    +'<a class="nlc-wallet-link" data-nlc-wallet="apple" role="link" aria-disabled="true" aria-label="Continue with Apple Pay"><span class="nlc-wallet-lockup"><img class="nlc-wallet-logo nlc-apple-mark" src="/assets/payment-brands/apple-mark-clean.svg" width="18" height="23" alt="" aria-hidden="true"><span class="nlc-apple-pay-word">Pay</span></span></a>'
    +'<a class="nlc-wallet-link" data-nlc-wallet="google" role="link" aria-disabled="true" aria-label="Continue with Google Pay"><span class="nlc-wallet-lockup"><img class="nlc-wallet-logo nlc-google-mark" src="/assets/payment-brands/google-g-clean.svg" width="20" height="20" alt="" aria-hidden="true"><span class="nlc-google-pay-word">Pay</span></span></a></div>'
@@ -130,7 +141,8 @@
   const track=root.querySelector('[data-nlc-cart-totals]'),input=root.querySelector('[name=nlc_coupon]'),apply=root.querySelector('[data-nlc-apply]'),remove=root.querySelector('[data-nlc-remove-coupon]'),couponStatus=root.querySelector('[data-nlc-coupon-status]');
   const proceed=root.querySelector('.nlc-proceed');
   const redraw=async(candidate=appliedCoupon,action='refresh')=>{
-   const id=++seq;
+   const id=(versions.get(root)||0)+1;
+   versions.set(root,id);
    apply.disabled=true;remove.disabled=true;
    couponStatus.textContent=action==='remove'?'Removing coupon…':candidate?'Checking coupon…':'';
    input.removeAttribute('aria-invalid');
@@ -140,7 +152,7 @@
     };
     const locale=window.AltaLocale;
     const [settings,account]=await Promise.all([methods(),session(),window.PurePartnerVisit,locale?.countryReady]);
-    if(!input.isConnected||id!==seq)return;
+    if(!input.isConnected||id!==versions.get(root))return;
     const savedCountry=account?.user?.user_metadata?.alta_profile?.shipping?.country;
     const country=[savedCountry,locale?.country,localStorage.getItem('ap-shipping-country')].find(code=>/^[A-Z]{2}$/.test(code||''))||'US';
     const availableExtras=(settings.delivery_options||[]).filter(option=>option.kind==='extra'&&option.enabled===true);
@@ -162,12 +174,12 @@
     catch(error){
      // Reprice the same items before discarding a rejected saved code. Unrelated
      // failures (for example an unavailable destination) must retain the code.
-     if(id!==seq||!input.isConnected)return;
+     if(id!==versions.get(root)||!input.isConnected)return;
      if(action!=='refresh'||!candidate||error.status!==400)throw error;
      data=await fetchQuote('');
      rejectedCode=candidate;
     }
-    if(id!==seq||!input.isConnected)return;
+    if(id!==versions.get(root)||!input.isConnected)return;
     const quotedCode=data.pricing?.affiliate_code||data.pricing?.coupon_code||'';
     const winningCode=data.pricing?.coupon_discount_cents>0?quotedCode:'';
     appliedCoupon=data.requested_coupon||(data.automatic_partner_offer?'':quotedCode);
@@ -200,7 +212,7 @@
     if(data.tax_cents>0)nodes.push(['Tax',data.tax_cents]);
     track.innerHTML=nodes.map(([label,price],index)=>'<div class="'+(index===0?'nlc-first-subtotal':label==='Shipping Protection'?'nlc-protection-static':'')+'"><span>'+html(label)+'</span><strong>'+(price<0?'−'+money(-price):label===shippingLabel&&price===0?'FREE':money(price))+'</strong></div>').join('');
     renderRewards(root,data,country);
-    proceed.innerHTML='Proceed to Checkout ('+money(data.total_cents)+')';
+    proceed.innerHTML='<span>Proceed to Checkout</span><span class="pl-cta-total"><span data-nlc-checkout-amount>'+money(data.total_cents)+'</span> <i aria-hidden="true">↗</i></span>';
     const hostedCard=(settings.methods||[]).find(method=>method.native_provider==='rampex'&&method.rampex_provider==='hosted'&&method.active!==false&&method.countries?.includes(country));
     root.querySelector('.nlc-express').hidden=!hostedCard;
     root.querySelectorAll('[data-nlc-wallet]').forEach(link=>{
@@ -209,9 +221,14 @@
      link.setAttribute('aria-disabled',String(!hostedCard));
     });
     hasQuote=true;
+    if(action!=='refresh'){
+     for(const other of document.querySelectorAll('[data-atlas-cart-body],#ap-cart-dialog[open] #ap-cart-content')){
+      if(other!==root)void offer(other);
+     }
+    }
     window.PureFunnel?.mark('cart');
    }catch(error){
-    if(!input.isConnected||id!==seq)return;
+    if(!input.isConnected||id!==versions.get(root))return;
     if(action==='apply'&&error.status===400){
      input.setAttribute('aria-invalid','true');
      couponStatus.textContent=error.message;
@@ -222,12 +239,15 @@
       '<p role="status">'+html(error.status===400?error.message:'Shipping and total unavailable.')+' <button type="button" data-nlc-retry>Retry</button></p>';
      track.querySelector('[data-nlc-retry]').onclick=()=>redraw();
     }
-   }finally{if(input.isConnected&&id===seq){apply.disabled=false;remove.disabled=false;}}
+   }finally{if(input.isConnected&&id===versions.get(root)){apply.disabled=false;remove.disabled=false;}}
   };
   apply.addEventListener('click',()=>redraw(input.value.trim().toUpperCase(),'apply'));
   input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply.click();}});
   remove.addEventListener('click',()=>redraw('','remove'));
   await redraw();
  }
+ if(typeof module!=='undefined'&&module.exports){module.exports={pageShell};return;}
+ window.PureCartLedger={offer,pageShell};
  window.AltaCartNmi=Object.assign(window.AltaCartNmi||{},{offer});
+ if(document.querySelector('[data-atlas-cart-body]'))window.AltaStore?.render();
 })();
