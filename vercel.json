@@ -1,14 +1,24 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && cp __qa-mobile.html public-build/__qa-mobile.html",
   "outputDirectory": "public-build",
   "headers": [
     {
       "source": "/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     },
     {
       "source": "/admin-studio.html",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
   ],
   "functions": {
