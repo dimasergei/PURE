@@ -83,7 +83,7 @@ describe('published motion storefront', {skip}, () => {
         assert(wrapper.querySelector('main h1')?.textContent.includes(product.name), route + ' product heading');
       });
     }
-    for (const chunk of chunks) assert(fs.statSync(path.join(publicRoot, chunk)).size > 0, chunk);
+    for (const chunk of chunks) assert(fs.statSync(path.join(publicRoot, decodeURIComponent(chunk))).size > 0, chunk);
   });
 
   it('serves filtered catalog and original certificate links inside the published query shell', async () => {
