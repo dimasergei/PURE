@@ -57,7 +57,7 @@
     applyAccessUI();
     if (previousUsername && (previousUsername !== username || previousRole !== role || previousViewedAccount !== impersonating?.account_id) && authenticated) {
       authenticated = false;
-      window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, username, role, workspaces, can_manage_team: canManageTeam, impersonating } }));
+      window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, transitioning: true, username, role, workspaces, can_manage_team: canManageTeam, impersonating } }));
       authenticated = true;
     }
     window.dispatchEvent(new CustomEvent('pure-admin-auth-change', { detail: { authenticated, username, role, workspaces, can_manage_team: canManageTeam, impersonating } }));
@@ -208,7 +208,7 @@
         pendingProof = ''; linkError = ''; passwordConfigured = true;
         setState(data); clearLegacy(); broadcast();
         readyPromise = Promise.resolve(authenticated);
-        if (!redirecting && location.pathname !== '/admin-mobile-home.html' && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
+        if (!redirecting && !['/admin-mobile-home.html', '/admin-mobile-menu.html'].includes(location.pathname) && workspacePaths.has(data.return_to) && workspaces.includes(Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === data.return_to)) && data.return_to !== location.pathname) location.replace(data.return_to);
         return authenticated;
       } catch (error) {
         if (ticket === generation && body.action === 'set_password' && error.status === 401) pendingProof = '';

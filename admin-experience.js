@@ -8,7 +8,8 @@
   const isMarketing=Boolean(document.getElementById('mk-app'));
   const isInventory=Boolean(document.getElementById('iv-app'));
   const isStudio=Boolean(document.getElementById('st-app'));
-  if(!isOrders&&!isMarketing&&!isInventory&&!isStudio)return;
+  const isMobileMenu=document.body.dataset.mobilePage==='menu';
+  if(!isOrders&&!isMarketing&&!isInventory&&!isStudio&&!isMobileMenu)return;
 
   function authLayout(){
     const login=document.getElementById(isOrders?'login-view':'mk-login');
@@ -40,7 +41,7 @@
     login.append(left,main);
   }
 
-  function teamManagement(root,navigation){
+  function teamManagement(root,navigation,{compact=false}={}){
     let dialog=null,sequence=0,openedBy='',trigger=null;
     function close(restoreFocus=true){
       sequence++;
@@ -61,7 +62,7 @@
     }
     async function open(source){
       const auth=window.PureAdminAuth;
-      if(!auth?.canManageTeam)return;
+      if(!auth?.canManageTeam||(compact&&auth.role!=='ADMIN'))return;
       if(dialog?.open){dialog.querySelector('input')?.focus();return;}
       trigger=source;openedBy=auth.username;
       if(isStudio&&window.PureStudioNavigation)window.PureStudioNavigation.close();else navigation.close();
@@ -69,7 +70,7 @@
       box.setAttribute('aria-labelledby','ap-team-title');box.setAttribute('aria-describedby','ap-team-description');
       const header=el('header','ap-team-dialog-header'),heading=el('div');
       heading.append(el('p','ap-team-eyebrow','ADMIN CONTROLS'));
-      const title=el('h2',null,'Team management');title.id='ap-team-title';heading.append(title);
+      const title=el('h2',null,compact?'Switch account':'Team management');title.id='ap-team-title';heading.append(title);
       const dismiss=el('button','ap-team-close','Close');dismiss.type='button';dismiss.setAttribute('aria-label','Close team management');
       dismiss.onclick=()=>close();header.append(heading,dismiss);
       const content=el('div','ap-team-dialog-content');
@@ -97,7 +98,11 @@
       passwordForm.append(passwordFields,el('p','ap-team-hint','Use 12–128 characters. The current password is never shown.'),savePassword);passwordSection.append(passwordForm);
       const view=el('section','ap-team-open-section');view.append(el('p',null,'Open Orders and Inventory with this member’s access.'));
       const viewButton=el('button','ap-team-secondary','Open TEAM account');viewButton.type='button';view.append(viewButton);
-      content.append(description,accountLabel,access,message,reload,profile,passwordSection,view);box.append(header,content);document.body.append(box);
+      if(compact){
+        const manage=el('details','ap-team-manage');manage.append(el('summary',null,'Manage this account'),profile,passwordSection);
+        content.append(description,accountLabel,access,message,reload,view,manage);
+      }else content.append(description,accountLabel,access,message,reload,profile,passwordSection,view);
+      box.append(header,content);document.body.append(box);
       root.inert=true;document.documentElement.dataset.teamDialogOpen='true';box.showModal();dismiss.focus();
       let accounts=[],selectedId='',busy=false;
       const selected=()=>accounts.find(account=>account.id===selectedId);
@@ -114,6 +119,7 @@
         picker.replaceChildren();
         for(const account of accounts){const option=el('option');option.value=account.id;option.textContent=account.username+(account.active?'':' · Inactive');picker.append(option);}
         picker.value=selectedId;
+        if(compact)viewButton.textContent=selected()?'Switch to '+selected().username:'Switch account';
         username.value=selected()?.username||'';email.value=selected()?.email||'';
         password.value=confirmation.value='';passwordSection.open=false;setBusy(false);
       }
@@ -193,6 +199,35 @@
       catch(error){status.textContent=error.message;status.hidden=false;}
       finally{back.disabled=false;}
     };
+    window.addEventListener('pure-admin-auth-change',render);render();
+  }
+
+  function mobileAccountPanel(){
+    const root=document.querySelector('.pm-page'),trigger=document.getElementById('pm-account-open');
+    if(!root||!trigger||trigger.dataset.accountReady)return;
+    trigger.dataset.accountReady='true';
+    const manager=teamManagement(root,{open(){},close(){}},{compact:true});
+    const hint=document.getElementById('pm-account-hint'),chevron=trigger.querySelector('.pm-chevron');
+    let returning=false;
+    function render(){
+      const auth=window.PureAdminAuth,view=auth?.impersonating;
+      const canOpen=auth?.authenticated&&((auth.role==='ADMIN'&&auth.canManageTeam)||Boolean(view));
+      trigger.disabled=!canOpen||returning;
+      trigger.setAttribute('aria-label',view?'Return to '+view.admin_username+' administrator account':canOpen?'Switch or manage accounts. Signed in as '+auth.username+' administrator':(auth?.username||'Your')+' team account');
+      if(view)trigger.removeAttribute('aria-haspopup');else trigger.setAttribute('aria-haspopup','dialog');
+      if(hint){hint.hidden=!canOpen;hint.textContent=view?'Team view · Return to administrator':'Switch or manage accounts';}
+      if(chevron)chevron.hidden=!canOpen;
+    }
+    trigger.onclick=async()=>{
+      const auth=window.PureAdminAuth;if(!auth?.authenticated||returning)return;
+      if(!auth.impersonating){if(auth.role==='ADMIN'&&auth.canManageTeam)await manager.open(trigger);return;}
+      returning=true;render();
+      const notice=document.getElementById('pm-notice');
+      try{await auth.returnToAdmin();if(notice){notice.textContent='';notice.hidden=true;}}
+      catch(error){if(notice){notice.textContent=error.message||'Could not return to your administrator account. Try again.';notice.hidden=false;}}
+      finally{returning=false;render();}
+    };
+    teamViewBanner(root,root.querySelector('.pm-head'));
     window.addEventListener('pure-admin-auth-change',render);render();
   }
 
@@ -435,6 +470,7 @@
     }
   }
   function init(){
+    if(isMobileMenu){mobileAccountPanel();return;}
     if(!isInventory&&!isStudio)authLayout();
     workspaceLayout();
   }

@@ -3,10 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
 const root = path.join(__dirname, '..');
 const authSource = fs.readFileSync(path.join(root, 'admin-auth.js'), 'utf8');
 const shellSource = fs.readFileSync(path.join(root, 'admin-experience.js'), 'utf8');
+const mobileSource = fs.readFileSync(path.join(root, 'admin-mobile.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const clone = value => JSON.parse(JSON.stringify(value));
 const owner = { username: 'ownerfixture', role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory', 'studio'], can_manage_team: true, impersonating: null };
@@ -46,7 +47,9 @@ function apiFixture() {
   return api;
 }
 async function harness(t, { api = apiFixture(), page = 'admin-orders.html', mobile = true } = {}) {
-  const dom = new JSDOM(fs.readFileSync(path.join(root, page), 'utf8'), { url: 'https://getpurelabs.com/' + page, runScripts: 'outside-only' });
+  const menu = page === 'admin-mobile-menu.html', navigations = [], errors = [], virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => { if (/Not implemented: navigation/.test(error.message)) navigations.push(error.message); else errors.push(error.message); });
+  const dom = new JSDOM(fs.readFileSync(path.join(root, page), 'utf8'), { url: 'https://getpurelabs.com/' + page, runScripts: 'outside-only', virtualConsole });
   const { window } = dom, doc = window.document;
   window.Headers = Headers; window.fetch = api.fetch;
   window.matchMedia = () => ({ matches: mobile, addEventListener() {} });
@@ -54,13 +57,83 @@ async function harness(t, { api = apiFixture(), page = 'admin-orders.html', mobi
   window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
   window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   window.eval(authSource); await window.PureAdminAuth.ready();
-  window.eval(shellSource); doc.dispatchEvent(new window.Event('DOMContentLoaded')); await tick();
-  const workspace = doc.querySelector('.ap-workspace'); workspace.hidden = false;
-  t.after(() => window.close());
-  return { api, window, doc, workspace, auth: window.PureAdminAuth, async open() { doc.querySelector('.ap-sidebar-toggle').click(); if (!doc.querySelector('.ap-account').open) { doc.querySelector('.ap-account-identity').click(); await tick(); } doc.querySelector('.ap-account-manage').click(); await tick(); return doc.querySelector('.ap-team-dialog'); } };
+  window.eval(shellSource); if (menu) window.eval(mobileSource); doc.dispatchEvent(new window.Event('DOMContentLoaded')); await tick();
+  const workspace = doc.querySelector(menu ? '.pm-page' : '.ap-workspace'); workspace.hidden = false;
+  t.after(() => { window.close(); assert.deepEqual(errors, []); });
+  return { api, window, doc, workspace, navigations, auth: window.PureAdminAuth, async open() { if (menu) doc.getElementById('pm-account-open').click(); else { doc.querySelector('.ap-sidebar-toggle').click(); if (!doc.querySelector('.ap-account').open) { doc.querySelector('.ap-account-identity').click(); await tick(); } doc.querySelector('.ap-account-manage').click(); } await tick(); return doc.querySelector('.ap-team-dialog'); } };
 }
 function submit(window, form) { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); }
 const writes = (api, action = 'team_update') => api.calls.filter(call => call.body?.action === action);
+
+test('native Menu account card opens compact switching first with account management collapsed', async t => {
+  const h = await harness(t, { page: 'admin-mobile-menu.html' }), card = h.doc.getElementById('pm-account-open');
+  assert.equal(card.tagName, 'BUTTON'); assert.equal(card.type, 'button'); assert.equal(card.disabled, false);
+  assert.equal(card.getAttribute('aria-haspopup'), 'dialog'); assert.match(card.getAttribute('aria-label'), /Switch or manage accounts/);
+  assert.equal(h.api.calls.filter(call => call.url.endsWith('team_accounts')).length, 0);
+  const dialog = await h.open(), content = dialog.querySelector('.ap-team-dialog-content'), manage = dialog.querySelector('.ap-team-manage');
+  assert.equal(dialog.open, true); assert.equal(h.workspace.inert, true); assert.equal(manage.open, false);
+  assert.equal(dialog.querySelector('h2').textContent, 'Switch account');
+  assert.equal(dialog.querySelector('.ap-team-open-section button').textContent, 'Switch to ' + member.username);
+  assert.ok([...content.children].indexOf(dialog.querySelector('.ap-team-open-section')) < [...content.children].indexOf(manage));
+  assert.equal(dialog.querySelector('[name=role]'), null); assert.equal(dialog.querySelector('.ap-team-role').textContent, 'TEAM');
+  assert.equal(h.api.calls.filter(call => call.method === 'POST').length, 0);
+  dialog.querySelector('.ap-team-close').click(); assert.equal(h.doc.activeElement, card); assert.equal(h.workspace.inert, false);
+  assert.deepEqual(h.navigations, []);
+});
+
+test('Menu switches through the real session API and returns to ADMIN in place without a logout redirect', async t => {
+  const h = await harness(t, { page: 'admin-mobile-menu.html' }), dialog = await h.open(), events = [];
+  h.window.addEventListener('pure-admin-auth-change', event => events.push(clone(event.detail)));
+  dialog.querySelector('.ap-team-open-section button').click(); await tick();
+  assert.deepEqual(writes(h.api, 'team_view_start').map(call => call.body), [{ action: 'team_view_start', account_id: member.id }]);
+  assert.equal(h.auth.role, 'TEAM'); assert.equal(h.auth.username, member.username);
+  assert.deepEqual([...h.auth.workspaces], ['orders', 'inventory']);
+  assert.equal(h.doc.getElementById('pm-menu').hidden, false); assert.equal(h.doc.getElementById('pm-username').textContent, member.username);
+  assert.equal(h.doc.getElementById('pm-role').textContent, 'Team'); assert.match(h.doc.getElementById('pm-account-hint').textContent, /Return to administrator/);
+  assert.equal(h.doc.querySelector('.ap-team-dialog'), null); assert.equal(h.doc.querySelector('.ap-team-view').hidden, false);
+  assert.ok(events.some(event => event.authenticated === false && event.transitioning === true));
+  assert.deepEqual(h.navigations, []); assert.equal(h.window.location.pathname, '/admin-mobile-menu.html');
+  const visible = [...h.doc.querySelectorAll('[data-admin-workspace]')].filter(node => !node.hidden).map(node => node.dataset.adminWorkspace);
+  assert.deepEqual(visible, ['orders', 'inventory']);
+  h.doc.getElementById('pm-account-open').click(); await tick();
+  assert.equal(writes(h.api, 'team_view_stop').length, 1); assert.equal(h.auth.role, 'ADMIN'); assert.equal(h.auth.username, owner.username);
+  assert.equal(h.doc.getElementById('pm-role').textContent, 'Administrator'); assert.equal(h.doc.querySelector('.ap-team-view').hidden, true);
+  assert.deepEqual(h.navigations, []); assert.equal(h.doc.getElementById('pm-menu').hidden, false);
+  assert.equal(writes(h.api).length, 0); assert.equal(writes(h.api, 'password_login').length, 0); assert.equal(writes(h.api, 'request_setup').length, 0);
+});
+
+test('Menu management saves only explicitly submitted account details and uses the existing CSRF session', async t => {
+  const h = await harness(t, { page: 'admin-mobile-menu.html' }), dialog = await h.open(), manage = dialog.querySelector('.ap-team-manage');
+  manage.open = true;
+  dialog.querySelector('[name=team_username]').value = 'updatedfixture';
+  assert.equal(writes(h.api).length, 0);
+  submit(h.window, dialog.querySelector('form[aria-label="Team login details"]')); await tick();
+  assert.deepEqual(writes(h.api)[0].body, { action: 'team_update', account_id: member.id, version: 1, username: 'updatedfixture', email: member.email });
+  assert.equal(writes(h.api)[0].headers.get('x-pure-admin-csrf'), 'csrf-fixture');
+  assert.equal(h.auth.username, owner.username); assert.equal(h.auth.role, 'ADMIN');
+  assert.equal(writes(h.api, 'team_view_start').length, 0); assert.equal(writes(h.api, 'request_setup').length, 0);
+});
+
+test('a real TEAM Menu keeps its identity visible without management, account lists, or an ADMIN return', async t => {
+  const api = apiFixture(); api.session = { username: member.username, role: 'TEAM', workspaces: ['orders', 'inventory'], can_manage_team: true, impersonating: null };
+  const h = await harness(t, { api, page: 'admin-mobile-menu.html' }), card = h.doc.getElementById('pm-account-open');
+  assert.equal(card.disabled, true); assert.equal(h.doc.getElementById('pm-username').textContent, member.username);
+  assert.equal(h.doc.querySelector('.ap-team-view').hidden, true);
+  card.click(); await tick(); assert.equal(h.doc.querySelector('.ap-team-dialog'), null);
+  assert.equal(api.calls.filter(call => call.url.endsWith('team_accounts')).length, 0);
+  await assert.rejects(h.auth.returnToAdmin(), /no ADMIN session/);
+  assert.equal(api.calls.filter(call => call.method === 'POST').length, 0); assert.deepEqual(h.navigations, []);
+});
+
+test('closing Menu account management fences a delayed account list and preserves account-card focus', async t => {
+  const api = apiFixture(); api.deferList = true;
+  const h = await harness(t, { api, page: 'admin-mobile-menu.html' }), dialog = await h.open();
+  assert.equal(dialog.getAttribute('aria-busy'), 'true');
+  dialog.querySelector('.ap-team-close').click(); assert.equal(h.doc.activeElement, h.doc.getElementById('pm-account-open'));
+  api.releaseList(); await tick();
+  assert.equal(h.doc.querySelector('.ap-team-dialog'), null); assert.equal(h.workspace.inert, false);
+  assert.equal(api.calls.filter(call => call.method === 'POST').length, 0);
+});
 
 test('a pending account switch completes before queued logout without exposing the intermediate account', async t => {
   const h = await harness(t), fetch = h.window.fetch; let release;

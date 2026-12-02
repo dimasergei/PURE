@@ -1,5 +1,8 @@
 /* Shared dashboard tokens also drive every Studio surface. */
 body.st-body { --st-bg:var(--ap-bg,#171717); --st-surface:var(--ap-panel,#222); --st-soft:var(--ap-panel-muted,#2a2a2a); --st-text:var(--ap-text,#ededed); --st-muted:var(--ap-muted,#a3a3a3); --st-line:var(--ap-border,#363636); --st-input:var(--ap-input,#222); --st-accent:var(--ap-accent,#f5f5f5); --st-on-accent:var(--ap-accent-text,#141414); }
+:root:not([data-admin-theme="light"]) body.st-body { --st-bg:#000; background:#000!important; }
+:root:not([data-admin-theme="light"]):has(body.st-body),
+:root:not([data-admin-theme="light"]) body.st-body .admin-page { background:#000!important; }
 /* Studio: a quiet work surface within the shared administration shell. */
 .st-body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, sans-serif !important; }
 .st-body :is(.st-conversation,.st-dialog,.st-history,.st-title,.st-connection,.st-summary) button { font-family: inherit !important; text-transform: none !important; letter-spacing: 0 !important; }
@@ -1084,6 +1087,6 @@ body.st-body #st-app .st-activity-toggle,body.st-body #st-app .st-activity-toggl
 .st-activity-toggle:active{opacity:.72}
 
 /* Task decisions remain available during an ongoing voice conversation. */
-.st-body .st-conversation.st-voice-active > .st-run-confirmation{order:2;flex:0 1 auto;align-self:center;width:calc(100% - 32px);max-width:760px;max-height:45%;overflow:auto;margin:0 auto 12px;border:0;border-radius:18px;background:var(--st-soft);padding:14px;font-size:14px}
+.st-body .st-conversation.st-voice-active > .st-run-confirmation{order:1;flex:0 1 auto;align-self:center;width:calc(100% - 32px);max-width:760px;max-height:35%;overflow:auto;margin:0 auto 8px;border:0;border-radius:18px;background:var(--st-soft);padding:14px;font-size:14px}
 .st-body .st-browser-confirmation > p{margin:4px 0 12px}
 .st-body .st-browser-confirmation .st-dialog-actions{margin-top:12px}

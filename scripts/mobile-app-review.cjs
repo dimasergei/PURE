@@ -2,8 +2,9 @@
 'use strict';
 
 // Synthetic layout review only. Every page request is fulfilled locally. No
-// production session or network is used. One non-persistent invoice-preview
-// calculation is fulfilled from a fixture; all other non-GET requests fail.
+// production session or network is used. An invoice-preview calculation and
+// isolated account-view transitions are fulfilled from fixtures. Every other
+// non-GET request fails; account edits and password/email actions are blocked.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -26,6 +27,11 @@ const items = [
   { id: '00000000-0000-4000-8000-000000000010', sku: 'EXAMPLE-10', product_name: 'Example stock item', strength: '10 mg', quantity: 36, minimum: 5, unit: 'vial', unit_cost: 12, currency: 'USD', location: 'Shelf A', notes: '', archived: false, version: 1 },
   { id: '00000000-0000-4000-8000-000000000011', sku: 'OTHER-5', product_name: 'Second stock item', strength: '5 mg', quantity: 3, minimum: 5, unit: 'vial', unit_cost: 8, currency: 'USD', location: 'Shelf B', notes: '', archived: false, version: 1 }
 ];
+const quantityItems = [
+  ['Example stock item', 20, 'vial'], ['Single count', 1, 'vial'],
+  ['Zero count', 0, 'vial'], ['Unknown count', null, 'pack'],
+  ['Large count', 2147483647, 'pack']
+].map(([product_name, quantity, unit], index) => ({ ...items[0], id: '00000000-0000-4000-8000-' + String(20 + index).padStart(12, '0'), sku: 'QUANTITY-' + (index + 1), product_name, quantity, unit }));
 const id = suffix => '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0');
 const address = { name: 'Synthetic Recipient', line1: '100 Example Street', line2: 'Suite 2', city: 'Toronto', region: 'ON', postal_code: 'M5V 2T6', country: 'CA' };
 const recipient = { name: address.name, street1: address.line1, street2: address.line2, city: address.city, state: address.region, zip: address.postal_code, country: address.country };
@@ -97,9 +103,12 @@ const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
 const cases = [
   ['home', 'admin-mobile-home.html', 'ADMIN'],
   ['menu', 'admin-mobile-menu.html', 'ADMIN'],
+  ['menu-account', 'admin-mobile-menu.html', 'ADMIN'],
+  ['menu-account-narrow', 'admin-mobile-menu.html', 'ADMIN', 'dark', null, 320],
   ['orders', 'admin-orders.html', 'ADMIN'],
   ['products', 'admin-inventory.html', 'ADMIN'],
   ['products-saved-light', 'admin-inventory.html', 'ADMIN', 'light'],
+  ['products-quantity-values', 'admin-inventory.html', 'ADMIN', 'dark', null, 320],
   ['team-menu', 'admin-mobile-menu.html', 'TEAM']
 ];
 
@@ -238,7 +247,60 @@ async function capturePhonePolish(page, result, suffix) {
   process.stdout.write('PURE_UI_IMAGE:' + name + ':' + jpeg.toString('base64') + '\n');
 }
 
+async function reviewMenuAccount(page, result) {
+  const card = page.locator('#pm-account-open');
+  if (result.name === 'team-menu') {
+    assert.equal(await card.isDisabled(), true, 'An actual TEAM login cannot switch back to an administrator.');
+    assert.equal(await page.locator('.ap-team-view').isVisible(), false);
+    assert.equal(result.requests.some(request => request.path.includes('admin_auth=team_accounts')), false);
+    return;
+  }
+  if (!result.name.startsWith('menu-account')) return;
+  await page.waitForFunction(() => window.PureAdminAuth?.authenticated && !document.getElementById('pm-account-open').disabled);
+  await card.tap();
+  const dialog = page.locator('.ap-team-dialog[open]');
+  await dialog.waitFor();
+  await page.waitForFunction(() => document.querySelector('.ap-team-dialog[open]')?.getAttribute('aria-busy') === 'false');
+  assert.equal(await page.locator('.pm-page').evaluate(element => element.inert), true);
+  assert.equal(await dialog.locator('.ap-team-manage').evaluate(element => element.open), false);
+  assert.equal(await dialog.locator('[name=team_account]').inputValue(), id(500));
+  const bounds = await dialog.boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width, 'The account sheet must fit the phone.');
+  const audit = await page.evaluate(auditOrderTheme, '.ap-team-dialog');
+  assert.deepEqual(audit.issues, [], 'The account sheet must keep text and fields readable in the installed app.');
+  assert.deepEqual(audit.outside, []);
+  await capturePhonePolish(page, result, 'switch-account');
+  await dialog.getByRole('button', { name: 'Switch to previewteam', exact: true }).tap();
+  await page.waitForFunction(() => window.PureAdminAuth?.role === 'TEAM' && Boolean(window.PureAdminAuth?.impersonating));
+  assert.equal(new URL(page.url()).pathname, '/admin-mobile-menu.html', 'A valid account switch must keep Menu open.');
+  assert.equal(await page.locator('.ap-team-dialog').count(), 0);
+  assert.equal(await page.locator('#pm-username').innerText(), 'previewteam');
+  assert.equal(await page.locator('#pm-role').innerText(), 'Team');
+  assert.equal(await page.locator('.ap-team-view').isVisible(), true);
+  assert.equal(await page.locator('[data-admin-workspace=marketing]').isVisible(), false);
+  assert.equal(await page.locator('[data-admin-workspace=studio]').first().isVisible(), false);
+  assert.equal(await page.locator('[data-admin-workspace=orders]').isVisible(), true);
+  assert.equal(await page.locator('[data-admin-workspace=inventory]').isVisible(), true);
+  await capturePhonePolish(page, result, 'team-view');
+  await card.tap();
+  await page.waitForFunction(() => window.PureAdminAuth?.role === 'ADMIN' && !window.PureAdminAuth?.impersonating);
+  assert.equal(new URL(page.url()).pathname, '/admin-mobile-menu.html');
+  assert.equal(await page.locator('#pm-username').innerText(), 'previewadmin');
+  assert.equal(await page.locator('.ap-team-view').isVisible(), false);
+  await card.tap(); await dialog.waitFor();
+  await page.waitForFunction(() => document.querySelector('.ap-team-dialog[open]')?.getAttribute('aria-busy') === 'false');
+  await dialog.locator('.ap-team-manage > summary').tap();
+  assert.equal(await dialog.locator('[name=team_username]').inputValue(), 'previewteam');
+  assert.equal(await dialog.locator('[name=team_email]').inputValue(), 'team@example.test');
+  await capturePhonePolish(page, result, 'manage-account');
+  await dialog.locator('.ap-team-close').tap();
+  assert.equal(await card.evaluate(element => element === document.activeElement), true);
+  assert.equal(await page.locator('.pm-page').evaluate(element => element.inert), false);
+  assert.deepEqual(result.requests.filter(request => request.syntheticAccountView).map(request => request.action), ['team_view_start', 'team_view_stop']);
+}
+
 async function reviewPhonePolish(page, result) {
+  await reviewMenuAccount(page, result);
   const surface = locator => locator.evaluate(element => {
     const style = getComputedStyle(element), rect = element.getBoundingClientRect();
     return { outline: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, background: style.backgroundColor, radius: style.borderRadius, width: rect.width, height: rect.height };
@@ -266,10 +328,38 @@ async function reviewPhonePolish(page, result) {
     await row.waitFor();
     await row.scrollIntoViewIfNeeded();
     result.stockRowHeights = await page.locator('#iv-items > tr[data-item-id]').evaluateAll(rows => rows.map(element => element.getBoundingClientRect().height));
+    result.quantityControls = await page.locator('#iv-items .iv-quantity').evaluateAll(buttons => buttons.map(button => {
+      const text = [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      const range = document.createRange(); range.selectNodeContents(text);
+      const value = range.getBoundingClientRect(), unit = button.querySelector('.iv-count-unit').getBoundingClientRect(), rect = button.getBoundingClientRect();
+      return { value: text.textContent.trim(), unit: button.querySelector('.iv-count-unit').textContent, width: rect.width, height: rect.height,
+        valueWidth: value.width, unitWidth: unit.width, valueLines: range.getClientRects().length,
+        valueCenterOffset: Math.abs(value.left + value.width / 2 - rect.left - rect.width / 2),
+        unitCenterOffset: Math.abs(unit.left + unit.width / 2 - rect.left - rect.width / 2),
+        clipped: button.scrollWidth > button.clientWidth, left: rect.left, right: rect.right };
+    }));
+    for (const control of result.quantityControls) {
+      assert.ok(control.width >= 44 && control.height >= 44, 'Quantity controls retain a full phone touch target.');
+      assert.ok(control.width <= Math.max(44, Math.max(control.valueWidth, control.unitWidth) + 20), 'The quantity box must fit its count and unit instead of stretching to the status width.');
+      assert.ok(control.valueCenterOffset <= 1 && control.unitCenterOffset <= 1, 'Count and unit must both be centered inside the quantity box.');
+      assert.equal(control.valueLines, 1, 'Large counts must remain on one readable line.');
+      assert.equal(control.clipped, false, 'Quantity text must remain inside the control.');
+    }
     await capturePhonePolish(page, result, 'compact-stock');
     assert.ok(result.stockRowHeights.length > 0 && result.stockRowHeights.every(height => height <= 115), 'Normal stock rows must stay compact at phone width: ' + result.stockRowHeights.join(', '));
     assert.equal(await row.locator('.iv-row-actions').isVisible(), false);
     assert.equal(await row.locator('.iv-count-unit').innerText(), 'vials');
+    if (result.name === 'products-quantity-values') {
+      assert.deepEqual(result.quantityControls.map(control => control.value).sort(), ['0', '1', '2,147,483,647', '20', '—'].sort());
+      assert.equal(result.quantityControls.find(control => control.value === '1').unit, 'vial');
+      assert.equal(result.quantityControls.find(control => control.value === '2,147,483,647').unit, 'packs');
+      await page.locator('#iv-items .iv-quantity').filter({ hasText: '2,147,483,647' }).tap();
+      await page.locator('#iv-adjuster[open]').waitFor();
+      assert.equal(await page.locator('#iv-current-quantity').innerText(), '2,147,483,647');
+      assert.equal(await page.locator('#iv-adjust-quantity').evaluate(element => element === document.activeElement), true);
+      await capturePhonePolish(page, result, 'large-count-adjuster');
+      await page.locator('#iv-adjuster .iv-close').tap();
+    }
     const target = await surface(more);
     assert.ok(target.width >= 44 && target.height >= 44, 'More actions needs a full phone touch target.');
     await more.tap();
@@ -441,10 +531,14 @@ async function reviewInterac(page, capture) {
   await capture('interac-preview-review', '.pica-final-review');
 }
 
-async function runCase(browser, nativeBootstrap, name, filename, role, savedTheme = 'dark', detailKind = null) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 690 }, screen: { width: 390, height: 690 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', serviceWorkers: 'block' });
+async function runCase(browser, nativeBootstrap, name, filename, role, savedTheme = 'dark', detailKind = null, width = 390) {
+  const context = await browser.newContext({ viewport: { width, height: 690 }, screen: { width, height: 690 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark', serviceWorkers: 'block' });
   const errors = [], requests = [], blocked = [], missingAssets = [], unmockedApi = [];
   const result = { name, filename, role, savedTheme, engine, detailKind, synthetic: true, metrics: null, captures: [], failures: [], errors, blocked, missingAssets, unmockedApi, requests };
+  const ownerMenu = filename === 'admin-mobile-menu.html' && role === 'ADMIN';
+  const member = { id: id(500), username: 'previewteam', email: 'team@example.test', role: 'TEAM', active: true, version: 1 };
+  let effectiveRole = role, impersonating = null;
+  const session = () => ({ authenticated: true, csrf_token: 'synthetic-preview-token', expires_at: '2099-01-01T00:00:00Z', role: effectiveRole, username: effectiveRole === 'ADMIN' ? 'previewadmin' : 'previewteam', workspaces: effectiveRole === 'ADMIN' ? ['orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'], password_configured: true, can_manage_team: ownerMenu, impersonating });
   try {
     await context.addInitScript({ content: `
       if (location.origin === ${JSON.stringify(origin)}) {
@@ -459,6 +553,20 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
       if (url.origin !== origin) {
         blocked.push({ method: request.method(), url: url.origin + url.pathname });
         return respond(404, { error: 'Synthetic preview blocks external network requests.' });
+      }
+      // Exercise the actual account client against a local session fixture. No
+      // account credentials, permissions, or production cookies are changed.
+      if (name.startsWith('menu-account') && request.method() === 'POST' && url.pathname === '/api/customer-config' && url.searchParams.get('admin_auth') === 'session') {
+        let body; try { body = request.postDataJSON(); } catch {}
+        const csrf = request.headers()['x-pure-admin-csrf'] === 'synthetic-preview-token';
+        const start = csrf && effectiveRole === 'ADMIN' && body?.action === 'team_view_start' && body.account_id === member.id && Object.keys(body).length === 2;
+        const stop = csrf && Boolean(impersonating) && body?.action === 'team_view_stop' && Object.keys(body).length === 1;
+        if (start || stop) {
+          effectiveRole = start ? 'TEAM' : 'ADMIN';
+          impersonating = start ? { account_id: member.id, username: member.username, admin_username: 'previewadmin' } : null;
+          requests.push({ method: 'POST', path: url.pathname + url.search, action: body.action, syntheticAccountView: true });
+          return respond(200, { ...session(), return_to: '/admin-orders.html' });
+        }
       }
       // This POST calculates a preview only. Its response is synthetic, and
       // route.fulfill prevents even this request from reaching the network.
@@ -478,7 +586,10 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
       if (url.pathname.startsWith('/api/')) {
         requests.push({ method: request.method(), path: url.pathname + url.search });
         if (url.searchParams.get('admin_auth') === 'session') {
-          return respond(200, { authenticated: true, csrf_token: 'synthetic-preview-token', expires_at: '2099-01-01T00:00:00Z', role, username: role === 'ADMIN' ? 'previewadmin' : 'previewteam', workspaces: role === 'ADMIN' ? ['orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'], password_configured: true, can_manage_team: false });
+          return respond(200, session());
+        }
+        if (url.pathname === '/api/customer-config' && url.searchParams.get('admin_auth') === 'team_accounts' && ownerMenu && effectiveRole === 'ADMIN') {
+          return respond(200, { accounts: [member] });
         }
         const view = url.searchParams.get('view');
         const selectedOrder = Object.values(detailOrders).find(order => order.id === url.searchParams.get('id'));
@@ -496,7 +607,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
           const rows = url.searchParams.get('search') ? allOrders.filter(order => order.id === url.searchParams.get('search')) : allOrders;
           return respond(200, { orders: rows, pagination: { page: 1, page_size: 25, total: rows.length, has_previous: false, has_next: false }, overview: { orders: allOrders.length, needs_fulfillment: 3, pending_payment: 2, paid_order_value: [{ currency: 'USD', total_cents: 21400 }, { currency: 'CAD', total_cents: 42375 }] } });
         }
-        if (url.searchParams.get('inventory') === '1') return respond(200, { items });
+        if (url.searchParams.get('inventory') === '1') return respond(200, { items: name === 'products-quantity-values' ? quantityItems : items });
         if (url.pathname.includes('notification') || url.searchParams.get('view') === 'notifications') return respond(200, { notifications: [], pagination: { total: 0 } });
         unmockedApi.push(url.pathname + url.search);
         return respond(404, { error: 'Synthetic preview has no fixture for this endpoint.' });
@@ -532,7 +643,7 @@ async function runCase(browser, nativeBootstrap, name, filename, role, savedThem
     if (missingAssets.length) result.failures.push('Missing production assets: ' + missingAssets.join(', '));
     if (result.metrics.documentWidth > result.metrics.viewport + 1) result.failures.push('The mobile page overflows its viewport.');
     if (name === 'home' && !(result.metrics.reportPeriodHeight >= 44)) result.failures.push('The report-period selector is too short for the phone interface.');
-    if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(8, 8, 8)' || result.metrics.canvas.body !== 'rgb(8, 8, 8)') result.failures.push('The installed-app canvas did not stay dark.');
+    if (result.metrics.canvas.colorScheme !== 'dark' || result.metrics.canvas.root !== 'rgb(0, 0, 0)' || result.metrics.canvas.body !== 'rgb(0, 0, 0)') result.failures.push('The installed-app canvas did not stay black.');
     if (detailKind === 'interac' && result.requests.filter(request => request.syntheticPreviewOnly).length !== 1) result.failures.push('The actual invoice preview calculation was not exercised exactly once.');
     const png = path.join(output, name + '.png');
     await page.screenshot({ path: png, fullPage: false });
@@ -563,11 +674,13 @@ async function main() {
   const results = [];
   try {
     await checkAudit(browser);
-    for (const values of cases) results.push(await runCase(browser, nativeBootstrap, ...values));
-    for (const kind of Object.keys(detailOrders)) results.push(await runCase(browser, nativeBootstrap, 'order-' + kind, 'admin-orders.html', 'ADMIN', 'dark', kind));
+    const selected = new Set((process.env.PURE_UI_CASES || '').split(',').filter(Boolean));
+    const scenarios = [...cases, ...Object.keys(detailOrders).map(kind => ['order-' + kind, 'admin-orders.html', 'ADMIN', 'dark', kind])];
     // The exact same expanded states must remain dark even with an old saved
     // light preference: native document-start injection owns the app theme.
-    results.push(await runCase(browser, nativeBootstrap, 'order-paid-saved-light', 'admin-orders.html', 'ADMIN', 'light', 'paid'));
+    scenarios.push(['order-paid-saved-light', 'admin-orders.html', 'ADMIN', 'light', 'paid']);
+    for (const name of selected) assert.ok(scenarios.some(values => values[0] === name), 'Unknown mobile review case: ' + name);
+    for (const values of scenarios) if (!selected.size || selected.has(values[0])) results.push(await runCase(browser, nativeBootstrap, ...values));
   }
   finally { await browser.close(); }
   await fs.writeFile(path.join(output, 'results.json'), JSON.stringify(results, null, 2) + '\n');

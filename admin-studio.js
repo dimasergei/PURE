@@ -16,6 +16,8 @@
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null, cloudBrowser = null;
   let voiceState = { conversation: false, listening: false, speaking: false };
+  let voiceLiveTranscript = null, voiceSendQueue = Promise.resolve(), runReconciliation = null;
+  const voiceReplacedRuns = new Set();
   let pendingWorkspaceRoute = location.hash === '#connections' ? 'connections' : null;
   let composerValue = null, composerLayout = '', replyPaint = null, replyFrame = null, thinkHarder = false, addMenuAnimation = null;
   let reasoningEffort = 'high', modelPopoverAnimation = null;
@@ -32,7 +34,8 @@
   const providerReady = id => !dualProvider() ? readyToSend() : state.status.providers.some(p=>p.id===id&&p.connected);
   const providerName = id => id === 'openai' ? 'OpenAI' : id === 'both' ? 'OpenAI + Venice' : 'Venice';
   const creditLabel = () => state.routing.mode==='fixed_paid' ? (state.routing.model_id?.startsWith('openai/')?'OpenAI credits':'Venice credits') : dualProvider() ? providerName(state.routing.provider_scope || 'venice')+' credits' : 'Venice credits';
-  const locked = () => Boolean(state.busy || state.loading || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active());
+  const reconcilingRun = () => Boolean(runReconciliation && !runReconciliation.done && runReconciliation.epoch === state.epoch && runReconciliation.selection === state.selection && runReconciliation.threadId === state.thread.id);
+  const locked = () => Boolean(state.busy || state.loading || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active() || reconcilingRun());
   const currentDraftKey = () => state.thread.id || 'new';
   const modelName = id => state.models.find(model => model.id === id)?.name || Object.values(defaultModels).find(model => model.id === id)?.name || id || 'Choose a model';
   const displayModelName = name => name.replace(/^[^/:]+\/(?=[^/]+$)/, '').replace(/^[^:]{1,32}:\s+/, '').replace(/\s*(?:\(free\)|:free)$/i, '').replace(/\s+/g, ' ').trim();
@@ -271,7 +274,7 @@
     if (!allowed()) return 'Sign in to Studio to start a voice conversation.';
     if ($('input').value.trim()) return 'Send or clear the existing message draft before starting a voice conversation.';
     if (files?.selected().length) return 'Send or remove the attached files before starting a voice conversation.';
-    if (locked()) return 'Finish or stop the current task before starting a voice conversation.';
+    if (locked() && !voice?.isOpen()) return 'Finish or stop the current task before starting a voice conversation.';
     if (!readyToSend()) return 'Connect a model provider before starting a voice conversation.';
     if (routingProblem()) return routingProblem();
     if (files?.busy()) return 'Wait for the file upload to finish.';
@@ -554,6 +557,22 @@
     frame.article.hidden = !text; markdown(frame.article.querySelector('.st-message-content'), text); frame.painted = text;
     if (follow) timeline.scrollTop = timeline.scrollHeight;
   }
+  function renderVoiceTranscript() {
+    const container = $('messages'), existing = container.querySelector('.st-voice-transcript');
+    if (!voiceLiveTranscript?.text) { existing?.remove(); $('empty').hidden = state.thread.messages.length > 0 || state.loading; return; }
+    const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
+    const article = existing || node('article', 'st-message is-user st-voice-transcript');
+    article.dataset.voiceTurn = voiceLiveTranscript.turnId; article.setAttribute('aria-label', 'Your live voice message');
+    let content = article.querySelector('.st-message-content');
+    if (!content) { content = node('div', 'st-message-content'); article.append(content); }
+    content.textContent = voiceLiveTranscript.text; if (!existing) container.append(article);
+    $('empty').hidden = true; if (follow) timeline.scrollTop = timeline.scrollHeight;
+  }
+  function receiveVoiceTranscript(text, details = {}) {
+    if (text) voiceLiveTranscript = { text, turnId: details.turnId };
+    else if (!details.turnId || voiceLiveTranscript?.turnId === details.turnId) voiceLiveTranscript = null;
+    renderVoiceTranscript();
+  }
   function renderMessages(scroll = false) {
     // The full render below already includes the latest in-memory text. A queued
     // paint must not revisit detached nodes or a subsequently selected thread.
@@ -574,6 +593,7 @@
       replyActions(article,message,index); $('messages').append(article);
       const origin=state.thread.branch_info; if(origin && origin.count===index+1){ const divider=node('div','st-branch-origin','Continued from '); divider.append(button(origin.title,'',()=>void selectThread(origin.id))); $('messages').append(divider); }
     }
+    renderVoiceTranscript();
     if (scroll || atBottom) timeline.scrollTop = timeline.scrollHeight;
   }
   function render(scroll = false) { connection(); controls(); renderHistory(); renderMessages(scroll); renderRun(); }
@@ -910,8 +930,9 @@
         // Keep that single update instead of a generic waiting line beside it.
         if (run.status === 'waiting' && run.wait_reason === 'awaiting_tool' && run.device_wait?.step_id === step.id && waits.get(step.id) > update.seq) continue;
         const stepState = activityStepState(step, run), presenter = window.PureStudioModules.activity;
-        entries.push({ key: update.key, seq: update.seq, message: presenter?.summary(step, stepState) || presenter?.present(step, stepState)?.label || 'Working on this step.', app: step.app, state: stepState.state });
-      } else if (update.kind === 'progress' && update.message) {
+        entries.push({ key: update.key, seq: update.seq, message: presenter?.summary(step, stepState) || presenter?.present(step, stepState)?.label || 'Working on this step.', app: step.app, state: stepState.state,
+          elapsed_ms: stepState.state === 'running' && run.progress?.phase === 'tool' && run.progress.step_id === step.id ? run.progress.elapsed_ms : null });
+      } else if (update.kind === 'progress' && update.phase === 'waiting' && update.message) {
         const step = update.step_id && steps.get(update.step_id);
         // Once a receipt arrives, show the verified result instead of retaining
         // a stale "still waiting" heartbeat for the same operation.
@@ -919,8 +940,29 @@
         entries.push({ key: update.key, seq: update.seq, message: update.message, app: update.app || step?.app, elapsed_ms: update.elapsed_ms, state: 'progress' });
       }
     }
-    if (!entries.length && run.progress?.message) entries.push({ key: 'preparing', message: run.progress.message, state: 'progress' });
     return entries.filter((entry, index) => !index || entry.message !== entries[index - 1].message).slice(-3);
+  }
+  function acceptRunCommentary(update, run) {
+    if (run.thread_id !== state.thread.id || !run.request_id || !update.text) return;
+    const messages = state.thread.messages;
+    const matching = item => item.role === 'assistant' && item.request_id === run.request_id;
+    const sameText = item => [...item.content.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')].slice(0, 64000).join('').trim() === update.text;
+    if (messages.some(item => matching(item) && item.commentary_key === update.key)) return;
+    // A thread read already includes committed tool-turn paragraphs. Associate
+    // replayed events with those saved messages before considering a new one.
+    let message = messages.find(item => matching(item) && item.status !== 'pending' && !item.commentary_key && sameText(item));
+    if (message) { message.commentary_key = update.key; return; }
+    const pending = messages.findLast(item => matching(item) && item.status === 'pending');
+    if (pending && (!pending.content || sameText(pending))) message = pending;
+    else {
+      message = { role: 'assistant', request_id: run.request_id };
+      const index = pending ? messages.indexOf(pending) : messages.length;
+      messages.splice(index, 0, message);
+    }
+    message.content = update.text; message.status = 'completed'; message.commentary_key = update.key;
+    message.model ||= run.route?.model || run.selected_model || '';
+    if (replyFrame?.message === message) clearReplyPaint();
+    renderMessages();
   }
   function positionBrowserActivity(chip = document.querySelector('.st-browser-activity'), activity = $('run').querySelector('.st-activity')) {
     for (const review of document.querySelectorAll('.st-run-confirmation')) {
@@ -1052,7 +1094,7 @@
     try { const result = await api('runs&thread_id=' + encodeURIComponent(threadId)); if (!current()) return; const list = result.runs || []; const run = list.find(item => !['completed', 'failed', 'cancelled'].includes(item.status)) || list[0]; if (run) { if (state.modeRevision === modeRevision && ['chat', 'work'].includes(run.mode) && state.mode !== run.mode) { state.mode = run.mode; state.routing = defaultRouting(run.mode); thinkHarder = false; } await runs.load(run.id); } else renderRun(); }
     catch (error) { if (current()) notice('Saved work activity could not be loaded. ' + failure(error), true); }
   }
-  async function sendRun(retryText) {
+  async function sendRun(retryText, options = {}) {
     const entered = typeof retryText === 'string' ? retryText : $('input').value.trim(), attachments = files?.selected() || [];
     if ((!entered && !attachments.length) || locked() || !allowed() || !readyToSend() || files?.busy()) return false;
     if (routingProblem()) { notice(routingProblem(), true); return false; }
@@ -1061,7 +1103,7 @@
     if ([...message].length > state.limits.message) { notice('Keep this message within ' + state.limits.message.toLocaleString() + ' characters.', true); return false; }
     const epoch = state.epoch, selection = state.selection, mode = state.mode, revision = ++state.runRevision, current = () => alive(epoch, selection) && state.runRevision === revision;
     let workContext = null;
-    state.preparing = { id: '', status: 'starting', mode, progress: { phase: 'preparing', message: mode === 'work' ? 'Checking the enabled connections for this task.' : 'Preparing your message.' } };
+    state.preparing = { id: '', status: 'starting', mode, progress: { phase: 'preparing' } };
     state.busy = true; notice(); controls(); renderRun();
     try {
       if (mode === 'work') {
@@ -1069,15 +1111,19 @@
         workContext = await workspace.prepareRun();
         if (!current()) return false;
       }
+      if (options.signal?.aborted || options.dispatchSignal?.aborted) { state.preparing = null; state.busy = false; controls(); renderRun(); return false; }
       if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: (message || attachments[0].name).replace(/\s+/g, ' ').slice(0, 72) });
     }
     catch (error) { if (current()) { state.preparing = null; state.busy = false; notice(failure(error) + (error.code === 'REQUEST_TIMEOUT' ? ' Your message was not submitted; your draft is still here.' : ''), true); controls(); renderRun(); } return false; }
     if (!current()) return false;
+    if (options.signal?.aborted || options.dispatchSignal?.aborted) { state.preparing = null; state.busy = false; controls(); renderRun(); return false; }
     const requestId = crypto.randomUUID(), body = { request_id: requestId, thread_id: state.thread.id, thread_version: state.thread.version, mode, message: { text: message, attachment_ids: attachments.map(file => file.id) }, routing: requestRouting(), enabled_connection_ids: mode === 'work' ? workContext.enabled_connection_ids : [] };
     const project = mode === 'work' ? workContext.project : workspace?.project(); if (project) { body.project_id = project.id; body.project_version = project.version; }
     state.preparing = null; state.busy = false; $('input').value = ''; drafts.delete(currentDraftKey()); files?.clearSelection();
-    state.thread.messages.push({ role: 'user', content: message || 'Attached: ' + attachments.map(file => file.name).join(', '), request_id: requestId, status: 'completed' }, { role: 'assistant', content: '', status: 'pending', request_id: requestId }); render(true);
-    await runs.start(body); return true;
+    state.thread.messages.push({ role: 'user', content: message || 'Attached: ' + attachments.map(file => file.name).join(', '), request_id: requestId, status: 'completed' }, { role: 'assistant', content: '', status: 'pending', request_id: requestId });
+    if (options.turnId) receiveVoiceTranscript('', { turnId: options.turnId }); render(true);
+    const execution = runs.start(body); options.onAccepted?.({ accepted: true, requestId });
+    await execution; return true;
   }
 
   async function readEvents(response, callback, controller) {
@@ -1107,14 +1153,14 @@
     if (result.thread?.id !== threadId) throw new Error('The saved response did not match this conversation.');
     accept(result.thread); return true;
   }
-  async function send(retryText) {
+  async function send(retryText, options = {}) {
     const liveRun=steerable(), text=$('input').value.trim();
     if(liveRun&&text&&typeof retryText!=='string'){
       if(steerDraft?.sending)return false;
       if(steerDraft?.text!==text||steerDraft?.run!==liveRun.id)steerDraft={text,run:liveRun.id,id:crypto.randomUUID()};
       const draft=steerDraft;draft.sending=true;controls();try{const result=await api('run_steer',{run_id:draft.run,request_id:draft.id,text});if(runs?.snapshot()?.id===draft.run){if($('input').value.trim()===text)$('input').value='';$('messages').append(node('div','st-message st-user',text));notice('Instruction received.');runs.steered(draft.run,result);}steerDraft=null;return true;}catch(e){notice(failure(e),true);return false;}finally{draft.sending=false;controls();}
     }
-    if (enhanced()) return sendRun(retryText);
+    if (enhanced()) return sendRun(retryText, options);
     const message = typeof retryText === 'string' ? retryText : $('input').value.trim();
     if (!message || locked() || !allowed()) return false;
     if (!readyToSend()) { notice('Connect Venice AI on the server before sending. You can still prepare this conversation.'); return false; }
@@ -1125,13 +1171,16 @@
       if (!state.thread.id || state.thread.title === 'New conversation') await persist({ title: message.replace(/\s+/g, ' ').slice(0, Math.min(72, state.limits.title)) });
     } catch (error) { if (alive(epoch, selection)) { state.busy = false; notice(failure(error), true); render(); } return false; }
     if (!alive(epoch, selection)) return false;
+    if (options.signal?.aborted || options.dispatchSignal?.aborted) { state.busy = false; controls(); return false; }
     const requestId = crypto.randomUUID(), threadId = state.thread.id, model = state.thread.model, controller = new AbortController();
     const attempt = { controller, requestId, threadId, stopping: false, done: false, error: null };
     const body = { thread_id: threadId, version: state.thread.version, request_id: requestId, message, model, ...(!isFree(state.models.find(item => item.id === model)) ? { allow_paid: true } : {}) };
     const assistant = { role: 'assistant', content: '', status: 'pending', model, request_id: requestId };
     state.busy = false; state.streaming = attempt; $('input').value = ''; drafts.delete(currentDraftKey());
     state.thread.messages.push({ role: 'user', content: message, status: 'complete', request_id: requestId }, assistant);
+    if (options.turnId) receiveVoiceTranscript('', { turnId: options.turnId });
     streamStatus('Connecting to ' + modelName(model) + '…'); render(true);
+    options.onAccepted?.({ accepted: true, requestId });
     const active = () => alive(epoch, selection) && state.streaming === attempt;
     function paint() {
       attempt.paint = null; if (!active()) return;
@@ -1185,11 +1234,68 @@
       }
     } finally {
       clearPaint();
-      if (active()) { state.streaming = null; render(); if (state.thread.active_request) showRemoteRequest(); else if (attempt.done) voice?.completed([...state.thread.messages].reverse().find(item => item.role === 'assistant')?.content || ''); else voice?.settle?.({ status: attempt.stopping ? 'cancelled' : 'failed', message: assistant.error_message || '' }); }
+      if (active()) { state.streaming = null; render(); if (state.thread.active_request) showRemoteRequest(); else if (!attempt.voiceReplacing) { if (attempt.done) voice?.completed([...state.thread.messages].reverse().find(item => item.role === 'assistant')?.content || '', { requestId }); else voice?.settle?.({ status: attempt.stopping ? 'cancelled' : 'failed', message: assistant.error_message || '' }); } }
     }
     return true;
   }
   function stop() { if (state.preparing) { state.runRevision++; state.preparing = null; state.busy = false; notice('Stopped before submitting the task. Your draft is still here.'); controls(); renderRun(); return; } if (enhanced() && runs?.active()) { void runs.cancel(); return; } if (state.streaming && !state.streaming.stopping) { state.streaming.stopping = true; state.streaming.controller.abort(); streamStatus('Stopping and checking the saved response…'); controls(); } }
+
+  function sendVoiceMessage(text, options = {}) {
+    const epoch = state.epoch, selection = state.selection;
+    const current = () => alive(epoch, selection) && voice?.isOpen() && !options.signal?.aborted && !options.dispatchSignal?.aborted;
+    // Queue only submission acknowledgements. Long model/tool execution remains
+    // independent, so a later utterance can steer the same running Work task.
+    const execute = async () => {
+      if (!current() || typeof text !== 'string' || !text.trim()) return false;
+      const blocked = voiceBlockReason(); if (blocked) throw new Error(blocked);
+      const waitFor = async predicate => {
+        const deadline = Date.now() + 12000;
+        while (current() && !predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
+        if (!current()) return false;
+        if (!predicate()) throw new Error('The previous response is still finishing. Your new instruction was not sent; please try again in a moment.');
+        return true;
+      };
+      const reconciled = async () => {
+        const value = runReconciliation;
+        if (!value || value.epoch !== epoch || value.selection !== selection || value.threadId !== state.thread.id) return current();
+        if (!await waitFor(() => value.done)) return false;
+        if (value.error) throw new Error('The saved conversation could not be checked. Reload this chat before sending the next voice instruction.');
+        return current();
+      };
+      if (!await reconciled()) return false;
+      if (state.preparing || runs?.active() && !runs.snapshot()?.id) if (!await waitFor(() => !state.preparing && (!runs?.active() || Boolean(runs.snapshot()?.id)))) return false;
+      const liveRun = steerable();
+      if (liveRun) {
+        if (text.length > 4000) throw new Error('Keep a spoken instruction to the running task under 4,000 characters. This instruction was not sent.');
+        const requestId = crypto.randomUUID();
+        const result = await api('run_steer', { run_id: liveRun.id, request_id: requestId, text });
+        if (!alive(epoch, selection)) return false;
+        state.thread.messages.push({ role: 'user', content: text, request_id: requestId, status: 'completed' });
+        receiveVoiceTranscript('', { turnId: options.turnId }); runs.steered(liveRun.id, result); renderMessages(true);
+        return { accepted: true, requestId: liveRun.request_id };
+      }
+      if (runs?.active()) {
+        const run = runs.snapshot();
+        if (run?.mode !== 'chat' || !run.id) throw new Error('This task cannot accept another instruction yet. Review its status in chat.');
+        voiceReplacedRuns.add(run.id); await runs.cancel();
+        if (!current() || !await waitFor(() => !runs.active())) return false;
+        if (!await reconciled()) return false;
+        await reconcile(state.thread.id, epoch, selection);
+      } else if (state.streaming) {
+        state.streaming.voiceReplacing = true; stop();
+        if (!await waitFor(() => !state.streaming)) return false;
+      }
+      if (!current()) return false;
+      if (!await reconciled()) return false;
+      if (locked()) throw new Error('Studio is still checking the previous response. Your new instruction was not sent; please try again shortly.');
+      return new Promise((resolve, reject) => {
+        let accepted = false;
+        const onAccepted = value => { accepted = true; resolve(value); };
+        send(text, { ...options, onAccepted }).then(sent => { if (!accepted) resolve(sent === true); }).catch(error => { if (!accepted) reject(error); });
+      });
+    };
+    const submission = voiceSendQueue.then(execute, execute); voiceSendQueue = submission.catch(() => {}); return submission;
+  }
 
   async function loadModels() {
     const epoch = state.epoch, revision = ++modelsRevision; modelsLoading = true; modelDialogRefresh?.();
@@ -1236,14 +1342,15 @@
     locked, onNotice: notice
   };
   if (window.PureStudioModules?.voice) voice = window.PureStudioModules.voice({ ...moduleContext,
-    voiceHost: $('voice-session'),
+    voiceHost: $('voice-session'), composerInput: $('input'),
     voiceIdleTimeoutMs: 300000,
-    isVoiceWorkActive: () => Boolean(state.preparing || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active()),
+    isVoiceWorkActive: () => Boolean(state.preparing || state.streaming || state.thread.active_request || state.thread.active_run_id || runs?.active() || reconcilingRun()),
     fetchVoice: (body, signal) => auth.fetch('/api/customer-config?studio=voice_speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }),
     onTranscript: text => { $('input').value = [$('input').value.trim(), text].filter(Boolean).join('\n'); preserveDraft(); controls(); $('input').focus(); },
+    onLiveTranscript: receiveVoiceTranscript,
     latestReply: () => [...state.thread.messages].reverse().find(message => message.role === 'assistant')?.content || '',
     canSendVoice: () => !voiceBlockReason(), voiceBlockReason,
-    sendVoice: async text => { if (voiceBlockReason() || typeof text !== 'string' || !text.trim()) return false; return await send(text) === true; },
+    sendVoice: sendVoiceMessage,
     onState: value => { voiceState = value; $('voice-open').setAttribute('aria-pressed', String(value.readReplies)); $('voice-conversation').setAttribute('aria-pressed', String(Boolean(value.conversation))); $('voice-conversation').dataset.phase = value.phase || ''; controls(); }
   });
   if (window.PureStudioModules?.files) files = window.PureStudioModules.files({ ...moduleContext, attachments: $('attachments'), artifacts: $('artifacts') });
@@ -1251,7 +1358,8 @@
   if (window.PureStudioModules?.browser) cloudBrowser = window.PureStudioModules.browser({ ...moduleContext, run: () => runs?.snapshot(), resumeRun: () => runs?.resume() });
   let runPaint = null; const spokenRuns = new Set();
   if (window.PureStudioModules?.runs) runs = window.PureStudioModules.runs({ ...moduleContext,
-    onChange: run => { if (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT', 'browser_handoff', 'approval_required'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at)) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
+    onChange: run => { if (!voiceReplacedRuns.has(run?.id) && (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT', 'browser_handoff', 'approval_required'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at))) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
+    onCommentary: acceptRunCommentary,
     onText: (text, run) => {
       if (run.thread_id && run.thread_id !== state.thread.id) return;
       let message = state.thread.messages.findLast(item => item.role === 'assistant' && item.request_id === run.request_id && item.status === 'pending');
@@ -1269,8 +1377,13 @@
       if (run.thread_id && run.thread_id !== state.thread.id) return;
       if (replyFrame?.message.request_id === run.request_id) { if (typeof run.text === 'string') replyFrame.message.content = run.text; paintReply(); }
       const epoch = state.epoch, selection = state.selection, id = state.thread.id;
-      try { const result = savedThread ? { thread: savedThread } : await api('thread&id=' + encodeURIComponent(id)); if (!alive(epoch, selection)) return; accept(result.thread); render(); void files?.load(); if (run.status === 'completed' && !spokenRuns.has(run.id)) { spokenRuns.add(run.id); if (!options.replay) voice?.completed([...state.thread.messages].reverse().find(message => message.role === 'assistant' && message.request_id === run.request_id)?.content || run.text || ''); } }
-      catch (error) { if (alive(epoch, selection)) { const message = 'Reload this conversation to check the saved response. ' + failure(error); voice?.settle?.({ status: 'failed', message }); notice(message, true); } }
+      const currentRun = () => alive(epoch, selection) && (!runs?.snapshot()?.request_id || runs.snapshot().request_id === run.request_id);
+      if (!currentRun()) return;
+      const reconciliation = { epoch, selection, threadId: id, done: false, error: false };
+      runReconciliation = reconciliation; controls();
+      try { const result = savedThread ? { thread: savedThread } : await api('thread&id=' + encodeURIComponent(id)); if (!currentRun()) return; accept(result.thread); render(); void files?.load(); if (run.status === 'completed' && !spokenRuns.has(run.id)) { spokenRuns.add(run.id); if (!options.replay && !voiceReplacedRuns.has(run.id)) voice?.completed([...state.thread.messages].reverse().find(message => message.role === 'assistant' && message.request_id === run.request_id)?.content || run.text || '', { requestId: run.request_id }); } }
+      catch (error) { reconciliation.error = true; if (currentRun()) { const message = 'Reload this conversation to check the saved response. ' + failure(error); voice?.settle?.({ status: 'failed', message }); notice(message, true); } }
+      finally { reconciliation.done = true; if (runReconciliation === reconciliation && alive(epoch, selection)) controls(); }
     }
   });
   $('voice-open').hidden = !voice; $('voice-open').onclick = () => voice?.open($('voice-open')); $('voice-stop').onclick = () => voice?.stop();

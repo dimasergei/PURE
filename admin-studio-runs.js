@@ -73,10 +73,19 @@
       if (type === 'run_started') { accept(data.run); current.status = 'running'; current.thread_id = data.thread_id || current.thread_id; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; }
       else if (type === 'route_selected') { current.status = 'running'; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; current.text = ''; current.response_started = false; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
       else if (type === 'progress' && ['preparing', 'routing', 'model', 'tool', 'waiting', 'resuming'].includes(data.phase)) {
-        const message = cleanProgress(data.message);
-        if (message) {
-          const update = { key: [data.phase, data.step_id || '', message].join(':'), kind: 'progress', seq: value.seq, phase: data.phase, message, detail: cleanProgress(data.detail), elapsed_ms: Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 ? data.elapsed_ms : null, step_id: typeof data.step_id === 'string' ? data.step_id : null, app: apps.has(data.app) ? data.app : null };
-          current.progress = update; progress(update);
+        // Phase heartbeats describe runtime health, not assistant commentary.
+        // Suppress old stage prose too, when replaying an earlier saved run.
+        const message = data.phase === 'waiting' ? cleanProgress(data.message) : '';
+        const update = { key: [data.phase, data.step_id || '', message].join(':'), kind: 'progress', seq: value.seq, phase: data.phase, message, elapsed_ms: Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 ? data.elapsed_ms : null, step_id: typeof data.step_id === 'string' ? data.step_id : null, app: apps.has(data.app) ? data.app : null };
+        current.progress = update; if (message) progress(update);
+      }
+      else if (type === 'assistant_commentary' && typeof data.key === 'string' && /^model:\d{1,10}$/.test(data.key) && typeof data.text === 'string') {
+        const text = [...data.text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')].slice(0, 64000).join('').trim();
+        current.commentary_updates ||= [];
+        if (text && !current.commentary_updates.some(update => update.key === data.key)) {
+          const update = { key: data.key, text, seq: value.seq }; current.commentary_updates.push(update);
+          current.text = ''; current.response_started = false;
+          if (!hydrating) ctx.onCommentary?.(update, current);
         }
       }
       else if (type === 'text_delta' && typeof data.text === 'string') {
@@ -214,7 +223,11 @@
           const savedSeq = result.run?.last_seq ?? result.run?.last_event_seq;
           if (current && current.seq === savedSeq && typeof result.run.output_text === 'string') current.text = result.run.output_text;
         } finally { if (live(ticket)) hydrating = false; }
-        if (live(ticket) && current) { if (!terminal(current.status) && current.text) ctx.onText?.(current.text, current); else if (wasActive && terminal(current.status)) finished(null, { replay: true }); }
+        if (live(ticket) && current) {
+          for (const update of current.commentary_updates || []) ctx.onCommentary?.(update, current);
+          if (!terminal(current.status) && current.text) ctx.onText?.(current.text, current);
+          else if (wasActive && terminal(current.status)) finished(null, { replay: true });
+        }
         notify();
       } catch (error) { if (live(ticket)) ctx.onError?.(error); }
       finally { if (live(ticket)) { pending = false; notify(); if (current && (!terminal(current.status) || current.seq < (current.advertised_seq || 0))) void updates(ticket); } }

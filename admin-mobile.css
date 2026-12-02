@@ -11,3 +11,30 @@
 .pm-admin-label{border-inline-start:1px solid #353535;padding-inline-start:10px;font-family:Archivo,Arial,sans-serif!important;font-size:.8125rem;font-weight:650;line-height:1.2}
 .pm-form input:focus{border-color:#8196b5}
 html[data-admin-input-mode="pointer"] :is(button,a,input,select,textarea,summary):focus{outline:none!important}
+
+/* The Menu account card opens the same server-authorized team controls as the
+   workspaces, with switching first and optional account edits collapsed. */
+.pm-account-open{width:100%;border:0;background:transparent;color:inherit;text-align:left}
+.pm-account-open:disabled{opacity:1;cursor:default}
+#pm-account-hint{color:#c8c8c8;font-size:12px}
+body[data-mobile-page="menu"] dialog.ap-team-dialog{width:min(480px,calc(100vw - 28px));border-color:#424242;border-radius:24px;background:#1b1b1bf5;color:#f7f7f7;box-shadow:0 24px 90px #0008;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+body[data-mobile-page="menu"] .ap-team-dialog::backdrop{background:#0008;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+body[data-mobile-page="menu"] .ap-team-dialog-header{background:#1b1b1b;border-color:#383838}
+body[data-mobile-page="menu"] :is(.ap-team-description,.ap-team-field,.ap-team-access,.ap-team-eyebrow,.ap-team-hint,.ap-team-open-section>p){color:#bdbdbd}
+body[data-mobile-page="menu"] :is(.ap-team-dialog,.ap-team-view) button.ap-team-close{color:#eee}
+body[data-mobile-page="menu"] .ap-team-dialog :is(input,select){border-color:#4a4a4a;background:#252525;color:#fff;border-radius:11px;min-height:46px}
+body[data-mobile-page="menu"] .ap-team-role{border-color:#555;color:#eee}
+body[data-mobile-page="menu"] .ap-team-dialog button.ap-team-primary{border-color:#eee;background:#eee;color:#111}
+body[data-mobile-page="menu"] :is(.ap-team-dialog,.ap-team-view) button.ap-team-secondary{border-color:#555;background:#303030;color:#fff;border-radius:12px}
+body[data-mobile-page="menu"] .ap-team-dialog button.ap-team-text-button{color:#eee}
+body[data-mobile-page="menu"] :is(.ap-team-manage,.ap-team-password){border-color:#3a3a3a}
+body[data-mobile-page="menu"] .ap-team-manage{border-top:1px solid #3a3a3a}
+body[data-mobile-page="menu"] :is(.ap-team-manage,.ap-team-password)>summary{min-height:48px;padding:14px 0;color:#eee;cursor:pointer;font-size:14px;font-weight:600}
+body[data-mobile-page="menu"] .ap-team-manage>.ap-team-form{margin:4px 0 18px}
+body[data-mobile-page="menu"] .ap-team-status{border-color:#4a4a4a;background:#252525;color:#eee}
+body[data-mobile-page="menu"] .ap-team-status.is-error{border-color:#794747;color:#ffb9b9}
+body[data-mobile-page="menu"] .ap-team-dialog :is(button,input,select,summary):focus-visible{outline-color:#8196b5}
+.pm-page>.ap-team-view{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 18px;padding:14px;border:1px solid #484848;border-radius:16px;background:#1b1b1b}
+.pm-page .ap-team-view-copy strong{color:#fff;font-size:14px}
+.pm-page .ap-team-view-status{color:#ffb9b9}
+@media(prefers-reduced-motion:no-preference){body[data-mobile-page="menu"] .ap-team-dialog[open]{animation:pm-account-enter .16s ease-out}@keyframes pm-account-enter{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}}

@@ -93,7 +93,7 @@ struct PureRootView: View {
                                     .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 23))
                                     .overlay(RoundedRectangle(cornerRadius: 23).stroke(Color(white: 0.28), lineWidth: 1))
                             }.buttonStyle(.plain).accessibilityLabel("Open Studio assistant")
-                                .padding(.horizontal, 14).padding(.vertical, 8).background(Color(white: 0.035))
+                                .padding(.horizontal, 14).padding(.vertical, 8).background(Color.black)
                         }
                     }
                     .toolbar(model.signedIn ? .visible : .hidden, for: .tabBar)
@@ -101,7 +101,7 @@ struct PureRootView: View {
             }
         }
         .tint(.white)
-        .toolbarBackground(Color(white: 0.045), for: .tabBar)
+        .toolbarBackground(Color.black, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .onChange(of: model.selected) { previous, _ in model.pages[previous]?.background(); model.foreground() }
         .fullScreenCover(isPresented: $model.studioPresented, onDismiss: {
@@ -110,6 +110,8 @@ struct PureRootView: View {
             NavigationStack {
                 StudioPage(session: model.studio)
                     .navigationTitle("Studio").navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(Color.black, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button { model.studio.background(); model.studioPresented = false } label: { Image(systemName: "xmark") }
@@ -118,7 +120,7 @@ struct PureRootView: View {
                     }
             }
             .tint(.white)
-            .presentationBackground(Color(white: 0.035))
+            .presentationBackground(Color.black)
             .onAppear { model.pages[model.selected]?.background(); model.studio.foreground() }
         }
     }

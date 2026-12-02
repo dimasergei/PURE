@@ -74,6 +74,22 @@ async function review(browser, width, frames) {
     window.__voiceCaptures = []; window.__voicePlayback = 0;
     window.SpeechRecognition = class { constructor() { window.__voiceCaptures.push(this); } start() { this.started = true; this.onstart?.(); } abort() { this.aborted = true; } stop() { this.onend?.(); } };
     window.Audio = class { play() { this.onplaying?.(); if (this.src?.startsWith('blob:')) { window.__voicePlayback++; this.timer = setTimeout(() => this.onended?.(), 100); } return Promise.resolve(); } pause() { clearTimeout(this.timer); } load() {} removeAttribute(name) { delete this[name]; } };
+    window.PureNativeLifecycle = {};
+    let playbackTimer;
+    window.PureNative = { speech: { version:2, continuous:true, playback:true,
+      start(id) {
+        const emit = (type, values = {}) => dispatchEvent(new CustomEvent('pure-studio-speech', { detail:{ id, type, ...values } }));
+        let utterance = 1;
+        const capture = { id, started:true, onspeechstart:() => emit('speechstart'), onspeechend:() => emit('speechend'), onend() {},
+          onresult(event) { const result = event.results[0]; emit('result', { utterance, text:result[0].transcript, final:result.isFinal }); if (result.isFinal) utterance++; }
+        };
+        window.__voiceCaptures.push(capture); emit('start', { echoCancellation:true });
+      },
+      abort(id) { const capture = window.__voiceCaptures.find(item => item.id === id); if (capture) capture.aborted = true; },
+      stop(id) { this.abort(id); },
+      play(id) { window.__voicePlayback++; dispatchEvent(new CustomEvent('pure-studio-playback', { detail:{ id, type:'playing' } })); playbackTimer = setTimeout(() => dispatchEvent(new CustomEvent('pure-studio-playback', { detail:{ id, type:'ended' } })), 100); },
+      cancelPlayback() { clearTimeout(playbackTimer); }
+    } };
   });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
@@ -151,9 +167,15 @@ async function review(browser, width, frames) {
     await page.locator('#st-model-popover').waitFor({ state: 'hidden' });
     await page.locator('#st-add-open').click(); await page.locator('#st-think-harder').click();
     await page.locator('#st-voice-conversation').click(); await page.locator('.st-voice-orb[data-state="listening"]').waitFor();
-    const inlineVoice = await page.locator('#st-voice-session').evaluate(element => { const canvas=element.getBoundingClientRect(), orb=element.querySelector('.st-voice-orb').getBoundingClientRect(); return { visible: !element.hidden, modal: document.getElementById('st-dialog').open, inert: document.getElementById('st-app').inert, centerX:Math.abs(orb.x+orb.width/2-canvas.x-canvas.width/2), centerY:Math.abs(orb.y+orb.height/2-canvas.y-canvas.height/2), orbWidth:orb.width, controls:element.querySelectorAll('button').length, composerBottom: document.getElementById('st-composer').getBoundingClientRect().bottom, viewport: innerHeight, orbBorder: getComputedStyle(element.querySelector('.st-voice-orb')).borderWidth }; });
-    assert.equal(inlineVoice.visible, true); assert.equal(inlineVoice.modal, false); assert.equal(inlineVoice.inert, false); assert.ok(inlineVoice.centerX < 2 && inlineVoice.centerY < 2, 'The voice orb stays centered in the Studio canvas.'); assert.ok(inlineVoice.orbWidth <= 88); assert.equal(inlineVoice.controls,1); assert.ok(inlineVoice.composerBottom <= inlineVoice.viewport); assert.equal(inlineVoice.orbBorder, '0px');
-    await shot('voice'); await page.getByRole('button', { name: 'End voice conversation', exact: true }).click(); await page.locator('#st-voice-session').waitFor({ state: 'hidden' });
+    const inlineVoice = await page.locator('#st-voice-session').evaluate(element => { const canvas=element.getBoundingClientRect(), orb=element.querySelector('.st-voice-orb').getBoundingClientRect(), composer=document.getElementById('st-composer').getBoundingClientRect(), timeline=document.getElementById('st-timeline'); return { visible: !element.hidden, modal: document.getElementById('st-dialog').open, inert: document.getElementById('st-app').inert, centerX:Math.abs(orb.x+orb.width/2-canvas.x-canvas.width/2), orbWidth:orb.width, orbBottom:orb.bottom, hostHeight:canvas.height, controls:element.querySelectorAll('button').length, composerTop:composer.top, composerBottom:composer.bottom, viewport: innerHeight, timelineVisible:getComputedStyle(timeline).display !== 'none', timelineHeight:timeline.getBoundingClientRect().height, background:getComputedStyle(document.getElementById('st-conversation')).backgroundColor, bodyBackground:getComputedStyle(document.body).backgroundColor, composerBackground:getComputedStyle(document.getElementById('st-composer')).backgroundColor, orbBorder: getComputedStyle(element.querySelector('.st-voice-orb')).borderWidth }; });
+    assert.equal(inlineVoice.visible, true); assert.equal(inlineVoice.modal, false); assert.equal(inlineVoice.inert, false); assert.ok(inlineVoice.centerX < 2, 'The bottom bubble stays horizontally centered.'); assert.ok(inlineVoice.orbWidth <= 68 && inlineVoice.hostHeight < 110); assert.ok(inlineVoice.orbBottom < inlineVoice.composerTop && inlineVoice.composerTop-inlineVoice.orbBottom < 35, 'The bubble stays immediately above typing, leaving chat visible.'); assert.equal(inlineVoice.timelineVisible, true); assert.ok(inlineVoice.timelineHeight > 250); assert.equal(inlineVoice.background,'rgb(0, 0, 0)'); assert.equal(inlineVoice.bodyBackground,'rgb(0, 0, 0)'); assert.notEqual(inlineVoice.composerBackground, inlineVoice.background); assert.equal(inlineVoice.controls,1); assert.ok(inlineVoice.composerBottom <= inlineVoice.viewport); assert.equal(inlineVoice.orbBorder, '0px');
+    await shot('voice');
+    await page.evaluate(() => { const capture=window.__voiceCaptures.at(-1); capture.onspeechstart(); capture.onresult({ results:[{ 0:{transcript:'Compare the delivery dates for these orders'}, isFinal:false }] }); });
+    const liveTranscript=page.locator('#st-messages .st-message.is-user.st-voice-transcript'); await liveTranscript.waitFor(); assert.equal(await liveTranscript.textContent(),'Compare the delivery dates for these orders'); assert.equal(await page.locator('#st-input').inputValue(),'');
+    await page.evaluate(() => dispatchEvent(new CustomEvent('pure-studio-speech',{detail:{id:window.__voiceCaptures.at(-1).id,type:'level',level:.7}})));
+    const reactiveOrb = await page.locator('.st-voice-orb').evaluate(element => ({ level:Number(element.style.getPropertyValue('--st-voice-level')), animation:getComputedStyle(element).animationName, smoke:getComputedStyle(element.querySelector('span:nth-child(5)')).display }));
+    assert.ok(reactiveOrb.level > 0); assert.equal(reactiveOrb.animation,'none','Input volume controls the bubble scale without an unrelated breathing animation overriding it.'); assert.notEqual(reactiveOrb.smoke,'none'); await shot('voice-live-transcript');
+    await page.getByRole('button', { name: 'End voice conversation', exact: true }).click(); await page.locator('#st-voice-session').waitFor({ state: 'hidden' }); await liveTranscript.waitFor({ state:'detached' });
     await page.evaluate(() => { history.replaceState(null, '', '/admin-studio.html#connections'); dispatchEvent(new CustomEvent('pure-studio-route', { detail: { hash: '#connections' } })); });
     await page.locator('#st-workspace-tab-connections[aria-selected="true"]').waitFor(); await shot('connections');
     await page.locator('#st-dialog-close').click();
@@ -188,7 +210,7 @@ async function browserScenario(page, host, cloud, shot, voice) {
   const placement = await chip.evaluate(element => ({ parent: element.parentElement.id, inActivity: Boolean(element.closest('.st-activity')), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height, bodyWidth: document.body.scrollWidth, screen: innerWidth, orbState: document.querySelector('.st-voice-orb')?.dataset.state }));
   assert.ok(placement.height >= 36 && placement.height <= 64, 'The browser activity stays compact but tappable.');
   assert.ok(placement.bodyWidth <= placement.screen + 1);
-  if (voice) { assert.equal(placement.parent, 'st-conversation'); assert.equal(placement.orbState, 'thinking'); assert.equal(await page.getByRole('button', { name: 'End voice conversation', exact: true }).isVisible(), true); }
+  if (voice) { assert.equal(placement.parent, 'st-conversation'); assert.equal(placement.orbState, 'thinking'); assert.equal(await page.getByRole('button', { name: 'End voice conversation', exact: true }).isVisible(), true); assert.equal(await page.locator('.st-voice-orb span:nth-child(5)').evaluate(element => getComputedStyle(element).animationName), 'st-voice-drift', 'Real task activity keeps the internal smoke moving.'); }
   else assert.equal(placement.inActivity, true, 'Browser access belongs to ordinary task activity.');
   await shot(prefix + 'activity');
   const inputsBefore = calls('browser_input').length;

@@ -23,6 +23,16 @@ async function harness(t, api = fixture(), speech = false) {
   if (speech) {
     window.SpeechRecognition = class { constructor() { api.recognitions.push(this); } start() { this.started = true; this.onstart?.(); } stop() { this.onend?.(); } abort() { this.aborted = true; } };
     window.Audio = class { constructor() { this.paused = true; } play() { this.paused = false; if (this.src?.startsWith('blob:')) api.spoken.push(this); this.onplaying?.(); return Promise.resolve(); } pause() { if (!this.paused) api.speechCancelled++; this.paused = true; } load() {} removeAttribute(name) { delete this[name]; } };
+    if (speech === 'native') {
+      api.nativeCommands = []; window.PureNativeLifecycle = {};
+      api.nativeEvent = (type, values = {}, id = api.captureID) => window.dispatchEvent(new window.CustomEvent('pure-studio-speech', { detail: { id, type, ...values } }));
+      api.playbackEvent = (type, id = api.playbackID) => window.dispatchEvent(new window.CustomEvent('pure-studio-playback', { detail: { id, type } }));
+      window.PureNative = { speech: { version: 2, continuous: true, playback: true,
+        start(id) { api.captureID = id; api.nativeCommands.push({ type: 'start', id }); api.nativeEvent('start', { echoCancellation: true }); },
+        stop(id) { api.nativeCommands.push({ type: 'stop', id }); }, abort(id) { api.nativeCommands.push({ type: 'abort', id }); },
+        play(id) { api.playbackID = id; api.spoken.push({ id }); api.playbackEvent('playing'); }, cancelPlayback(id) { api.nativeCommands.push({ type: 'cancelPlayback', id }); api.speechCancelled++; }
+      } };
+    }
   }
   Object.defineProperty(window.navigator, 'clipboard', { value: { async writeText() {} } });
   for (let i = 0; i < sources.length; i++) { window.eval(sources[i]); if (i === 0) await window.PureAdminAuth.ready(); if (i === 1) window.document.dispatchEvent(new window.Event('DOMContentLoaded')); }
@@ -863,7 +873,7 @@ test('quiet progress updates do not repeatedly measure an unchanged composer', a
   h.window.getComputedStyle = function (element, ...args) { if (element === h.$('input')) measurements++; return computed.call(this, element, ...args); };
   for (let i = 1; i <= 20; i++) activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the request.', elapsed_ms: i * 15000 });
   await paintActivity(); assert.equal(measurements, 0, 'unchanged activity does not force textarea style/layout measurements');
-  assert.match(h.$('run').textContent, /Reviewing the request/); assert.equal(h.$('stop').disabled, false);
+  assert.doesNotMatch(h.$('run').textContent, /Reviewing the request/); assert.equal(h.$('run').querySelector('.st-activity-label').textContent, 'Thinking'); assert.equal(h.$('stop').disabled, false);
   h.$('input').value = 'Use the latest figures.'; h.$('input').dispatchEvent(new h.window.Event('input'));
   assert.equal(measurements, 1); assert.equal(h.$('send').disabled, false); assert.equal(h.$('composer').classList.contains('st-steering'), true);
   h.window.dispatchEvent(new h.window.Event('resize')); assert.equal(measurements, 2, 'viewport changes still remeasure the draft');
@@ -1012,7 +1022,7 @@ test('preflight is visible immediately and Stop prevents a delayed preparation f
   };
   const h = await harness(t, api); hold = true; h.doc.querySelector('[data-mode=work]').click();
   await h.send('Keep my request while preparing.');
-  assert.match(h.$('run').textContent, /Preparing.*Checking the enabled connections/s);
+  assert.equal(h.$('run').querySelector('.st-activity-label').textContent, 'Preparing'); assert.equal(h.$('run').querySelector('.st-progress-updates'), null);
   assert.equal(h.$('stop').hidden, false); assert.equal(h.$('stop').disabled, false);
   assert.equal(calls(api, 'run_start').length, 0);
   h.$('stop').click(); await settle();
@@ -1034,18 +1044,19 @@ test('live progress remains visible outside collapsed activity with real results
   activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the results and planning the next step.', elapsed_ms: 0 });
   await paintActivity();
   assert.match(progress().textContent, /Retrieved two orders from seven matching orders/);
-  assert.match(progress().textContent, /Reviewing the results/); assert.doesNotMatch(progress().textContent, /private-1|pagination|list_orders/);
+  assert.doesNotMatch(progress().textContent, /Reviewing the results|private-1|pagination|list_orders/);
   assert.equal(h.$('messages').querySelector('.is-assistant').hidden, true, 'The active task has one thinking indicator, not a duplicate blank reply.');
 });
 
-test('quiet heartbeats update one progress entry and untrusted progress text stays inert', async t => {
+test('quiet and legacy heartbeats keep the compact status without synthetic progress paragraphs', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Think through this request.'); const run = api.runs[0];
   for (const elapsed_ms of [0, 15000, 30000]) activityEvent(run, 'progress', { phase: 'model', message: 'Thinking through your request.', elapsed_ms });
   activityEvent(run, 'progress', { phase: 'private_reasoning', message: 'Should never be displayed.' });
   await paintActivity();
-  assert.equal(h.$('run').querySelectorAll('.st-progress-update').length, 1); assert.doesNotMatch(h.$('run').textContent, /Should never/);
+  assert.equal(h.$('run').querySelectorAll('.st-progress-update').length, 0); assert.doesNotMatch(h.$('run').textContent, /Should never|Thinking through your request/);
+  assert.equal(h.$('run').querySelector('.st-activity-label').textContent, 'Thinking');
   activityEvent(run, 'progress', { phase: 'model', message: '<img src=x onerror=alert(1)> is plain text.' }); await paintActivity();
-  assert.equal(h.$('run').querySelector('[onerror]'), null); assert.match(h.$('run').querySelector('.st-progress-updates').textContent, /<img/);
+  assert.equal(h.$('run').querySelector('[onerror]'), null); assert.equal(h.$('run').querySelector('.st-progress-updates'), null);
   api.finish(run); await paintActivity(); assert.equal(h.$('run').querySelector('.st-progress-updates'), null);
 });
 
@@ -1089,7 +1100,41 @@ test('online queued Chrome work uses factual queue copy and removes its stale wa
   activityEvent(run, 'tool_result', { step_id: id(96), name: 'computer_action', activity: 'browser_action', app: 'chrome', content: JSON.stringify({ tabs: [] }) });
   activityEvent(run, 'progress', { phase: 'model', message: 'Reviewing the completed browser result.' }); await paintActivity();
   assert.doesNotMatch(h.$('run').querySelector('.st-progress-updates').textContent, /queued browser step/);
-  assert.match(h.$('run').querySelector('.st-progress-updates').textContent, /Reviewing the completed browser result/);
+  assert.doesNotMatch(h.$('run').querySelector('.st-progress-updates').textContent, /Reviewing the completed browser result/);
+});
+
+test('model-authored progress stays in normal conversation through the next response and saved replay', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
+  h.doc.querySelector('[data-mode=work]').click(); await h.send('Compare the supplier dates.'); const run = api.runs[0];
+  const thread = api.threads.find(value => value.id === run.thread_id);
+  const note = 'The first source lists **seven days**. I will check the second supplier before ranking them.';
+  api.delta(run, note); await paintActivity();
+  thread.messages.push({ role: 'assistant', content: note, status: 'completed', request_id: run.request_id });
+  activityEvent(run, 'assistant_commentary', { key: 'model:0', text: note }); run.output_text = '';
+  activityEvent(run, 'tool_started', { step_id: id(98), name: 'read_file', activity: 'read_files' }); await paintActivity();
+  const paragraphs = () => [...h.$('messages').querySelectorAll('.is-assistant:not([hidden]) .st-message-content')].map(node => node.textContent);
+  assert.equal(paragraphs().length, 1); assert.match(paragraphs()[0], /first source lists seven days/);
+  assert.equal(h.$('messages').querySelector('.is-assistant').closest('.st-activity'), null);
+  assert.equal(h.$('messages').querySelector('.is-assistant strong').textContent, 'seven days');
+  activityEvent(run, 'route_selected', { model_id: run.selected_model }); api.delta(run, 'The final comparison is taking shape.'); await paintActivity();
+  assert.equal(paragraphs().length, 2); assert.match(paragraphs()[0], /first source lists seven days/); assert.equal(paragraphs()[1], 'The final comparison is taking shape.');
+  activityEvent(run, 'assistant_commentary', { key: 'model:0', text: note }); await paintActivity();
+  assert.equal(paragraphs().length, 2, 'A replayed commentary receipt does not duplicate or overwrite a newer response.');
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.equal(paragraphs().length, 2, 'The saved paragraph and restored current response remain separate without duplication.');
+  assert.match(paragraphs()[0], /first source lists seven days/); assert.equal(paragraphs()[1], 'The final comparison is taking shape.');
+  run.controller = null; api.finish(run); h.window.dispatchEvent(new h.window.Event('pageshow')); await paintActivity();
+  assert.equal(paragraphs().length, 2); assert.equal(calls(api, 'run_start').length, 1);
+});
+
+test('public commentary uses the normal safe markdown renderer and reasoning-only events stay hidden', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api); await h.send('Inspect this example.'); const run = api.runs[0];
+  const note = '<img src=x onerror=alert(1)> is source text, not a control.';
+  activityEvent(run, 'assistant_commentary', { key: 'model:0', text: note, reasoning_content: 'private chain of thought' });
+  activityEvent(run, 'reasoning_delta', { text: 'private chain of thought' }); await paintActivity();
+  assert.equal(h.$('messages').querySelector('[onerror]'), null); assert.equal(h.$('messages').querySelector('img'), null);
+  assert.match(h.$('messages').textContent, /is source text, not a control/); assert.doesNotMatch(h.$('messages').textContent, /private chain of thought/);
+  assert.equal(h.$('run').querySelector('.st-progress-updates'), null);
 });
 
 test('voice uses one centered orb and the primary X remains available while a task runs', async t => {
@@ -1111,4 +1156,112 @@ test('voice uses one centered orb and the primary X remains available while a ta
   assert.equal(h.$('voice-session').hidden, true);
   assert.equal(calls(api,'run_cancel').length, 0, 'ending voice leaves the requested task running');
   assert.equal(h.$('stop').hidden, false);
+});
+
+test('continuous voice paints interim user text in chat then the matching spoken assistant reply', async t => {
+  const api = fixture(), h = await harness(t, api, 'native'); h.$('voice-conversation').click();
+  api.nativeEvent('speechstart'); api.nativeEvent('result', { utterance: 1, text: '<img src=x onerror=alert(1)> Compare the orders', final: false });
+  const live = h.$('messages').querySelector('.st-message.is-user.st-voice-transcript');
+  assert.ok(live); assert.match(live.textContent, /Compare the orders/); assert.equal(live.querySelector('img'), null);
+  assert.equal(h.$('input').value, ''); assert.equal(calls(api, 'run_start').length, 0);
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the orders.', final: true }); await settle();
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('messages').querySelector('.st-voice-transcript'), null);
+  assert.equal(h.$('messages').querySelectorAll('.is-user').length, 1); assert.equal(h.$('messages').querySelector('.is-user').textContent, 'Compare the orders.');
+  const speech = calls(api, 'voice_speech'); assert.equal(speech.length, 1); assert.equal(speech[0].body.text, 'A useful result.');
+  assert.match(h.$('messages').querySelector('.is-assistant').textContent, /A useful result/); assert.equal(api.spoken.length, 1);
+  assert.equal(api.nativeCommands.filter(item => item.type === 'start').length, 1); assert.equal(api.nativeCommands.some(item => item.type === 'abort'), false);
+  api.playbackEvent('ended'); await settle(); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'listening');
+});
+
+test('continuous voice steers the existing Work task and keeps tool approval explicit', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body });
+    return new Response(JSON.stringify({ applied: true, run: clone(api.runs[0]) }), { headers: { 'content-type': 'application/json' } });
+  };
+  const h = await harness(t, api, 'native'); h.doc.querySelector('[data-mode=work]').click(); h.$('voice-conversation').click();
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the fulfillment options.', final: true }); await settle();
+  const run = api.runs[0]; assert.ok(run); assert.equal(run.mode, 'work');
+  api.nativeEvent('speechstart'); api.nativeEvent('result', { utterance: 2, text: 'Only include domestic options.', final: false });
+  assert.match(h.$('messages').querySelector('.st-voice-transcript').textContent, /domestic/);
+  api.nativeEvent('result', { utterance: 2, text: 'Only include domestic options.', final: true }); await settle();
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(calls(api, 'run_steer').length, 1); assert.equal(calls(api, 'run_steer')[0].body.run_id, run.id);
+  assert.equal(calls(api, 'run_approve').length, 0); assert.equal(calls(api, 'run_cancel').length, 0);
+  assert.match(h.$('messages').querySelectorAll('.is-user')[1].textContent, /Only include domestic options/);
+  assert.equal(api.nativeCommands.filter(item => item.type === 'start').length, 1); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'thinking');
+  h.$('voice-conversation').click(); assert.equal(calls(api, 'run_cancel').length, 0, 'X ends capture, not the authorized task');
+});
+
+test('a second voice question cancels and reconciles active Chat before submitting its replacement', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api, 'native'); h.$('voice-conversation').click();
+  api.nativeEvent('result', { utterance: 1, text: 'Explain the first option.', final: true }); await settle(); const first = api.runs[0];
+  api.mode = 'complete'; api.nativeEvent('speechstart'); api.nativeEvent('result', { utterance: 2, text: 'Actually, explain the second option.', final: true });
+  await new Promise(resolve => setTimeout(resolve, 160)); await settle();
+  assert.equal(calls(api, 'run_cancel').length, 1); assert.equal(calls(api, 'run_cancel')[0].body.run_id, first.id);
+  assert.equal(calls(api, 'run_start').length, 2); assert.equal(calls(api, 'run_steer').length, 0);
+  assert.equal(calls(api, 'run_start').at(-1).body.message.text, 'Actually, explain the second option.');
+  assert.equal(api.nativeCommands.filter(item => item.type === 'start').length, 1); assert.equal(api.spoken.length, 1);
+  assert.equal(h.$('voice-session').hidden, false); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'speaking');
+});
+
+for (const resumeBeforeRelease of [false, true]) test('paused voice invalidates queued steering without aborting issued Work, resume=' + resumeBeforeRelease, async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let releaseSteer;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body, signal: options.signal });
+    if (calls(api, 'run_steer').length === 1) return new Promise(resolve => { releaseSteer = () => resolve(new Response(JSON.stringify({ applied:true }), { headers:{ 'content-type':'application/json' } })); });
+    return new Response(JSON.stringify({ applied:true }), { headers:{ 'content-type':'application/json' } });
+  };
+  const h = await harness(t, api, 'native'); h.doc.querySelector('[data-mode=work]').click(); h.$('voice-conversation').click();
+  api.nativeEvent('result', { utterance:1, text:'Review the orders.', final:true }); await settle();
+  api.nativeEvent('result', { utterance:2, text:'Only domestic orders.', final:true }); await settle(); assert.ok(releaseSteer);
+  api.nativeEvent('result', { utterance:3, text:'Send the selected reports.', final:true }); await settle(); assert.equal(calls(api,'run_steer').length,1);
+  api.nativeEvent('error', { error:'interrupted' }); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state,'paused');
+  if (resumeBeforeRelease) h.$('voice-session').querySelector('.st-voice-orb').click();
+  releaseSteer(); await settle();
+  assert.deepEqual(calls(api,'run_steer').map(item=>item.body.text), ['Only domestic orders.']);
+  assert.equal(calls(api,'run_steer')[0].signal.aborted,false,'Pausing capture does not abort a POST that may already have applied.');
+  assert.equal(calls(api,'run_start').length,1); assert.equal(calls(api,'run_cancel').length,0);
+  if (!resumeBeforeRelease) h.$('voice-session').querySelector('.st-voice-orb').click();
+  api.nativeEvent('result',{utterance:1,text:'Compare dates without sending anything.',final:true}); await settle();
+  assert.deepEqual(calls(api,'run_steer').map(item=>item.body.text),['Only domestic orders.','Compare dates without sending anything.']);
+  assert.notEqual(h.$('voice-session').querySelector('.st-voice-orb').dataset.state,'paused');
+});
+
+test('new spoken turn awaits production-shaped terminal thread reconciliation before using its version', async t => {
+  const api=fixture(), fetch=api.fetch; api.mode='hold'; let holdThread=false, releaseThread;
+  api.fetch=async(input,options={})=>{
+    const response=await fetch(input,options);
+    if(holdThread&&new URL(input,'https://getpurelabs.com').searchParams.get('studio')==='thread') return new Promise(resolve=>{releaseThread=()=>resolve(response);});
+    return response;
+  };
+  const h=await harness(t,api,'native'); h.$('voice-conversation').click();
+  api.nativeEvent('result',{utterance:1,text:'Explain the first option.',final:true}); await settle();
+  const run=api.runs[0], emit=run.emit;
+  run.emit=event=>{const copy=clone(event);if(copy.type==='run_completed')delete copy.payload.thread;emit(copy);};
+  holdThread=true; api.delta(run,'The first option is ready.'); api.finish(run); await settle(); assert.ok(releaseThread);
+  const latestVersion=api.threads[0].version;
+  api.nativeEvent('result',{utterance:2,text:'Now explain the second option.',final:true}); await settle();
+  await new Promise(resolve=>setTimeout(resolve,140)); assert.equal(calls(api,'run_start').length,1,'No request leaves with the previous thread version.');
+  holdThread=false; api.mode='complete'; releaseThread(); await new Promise(resolve=>setTimeout(resolve,140)); await settle();
+  assert.equal(calls(api,'run_start').length,2); assert.equal(calls(api,'run_start')[1].body.thread_version,latestVersion);
+  assert.equal(calls(api,'run_start')[1].body.message.text,'Now explain the second option.'); assert.equal(calls(api,'run_cancel').length,0);
+  assert.equal(calls(api,'voice_speech').length,1,'The superseded response is not spoken after the next question.');
+});
+
+test('opening voice dismisses the composer keyboard once while ordinary listening does not steal later focus', async t => {
+  const h=await harness(t,fixture(),'native'), input=h.$('input'); input.focus(); assert.equal(h.doc.activeElement,input);
+  h.$('voice-conversation').click(); assert.notEqual(h.doc.activeElement,input); assert.equal(h.api.nativeCommands.filter(item=>item.type==='start').length,1);
+  input.focus(); h.api.nativeEvent('level',{level:.5}); assert.equal(h.doc.activeElement,input);
+});
+
+test('pause during voice Work preparation prevents both a late thread save and task submission', async t => {
+  const api=fixture(), fetch=api.fetch; let holdSettings=false, releaseSettings;
+  api.fetch=async(input,options={})=>{const response=await fetch(input,options);if(holdSettings&&new URL(input,'https://getpurelabs.com').searchParams.get('studio')==='settings')return new Promise(resolve=>{releaseSettings=()=>resolve(response);});return response;};
+  const h=await harness(t,api,'native'); h.doc.querySelector('[data-mode=work]').click(); holdSettings=true; h.$('voice-conversation').click();
+  api.nativeEvent('result',{utterance:1,text:'A task that is still preparing.',final:true}); await settle(); assert.ok(releaseSettings);
+  api.nativeEvent('error',{error:'interrupted'}); h.$('voice-session').querySelector('.st-voice-orb').click(); releaseSettings(); await settle();
+  assert.equal(calls(api,'thread_save').length,0); assert.equal(calls(api,'run_start').length,0); assert.equal(api.threads.length,0);
+  assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state,'listening');
 });

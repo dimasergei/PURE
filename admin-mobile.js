@@ -103,7 +103,7 @@
     for (const node of document.querySelectorAll('[data-admin-workspace]')) { const hidden = !auth.canAccess(node.dataset.adminWorkspace); if (node.hidden !== hidden) node.hidden = hidden; }
     if (home) await load();
   }
-  window.addEventListener('pure-admin-auth-change', () => { if (!auth.authenticated) { clear(); if (!home) location.replace('/admin-mobile-home.html'); } else void open(); });
+  window.addEventListener('pure-admin-auth-change', event => { if (!auth.authenticated) { clear(); if (!home && !event.detail?.transitioning) location.replace('/admin-mobile-home.html'); } else void open(); });
   window.addEventListener('pure-studio-foreground', event => {
     if (foregroundTask) return;
     // Native activation already rechecked the session; Safari activation has not.

@@ -245,9 +245,48 @@ test('quiet model progress is persisted without leaking private reasoning or los
   const saved = await store.get(run.id), events = (await store.events(run.id)).events;
   assert.equal(saved.messages.at(-1).content, 'The completed answer survives heartbeats.');
   assert.ok(events.filter(row => row.type === 'progress' && row.payload.phase === 'model').length >= 2);
+  assert.ok(events.filter(row => row.type === 'progress').every(row => row.payload.message === undefined && row.payload.detail === undefined), 'Runtime heartbeats carry timing and phase metadata, not synthetic assistant prose.');
   assert.equal(events.at(-1).type, 'run_completed');
   assert.deepEqual(events.map(row => row.seq), [...new Set(events.map(row => row.seq))].sort((a, b) => a - b));
   publicSafe(agent.sanitizedEvents(events));
+});
+
+test('public tool-turn commentary is durable before its action and final prose remains the reply', async () => {
+  const first = 'I will compare the delivery dates in the two supplier records.';
+  const second = 'The first supplier lists seven days. I will check the second supplier before ranking them.';
+  generation = async () => posts.length === 1 ? stream({ content: first, calls: [callTool('fixture_read', { query: 'first supplier' }, 'first')], reasoning: 'private-reasoning-signature' })
+    : posts.length === 2 ? stream({ content: second, calls: [callTool('fixture_read', { query: 'second supplier' }, 'second')] })
+      : stream({ content: 'The first supplier has the shorter verified lead time.' });
+  const { run } = await start();
+  executeTool = async () => {
+    const saved = await store.get(run.id), events = (await store.events(run.id)).events;
+    const last = saved.messages.filter(message => message.role === 'assistant').at(-1);
+    const commentary = events.filter(event => event.type === 'assistant_commentary').at(-1);
+    assert.equal(commentary.payload.text, last.content, 'The update and its conversation paragraph are committed together before the tool runs.');
+    return { content: 'Supplier lead time is ' + (posts.length === 1 ? 'seven' : 'nine') + ' days.' };
+  };
+  assert.equal((await slice(run)).run.status, 'completed');
+  const saved = await store.get(run.id), events = agent.sanitizedEvents((await store.events(run.id)).events);
+  assert.deepEqual(events.filter(event => event.type === 'assistant_commentary').map(event => event.payload), [{ key: 'model:0', text: first }, { key: 'model:1', text: second }]);
+  assert.deepEqual(saved.messages.filter(message => message.role === 'assistant').map(message => message.content), [first, second, 'The first supplier has the shorter verified lead time.']);
+  assert.equal(events.at(-1).payload.output_text, 'The first supplier has the shorter verified lead time.');
+  assert.equal(posts.length, 3); assert.equal(toolCalls.length, 2, 'Public updates add no separate model or tool requests.');
+  assert.match(posts[0].messages[0].content, /brief public assistant text alongside tool calls/);
+  publicSafe(events);
+});
+
+test('event replay strips legacy stage prose and accepts only public commentary fields', () => {
+  const saved = [
+    { type: 'progress', payload: { phase: 'model', message: 'Reviewing the results and planning the next step.', detail: 'Legacy prose.', elapsed_ms: 15000, reasoning: 'private-reasoning-signature' } },
+    { type: 'assistant_commentary', payload: { key: 'model:4', text: 'The result is missing a date. I will check the original source.', reasoning: 'private-reasoning-signature', raw_provider: 'private-data' } },
+    { type: 'assistant_commentary', payload: { key: 'invalid', text: 'Invalid receipt.' } }
+  ];
+  const replay = agent.sanitizedEvents(saved);
+  assert.deepEqual(replay[0].payload, { phase: 'model', elapsed_ms: 15000 });
+  assert.deepEqual(replay[1].payload, { key: 'model:4', text: 'The result is missing a date. I will check the original source.' });
+  assert.deepEqual(replay[2].payload, {});
+  assert.match(saved[0].payload.message, /Reviewing/, 'Replaying a saved event must not mutate it.');
+  publicSafe(replay); assert.doesNotMatch(JSON.stringify(replay), /private-data|raw_provider/);
 });
 
 test('Stop interrupts a context adapter that ignores its abort signal', async () => {

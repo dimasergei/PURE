@@ -35,8 +35,8 @@ function harness(t, url = 'https://getpurelabs.com/admin-mobile-home.html') {
 test('native document starts on a dark canvas before its stylesheet loads', t => {
   const h = harness(t);
   assert.equal(h.document.documentElement.dataset.pureNative, 'ios');
-  assert.equal(h.window.getComputedStyle(h.document.documentElement).backgroundColor, 'rgb(8, 8, 8)');
-  assert.equal(h.window.getComputedStyle(h.document.body).backgroundColor, 'rgb(8, 8, 8)');
+  assert.equal(h.window.getComputedStyle(h.document.documentElement).backgroundColor, 'rgb(0, 0, 0)');
+  assert.equal(h.window.getComputedStyle(h.document.body).backgroundColor, 'rgb(0, 0, 0)');
   assert.equal(h.document.querySelector('#pure-native-style').getAttribute('href'), '/admin-mobile-app.css');
   assert.equal(h.document.querySelectorAll('#pure-native-canvas').length, 1);
 });
@@ -90,6 +90,15 @@ test('the native bridge publishes only the intended account identity fields', t 
   const h = harness(t);
   h.window.dispatchEvent(new h.window.CustomEvent('pure-admin-auth-change', { detail: { authenticated: true, username: 'fixtureowner', role: 'ADMIN', workspaces: ['orders', 'studio'], csrf_token: 'private-test-token' } }));
   assert.deepEqual(JSON.parse(JSON.stringify(h.messages)), [{ type: 'identity', authenticated: true, username: 'fixtureowner', role: 'ADMIN', workspaces: ['orders', 'studio'] }]);
+});
+test('an account switch clears native media without reporting a false logout', t => {
+  const h = harness(t);
+  h.window.dispatchEvent(new h.window.CustomEvent('pure-admin-auth-change', { detail: { authenticated: false, transitioning: true, username: 'owner', role: 'ADMIN', csrf_token: 'private' } }));
+  h.window.dispatchEvent(new h.window.CustomEvent('pure-admin-auth-change', { detail: { authenticated: true, username: 'teammate', role: 'TEAM', workspaces: ['orders', 'inventory'], impersonating: true } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(h.messages)), [
+    { type: 'identity-transition' },
+    { type: 'identity', authenticated: true, username: 'teammate', role: 'TEAM', workspaces: ['orders', 'inventory'] }
+  ]);
 });
 
 test('native presentation is not injected outside the PURE origin', t => {

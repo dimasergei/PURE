@@ -20,174 +20,6 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     override var printableRect: CGRect { paperRect.insetBy(dx: 36, dy: 36) }
 }
 
-// One microphone tap feeds both transcription and the orb's volume meter.
-@MainActor private final class StudioSpeechCapture {
-    var onEvent: (([String: Any]) -> Void)?
-    private var generation = 0
-    private var identifier: String?
-    private var engine: AVAudioEngine?
-    private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var silenceDeadline: DispatchWorkItem?
-    private var finishDeadline: DispatchWorkItem?
-    private var noSpeechDeadline: DispatchWorkItem?
-    private var lastSound = Date.distantPast
-    private var lastMeter = Date.distantPast
-    private var lastText = ""
-    private var speaking = false
-    private var finishing = false
-    private var ownsAudioSession = false
-    private var audioObservers: [NSObjectProtocol] = []
-
-    func start(id: String, language: String) {
-        invalidate(); identifier = id
-        let ticket = generation
-        emit("permission")
-        SFSpeechRecognizer.requestAuthorization { @Sendable [weak self] permission in
-            let authorized = permission == .authorized
-            Task { @MainActor [weak self] in
-                guard let self, self.generation == ticket, self.identifier == id else { return }
-                guard authorized else { self.fail("not-allowed"); return }
-                AVAudioApplication.requestRecordPermission { @Sendable [weak self] allowed in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.generation == ticket, self.identifier == id else { return }
-                        guard allowed else { self.fail("not-allowed"); return }
-                        self.begin(language: language, ticket: ticket)
-                    }
-                }
-            }
-        }
-    }
-    private func begin(language: String, ticket: Int) {
-        guard generation == ticket, identifier != nil, !finishing else { return }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.isAvailable else { fail("service-not-allowed"); return }
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
-            ownsAudioSession = true; try session.setActive(true)
-            let engine = AVAudioEngine(), request = SFSpeechAudioBufferRecognitionRequest()
-            let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-            guard format.channelCount > 0, format.sampleRate > 0 else { fail("audio-capture"); return }
-            request.shouldReportPartialResults = true; request.taskHint = .dictation; request.addsPunctuation = true
-            self.recognizer = recognizer; self.request = request; self.engine = engine
-            task = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
-                // Callback queues are not assumed to be the main actor.
-                let text = result.map { String($0.bestTranscription.formattedString.prefix(16000)) }
-                let isFinal = result?.isFinal == true, failed = error != nil
-                Task { @MainActor [weak self] in
-                    guard let self, self.generation == ticket, self.identifier != nil else { return }
-                    if let text {
-                        if !text.isEmpty {
-                            if !self.speaking && !self.finishing { self.speaking = true; self.emit("speechstart") }
-                            self.lastText = text; self.emit("result", values: ["text": text, "final": isFinal])
-                            if !isFinal && !self.finishing { self.armSilence(ticket: ticket) }
-                        }
-                        if isFinal { self.finish(); return }
-                    }
-                    if failed { self.fail(self.lastText.isEmpty ? "no-speech" : "network") }
-                }
-            }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable [weak self] buffer, _ in
-                request.append(buffer)
-                guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
-                var energy: Float = 0
-                for index in 0..<Int(buffer.frameLength) { energy += samples[index] * samples[index] }
-                let rms = sqrt(energy / Float(buffer.frameLength))
-                let level = max(0, min(1, (20 * log10(max(rms, 0.00001)) + 55) / 40))
-                Task { @MainActor [weak self] in
-                    guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
-                    let now = Date()
-                    if rms > 0.012 { self.lastSound = now }
-                    if now.timeIntervalSince(self.lastMeter) >= 0.05 { self.lastMeter = now; self.emit("level", values: ["level": Double(level)]) }
-                }
-            }
-            engine.prepare(); try engine.start(); watchAudio(engine: engine, ticket: ticket); emit("start")
-            let deadline = DispatchWorkItem { [weak self] in
-                guard let self, self.generation == ticket, self.lastText.isEmpty else { return }
-                self.fail("no-speech")
-            }
-            noSpeechDeadline = deadline
-            DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: deadline)
-        } catch { fail("audio-capture") }
-    }
-    private func watchAudio(engine: AVAudioEngine, ticket: Int) {
-        let center = NotificationCenter.default
-        audioObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { @Sendable [weak self] notification in
-            guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  type == AVAudioSession.InterruptionType.began.rawValue else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.generation == ticket, self.identifier != nil else { return }
-                self.fail("interrupted")
-            }
-        })
-        audioObservers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { @Sendable [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
-                self.fail("interrupted")
-            }
-        })
-    }
-    private func armSilence(ticket: Int) {
-        silenceDeadline?.cancel()
-        let deadline = DispatchWorkItem { [weak self] in
-            guard let self, self.generation == ticket, self.identifier != nil, !self.finishing else { return }
-            if Date().timeIntervalSince(self.lastSound) < 0.9 { self.armSilence(ticket: ticket); return }
-            self.endInput()
-        }
-        silenceDeadline = deadline
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15, execute: deadline)
-    }
-    func stop(id: String) { guard identifier == id else { return }; endInput() }
-    func abort(id: String) { guard identifier == id else { return }; invalidate() }
-    private func endInput() {
-        guard identifier != nil, !finishing else { return }
-        // A stop during permission must fence the later permission callback.
-        if engine == nil && request == nil { finish(); return }
-        finishing = true; silenceDeadline?.cancel(); noSpeechDeadline?.cancel()
-        stopEngine(); request?.endAudio(); task?.finish()
-        if speaking { speaking = false; emit("speechend") }
-        emit("level", values: ["level": 0])
-        let ticket = generation
-        let deadline = DispatchWorkItem { [weak self] in
-            guard let self, self.generation == ticket, self.identifier != nil else { return }
-            // An unfinished interim transcript must never become a command.
-            self.fail(self.lastText.isEmpty ? "no-speech" : "network")
-        }
-        finishDeadline = deadline
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: deadline)
-    }
-    private func emit(_ type: String, values: [String: Any] = [:]) {
-        guard let identifier else { return }
-        var payload = values; payload["id"] = identifier; payload["type"] = type
-        onEvent?(payload)
-    }
-    private func fail(_ error: String) { emit("error", values: ["error": error]); finish() }
-    private func finish() {
-        if speaking { speaking = false; emit("speechend") }
-        emit("level", values: ["level": 0]); emit("end"); invalidate()
-    }
-    private func stopEngine() {
-        if let engine { engine.stop(); engine.inputNode.removeTap(onBus: 0) }
-        engine = nil
-    }
-    func invalidate() {
-        generation += 1; identifier = nil
-        for observer in audioObservers { NotificationCenter.default.removeObserver(observer) }
-        audioObservers.removeAll()
-        silenceDeadline?.cancel(); finishDeadline?.cancel(); noSpeechDeadline?.cancel()
-        silenceDeadline = nil; finishDeadline = nil; noSpeechDeadline = nil
-        stopEngine(); request?.endAudio(); task?.cancel()
-        request = nil; task = nil; recognizer = nil
-        lastText = ""; speaking = false; finishing = false; lastSound = .distantPast; lastMeter = .distantPast
-        if ownsAudioSession {
-            ownsAudioSession = false
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-        }
-    }
-}
-
 @MainActor private final class StudioViewportWebView: WKWebView {
     var onViewportChange: (() -> Void)?
     private var lastSize = CGSize.zero
@@ -267,19 +99,25 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         configuration.processPool = Self.pool
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.5"
+        configuration.applicationNameForUserAgent = "PURE-iOS/1.0.7"
         let script = """
         (() => {
           if (location.origin !== 'https://getpurelabs.com' || window.top !== window) return;
           if (location.pathname === '/admin-studio.html' && window.webkit?.messageHandlers?.pureApp) {
             const bridge = window.webkit.messageHandlers.pureApp;
             Object.defineProperty(window, 'PureNative', {value:Object.freeze({
-              version:1,
+              version:2,
               haptic: kind => { if (kind === 'selection' || kind === 'light') bridge.postMessage({type:'haptic',kind}); },
               speech:Object.freeze({
-                start:(id,language) => bridge.postMessage({type:'speech-start',id,language}),
+                version:2,continuous:true,playback:true,
+                start:(id,language,options) => bridge.postMessage({type:'speech-start',id,language,...(options?.continuous===true?{continuous:true}:{})}),
                 stop:id => bridge.postMessage({type:'speech-stop',id}),
-                abort:id => bridge.postMessage({type:'speech-abort',id})
+                abort:id => bridge.postMessage({type:'speech-abort',id}),
+                play:(id,base64) => {
+                  if (typeof id!=='string'||!new RegExp('^[A-Za-z0-9-]{1,80}$').test(id)||typeof base64!=='string'||!base64.length||base64.length>3840060||!new RegExp('^[A-Za-z0-9+/]*={0,2}$').test(base64)) throw new TypeError('Invalid voice audio');
+                  bridge.postMessage({type:'speech-play',id,base64});
+                },
+                cancelPlayback:id => bridge.postMessage({type:'speech-cancel-playback',id})
               })
             })});
           }
@@ -394,6 +232,10 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
           });
           window.addEventListener('pure-admin-auth-change', event => {
             const data = event.detail || {};
+            if (data.transitioning===true) {
+              window.webkit.messageHandlers.pureApp.postMessage({type:'identity-transition'});
+              afterPaint(); return;
+            }
             window.webkit.messageHandlers.pureApp.postMessage({type:'identity',authenticated:data.authenticated===true,username:data.username||'',role:data.role||'',workspaces:Array.isArray(data.workspaces)?data.workspaces:[]});
             afterPaint();
           });
@@ -410,7 +252,7 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
             // Paint the native dark canvas before any remote stylesheet arrives.
             if (!document.getElementById('pure-native-canvas')) {
               const canvas = document.createElement('style'); canvas.id = 'pure-native-canvas';
-              canvas.textContent = 'html[data-pure-native="ios"],html[data-pure-native="ios"] body{background:#080808!important;color:#f7f7f7!important;color-scheme:dark!important}';
+              canvas.textContent = 'html[data-pure-native="ios"],html[data-pure-native="ios"] body{background:#000!important;color:#f7f7f7!important;color-scheme:dark!important}';
               parent.appendChild(canvas);
             }
             if (!document.getElementById('pure-native-style')) {
@@ -434,9 +276,9 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
         webView.onViewportChange = { [weak self] in self?.notifyViewport() }
         files.webView = webView; nativeFiles = files
         webView.navigationDelegate = self; webView.uiDelegate = self
-        webView.isOpaque = false; webView.backgroundColor = UIColor(white: 0.035, alpha: 1)
+        webView.isOpaque = false; webView.backgroundColor = .black
         webView.overrideUserInterfaceStyle = .dark
-        webView.underPageBackgroundColor = UIColor(white: 0.035, alpha: 1)
+        webView.underPageBackgroundColor = .black
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = true
@@ -639,7 +481,10 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https", message.frameInfo.securityOrigin.host == "getpurelabs.com", [0, 443].contains(message.frameInfo.securityOrigin.port), let body = message.body as? [String: Any] else { return }
-        if body["type"] as? String == "identity" {
+        if body["type"] as? String == "identity-transition" {
+            nativeFiles?.invalidate(); nativeSpeech?.invalidate(); fileIdentity = ""
+            return
+        } else if body["type"] as? String == "identity" {
             let nextIdentity = "\(body["authenticated"] as? Bool == true):\(body["username"] as? String ?? ""):\(body["role"] as? String ?? ""):\((body["workspaces"] as? [String] ?? []).sorted().joined(separator: ","))"
             if nextIdentity != fileIdentity { nativeFiles?.invalidate(); nativeSpeech?.invalidate(); fileIdentity = nextIdentity }
             onIdentity?(body["authenticated"] as? Bool == true, body["username"] as? String ?? "", body["role"] as? String ?? "", body["workspaces"] as? [String] ?? [])
@@ -649,20 +494,26 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
             else if body["kind"] as? String == "light" { lightFeedback.impactOccurred(); lightFeedback.prepare() }
             else { return }
             lastHaptic = Date()
-        } else if let type = body["type"] as? String, ["speech-start", "speech-stop", "speech-abort"].contains(type),
+        } else if let type = body["type"] as? String, ["speech-start", "speech-stop", "speech-abort", "speech-play", "speech-cancel-playback"].contains(type),
                   let id = body["id"] as? String, !id.isEmpty, id.count <= 80,
                   id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
                   webView.url?.path == "/admin-studio.html" {
             if type == "speech-abort" { nativeSpeech?.abort(id: id); return }
+            if type == "speech-cancel-playback" { nativeSpeech?.cancelPlayback(id: id); return }
             guard isForeground, fileIdentity.hasPrefix("true:") else { return }
             if type == "speech-stop" { nativeSpeech?.stop(id: id); return }
+            if type == "speech-play" {
+                guard let base64 = body["base64"] as? String, base64.utf8.count <= 3_840_060 else { return }
+                nativeSpeech?.play(id: id, base64: base64); return
+            }
             if nativeSpeech == nil {
                 let speech = StudioSpeechCapture()
                 speech.onEvent = { [weak self] payload in self?.sendSpeechEvent(payload) }
+                speech.onPlaybackEvent = { [weak self] payload in self?.sendSpeechEvent(payload, event: "pure-studio-playback") }
                 nativeSpeech = speech
             }
             let language = String((body["language"] as? String ?? "en-US").prefix(40))
-            nativeSpeech?.start(id: id, language: language)
+            nativeSpeech?.start(id: id, language: language, continuous: body["continuous"] as? Bool == true)
         } else if body["type"] as? String == "content-ready", body["path"] as? String == requestedURL?.path {
             // Inspect the current document; an old document's delayed message
             // must never clear a newer navigation's loading state.
@@ -671,12 +522,12 @@ struct ExternalLink: Identifiable { let id = UUID(); let url: URL }
             shareReport(html)
         }
     }
-    private func sendSpeechEvent(_ payload: [String: Any]) {
+    private func sendSpeechEvent(_ payload: [String: Any], event: String = "pure-studio-speech") {
         guard isForeground, let webView = createdWebView, let url = webView.url,
               Self.trusted(url), url.path == "/admin-studio.html", fileIdentity.hasPrefix("true:"),
               let data = try? JSONSerialization.data(withJSONObject: payload),
               let argument = String(data: data, encoding: .utf8) else { return }
-        webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('pure-studio-speech',{detail:\(argument)}))", completionHandler: nil)
+        webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('\(event)',{detail:\(argument)}))", completionHandler: nil)
     }
     private func shareReport(_ html: String) {
         do {
@@ -846,10 +697,10 @@ struct StudioPage: View {
                         Image(systemName: "wifi.exclamationmark").font(.system(size: 30))
                         Text(error).font(.system(size: 16)).multilineTextAlignment(.center)
                         Button("Try again") { session.retry() }.buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
-                    }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.035))
+                    }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.035)).tint(.white)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black).tint(.white)
         .onAppear { if active { session.foreground() } }
         .sheet(item: $session.download) { item in ShareFile(url: item.url) }
         .sheet(item: $session.externalLink, onDismiss: { session.foreground(revalidate: true) }) { item in LinkedPage(url: item.url) }

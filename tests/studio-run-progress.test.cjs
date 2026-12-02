@@ -8,7 +8,7 @@ function harness(api, hooks = {}) {
   const sandbox = { window: {}, document: { visibilityState: 'visible' }, crypto, TextDecoder, AbortController, URL, console,
     setTimeout(fn, delay) { const id = ++next; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); } };
   vm.runInNewContext(source, sandbox);
-  const runs = sandbox.window.PureStudioModules.runs({ allowed: () => true, api: async (action, body, options) => { calls.push({ action, body }); return api(action, body, options); }, onFinished: run => finishes.push(run.status), onChange: run => { changes.push(run?.status); hooks.onChange?.(run); }, onError: error => { throw error; } });
+  const runs = sandbox.window.PureStudioModules.runs({ allowed: () => true, api: async (action, body, options) => { calls.push({ action, body }); return api(action, body, options); }, onFinished: run => finishes.push(run.status), onChange: run => { changes.push(run?.status); hooks.onChange?.(run); }, onCommentary: hooks.onCommentary, onText: hooks.onText, onError: error => { throw error; } });
   return { runs, calls, finishes, changes, fire(delay) { const pair = [...timers].find(([, value]) => value.delay === delay); assert.ok(pair, 'Expected a scheduled observer after ' + delay + 'ms'); timers.delete(pair[0]); pair[1].fn(); }, timers };
 }
 const event = (seq, type, payload) => ({ run_id: runId, seq, type, payload });
@@ -31,7 +31,7 @@ test('streaming keeps one next read pending before applying event callbacks', as
   assert.equal(reads, 2); assert.equal(waiting.length, 1);
   assert.ok(pulls.length); assert.ok(pulls.every(value => value.pending === 1), 'the next pull is armed before rendering can make the consumer busy');
   waiting.shift().resolve({ value: encode(event(2, 'progress', { phase: 'model', message: 'A later update arrived before completion.' })), done: false }); await settle();
-  assert.equal(h.runs.snapshot().progress.message, 'A later update arrived before completion.'); assert.equal(waiting.length, 1);
+  assert.equal(h.runs.snapshot().progress.phase, 'model'); assert.equal(h.runs.snapshot().progress.message, ''); assert.equal(waiting.length, 1);
   h.runs.detach(); await running; assert.equal(waiting.length, 0); assert.equal(cancelled, 1); assert.equal(released, 1);
 });
 
@@ -86,7 +86,7 @@ test('concurrent foreground observations share a request and retain the current 
   await h.runs.load(runId); await settle();
   const first = h.runs.refresh(), second = h.runs.refresh(); assert.equal(reads, 1);
   release(); await Promise.all([first, second]); await settle();
-  assert.equal(h.runs.snapshot().progress_updates.length, 1); assert.equal(h.runs.snapshot().seq, 2);
+  assert.equal((h.runs.snapshot().progress_updates || []).length, 0); assert.equal(h.runs.snapshot().progress.phase, 'model'); assert.equal(h.runs.snapshot().seq, 2);
   assert.equal(h.calls.filter(call => call.action.startsWith('run&id=')).length, 1); h.runs.detach();
 });
 
@@ -99,7 +99,47 @@ test('a scheduler restart clears the previous offline wait before new model work
   await h.runs.load(runId); await settle();
   assert.equal(h.runs.snapshot().status, 'running'); assert.equal(h.runs.snapshot().wait_reason, null);
   assert.equal(h.runs.snapshot().device_wait, null); assert.equal(h.runs.snapshot().reason, '');
-  assert.equal(h.runs.snapshot().progress.message, 'Reviewing the completed browser result.'); h.runs.detach();
+  assert.equal(h.runs.snapshot().progress.message, ''); assert.equal(h.runs.snapshot().progress.phase, 'model'); h.runs.detach();
+});
+
+test('public commentary stays separate from live response text and repeated receipts do not duplicate it', async () => {
+  const notes = [], text = [];
+  const events = [started,
+    event(2, 'text_delta', { text: 'The source lists a seven-day lead time. I will check the second supplier.' }),
+    event(3, 'assistant_commentary', { key: 'model:0', text: 'The source lists a seven-day lead time. I will check the second supplier.' }),
+    event(4, 'assistant_commentary', { key: 'model:0', text: 'The source lists a seven-day lead time. I will check the second supplier.' }),
+    event(5, 'tool_started', { step_id: threadId, name: 'read_file', activity: 'read_files' }),
+    event(6, 'route_selected', { model_id: 'fixture/model' }),
+    event(7, 'text_delta', { text: 'The completed comparison.' }),
+    event(8, 'run_completed', { run: { id: runId, status: 'completed' }, output_text: 'The completed comparison.' })];
+  const h = harness(async () => new Response(new ReadableStream({ start(controller) { for (const item of events) controller.enqueue(encode(item)); controller.close(); } }), { headers: { 'Content-Type': 'text/event-stream' } }), {
+    onCommentary: (value, run) => { notes.push({ ...value }); assert.equal(run.text, ''); assert.equal(run.response_started, false); },
+    onText: value => text.push(value)
+  });
+  await h.runs.start({ thread_id: threadId, request_id: threadId, mode: 'work' });
+  assert.deepEqual(notes.map(value => value.key), ['model:0']);
+  assert.equal(h.runs.snapshot().commentary_updates.length, 1);
+  assert.equal(h.runs.snapshot().text, 'The completed comparison.');
+  assert.equal(text.at(-1), 'The completed comparison.');
+  assert.equal(h.runs.snapshot().progress_updates.some(value => value.kind === 'commentary'), false);
+  h.runs.detach();
+});
+
+test('saved commentary replays once after hydration without rendering generic phase prose', async () => {
+  const notes = [], observed = [];
+  const events = [started,
+    event(2, 'progress', { phase: 'preparing', message: 'Loading the conversation and workspace context.' }),
+    event(3, 'assistant_commentary', { key: 'model:0', text: 'The first file has no delivery date. I will check the next source.' }),
+    event(4, 'progress', { phase: 'routing', message: 'Checking available models for this task.' }),
+    event(5, 'progress', { phase: 'model', message: 'Reviewing the results and planning the next step.' })];
+  const h = harness(async action => ({ run: { id: runId, thread_id: threadId, status: 'running', last_seq: events.length }, events: action.startsWith('run&id=') ? events : [] }), {
+    onCommentary: (value, run) => { notes.push(value.key); observed.push(run.seq); }
+  });
+  await h.runs.load(runId); await settle(); await h.runs.refresh();
+  assert.deepEqual(notes, ['model:0']); assert.deepEqual(observed, [5]);
+  assert.equal((h.runs.snapshot().progress_updates || []).length, 0);
+  assert.equal(h.runs.snapshot().progress.message, '');
+  h.runs.detach();
 });
 
 test('unchanged saved-run polls do not publish redundant UI updates and reconnection remains visible', async () => {
