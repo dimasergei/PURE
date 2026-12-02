@@ -1,0 +1,43 @@
+/* Art layers stay within the original offer grid. The copy, matched SKU,
+   product labels, offer deadline and shopping links belong to the storefront. */
+[data-pure-motion-hero="on"] .pure-bogo-hero {
+  background:#000;
+}
+[data-pure-motion-hero="on"] .pure-bogo-art { isolation:isolate; }
+.pure-motion-stage-light {
+  display:block; position:absolute; z-index:-2; inset:3% -8% 1%;
+  pointer-events:none; border-radius:50%;
+  background:radial-gradient(ellipse at 59% 49%,#ffffff25, #f8f8f811 26%, #ffffff06 44%, transparent 69%);
+}
+[data-pure-motion-hero="on"] .pure-bogo-vial {
+  --pm-rise:0px; --pm-turn:0deg; --pm-scale:1;
+  animation:none; translate:0 var(--pm-rise); rotate:var(--pm-turn); scale:var(--pm-scale);
+}
+.pure-motion-hero-film {
+  position:absolute; inset:0; z-index:1; display:block; width:100%; height:100%;
+  max-width:none; object-fit:contain; pointer-events:none; opacity:0;
+}
+.pure-bogo-art[data-pure-motion-film="ready"] .pure-motion-hero-film { opacity:1; }
+.pure-bogo-art[data-pure-motion-film="ready"] :is(.pure-bogo-vial,.pure-bogo-backdrop) { visibility:hidden; }
+[data-pure-motion-package="on"] { isolation:isolate; }
+@media(prefers-reduced-motion:reduce) {
+  .pure-motion-stage-light,.pure-motion-hero-film { display:none!important; }
+  .pure-bogo-art[data-pure-motion-film="ready"] :is(.pure-bogo-vial,.pure-bogo-backdrop) { visibility:visible; }
+}
+
+/* Negative margins offset the optical bleed so the original title's line boxes
+   and the space between “Buy one,” and “get one” keep their measured width. */
+.pure-motion-line-mask {
+  display:inline-block;
+  overflow:hidden;
+  vertical-align:top;
+  padding:.095em .065em;
+  margin:-.095em -.065em;
+  max-width:calc(100% + .13em);
+}
+.pure-motion-line-ink { display:block; }
+#pure-bogo-title > strong .pure-motion-line-ink {
+  color:#f4f4f4;
+  -webkit-text-fill-color:currentColor;
+}
+#pure-bogo-title > strong:has(.pure-motion-line-mask) { background-image:none; }

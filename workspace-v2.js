@@ -87,7 +87,24 @@
    <button type="button" class="nl-bulk-qty-step" data-action="bulk-qty" data-id="${esc(id)}" data-size="${esc(size)}" data-delta="1" aria-label="Increase ${esc(name+' '+size)}" ${qty>=100?'disabled':''}>+</button>
    ${addTen?`<button type="button" class="nl-bulk-plus-ten" data-action="bulk-qty" data-id="${esc(id)}" data-size="${esc(size)}" data-delta="10" aria-label="Add 10 units of ${esc(name+' '+size)}" ${qty>=100?'disabled':''}><span class="nl-bulk-add-label">+ Add 10 units</span><span class="nl-bulk-short-label">+10</span></button>`:`<button type="button" class="nl-bulk-menu-remove" data-action="bulk-qty" data-id="${esc(id)}" data-size="${esc(size)}" data-delta="-100" aria-label="Remove ${esc(name+' '+size)}">×</button>`}`;
  }
+ // Add an exact selection from the volume calculator using the worksheet's draft.
+ // Commit it before updating the worksheet so blocked storage is recoverable.
+ function addCalculatorSelection(id,size,quantity){
+  const p=bulkCatalog.find(item=>item.id===id);
+  const tiers=window.PureQuantityPricing?.TIERS||[];
+  if(!p?.variants.some(v=>v.size===size)||!tiers.some(tier=>tier.bps>0&&tier.min===quantity))throw Error('Choose an available strength and volume tier.');
+  const next=A.normalizeLines(A.read(bulkKey,simpleLines(bulk)));
+  const before=simpleLines(next),current=next.find(line=>line.id===id&&line.size===size);
+  if(current&&current.qty+quantity>100)throw Error('This would exceed 100 units of this strength. Adjust the quantity in your bulk order.');
+  if(!current&&next.length>=60)throw Error('Your bulk order can contain up to 60 different strengths.');
+  if(current)current.qty+=quantity;else next.push({id,size,qty:quantity});
+  const saved=simpleLines(next);
+  if(!A.write(bulkKey,saved)){A.write(bulkKey,before);throw Error('Allow browser storage to save this bulk selection.');}
+  bulk=A.normalizeLines(saved);bulkSizes[p.id]=size;A.write(bulkSizeKey,bulkSizes);
+  bulkResults();bulkSummary();
+ }
  function bulkSummary(){
+  window.dispatchEvent(new Event('pure:bulk-draft'));
   const root=$('#ap-bulk-summary');if(!root)return;
   const units=bulk.reduce((n,x)=>n+x.qty,0),subtotal=total(bulk),
    canCheckout=units>0&&bulk.every(x=>bulkUnits(x.id)>=10),
@@ -267,6 +284,6 @@
  });
  document.addEventListener('change',event=>{const el=event.target;if(el.id==='ap-bulk-group'){bulkGroup=el.value;bulkResults();}});
  document.addEventListener('submit',async event=>{const form=event.target;if(form.id==='ap-track-order-form'){event.preventDefault();await requestTracking(form);return;}if(!form.matches('.ap-inquiry-form'))return;event.preventDefault();if(!form.reportValidity())return;const data=new FormData(form),type=form.dataset.inquiryType,button=$('button[type="submit"]',form),out=$('.ap-form-status',form);if(type==='bulk'&&!bulk.length){out.textContent='Choose products and quantities first.';return;}button.disabled=true;out.textContent='Sending your request…';if(!form.dataset.requestId)form.dataset.requestId=crypto.randomUUID();try{const result=await A.inquiry({type,request_id:form.dataset.requestId,name:data.get('name'),email:data.get('email'),organization:data.get('organization'),country:data.get('country'),topic:data.get('topic'),message:data.get('message'),website:data.get('website'),consent:data.get('consent')==='on',items:type==='bulk'?simpleLines(bulk):[]});out.textContent='Request saved. Reference: '+result.reference+'. Team notification: '+(result.notification||'queued')+'. View account responses under My account → Requests. No order was placed.';form.reset();delete form.dataset.requestId;}catch(e){out.textContent=e.message;}finally{button.disabled=false;}});
- window.AltaWorkspace={render,renderAccountPanel,authClient,bulkCatalog};
+ window.AltaWorkspace={render,renderAccountPanel,authClient,bulkCatalog,addCalculatorSelection};
  if($('#ap-main')&&!['/','/index','/shop'].includes(A.route())&&!A.route().startsWith('/product/'))render(A.route(),$('#ap-main'));
 })();

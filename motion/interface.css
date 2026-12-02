@@ -1,0 +1,79 @@
+html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu),
+#ap-cart-dialog .nlc-scrollable-items, #ap-mobile-menu .ap-mobile-menu-links, #ap-search-results {
+  overscroll-behavior: contain;
+}
+
+/* The modal itself stays in the native top layer. The sheet's translucent surface and
+   the separate backdrop both sample the page behind it. Use solid white as fallback. */
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop {
+  background: rgb(0 0 0 / .35);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) {
+    background: rgb(252 252 252 / .84) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(.8);
+    backdrop-filter: blur(22px) saturate(.8);
+  }
+  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop {
+    background: rgb(0 0 0 / .29);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  #ap-cart-dialog .ap-dialog-head, #ap-cart-dialog .nlc-cart-checkout {
+    background: rgb(255 255 255 / .78);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pure-arriving] {
+    translate: var(--pure-arrive-x, 0px) var(--pure-arrive-y, 0px);
+    opacity: var(--pure-arrive-opacity, 1);
+    will-change: translate, opacity;
+  }
+  [data-pure-faq-moving] {
+    box-sizing: border-box;
+    overflow: hidden;
+    overflow: clip;
+  }
+  @media (pointer: coarse) {
+    :where(a.ap-button, button.ap-button, .pure-bogo-cta, .nlc-proceed, .nlx-primary, .pgc-submit, .mx-choose, .cv-program-primary, .pill-dark):not(.ap-button-secondary, .mx-choose-secondary):active:not(:disabled) {
+      scale: .982;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-pure-magnetic] {
+      translate: var(--pure-magnetic-x, 0px) var(--pure-magnetic-y, 0px);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) {
+    background: Canvas !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Opt-in on both documents leaves navigation, URL updates, payments and focus native. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  :is(body, #pure-storefront-document) > main:first-of-type { view-transition-name: pure-page; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(root) { display: none; }
+  ::view-transition-group(pure-page) { animation: none; }
+  ::view-transition-old(pure-page) { animation: pure-page-out 135ms ease-out both; }
+  ::view-transition-new(pure-page) { animation: pure-page-in 265ms cubic-bezier(.22,.8,.2,1) both; }
+}
+@keyframes pure-page-out { to { opacity: 0; } }
+@keyframes pure-page-in {
+  from { opacity: .72; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}

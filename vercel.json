@@ -1,4 +1,5 @@
 {
+  "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public-build",
   "headers": [
@@ -35,6 +36,10 @@
     {
       "source": "/shop/browse",
       "destination": "/api/customer-config?catalog_view=shop"
+    },
+    {
+      "source": "/testing",
+      "destination": "/api/customer-config?catalog_view=coas"
     },
     {
       "source": "/coas/search",

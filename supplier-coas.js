@@ -49,7 +49,9 @@
   if(!dialog){dialog=el('dialog',undefined,'ap-coa-dialog');dialog.setAttribute('aria-labelledby','ap-coa-viewer-title');document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();closeViewer();});dialog.addEventListener('click',e=>{if(e.target===dialog)closeViewer();});}
   returnFocus=button;dialog.replaceChildren();
   const bar=el('div',undefined,'ap-coa-viewer-bar'),title=el('h2',r.product+' · '+r.size);title.id='ap-coa-viewer-title';const close=el('button','Close report ×','ap-button ap-button-small');close.type='button';close.onclick=closeViewer;bar.append(title,close);
-  const context=el('p','COA report '+r.report_id+' · Reported lot: '+r.lot,'ap-coa-viewer-context');
+  const sample=/^Not stated; laboratory sample (.+)$/.exec(r.lot);
+  const identity=sample?'Laboratory sample ID: '+sample[1]:'Reported lot: '+r.lot;
+  const context=el('p','COA report '+r.report_id+' · '+identity,'ap-coa-viewer-context');
   let frame;if(r.document_type==='images'){frame=el('div',undefined,'ap-coa-image-pages');for(const [i,url]of r.document_pages.entries()){const img=el('img');img.src=safeUrl(url);img.alt='Original report sheet '+(i+1)+' for '+r.sample_name;img.referrerPolicy='no-referrer';frame.append(img);}}else{frame=el('iframe');frame.title='Original COA: '+r.sample_name+' — '+r.report_id;frame.referrerPolicy='no-referrer';frame.src=safeUrl(r.document_url)+'#view=FitH';}
   const fallback=el('p',undefined,'ap-coa-viewer-context');fallback.append('If the sheet does not display on this device, ',link(r.document_url,'open the original report ↗'));
   dialog.append(bar,context,fallback,frame);dialog.showModal();close.focus();
@@ -71,14 +73,21 @@
    const grid=el('div',undefined,'ap-supplier-coa-grid');
    for(const r of records){
     const row=el('article',undefined,'ap-coa-card'),title=el('h2',r.product+' · '+r.size,'pure-coa-row-title');
+    const details=el('details',undefined,'mt-report'),summary=el('summary',undefined,'mt-summary');
+    const label=el('span',undefined,'mt-summary-label');
+    label.append(title,el('span',r.lab_name,'mt-summary-lab'));
+    summary.append(label);
     const body=el('div',undefined,'pure-coa-card-body'),metadata=el('dl',undefined,'pure-coa-row-meta');
-    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id]]){
+    const sample=/^Not stated; laboratory sample (.+)$/.exec(r.lot);
+    const lotField=sample?['Laboratory sample ID',sample[1]]:['Reported lot',r.lot];
+    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],lotField,['Report date',r.report_date],['Report ID',r.report_id]]){
       const field=el('div');
       field.append(el('dt',label),el('dd',value||'—'));
       metadata.append(field);
     }
     body.append(metadata);
-    row.append(title,body);
+    const panel=el('div',undefined,'mt-report-panel');
+    panel.append(body);details.append(summary,panel);row.append(details);
     const actions=el('div',undefined,'ap-actions'),button=el('button','View COA','ap-button ap-button-small');
     button.type='button';button.onclick=()=>viewReport(r,button);
     const isImage=r.document_type==='images';

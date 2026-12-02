@@ -1,0 +1,86 @@
+html:has(body.pure-motion-store),body.ap-site.pure-motion-store {
+  color-scheme:dark;color:#fff;background:#000;
+  --ap-ink:#fff;--ap-muted:#b6b6b6;--ap-deep:#070707;--ap-green:#fff;
+  --ap-cream:#080808;--ap-line:#353535;--ap-lime:#ddd;
+  --nl-ink:#fff;--nl-green:#ddd;--nl-accent:#fff;--nl-soft:#101010;--nl-line:#353535;
+  --paper:#000;--surface:#101010;--ink:#fff;--muted:#b6b6b6;
+}
+#pure-storefront-document {display:contents}
+#pure-storefront-document :focus-visible {outline:2px solid #eee!important;outline-offset:3px}
+#pure-storefront-document :is(.ap-header,.ap-header-main,.ap-header-compact,.ap-header-popover,.ap-footer,.ap-footer-bottom,.ap-footer-main,.nl-featured,.nl-home-faq,.ap-page-intro,.pure-policy-main) {color:#fff!important;background-color:#000!important;border-color:#333!important}
+#pure-storefront-document :is(.ap-header,.ap-footer) :is(a,button,.pure-wordmark,.ap-brand small,.ap-nav-more) {color:#fff!important}
+#pure-storefront-document .ap-header :is(.ap-icon,.ap-nav-more,.ap-menu-toggle){background-color:transparent!important}
+#pure-storefront-document .ap-header-popover a:is(:hover,:focus-visible){background:#202020!important}
+#pure-storefront-document .ap-header .ap-mark i {background:#fff}
+#pure-storefront-document .ap-header :is(.ap-cart-count,.ap-nav-new){color:#000!important;background:#fff!important}
+#pure-storefront-document .ap-header .ap-nav>a::after{background:#fff!important}
+#pure-storefront-document :is(.ap-announcement,.pure-campaign-strip){background-color:#000!important;color:#fff!important;border-bottom:1px solid #2e2e2e}
+#pure-storefront-document .ap-section-head :is(h2,a,button),#pure-storefront-document .nl-featured .ap-eyebrow{color:#fff!important}
+#pure-storefront-document :is(.pure-docs-copy,.nl-doc-copy,.pure-packaging-copy,.nl-packaging-copy) :is(p,li){color:#cecece}
+#pure-storefront-document :is(.nl-home-faq,.ap-faq,.pure-faq-section,.pure-faq,.nl-faq,.pure-faq-container){color:#fff;background:#000}
+#pure-storefront-document :is(.nl-home-faq,.ap-faq,.pure-faq-section,.pure-faq,.nl-faq,.pure-faq-container) :is(summary,details,article){background:#0a0a0a;color:#fff;border-color:#363636}
+#pure-storefront-document .ap-footer :is(p,small,li){color:#b6b6b6}
+#pure-storefront-document .ap-footer :is(input,select){background:#111;color:#fff;border-color:#616161}
+#pure-storefront-document .ap-footer button[type="submit"]{background:#fff!important;color:#000!important}
+#pure-storefront-document :is(.pure-policy,.pure-policy-layout,.pure-policy-body,.pure-policy-intro,.pure-policy-card){background-color:#000;color:#fff}
+#pure-storefront-document :is(.ap-header,.ap-footer,.pure-policy) select{color-scheme:dark}
+@media(prefers-reduced-motion:reduce){
+ html:has(body.pure-motion-store){scroll-behavior:auto!important}
+ #pure-storefront-document :is(.pure-bogo-vial,.pure-bogo-cta,.pure-bogo-free-tag){animation:none!important}
+}
+
+/* Source wordmarks use a vector mask. The opaque fill keeps both locks readable. */
+#pure-storefront-document :is(.ap-header,.ap-footer) .ap-brand{min-height:44px;align-items:center}
+#pure-storefront-document :is(.ap-header,.ap-footer) .ap-brand :is(.pure-wordmark,.ap-mark i){background-color:#fff!important}
+#pure-storefront-document .ap-header #ap-nav{background:transparent!important}
+#pure-storefront-document .ap-header #ap-nav>a{display:inline-flex;align-items:center;min-height:44px}
+#pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker,
+#pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker select{color:#fff!important;color-scheme:dark}
+#pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker select{background-color:#111!important;border-color:#555!important}
+#pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker::after{border-color:#e8e8e8}
+#pure-storefront-document #ap-mobile-menu[open],
+#pure-storefront-document #ap-mobile-menu :is(.ap-mobile-menu-head,.ap-mobile-menu-links,.ap-mobile-menu-tools,nav,details){background:#000!important;color:#fff!important;border-color:#373737!important}
+#pure-storefront-document #ap-mobile-menu::backdrop{background:rgba(0,0,0,.72)}
+#pure-storefront-document #ap-mobile-menu :is(a,summary,.ap-mobile-cart-link,.ap-mobile-menu-currency,label){background-color:transparent!important;color:#fff!important;border-color:#373737!important}
+#pure-storefront-document #ap-mobile-menu .ap-mobile-menu-head button{min-width:44px;min-height:44px;color:white!important;background:#151515!important;border:1px solid #555}
+#pure-storefront-document #ap-mobile-menu .ap-mobile-menu-links :is(a,summary,button):is(:focus-visible,:hover){background:#181818!important;color:white!important}
+#pure-storefront-document .ap-footer :is(.pure-footer-links a,.ap-footer-bottom a){display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+#pure-storefront-document .ap-footer .pure-business-contact{color:#bdbdbd;font-size:14px;line-height:1.5}
+
+/* Native FAQ disclosure and newsletter form in the lower homepage. */
+#pure-storefront-document #faq.pure-home-faq h2{color:#fff!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list{background:transparent!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list :is(details,summary){color:#fff!important;background:#0b0b0b!important;border-color:#393939!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list summary::after{background:#202020!important;color:#fff!important;border:1px solid #646464!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list details[open]>summary::after{background:#fff!important;color:#000!important;border-color:#fff!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list p{color:#c6c6c6!important}
+#pure-storefront-document #faq.pure-home-faq .pure-faq-list p a{color:white!important;text-decoration:underline;text-underline-offset:.18em}
+#pure-storefront-document .pure-home-research,#pure-storefront-document .pure-home-email{background:#000!important;color:#fff!important;border:1px solid #363636!important}
+#pure-storefront-document :is(.pure-home-research,.pure-home-email) h2{color:#fff!important}
+#pure-storefront-document :is(.pure-home-research,.pure-home-email) p,
+#pure-storefront-document .pure-home-email-consent{color:#c6c6c6!important}
+#pure-storefront-document .pure-home-email input[type=email]{color:#fff!important;background:#111!important;border:1px solid #565656!important;color-scheme:dark}
+#pure-storefront-document .pure-home-email input[type=email]::placeholder{color:#b3b3b3}
+#pure-storefront-document .pure-home-email .pure-home-email-fields button[type=submit],
+#pure-storefront-document .pure-home-research .ap-button{background:#fff!important;color:#000!important;border-color:#fff!important}
+#pure-storefront-document .pure-home-email .pure-home-email-fields button[type=submit]:hover,
+#pure-storefront-document .pure-home-research .ap-button:hover{background:#ddd!important;color:#000!important}
+
+/* Keep the moving promotion's clickable area taller than the printed badge.
+   The one-pixel divider sits outside the 44px controls. */
+#pure-storefront-document .ap-announcement.pure-offer-active{height:45px!important;min-height:45px!important}
+#pure-storefront-document .ap-announcement.pure-offer-active+.ap-header{top:45px!important}
+#pure-storefront-document .pure-promo-window{--promo-control-width:44px}
+#pure-storefront-document .ap-announcement .pure-promo-pause{width:44px;min-width:44px;min-height:44px}
+#pure-storefront-document .ap-announcement :is(.pure-offer-free,.pure-offer-action){min-height:44px;min-width:44px;align-items:center;justify-content:center}
+#pure-storefront-document .ap-announcement .pure-offer-free{position:relative;isolation:isolate;display:inline-grid;place-items:center;background:transparent;color:#111;transform:none}
+#pure-storefront-document .ap-announcement .pure-offer-free::before{content:"";position:absolute;inset:calc(50% - .7em) 0;z-index:-1;background:#fff;transform:skewX(-12deg)}
+#pure-storefront-document .ap-announcement .pure-offer-free>span{color:#111;transform:none}
+@media(prefers-reduced-motion:reduce){
+ #pure-storefront-document .pure-promo-window{--promo-control-width:0px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #pure-storefront-document .ap-announcement .pure-promo-pause{display:grid;place-items:center;background:#111!important;color:#fff!important;font-size:0;border-inline-start:1px solid #404040}
+ #pure-storefront-document .ap-announcement .pure-promo-pause::before{content:"";display:block;width:10px;height:13px;box-sizing:border-box;border-inline:3px solid currentColor}
+ #pure-storefront-document .ap-announcement.pure-promo-paused .pure-promo-pause::before{width:0;height:0;border:0;border-block:6px solid transparent;border-inline-start:10px solid currentColor}
+}

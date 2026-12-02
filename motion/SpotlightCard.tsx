@@ -1,0 +1,154 @@
+'use client';
+
+import {useEffect} from 'react';
+import {animate} from 'framer-motion';
+import {productRail} from './product-rail';
+import './catalog.css';
+
+const cards = '.ap-product-card,.pc-card,.ap-detail-image';
+const media = '.ap-product-image img,.pc-card-image img';
+const spring = {type:'spring' as const, stiffness:300, damping:25};
+
+function tileOf(target: EventTarget | null) {
+  return target instanceof Element ? target.closest<HTMLElement>(cards) : null;
+}
+
+/** The original store owns the card, selected SKU, inventory, and all checkout events. */
+export default function SpotlightCard() {
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const events = new AbortController();
+    const signal = events.signal;
+    const active = new Map<HTMLElement,{stop:() => void}>();
+    const rails = new Map<HTMLElement,() => void>();
+    let hovered: HTMLElement | null = null, focused: HTMLElement | null = null, touched: HTMLElement | null = null;
+    let frame = 0, touchTimer = 0, railFrame = 0, choiceFrame = 0;
+    let selectionFade: {stop:() => void} | undefined;
+    let point: {tile: HTMLElement, x: number, y: number} | null = null;
+
+    function repaint(tile: HTMLElement | null) {
+      if (!tile) return;
+      const on = [hovered,focused,touched].includes(tile);
+      if (on === tile.hasAttribute('data-spot-active')) return;
+      tile.toggleAttribute('data-spot-active',on);
+      const image = tile.matches('.ap-detail-image') ? tile.querySelector('img') : tile.querySelector(media);
+      if (!(image instanceof HTMLImageElement)) return;
+      active.get(tile)?.stop();
+      if (reduced.matches || !tile.isConnected) {
+        active.delete(tile); image.style.removeProperty('transform'); return;
+      }
+      const playback = animate(image,{y:on ? -6 : 0, scale:on ? 1.04 : 1},spring);
+      active.set(tile,playback);
+      playback.then(() => {
+        if (active.get(tile) !== playback) return;
+        active.delete(tile);
+        if (!on) image.style.removeProperty('transform');
+      });
+    }
+    function pointer(tile: HTMLElement | null) {
+      const old = hovered; hovered = tile; repaint(old); repaint(tile);
+    }
+    function renderPoint() {
+      frame = 0;
+      if (!point || !point.tile.isConnected) return;
+      const {tile,x,y} = point;
+      const box = tile.getBoundingClientRect(); // One layout read per frame on the active tile.
+      tile.style.setProperty('--spot-x', (x - box.left) + 'px');
+      tile.style.setProperty('--spot-y', (y - box.top) + 'px');
+    }
+    function position(tile: HTMLElement, event: PointerEvent) {
+      if (reduced.matches) return;
+      point = {tile,x:event.clientX,y:event.clientY};
+      if (!frame) frame = requestAnimationFrame(renderPoint);
+    }
+    document.addEventListener('pointerover',e => {
+      if (e.pointerType === 'touch') return;
+      const tile = tileOf(e.target);
+      if (tile === hovered) return;
+      pointer(tile);
+      if (tile) position(tile,e);
+    }, {passive:true,signal});
+    document.addEventListener('pointermove',e => {
+      const tile = e.pointerType === 'touch' ? touched : hovered;
+      if (tile) position(tile,e);
+    }, {passive:true,signal});
+    document.addEventListener('pointerout',e => {
+      if (!hovered || hovered.contains(e.relatedTarget as Node | null) || e.pointerType === 'touch') return;
+      pointer(tileOf(e.relatedTarget));
+    }, {passive:true,signal});
+    document.addEventListener('focusin',e => {
+      const old = focused;
+      focused = e.target instanceof Element && e.target.matches(':focus-visible') ? tileOf(e.target) : null;
+      if (focused && !hovered && !touched) {
+        focused.style.setProperty('--spot-x','50%'); focused.style.setProperty('--spot-y','50%');
+      }
+      repaint(old); repaint(focused);
+    }, {signal});
+    document.addEventListener('focusout',e => {
+      if (!focused || focused.contains(e.relatedTarget as Node | null)) return;
+      const old = focused; focused = null; repaint(old);
+    }, {signal});
+    function clearTouch() {const old = touched; touched = null; repaint(old);}
+    document.addEventListener('pointerdown',e => {
+      if (e.pointerType !== 'touch') return;
+      clearTimeout(touchTimer); clearTouch();
+      touched = tileOf(e.target);
+      if (touched) {position(touched,e); repaint(touched);}
+    }, {passive:true,signal});
+    document.addEventListener('pointerup',() => {
+      if (touched) touchTimer = window.setTimeout(clearTouch,140);
+    }, {passive:true,signal});
+    document.addEventListener('pointercancel',clearTouch,{passive:true,signal});
+    document.addEventListener('click',e => {
+      const button = e.target instanceof Element ? e.target.closest('button[data-action="detail-size"]') : null;
+      if (!button || button.getAttribute('aria-pressed') === 'true' || reduced.matches) return;
+      cancelAnimationFrame(choiceFrame);
+      choiceFrame = requestAnimationFrame(() => {
+        const art = document.querySelector<HTMLImageElement>('.nl-detail .ap-detail-image img');
+        if (!art || reduced.matches) return;
+        selectionFade?.stop();
+        selectionFade = animate(art,{opacity:[.72,1]},{duration:.2,ease:'easeOut'});
+      });
+    },{capture:true,signal});
+    function reset() {
+      cancelAnimationFrame(choiceFrame); selectionFade?.stop();
+      document.querySelector<HTMLImageElement>('.nl-detail .ap-detail-image img')?.style.removeProperty('opacity');
+      hovered = null; focused = null; touched = null; point = null;
+      cancelAnimationFrame(frame); frame = 0; clearTimeout(touchTimer);
+      for (const [tile,playback] of active) {
+        playback.stop();
+        tile.querySelector<HTMLImageElement>('img')?.style.removeProperty('transform');
+      }
+      active.clear();
+      for (const tile of document.querySelectorAll<HTMLElement>('[data-spot-active]')) {
+        tile.removeAttribute('data-spot-active');
+        tile.style.removeProperty('--spot-x'); tile.style.removeProperty('--spot-y');
+        tile.querySelector<HTMLImageElement>('img')?.style.removeProperty('transform');
+      }
+    }
+    reduced.addEventListener('change',reset,{signal});
+    function registerRails() {
+      railFrame = 0;
+      for (const [rail,cleanup] of rails) if (!rail.isConnected) {cleanup();rails.delete(rail);}
+      document.querySelectorAll<HTMLElement>('.nl-featured .nl-carousel').forEach(rail => {
+        if (!rails.has(rail)) rails.set(rail,productRail(rail,() => reduced.matches));
+      });
+      if (hovered && !hovered.isConnected) pointer(null);
+      if (focused && !focused.isConnected) {const old = focused;focused = null;repaint(old);}
+    }
+    registerRails();
+    // PDP size changes replace the entire product view. The home campaign also replaces cards.
+    const tree = new MutationObserver(changes => {
+      if (railFrame) return;
+      const relevant = changes.some(change => [...change.addedNodes,...change.removedNodes].some(el =>
+        el instanceof Element && (el.matches('.nl-carousel,.ap-product-card,.nl-detail') || el.querySelector('.nl-carousel,.nl-detail'))));
+      if (relevant) railFrame = requestAnimationFrame(registerRails);
+    });
+    tree.observe(document.getElementById('ap-main') || document.body,{subtree:true,childList:true});
+    return () => {
+      tree.disconnect(); events.abort(); cancelAnimationFrame(railFrame); reset();
+      for (const cleanup of rails.values()) cleanup();
+    };
+  },[]);
+  return null;
+}

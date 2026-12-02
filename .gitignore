@@ -5,3 +5,8 @@ assets/*.png
 !assets/pure-mark-*.png
 .vercel
 .env*
+
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
