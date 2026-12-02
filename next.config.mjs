@@ -6,6 +6,7 @@ const config = {
   output: 'export',
   poweredByHeader: false,
   devIndicators: false,
+  typescript: { tsconfigPath: 'tsconfig.storefront.json' },
   images: { unoptimized: true },
   experimental: { cpus: 2 },
   outputFileTracingRoot: root,

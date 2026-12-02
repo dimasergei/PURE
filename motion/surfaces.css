@@ -38,12 +38,9 @@ html:has(body.pure-motion-store),body.ap-site.pure-motion-store {
 #pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker select{color:#fff!important;color-scheme:dark}
 #pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker select{background-color:#111!important;border-color:#555!important}
 #pure-storefront-document :is(.ap-header,.ap-footer) .pure-currency-picker::after{border-color:#e8e8e8}
-#pure-storefront-document #ap-mobile-menu[open],
-#pure-storefront-document #ap-mobile-menu :is(.ap-mobile-menu-head,.ap-mobile-menu-links,.ap-mobile-menu-tools,nav,details){background:#000!important;color:#fff!important;border-color:#373737!important}
-#pure-storefront-document #ap-mobile-menu::backdrop{background:rgba(0,0,0,.72)}
-#pure-storefront-document #ap-mobile-menu :is(a,summary,.ap-mobile-cart-link,.ap-mobile-menu-currency,label){background-color:transparent!important;color:#fff!important;border-color:#373737!important}
-#pure-storefront-document #ap-mobile-menu .ap-mobile-menu-head button{min-width:44px;min-height:44px;color:white!important;background:#151515!important;border:1px solid #555}
-#pure-storefront-document #ap-mobile-menu .ap-mobile-menu-links :is(a,summary,button):is(:focus-visible,:hover){background:#181818!important;color:white!important}
+/* The native dialog paints the glass once. Interior sections show it through. */
+#pure-storefront-document #ap-mobile-menu :where(.ap-mobile-menu-head,.ap-mobile-menu-links,.ap-mobile-menu-tools,nav,details){background:transparent!important}
+#pure-storefront-document #ap-mobile-menu .ap-mobile-menu-head button{min-width:44px;min-height:44px}
 #pure-storefront-document .ap-footer :is(.pure-footer-links a,.ap-footer-bottom a){display:inline-flex;align-items:center;min-width:44px;min-height:44px}
 #pure-storefront-document .ap-footer .pure-business-contact{color:#bdbdbd;font-size:14px;line-height:1.5}
 

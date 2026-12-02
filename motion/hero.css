@@ -41,3 +41,21 @@
   -webkit-text-fill-color:currentColor;
 }
 #pure-bogo-title > strong:has(.pure-motion-line-mask) { background-image:none; }
+
+/* The native announcement and compact header occupy 106 px together.
+   Keep the full-width offer plate and its in-flow checkout path within the
+   changing phone viewport, including the bottom safe area. */
+@media (max-width:767px) {
+  .pure-motion-store [data-pure-home-hero] .pure-bogo-hero {
+    min-block-size:calc(100dvh - 106px - env(safe-area-inset-bottom, 0px));
+  }
+  .pure-motion-store [data-pure-home-hero] .pure-bogo-art {
+    block-size:clamp(125px, calc(100dvh - 482px - env(safe-area-inset-bottom, 0px)), 315px);
+  }
+}
+
+.pure-motion-package-mask,
+.pure-motion-package-ink { display:block; }
+.pure-motion-package-mask,
+.pure-motion-spec-mask { overflow:hidden; }
+.pure-motion-spec-mask { display:inline-block; vertical-align:top; }

@@ -107,6 +107,7 @@ function BulkCalculator({source,home}:{source:HTMLElement;home:boolean}){
   const products=trio.map(id=>store.product(id)).filter((p):p is Product=>!!p&&p.variants.length>0);
   const tiers=pricing.TIERS.filter(t=>t.bps>0).slice().sort((a,b)=>a.min-b.min);
   const [id,setId]=useState(compound?.value||products[0].id);
+  const [changedVial,setChangedVial]=useState(false);
   const product=products.find(p=>p.id===id)||products[0];
   const variants=product.variants.slice().sort((a,b)=>parseFloat(a.size)-parseFloat(b.size)||a.size.localeCompare(b.size));
   const [sizeById,setSizes]=useState<Record<string,string>>(()=>strength?.value?{[id]:strength.value}:{});
@@ -140,12 +141,12 @@ function BulkCalculator({source,home}:{source:HTMLElement;home:boolean}){
     return ()=>{visible?.disconnect();delete banner.dataset.pmBulk;delete document.body.dataset.pmVolumeVisible;};
   },[banner,home]);
   const chooseProduct=(value:string)=>{
-    setId(value);setMessage('');
+    setChangedVial(true);setId(value);setMessage('');
     dispatchSelection(compound,value);
     const remembered=sizeById[value];
     if(remembered&&strength)dispatchSelection(strength,remembered);
   };
-  const chooseSize=(value:string)=>{setSizes(old=>({...old,[id]:value}));setMessage('');dispatchSelection(strength,value);};
+  const chooseSize=(value:string)=>{setChangedVial(true);setSizes(old=>({...old,[id]:value}));setMessage('');dispatchSelection(strength,value);};
   const chooseTier=(value:string)=>{setTier(Number(value));setMessage('');dispatchSelection(native?.querySelector<HTMLInputElement>('[data-home-bulk-tier][value="'+value+'"]'),value);};
   useEffect(()=>{
     if(!native)return;
@@ -178,7 +179,7 @@ function BulkCalculator({source,home}:{source:HTMLElement;home:boolean}){
   return <LayoutGroup id={home?'home-volume':'worksheet-volume'}><section ref={section} className="pm-volume" aria-label="Bulk order calculator">
     <div className="pm-volume-inner"><header className="pm-volume-head"><Title>Bulk orders</Title><a href={home?'/bulk-orders':'#ap-bulk-catalog'}>{home?'View all products':'Full catalog'} <span aria-hidden="true">↗</span></a></header>
     <div className="pm-calculator"><figure className="pm-stage">
-      <motion.img key={id+variant.size} initial={reduce?false:{opacity:.55,y:5}} animate={{opacity:1,y:0}} transition={{duration:.22}} src={store.image(product,variant.size)} alt={product.name+' '+variant.size+' product label'} width="1081" height="1455" loading="lazy"/>
+      <motion.img key={id+variant.size} initial={reduce||!changedVial?false:{rotate:-3}} animate={{rotate:0}} style={{transformOrigin:'50% 88%'}} transition={reduce?{duration:0}:spring} src={store.image(product,variant.size)} alt={product.name+' '+variant.size+' product label'} width="1081" height="1455" loading="lazy"/>
       <figcaption><strong>{product.name}</strong><span>{variant.size}</span></figcaption>
     </figure><form className="pm-fields" onSubmit={submit}>
       <Choice label="Compound" id="compound" value={id} onChange={chooseProduct} options={products.map(p=>({value:p.id,text:p.name}))}/>
@@ -190,29 +191,7 @@ function BulkCalculator({source,home}:{source:HTMLElement;home:boolean}){
     </form></div></div>
   </section></LayoutGroup>;
 }
-function useProgramEntrance(source:HTMLElement,selector:string,refreshRoot?:Element|null){
-  const reduce=useReducedMotion();
-  useEffect(()=>{
-    if(reduce||!('IntersectionObserver' in window))return;
-    const seen=new WeakSet<Element>();
-    const active=new Map<Element,ReturnType<typeof animate>>();
-    const appear=new IntersectionObserver(entries=>{
-      const visible=entries.filter(entry=>entry.isIntersecting).map(entry=>entry.target);
-      visible.forEach((node,index)=>{
-        appear.unobserve(node);
-        const animation=animate(node,{opacity:[.75,1],y:[12,0]},{duration:.38,delay:Math.min(index,2)*.06,ease:[...ease]});
-        active.set(node,animation);animation.then(()=>active.delete(node));
-      });
-    },{threshold:.08});
-    function register(){for(const node of source.querySelectorAll(selector))if(!seen.has(node)){seen.add(node);appear.observe(node);}}
-    register();
-    const changes=refreshRoot?new MutationObserver(register):null;
-    if(refreshRoot)changes?.observe(refreshRoot,{childList:true});
-    return ()=>{changes?.disconnect();appear.disconnect();for(const running of active.values())running.stop();};
-  },[source,selector,refreshRoot,reduce]);
-}
 function SubscriptionProgress({source}:{source:HTMLElement}){
-  useProgramEntrance(source,'.pss-benefits li');
   const meter=source.querySelector<HTMLProgressElement>('[data-pss-progress]'),reduce=useReducedMotion();
   const read=()=>({count:meter?.value||0,total:meter?.max||4});
   const [progress,setProgress]=useState(read);
@@ -227,7 +206,9 @@ function SubscriptionProgress({source}:{source:HTMLElement}){
   </div>;
 }
 function BillingSwitch({source}:{source:HTMLElement}){
-  useProgramEntrance(source,'.mx-card',source.querySelector('[data-mx-comparison]'));
+  const reduce=useReducedMotion();
+  const pricingTurn=useRef<ReturnType<typeof animate>|null>(null);
+  useEffect(()=>()=>{pricingTurn.current?.stop();},[reduce]);
   const find=()=>source.querySelector<HTMLButtonElement>('.mx-billing [aria-pressed="true"]')?.dataset.mxPeriod||'monthly';
   const [value,setValue]=useState(find);
   const annualDetail=source.querySelector('.mx-billing [data-mx-period="annual"] span')?.textContent||undefined;
@@ -264,7 +245,12 @@ function BillingSwitch({source}:{source:HTMLElement}){
     if(value===period)return;
     const trigger=document.activeElement;
     source.querySelector<HTMLButtonElement>('.mx-billing [data-mx-period="'+period+'"]')?.click();
-    setValue(find());
+    const selected=find();setValue(selected);
+    pricingTurn.current?.stop();
+    if(!reduce&&selected===period){
+      const prices=source.querySelectorAll<HTMLElement>('.mx-card-white .mx-price,.mx-card-black .mx-price');
+      if(prices.length)pricingTurn.current=animate(prices,{rotateX:[period==='annual'?-24:24,0]},{duration:.3,ease:[...ease]});
+    }
     if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true});
   };
   return <LayoutGroup id="member-billing"><div className="pm-member-switch"><Choice label="Membership term" id="billing" value={value} onChange={choose} options={[{value:'monthly',text:'Monthly'},{value:'annual',text:'Annual',detail:annualDetail}]}/></div></LayoutGroup>;

@@ -98,24 +98,33 @@ function preserveInlineStyles(nodes: (HTMLElement | null)[], properties: string[
   return () => snapshots.forEach(restore => restore());
 }
 
-// Move the original nodes so their semantics, translations and listeners survive
-// both the reveal and a preference change midway through its animation.
+// Move the original nodes so semantics, translations and listeners survive the reveal.
+function maskNodes(nodes: ChildNode[], maskClass: string, inkClass: string) {
+  if (!nodes.some(node => node.textContent?.trim())) return null;
+  const carrier = document.createElement('span');
+  const ink = document.createElement('span');
+  carrier.className = maskClass;
+  ink.className = inkClass;
+  nodes[0].before(carrier);
+  carrier.append(ink);
+  ink.append(...nodes);
+  return {
+    ink,
+    restore() {
+      if (ink.parentNode === carrier) carrier.replaceWith(...ink.childNodes);
+    }
+  };
+}
+
 function maskHeadline(hero: HTMLElement) {
   const ink: HTMLElement[] = [];
   const cleanups: Cleanup[] = [];
   function mask(nodes: ChildNode[]) {
-    if (!nodes.length || !nodes.some(node => node.textContent?.trim())) return;
-    const carrier = document.createElement('span');
-    const line = document.createElement('span');
-    carrier.className = 'pure-motion-line-mask';
-    line.className = 'pure-motion-line-ink';
-    nodes[0].before(carrier);
-    carrier.append(line);
-    line.append(...nodes);
-    ink.push(line);
-    cleanups.push(() => {
-      if (line.parentNode === carrier) carrier.replaceWith(...line.childNodes);
-    });
+    const result = maskNodes(nodes, 'pure-motion-line-mask', 'pure-motion-line-ink');
+    if (result) {
+      ink.push(result.ink);
+      cleanups.push(result.restore);
+    }
   }
   const offer = hero.querySelectorAll('.pure-bogo-buy, .pure-bogo-get, #pure-bogo-title > strong');
   offer.forEach(piece => mask(Array.from(piece.childNodes)));
@@ -139,20 +148,35 @@ function packagingCallouts(section: HTMLElement) {
   const paragraph = section.querySelector('.pure-home-packaging-copy p');
   const original = paragraph?.firstChild;
   if (!paragraph || !(original instanceof Text) || paragraph.childNodes.length !== 1) {
-    return { spans: Array.from(section.querySelectorAll<HTMLElement>('.pure-home-packaging-copy li')), restore() {} };
+    const items = Array.from(section.querySelectorAll('.pure-home-packaging-copy li'));
+    const masked = items.flatMap(item => {
+      const result = maskNodes(Array.from(item.childNodes), 'pure-motion-package-mask', 'pure-motion-package-ink');
+      return result ? [result] : [];
+    });
+    return { groups: masked.map(result => [result.ink]), restore: () => masked.forEach(result => result.restore()) };
   }
-  // Retain the exact punctuation and whitespace from the published copy.
   const phrases = original.data.match(/[^,.!?]+(?:[,.!?]+|$)\s*/gu);
-  if (!phrases || phrases.join('') !== original.data) return { spans: [], restore() {} };
+  if (!phrases || phrases.join('') !== original.data) return { groups: [], restore() {} };
+  // Keep whitespace outside the word masks, so every phrase can still wrap
+  // through an ordinary line break at the same width as the original copy.
+  const groups: HTMLElement[][] = [];
   const spans = phrases.map(phrase => {
     const span = document.createElement('span');
     span.className = 'pure-motion-package-spec';
-    span.textContent = phrase;
+    const words: HTMLElement[] = [];
+    for (const token of phrase.split(/(\s+)/u).filter(Boolean)) {
+      const text = document.createTextNode(token);
+      span.append(text);
+      if (!token.trim()) continue;
+      const masked = maskNodes([text], 'pure-motion-spec-mask', 'pure-motion-package-ink');
+      if (masked) words.push(masked.ink);
+    }
+    groups.push(words);
     return span;
   });
   paragraph.replaceChildren(...spans);
   return {
-    spans,
+    groups,
     restore() {
       if (!spans.every(span => span.parentNode === paragraph)) return;
       original.data = paragraph.textContent || '';
@@ -223,26 +247,24 @@ function heroMotion(hero: HTMLElement): Cleanup {
 function packageMotion(section: HTMLElement): Cleanup {
   const photo = section.querySelector<HTMLElement>('.pure-home-packaging-media');
   const title = section.querySelector<HTMLElement>('#pure-packaging-title');
+  const headline = title ? maskNodes(Array.from(title.childNodes), 'pure-motion-package-mask', 'pure-motion-package-ink') : null;
   const callouts = packagingCallouts(section);
-  const restoreStyles = preserveInlineStyles(
-    [title, photo, ...callouts.spans], ['transform', 'transform-origin', 'clip-path', 'opacity']
-  );
+  const restoreStyles = preserveInlineStyles([photo], ['transform', 'transform-origin']);
   section.dataset.pureMotionPackage = 'on';
   const context = gsap.context(() => {
-    if (title) gsap.fromTo(title, { y: 15, clipPath: 'inset(0% 0% 75% 0%)' }, {
-      y: 0, clipPath: 'inset(-10% -2% -10% -2%)', ease: revealCurve, duration: .72,
-      immediateRender: false, clearProps: 'transform,clipPath',
+    if (headline) gsap.fromTo(headline.ink, { yPercent: 110 }, {
+      yPercent: 0, ease: revealCurve, duration: .72,
+      immediateRender: false, onComplete: headline.restore,
       scrollTrigger: { trigger: title, start: 'top 90%', once: true }
     });
-    if (callouts.spans.length) {
-      gsap.fromTo(callouts.spans, { opacity: .3 }, {
-        opacity: 1,
-        duration: .56,
-        stagger: .11,
-        ease: revealCurve,
-        immediateRender: false,
+    if (callouts.groups.length) {
+      const reveal = gsap.timeline({
+        defaults: { duration: .56, ease: revealCurve, immediateRender: false },
         onComplete: callouts.restore,
-        scrollTrigger: { trigger: callouts.spans[0].parentElement, start: 'top 90%', once: true }
+        scrollTrigger: { trigger: section.querySelector('.pure-home-packaging-copy p, .pure-home-packaging-copy li'), start: 'top 90%', once: true }
+      });
+      callouts.groups.forEach((words, index) => {
+        reveal.fromTo(words, { yPercent: 110 }, { yPercent: 0 }, index * .11);
       });
     }
     if (photo) gsap.fromTo(photo, {
@@ -255,6 +277,7 @@ function packageMotion(section: HTMLElement): Cleanup {
   }, section);
   return () => {
     context.revert();
+    headline?.restore();
     callouts.restore();
     restoreStyles();
     delete section.dataset.pureMotionPackage;

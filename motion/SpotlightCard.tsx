@@ -23,7 +23,7 @@ export default function SpotlightCard() {
     const rails = new Map<HTMLElement,() => void>();
     let hovered: HTMLElement | null = null, focused: HTMLElement | null = null, touched: HTMLElement | null = null;
     let frame = 0, touchTimer = 0, railFrame = 0, choiceFrame = 0;
-    let selectionFade: {stop:() => void} | undefined;
+    let selectionMovement: Animation | undefined;
     let point: {tile: HTMLElement, x: number, y: number} | null = null;
 
     function repaint(tile: HTMLElement | null) {
@@ -53,8 +53,8 @@ export default function SpotlightCard() {
       if (!point || !point.tile.isConnected) return;
       const {tile,x,y} = point;
       const box = tile.getBoundingClientRect(); // One layout read per frame on the active tile.
-      tile.style.setProperty('--spot-x', (x - box.left) + 'px');
-      tile.style.setProperty('--spot-y', (y - box.top) + 'px');
+      tile.style.setProperty('--mouse-x', (x - box.left) + 'px');
+      tile.style.setProperty('--mouse-y', (y - box.top) + 'px');
     }
     function position(tile: HTMLElement, event: PointerEvent) {
       if (reduced.matches) return;
@@ -80,7 +80,7 @@ export default function SpotlightCard() {
       const old = focused;
       focused = e.target instanceof Element && e.target.matches(':focus-visible') ? tileOf(e.target) : null;
       if (focused && !hovered && !touched) {
-        focused.style.setProperty('--spot-x','50%'); focused.style.setProperty('--spot-y','50%');
+        focused.style.setProperty('--mouse-x','50%'); focused.style.setProperty('--mouse-y','50%');
       }
       repaint(old); repaint(focused);
     }, {signal});
@@ -106,13 +106,16 @@ export default function SpotlightCard() {
       choiceFrame = requestAnimationFrame(() => {
         const art = document.querySelector<HTMLImageElement>('.nl-detail .ap-detail-image img');
         if (!art || reduced.matches) return;
-        selectionFade?.stop();
-        selectionFade = animate(art,{opacity:[.72,1]},{duration:.2,ease:'easeOut'});
+        selectionMovement?.cancel();
+        // Individual transform properties compose with the pointer spring's transform.
+        selectionMovement = art.animate([
+          {translate:'3px 0',scale:'1.025'},
+          {translate:'0px 0',scale:'1'}
+        ],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'});
       });
     },{capture:true,signal});
     function reset() {
-      cancelAnimationFrame(choiceFrame); selectionFade?.stop();
-      document.querySelector<HTMLImageElement>('.nl-detail .ap-detail-image img')?.style.removeProperty('opacity');
+      cancelAnimationFrame(choiceFrame); selectionMovement?.cancel();
       hovered = null; focused = null; touched = null; point = null;
       cancelAnimationFrame(frame); frame = 0; clearTimeout(touchTimer);
       for (const [tile,playback] of active) {
@@ -122,7 +125,7 @@ export default function SpotlightCard() {
       active.clear();
       for (const tile of document.querySelectorAll<HTMLElement>('[data-spot-active]')) {
         tile.removeAttribute('data-spot-active');
-        tile.style.removeProperty('--spot-x'); tile.style.removeProperty('--spot-y');
+        tile.style.removeProperty('--mouse-x'); tile.style.removeProperty('--mouse-y');
         tile.querySelector<HTMLImageElement>('img')?.style.removeProperty('transform');
       }
     }

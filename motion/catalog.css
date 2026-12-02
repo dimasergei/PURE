@@ -6,6 +6,8 @@ html body.ap-site :is(.nl-featured,.pure-shop-page,.nl-shop,.nl-detail,.nl-produ
 html body.ap-site :is(.pure-shop-page,.nl-featured,.nl-detail,.pc-page[data-public-catalog]) :is(h1,h2,h3,h4,strong,.nl-shop-sort-label,.nl-label,.nl-featured-price,.nl-prices,.ap-detail-price,.pure-price) {color:#fff}
 html body.ap-site :is(.pure-shop-page,.nl-featured,.nl-detail,.nl-product-breadcrumb,.pc-page[data-public-catalog]) :is(p,.ap-eyebrow,.ap-fine,.nl-mini-benefits,.pure-shop-section-label,small,.nl-capsule) {color:#c3c3c3}
 html body.ap-site :is(.nl-product-breadcrumb,.ap-detail-tabs,.pc-page[data-public-catalog]) a {color:#fff}
+html body.ap-site #ap-main .nl-product-breadcrumb {line-height:1.35;overflow-wrap:anywhere}
+html body.ap-site #ap-main .nl-product-breadcrumb a {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-inline-size:44px;min-block-size:44px;max-inline-size:100%;white-space:normal}
 html body.ap-site .pure-shop-page .pure-shop-hero {background:#000!important;color:#fff}
 html body.ap-site .pure-shop-hero :is(h1,h1 span,.pure-shop-kicker,.pure-shop-period) {color:#fff}
 html body.ap-site .pure-shop-hero .pure-shop-watermark {color:#fff;opacity:.055}
@@ -18,7 +20,7 @@ html body.ap-site .pure-shop-page .nl-shop-search svg {stroke:#fff}
 html body.ap-site :is(.pure-shop-page .nl-filter-pills,.nl-detail .ap-size-options,.nl-detail .ap-mobile-sizes) button[aria-pressed=true] {background:#fff!important;border-color:#fff!important;color:#000!important}
 html body.ap-site .pure-shop-page .nl-filter-pills {justify-content:flex-start;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#666 #000}
 html body.ap-site #ap-main :is(.ap-product-card,.ap-detail-image),html body.ap-site .pc-page .pc-card {
-  --spot-x:50%;--spot-y:45%;position:relative;isolation:isolate;min-width:0;
+  --mouse-x:50%;--mouse-y:45%;position:relative;isolation:isolate;min-width:0;
   border:1px solid #363636!important;border-radius:12px!important;background:#000!important;color:#fff!important;
   box-shadow:none!important;transform:none!important;overflow:visible;
 }
@@ -26,7 +28,7 @@ html body.ap-site #ap-main .nl-featured-product {display:flex;flex-direction:col
 html body.ap-site #ap-main :is(.ap-product-card,.ap-detail-image)::before,
 html body.ap-site .pc-page .pc-card::before {
   content:"";position:absolute;inset:-1px;z-index:4;border-radius:inherit;pointer-events:none;padding:1px;
-  background:radial-gradient(165px circle at var(--spot-x) var(--spot-y),#fff 0%,#cdcdcd 22%,#ffffff35 62%,transparent 100%);
+  background:radial-gradient(165px circle at var(--mouse-x) var(--mouse-y),#fff 0%,#cdcdcd 22%,#ffffff35 62%,transparent 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .18s linear;
@@ -42,7 +44,11 @@ html body.ap-site #ap-main :is(.ap-product-image,.ap-detail-image)>img,html body
 }
 html body.ap-site #ap-main :is(.ap-product-image,.ap-detail-image)::after,html body.ap-site .pc-card-image::after {
   content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
-  background:radial-gradient(135px 100px at var(--spot-x) var(--spot-y),#ffffff37,transparent 100%);
+  background:
+    linear-gradient(115deg,transparent 39%,#ffffff0a 45%,#ffffff58 49.8%,#ffffff16 52%,transparent 58%) calc(var(--mouse-x) - 95px) calc(var(--mouse-y) - 82px) / 190px 164px no-repeat,
+    radial-gradient(135px 100px at var(--mouse-x) var(--mouse-y),#ffffff37,transparent 100%);
+  -webkit-mask-image:radial-gradient(155px 112px at var(--mouse-x) var(--mouse-y),#000 4%,transparent 100%);
+  mask-image:radial-gradient(155px 112px at var(--mouse-x) var(--mouse-y),#000 4%,transparent 100%);
   opacity:0;transition:opacity .18s linear;
 }
 html body.ap-site #ap-main [data-spot-active]>.ap-product-image::after,html body.ap-site #ap-main .ap-detail-image[data-spot-active]::after,html body.ap-site .pc-card[data-spot-active]>.pc-card-image::after {opacity:1}
@@ -50,7 +56,7 @@ html body.ap-site #ap-main .ap-product-card :is(.nl-featured-meta,.ap-card-body)
   flex:1;display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:12px!important;gap:3px;text-align:left;background:#000;color:#fff;border-radius:0 0 11px 11px;
 }
 html body.ap-site #ap-main .ap-product-card h3 {margin:0;min-width:0;min-height:0!important;line-height:1.18}
-html body.ap-site #ap-main .ap-product-card h3 a,html body.ap-site .pc-card h3 a {display:inline-flex;align-items:center;min-height:44px;color:#fff!important;text-decoration:none;overflow-wrap:anywhere;font-size:clamp(15px,1.8vw,22px);letter-spacing:-.035em}
+html body.ap-site #ap-main .ap-product-card h3 a,html body.ap-site .pc-card h3 a {display:inline-flex;align-items:center;min-inline-size:44px;min-block-size:44px;max-inline-size:100%;color:#fff!important;text-decoration:none;overflow-wrap:anywhere;font-size:clamp(15px,1.8vw,22px);letter-spacing:-.035em}
 html body.ap-site #ap-main .ap-product-card :is(.nl-featured-price,.ap-card-price,.pure-price,.ap-card-price-line,.ap-card-price-line>small) {color:#fff!important}
 html body.ap-site #ap-main .ap-product-card :is(.ap-catalog-actions,.nl-card-actions) {display:flex!important;width:100%;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:9px}
 html body.ap-site #ap-main .ap-product-card :is(.ap-catalog-actions,.nl-card-actions)>* {flex:1 1 74px;width:auto;min-width:0;min-height:44px!important;padding:7px 6px;line-height:1.2;font-size:clamp(.76rem,2vw,.85rem)!important;border-radius:6px}
@@ -69,8 +75,10 @@ html body.ap-site #ap-main .ap-product-card .pure-card-bogo {
 }
 html body.ap-site #ap-main .ap-product-card .pure-card-bogo::before {content:"";width:5px;height:5px;flex:none;background:#fff;border-radius:50%}
 @media(prefers-reduced-motion:no-preference) {
-  html body.ap-site #ap-main .pure-card-bogo::before {animation:motion-offer-pulse 2.8s ease-in-out infinite}
-  @keyframes motion-offer-pulse {0%,75%,100%{opacity:1;transform:scale(1)}37%{opacity:.5;transform:scale(.7)}}
+  html body.ap-site #ap-main .ap-product-card[data-spot-active] .pure-card-bogo::before {animation:motion-offer-pulse 1.9s ease-in-out infinite}
+  html body.ap-site #ap-main .ap-product-card[data-spot-active] .pure-card-bogo::after {content:"";position:absolute;inset:0;border:1px solid #fff;border-radius:inherit;pointer-events:none;animation:motion-offer-halo 1.9s ease-out infinite}
+  @keyframes motion-offer-pulse {0%,65%,100%{opacity:1;transform:scale(1)}30%{opacity:.65;transform:scale(.73)}}
+  @keyframes motion-offer-halo {0%{opacity:.65;transform:scale(1)}65%,100%{opacity:0;transform:scale(1.14)}}
 }
 html body.ap-site .nl-featured .nl-carousel {
   position:relative;direction:ltr;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;
@@ -123,7 +131,7 @@ html body.ap-site .pc-page[data-public-catalog] :is(.pc-filters,.pc-card,.pc-pag
   html body.ap-site .motion-rail-progress {max-width:calc(100% - 14px)}
   html body.ap-site .nl-detail .ap-detail-image {aspect-ratio:1.25;max-height:44svh;min-height:175px}
   html body.ap-site .nl-detail .ap-mobile-purchase {padding-bottom:max(9px,env(safe-area-inset-bottom));border-top:1px solid #4f4f4f!important}
-  html body.ap-site .nl-detail .ap-mobile-controls>.ap-button {min-width:84px;min-height:44px!important}
+  html:root body.ap-site #ap-main .nl-detail .ap-mobile-controls>.ap-button {min-width:clamp(96px,32vw,136px);min-height:48px!important;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce) {
   html body.ap-site #ap-main :is(.ap-product-card,.ap-detail-image,.ap-product-image)::before,

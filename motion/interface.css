@@ -7,26 +7,64 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
   overscroll-behavior: contain;
 }
 
-/* The modal itself stays in the native top layer. The sheet's translucent surface and
-   the separate backdrop both sample the page behind it. Use solid white as fallback. */
-:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop {
-  background: rgb(0 0 0 / .35);
+/* Dark glass lives on the native top-layer sheet, so the backdrop and its
+   content scroll independently and only blend with the page once. */
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) {
+  color-scheme: dark;
+  color: #fff !important;
+  background: rgb(0 0 0 / 85%) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-color: rgb(255 255 255 / 23%) !important;
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) {
-    background: rgb(252 252 252 / .84) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(.8);
-    backdrop-filter: blur(22px) saturate(.8);
-  }
-  :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop {
-    background: rgb(0 0 0 / .29);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-  #ap-cart-dialog .ap-dialog-head, #ap-cart-dialog .nlc-cart-checkout {
-    background: rgb(255 255 255 / .78);
-  }
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)::backdrop { background: rgb(0 0 0 / 30%); }
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) :is(h2,h3,h4,label,summary,a,strong,b,p,small,time,output) { color: #fff !important; }
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) :is(a,button,summary,input,select):focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: -3px !important;
 }
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) :is(input,select,textarea,button) {
+  color: #fff !important;
+  background-color: #242424 !important;
+  border-color: #727272 !important;
+}
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) :is(input,textarea)::placeholder { color: #c2c2c2; opacity: 1; }
+:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) :is(input,select) { caret-color: #fff; }
+
+/* Old cart controls specify white backgrounds and dark text individually. */
+#ap-cart-dialog :is(.ap-dialog-head,.nlc-cart-checkout,.nlc-scrollable-items,.nlc-cart-lines,.nlc-cart-options,.nlc-coupon,.nlc-rewards,.nlc-recs,.nlc-pay-divider,.nlc-empty-cart,.nlc-empty-intro) {
+  background: transparent !important;
+  border-color: rgb(255 255 255 / 25%) !important;
+}
+#ap-cart-dialog :is(.nlc-line,.nlc-included-gift,.nlc-cart-totals>div,.nlc-rec,.nlc-empty-product) { border-color: #525252 !important; }
+#ap-cart-dialog :is(.nlc-rec, .nlc-reward-tip, .nlc-included-gift) { background: #242424 !important; color: #fff !important; }
+#ap-cart-dialog :is(.nlc-name,.nlc-price,.nlc-size,.nlc-cart-totals,.nlc-first-subtotal,.nlc-bank-discount,.nlc-protection-static,.nlc-delivery-est,.nlc-recs,.nlc-rewards,.nlc-rec-prices,.nlc-pay-divider,.nlc-reward-tip,.nlc-empty-cart,.nlc-empty-product) :is(span,small,strong,a,del),
+#ap-cart-dialog :is(.nlc-size,.nlc-protection-static,.nlc-bank-discount,.nlc-pay-divider) { color: #f2f2f2 !important; }
+#ap-cart-dialog :is(.nlc-reward-tip,.nlc-unit-bonus,.nlc-coupon-fields,.nlc-reward-trigger,.ap-quantity) { border-color: #707070 !important; }
+#ap-cart-dialog .nlc-unit-bonus { background: #173323 !important; color: #bef4cf !important; }
+#ap-cart-dialog .nlc-reward-tip::before { border-top-color: #242424 !important; }
+#ap-cart-dialog .nlc-reward-trigger[data-reached="true"] > span { background-color: #1e7044 !important; color: white !important; }
+#ap-cart-dialog :is(.nlc-cart-totals,.nlc-cart-totals>div,.nlc-rec-prices,.nlc-pay-divider,.nlc-rewards p,.nlc-wallet-area,.nlc-wallet-or,.nlc-reward-stop) { color: #f2f2f2 !important; }
+#ap-cart-dialog .ap-quantity { background: #242424 !important; }
+#ap-cart-dialog .ap-quantity :is(button,input) { color:#fff !important; background:#292929 !important; border-color:#727272 !important; }
+#ap-cart-dialog .nlc-cart-checkout .nlc-proceed,
+#ap-cart-dialog .nlc-empty-cart :is(.ap-button,.nlc-empty-add),
+#ap-cart-dialog .nlc-coupon-fields button {
+  color: #101010 !important; background: #fff !important; border-color: #fff !important;
+}
+#ap-cart-dialog :is(.nlc-proceed,.nlc-empty-add,.ap-button,.nlc-coupon-fields button):focus-visible { outline-color: #181818 !important; }
+#ap-cart-dialog .nlc-wallet-row :is(a,button,span,svg) { color: #fff !important; }
+#ap-cart-dialog .nlc-wallet-row :is(a,button) { background-color: #202020 !important; border:1px solid #737373 !important; }
+#ap-cart-dialog .ap-dialog-head button, #ap-search-dialog .ap-dialog-head button, #ap-mobile-menu .ap-mobile-menu-head button { background: #242424 !important; color: #fff !important; }
+#ap-search-dialog #ap-search-results :is(p,small) { color:#d4d4d4 !important; }
+#ap-search-dialog .ap-search-result { background:transparent !important; border-color:#505050 !important; }
+#ap-search-dialog .ap-search-result :is(span,small,strong) { color:#f2f2f2 !important; }
+#ap-search-dialog .ap-search-result:hover, #ap-mobile-menu .ap-mobile-menu-links :is(a,button,summary):hover { background:rgb(255 255 255 / 10%) !important; }
+#ap-mobile-menu :is(.ap-mobile-menu-head,.ap-mobile-menu-links,.ap-mobile-menu-tools,nav,details,.ap-mobile-cart-link,.ap-mobile-menu-currency) {
+  background:transparent !important; color:#fff !important; border-color:#656565 !important;
+}
+#ap-mobile-menu .ap-mobile-menu-links :is(a,summary,button,label,span) { color:#fff !important; border-color:#656565 !important; }
+#ap-mobile-menu .pure-currency-picker select { color:#fff !important; background-color:#242424 !important; }
 @media (prefers-reduced-motion: no-preference) {
   [data-pure-arriving] {
     translate: var(--pure-arrive-x, 0px) var(--pure-arrive-y, 0px);
@@ -38,10 +76,9 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
     overflow: hidden;
     overflow: clip;
   }
-  @media (pointer: coarse) {
-    :where(a.ap-button, button.ap-button, .pure-bogo-cta, .nlc-proceed, .nlx-primary, .pgc-submit, .mx-choose, .cv-program-primary, .pill-dark):not(.ap-button-secondary, .mx-choose-secondary):active:not(:disabled) {
-      scale: .982;
-    }
+  [data-pure-pressed],
+  :is([data-pure-pressable], a.ap-button, button.ap-button, .pure-bogo-cta, .nlc-proceed, .nlx-primary, .pgc-submit, .mx-choose, .cv-program-primary, .pill-dark):not(.ap-button-secondary,.mx-choose-secondary):active:not(:disabled) {
+    scale: .96 !important;
   }
   @media (hover: hover) and (pointer: fine) {
     [data-pure-magnetic] {
@@ -51,7 +88,7 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu) {
-    background: Canvas !important;
+    background: #101010 !important;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -68,12 +105,16 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
   ::view-transition { pointer-events: none; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   ::view-transition-old(root) { display: none; }
-  ::view-transition-group(pure-page) { animation: none; }
-  ::view-transition-old(pure-page) { animation: pure-page-out 135ms ease-out both; }
-  ::view-transition-new(pure-page) { animation: pure-page-in 265ms cubic-bezier(.22,.8,.2,1) both; }
+  ::view-transition-group(pure-page) { animation:none; isolation:isolate; overflow:clip; }
+  ::view-transition-image-pair(pure-page) { background:#000; overflow:clip; }
+  ::view-transition-old(pure-page) { animation:pure-page-recede 340ms cubic-bezier(.2,.72,.25,1) both; transform-origin:50% 0%; }
+  ::view-transition-new(pure-page) { z-index:1; animation:pure-page-uncover 365ms cubic-bezier(.18,.82,.25,1) both; transform-origin:50% 100%; }
 }
-@keyframes pure-page-out { to { opacity: 0; } }
-@keyframes pure-page-in {
-  from { opacity: .72; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes pure-page-recede {
+  from { transform:translate3d(0,0,0) scale(1); }
+  to { transform:translate3d(0,-3.2vh,0) scale(.976); }
+}
+@keyframes pure-page-uncover {
+  from { transform:translate3d(0,100vh,0); }
+  to { transform:translate3d(0,0,0); }
 }
