@@ -51,7 +51,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
    observe(target){observedCTA=target;}
    disconnect(){}
   };
-  const {dom,d}=await setup('/',campaign,verification,Observer);
+  const {dom,d,w}=await setup('/',campaign,verification,Observer);
   const hero=d.querySelector('[data-atlas-hero]');
   const age=d.querySelector('#ap-age-dialog');
   const accept=age.querySelector('[data-action="age-confirm"]');
@@ -63,6 +63,8 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(d.activeElement,primary);
   assert.match(d.cookie,/pure_age=21-v1/);
   assert.equal(d.querySelector('[data-atlas-offer-label]').textContent,'Intended use');
+  assert.equal(primary.getAttribute('href'),'/shop');
+  assert.equal(primary.querySelector('[data-atlas-shop-label]').textContent,'Shop compounds');
   confirm(quote);
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(d.querySelector('[data-atlas-hero]'),hero);
@@ -80,7 +82,17 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(shipping.querySelector('.pure-offer-buy').textContent,'Free shipping');
   assert.equal(hero.querySelectorAll('.ah-vial img').length,1);
   assert.equal(hero.querySelector('h1').textContent,'Research compounds.');
+  assert.equal(primary.getAttribute('href'),'/shop?category=Peptides');
+  assert.equal(primary.querySelector('[data-atlas-shop-label]').textContent,'Shop the BOGO offer');
+  const clock=w.Date.now.bind(w.Date);
+  const remaining=Date.parse(ends_at)-Date.parse(campaign.server_time);
+  w.Date.now=()=>clock()+remaining+1000;
+  w.dispatchEvent(new w.Event('pageshow'));
+  assert.equal(hero.querySelector('[data-story-shop]'),primary);
+  assert.equal(d.activeElement,primary);
   assert.equal(primary.getAttribute('href'),'/shop');
+  assert.equal(primary.querySelector('[data-atlas-shop-label]').textContent,'Shop compounds');
+  assert.equal(d.querySelector('[data-atlas-offer-label]').textContent,'Intended use');
   dom.window.close();
   let rejectOffer;
   const unverified=await setup('/',campaign,new Promise(resolve=>{rejectOffer=resolve;}));
@@ -93,6 +105,8 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(unverified.d.querySelector('.pure-bogo-home,[data-pure-home-pending]'),null);
   assert.equal(unverified.d.querySelector('.pure-card-bogo'),null);
   assert.equal(unverified.d.querySelector('[data-atlas-offer-label]').textContent,'Intended use');
+  assert.equal(unverified.d.querySelector('[data-story-shop]').getAttribute('href'),'/shop');
+  assert.equal(unverified.d.querySelector('[data-atlas-shop-label]').textContent,'Shop compounds');
   unverified.dom.window.close();
   const shop=await setup('/shop',campaign,quote);
   assert.equal(shop.d.querySelector('#ap-catalog-grid [data-product="ghk-cu"] .pure-card-bogo')?.textContent,'BOGO');

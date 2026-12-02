@@ -250,6 +250,12 @@
   }
   const holiday=window.PureCampaign?.holiday;
   const eligible=holiday?.eligibleVariants?.length>0 && Number.isFinite(Date.parse(holiday.endsAt));
+  const shop=home.querySelector('[data-story-shop]');
+  const shopLabel=shop.querySelector('[data-atlas-shop-label]');
+  const href=eligible?'/shop?category=Peptides':'/shop';
+  const title=eligible?'Shop the BOGO offer':'Shop compounds';
+  if(shop.getAttribute('href')!==href)shop.setAttribute('href',href);
+  if(shopLabel.textContent!==title)shopLabel.textContent=title;
   label.textContent=eligible?'Buy one, get one free':'Intended use';
   copy.textContent=eligible?'Matching eligible units through '+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'America/Toronto'}).format(new Date(Date.parse(holiday.endsAt)-1))+'.':'For laboratory research only.';
   home.classList.toggle('ah-live-sale',Boolean(eligible));

@@ -105,6 +105,24 @@ describe('published motion storefront', {skip}, () => {
     });
   });
 
+  it('preserves head metadata and inline content without rendering whitespace sibling nodes before hydration', () => {
+    const {hydrationHead} = require('../motion/motion-routes.cjs');
+    const tags = [
+      '<meta name="description" content="First &amp; second">',
+      '<!-- Keep the documented order -->',
+      '<style media="screen">.word::before { content: ">   <"; }\n</style>',
+      '<script type="application/ld+json">\n{"description":">   <"}\n</script>',
+      '<link rel="stylesheet" href="/atlas-support.css">'
+    ];
+    assert.equal(hydrationHead('\n  ' + tags.join('\n  ') + '\n'), tags.join(''));
+    for (const route of ['faq', 'local', 'shipping-policy', 'privacy-policy', 'terms-and-conditions']) {
+      const page = new JSDOM(fs.readFileSync(path.join(publicRoot, route + '.html'), 'utf8'));
+      const stray = [...page.window.document.head.childNodes].filter(node => node.nodeType === 3 && !node.textContent.trim());
+      assert.equal(stray.length, 0, route);
+      page.window.close();
+    }
+  });
+
   it('serves filtered catalog and original certificate links inside the published query shell', async () => {
     const report = reports.find(row => row.id === 'pd-retatrutide-glp-3-20mg');
     assert(report);
