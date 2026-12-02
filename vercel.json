@@ -59,7 +59,7 @@
     },
     {
       "source": "/checkout",
-      "destination": "/account.html"
+      "destination": "/retail-order-review.html"
     },
     {
       "source": "/account",
@@ -92,7 +92,7 @@
     },
     {
       "source": "/bulk-orders/checkout",
-      "destination": "/account.html"
+      "destination": "/bulk-order-review.html"
     },
     {
       "source": "/subscribe-and-save/checkout",
@@ -257,6 +257,16 @@
     {
       "source": "/account",
       "destination": "/my-account",
+      "statusCode": 301
+    },
+    {
+      "source": "/retail-order-review.html",
+      "destination": "/checkout",
+      "statusCode": 301
+    },
+    {
+      "source": "/bulk-order-review.html",
+      "destination": "/bulk-orders/checkout",
       "statusCode": 301
     },
     {

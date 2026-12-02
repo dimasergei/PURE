@@ -20,6 +20,7 @@ async function publish(out = path.resolve('public-build')) {
   require('./atlas-programs.cjs').publish(out);
   buildTrybe(out);
   await buildQueries(out, site);
+  require('./checkout-entries.cjs').publishCheckoutEntries(out);
 }
 
 if (require.main === module) publish().catch(error => {

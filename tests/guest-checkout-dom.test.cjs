@@ -41,7 +41,8 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  w.localStorage.setItem('ap-checkout-coupon','CARDTEST');
  w.eval(read('checkout-reference.js'));
  await w.DirectCheckout.checkout(root,null,null);await settle();
- assert.equal(root.querySelector('h1').textContent,'Guest checkout');
+ assert.equal(root.querySelector('h1').textContent,'Checkout');
+ assert.equal(root.querySelector('.pl-checkout-account>span').textContent,'Guest');
  assert.equal(root.querySelector('.nlx-heading a[href="/cart"]').textContent,'← Your cart');
  assert.equal(root.querySelector('.nlx-heading a[href^="/account/login?"]').pathname,'/account/login');
  assert.equal(root.querySelector('[name=country]').value,'CA');
