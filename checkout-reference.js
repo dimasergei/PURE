@@ -1,5 +1,8 @@
 (()=>{
  'use strict';
+ if(/^\/(?:bulk-orders\/)?checkout\/?$/.test(location.pathname)){
+  document.body.classList.add('ap-checkout-page');
+ }
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=(n,currency='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='CAD'?'narrowSymbol':'symbol'}).format((Number(n)||0)/100);
  const usd=n=>money(n,'USD');
