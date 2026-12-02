@@ -1089,6 +1089,7 @@ html[data-display-currency]:not([data-display-currency="USD"]) body.ap-site :is(
 }
 
 /* The home preview keeps the commerce shell and composes its own full-page scenes. */
+.pure-one-page { scroll-padding-top: 0; }
 .pure-one-page .ap-announcement { display: none; }
 .pure-flow { --flow-ink: #121212; --flow-paper: #f5f5f3; }
 .pure-flow :is(#products,#catalog,#bulk-orders,#partner-program,#contact) { scroll-margin-top: 86px; }
@@ -1200,3 +1201,42 @@ html[data-display-currency]:not([data-display-currency="USD"]) body.ap-site :is(
 }
 .pure-flow-catalog[open] > summary, .pure-flow-inquiry[open] > summary { margin-bottom: 1.5rem; }
 .pure-flow .pure-bogo-art :is(.pure-bogo-vial,.pure-bogo-vial-free) { animation: none; }
+
+.pure-flow-lighting {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  mask-image: radial-gradient(ellipse closest-side, #000 38%, transparent 100%);
+  opacity: .66;
+  pointer-events: none;
+  z-index: -2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pure-flow-lighting { display: none; }
+}
+
+.pure-flow-showcase, .pure-flow-assembly, .pure-flow-close { position: relative; isolation: isolate; }
+.pure-flow-collection-lighting { z-index: -1; mix-blend-mode: multiply; opacity: .32; }
+.pure-flow-showcase:has(.pure-flow-collection-lighting.pure-flow-lighting-playing) .pure-flow-vial { background: transparent; }
+.pure-flow-bulk-lighting { mix-blend-mode: screen; opacity: .62; }
+.pure-flow-closing-lighting { opacity: .76; }
+
+.pure-flow-lighting:not(.pure-flow-lighting-playing) { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pure-flow-vial img { translate: var(--pure-flow-drag, 0px); }
+  .pure-flow-vial .pure-flow-halo { translate: calc(var(--pure-flow-drag, 0px) * -.45); }
+}
+
+.pure-flow .pure-bogo-art,
+.pure-flow-close,
+.pure-flow-assembly {
+  background-image: radial-gradient(ellipse at center, transparent 30%, #080808 85%), var(--pure-flow-stage, none);
+  background-size: cover;
+  background-position: center;
+}
+.pure-flow-assembly { border-radius: 1.4rem; overflow: hidden; }
+.pure-flow-close > :is(h2,a) { position: relative; }

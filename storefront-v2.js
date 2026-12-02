@@ -303,6 +303,11 @@
  function homeVialOutline(){
   return '<svg class="ap-vial-clip" width="0" height="0" aria-hidden="true"><defs><clipPath id="ap-vial-outline" clipPathUnits="objectBoundingBox"><path d="M .296 .127 C .296 .094 .409 .079 .499 .079 C .592 .079 .705 .095 .705 .128 L .705 .168 Q .705 .179 .691 .186 L .691 .239 Q .691 .259 .648 .267 L .648 .311 C .696 .328 .713 .342 .720 .372 L .725 .379 L .727 .824 Q .727 .879 .681 .880 L .319 .880 Q .273 .879 .272 .827 L .277 .379 L .283 .373 C .289 .343 .307 .327 .355 .312 L .355 .268 Q .310 .260 .310 .238 L .310 .187 Q .296 .180 .296 .168 Z"/></clipPath></defs></svg>';
  }
+ const flowVideoScenes = [];
+ function flowLighting(scene){
+  if(!flowVideoScenes.includes(scene))return '';
+  return `<video class="pure-flow-lighting pure-flow-${scene}-lighting" data-src="/assets/pure-${scene}-lighting.webm" muted playsinline preload="none" aria-hidden="true"></video>`;
+ }
  function homeSaleHero(holiday){
   const eligible=new Set(holiday.eligibleVariants);
   const products=showcaseProducts;
@@ -324,6 +329,7 @@
       <p>Buy one, get one of the same unit <strong class="pure-bogo-inline-free">FREE</strong>, added to your cart automatically. Stack with no limit, through ${esc(closingDate)}.</p>
      </div>
      <div class="pure-bogo-art" role="img" aria-label="Two matching PURE vials, one marked free">
+      ${flowLighting('hero')}
       ${homeVialOutline()}
       <span class="pure-bogo-backdrop" aria-hidden="true">BOGO</span>
       <div class="pure-bogo-vial"><img src="${source}" alt="" width="1081" height="1455" fetchpriority="high"></div>
@@ -367,22 +373,43 @@
     <section id="products" class="pure-flow-products" aria-labelledby="pure-flow-products-title">
       <header class="pure-flow-heading"><h2 id="pure-flow-products-title">The collection.</h2><a href="/coas">View COAs</a></header>
       ${showcaseProducts.length?`<div class="pure-flow-showcase" data-showcase>
+        ${flowLighting('collection')}
         <div class="pure-flow-selection" data-showcase-selection>${showcaseSelection()}</div>
         <div class="pure-flow-controls"><button type="button" data-showcase-step="-1" aria-label="Previous product">‹</button><span role="status" data-showcase-status>${esc(showcaseProducts[showcaseIndex].name)}</span><button type="button" data-showcase-step="1" aria-label="Next product">›</button></div>
       </div>`:''}
       <details id="catalog" class="pure-flow-catalog"><summary>Browse all products</summary>${shop()}</details>
     </section>
     <div id="bulk-orders" class="pure-flow-bulk">
-      <div class="pure-flow-assembly" aria-hidden="true">${showcaseProducts.slice(0,3).map(p=>`<img src="${esc(image(p,p.variants[0].size))}" alt="" width="1081" height="1455" loading="lazy">`).join('')}</div>
+      <div class="pure-flow-assembly" aria-hidden="true">${flowLighting('bulk')}${showcaseProducts.slice(0,3).map(p=>`<img src="${esc(image(p,p.variants[0].size))}" alt="" width="1081" height="1455" loading="lazy">`).join('')}</div>
       ${homeBulkPromo(catalog)}
     </div>
     <section id="partner-program" class="pure-flow-panel"><div><h2>Partner with PURE.</h2><p>Tell us about your audience, organization, or proposed collaboration.</p><a href="/partner-terms.html">Partner terms</a></div><details class="pure-flow-inquiry"><summary>Start a partnership inquiry</summary>${inquiryForm?.('partner')||''}</details></section>
     <section id="contact" class="pure-flow-panel"><div><h2>Let’s talk.</h2><p>Get help with an order, research documentation, or a bulk request.</p><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a></div><details class="pure-flow-inquiry"><summary>Send a message</summary>${inquiryForm?.('contact')||''}</details></section>
-    <section class="pure-flow-close"><h2>Explore PURE.</h2><a class="pure-flow-button" href="#products">Shop products</a></section>
+    <section class="pure-flow-close">${flowLighting('closing')}<h2>Explore PURE.</h2><a class="pure-flow-button" href="#products">Shop products</a></section>
   </div>`;
  }
 
+ function mountFlowLighting(root){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||
+     navigator.connection?.saveData||!window.IntersectionObserver)return;
+  const observer=new IntersectionObserver((entries)=>{
+   for(const entry of entries){
+    if(!entry.isIntersecting)continue;
+    const video=entry.target;
+    observer.unobserve(video);
+    video.addEventListener('playing',()=>video.classList.add('pure-flow-lighting-playing'),{once:true});
+    video.src=video.dataset.src;
+    video.play().catch(()=>{});
+   }
+  },{threshold:0.3});
+  for(const video of root.querySelectorAll('.pure-flow-lighting[data-src]:not([data-lighting-observed])')){
+   video.dataset.lightingObserved='';
+   observer.observe(video);
+  }
+ }
+
  function mountFlow(root){
+  mountFlowLighting(root);
   const links={'/shop':'#products','/bulk-orders':'#bulk-orders','/partner-program':'#partner-program','/contact':'#contact'};
   for(const link of document.querySelectorAll('.ap-header a, .ap-footer a, .pure-flow [data-pure-sale-cta], .pure-flow .nl-primary')){
    const target=links[new URL(link.href,location.href).pathname];
@@ -412,15 +439,29 @@
    selection.querySelector('[data-showcase-size]').focus({preventScroll:true});
    window.AltaLocale?.refreshPrices?.(selection);
   });
-  let start;
+  let gesture;
+  const resetDrag=()=>{
+   gesture=undefined;
+   selection.style.removeProperty('--pure-flow-drag');
+  };
   selection.addEventListener('pointerdown',event=>{
-   start=event.target.closest('.pure-flow-vial')?{x:event.clientX,y:event.clientY}:null;
+   if(!event.isPrimary||event.button!==0||!event.target.closest('.pure-flow-vial'))return;
+   gesture={x:event.clientX,y:event.clientY,id:event.pointerId};
+   selection.setPointerCapture?.(event.pointerId);
   });
-  selection.addEventListener('pointercancel',()=>{start=null;});
+  selection.addEventListener('pointermove',event=>{
+   if(gesture?.id!==event.pointerId)return;
+   const x=event.clientX-gesture.x,y=event.clientY-gesture.y;
+   if(Math.abs(x)>Math.abs(y)*1.5){
+    selection.style.setProperty('--pure-flow-drag',`${Math.max(-64,Math.min(64,x*.28))}px`);
+   }
+  });
+  selection.addEventListener('pointercancel',resetDrag);
+  selection.addEventListener('lostpointercapture',resetDrag);
   selection.addEventListener('pointerup',event=>{
-   if(!start)return;
-   const x=event.clientX-start.x,y=event.clientY-start.y;
-   start=null;
+   if(gesture?.id!==event.pointerId)return;
+   const x=event.clientX-gesture.x,y=event.clientY-gesture.y;
+   resetDrag();
    if(Math.abs(x)>42&&Math.abs(x)>Math.abs(y)*1.5)changeProduct(x<0?1:-1);
   });
   if(window.IntersectionObserver&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -478,6 +519,7 @@
   if(hero&&(hero.hasAttribute('data-pure-home-pending')||hero.classList.contains('pure-bogo-home')!==Boolean(window.PureCampaign?.holiday))){
    const restoreFocus=hero.contains(document.activeElement);
    hero.outerHTML=homeHero();
+   mountFlowLighting($('#ap-main'));
    $('[data-pure-sale-cta]')?.setAttribute('href','#products');
    $('.pure-flow .nl-primary')?.setAttribute('href','#products');
    if(welcomeConfirmed&&age?.open)closeWelcome();
