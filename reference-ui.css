@@ -1087,3 +1087,116 @@ html[data-display-currency]:not([data-display-currency="USD"]) body.ap-site :is(
  .ap-site .pure-shop-page .nl-shop .nl-filter-pills button { min-width:44px; min-height:44px; padding-inline:clamp(5px,calc(3.5vw - 6px),15px); font-size:clamp(.6875rem,3.2vw,.75rem); white-space:nowrap; }
  .ap-site .pure-shop-page #ap-catalog-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 }
+
+/* The home preview keeps the commerce shell and composes its own full-page scenes. */
+.pure-one-page .ap-announcement { display: none; }
+.pure-flow { --flow-ink: #121212; --flow-paper: #f5f5f3; }
+.pure-flow :is(#products,#catalog,#bulk-orders,#partner-program,#contact) { scroll-margin-top: 86px; }
+.pure-flow-products { background: var(--flow-paper); color: var(--flow-ink); padding: clamp(3rem,8vw,8rem) 0; }
+.pure-flow-heading, .pure-flow-showcase, .pure-flow-panel, .pure-flow-bulk {
+  width: min(calc(100% - 2rem), 76rem);
+  margin-inline: auto;
+}
+.pure-flow-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.pure-flow-heading > div { display: flex; gap: 1rem; flex-wrap: wrap; }
+.pure-flow :is(.pure-flow-heading,.pure-flow-panel,.pure-flow-close) h2 {
+  font-size: clamp(2.35rem,7.5vw,7rem);
+  line-height: .94;
+  letter-spacing: -.072em;
+  margin: 0;
+  font-weight: 850;
+  text-transform: none;
+}
+.pure-flow-heading a, .pure-flow-panel a { display: inline-flex; min-height: 44px; align-items: center; text-decoration: underline; text-underline-offset: .22em; }
+.pure-flow-showcase { overflow: hidden; border-radius: 1.6rem; background: #e7e7e4; color: var(--flow-ink); }
+.pure-flow-selection { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; }
+.pure-flow-vial {
+  display: grid; place-items: center; min-height: clamp(20rem,43vw,38rem);
+  background: radial-gradient(ellipse at center,#fafaf9 0%,#e7e7e4 70%);
+  touch-action: pan-y;
+}
+.pure-flow-vial img { display: block; width: clamp(10rem,24vw,21rem); height: auto; user-select: none; -webkit-user-drag: none; }
+.pure-flow-product-copy { display: grid; gap: 1rem; justify-items: start; padding: clamp(1.2rem,4vw,4rem); }
+.pure-flow-product-copy h3 { font-size: clamp(2rem,5vw,4.7rem); font-weight: 800; letter-spacing: -.065em; line-height: .96; margin: 0; }
+.pure-flow-price { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 700; }
+.pure-flow-price .pure-card-sale { position: static; }
+.pure-flow-product-copy p { margin: 0; color: #414141; }
+.pure-flow-product-copy label { display: grid; gap: .45rem; width: min(100%,16rem); }
+.pure-flow-product-copy select { color: #111; background: #fff; border: 1px solid #aaa; border-radius: .5rem; padding: .5rem; min-height: 44px; }
+.pure-flow-button, .pure-flow-controls button {
+  border: 0; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: .6rem 1.2rem; border-radius: 999px; font: inherit;
+  font-weight: 700; background: #111; color: #fff; cursor: pointer;
+}
+.pure-flow-controls { display: flex; justify-content: center; align-items: center; gap: 1.1rem; padding: .85rem; border-top: 1px solid #c8c8c4; }
+.pure-flow-controls button { min-width: 44px; padding: 0; font-size: 1.5rem; }
+.pure-flow-bulk { display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; padding-block: clamp(3rem,8vw,8rem); }
+.pure-flow-bulk .pure-home-volume-section { margin: 0; }
+.pure-flow-assembly { display: flex; justify-content: center; align-items: center; isolation: isolate; }
+.pure-flow-assembly img { width: 38%; height: auto; object-fit: contain; }
+.pure-flow-assembly img + img { margin-left: -10%; }
+.pure-flow-assembly img:nth-child(2) { z-index: 1; }
+.pure-flow-panel { display: grid; grid-template-columns: .85fr 1.15fr; align-items: start; gap: clamp(2rem,7vw,8rem); padding-block: clamp(3rem,8vw,7rem); border-top: 1px solid #aaa5; }
+.pure-flow-panel h2 { font-size: clamp(2.8rem,5.5vw,5rem) !important; }
+.pure-flow-panel .ap-inquiry-form { min-width: 0; }
+.pure-flow-close { display: grid; justify-items: center; gap: 1.7rem; padding: clamp(4rem,12vw,12rem) 1rem; background: #111; color: #fff; text-align: center; }
+.pure-flow-close .pure-flow-button { background: #fff; color: #111; }
+@media (max-width: 720px) {
+  .pure-flow-heading { align-items: start; flex-direction: column; gap: .25rem; }
+  .pure-flow-selection, .pure-flow-bulk, .pure-flow-panel { grid-template-columns: minmax(0,1fr); }
+  .pure-flow-vial { min-height: 18rem; }
+  .pure-flow-product-copy { padding: 1.25rem; }
+  .pure-flow-assembly { max-width: 24rem; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pure-flow-selection[data-direction="next"] { --product-drift: 2.3rem; }
+  .pure-flow-selection[data-direction="previous"] { --product-drift: -2.3rem; }
+  .pure-flow-selection[data-direction] img { animation: pure-flow-vial-in 580ms cubic-bezier(.19,1,.22,1) both; }
+  .pure-flow-selection[data-direction] .pure-flow-product-copy { animation: pure-flow-copy-in 430ms 55ms cubic-bezier(.19,1,.22,1) both; }
+  .pure-flow-enter:is(.pure-flow-heading,.pure-flow-panel,.pure-flow-close) > :first-child { animation: pure-flow-copy-in 650ms cubic-bezier(.19,1,.22,1) both; }
+  .pure-flow-enter .pure-flow-assembly img { animation: pure-flow-assemble 820ms cubic-bezier(.19,1,.22,1) both; }
+  .pure-flow-assembly img:first-child { --assembly-x: -2rem; --assembly-y: 2rem; --assembly-angle: -12deg; }
+  .pure-flow-assembly img:nth-child(2) { --assembly-x: 0rem; --assembly-y: -2rem; --assembly-angle: 0deg; animation-delay: 85ms; }
+  .pure-flow-assembly img:last-child { --assembly-x: 2rem; --assembly-y: 3rem; --assembly-angle: 12deg; animation-delay: 170ms; }
+  @supports (animation-timeline: view()) {
+    .pure-flow .pure-bogo-art { animation: pure-flow-hero-out linear both; animation-timeline: view(); animation-range: exit 12% exit 100%; }
+    .pure-flow-selection:not([data-direction]) .pure-flow-vial img { animation: pure-flow-handoff linear both; animation-timeline: view(); animation-range: entry 10% entry 95%; }
+  }
+}
+@keyframes pure-flow-vial-in { from { opacity: .28; transform: translateX(var(--product-drift)) scale(.92); } }
+@keyframes pure-flow-copy-in { from { opacity: .35; transform: translateY(.85rem); } }
+@keyframes pure-flow-assemble { from { opacity: .35; transform: translate(var(--assembly-x),var(--assembly-y)) rotate(var(--assembly-angle)); } }
+@keyframes pure-flow-hero-out { to { opacity: .62; transform: translateY(12%) scale(.92); } }
+@keyframes pure-flow-handoff { from { opacity: .45; transform: translateY(-12%) scale(.87); } }
+
+.pure-flow-vial { position: relative; isolation: isolate; overflow: hidden; }
+.pure-flow-vial img { position: relative; }
+.pure-flow-halo {
+  position: absolute; inset: 12% 9%; border: 1px solid #5b5b541f; border-radius: 50%;
+  transform: rotate(-16deg) scaleX(.96);
+  box-shadow: 0 0 0 1.7rem #fff4, 0 0 0 3.4rem #fff3;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pure-flow-selection[data-direction] .pure-flow-halo { animation: pure-flow-halo-in 680ms cubic-bezier(.19,1,.22,1) both; }
+  @supports (animation-timeline: view()) {
+    .pure-flow-bulk .pure-flow-assembly img {
+      animation: pure-flow-assemble linear both;
+      animation-timeline: view();
+      animation-range: entry 12% entry 80%;
+    }
+    .pure-flow-bulk .pure-flow-assembly img:nth-child(2) { animation-range: entry 22% entry 88%; }
+    .pure-flow-bulk .pure-flow-assembly img:last-child { animation-range: entry 34% entry 98%; }
+  }
+}
+@keyframes pure-flow-halo-in {
+  from { opacity: .4; transform: translateX(var(--product-drift)) rotate(-27deg) scale(.85); }
+}
+
+.pure-flow-catalog { width: min(calc(100% - 2rem),76rem); margin: 1.5rem auto 0; }
+.pure-flow :is(.pure-flow-catalog,.pure-flow-inquiry) > summary {
+  min-height: 48px; padding: .85rem 1rem; border: 1px solid #8886; border-radius: .75rem;
+  font-weight: 700; cursor: pointer;
+}
+.pure-flow-catalog[open] > summary, .pure-flow-inquiry[open] > summary { margin-bottom: 1.5rem; }
+.pure-flow .pure-bogo-art :is(.pure-bogo-vial,.pure-bogo-vial-free) { animation: none; }

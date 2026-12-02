@@ -32,64 +32,28 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  await settle();
  return{w,d:w.document,errors,async close(){await settle();assert.deepEqual(errors,[],route);dom.window.close();}};
 }
-test('homepage keeps the announcement, five-vial hero and product links with quick buy',async()=>{
- const f=await fixture('/');
+test('homepage navigation and purchasing work within the continuous storefront',async()=>{
+ const f=await fixture('/',{workspace:true});
  try{
-  const {d,w}=f,hero=d.querySelector('.nl-hero');
-  const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
-  assert.equal(offer.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
-  assert.equal(offer.querySelector('.pure-offer-buy').textContent,'10% off');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
-  assert.equal(offer.querySelector('.pure-offer-action').textContent,'Shop now');
-  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
-  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
-  const heroCopy=hero.querySelector('.nl-hero-copy');
-  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['SHOP NOW','/shop']]);
-  assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|View Testing/i);
-  const packaging=d.querySelector('.pure-home-packaging');
-  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Shop now','/shop']]);
-  const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping over $250','99%+ Purity','Verified Lab Testing']);
-  assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
-  assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
-  assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
-  assert.equal(hero.querySelectorAll('.nl-vial').length,5);
-  const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
-  assert.equal(featured.length,10);
-  for(const card of featured){
-   const p=w.AltaStore.product(card.dataset.product);assert.ok(p);
-   assert.equal(card.querySelectorAll('select,input').length,0,'strength choices stay in the picker');
-   assert.ok(card.querySelector('.ap-catalog-action'));
-   const photo=card.querySelector('a.ap-product-image');assert.ok(photo?.querySelector('img'));
-   const target=new URL(photo.getAttribute('href'),w.location.href);
-   assert.equal(target.pathname,'/product/'+p.id);
-   assert.ok(p.variants.some(v=>v.size===target.searchParams.get('size')),'photo links retain a valid catalog strength');
-   assert.equal(card.querySelector('h3 a').getAttribute('href'),photo.getAttribute('href'));
-   assert.equal(card.querySelector('h3 a').textContent,p.name);
-  }
-  assert.equal(w.AltaStore.cart.length,0);
-  assert.equal(d.querySelectorAll('[data-promo-clock],.nl-offer-grid').length,0);
-  assert.ok([...d.querySelectorAll('del')].every(price=>price.closest('[data-home-bulk]')));
-  assert.equal(d.querySelector('[data-mx-membership-home]'),null,'the homepage omits the membership comparison');
-  const supplierReport=require('../data/supplier-coas.json').reports.find(r=>r.product_id==='retatrutide'&&r.size==='20mg'&&r.lab_name==='Prodigy Labs');
-  assert.ok(supplierReport,'the featured 20mg example must exist in the COA source library');
-  assert.match(supplierReport.lot,/laboratory sample 202607-PRO-005/);
-  assert.equal(supplierReport.inventory_lot_linked,false,'do not confuse the sample number with a delivered PURE lot');
-  const coaCard=d.querySelector('.nl-editorial .nl-doc-sheet');
-  assert.ok(coaCard,'featured COA card remains present');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top span').textContent,'VERIFIED LAB TESTING');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top a, .nl-doc-sheet-top button'),null,'verified lab testing is text, not a duplicate link');
-  assert.equal(d.querySelector('.nl-doc-bottom a').getAttribute('href'),'/coas','existing bottom Explore COAS button remains');
-  const reportFields=[...coaCard.querySelectorAll('.nl-doc-sheet-row')].map(row=>[
-   row.querySelector('span').textContent.trim(),row.querySelector('b').textContent.trim()
-  ]);
-  assert.deepEqual(reportFields,[
-   ['COMPOUND','Retatrutide · 20mg'],
-   ['LAB',supplierReport.lab_name],
-   ['LAB SAMPLE','202607-PRO-005']
-  ]);
-  assert.doesNotMatch(coaCard.textContent,/ILLUSTRATIVE PREVIEW|FULFILLED LOT|Retatrutide\s*60\s*mg/i);
-  assert.doesNotMatch(d.body.textContent,retired);
+  const {d,w}=f;
+  assert.deepEqual([...d.querySelectorAll('#ap-nav a')].map(a=>a.hash),['#products','#bulk-orders','#contact','#partner-program']);
+  for(const anchor of ['products','bulk-orders','partner-program','contact'])assert.ok(d.getElementById(anchor));
+  assert.ok(d.querySelector('#catalog .ap-product-card'));
+  assert.ok(d.querySelector('#bulk-orders [data-home-bulk]'));
+  assert.ok(d.querySelector('#partner-program form[data-inquiry-type="partner"]'));
+  assert.ok(d.querySelector('#contact form[data-inquiry-type="contact"]'));
+  const productName=()=>d.querySelector('[data-showcase-selection] h3').textContent;
+  const first=productName();
+  d.querySelector('[data-showcase-step="1"]').click();
+  assert.notEqual(productName(),first);
+  const size=d.querySelector('[data-showcase-size]');
+  size.selectedIndex=size.options.length-1;
+  size.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const add=d.querySelector('[data-showcase-selection] [data-action="add"]');
+  assert.equal(add.dataset.size,size.value);
+  add.click();
+  assert.ok(w.AltaStore.cart.some(line=>line.id===add.dataset.id&&line.size===add.dataset.size));
+  assert.equal(d.querySelector('.pure-flow-close a').hash,'#products');
  }finally{await f.close();}
 });
 test('homepage adds verified ratings with the incentive disclosure only when at least one review exists',async()=>{
