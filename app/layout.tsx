@@ -13,6 +13,7 @@ import '../motion/testing.css';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="en" style={motionStyle} suppressHydrationWarning>
+    <head><style>{'@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}'}</style></head>
     <body className="ap-site pure-motion-store" suppressHydrationWarning>
       <SmoothScrollProvider>{children}</SmoothScrollProvider>
     </body>

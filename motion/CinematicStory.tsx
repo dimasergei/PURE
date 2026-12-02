@@ -133,6 +133,7 @@ function Stage({source}:{source:Offer}) {
     const type=section.querySelector<HTMLElement>('.cs-monogram')!;
     const cue=section.querySelector<HTMLElement>('.cs-cue')!;
     let frame=0,top=0,seen=-1,control:ScrollTrigger|undefined;
+    let queuedEvidence=false,queuedDetail=false;
     function measure(){
       const style=header&&getComputedStyle(header);
       top=header?Math.ceil(header.offsetHeight+(style?parseFloat(style.top)||0:0)):0;
@@ -142,8 +143,8 @@ function Stage({source}:{source:Offer}) {
       const chapter=p<.18?0:p<.47?1:p<.81?2:3;
       section!.dataset.storyProgress=p.toFixed(4);
       if(seen!==chapter){seen=chapter;section!.dataset.storyScene=names[chapter];setIndex(chapter);}
-      if(p>=.13)setApproachingDetail(true);
-      if(p>=.40&&hasDetail)setDetailReady(true);
+      if(!queuedEvidence&&p>=.13){queuedEvidence=true;setApproachingDetail(true);}
+      if(!queuedDetail&&hasDetail&&p>=.40){queuedDetail=true;setDetailReady(true);}
     }
     measure();gsap.registerPlugin(ScrollTrigger);
     const ctx=gsap.context(()=>{

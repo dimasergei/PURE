@@ -100,7 +100,6 @@ html:has(:is(#ap-cart-dialog, #ap-search-dialog, #ap-mobile-menu)[open]) {
 
 /* Opt-in on both documents leaves navigation, URL updates, payments and focus native. */
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   :is(body, #pure-storefront-document) > main:first-of-type { view-transition-name: pure-page; }
   #pure-storefront-document[data-pure-route="cart"] > main { view-transition-name:none; }
   ::view-transition { pointer-events: none; }
