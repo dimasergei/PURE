@@ -88,7 +88,7 @@ html:root body.ap-site .mt-report-panel > .pure-coa-card-body { padding:2px 19px
 @media (max-width:600px) {
   html:root body.ap-site :is(.pc-filters .pc-form-actions, [data-coa-archive] .pc-pager, .pure-coa-page .ap-coa-controls, .pure-coa-card-body .ap-actions, .mt-feature .mt-sources) > :is(a, button),
   html:root body.ap-site .pure-coa-page .pure-coa-card-body .ap-actions > :is(a.ap-coa-original-link, a.ap-text-link, button.ap-button),
-  html:root body.ap-site :is(.pure-coa-card-body .nl-coa-copy, .pure-coa-page .ap-coa-results-heading > a, [data-coa-archive] .pc-preview, [data-coa-archive] .pc-guide p a) {
+  html:root body.ap-site :is(.pure-coa-card-body .nl-coa-copy, .pure-coa-page .ap-coa-results-heading > a, [data-coa-archive] .pc-preview, [data-coa-archive] .pc-reports a, [data-coa-archive] .pc-guide p a) {
     display:inline-flex; align-items:center; justify-content:center;
     min-inline-size:44px; min-block-size:44px;
   }
