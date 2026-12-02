@@ -1000,6 +1000,181 @@ test('ordinary composer steering restarts read-only progress polling after an ob
   assert.equal(h.$('input').value, ''); assert.equal(h.$('stop').hidden, false);
 });
 
+test('typed steering is a normal user bubble and an uncertain receipt retries the same instruction once', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let fail = true, release;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body });
+    if (fail) return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ error: 'Receipt connection interrupted.' }), { status: 503 })); });
+    return new Response(JSON.stringify({ received: true, applied: false }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Compare the supplier dates.');
+  const run = api.runs[0], original = clone(calls(api, 'run_start')[0].body);
+  await h.send('Keep the original objective and include delivery time.');
+  const users = () => [...h.$('messages').querySelectorAll('article.is-user')];
+  assert.equal(users().length, 2); assert.equal(users()[1].querySelector('.st-message-content').textContent, 'Keep the original objective and include delivery time.');
+  assert.equal(users()[1].dataset.requestId, run.request_id); assert.ok(users()[1].querySelector('[aria-label="Copy your message"]'));
+  assert.equal(h.$('messages').querySelector('.st-user'), null); assert.equal(h.$('send').disabled, true);
+  h.$('composer').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true })); await settle(); assert.equal(calls(api, 'run_steer').length, 1);
+  release(); await settle(); assert.match(users()[1].querySelector('.st-message-note').textContent, /not been confirmed/);
+  assert.equal(h.$('input').value, 'Keep the original objective and include delivery time.');
+  fail = false; await h.send(h.$('input').value); await paintActivity();
+  assert.equal(calls(api, 'run_steer').length, 2); assert.equal(calls(api, 'run_steer')[0].body.request_id, calls(api, 'run_steer')[1].body.request_id);
+  assert.equal(users().length, 2); assert.equal(users()[1].querySelector('.st-message-note'), null); assert.equal(h.$('input').value, '');
+  assert.equal(h.$('notice').hidden, true); assert.doesNotMatch(h.$('run').textContent, /Instruction received|Instruction applied|Keep the original objective/);
+  assert.equal(calls(api, 'run_start').length, 1); assert.deepEqual(calls(api, 'run_start')[0].body, original); assert.equal(calls(api, 'run_cancel').length, 0);
+});
+
+for (const inputMode of ['typed', 'voice']) test(inputMode + ' steering preserves old response text and places the next model response after its user message through replay', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let release;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body });
+    return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ received: true, applied: true }), { headers: { 'Content-Type': 'application/json' } })); });
+  };
+  const h = await harness(t, api, inputMode === 'voice' ? 'native' : false); h.doc.querySelector('[data-mode=work]').click();
+  const initial = 'Compare supplier delivery dates.', followup = 'Keep that comparison and add domestic shipping.';
+  if (inputMode === 'voice') { h.$('voice-conversation').click(); api.nativeEvent('result', { utterance: 1, text: initial, final: true }); await settle(); }
+  else await h.send(initial);
+  const run = api.runs[0], thread = api.threads[0]; api.delta(run, 'The first supplier ships on Monday.'); await paintActivity();
+  if (inputMode === 'voice') { api.nativeEvent('result', { utterance: 2, text: followup, final: true }); await settle(); }
+  else await h.send(followup);
+  assert.ok(release); api.delta(run, ' The second ships on Tuesday.'); await paintActivity();
+  const firstAnswer = run.output_text;
+  const transcript = () => [...h.$('messages').querySelectorAll('article:not([hidden])')].map(row => ({ role: row.classList.contains('is-user') ? 'user' : 'assistant', text: row.querySelector('.st-message-content').textContent }));
+  assert.deepEqual(transcript(), [{ role: 'user', text: initial }, { role: 'assistant', text: firstAnswer }, { role: 'user', text: followup }]);
+  // The real saved transcript projects all of these rows to the original run
+  // request ID. The steering UUID exists separately in the receipt table.
+  thread.messages.push({ id: id(301), role: 'assistant', content: firstAnswer, request_id: run.request_id, status: 'completed' },
+    { id: id(302), role: 'user', content: followup, request_id: run.request_id, status: 'completed' });
+  thread.version++;
+  activityEvent(run, 'steer_applied', { request_ids: [calls(api, 'run_steer')[0].body.request_id] });
+  activityEvent(run, 'route_selected', { model_id: run.selected_model }); run.output_text = '';
+  api.delta(run, 'Domestic shipping is now included in the comparison.'); await paintActivity();
+  const expected = [{ role: 'user', text: initial }, { role: 'assistant', text: firstAnswer }, { role: 'user', text: followup }, { role: 'assistant', text: run.output_text }];
+  assert.deepEqual(transcript(), expected, 'A fresh model turn must not overwrite or move the response that preceded the follow-up.');
+  release(); await settle(); await paintActivity(); assert.deepEqual(transcript(), expected);
+  assert.equal(h.$('notice').hidden, true); assert.doesNotMatch(h.$('run').textContent, /Instruction received|Instruction applied/);
+  api.finish(run); await paintActivity(); assert.deepEqual(transcript(), expected);
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + thread.id + '"]').click(); await paintActivity();
+  assert.deepEqual(transcript(), expected); assert.equal(calls(api, 'run_start').length, 1); assert.equal(calls(api, 'run_cancel').length, 0);
+});
+
+test('repeated identical steering stays distinct without duplicating a late acknowledgement after saved reconciliation', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let release;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body });
+    if (calls(api, 'run_steer').length === 1) return new Response(JSON.stringify({ received: true, applied: true }), { headers: { 'Content-Type': 'application/json' } });
+    return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ received: true, applied: true }), { headers: { 'Content-Type': 'application/json' } })); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click();
+  const text = 'Verify delivery time.'; await h.send(text); const run = api.runs[0], thread = api.threads[0];
+  await h.send(text); thread.messages.push({ id: id(303), role: 'user', content: text, status: 'completed', request_id: run.request_id });
+  await h.send(text); thread.messages.push({ id: id(304), role: 'user', content: text, status: 'completed', request_id: run.request_id });
+  assert.notEqual(calls(api, 'run_steer')[0].body.request_id, calls(api, 'run_steer')[1].body.request_id, 'Separate submissions remain separate instructions even when the text is identical.');
+  api.delta(run, 'The delivery time has been verified.'); api.finish(run); await paintActivity();
+  assert.equal(h.$('messages').querySelectorAll('article.is-user').length, 3);
+  release(); await settle(); assert.equal(h.$('messages').querySelectorAll('article.is-user').length, 3);
+  assert.equal(calls(api, 'run_start').length, 1); assert.equal(h.$('notice').hidden, true);
+});
+
+for (const change of ['thread', 'account']) test('a delayed steering acknowledgement cannot affect a different ' + change, async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let release;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body); api.calls.push({ action: 'run_steer', body });
+    return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ received: true, applied: false }), { headers: { 'Content-Type': 'application/json' } })); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Review the original objective.'); await h.send('Keep this direction on the original task.');
+  if (change === 'account') { await h.window.PureAdminAuth.logout(); await settle(); }
+  else { h.$('new').click(); await settle(); h.$('input').value = 'A new conversation draft.'; h.$('input').dispatchEvent(new h.window.Event('input')); }
+  release(); await settle();
+  assert.equal(h.$('messages').querySelectorAll('article').length, 0); assert.equal(h.$('notice').hidden, true);
+  assert.equal(h.$('input').value, change === 'account' ? '' : 'A new conversation draft.');
+  assert.equal(calls(api, 'run_cancel').length, 0); assert.equal(calls(api, 'run_start').length, 1);
+});
+
+for (const completed of [false, true]) test('an uncertain steering receipt survives returning to its ' + (completed ? 'completed' : 'running') + ' task without a second instruction', async t => {
+  const api = fixture(), fetch = api.fetch, receipts = new Set(); api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    const body = JSON.parse(options.body), run = api.runs.find(item => item.id === body.run_id), thread = api.threads.find(item => item.id === run.thread_id);
+    api.calls.push({ action: 'run_steer', body });
+    if (!receipts.has(body.request_id)) { receipts.add(body.request_id); thread.messages.push({ role: 'user', content: body.text, request_id: run.request_id, status: 'completed' }); thread.version++; }
+    const first = calls(api, 'run_steer').length === 1;
+    return new Response(JSON.stringify(first ? { error: 'Receipt connection interrupted.' } : { received: true, applied: true }), { status: first ? 503 : 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Review the original task.');
+  const run = api.runs[0], text = 'Include the delivery date.'; await h.send(text);
+  assert.match(h.$('messages').textContent, /has not been confirmed/);
+  if (completed) { api.delta(run, 'The original review is complete.'); api.finish(run); await paintActivity(); }
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.equal(h.$('input').value, text); assert.equal(calls(api, 'run_steer').length, 1, 'Navigation never replays an instruction.');
+  await h.send(h.$('input').value); await paintActivity();
+  const posted = calls(api, 'run_steer'); assert.equal(posted.length, 2); assert.equal(posted[0].body.request_id, posted[1].body.request_id);
+  assert.equal(receipts.size, 1); assert.equal(calls(api, 'run_start').length, 1); assert.equal(calls(api, 'run_cancel').length, 0);
+  const matches = [...h.$('messages').querySelectorAll('article.is-user')].filter(row => row.querySelector('.st-message-content').textContent === text);
+  assert.equal(matches.length, 1); assert.equal(matches[0].querySelector('.st-message-note'), null); assert.equal(h.$('input').value, '');
+});
+
+for (const mode of ['typed', 'voice']) test('unconfirmed ' + mode + ' steering survives saved reconciliation and return until explicitly dismissed', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    api.calls.push({ action: 'run_steer', body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ error: 'The instruction receipt failed.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  };
+  const h = await harness(t, api, mode === 'voice' ? 'native' : false); h.doc.querySelector('[data-mode=work]').click();
+  if (mode === 'voice') { h.$('voice-conversation').click(); api.nativeEvent('result', { utterance: 1, text: 'Review the supplier dates.', final: true }); await settle(); }
+  else await h.send('Review the supplier dates.');
+  const run = api.runs[0], text = 'Also include the warehouse cutoff time.';
+  if (mode === 'voice') { api.nativeEvent('result', { utterance: 2, text, final: true }); await settle(); }
+  else await h.send(text);
+  assert.match(h.$('messages').textContent, /has not been confirmed/);
+  api.delta(run, 'The original review is complete.'); api.finish(run); await paintActivity();
+  const message = () => [...h.$('messages').querySelectorAll('article.is-user')].find(row => row.querySelector('.st-message-content').textContent === text);
+  assert.ok(message()); assert.match(message().querySelector('.st-message-note').textContent, /has not been confirmed/);
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.ok(message()); assert.ok(message().querySelector('[aria-label="Copy your message"]')); assert.equal(calls(api, 'run_steer').length, 1);
+  [...message().querySelectorAll('button')].find(button => button.textContent === 'Dismiss unconfirmed message').click(); await settle();
+  assert.equal(message(), undefined); assert.equal(h.$('input').value, ''); assert.equal(calls(api, 'run_cancel').length, 0);
+  h.$('new').click(); await settle(); h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.equal(message(), undefined); assert.equal(calls(api, 'run_start').length, 1); assert.equal(calls(api, 'run_steer').length, 1);
+});
+
+test('late steering acknowledgement retains its bubble and clears only that conversation draft while away', async t => {
+  const api = fixture(), fetch = api.fetch; api.mode = 'hold'; let release;
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    api.calls.push({ action: 'run_steer', body: JSON.parse(options.body) });
+    return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ received: true, applied: false }), { headers: { 'Content-Type': 'application/json' } })); });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Review this task.');
+  const run = api.runs[0], text = 'Keep the existing objective.'; await h.send(text);
+  h.$('new').click(); await settle(); h.$('input').value = 'A different conversation draft.'; h.$('input').dispatchEvent(new h.window.Event('input'));
+  release(); await settle(); assert.equal(h.$('input').value, 'A different conversation draft.'); assert.equal(h.$('messages').querySelectorAll('article').length, 0);
+  h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.equal(h.$('input').value, '');
+  const messages = [...h.$('messages').querySelectorAll('article.is-user')].filter(row => row.querySelector('.st-message-content').textContent === text);
+  assert.equal(messages.length, 1); assert.equal(messages[0].querySelector('.st-message-note'), null); assert.equal(calls(api, 'run_steer').length, 1);
+});
+
+test('account reset clears unresolved steering text and receipt identity', async t => {
+  const api = fixture(), fetch = api.fetch, owner = clone(api.session); api.mode = 'hold';
+  api.fetch = async (input, options = {}) => {
+    if (new URL(input, 'https://getpurelabs.com').searchParams.get('studio') !== 'run_steer') return fetch(input, options);
+    api.calls.push({ action: 'run_steer', body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ error: 'Receipt unavailable.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  };
+  const h = await harness(t, api); h.doc.querySelector('[data-mode=work]').click(); await h.send('Review the task.');
+  const run = api.runs[0], text = 'Private unconfirmed instruction.'; await h.send(text); const receipt = calls(api, 'run_steer')[0].body.request_id;
+  await h.window.PureAdminAuth.logout(); await settle(); api.session = owner; await h.window.PureAdminAuth.refresh(); await settle();
+  h.doc.querySelector('[data-thread-id="' + run.thread_id + '"]').click(); await paintActivity();
+  assert.equal(h.$('input').value, ''); assert.equal(h.$('messages').textContent.includes(text), false); assert.equal(calls(api, 'run_steer').length, 1);
+  await h.send(text); assert.notEqual(calls(api, 'run_steer').at(-1).body.request_id, receipt);
+});
+
 test('phone foreground refresh reads missing events without replaying history or restarting execution', async t => {
   const api = fixture(); api.mode = 'hold'; const h = await harness(t, api);
   h.doc.querySelector('[data-mode=work]').click(); await h.send('Verify the saved task.');
@@ -1171,6 +1346,29 @@ test('continuous voice paints interim user text in chat then the matching spoken
   assert.match(h.$('messages').querySelector('.is-assistant').textContent, /A useful result/); assert.equal(api.spoken.length, 1);
   assert.equal(api.nativeCommands.filter(item => item.type === 'start').length, 1); assert.equal(api.nativeCommands.some(item => item.type === 'abort'), false);
   api.playbackEvent('ended'); await settle(); assert.equal(h.$('voice-session').querySelector('.st-voice-orb').dataset.state, 'listening');
+});
+
+test('each new spoken turn reveals its live bubble and later partials respect scrolling away', async t => {
+  const api = fixture(); api.mode = 'hold'; const h = await harness(t, api, 'native'), timeline = h.$('timeline');
+  let top = 100;
+  Object.defineProperties(timeline, { scrollHeight: { get: () => 2400 }, clientHeight: { get: () => 400 }, scrollTop: { get: () => top, set: value => { top = Math.max(0, Math.min(2000, value)); } } });
+  timeline.getBoundingClientRect = () => ({ top: 0, bottom: 400, height: 400 });
+  const bounds = h.window.HTMLElement.prototype.getBoundingClientRect;
+  h.window.HTMLElement.prototype.getBoundingClientRect = function () { return this.classList.contains('st-voice-transcript') ? { top: 1500 - top, bottom: 1540 + this.textContent.length - top } : bounds.call(this); };
+  h.$('voice-conversation').click();
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the dates', final: false });
+  const live = () => h.$('messages').querySelector('.st-voice-transcript');
+  assert.equal(live().getBoundingClientRect().bottom, 400, 'The first partial reveals the bubble, even from older history.');
+  assert.ok(top < 2000, 'Saved files after the messages must not scroll the live bubble out of view.');
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the delivery dates for these orders', final: false });
+  assert.equal(live().getBoundingClientRect().bottom, 400, 'Partial growth follows while the user remains at the live bubble.');
+  timeline.scrollTop = 100;
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the delivery dates for these orders and locations', final: false });
+  assert.equal(top, 100, 'Later partials must not pull the user away from older messages.');
+  api.nativeEvent('result', { utterance: 1, text: 'Compare the delivery dates.', final: true }); await settle(); timeline.scrollTop = 100;
+  api.nativeEvent('result', { utterance: 2, text: 'Also check the warehouse', final: false });
+  assert.equal(live().getBoundingClientRect().bottom, 400, 'A new spoken turn gets its own initial reveal.');
+  assert.equal(calls(api, 'run_start').length, 1, 'Rendering an interim utterance never submits it.');
 });
 
 test('continuous voice steers the existing Work task and keeps tool approval explicit', async t => {

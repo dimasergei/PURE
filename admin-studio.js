@@ -12,7 +12,7 @@
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const blank = () => ({ id: null, version: null, title: 'New conversation', focus: 'general', model: '', context: '', messages: [], active_request: null });
   const state = { mode: 'chat', modeRevision: 0, runRevision: 0, preparing: null, routing: defaultRouting('chat'), projectId: null, epoch: 0, selection: 0, identity: '', thread: blank(), threads: [], models: [], status: null, modelError: '', busy: false, loading: false, streaming: null, search: '', modal: 0, limits: { title: 120, context: 12000, message: 16000, assistant: 64000 } };
-  const controllers = new Set(), drafts = new Map();
+  const controllers = new Set(), drafts = new Map(), steeringReceipts = new Map();
   let dialogTrigger = null, modelsUpdated = '', modelsConfigured = null, modelsLoading = false, modelsRevision = 0, historyLoaded = false, modelDialogRefresh = null, dialogCleanup = null;
   let voice = null, runs = null, files = null, workspace = null, cloudBrowser = null;
   let voiceState = { conversation: false, listening: false, speaking: false };
@@ -332,7 +332,7 @@
     if (index < 0) state.threads.unshift(summary); else state.threads[index] = summary;
     state.threads.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   }
-  function accept(thread) { state.thread = checkedThread(thread); upsert(state.thread); }
+  function accept(thread) { state.thread = checkedThread(thread); restoreSteering(state.thread); upsert(state.thread); }
   function preserveDraft() { drafts.set(currentDraftKey(), $('input').value); }
   function connection() {
     const status = state.status;
@@ -354,14 +354,14 @@
     input.style.height = (hasText ? Math.max(minimum, Math.min(180, input.scrollHeight)) : minimum) + 'px';
     input.style.overflowY = hasText && input.scrollHeight > input.clientHeight + 1 ? 'auto' : 'hidden';
   }
-  let steerDraft; const steerable=()=>{const r=runs?.snapshot();return r?.mode==='work'&&r.id&&!r.cancelling&&!r.cancel_requested&&['running','waiting','queued'].includes(r.status)?r:null;};
+  const steerable=()=>{const r=runs?.snapshot();return r?.mode==='work'&&r.id&&!r.cancelling&&!r.cancel_requested&&['running','waiting','queued'].includes(r.status)?r:null;};
   function controls() {
     voice?.activityChanged?.();
     const busy = locked(), model = state.thread.model, modern = enhanced(), running = modern && (runs?.active() || state.thread.active_run_id);
     const responding = Boolean(state.streaming || running || state.preparing), hasDraft = Boolean($('input').value.trim() || files?.selected().length || files?.busy()), canOpenVoice = Boolean(voice?.openConversation), voiceOpen = voiceState.conversation === true;
     $('send').disabled = busy || !readyToSend() || Boolean(routingProblem()) || (modern && workspace?.canRun() === false) || (!modern && (!model || !state.models.some(item => item.id === model))) || (!$('input').value.trim() && !files?.selected().length) || files?.busy();
-    const steering=responding && steerable() && $('input').value.trim();
-    if(steering) $('send').disabled=Boolean(state.busy||steerDraft?.sending);
+    const steering=(responding && steerable() || unresolvedSteering($('input').value.trim())) && $('input').value.trim();
+    if(steering) $('send').disabled=Boolean(state.busy || state.loading || sendingSteering());
     $('composer').classList.toggle('st-steering',Boolean(steering && !voiceOpen));
     $('send').hidden = voiceOpen || (responding && !steering) || (!hasDraft && canOpenVoice); $('stop').hidden = voiceOpen || !responding;
     $('voice-conversation').hidden = !voiceOpen && (responding || hasDraft || !canOpenVoice);
@@ -524,6 +524,18 @@
       article.tabIndex=0; article.addEventListener('pointerup',e=>{if(e.pointerType==='touch'&&!e.target.closest('button'))article.focus({preventScroll:true});});
       const edit=icon('Edit your message','st-message-edit','M3 21l4-1L20 7l-4-4L3 16zM13 6l4 4');
       edit.onclick=()=>{if(locked())return; const input=$('input'); if(input.value.trim() && input.value!==message.content){notice('Finish or clear your draft before editing this prompt.');return;} input.value=message.content;input.dispatchEvent(new Event('input')); input.focus(); notice('Edit the prompt and send it as a new turn. The original stays in history.');}; bar.append(edit);
+      const receipt = steeringReceipts.get(message.steering_request_id);
+      if (receipt?.status === 'error' && !receipt.sending) {
+        const dismiss = button('Dismiss unconfirmed message', 'st-text-button', () => {
+          if (!steeringThread(receipt) || receipt.sending || steeringReceipts.get(receipt.id) !== receipt) return;
+          steeringReceipts.delete(receipt.id);
+          if (receipt.saved) { delete message.steering_request_id; delete message.error_message; message.status = 'completed'; }
+          else state.thread.messages = state.thread.messages.filter(item => item.steering_request_id !== receipt.id);
+          if ($('input').value.trim() === receipt.text) { $('input').value = ''; drafts.delete(receipt.threadId); }
+          renderMessages(); controls();
+        });
+        dismiss.title = 'Hide this local receipt. This does not cancel the task.'; bar.append(dismiss);
+      }
     }
     if (message.role === 'assistant' && message.status !== 'pending') {
       const more = icon('More reply options','st-reply-more','M4 12h1m6 0h1m6 0h1');
@@ -557,21 +569,29 @@
     frame.article.hidden = !text; markdown(frame.article.querySelector('.st-message-content'), text); frame.painted = text;
     if (follow) timeline.scrollTop = timeline.scrollHeight;
   }
-  function renderVoiceTranscript() {
+  function renderVoiceTranscript(reveal = false) {
     const container = $('messages'), existing = container.querySelector('.st-voice-transcript');
     if (!voiceLiveTranscript?.text) { existing?.remove(); $('empty').hidden = state.thread.messages.length > 0 || state.loading; return; }
-    const timeline = $('timeline'), follow = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100;
+    const timeline = $('timeline'), viewport = timeline.getBoundingClientRect(), previous = existing?.getBoundingClientRect();
+    const follow = reveal || (previous ? previous.bottom <= viewport.bottom + 1 && previous.bottom >= viewport.bottom - 100 : timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 100);
     const article = existing || node('article', 'st-message is-user st-voice-transcript');
     article.dataset.voiceTurn = voiceLiveTranscript.turnId; article.setAttribute('aria-label', 'Your live voice message');
     let content = article.querySelector('.st-message-content');
     if (!content) { content = node('div', 'st-message-content'); article.append(content); }
     content.textContent = voiceLiveTranscript.text; if (!existing) container.append(article);
-    $('empty').hidden = true; if (follow) timeline.scrollTop = timeline.scrollHeight;
+    $('empty').hidden = true;
+    if (follow) {
+      // Activity and saved files can follow the messages. Reveal the spoken
+      // bubble itself, without scrolling past it to those later sections.
+      const delta = article.getBoundingClientRect().bottom - viewport.bottom;
+      if (reveal || delta > 0) timeline.scrollTop += delta;
+    }
   }
   function receiveVoiceTranscript(text, details = {}) {
+    const reveal = Boolean(text) && (!voiceLiveTranscript || voiceLiveTranscript.turnId !== details.turnId);
     if (text) voiceLiveTranscript = { text, turnId: details.turnId };
     else if (!details.turnId || voiceLiveTranscript?.turnId === details.turnId) voiceLiveTranscript = null;
-    renderVoiceTranscript();
+    renderVoiceTranscript(reveal);
   }
   function renderMessages(scroll = false) {
     // The full render below already includes the latest in-memory text. A queued
@@ -1031,7 +1051,6 @@
       disclosure.append(toggle); activity.append(disclosure);
     }
     if (run.status === 'waiting' && run.retryable !== false && !run.approval && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at) && !['awaiting_tool','execution_window','SLICE_LIMIT','browser_handoff'].includes(run.wait_reason)) { const resume = button('Continue', 'st-text-button', () => void runs.resume()); resume.dataset.runAction = 'continue'; resume.style.marginInlineStart='auto'; resume.disabled = Boolean(run.cancelling || run.cancel_requested); heading.append(resume); }
-    if(run.steering)activity.append(node('small','st-muted',run.steering));
     if (heading.childElementCount) activity.append(heading);
     if (!['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)) {
       const updates = node('div', 'st-progress-updates'); updates.setAttribute('role', 'log'); updates.setAttribute('aria-label', 'Live progress'); updates.setAttribute('aria-live', 'polite'); updates.setAttribute('aria-relevant', 'additions text');
@@ -1153,12 +1172,86 @@
     if (result.thread?.id !== threadId) throw new Error('The saved response did not match this conversation.');
     accept(result.thread); return true;
   }
+  function steeringThread(draft, thread = state.thread) { return alive(draft.epoch) && thread.id === draft.threadId; }
+  function currentSteering(draft) { return steeringThread(draft) && runs?.snapshot()?.id === draft.run; }
+  function unresolvedSteering(text) {
+    if (!text) return null;
+    return [...steeringReceipts.values()].reverse().find(draft => steeringThread(draft) && draft.text === text && draft.status !== 'completed') || null;
+  }
+  function sendingSteering() { return [...steeringReceipts.values()].some(draft => steeringThread(draft) && draft.sending); }
+  function restoreSteering(thread) {
+    const savedMessages = [...thread.messages];
+    for (const draft of steeringReceipts.values()) {
+      if (!steeringThread(draft, thread)) continue;
+      const matching = savedMessages.filter(message => message.role === 'user' && message.request_id === draft.runRequestId && message.content === draft.text);
+      const saved = matching[draft.priorCount];
+      draft.saved = Boolean(saved);
+      const message = saved || draft.message;
+      message.steering_request_id = draft.id; message.status = draft.status;
+      if (draft.error) message.error_message = draft.error; else delete message.error_message;
+      if (!saved) thread.messages.splice(Math.min(draft.position, thread.messages.length), 0, message);
+      else if (draft.status === 'completed') steeringReceipts.delete(draft.id);
+    }
+  }
+  function beginSteering(run, text, requestId) {
+    const matching = message => message.role === 'user' && message.request_id === run.request_id && message.content === text;
+    const draft = { id: requestId, run: run.id, runRequestId: run.request_id, threadId: state.thread.id, epoch: state.epoch, text, status: 'pending',
+      priorCount: state.thread.messages.filter(matching).length, position: state.thread.messages.length };
+    // Saved Work messages retain the original run request ID. The steering ID
+    // identifies this local receipt without changing that durable identity.
+    draft.message = { role: 'user', content: text, request_id: run.request_id, steering_request_id: requestId, status: 'pending' };
+    steeringReceipts.set(draft.id, draft);
+    state.thread.messages.push(draft.message); renderMessages(true); return draft;
+  }
+  function updateSteering(draft, status, error) {
+    if (!alive(draft.epoch) || steeringReceipts.get(draft.id) !== draft) return null;
+    draft.status = status; draft.error = error || '';
+    draft.message.status = status;
+    if (error) draft.message.error_message = error; else delete draft.message.error_message;
+    if (!steeringThread(draft) || state.loading) return null;
+    const messages = state.thread.messages;
+    let message = messages.find(item => item.steering_request_id === draft.id);
+    if (!message) {
+      // Completion can reconcile the saved transcript before the POST returns.
+      // Match only the newly added occurrence, never an earlier identical prompt.
+      message = messages.filter(item => item.role === 'user' && item.request_id === draft.runRequestId && item.content === draft.text)[draft.priorCount];
+    }
+    draft.saved ||= Boolean(message && message !== draft.message);
+    if (!message) { message = draft.message; messages.push(message); }
+    message.steering_request_id = draft.id; message.status = status;
+    if (error) message.error_message = error; else delete message.error_message;
+    renderMessages(true); return message;
+  }
+  function beginRunResponse(run) {
+    if (run.thread_id !== state.thread.id) return;
+    const messages = state.thread.messages, pending = messages.findLast(message => message.role === 'assistant' && message.request_id === run.request_id && message.status === 'pending');
+    if (!pending) return;
+    const index = messages.indexOf(pending);
+    if (!messages.slice(index + 1).some(message => message.role === 'user' && message.request_id === run.request_id)) return;
+    // A new model turn is the response boundary. Earlier streamed text keeps
+    // its place before the follow-up; later deltas get a fresh assistant row.
+    if (pending.content) pending.status = 'completed'; else messages.splice(index, 1);
+    clearReplyPaint();
+  }
   async function send(retryText, options = {}) {
-    const liveRun=steerable(), text=$('input').value.trim();
-    if(liveRun&&text&&typeof retryText!=='string'){
-      if(steerDraft?.sending)return false;
-      if(steerDraft?.text!==text||steerDraft?.run!==liveRun.id)steerDraft={text,run:liveRun.id,id:crypto.randomUUID()};
-      const draft=steerDraft;draft.sending=true;controls();try{const result=await api('run_steer',{run_id:draft.run,request_id:draft.id,text});if(runs?.snapshot()?.id===draft.run){if($('input').value.trim()===text)$('input').value='';$('messages').append(node('div','st-message st-user',text));notice('Instruction received.');runs.steered(draft.run,result);}steerDraft=null;return true;}catch(e){notice(failure(e),true);return false;}finally{draft.sending=false;controls();}
+    const liveRun=steerable(), text=$('input').value.trim(), retry = unresolvedSteering(text);
+    if((liveRun||retry)&&text&&typeof retryText!=='string'){
+      if (!allowed() || state.loading || state.busy || sendingSteering()) return false;
+      if (text.length > 4000) { notice('Keep an instruction to the running task under 4,000 characters.', true); return false; }
+      const draft = retry || beginSteering(liveRun, text, crypto.randomUUID());
+      draft.sending = true; updateSteering(draft, 'pending'); notice(); controls();
+      try {
+        const result = await api('run_steer', { run_id: draft.run, request_id: draft.id, text });
+        updateSteering(draft, 'completed');
+        if (alive(draft.epoch) && drafts.get(draft.threadId)?.trim() === text) drafts.delete(draft.threadId);
+        if (!steeringThread(draft)) return false;
+        if ($('input').value.trim() === text) { $('input').value = ''; drafts.delete(currentDraftKey()); }
+        if (currentSteering(draft)) runs.steered(draft.run, result);
+        return true;
+      } catch (error) {
+        updateSteering(draft, 'error', 'This instruction has not been confirmed. Your draft is still here; retry to check the same instruction. ' + failure(error));
+        return false;
+      } finally { draft.sending = false; if (steeringThread(draft)) { renderMessages(); controls(); } }
     }
     if (enhanced()) return sendRun(retryText, options);
     const message = typeof retryText === 'string' ? retryText : $('input').value.trim();
@@ -1265,14 +1358,21 @@
       if (!await reconciled()) return false;
       if (state.preparing || runs?.active() && !runs.snapshot()?.id) if (!await waitFor(() => !state.preparing && (!runs?.active() || Boolean(runs.snapshot()?.id)))) return false;
       const liveRun = steerable();
+      const uncertain = unresolvedSteering(text);
+      if (uncertain && (uncertain.sending || uncertain.run !== liveRun?.id)) throw new Error('This instruction still has an unconfirmed receipt. Check it in the conversation before sending it again.');
       if (liveRun) {
         if (text.length > 4000) throw new Error('Keep a spoken instruction to the running task under 4,000 characters. This instruction was not sent.');
-        const requestId = crypto.randomUUID();
-        const result = await api('run_steer', { run_id: liveRun.id, request_id: requestId, text });
-        if (!alive(epoch, selection)) return false;
-        state.thread.messages.push({ role: 'user', content: text, request_id: requestId, status: 'completed' });
-        receiveVoiceTranscript('', { turnId: options.turnId }); runs.steered(liveRun.id, result); renderMessages(true);
-        return { accepted: true, requestId: liveRun.request_id };
+        const draft = uncertain || beginSteering(liveRun, text, crypto.randomUUID());
+        draft.sending = true; updateSteering(draft, 'pending');
+        receiveVoiceTranscript('', { turnId: options.turnId });
+        try {
+          const result = await api('run_steer', { run_id: draft.run, request_id: draft.id, text });
+          updateSteering(draft, 'completed');
+          if (!currentSteering(draft)) return false;
+          runs.steered(draft.run, result);
+          return { accepted: true, requestId: draft.runRequestId };
+        } catch (error) { updateSteering(draft, 'error', 'This spoken instruction has not been confirmed. Check the conversation before sending it again. ' + failure(error)); throw error; }
+        finally { draft.sending = false; if (steeringThread(draft)) { renderMessages(); controls(); } }
       }
       if (runs?.active()) {
         const run = runs.snapshot();
@@ -1318,7 +1418,7 @@
   function reset() {
     if (runPaint) clearTimeout(runPaint); runPaint = null; spokenRuns.clear(); $('run').replaceChildren(); $('run').hidden = true;
     state.epoch++; state.selection++; voice?.reset(); voiceState = { conversation: false, listening: false, speaking: false }; cloudBrowser?.reset(); runs?.reset(); files?.reset(); workspace?.reset(); state.routing = defaultRouting('chat'); state.mode = 'chat'; thinkHarder = false; state.projectId = null; state.streaming?.controller.abort(); state.streaming = null;
-    for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); closeDialog(false);
+    for (const controller of controllers) controller.abort(); controllers.clear(); drafts.clear(); steeringReceipts.clear(); closeDialog(false);
     state.identity = ''; state.thread = blank(); state.threads = []; state.models = []; state.status = null; state.modelError = ''; state.busy = false; state.preparing = null; state.loading = false; state.search = ''; historyLoaded = false; modelsUpdated = ''; modelsConfigured = null; modelsLoading = false; modelsRevision++;
     closeMobilePanels(); summaryFingerprint = ''; $('summary-content').replaceChildren(); $('input').value = ''; $('history-search').value = ''; $('messages').replaceChildren(); $('thread-list').replaceChildren(); $('notice').textContent = ''; notice(); streamStatus(); $('app').hidden = true; $('login').hidden = false; render();
   }
@@ -1360,6 +1460,7 @@
   if (window.PureStudioModules?.runs) runs = window.PureStudioModules.runs({ ...moduleContext,
     onChange: run => { if (!voiceReplacedRuns.has(run?.id) && (['failed', 'cancelled'].includes(run?.status) || run?.status === 'waiting' && !['awaiting_tool', 'execution_window', 'SLICE_LIMIT', 'browser_handoff', 'approval_required'].includes(run.wait_reason) && !(run.wait_reason === 'PROVIDER_RATE_LIMITED' && run.retry_at))) voice?.settle?.({ status: run.status, message: run.reason || run.error || '' }); if (run?.id && run.thread_id === state.thread.id) { const activeId = ['completed', 'failed', 'cancelled'].includes(run.status) ? null : run.id; if (state.thread.active_run_id !== activeId) { state.thread.active_run_id = activeId; upsert(state.thread); renderHistory(); } } controls(); if (!runPaint) runPaint = setTimeout(() => { runPaint = null; if (allowed()) renderRun(); }, 70); },
     onCommentary: acceptRunCommentary,
+    onResponseStart: beginRunResponse,
     onText: (text, run) => {
       if (run.thread_id && run.thread_id !== state.thread.id) return;
       let message = state.thread.messages.findLast(item => item.role === 'assistant' && item.request_id === run.request_id && item.status === 'pending');

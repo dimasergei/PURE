@@ -23,6 +23,7 @@ body[data-mobile-page="menu"] .ap-team-dialog-header{background:#1b1b1b;border-c
 body[data-mobile-page="menu"] :is(.ap-team-description,.ap-team-field,.ap-team-access,.ap-team-eyebrow,.ap-team-hint,.ap-team-open-section>p){color:#bdbdbd}
 body[data-mobile-page="menu"] :is(.ap-team-dialog,.ap-team-view) button.ap-team-close{color:#eee}
 body[data-mobile-page="menu"] .ap-team-dialog :is(input,select){border-color:#4a4a4a;background:#252525;color:#fff;border-radius:11px;min-height:46px}
+body[data-mobile-page="menu"] .ap-team-dialog select{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-height:46px;padding:11px 40px 11px 12px;line-height:1.3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23bdbdbd' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px}
 body[data-mobile-page="menu"] .ap-team-role{border-color:#555;color:#eee}
 body[data-mobile-page="menu"] .ap-team-dialog button.ap-team-primary{border-color:#eee;background:#eee;color:#111}
 body[data-mobile-page="menu"] :is(.ap-team-dialog,.ap-team-view) button.ap-team-secondary{border-color:#555;background:#303030;color:#fff;border-radius:12px}

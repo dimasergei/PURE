@@ -266,6 +266,10 @@ async function reviewMenuAccount(page, result) {
   assert.equal(await dialog.locator('[name=team_account]').inputValue(), id(500));
   const bounds = await dialog.boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width, 'The account sheet must fit the phone.');
+  const pickerBounds = await dialog.locator('[name=team_account]').boundingBox();
+  result.accountPicker = pickerBounds;
+  assert.ok(pickerBounds && pickerBounds.width >= 44 && pickerBounds.height >= 44, 'The Team account picker must retain a full phone touch target.');
+  assert.ok(pickerBounds.x >= 0 && pickerBounds.y >= 0 && pickerBounds.x + pickerBounds.width <= page.viewportSize().width + 1 && pickerBounds.y + pickerBounds.height <= page.viewportSize().height + 1, 'The Team account picker must stay inside the phone viewport.');
   const audit = await page.evaluate(auditOrderTheme, '.ap-team-dialog');
   assert.deepEqual(audit.issues, [], 'The account sheet must keep text and fields readable in the installed app.');
   assert.deepEqual(audit.outside, []);

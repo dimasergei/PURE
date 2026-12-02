@@ -77,7 +77,7 @@ async function serve(baselineBundle = null) {
     // Same receipt contract as the existing client test. This proves receipt,
     // not application of the instruction by a model.
     const thread = api.threads.find(item => item.id === run.thread_id);
-    thread.messages.push({ role: 'user', content: body.text, request_id: body.request_id, status: 'completed' }); thread.version++;
+    thread.messages.push({ role: 'user', content: body.text, request_id: run.request_id, status: 'completed' }); thread.version++;
     emit(run, 'steer_received', { request_id: body.request_id });
     return new Response(JSON.stringify({ received: true, applied: false, run: { id: run.id, status: run.status, mode: run.mode, thread_id: run.thread_id } }), { headers: { 'Content-Type': 'application/json' } });
   };
@@ -225,17 +225,27 @@ async function scenario(browser, spec, manifest, baselineBundle = null) {
     result.submit_to_stop_visible_ms = round(clock() - submitted); assert.equal(await page.locator('#st-stop').isEnabled(), true);
     const progress = 'Reviewing the synthetic results and checking their totals.';
     emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
-    await page.locator('#st-run .st-progress-updates').filter({ hasText: progress }).waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#st-run .st-progress-updates').evaluate(element => Boolean(element.closest('details'))), false, 'Progress must not require expanding activity.');
-    if (spec.baseline) { result.status = 'passed'; result.progress_delivered = true; return result; }
+    if (spec.baseline) {
+      await page.locator('#st-run .st-progress-updates').filter({ hasText: progress }).waitFor({ state: 'visible' });
+      result.status = 'passed'; result.progress_delivered = true; return result;
+    }
     emit(run, 'tool_started', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase' });
-    await page.locator('#st-run .st-progress-updates img[src*="supabase.svg"]').waitFor({ state: 'visible' }); screenshots.push(await capture(page, spec.name + '-progress'));
+    await page.locator('#st-run .st-progress-updates img[src*="supabase.svg"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#st-run .st-progress-updates').evaluate(element => Boolean(element.closest('details'))), false, 'Actual tool activity must not require expanding the full log.');
     emit(run, 'tool_result', { step_id: id(98), name: 'list_orders', activity: 'read_records', app: 'supabase', content: JSON.stringify({ orders: [{ id: 'synthetic-order' }], pagination: { total: 1 } }) });
     emit(run, 'progress', { phase: 'model', message: progress, elapsed_ms: 0 });
+    const commentary = 'The synthetic order was retrieved. I can now check its quantities and total.';
+    const thread = host.api.threads.find(item => item.id === run.thread_id);
+    thread.messages.push({ role: 'assistant', content: commentary, request_id: run.request_id, status: 'completed' }); thread.version++;
+    emit(run, 'assistant_commentary', { key: 'model:0', text: commentary });
+    await page.locator('#st-messages .is-assistant .st-message-content').filter({ hasText: commentary }).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#st-run').textContent().then(text => text.includes(progress)), false, 'Generic model-phase prose is not a public progress update.');
+    assert.equal(await page.locator('#st-run').textContent().then(text => text.includes(commentary)), false, 'Public commentary belongs in the conversation.');
+    result.verified_activity_and_conversation_commentary = true; screenshots.push(await capture(page, spec.name + '-progress'));
     const prefix = 'The first streamed fragment is visible.';
     await page.evaluate(prefix => {
       const probe = window.__studioSmoke = { firstDOM: null, firstFrame: null, batches: 0, longTasks: [] };
-      const observer = new MutationObserver(() => { probe.batches++; const article = document.querySelector('#st-messages .is-assistant:not([hidden]) .st-message-content');
+      const observer = new MutationObserver(() => { probe.batches++; const article = [...document.querySelectorAll('#st-messages .is-assistant:not([hidden]) .st-message-content')].find(element => element.textContent.includes(prefix));
         if (probe.firstDOM !== null || !article?.textContent.includes(prefix) || !article.getClientRects().length) return;
         probe.firstDOM = performance.timeOrigin + performance.now(); requestAnimationFrame(() => { probe.firstFrame = performance.timeOrigin + performance.now(); });
       }); observer.observe(document.getElementById('st-messages'), { childList: true, subtree: true, characterData: true }); probe.disconnect = () => observer.disconnect();
@@ -252,17 +262,24 @@ async function scenario(browser, spec, manifest, baselineBundle = null) {
     await page.locator('#st-input').press('Enter'); await until(() => host.api.calls.some(call => call.action === 'run_steer'), 'steering receipt');
     await page.waitForFunction(() => !document.getElementById('st-input').value);
     assert.equal(host.api.runs.length, 1); assert.equal(host.api.calls.find(call => call.action === 'run_steer').body.run_id, run.id); assert.equal(await page.locator('#st-stop').isVisible(), true); result.steering_received_on_same_run = true;
+    const steeringBubble = page.locator('#st-messages .is-user .st-message-content').filter({ hasText: instruction });
+    await steeringBubble.waitFor({ state: 'visible' }); assert.equal(await steeringBubble.count(), 1, 'The follow-up must be one normal user message.');
+    assert.equal(await page.locator('#st-notice').isVisible(), false, 'Steering must not leave a success banner.');
+    assert.equal(await page.locator('#st-run').textContent().then(text => text.includes(instruction) || /Instruction received|Instruction applied/.test(text)), false, 'Steering prose must not be duplicated in activity.');
+    result.steering_in_conversation = true; screenshots.push(await capture(page, spec.name + '-steering'));
     const paragraphs = Array.from({ length: 28 }, (_, i) => 'Result ' + String(i + 1).padStart(2, '0') + ': the synthetic record retains its quantities, status and reference. This is isolated test data with no business effect.');
     const tail = '\n\n## Synthetic review\n\n' + paragraphs.join('\n\n') + '\n\n**All synthetic details are present.**\n\nCompleted fixture response.';
     const fragments = tail.match(/[\s\S]{1,31}/g), burst = clock(); for (const fragment of fragments) host.api.delta(run, fragment);
     // Finish immediately after the burst, exercising the final pending paint.
     host.api.finish(run); await page.locator('#st-stop').waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => document.querySelector('#st-messages .is-assistant .st-message-content')?.textContent.endsWith('Completed fixture response.'));
+    await page.waitForFunction(() => [...document.querySelectorAll('#st-messages .is-assistant .st-message-content')].some(element => element.textContent.endsWith('Completed fixture response.')));
     result.burst_to_complete_ms = round(clock() - burst);
-    const reply = page.locator('#st-messages .is-assistant .st-message-content').first();
+    const reply = page.locator('#st-messages .is-assistant .st-message-content').filter({ hasText: prefix });
     assert.deepEqual(await reply.locator('p').allTextContents(), [prefix, ...paragraphs, 'All synthetic details are present.', 'Completed fixture response.'], 'All streamed paragraphs must remain in order.');
     assert.equal(await reply.locator('h3').textContent(), 'Synthetic review'); assert.equal(await reply.locator('strong').textContent(), 'All synthetic details are present.');
-    assert.equal(host.api.threads[0].messages.filter(item => item.role === 'assistant').length, 1);
+    assert.equal(host.api.threads[0].messages.filter(item => item.role === 'assistant').length, 2);
+    assert.equal(await page.locator('#st-messages .is-assistant .st-message-content').filter({ hasText: commentary }).count(), 1, 'Reconciliation must preserve commentary once.');
+    assert.equal(await steeringBubble.count(), 1, 'Reconciliation must preserve the follow-up once.');
     const probe = await page.evaluate(() => { const probe = window.__studioSmoke; probe.disconnect(); return { batches: probe.batches, longTasks: probe.longTasks }; });
     result.stream = { characters: run.output_text.length, text_events: fragments.length + 1, mutation_batches: probe.batches, long_tasks: probe.longTasks.map(item => ({ start_ms: round(item.start_ms), duration_ms: round(item.duration_ms) })) };
     result.completed_geometry = await geometry(page, spec.theme, 'completed'); screenshots.push(await capture(page, spec.name + '-complete'));

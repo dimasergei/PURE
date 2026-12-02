@@ -71,7 +71,7 @@
       const data = value.payload || {}, type = value.type;
       current.last_update_at = value.created_at || new Date().toISOString(); current.connection_state = 'connected';
       if (type === 'run_started') { accept(data.run); current.status = 'running'; current.thread_id = data.thread_id || current.thread_id; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; }
-      else if (type === 'route_selected') { current.status = 'running'; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; current.text = ''; current.response_started = false; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) ctx.onText?.('', current); }
+      else if (type === 'route_selected') { current.status = 'running'; current.wait_reason = null; current.reason = ''; current.retry_at = null; current.device_wait = null; current.approval = null; current.text = ''; current.response_started = false; current.route = { model: data.model_id || data.model, reason: routeReason(data.reason || ''), cost_kind: data.cost_kind || '' }; if (!hydrating) { ctx.onResponseStart?.(current); ctx.onText?.('', current); } }
       else if (type === 'progress' && ['preparing', 'routing', 'model', 'tool', 'waiting', 'resuming'].includes(data.phase)) {
         // Phase heartbeats describe runtime health, not assistant commentary.
         // Suppress old stage prose too, when replaying an earlier saved run.
