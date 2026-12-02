@@ -289,3 +289,34 @@ html:root[data-cinema-motion=reduced] body.ap-site.pure-cinema-theme .pure-cinem
 html:root[data-cinema-motion=reduced] body.ap-site.pure-cinema-theme [data-cinema-reveal]{opacity:1!important;translate:none!important}
 html:root[data-cinema-motion=reduced] body.ap-site.pure-cinema-theme .pure-cinema-packaging-frame img.pure-home-packaging-media{transform:none!important}
 html:root[data-cinema-motion=reduced] body.ap-site.pure-cinema-theme .pure-cinema-vial{transform:translate(-50%,0) rotate(-8deg)!important}
+
+/* Direction icons are independent of labels stripped by button-label-build. */
+html:root body.ap-site.pure-cinema-theme .pure-cinema-hero [data-cinema-direction],
+html:root body.ap-site.pure-cinema-theme .pure-cinema-collection [data-carousel]{
+  display:inline-grid;
+  place-items:center;
+  font-size:0!important;
+  line-height:0;
+}
+html:root body.ap-site.pure-cinema-theme .pure-cinema-hero [data-cinema-direction]::before,
+html:root body.ap-site.pure-cinema-theme .pure-cinema-collection [data-carousel]::before{
+  content:'';
+  display:block;
+  width:20px;
+  height:20px;
+  background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12h15M13 5l7 7-7 7' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12h15M13 5l7 7-7 7' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  pointer-events:none;
+}
+html:root body.ap-site.pure-cinema-theme .pure-cinema-hero :is([data-cinema-direction='-1'],[data-cinema-direction='prev'],[data-cinema-direction='previous'])::before,
+html:root body.ap-site.pure-cinema-theme .pure-cinema-collection [data-carousel='-1']::before{
+  transform:rotate(180deg);
+}
+@media(forced-colors:active){
+  html:root body.ap-site.pure-cinema-theme .pure-cinema-hero [data-cinema-direction]::before,
+  html:root body.ap-site.pure-cinema-theme .pure-cinema-collection [data-carousel]::before{
+    forced-color-adjust:none;
+    background:ButtonText;
+  }
+}
