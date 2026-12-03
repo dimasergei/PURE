@@ -21,8 +21,8 @@ function generatedAccount(){
 }
 const source=generatedAccount(),user={id:'fixture-member',email:'researcher@example.test',user_metadata:{full_name:'Fixture Researcher'}};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function page(route,{signedIn=false,storedReturn=null,origin='https://pure.example',google='',rejectGoogleToken=false,oauthRedirect=null}={}){
- const dom=new JSDOM('<body class="ap-site ap-account-site"><main class="account-page"><div class="account-shell"><section id="account-root" class="account-card"><h1 data-account-loading>Loading your account…</h1></section></div></main><span id="year"></span></body>',{url:origin+route});
+async function page(route,{signedIn=false,storedReturn=null,origin='https://pure.example',google='',rejectGoogleToken=false,oauthRedirect=null,legacyYear=true}={}){
+ const dom=new JSDOM('<body class="ap-site ap-account-site"><main class="account-page"><div class="account-shell"><section id="account-root" class="account-card"><h1 data-account-loading>Loading your account…</h1></section></div></main>'+(legacyYear?'<span id="year"></span>':'')+'</body>',{url:origin+route});
  const w=dom.window,assigned=[],replaced=[],panels=[],signins=[],signups=[],oauth=[],resets=[],requests=[],idTokens=[],googleInitializations=[],googleButtons=[];
  const externalNavigation=[];
  if(oauthRedirect)dom.reconfigure({windowTop:{location:{assign:href=>externalNavigation.push(href)}}});
@@ -81,6 +81,32 @@ async function submit(env,id,values){
  }
  await form.onsubmit({preventDefault(){},currentTarget:form});
 }
+
+test('generated account client renders login without the retired footer year element',async()=>{
+ const destination='/account/purchases?view=tracking';
+ const env=await page('/account/login?returnTo='+encodeURIComponent(destination),{legacyYear:false});
+ try{
+  const document=env.w.document,form=document.getElementById('login');
+  assert.equal(document.getElementById('year'),null);
+  assert.equal(document.querySelector('[data-account-loading]'),null);
+  assert.equal(document.querySelector('h1').textContent,'Sign in');
+  assert.ok(document.body.classList.contains('ap-auth-page'));
+  assert.ok(form);
+  assert.equal(form.elements.email.type,'email');
+  assert.equal(form.elements.password.type,'password');
+  assert.equal(typeof form.onsubmit,'function');
+  assert.ok(document.getElementById('google-signin'));
+  assert.deepEqual(env.requests,['/api/customer-config']);
+  assert.equal(env.w.sessionStorage.getItem('ap-account-return'),destination);
+  assert.deepEqual(env.assigned,[]);
+  assert.deepEqual(env.replaced,[]);
+  assert.deepEqual(env.panels,[]);
+  assert.deepEqual(env.signins,[]);
+  await env.restore();
+  assert.equal(document.getElementById('login'),form,'restoring the page preserves the initialized login form');
+  assert.deepEqual(env.requests,['/api/customer-config'],'the missing footer element cannot trigger another initialization');
+ }finally{env.dom.window.close();}
+});
 
 for(const route of ['/account/membership','/account/partner'])test(route+' keeps its destination through password login and the stored sign-in callback',async()=>{
  const destination=route+'?view=details';
