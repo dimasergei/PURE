@@ -28,6 +28,22 @@ function hero() {
   </section>`;
 }
 
+function projectedArc(side) {
+  const rear = side === 'rear';
+  const path = rear ? 'M18 55C18 27 234 8 500 8s482 19 482 47' : 'M982 55c0 27-216 46-482 46S18 82 18 55';
+  const echo = rear ? 'M64 53C64 32 254 17 500 17s436 15 436 36' : 'M936 53c0 21-190 36-436 36S64 74 64 53';
+  const gradient = 'ob-silver-' + side;
+  return `<svg class="ob-orbit-line ob-orbit-${side}" viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="${gradient}" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0" stop-color="#bcc4cf" stop-opacity=".22"/><stop offset=".19" stop-color="#b6bdc5" stop-opacity=".85"/>
+      <stop offset=".50" stop-color="#fafbff"/><stop offset=".83" stop-color="#c4c8cc" stop-opacity=".72"/><stop offset="1" stop-color="#c5cbd6" stop-opacity=".24"/>
+    </linearGradient></defs>
+    <path class="ob-ring-echo" d="${echo}" vector-effect="non-scaling-stroke"/>
+    <path class="ob-ring-light" d="${path}" stroke="url(#${gradient})" vector-effect="non-scaling-stroke"/>
+    <path class="ob-ring-glint" d="${path}" pathLength="100" stroke-dasharray="12 188" vector-effect="non-scaling-stroke" data-ring-glint="${side}"/>
+  </svg>`;
+}
+
 function stage() {
   const first = specimens[0];
   const layers = specimens.map((p,i) => `<span data-type="${i}" aria-hidden="true"${i ? ' style="opacity:0"' : ''}>${p.name}</span>`).join('');
@@ -54,7 +70,9 @@ function stage() {
       <div class="ob-film scene-media" data-scene="showcase" aria-hidden="true"></div>
       <div class="ob-stage-type" aria-hidden="true">${layers}</div>
       <div class="ob-floor" aria-hidden="true"></div>
+      ${projectedArc('rear')}
       <div class="ob-arc">${clips}${arc}</div>
+      ${projectedArc('front')}
       <div class="ob-stage-callout" aria-hidden="true"><span data-stage-callout>${first.sku}</span></div>
     </div>
     <div class="ob-stage-foot"><div class="ob-stage-readout"><small data-stage-size>${first.size} · Research vial</small><h3 data-stage-name>${first.name}</h3></div>

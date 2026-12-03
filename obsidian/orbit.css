@@ -1,0 +1,21 @@
+.ob-orbit-line {
+  position:absolute;
+  left:50%;
+  top:calc(50% + var(--ob-ring-floor, 22%));
+  width:var(--ob-ring-width, 74%);
+  height:var(--ob-ring-height, 8%);
+  overflow:visible;
+  transform:translate(-50%,-50%);
+  transform-origin:center;
+  pointer-events:none;
+  fill:none;
+}
+.ob-orbit-rear { z-index:2; opacity:.56; }
+.ob-orbit-front { z-index:4; opacity:.9; }
+.ob-ring-echo { stroke:#c1c7cc; opacity:.25; stroke-width:.6; }
+.ob-ring-light { stroke-width:1.02; filter:drop-shadow(0 1px 2px #d8dbed66); }
+.ob-ring-glint { stroke:#f7f8ff; stroke-width:1.55; stroke-linecap:round; filter:drop-shadow(0 0 2px #f0f3ffad); }
+@media (max-width:600px) {
+  .ob-ring-light { stroke-width:.85; }
+  .ob-ring-glint { stroke-width:1.25; }
+}

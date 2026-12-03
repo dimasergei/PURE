@@ -22,7 +22,7 @@
     menu.setAttribute('aria-expanded','true');
     menu.setAttribute('aria-label','Close menu');
   });
-  window.matchMedia('(min-width:831px)').addEventListener('change',()=>closeMenu());
+  window.matchMedia('(min-width:761px)').addEventListener('change',()=>closeMenu());
   document.addEventListener('pointerdown',event=>{ if (!header.contains(event.target)) closeMenu(); });
   header.addEventListener('focusout',e=>{ if(e.relatedTarget && !header.contains(e.relatedTarget)) closeMenu(); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(true); });
@@ -131,6 +131,8 @@
       for (const scene of scenes.filter(s=>['molecule','card'].includes(s.dataset.scene))) {
         gsap.fromTo(scene,{scale:.97,yPercent:2},{scale:1.025,yPercent:-2,ease:'none',scrollTrigger:{trigger:scene.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
       }
+      const card=document.querySelector('.obc-card-object');
+      if(card) gsap.fromTo(card,{'--ob-sheen':'-120%'},{'--ob-sheen':'140%',ease:'none',scrollTrigger:{trigger:card.parentElement,start:'top 90%',end:'bottom 25%',scrub:true}});
       const structure=document.querySelector('.ob-molecule');
       if(structure) gsap.fromTo(structure,{rotation:-19},{rotation:13,ease:'none',scrollTrigger:{trigger:molecule.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
       return ()=>intro.kill();

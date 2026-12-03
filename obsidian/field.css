@@ -1,0 +1,41 @@
+/* Reserve the photographic stage before its canvas initializes. */
+.pg-bulk .pg-bulk-intro {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  gap:clamp(18px,2.2vw,34px);
+  min-height:clamp(320px,48svh,580px);
+  isolation:isolate;
+}
+.pg-bulk .pg-bulk-intro > div,.pg-bulk .pg-bulk-intro > .pg-lede {
+  position:relative;
+  z-index:1;
+  max-width:43%;
+}
+.pg-bulk .pg-bulk-intro h2 { max-width:7.7ch; }
+.pg-bulk .pg-bulk-intro > .pg-lede { width:31ch; }
+.pg-field {
+  position:absolute;
+  inset:0 -1.75vw 0 auto;
+  width:61%;
+  height:100%;
+  display:block;
+  pointer-events:none;
+}
+@media (max-width:700px) {
+  .pg-bulk .pg-bulk-intro {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto clamp(224px,66vw,360px) auto;
+    align-content:start;
+    gap:15px;
+    min-height:0;
+  }
+  .pg-bulk .pg-bulk-intro > div,.pg-bulk .pg-bulk-intro > .pg-lede { max-width:100%; }
+  .pg-bulk .pg-bulk-intro > div { grid-row:1; }
+  .pg-bulk .pg-bulk-intro h2 { max-width:100%; }
+  .pg-bulk .pg-bulk-intro > .pg-lede { grid-row:3; width:min(38ch,100%); }
+  .pg-field { position:relative; inset:auto; grid-column:1; grid-row:2; width:calc(100% + 36px); height:100%; margin-inline:-18px; }
+}

@@ -3,7 +3,7 @@
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
- async function request(path,body,auth,signal){const headers={'Content-Type':'application/json'};if(auth){const {data}=await auth.auth.getSession();if(data.session)headers.Authorization='Bearer '+data.session.access_token;}const r=await fetch('/api/customer-config?'+path,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',keepalive:path==='partner=visit',headers,signal,...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Please try again.');return data;}
+ async function request(path,body,auth,signal){const headers={'Content-Type':'application/json'};if(auth){const {data}=await auth.auth.getSession();if(data.session)headers.Authorization='Bearer '+data.session.access_token;}const r=await fetch('/api/customer-config?'+path,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',keepalive:path==='partner=visit',headers,signal,...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'Please try again.'),{status:r.status});return data;}
  async function cart(root){return window.AltaCartNmi?.offer?.(root);}
  function dateLabel(value){const date=new Date(value);return value&&Number.isFinite(date.getTime())?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(date):null;}
  function membershipCards(config,period='monthly',active=null){return window.PureMemberships?.renderCards(config,period,{active,context:'account'})||'';}
@@ -508,6 +508,20 @@
  }
  // Midnight at the start of Christmas Day in Toronto (EST).
  const christmas=Date.parse('2026-12-25T00:00:00-05:00');
+ function previewConfirmsOffer(campaign,variants) {
+  const previewHost=/^pure-(?:[a-z0-9]+|git-[a-z0-9-]+)-dimasergeis-projects\.vercel\.app$/;
+  if(!previewHost.test(location.hostname)||!document.getElementById('ob-main'))return false;
+  const tag=document.getElementById('ob-preview-offer-proof');
+  if(!tag)return false;
+  try{
+   const proof=JSON.parse(tag.textContent),time=Date.parse(campaign.server_time),verified=Date.parse(proof.verifiedAt);
+   if(proof.source!=='https://getpurelabs.com'||proof.endsAt!==campaign.ends_at||!Number.isFinite(verified)||verified>time||
+      proof.paidVariant!==variants[0]||proof.freeQuantity!==1||proof.coupon!=='BLACKFRIDAY10'||!(proof.couponDiscountCents>0)||
+      !Array.isArray(proof.eligibleVariants)||proof.eligibleVariants.length!==variants.length)return false;
+   const current=[...variants].sort();
+   return current.every((key,index)=>key===proof.eligibleVariants[index]);
+  }catch{return false;}
+ }
  async function readChristmasOffer(campaign){
   const end=Date.parse(campaign?.ends_at),serverTime=Date.parse(campaign?.server_time);
   const variants=Array.isArray(campaign?.eligible_variants)?campaign.eligible_variants:[];
@@ -516,11 +530,16 @@
   const offset=serverTime-Date.now();
   const id=key.slice(0,separator),size=key.slice(separator+1);
   // Read the estimate from the same pricing engine used by checkout.
-  const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US',coupon:'BLACKFRIDAY10'}).catch(()=>null);
-  const bonus=quote?.pricing?.bogo_campaign;
-  if(!(quote?.pricing?.coupon_discount_cents>0)||bonus?.ends_at!==campaign.ends_at||
-     !Array.isArray(bonus.free_units)||!bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1)||
-     Date.now()+offset>=end)return null;
+  let verified=false;
+  try{
+   const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US',coupon:'BLACKFRIDAY10'});
+   const bonus=quote?.pricing?.bogo_campaign;
+   verified=quote?.pricing?.coupon_discount_cents>0&&bonus?.ends_at===campaign.ends_at&&
+    Array.isArray(bonus.free_units)&&bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1);
+  }catch(error){
+   if(error.status===503)verified=previewConfirmsOffer(campaign,variants);
+  }
+  if(!verified||Date.now()+offset>=end)return null;
   return {end,offset,campaign:Object.freeze({endsAt:campaign.ends_at,eligibleVariants:Object.freeze([...variants])})};
  }
  function mountChristmasOffer(loop,{end,offset}){

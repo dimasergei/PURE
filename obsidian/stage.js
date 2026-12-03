@@ -41,6 +41,8 @@
     const callout = sku.parentElement;
     const glow = stage.querySelector('.ob-stage-glow');
     const shadow = stage.querySelector('.ob-floor');
+    const ringLayers = [...stage.querySelectorAll('.ob-orbit-line')];
+    const glints = ringLayers.map(layer => layer.querySelector('[data-ring-glint]'));
     const film = stage.querySelector('.ob-film');
     const parts = [...stage.querySelectorAll('.ob-part')];
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,6 +127,14 @@
         word.style.clipPath = distance >= 0 ? 'inset(0 0 0 ' + mask.toFixed(2) + '%)' : 'inset(0 ' + mask.toFixed(2) + '% 0 0)';
       });
       const angle = current * 2 * Math.PI / count;
+      const sweep = ((.64 + current / count + sceneProgress * .13) % 1 + 1) % 1;
+      const lean = Math.sin(angle) * 1.8;
+      const sway = Math.sin(current * Math.PI * 2) * Math.min(width * .013, 14);
+      ringLayers.forEach((layer,i) => {
+        layer.style.opacity = (objectOpacity * (i ? .9 : .56)).toFixed(3);
+        layer.style.transform = 'translate3d(calc(-50% + ' + sway.toFixed(2) + 'px),-50%,0) rotate(' + lean.toFixed(2) + 'deg)';
+        glints[i].setAttribute('stroke-dashoffset',(i * 100 - sweep * 200).toFixed(2));
+      });
       glow.style.transform = 'translate3d(' + (Math.sin(angle) * 8).toFixed(2) + '%,' + (-3 * (1 - Math.cos(angle))).toFixed(2) + '%,0)';
       shadow.style.opacity = (objectOpacity * (1 - .27 * Math.abs(Math.sin(current * Math.PI)))).toFixed(3);
       // Hold each material annotation, mask it briefly as the point of interest changes.
@@ -242,7 +252,18 @@
       });
     }
 
-    function measure() { width = orbit.clientWidth || 1; height = orbit.clientHeight || 1; requestFrame(); }
+    function measure() {
+      width = orbit.clientWidth || 1;
+      height = orbit.clientHeight || 1;
+      // A fitted vial may be constrained by either axis. The projected ellipse
+      // stays at the measured base in portrait and landscape compositions.
+      const vialHeight = Math.min(vials[0].offsetHeight, vials[0].offsetWidth * 863 / 365);
+      const ringHeight = bound(vialHeight * .17, 22, 72);
+      orbit.style.setProperty('--ob-ring-height',ringHeight.toFixed(2) + 'px');
+      orbit.style.setProperty('--ob-ring-floor',(vialHeight * .485 - ringHeight * .413).toFixed(2) + 'px');
+      orbit.style.setProperty('--ob-ring-width',Math.min(width * .83, Math.max(vialHeight * 1.5, width * .55), 810).toFixed(2) + 'px');
+      requestFrame();
+    }
     function setMotionMode() {
       assemblyTrigger?.kill();
       assemblyTrigger = undefined;

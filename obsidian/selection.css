@@ -1,0 +1,23 @@
+.ps-side { min-width:0; }
+.ps-assembly { margin:0; width:100%; min-width:0; padding:16px clamp(14px,2.4vw,32px) 18px; border:1px solid #29292b; border-top:0; background:radial-gradient(ellipse at 19% 75%, #1c1d20, #101012 48%,#0d0d0d 77%); }
+.ps-assembly figcaption { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 12px; line-height:1.3; }
+.ps-assembly figcaption strong { font:inherit; color:#e5e5e8; font-size:.86rem; font-weight:550; letter-spacing:-.015em; }
+.ps-assembly figcaption span { color:#a6a6af; font-size:.68rem; font-variant-numeric:tabular-nums; }
+.ps-surface { --ps-height:clamp(157px,14.1vw,204px); display:grid; grid-template-columns:minmax(0,.88fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); align-items:center; width:100%; height:var(--ps-height); }
+.ps-studio { display:block; min-height:0; width:100%; height:100%; overflow:visible; }
+.ps-layer,.ps-lead { opacity:0; }.ps-layer.ps-filled,.ps-lead.ps-filled { opacity:1; }
+.ps-list { display:grid; grid-template-rows:repeat(4,minmax(0,1fr)); gap:0; height:75%; align-self:start; margin:4% 0 0!important; padding:0 0 0 6px!important; width:100%; list-style:none; }
+.ps-list li { min-width:0; display:flex; flex-direction:column; justify-content:center; gap:1px; position:relative; line-height:1.1; padding:0; margin:0; color:#ededee; }
+.ps-list li:nth-child(1) { grid-row:1; }.ps-list li:nth-child(2) { grid-row:2; }.ps-list li:nth-child(3) { grid-row:3; }.ps-list li:nth-child(4) { grid-row:4; }
+.ps-list li::before { display:none; }
+.ps-list li strong { color:#e9e9ed; font-weight:540; font-size:clamp(.7rem,.98vw,.91rem); overflow-wrap:anywhere; line-height:1.06; }
+.ps-list li span { color:#b9b9c1; font-size:.67rem; line-height:1.1; font-variant-numeric:tabular-nums; }
+@media(min-width:701px) {
+  .ps-side { align-self:start; display:flex; flex-direction:column; min-height:clamp(540px,60vw,785px); }
+  .ps-side .pg-sub-art { flex:1; min-height:300px; }
+}
+@media(min-width:701px) and (max-width:860px) { .ps-side { min-height:560px; } }
+@media(max-width:700px) {
+  .ps-side { display:contents; }.ps-assembly { border:1px solid #323237; padding:13px 12px 12px; margin:13px 0; }.ps-surface { --ps-height:154px; }
+}
+@media(prefers-reduced-motion:reduce) { .ps-layer,.ps-lead { animation:none!important; transition:none!important; } }

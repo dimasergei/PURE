@@ -10,7 +10,7 @@ const programs = require('./programs.cjs');
 const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
-const modules = ['page', 'stage', 'catalog', 'programs', 'closing', 'commerce'];
+const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce'];
 const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
 const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
 
@@ -59,6 +59,7 @@ function build(outputDir = path.resolve('public-build')) {
   if (retained.length !== 6 || !currency) throw new Error('The production storefront shell changed. Review dialogs and currency before publishing.');
   const scripts = [...doc.body.querySelectorAll('script')].filter(script => !script.hasAttribute('data-obsidian'));
   doc.head.querySelectorAll('[data-obsidian]').forEach(node => node.remove());
+  require('./preview-offer.cjs')(doc);
   doc.body.className = 'ob-site';
   doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + stage() + catalog() + programs() + closing() + '</main>';
   doc.querySelector('.obc-to-top').before(currency);
@@ -94,7 +95,7 @@ function build(outputDir = path.resolve('public-build')) {
       doc.body.append(node);
     }
   }
-  copyAndLoad('materials.css', path.join(__dirname, 'materials.css'));
+  for(const style of ['materials.css','orbit.css']) copyAndLoad(style, path.join(__dirname, style));
   for (const file of vendors) copyAndLoad(file, require.resolve('gsap/dist/' + file));
   for (const name of modules) {
     for (const extension of (name === 'stage' ? ['js'] : ['css', 'js'])) {
