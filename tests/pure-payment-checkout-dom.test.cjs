@@ -230,7 +230,7 @@ test('Canadian Interac checkout shows actual CAD totals, preserves coupons, and 
   assert.equal(f.root.querySelector('[data-nlx-points] a'),null);
   assert.match(f.root.querySelector('[name=payment_choice][value=interac]').closest('.nlx-payment-choice').textContent,/final CAD total is shown before you place the order/);
   assert.doesNotMatch(f.root.textContent,/invoice|request a|USD estimate/i);
-  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $279.93');assert.equal(place.disabled,true);
+  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $279.93 CAD');assert.equal(place.disabled,true);
   consent(f);place.click();place.click();await tick();await tick();
   const placed=f.requests.find(r=>r.body.action==='place').body;
   assert.equal(placed.method_id,interacMethod.id);assert.equal(placed.points,0);assert.equal(placed.credit_cents,0);assert.equal(placed.coupon,'BLACKFRIDAY10');
@@ -300,11 +300,11 @@ test('Interac is destination-restricted and switching back restores Card or Cryp
    await f.open();await f.paymentStep();
    const input=f.root.querySelector('[name=payment_choice][value=interac]');assert.equal(input.disabled,country!=='CA');
    if(country==='CA'){
-    change(f,input,true);await tick();assert.equal(f.root.querySelector('[data-nlx-place]').textContent,'PLACE ORDER · $307.93');
+    change(f,input,true);await tick();assert.equal(f.root.querySelector('[data-nlx-place]').textContent,'PLACE ORDER · $307.93 CAD');
     change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
     assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\)/);
     assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO CRYPTO PAYMENT/);
-    assert.equal(f.root.querySelector('.nlx-summary-head h2').textContent,'Order Summary');
+    assert.equal(f.root.querySelector('.nlx-summary-head h2').textContent,'Order Summary · USD');
     change(f,f.root.querySelector('[name=payment_choice][value=card]'),true);await tick();
     assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount|Estimated total \(USD\)/);
     assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO CARD PAYMENT/);

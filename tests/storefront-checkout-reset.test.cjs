@@ -231,7 +231,7 @@ test('opening checkout directly removes an expired saved code only after a succe
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])f.w.localStorage.setItem(key,'BLACKFRIDAY15');
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   assert.deepEqual(f.requests.map(body=>body.coupon),['BLACKFRIDAY15','']);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total\$172\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$172\.95/);
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
@@ -246,9 +246,9 @@ test('an obsolete failed response cannot erase a newer checkout total',async()=>
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   f.root.querySelector('[data-nlx-qty="1"]').click();await tick();
   const totals=f.root.querySelector('[data-nlx-totals]');
-  assert.match(totals.textContent,/Total\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
   rejectOld(Error('Old quote failed'));await tick();
-  assert.match(totals.textContent,/Total\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
 });

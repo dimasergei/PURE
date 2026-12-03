@@ -93,9 +93,20 @@ test('guest payment options include available Crypto and Canadian Interac',async
   for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
   root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
   assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','crypto','interac']:['card','crypto']);
+  assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · USD');
+  assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (USD)');
+  assert.match(root.querySelector('[data-nlx-place]').textContent,/\$72\.00 USD$/);
   if(country==='CA'){
    form.querySelector('[value=interac]').click();await settle();
-   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00/);
+   assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · CAD');
+   assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (CAD)');
+   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00 CAD$/);
+  }
+  for(const method of ['crypto','card']){
+   form.querySelector('[value='+method+']').click();await settle();
+   assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · USD');
+   assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (USD)');
+   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$72\.00 USD$/);
   }
  }
 });

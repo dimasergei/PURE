@@ -301,7 +301,7 @@
    for(const x of fees)counts.push([x.label,x.amount_cents]);
    if(!p&&ships&&!fees.length)counts.push(['Shipping and add-ons',ships]);
    if(p?.tax_cents)counts.push(['Tax',p.tax_cents]);
-   counts.push([state.paymentKind==='interac'?'Total (CAD)':'Total',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
+   counts.push(['Total ('+paymentCurrency()+')',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
    return counts;
   }
   function wireDisclosures(scope){
@@ -330,7 +330,7 @@
    const focused=document.activeElement;
    const wasEditing=singlePage&&detail.contains(focused);
    const items=snapshotCart();
-   view('.nlx-summary-head h2',detail).textContent=state.paymentKind==='interac'?'Order Summary · CAD':'Order Summary';
+   view('.nlx-summary-head h2',detail).textContent='Order Summary · '+paymentCurrency();
    const bonuses=currentPreview?.pricing?.bogo_campaign?.free_units||[];
    const gifts=currentPreview?.pricing?.bundled_items||[];
    let itemCount=gifts.reduce((sum,gift)=>sum+(gift.qty||1),0);
@@ -355,7 +355,7 @@
    const totals=view('[data-nlx-totals]',detail);
    const keepTotals=singlePage&&!pickup&&!currentPreview&&totals.dataset.currency===paymentCurrency()&&totals.querySelector('.nlx-grand');
    if(!keepTotals){
-    totals.innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+(pickup&&n==='Pickup in Waterloo'&&v===0?'Free':currentMoney(v))+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
+    totals.innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(n==='Total ('+paymentCurrency()+')'?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+(pickup&&n==='Pickup in Waterloo'&&v===0?'Free':currentMoney(v))+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
     totals.dataset.currency=currentPreview?.currency||'';
    }
    if(singlePage)totals.setAttribute('aria-busy',String(!currentPreview));
@@ -636,7 +636,7 @@
    const walletName=state.wallet==='apple'?'APPLE PAY':state.wallet==='google'?'GOOGLE PAY':null;
    const action=method?(state.paymentKind==='interac'?'PLACE ORDER':state.paymentKind==='card'?'CONTINUE TO '+(walletName||'CARD PAYMENT'):'CONTINUE TO CRYPTO PAYMENT'):state.paymentKind==='crypto'&&network?'SELECT A CRYPTO NETWORK':'PAYMENT UNAVAILABLE';
    const compactAction=state.paymentKind==='interac'?'Place order':walletName?'Continue to '+(state.wallet==='apple'?'Apple Pay':'Google Pay'):'Continue to payment';
-   button.textContent=(singlePage&&method?compactAction:action)+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents));
+   button.textContent=(singlePage&&method?compactAction:action)+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents)+' '+paymentCurrency());
    const card=paymentMethods.find(m=>paymentKind(m)==='card'&&m.countries?.includes(shippingCountry()));
    // The payment-page Card route has no wallet shortcuts: hide them rather than promise a wallet that is not wired up.
    const pageCard=card?.native_provider==='pure_gateway';
