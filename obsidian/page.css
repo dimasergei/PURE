@@ -78,9 +78,9 @@ body.ob-site { --ob-header:66px; --ob-edge:clamp(24px,5.1vw,94px); margin:0; min
 .ob-down span { font-size:0; position:relative; width:13px; height:15px; }
 .ob-down span::before { content:''; position:absolute; top:0; left:6px; height:12px; border-left:1px solid; }
 .ob-down span::after { content:''; position:absolute; left:3px; top:7px; width:7px; height:7px; border-right:1px solid; border-bottom:1px solid; transform:rotate(45deg); }
-.ob-showcase { position:relative; background:#080809; scroll-margin-top:var(--ob-header); }
+.ob-showcase { position:relative; background:#000; scroll-margin-top:var(--ob-header); }
 .ob-sticky { position:relative; display:flex; flex-direction:column; isolation:isolate; width:100%; min-height:430px; height:calc(100svh - var(--ob-header)); overflow:clip; color:#ededee; background:#000; border-block:1px solid #1f1f1f; }
-.ob-stage-glow { position:absolute; z-index:-1; inset:-8%; pointer-events:none; background:radial-gradient(ellipse at 41% 52%,#29292d 0%,#161619 42%,#080809 70%); }
+.ob-stage-glow { position:absolute; z-index:-1; inset:-8%; pointer-events:none; background:none; }
 .ob-stage-top,.ob-stage-foot { display:flex; justify-content:space-between; width:100%; padding-inline:var(--ob-edge); position:relative; z-index:4; flex:none; }
 .ob-stage-top { align-items:end; padding-top:clamp(20px,4.8svh,60px); }
 .ob-stage-top h2 { font:inherit; font-size:clamp(40px,5vw,90px); font-weight:510; color:#f0f0f2; line-height:.95; letter-spacing:-.069em; margin:6px 0 0; text-transform:none; }

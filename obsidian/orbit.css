@@ -23,7 +23,7 @@
 /* The approved photographs remain the entire product artwork. Their shared
    perspective and material light place them in space without recolouring them. */
 .ob-showcase .ob-stage-glow {
-  background:radial-gradient(ellipse at var(--ob-stage-light-x,41%) var(--ob-stage-light-y,52%),#29292d 0%,#161619 42%,#080809 70%);
+  background:none;
 }
 .ob-showcase .ob-orbit { outline-color:#dddddf; }
 .ob-showcase .ob-stage-foot {
