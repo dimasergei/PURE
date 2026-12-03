@@ -560,7 +560,8 @@
   const announcement=document.querySelector('.ap-announcement');
   const fallback=announcement?.querySelector('[data-default-offer]');
   const campaign=await readCampaign().catch(()=>null);
-  const holiday=fallback&&await readChristmasOffer(campaign);
+  const inline=document.getElementById('ob-main');
+  const holiday=(fallback||inline)&&await readChristmasOffer(campaign);
   const offer=holiday?null:secondUnitOffer(campaign);
   const percent=offer?offer.discount_bps/100:0;
   const active=fallback?.contains(document.activeElement)?document.activeElement:null;
@@ -568,7 +569,16 @@
   const loop=fallback&&mountPromoLoop(announcement,fallback);
   if(holiday){
    holidayOffer=holiday.campaign;
-   mountChristmasOffer(loop,holiday);
+   if(loop)mountChristmasOffer(loop,holiday);
+   else {
+    const expire=()=>{
+     const remaining=holiday.end-Date.now()-holiday.offset;
+     if(remaining>0){setTimeout(expire,Math.min(remaining,2147483647));return;}
+     holidayOffer=null;
+     window.dispatchEvent(new Event('pure:campaign'));
+    };
+    expire();
+   }
   }
   if(offer&&fallback){
    const trigger=document.createElement('a');
@@ -617,6 +627,7 @@
  }
  if(/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
   document.addEventListener('mouseout',function exitOffer(event){
+   if(document.getElementById('ob-main'))return;
    if(event.relatedTarget||event.clientY>0||document.querySelector('dialog[open]'))return;
    try{
     if(sessionStorage.getItem('pure-exit-offer-shown'))return;

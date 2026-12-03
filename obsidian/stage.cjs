@@ -1,0 +1,70 @@
+'use strict';
+
+const catalog = require('../lib/catalog.json');
+const selections = [
+  ['nad', '500mg', 'nad-500mg.webp'],
+  ['ghk-cu', '50mg', 'ghk-cu-50mg.webp'],
+  ['b-12', '10mg', 'b-12-10mg.webp'],
+  ['glutathione', '600mg', 'glutathione-600mg.webp'],
+];
+const specimens = selections.map(([id, size, file]) => {
+  const product = catalog.find(item => item.id === id);
+  if (!product?.variants.some(variant => variant.size === size)) throw new Error('Featured variant no longer exists: ' + id + '/' + size);
+  return { name:product.name, sku:product.sku_code, size, file };
+});
+
+function hero() {
+  return `<section class="ob-hero" id="hero" aria-labelledby="ob-hero-title">
+    <div class="ob-hero-art scene-media" data-scene="hero" aria-hidden="true"></div>
+    <div class="ob-hero-prop" aria-hidden="true"><img class="ob-hero-vial" src="/obsidian/media/nad-500mg.webp" width="365" height="863" alt="" fetchpriority="high"></div>
+    <div class="ob-hero-inner"><div class="ob-hero-copy">
+      <p class="ob-kicker">Laboratory research compounds</p>
+      <h1 id="ob-hero-title"><span><b>Cutting edge</b></span> <span><b>purity.</b></span></h1>
+      <p class="ob-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>
+      <a class="ob-primary" href="#products">Explore Catalog <span aria-hidden="true">↘</span></a>
+      <p class="ob-hero-offer" data-ob-offer hidden></p>
+    </div></div>
+    <div class="ob-hero-foot"><a class="ob-down" href="#products"><span aria-hidden="true">↓</span> Scroll to explore</a><span class="ob-photo-caption">Laboratory research only</span></div>
+  </section>`;
+}
+
+function stage() {
+  const first = specimens[0];
+  const layers = specimens.map((p,i) => `<span data-type="${i}" aria-hidden="true"${i ? ' style="opacity:0"' : ''}>${p.name}</span>`).join('');
+  // The two boundaries follow the crimp and shoulder of the original 365 × 863 photograph.
+  // Curved complementary paths preserve the glass silhouette when the three parts register.
+  const jointA = 'M0 .243 L.16 .243 C.166 .210 .189 .192 .238 .185 C.399 .163 .602 .163 .762 .185 C.811 .192 .834 .210 .84 .243 L1 .243';
+  const jointB = 'M0 .304 L.163 .304 C.179 .287 .199 .283 .243 .279 C.404 .266 .596 .266 .757 .279 C.801 .283 .821 .287 .837 .304 L1 .304';
+  const clips = `<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>
+    <clipPath id="ob-cap-cut" clipPathUnits="objectBoundingBox"><path d="${jointA} L1 0 H0 Z"/></clipPath>
+    <clipPath id="ob-neck-cut" clipPathUnits="objectBoundingBox"><path d="${jointA} L1 .304 H.837 C.821 .287 .801 .283 .757 .279 C.596 .266 .404 .266 .243 .279 C.199 .283 .179 .287 .163 .304 H0 Z"/></clipPath>
+    <clipPath id="ob-body-cut" clipPathUnits="objectBoundingBox"><path d="${jointB} V1 H0 Z"/></clipPath>
+  </defs></svg>`;
+  const arc = specimens.map((p,i) => {
+    const image = `src="/obsidian/media/${p.file}" alt="" width="365" height="863" decoding="async"`;
+    const visual = i === 0
+      ? '<div class="ob-assembly">' + ['cap','neck','body'].map(part => `<img ${image} class="ob-part" data-part="${part}" style="clip-path:url(#ob-${part}-cut)">`).join('') + '</div>'
+      : `<img ${image}>`;
+    return `<div class="ob-specimen${i === 0 ? ' is-assembled' : ''}" data-specimen="${i}" data-name="${p.name}" data-size="${p.size}" data-sku="${p.sku}" aria-hidden="true">${visual}</div>`;
+  }).join('');
+  return `<section class="ob-showcase" id="products" aria-labelledby="ob-stage-title"><div class="ob-sticky">
+    <div class="ob-stage-glow" aria-hidden="true"></div>
+    <div class="ob-stage-top"><div><p class="ob-kicker">Product collection</p><h2 id="ob-stage-title">In focus.</h2></div><a href="#catalog">Shop the catalog <span aria-hidden="true">↘</span></a></div>
+    <div class="ob-orbit" role="group" tabindex="0" aria-label="Featured research compounds. Swipe or use the left and right arrow keys to explore.">
+      <div class="ob-film scene-media" data-scene="showcase" aria-hidden="true"></div>
+      <div class="ob-stage-type" aria-hidden="true">${layers}</div>
+      <div class="ob-floor" aria-hidden="true"></div>
+      <div class="ob-arc">${clips}${arc}</div>
+      <div class="ob-stage-callout" aria-hidden="true"><span data-stage-callout>${first.sku}</span></div>
+    </div>
+    <div class="ob-stage-foot"><div class="ob-stage-readout"><small data-stage-size>${first.size} · Research vial</small><h3 data-stage-name>${first.name}</h3></div>
+      <div class="ob-stage-controls" role="group" aria-label="Change featured compound">
+        <button type="button" data-step="-1" aria-label="Previous compound">←</button>
+        <span data-counter aria-hidden="true">01 / 04</span><button type="button" data-step="1" aria-label="Next compound">→</button>
+      </div>
+    </div>
+    <span class="ob-stage-announcement" role="status" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden"></span>
+  </div></section>`;
+}
+
+module.exports = { hero, stage };

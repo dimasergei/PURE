@@ -1,0 +1,290 @@
+(() => {
+  'use strict';
+
+  const bound = (v, min, max) => Math.max(min, Math.min(v, max));
+  const smooth = (a, b, v) => {
+    const t = bound((v - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  function start() {
+    const offer = document.querySelector('[data-ob-offer]');
+    if (offer) {
+      let expiryTimer;
+      function refreshOffer() {
+        clearTimeout(expiryTimer);
+        const holiday = window.PureCampaign?.holiday;
+        const end = Date.parse(holiday?.endsAt);
+        const active = Boolean(holiday?.eligibleVariants?.length) && end > Date.now();
+        offer.hidden = !active;
+        if (!active) return;
+        const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',timeZone:'America/Toronto'}).format(end - 1);
+        offer.textContent = 'Christmas BOGO · Buy one eligible vial, get one of the same unit free, automatically. Unlimited pairs through ' + date + '.';
+        expiryTimer = setTimeout(refreshOffer, Math.min(end - Date.now() + 5, 0x7fffffff));
+      }
+      window.addEventListener('pure:campaign', refreshOffer);
+      document.addEventListener('visibilitychange', refreshOffer);
+      refreshOffer();
+    }
+
+    const stage = document.querySelector('.ob-showcase');
+    if (!stage || stage.dataset.motionReady) return;
+    stage.dataset.motionReady = 'true';
+    const orbit = stage.querySelector('.ob-orbit');
+    const vials = [...stage.querySelectorAll('[data-specimen]')];
+    const words = [...stage.querySelectorAll('[data-type]')];
+    const name = stage.querySelector('[data-stage-name]');
+    const size = stage.querySelector('[data-stage-size]');
+    const sku = stage.querySelector('[data-stage-callout]');
+    const counter = stage.querySelector('[data-counter]');
+    const live = stage.querySelector('.ob-stage-announcement');
+    const callout = sku.parentElement;
+    const glow = stage.querySelector('.ob-stage-glow');
+    const shadow = stage.querySelector('.ob-floor');
+    const film = stage.querySelector('.ob-film');
+    const parts = [...stage.querySelectorAll('.ob-part')];
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const count = vials.length;
+    const wrap = i => ((i % count) + count) % count;
+    let sceneProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
+    let width = 1, height = 1, raf = 0, stamp = 0, index = -1, drag = null;
+    let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
+    let readoutState, assemblyTrigger;
+    let reveal = 0, revealTarget = 0;
+
+    function requestFrame() {
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+    function synchronizeMedia() {
+      const nextVideo = film.querySelector('video');
+      const nextPicture = film.querySelector('img');
+      if (nextVideo !== filmVideo && nextVideo) {
+        filmVideo = nextVideo;
+        filmVideo.loop = false;
+        filmVideo.autoplay = false;
+        filmVideo.pause();
+        for (const event of ['loadedmetadata','loadeddata','canplay','seeked','error']) filmVideo.addEventListener(event, requestFrame);
+      }
+      if (nextPicture !== filmPicture && nextPicture) {
+        filmPicture = nextPicture;
+        filmPicture.addEventListener('load', requestFrame);
+        filmPicture.addEventListener('error', requestFrame);
+      }
+      requestFrame();
+    }
+    function updateVideo() {
+      if (!filmVideo || !Number.isFinite(filmVideo.duration) || filmVideo.duration <= 0 || filmVideo.error) return;
+      const time = bound((sceneProgress - .34) / .66, 0, 1) * Math.max(0, filmVideo.duration - .045);
+      if (!filmVideo.seeking && filmVideo.readyState >= 1 && Math.abs(time - filmVideo.currentTime) > .037) {
+        try { filmVideo.currentTime = time; } catch {}
+      }
+    }
+    function setReadout() {
+      const next = wrap(Math.round(current));
+      index = next;
+      const study = reveal > .62 ? (sceneProgress < .76 ? 'Glass profile' : 'Metallic detail') : '';
+      const key = next + study;
+      if (readoutState === key) return;
+      readoutState = key;
+      const data = vials[index].dataset;
+      name.textContent = study || data.name;
+      size.textContent = study ? 'Packaging study' : data.size + ' · Research vial';
+      sku.textContent = study || data.sku;
+      counter.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(count).padStart(2, '0');
+    }
+
+    function paint(elapsed = .0167) {
+      const filmReady = Boolean(filmVideo?.readyState >= 2 && !filmVideo.error);
+      const pictureReady = Boolean(filmPicture?.complete && filmPicture.naturalWidth);
+      revealTarget = (filmReady || pictureReady) && !reduced.matches && !manual ? smooth(.34, .62, sceneProgress) : 0;
+      reveal = reduced.matches ? 0 : revealTarget + (reveal - revealTarget) * Math.exp(-elapsed * 18);
+      if (Math.abs(reveal - revealTarget) < .001) reveal = revealTarget;
+      film.style.opacity = reveal.toFixed(3);
+      if (!reduced.matches && !manual) updateVideo();
+      const objectOpacity = 1 - reveal;
+      // Keep all silhouettes on one ellipse, with a single shared vanishing point.
+      const spread = Math.min(width * .30, 392);
+      vials.forEach((vial, i) => {
+        const distance = wrap(i - current + count / 2) - count / 2;
+        const angle = distance * 2 * Math.PI / count;
+        const side = Math.sin(angle);
+        const recession = (1 - Math.cos(angle)) * .5;
+        const fade = 1 - smooth(.73, 1, recession);
+        const opacity = (1 - recession * .92) * fade * objectOpacity;
+        const scale = 1 - recession * .50;
+        const x = spread * side + reveal * side * width * .05;
+        const y = (-recession * .068 + reveal * .10) * height;
+        vial.style.zIndex = String(10 + Math.round(80 * (1 - recession)));
+        vial.style.opacity = opacity.toFixed(3);
+        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15).toFixed(2) + 'deg) rotateZ(' + (side * 4).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+        const weighted = 1 - smooth(0, .86, Math.abs(distance));
+        const word = words[i];
+        word.style.opacity = (weighted * objectOpacity).toFixed(3);
+        word.style.transform = 'translate3d(' + (distance * 11).toFixed(2) + '%,0,0)';
+        const mask = smooth(.02,.96,Math.abs(distance)) * 100;
+        word.style.clipPath = distance >= 0 ? 'inset(0 0 0 ' + mask.toFixed(2) + '%)' : 'inset(0 ' + mask.toFixed(2) + '% 0 0)';
+      });
+      const angle = current * 2 * Math.PI / count;
+      glow.style.transform = 'translate3d(' + (Math.sin(angle) * 8).toFixed(2) + '%,' + (-3 * (1 - Math.cos(angle))).toFixed(2) + '%,0)';
+      shadow.style.opacity = (objectOpacity * (1 - .27 * Math.abs(Math.sin(current * Math.PI)))).toFixed(3);
+      // Hold each material annotation, mask it briefly as the point of interest changes.
+      const captionEnvelope = 1 - (1 - smooth(0, .075, Math.abs(sceneProgress - .76))) * .95;
+      const studyInk = smooth(.62, .92, reveal) * captionEnvelope;
+      const productInk = reveal > .62 ? 0 : objectOpacity * (1 - .82 * Math.abs(Math.sin(current * Math.PI)));
+      callout.style.opacity = Math.max(studyInk, productInk).toFixed(3);
+      callout.style.transform = 'translate3d(' + ((1 - captionEnvelope) * reveal * 14).toFixed(2) + 'px,0,0)';
+      setReadout();
+    }
+
+    function frame(time) {
+      raf = 0;
+      const elapsed = bound((time - (stamp || time - 16.7)) / 1000, .001, .04);
+      stamp = time;
+      if (reduced.matches || drag?.horizontal) { current = target; speed = 0; }
+      else {
+        // Analytic critically damped spring. Changing target preserves position and velocity.
+        const delta = current - target, stiffness = 15, damping = Math.exp(-stiffness * elapsed);
+        const b = speed + stiffness * delta;
+        current = target + (delta + b * elapsed) * damping;
+        speed = (speed - stiffness * b * elapsed) * damping;
+      }
+      const moving = Math.abs(target - current) > .0004 || Math.abs(speed) > .006;
+      if (!moving) { current = target; speed = 0; stamp = 0; }
+      paint(elapsed);
+      if (moving || reveal !== revealTarget) requestFrame();
+      else if (announce) {
+        const data = vials[index].dataset;
+        live.textContent = data.name + ', ' + data.size + ', ' + (index + 1) + ' of ' + count;
+        announce = false;
+      }
+    }
+
+    function step(amount) {
+      target = Math.round(target) + amount;
+      manual = true;
+      announce = true;
+      requestFrame();
+    }
+    stage.querySelector('.ob-stage-controls').addEventListener('click', event => {
+      const button = event.target.closest('[data-step]');
+      if (button) step(Number(button.dataset.step));
+    });
+    orbit.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      step(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    orbit.style.touchAction = 'pan-y pinch-zoom';
+    orbit.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      drag = {id:event.pointerId, x:event.clientX, y:event.clientY, from:current, horizontal:false};
+    });
+    orbit.addEventListener('pointermove', event => {
+      if (event.pointerId !== drag?.id) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.horizontal) {
+        if (Math.max(Math.abs(dx),Math.abs(dy)) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        drag.horizontal = true;
+        orbit.setPointerCapture(event.pointerId);
+      }
+      manual = true;
+      target = drag.from - dx / bound(width * .32, 78, 310);
+      requestFrame();
+    });
+    function endDrag(event) {
+      if (event.pointerId !== drag?.id) return;
+      const began = drag;
+      drag = null;
+      if (began.horizontal) {
+        const delta = target - began.from;
+        target = Math.abs(delta) > .20 && Math.round(target) === Math.round(began.from) ? Math.round(began.from) + Math.sign(delta) : Math.round(target);
+        announce = true;
+        if (orbit.hasPointerCapture(event.pointerId)) orbit.releasePointerCapture(event.pointerId);
+        requestFrame();
+      } else if (event.type === 'pointerup') {
+        const side = (event.clientX - orbit.getBoundingClientRect().left) / width - .5;
+        if (Math.abs(side) > .14) step(Math.sign(side));
+      }
+    }
+    orbit.addEventListener('pointerup', endDrag);
+    orbit.addEventListener('pointercancel', endDrag);
+    orbit.addEventListener('pointerleave', () => { if (drag && !drag.horizontal) drag = null; });
+    orbit.addEventListener('wheel', event => {
+      const horizontal = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+      if (!horizontal || (!event.shiftKey && Math.abs(horizontal) <= Math.abs(event.deltaY))) return;
+      event.preventDefault();
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(() => { wheelActive = false; }, 170);
+      if (!wheelActive) { step(Math.sign(horizontal)); wheelActive = true; }
+    }, {passive:false});
+
+    // The offsets belong to the photographed parts, so moving the whole vial along the arc
+    // leaves the joints aligned. One scroll position always produces the same assembly state.
+    function assemble(progress) {
+      const left = 1 - smooth(.04, .89, progress);
+      const neck = 1 - smooth(0, .77, progress);
+      const base = 1 - smooth(0, .63, progress);
+      const transforms = [
+        [-4.8 * left, -18 * left, -6 * left],
+        [2.2 * neck, -6.1 * neck, 2.5 * neck],
+        [0, 3.4 * base, -.9 * base]
+      ];
+      const registered = progress >= .9;
+      parts.forEach((part,i) => {
+        const [x,y,rotation] = transforms[i];
+        // At rest show the original on one layer, removing subpixel seams between masks.
+        if (i === 2) part.style.clipPath = registered ? 'none' : 'url(#ob-body-cut)';
+        else part.style.visibility = registered ? 'hidden' : 'visible';
+        part.style.transform = registered ? 'none' :
+          'translate3d(' + x.toFixed(3) + '%,' + y.toFixed(3) + '%,0) rotate(' + rotation.toFixed(3) + 'deg)';
+        part.style.transformOrigin = i === 0 ? '50% 19%' : i === 1 ? '50% 25%' : '50% 66%';
+      });
+    }
+
+    function measure() { width = orbit.clientWidth || 1; height = orbit.clientHeight || 1; requestFrame(); }
+    function setMotionMode() {
+      assemblyTrigger?.kill();
+      assemblyTrigger = undefined;
+      assemble(1);
+      pin?.kill(true);
+      pin = undefined;
+      sceneProgress = 0;
+      scrollTrack = 0;
+      manual = false;
+      if (!reduced.matches && window.gsap && window.ScrollTrigger) {
+        window.gsap.registerPlugin(window.ScrollTrigger);
+        assemblyTrigger = window.ScrollTrigger.create({
+          trigger:stage, start:'top 90%', end:'top 8%',
+          onUpdate:self => assemble(self.progress), onRefresh:self => assemble(self.progress)
+        });
+        pin = window.ScrollTrigger.create({
+          trigger:stage, pin:stage.querySelector('.ob-sticky'), start:() => 'top ' + (document.getElementById('ob-header')?.offsetHeight || 0) + 'px',
+          end:() => '+=' + Math.round(Math.max(410, window.innerHeight * 1.15)),
+          invalidateOnRefresh:true, anticipatePin:1, onRefresh:measure,
+          onUpdate(self) {
+            if (Math.abs(sceneProgress - self.progress) < .0001) return;
+            const next = self.progress;
+            const track = (film.querySelector('video, img') ? Math.min(next / .38,1) : next) * (count - 1);
+            target += track - scrollTrack;
+            scrollTrack = track;
+            sceneProgress = next;
+            manual = false;
+            requestFrame();
+          }
+        });
+      }
+      measure();
+    }
+
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(orbit);
+    window.addEventListener('resize', measure, {passive:true});
+    new MutationObserver(synchronizeMedia).observe(film,{childList:true,subtree:true});
+    reduced.addEventListener('change', setMotionMode);
+    synchronizeMedia();
+    setMotionMode();
+    paint();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
+  else start();
+})();

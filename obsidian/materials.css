@@ -1,0 +1,20 @@
+/* Procedural material study while the delivery panel's media loads. */
+[data-scene="molecule"] { overflow:hidden; isolation:isolate; background:radial-gradient(ellipse at 46% 38%,#27272b 0%,#101011 35%,#070708 72%); }
+.ob-molecule { position:absolute; top:37%; left:50%; width:min(87%,490px); aspect-ratio:1.27; transform:translate(-50%,-50%) rotate(-13deg); }
+.ob-molecule i,.ob-molecule b { position:absolute; display:block; }
+.ob-molecule i { border-radius:50%; background:radial-gradient(ellipse at 27% 23%,#fff8 0%,#fff2 5%,transparent 14%),radial-gradient(circle at 56% 55%,transparent 34%,#0008 60%,#a0a0a45c 79%,#ccc8 86%,#080808 95%),linear-gradient(146deg,#17171a 13%,#999ba1 20%,#262629 25%,#080808 40%,#010101 62%,#67676c 78%,#131313 83%);box-shadow:inset 1px 1px 2px #fff6,inset -2px -1px 2px #e7e7f45e,0 12px 25px #0007; }
+.ob-molecule b { height:4.5%; border-radius:99px; transform-origin:0 50%; background:linear-gradient(180deg,#38383a 0%,#c4c4c6 18%,#69696c 33%,#0c0c0e 59%,#77777e 95%); box-shadow:0 3px 4px #000; }
+.ob-molecule .m-b1 { width:35%; left:20%; top:26%; transform:rotate(30deg); }
+.ob-molecule .m-b2 { width:35%; left:49%; top:48%; transform:rotate(-27deg); }
+.ob-molecule .m-b3 { width:30%; left:50%; top:51%; transform:rotate(53deg); }
+.ob-molecule .m-b4 { width:32%; left:27%; top:71%; transform:rotate(-35deg); }
+.ob-molecule .m-a { width:24%; aspect-ratio:1; left:5%; top:10%; }
+.ob-molecule .m-b { width:18%; aspect-ratio:1; left:72%; top:15%; }
+.ob-molecule .m-c { width:20%; aspect-ratio:1; left:59%; top:70%; }
+.ob-molecule .m-d { width:13%; aspect-ratio:1; left:18%; top:67%; }
+.ob-molecule .m-e { width:27%; aspect-ratio:1; left:35%; top:31%; }
+[data-scene="molecule"].ob-has-media .ob-molecule { visibility:hidden; }
+@media(max-width:700px){.ob-molecule{width:min(65%,240px);top:32%;}}
+.ob-specimen.is-assembled{container-type:size;display:flex;align-items:center;justify-content:center}
+.ob-assembly{position:relative;width:min(100cqw,42.294cqh);aspect-ratio:365/863;flex:none;overflow:visible;filter:drop-shadow(7px 15px 9px #0005)}
+.ob-specimen .ob-part{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;filter:none}
