@@ -130,6 +130,10 @@ function build(outputDir = path.resolve('public-build')) {
   require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   require('./flow-depth.cjs')(outputDir);
+  // The responsive review surface is available only on private preview builds.
+  if (process.env.VERCEL_ENV === 'preview') {
+    fs.copyFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'motion-review.html'), path.join(outputDir, '__motion-review.html'));
+  }
   dom.window.close();
 }
 
