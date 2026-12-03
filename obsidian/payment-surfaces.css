@@ -11,7 +11,8 @@ body.op-payment { margin:0; min-width:0; min-height:100svh; font:400 16px/1.48 '
 .op-payment .op-topbar,.op-payment header.topbar { min-height:64px; padding:0 clamp(20px,5vw,80px); display:flex; align-items:center; justify-content:space-between; flex-direction:row; background:#080808!important; border-bottom:1px solid #282828; gap:20px; }
 .op-payment .op-topbar a,.op-payment a.brand { display:inline-flex; align-items:center; min-height:44px; }
 .op-payment .op-wordmark { width:clamp(74px,7vw,100px); height:auto; display:block; }
-.op-payment .top-links { display:flex; align-items:center; gap:clamp(10px,2vw,34px); }
+.op-payment header.topbar { flex-wrap:nowrap; }
+.op-payment .top-links { display:flex; width:auto; align-items:center; gap:clamp(10px,2vw,34px); padding-bottom:0; }
 .op-payment .top-links a { color:#d8d8dc; font-size:13px; min-height:44px; display:inline-flex; align-items:center; }
 .op-payment .native-shell,.op-payment .interac-shell,.op-payment .confirm-page { background:transparent!important; width:min(calc(100% - 40px),760px); margin:0 auto; padding:clamp(32px,6vw,94px) 0; min-height:62svh; }
 .op-payment .confirm-card,.op-payment .native-summary,.op-payment .interac-panel { background:#0d0d0e; color:#f1f1f2; border:1px solid #2d2d2f; border-radius:12px; padding:clamp(22px,4.5vw,64px); box-shadow:none; }
@@ -29,7 +30,7 @@ body.op-payment { margin:0; min-width:0; min-height:100svh; font:400 16px/1.48 '
 .op-payment .confirm-summary strong { display:block; margin-top:4px; color:white; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .op-payment .confirm-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .op-payment .confirm-actions a,.op-payment main .ap-button { min-height:46px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #48484a; border-radius:99px; background:#161617; color:#ededee; padding:8px 20px; text-decoration:none; }
-.op-payment .confirm-actions a.pill-dark,.op-payment #native-crypto { color:#080808!important; background:#f2f2f2!important; }
+html:root body.ap-site.op-payment .confirm-actions a.pill-dark,.op-payment #native-crypto { color:#080808!important; background:#f2f2f2!important; }
 .op-payment main a:not(.pill) { color:#e1e1e4; text-underline-offset:3px; }
 .op-payment main button:disabled { opacity:.55; }
 .op-payment #native-billing label { color:#dfdfe2; }
