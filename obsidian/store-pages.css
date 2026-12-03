@@ -30,8 +30,9 @@ body.ob-product-page .ap-detail-copy .nl-label { margin:20px 0 10px; color:#d1d1
 body.ob-product-page .ap-size-options { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
 html:root body.ap-site.ob-product-page :is(.ap-size-options,.ap-mobile-sizes) button { min-height:44px; min-width:58px; padding:10px 15px; border:1px solid #45454b; border-radius:3px; background:#111113; color:#d6d6dc; font:inherit; font-size:13px; font-weight:500; box-shadow:none; }
 html:root body.ap-site.ob-product-page :is(.ap-size-options,.ap-mobile-sizes) button[aria-pressed=true] { background:#ededf0; color:#111113!important; border-color:#ededf0; }
-/* The legacy brand layer marks filled actions white with !important. These are inverse actions. */
-html:root body.ap-site.ob-product-page main .ap-button:not(.ap-button-secondary) { color:#101012!important; }
+/* Legacy brand and palette layers force filled actions black; these are inverse actions. */
+html:root body.ap-site.ob-product-page main .ap-button:not(.ap-button-secondary) { background:#ededf0!important; border-color:#ededf0!important; color:#101012!important; }
+html:root body.ap-site.ob-product-page main .ap-button:not(.ap-button-secondary):is(:hover,:focus-visible) { background:#d6d6dc!important; border-color:#d6d6dc!important; color:#101012!important; }
 body.ob-product-page .ob-product-currency { display:inline-flex; align-items:baseline; flex:none; gap:4px; color:#c5c5cc; font-size:11px; font-weight:450; line-height:1.4; letter-spacing:.01em; white-space:nowrap; }
 body.ob-product-page .ob-product-estimate { display:none; }
 html[data-display-currency]:not([data-display-currency=USD]) body.ob-product-page .ob-product-estimate { display:inline; }
