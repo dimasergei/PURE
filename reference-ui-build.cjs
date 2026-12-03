@@ -2,12 +2,9 @@
 const fs=require('node:fs'),path=require('node:path');
 const views=require('./reference-ui-functions.cjs'),out='public-build';
 const businessContact = require('./lib/business-contact.cjs');
-const flowVideoScenes=['hero','collection','bulk','closing'].filter(scene=>{
- const lighting=path.join('assets',`pure-${scene}-lighting.webm`);
- if(!fs.existsSync(lighting))return false;
- fs.copyFileSync(lighting,path.join(out,lighting));
- return true;
-});
+const flowLighting=path.join('assets','pure-flow-lighting.webm');
+const hasFlowLighting=fs.existsSync(flowLighting);
+if(hasFlowLighting)fs.copyFileSync(flowLighting,path.join(out,flowLighting));
 const flowBackdrop=path.join('assets','pure-flow-stage.webp');
 if(fs.existsSync(flowBackdrop))fs.copyFileSync(flowBackdrop,path.join(out,flowBackdrop));
 for(const [file,anchor,functions] of [['storefront-v2.js',' window.AltaStore=',views.store],['workspace-v2.js',' window.AltaWorkspace=',views.workspace]]){
@@ -17,7 +14,7 @@ for(const [file,anchor,functions] of [['storefront-v2.js',' window.AltaStore=',v
   return `\n ${name} = ${view};\n`;
  });
  s=s.replace(anchor,() => viewAssignments.join('')+anchor);
- if(file==='storefront-v2.js')s=s.replace('const flowVideoScenes = [];',`const flowVideoScenes = ${JSON.stringify(flowVideoScenes)};`);
+ if(file==='storefront-v2.js'&&hasFlowLighting)s=s.replace('const hasFlowLighting = false;','const hasFlowLighting = true;');
  s=s.replace('Documentation,<br>without the search party.','Certificates of Analysis').replace('COA library','COAS').replace('One place for the value<br>you’ve earned.','Rewards & Store Credit').replace('From your account<br>to your shipment.','Track Your Order').replace('Request a bulk quote ↗','View bulk orders ↗');
  s=s.replace('limit:12,','limit:20,').replace(":1;if(!Number.isInteger(qty)",":Number(button.dataset.quantity||1);if(!Number.isInteger(qty)");
  fs.writeFileSync(p,s);
