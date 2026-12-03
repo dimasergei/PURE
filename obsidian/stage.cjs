@@ -24,7 +24,6 @@ function hero() {
       <a class="ob-primary" href="#catalog">Explore Catalog</a>
     </div></div>
     <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a>
-      <div class="ob-hero-media-controls"></div>
       <span class="ob-photo-caption">Laboratory research only</span></div>
   </section>`;
 }

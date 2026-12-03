@@ -75,8 +75,6 @@ body.ob-site { --ob-header:66px; --ob-edge:clamp(24px,5.1vw,94px); margin:0; min
 .ob-hero-offer { margin:16px 0 0; max-width:41ch; font-size:.75rem; line-height:1.5; color:#c5c5cb; }
 .ob-hero-foot { display:flex; justify-content:space-between; align-items:center; padding:0 var(--ob-edge) 16px; margin-top:auto; text-transform:uppercase; font-size:10px; font-weight:490; letter-spacing:.12em; color:#bfbfc4; }
 .ob-hero-foot .ob-down { display:inline-flex; align-items:center; gap:12px; min-height:44px; }
-.ob-hero-foot .ob-film-control { display:none; align-items:center; justify-content:center; flex:none; min-height:44px; padding:0 14px; border:1px solid #ffffff38; border-radius:28px; background:#111111b8; color:#ededee; font:inherit; font-size:10px; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
-.ob-hero-foot .ob-film-control:hover { background:#252525; border-color:#ffffff85; }
 .ob-down span { font-size:0; position:relative; width:13px; height:15px; }
 .ob-down span::before { content:''; position:absolute; top:0; left:6px; height:12px; border-left:1px solid; }
 .ob-down span::after { content:''; position:absolute; left:3px; top:7px; width:7px; height:7px; border-right:1px solid; border-bottom:1px solid; transform:rotate(45deg); }
