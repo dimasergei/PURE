@@ -21,7 +21,7 @@ function hero() {
       <p class="ob-kicker">Laboratory research compounds</p>
       <h1 id="ob-hero-title"><span><b>Cutting edge</b></span> <span><b>purity.</b></span></h1>
       <p class="ob-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>
-      <a class="ob-primary" href="#products">Explore Catalog</a>
+      <a class="ob-primary" href="#catalog">Explore Catalog</a>
     </div></div>
     <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a><span class="ob-photo-caption">Laboratory research only</span></div>
   </section>`;
