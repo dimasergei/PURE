@@ -127,12 +127,12 @@
   "redirects": [
     {
       "source": "/shop",
-      "destination": "/#products",
+      "destination": "/#catalog",
       "permanent": true
     },
     {
       "source": "/shop.html",
-      "destination": "/#products",
+      "destination": "/#catalog",
       "permanent": true
     },
     {

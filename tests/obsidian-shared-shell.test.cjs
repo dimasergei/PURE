@@ -12,7 +12,7 @@ const commerce = require('../obsidian/commerce.cjs');
 const read = file => fs.readFileSync(require.resolve('../' + file), 'utf8');
 
 const sectionLinks = [
-  ['Products', '/#products'], ['Bulk Orders', '/#bulk-orders'], ['Subscribe & Save', '/#subscribe'],
+  ['Products', '/#catalog'], ['Bulk Orders', '/#bulk-orders'], ['Subscribe & Save', '/#subscribe'],
   ['Partner', '/#partner'], ['Contact Us', '/#contact'],
 ];
 const accountLinks = [
@@ -258,7 +258,7 @@ test('account drawer exits use canonical top-level sections and preserve referra
     const request = new f.w.CustomEvent('pure:commerce', {cancelable:true, detail:{url:'/shop'}});
     f.w.dispatchEvent(request);
     assert.equal(request.defaultPrevented, true);
-    assert.equal(f.navigations.at(-1), 'https://pure.example/#products');
+    assert.equal(f.navigations.at(-1), 'https://pure.example/#catalog');
   } finally {f.close();}
 });
 
@@ -269,9 +269,9 @@ test('homepage drawer exits scroll existing sections, but selection queries navi
     f.resource();
     f.w.dispatchEvent(new f.w.CustomEvent('pure:commerce', {cancelable:true, detail:{url:'/shop'}}));
     assert.equal(f.d.querySelector('#oc-workflow').open, false);
-    assert.equal(f.w.location.hash, '#products');
-    assert.equal(f.d.activeElement.id, 'products');
-    assert.deepEqual(f.scrolled, ['products']);
+    assert.equal(f.w.location.hash, '#catalog');
+    assert.equal(f.d.activeElement.id, 'catalog');
+    assert.deepEqual(f.scrolled, ['catalog']);
     assert.deepEqual(f.navigations, []);
     f.w.dispatchEvent(new f.w.CustomEvent('pure:commerce', {cancelable:true, detail:{url:'/?product=ghk-cu&size=50mg&ref=LAB-B#bulk-orders'}}));
     assert.deepEqual(f.navigations, ['https://pure.example/?product=ghk-cu&size=50mg&ref=LAB-B#bulk-orders']);

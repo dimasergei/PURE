@@ -20,6 +20,37 @@
     }));
     let category = 'all', limit = 4, activeProduct, feedbackTimer;
 
+    const documentation = document.createElement('a');
+    documentation.className = 'oc-detail-doc';
+    documentation.setAttribute('data-commerce-open', '');
+    find('[data-oc-cart]').after(documentation);
+
+    function currencyLabel() {
+      const code = window.AltaLocale?.effectiveCurrency || 'USD';
+      return code === 'USD' ? code : `${code} estimate`;
+    }
+    function labelPrice(price, card = false) {
+      if (card && !price.parentElement.classList.contains('oc-price-display')) {
+        const display = document.createElement('span');
+        display.className = 'oc-price-display';
+        price.before(display);
+        display.append(price);
+      }
+      let label = price.nextElementSibling;
+      if (!label?.classList.contains('oc-price-currency')) {
+        label = document.createElement('small');
+        label.className = 'oc-price-currency';
+        price.after(label);
+      }
+      label.textContent = currencyLabel();
+    }
+    function refreshCurrencyLabels() {
+      const text = currencyLabel();
+      root.querySelectorAll('.oc-price-currency').forEach(label => {
+        if (label.textContent !== text) label.textContent = text;
+      });
+    }
+
     function selected(p) { return p.variants.find(v => v.size === selections.get(p.id)) || p.variants[0]; }
     function unavailable(v) { return v.available === false || v.stock_status === 'out_of_stock'; }
     function offer(p, v) {
@@ -43,6 +74,7 @@
       price.dataset.usdCents = String(Math.round(v.price*100));
       if (window.AltaLocale?.refreshPrices) window.AltaLocale.refreshPrices(price);
       else price.textContent = store.money(v.price);
+      labelPrice(price, true);
       const add = card.querySelector('[data-oc-add]');
       add.disabled = unavailable(v);
       add.firstElementChild.textContent = add.disabled ? 'Unavailable' : `Add ${v.size}`;
@@ -74,6 +106,10 @@
       img.src = store.image(p,v.size); img.alt = `${p.name} ${v.size} PURE vial`;
       for (const button of sizeChoices.children) button.setAttribute('aria-pressed',String(button.dataset.size === v.size));
       find('[data-oc-detail-price]').innerHTML = store.priceMarkup(v.price,{compact:true});
+      labelPrice(find('[data-oc-detail-price]'));
+      documentation.href = '/coas?product=' + encodeURIComponent(p.id) + '&size=' + encodeURIComponent(v.size);
+      documentation.textContent = `Testing & documentation · ${v.size} ↗`;
+      documentation.setAttribute('aria-label', `View testing reports and documentation for ${p.name} ${v.size}`);
       const add = find('[data-oc-detail-add]');
       add.disabled = unavailable(v);
       add.firstChild.textContent = add.disabled ? 'Unavailable ' : `Add ${v.size} to cart `;
@@ -158,6 +194,7 @@
     search.addEventListener('input',() => { limit = 4; filter(); });
     window.addEventListener('alta:cart',updateCount);
     window.addEventListener('pure:campaign',() => { cards.forEach(updateCard); renderDetail(); });
+    window.AltaLocale?.onChange(refreshCurrencyLabels);
     filter(); cards.forEach(updateCard); updateCount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});

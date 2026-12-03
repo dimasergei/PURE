@@ -1,4 +1,7 @@
 #oc-native-cart[hidden] { display: none !important; }
+#ap-cart-dialog .oc-cart-currency { font-size:.74rem; font-weight:400; color:#b9b9bf; white-space:nowrap; }
+#ap-cart-dialog .nlc-cart-checkout .oc-cart-currency-note { margin:0 0 10px; text-align:center; font-size:.72rem; line-height:1.4; color:#b9b9bf; }
+#ap-cart-dialog .oc-cart-amount-currency { margin-inline-start:4px; font-size:.7rem; font-weight:400; }
 .oc-sheet {
   box-sizing: border-box;
   position: fixed;

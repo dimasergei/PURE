@@ -7,7 +7,7 @@ const header = require('./header.cjs');
 const footer = require('./footer.cjs');
 const commerce = require('./commerce.cjs');
 const sections = new Map([
-  ['/shop', '#products'], ['/bulk-orders', '#bulk-orders'],
+  ['/shop', '#catalog'], ['/bulk-orders', '#bulk-orders'],
   ['/subscribe-and-save', '#subscribe'], ['/partner-program', '#partner'], ['/contact', '#contact']
 ]);
 
@@ -53,9 +53,13 @@ function applyShell(source) {
   doc.querySelector('.obc-to-top').before(currency);
   doc.querySelectorAll('body > .ap-announcement, .ap-skip, .pure-floating-shop, #ap-mobile-menu').forEach(node => node.remove());
   doc.body.classList.add('ob-shell');
+  const canonical = doc.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
+  const productPage = /^https:\/\/getpurelabs\.com\/product\/[^/?#]+/.test(canonical);
+  const localPage = Boolean(doc.querySelector('main.pure-local'));
+  if (productPage || localPage) doc.body.classList.add('ob-store-page', productPage ? 'ob-product-page' : 'ob-local-page');
   canonicalizeLinks(doc);
   doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#050505');
-  for (const name of ['page', 'closing', 'commerce']) {
+  for (const name of ['page', 'closing', 'commerce', ...(productPage || localPage ? ['store-pages'] : [])]) {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
     css.href = '/obsidian/' + name + '.css';
@@ -74,6 +78,9 @@ function applyShell(source) {
 }
 
 module.exports = function buildSharedShell(outputDir) {
+  const assets = path.join(outputDir, 'obsidian');
+  fs.mkdirSync(assets, {recursive: true});
+  fs.copyFileSync(path.join(__dirname, 'store-pages.css'), path.join(assets, 'store-pages.css'));
   function update(filename) {
     const source = fs.readFileSync(filename, 'utf8');
     const updated = applyShell(source);

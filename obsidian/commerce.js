@@ -14,7 +14,7 @@
   const nativeTrigger = document.getElementById('oc-native-cart');
   const storeOrigin = location.origin;
   const sections = new Map([
-    ['/', '#hero'], ['/shop', '#products'], ['/bulk-orders', '#bulk-orders'],
+    ['/', '#hero'], ['/shop', '#catalog'], ['/bulk-orders', '#bulk-orders'],
     ['/subscribe-and-save', '#subscribe'], ['/partner-program', '#partner'], ['/contact', '#contact'],
   ]);
   const workflows = new Set([
@@ -142,6 +142,45 @@
         toastFlight?.cancel();
         if(!feedback.hidden)toastFlight=settleThumbnail(thumb,source.rect);
       });
+    }
+  }
+
+  function syncCartCurrency() {
+    const code = window.AltaLocale?.effectiveCurrency || 'USD';
+    const converted = code !== 'USD';
+    const summary = nativeCart.querySelector('.nlc-breakdown > summary');
+    if (summary) {
+      let label = summary.querySelector('.oc-cart-currency');
+      if (!label) {
+        label = document.createElement('small');
+        label.className = 'oc-cart-currency';
+        summary.append(label);
+      }
+      const text = ` · ${code}${converted ? ' estimate' : ''}`;
+      if (label.textContent !== text) label.textContent = text;
+    }
+    const footer = nativeCart.querySelector('.nlc-cart-checkout');
+    if (footer) {
+      let note = footer.querySelector('.oc-cart-currency-note');
+      if (!note) {
+        note = document.createElement('p');
+        note.className = 'oc-cart-currency-note';
+        footer.prepend(note);
+      }
+      const text = converted
+        ? `${code} estimates · Final total and payment currency at checkout.`
+        : 'USD · Final total and payment currency at checkout.';
+      if (note.textContent !== text) note.textContent = text;
+    }
+    const amount = nativeCart.querySelector('.nlc-proceed .nlc-amount');
+    if (amount?.querySelector('[data-usd-cents]')) {
+      let label = amount.querySelector('.oc-cart-amount-currency');
+      if (!label) {
+        label = document.createElement('small');
+        label.className = 'oc-cart-amount-currency';
+        amount.append(label);
+      }
+      if (label.textContent !== code) label.textContent = code;
     }
   }
 
@@ -290,7 +329,7 @@
   function open(input, title, source) {
     const target = route(input);
     if (!target || document.getElementById('ap-age-dialog')?.open) return false;
-    const sourceDialog = source?.closest?.('#ap-search-dialog[open],#ap-compare-dialog[open]');
+    const sourceDialog = source?.closest?.('#ap-search-dialog[open],#ap-compare-dialog[open],#oc-detail[open]');
     if (sourceDialog) {
       sourceDialog.close();
       const restored = document.activeElement;
@@ -402,6 +441,7 @@
   // quoted number, keeping wallet buttons and keyboard focus in place.
   const cartContent=document.getElementById('ap-cart-content');
   if(cartContent)new MutationObserver(()=>{
+    syncCartCurrency();
     if(!nativeCart.open)return;
     const price=cartContent.querySelector('.nlc-proceed [data-usd-cents]');
     if(!price)return;
@@ -409,6 +449,8 @@
     if(lastTotal && next!==lastTotal)animate(price,[{opacity:.5},{opacity:1}],230);
     lastTotal=next;
   }).observe(cartContent,{childList:true,subtree:true,characterData:true});
+  window.AltaLocale?.onChange(syncCartCurrency);
+  syncCartCurrency();
   window.addEventListener('alta:cart', syncCartPolish);
   syncCartPolish();
   window.addEventListener('alta:cart', updateCount);
