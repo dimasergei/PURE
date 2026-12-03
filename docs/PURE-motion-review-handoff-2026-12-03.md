@@ -32,7 +32,7 @@ The reference pages were viewed at several playback positions. No claim is made 
 
 - The primary hero button enters the Form chapter at progress `.27`, instead of jumping directly to Collection and skipping the strongest assembly motion.
 - The mobile scroll cue remains visible.
-- The sticky stage uses `overflow:clip`. Browser inspection found that `overflow:hidden` permitted an internal `scrollTop` of 220px after a chapter tap, shifting every absolute child upward and cropping the cap. The masks were not the cause.
+- The sticky stage uses `overflow:clip`. Browser inspection found that `overflow:hidden` permitted an internal `scrollTop` of 220px after a chapter tap, shifting every absolute child upward and cropping the cap. The separated photos also exposed a 3D compositing issue: masked layers occluded other parts at their full rectangular bounds. Each part now moves as its own scene object, and transparent layers use flat stacking with explicit depth order. Percentage masks are self-contained, and the lifted cap stays below the fixed header.
 - Short landscape layouts use the actual viewport height and keep chapter and product controls visible. Hero and Form move to the right of the copy in these layouts.
 - A visible play recovery is available if membership-card autoplay is blocked. Reduced Motion and Data Saver remain respected.
 - A phone-layout review page provides 390 × 844, 844 × 390 and 640 × 390 viewport frames for browser inspection.
@@ -52,4 +52,30 @@ The reference pages were viewed at several playback positions. No claim is made 
 2. Ask which of the proposed transitions meet the desired intensity; avoid repeating the earlier agreement or treating code presence as completion.
 3. Adjust the preview based on that feedback. Only after explicit review approval should this direction be integrated into the live storefront and checked against commerce/mobile flows.
 
-Deployment and verification details will be recorded after the corrected build completes.
+## Saved review result
+
+- Preview code commit: `fa76a30090619d91f22eb9e660106e0e596ef87b`
+- Preview deployment: `dpl_D34SuveQBRd28RBmfMFvhbmAEoaT` — READY, preview environment
+- Canonical preview: https://pure-5ivvskamu-dimasergeis-projects.vercel.app/motion-review
+- Phone layout review: https://pure-5ivvskamu-dimasergeis-projects.vercel.app/motion-review-device.html
+- Vercel protects previews. A temporary review link is supplied in the chat; if it expires, use the connected Vercel get-access tool to generate another link for the exact deployment above. Do not disable project protection. Do not put share secrets into this repository.
+
+## Verification record
+
+- Full local `npm run build` completed successfully, including the existing project build gates and test suites.
+- Changed JavaScript passed syntax checks; the preview builder produced both the main page and phone-layout page.
+- Browser inspection verified the visible mobile scroll cue, chapter navigation with internal stage scroll fixed at zero, the spatial collection and product selection, and the membership film playing with readyState 4 and advancing currentTime.
+- 390 × 844 portrait and 640 × 390 landscape were visually inspected. The 640 × 390 chapter footer occupied y331–382, fully inside the 390px viewport.
+- Final preview deployment is READY. Desktop and 390 × 844 phone-layout screenshots confirmed all three separated parts visible at progress 27%, with the cap below the header. The collection restores complete photographs. No application console errors were observed in the final preview inspection (browser-extension metadata messages were excluded).
+- No physical iPhone/Safari session was available. Do not claim one was tested.
+- Switching viewport orientation late in the story can move the current scroll position into the ending section; the Replay link returns to the beginning. Preserve scroll progress on orientation change in a later pass if Dimitri chooses this direction.
+- Production alias was rechecked and remained on `dpl_3cVhLS2RQjT4dKY2Hgdv7DRfbZXA` (commit `9eaa2d0`). No production promotion or commerce writes occurred.
+
+## Local continuation
+
+The isolated checkout is `/workspace/scratch/5e8749bbcea0/pure-motion-preview`. Build-generated files are present locally but were deliberately excluded from the preview commits. The durable source of truth is the GitHub preview branch and commits above. The main implementation lives in `obsidian/motion-review.cjs`, `motion-review.css`, `motion-review.js`, and `motion-field.js`.
+
+
+## End of session
+
+Dimitri requested sleep after this preview was completed. Stop here with the preview saved; next interaction should begin with this specific preview, not another search for the original agreement. A voice-mode close control was not available to the assistant; the user needs the app End control. No review approval has been given for production rollout.
