@@ -34,50 +34,9 @@
 .oc-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: #b2b2b8; }
 .oc-wait[hidden] { display: none; }
 html:has(#oc-workflow[open]), html:has(#ap-cart-dialog[open]) { overflow: hidden; }
-#ap-cart-dialog { font-family: Archivo, Arial, sans-serif; }
-#ap-cart-dialog[open] { animation: oc-sheet-enter .33s cubic-bezier(.22,.84,.28,1) both; }
-#ap-cart-dialog .ap-dialog-head { min-height: 60px; border-bottom: 1px solid #242426; background: #0d0d0d; }
-#ap-cart-dialog .ap-dialog-head h2 { color: white; font-weight: 550; letter-spacing: -.04em; }
-#ap-cart-dialog .ap-dialog-head button { min-width: 44px!important; min-height: 44px!important; border: 1px solid #39393d!important; color: #fff!important; background: #141416!important; }
-#ap-cart-dialog .nlc-proceed { box-sizing: border-box; display: block; min-height: 44px; padding-block: 11px; line-height: 20px; text-align: center; }
 @keyframes oc-sheet-enter { from { transform: translateX(7%); opacity: .01; } to { transform: translateX(0); opacity: 1; } }
 @media (max-width: 700px) { .oc-sheet { width: 100vw; border: 0; } .oc-bar { min-height: 54px; padding-top: max(5px, env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) { .oc-sheet[open], #ap-cart-dialog[open] { animation: none; } }
-
-/* The ordering controls remain the original live, quoted cart. */
-#ap-cart-dialog {
-  background: #0d0d0d !important;
-  border: 0 !important;
-  border-left: 1px solid #303032 !important;
-  color: #fafafa;
-}
-#ap-cart-dialog #ap-cart-content,
-#ap-cart-dialog .nlc-scrollable-items,
-#ap-cart-dialog .nlc-cart-checkout,
-#ap-cart-dialog .nlc-cart-options,
-#ap-cart-dialog .nlc-empty,
-#ap-cart-dialog .nlc-empty-intro { background: #0d0d0d !important; color: #efeff0; }
-#ap-cart-dialog :is(.nlc-add-on,.nlc-rec,.nlc-coupon,.nlc-protection,.nlc-rewards,.nlc-empty li,.nlc-line .ap-quantity) {
-  background: #141415 !important;
-  border-color: #303033 !important;
-  color: #f8f8f8 !important;
-}
-#ap-cart-dialog :is(.nlc-line,.nlc-wallet-area,.nlc-delivery-est,.nlc-cart-checkout,.nlc-subtotal,.nlc-rewards) { border-color: #303033 !important; }
-#ap-cart-dialog :is(.nlc-line,.nlc-cart-options,.nlc-cart-checkout,.nlc-empty,.nlc-rewards,.nlc-rec,.nlc-add-on) :is(h3,strong,b,a,summary,button) { color: #f5f5f5; }
-#ap-cart-dialog :is(.nlc-cart-totals>div,.nlc-cart-checkout p,.nlc-rec-prices,.nlc-name small,.nlc-display-note,.nlc-unlock-copy,.nlc-empty-intro p) { color: #b1b1b6; }
-#ap-cart-dialog :is(.nlc-line .ap-quantity button,.nlc-line input,.nlc-price button,.nlc-rec button,.nlc-add-on button,.nlc-coupon button,.nlc-coupon input) {
-  background: #171718 !important;
-  border-color: #454547 !important;
-  color: #f5f5f5 !important;
-}
-#ap-cart-dialog .nlc-cart-totals .nlc-protection-static,
-#ap-cart-dialog .nlc-protection-static :is(span, strong, b) { color: #efeff0 !important; }
-#ap-cart-dialog .nlc-rec button { min-height: 34px; padding-inline: 12px; }
-#ap-cart-dialog .nlc-proceed, #ap-cart-dialog .nlc-empty-intro .ap-button {
-  background: #f5f5f3 !important; border: 1px solid #fff !important; color: #101011 !important; letter-spacing: -.015em;
-}
-#ap-cart-dialog a:focus-visible, #ap-cart-dialog button:focus-visible, #ap-cart-dialog input:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-#ap-cart-dialog .nlc-name [data-nlc-bogo-line]:not([hidden]) { border-color: #454547; background: #262628; color: #f6f6f6; }
 
 /* Embedded gift, account and policy documents keep their native styling.
    These selectors style the actual checkout fields rendered by its client. */
@@ -109,10 +68,6 @@ html.ob-workflow-checkout { background: #050505; color-scheme: dark; }
 .ob-workflow-checkout #direct-checkout-root .nlx-progress button span { background:#19191b !important; border-color:#3c3c3f !important; color:#b5b5bc !important; }
 .ob-workflow-checkout #direct-checkout-root .nlx-progress button[aria-current=step] span { background:#f4f4f2 !important; color:#111 !important; border-color:#f4f4f2 !important; }
 .ob-workflow-checkout #direct-checkout-root :is([role=alert],.nlx-error) { color:#ffb3aa !important; }
-#ap-cart-dialog .nlc-recs { background: #101011 !important; border-color: #303033 !important; }
-#ap-cart-dialog .nlc-recs header h3, #ap-cart-dialog .nlc-size { color: #b5b5ba !important; }
-#ap-cart-dialog .nlc-rec-controls button { background:#1a1a1c !important; color:#f5f5f5 !important; border-color:#454547 !important; min-width:44px; min-height:44px; }
-
 .oc-commerce-brand { display:block; width:64px; height:auto; }
 .oc-bar-label h2 { border-inline-start:1px solid #444448; padding-inline-start:14px; }
 .oc-frame { transition:opacity .16s ease-out; }
@@ -123,13 +78,5 @@ html.ob-workflow-checkout { background: #050505; color-scheme: dark; }
 .oc-wait-material[hidden]{display:none}
 .oc-wait-material::after { content:''; position:absolute; left:50%; bottom:3%; width:clamp(98px,17vh,160px); height:16%; border:1px solid #73737877; border-bottom-color:#bdbdc0aa; border-radius:100%; transform:translateX(-50%); z-index:-1; }
 .oc-wait-vial { height:100%; width:auto; aspect-ratio:1081/1455; display:block; clip-path:url(#oc-vial-outline); }
-#ap-cart-dialog .ap-dialog-head::before { content:''; grid-column:1; grid-row:1; align-self:center; width:46px; height:16px; background: url('/assets/pure-wordmark.svg') center / contain no-repeat; }
-#ap-cart-dialog .ap-dialog-head { border-bottom-color:#343437!important; }
-#ap-cart-dialog .ap-dialog-head h2 { grid-row:1; }
-#ap-cart-dialog .ap-dialog-head button { grid-row:1; }
-#ap-cart-dialog .nlc-line [data-action="cart-quantity"],#ap-cart-dialog .nlc-line [data-action="cart-remove"] { min-height:44px!important; min-width:44px!important; }
-#ap-cart-dialog .nlc-line .ap-quantity { min-height:46px!important; }
-#ap-cart-dialog .nlc-line > img { align-self:start; }
-#ap-cart-dialog .nlc-line .nlc-price strong,#ap-cart-dialog .nlc-proceed [data-usd-cents] { font-variant-numeric:tabular-nums; }
 @media(max-width:420px) { .oc-catalog .oc-feedback { gap:8px; padding-inline:10px; }.oc-feedback-vial{width:25px;height:34px} }
 @media(prefers-reduced-motion:reduce){.oc-frame {transition:none}}

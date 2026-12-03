@@ -51,18 +51,6 @@ html[data-pure-finish] #account-root :is(.nlx-heading,.dc-heading) {
   margin:0 0 clamp(18px,2.5vw,32px);
   border-bottom:1px solid var(--ck-line);
 }
-/* The same orbital silhouette as the product stage, drawn as quiet metal
-   etching. Its angle follows the actual checkout step, including Back/Edit. */
-html[data-pure-finish] #account-root :is(.nlx-heading,.dc-heading)::after {
-  content:"";position:absolute;z-index:-1;right:1.2%;top:23%;width:clamp(62px,10vw,144px);height:30%;
-  border:1px solid #858588;border-inline-color:#303036;border-radius:50%;
-  box-shadow:0 2px #92929840,0 10px 0 -1px #19191b,0 11px 0 -1px #4e4e52;
-  transform:perspective(300px) rotate(-16deg) rotateX(10deg);
-  transition:transform .48s cubic-bezier(.22,.76,.24,1),border-color .3s;
-  pointer-events:none;
-}
-html[data-pure-finish] #account-root:has([data-nlx-step="1"][aria-current=step]) .nlx-heading::after { transform:perspective(300px) rotate(-5deg) rotateX(25deg); }
-html[data-pure-finish] #account-root:has([data-nlx-step="2"][aria-current=step]) .nlx-heading::after { transform:perspective(300px) rotate(9deg) rotateX(45deg);border-top-color:#d0d0d2; }
 html[data-pure-finish] #account-root :is(.nlx-heading,.dc-heading) h1 {
   font:520 clamp(36px,5vw,76px)/.97 "Archivo Finish",Archivo,sans-serif;
   margin:0 0 11px!important;letter-spacing:-.07em;color:var(--ck-ink)!important;
@@ -80,18 +68,6 @@ html[data-pure-finish] #account-root :is(.pm-terms,.pm-payment) label:has(:check
 html[data-pure-finish] #account-root :is(.pm-checkout,.pm-offer) .ap-button:not(.ap-button-secondary) { background:#efefed!important;color:#101011!important;border-color:#efefed!important; }
 html[data-pure-finish] #account-root :is(.dc-kicker,.pm-eyebrow,.dc-step-nav) { color:var(--ck-muted)!important; }
 html[data-pure-finish] #account-root .nlx-left { padding:clamp(18px,2.4vw,36px); }
-html[data-pure-finish] #account-root .nlx-progress { border-color:var(--ck-line);background:transparent!important; }
-html[data-pure-finish] #account-root .nlx-progress button {
-  min-height:44px;color:#b6b6bb!important;font-weight:520!important;
-}
-html[data-pure-finish] #account-root .nlx-progress button span {
-  color:#b6b6bb!important;background:#1a1a1c!important;border:1px solid #424244!important;
-  transition:background .18s,color .18s,border-color .18s;
-}
-html[data-pure-finish] #account-root .nlx-progress button[aria-current=step] { color:white!important; }
-html[data-pure-finish] #account-root .nlx-progress button[aria-current=step] span { background:#ededeb!important;color:#080808!important;border-color:#ededeb!important; }
-html[data-pure-finish] #account-root .nlx-progress button:not(:last-child)::after { background:#424244!important;height:1px; }
-html[data-pure-finish] #account-root .nlx-progress button.nlx-step-done::after { background:#b8b8bc!important; }
 html[data-pure-finish] #account-root .nlx-left h2 { font-size:clamp(24px,2.2vw,36px);font-weight:540;letter-spacing:-.046em; }
 html[data-pure-finish] #account-root .nlx-left h3 { font-size:11px;font-weight:600;letter-spacing:.10em; }
 html[data-pure-finish] #account-root :is(p,small,.nlx-email-help,.nlx-disclosure,.nlx-total-rows>div,.nlx-total-rows>div strong,.nlx-summary-head span,.nlx-confirm>div>strong,.dc-note,.dc-steps,.pm-small,.nlx-express-label span) { color:var(--ck-muted)!important; }
@@ -168,4 +144,277 @@ html[data-pure-finish] #account-root .nlx-confirm:not([hidden]) { animation:ck-s
   html[data-pure-finish] #account-root *,
   html[data-pure-finish] #account-root *::before,
   html[data-pure-finish] #account-root *::after { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
+}
+
+/* The single form shares the storefront's open black canvas. The receipt
+   is the only elevated panel; sections are separated by rules and space. */
+html[data-pure-finish] .nlx-single {
+  --ck-canvas: #050505;
+  --ck-surface: #101011;
+  --ck-hairline: #303032;
+  --ck-caption: #b4b4b9;
+  width: min(100%,1110px);
+  margin-inline: auto;
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-heading {
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap:14px 24px; flex-wrap:wrap; min-height:0; overflow:visible;
+  margin:0 0 clamp(24px,3.2vw,44px); padding:0 0 clamp(21px,2.5vw,34px);
+  border-bottom:1px solid var(--ck-hairline);
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-heading h1 {
+  margin:0!important; font-weight:495; font-size:clamp(40px,5.7vw,78px); line-height:.97;
+  letter-spacing:-.069em; text-transform:none;
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-heading p { margin:0; font-size:13px; line-height:1.45; }
+html[data-pure-finish] #account-root .nlx-single .nlx-heading a { text-underline-offset:4px; }
+html[data-pure-finish] #account-root .nlx-single .nlx-columns {
+  display:grid; grid-template-columns:minmax(0,1.32fr) minmax(285px,.88fr);
+  gap:clamp(24px,6vw,94px);
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-left {
+  background:transparent!important; border:0!important; padding:0; border-radius:0!important;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-flow-section { min-width:0; margin:0; scroll-margin-block:28px 98px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-flow-section + .nlx-flow-section {
+  border-top:1px solid var(--ck-hairline); margin-top:clamp(26px,4vw,48px); padding-top:clamp(22px,3vw,36px);
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-flow-section h2 {
+  font:520 clamp(24px,2.55vw,34px)/1.12 "Archivo Finish",Archivo,sans-serif;
+  letter-spacing:-.05em; text-transform:none; margin:0 0 19px;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-flow-section h3 {
+  font-weight:570; font-size:12px; letter-spacing:.015em; text-transform:none;
+  margin:20px 0 11px;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-step-shipping label:not(:has(input[type=checkbox])) {
+  color:#d3d3d6!important; font-weight:480; font-size:12px; line-height:1.4;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-two {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-two > * { min-width:0; }
+html[data-pure-finish] #account-root .nlx-single :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  display:block; width:100%; margin-top:6px; min-height:47px;
+  height:47px; padding:10px 12px; border:1px solid #424245!important; border-radius:6px!important;
+  background:#111112!important; color:#fafafa!important; font-weight:430; line-height:1.3;
+  transition:border-color .15s,background .15s;
+}
+html[data-pure-finish] #account-root .nlx-single textarea { min-height:80px; height:auto; resize:vertical; }
+html[data-pure-finish] #account-root .nlx-single :is(input,textarea)::placeholder { color:#96969e; font-weight:400; }
+html[data-pure-finish] #account-root .nlx-single :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus {
+  border-color:#c8c8cc!important; outline:1px solid #c8c8cc!important; outline-offset:0!important;
+  background:#181819!important;
+}
+html[data-pure-finish] #account-root .nlx-single :is(input,select,textarea).ck-checked:invalid { border-color:#efaca5!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-small-check { min-height:44px; margin:6px 0; font-weight:450; gap:11px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-small-check :is(strong,small) { color:inherit; }
+html[data-pure-finish] #account-root #nlx-form .nlx-sms small { max-width:72ch; font-size:12px; line-height:1.55; }
+html[data-pure-finish] #account-root #nlx-form .nlx-email-help { margin:2px 0 13px; font-size:12px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-delivery-list,
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-rows {
+  display:grid; gap:0; background:#0d0d0e; border:1px solid #363638; border-radius:9px; overflow:hidden;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-delivery-card,.nlx-payment-choice,.nlx-payment-option) {
+  background:transparent!important; border:0!important; border-radius:0!important;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-delivery-card,.nlx-payment-choice) + :is(.nlx-delivery-card,.nlx-payment-choice) {
+  border-top:1px solid #353538!important;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-delivery-card,.nlx-payment-option) {
+  padding:13px 16px; min-height:54px; gap:12px; line-height:1.4;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-delivery-card,.nlx-payment-choice):has(:checked) {
+  background:#1a1a1c!important; box-shadow:none!important;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-payment-choice,.nlx-delivery-card):focus-within {
+  outline:1px solid #d4d4d7; outline-offset:-2px;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-delivery-desc strong,.nlx-delivery-price,.nlx-payment-option) {
+  font-size:14px; font-weight:540!important;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-delivery-desc small { font-size:12px; margin-top:2px; text-decoration:none!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-delivery-desc time { text-decoration:none!important; }
+html[data-pure-finish] #account-root #nlx-form [data-nlx-extra-price] { color:#c4c4ca!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-addons { margin:9px 0; }
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box { padding:7px 0!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box strong { font-size:13px!important; font-weight:520!important; }
+html[data-pure-finish] #account-root .nlx-single button.nlx-disclosure-trigger {
+  display:inline-flex; align-items:center; min-height:34px; background:transparent!important;
+  font-weight:450!important; letter-spacing:normal!important; text-transform:none!important; color:#c6c6cb!important;
+}
+html[data-pure-finish] #account-root .nlx-single input:is([type=radio],[type=checkbox]) {
+  color-scheme:dark; accent-color:#f3f3f3!important;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-terms label { border-radius:0; }
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-option:has([value=card]:enabled) .nlx-payment-state { display:none; }
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-preferences,.nlx-related,.nlx-order-note) { border-top:1px solid #2d2d30!important; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-coupon-group { border-bottom:1px solid #2d2d30; }
+
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-choice-body {
+  border:0!important; border-radius:0; padding:0 16px 15px 45px; background:transparent!important;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-choice-body p { font-size:13px; line-height:1.5; margin:0 0 8px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-choice-body p:last-child { margin:0; }
+html[data-pure-finish] #account-root #nlx-form .nlx-payment-state { max-width:45%; color:#c4c4c8!important; font-size:10px; font-weight:500; letter-spacing:.035em; }
+html[data-pure-finish] #account-root #nlx-form .nlx-wallets { gap:8px; align-items:center; }
+html[data-pure-finish] #account-root #nlx-form .nlx-wallet-button:not(:disabled) { opacity:1!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-wallets .nlx-or { background:transparent!important; color:#bfbfc3!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-divider::before,html[data-pure-finish] #account-root #nlx-form .nlx-divider::after { background:var(--ck-hairline); }
+html[data-pure-finish] #account-root #nlx-form .nlx-divider span { background:transparent!important; }
+html[data-pure-finish] #account-root #nlx-form .nlx-terms {
+  display:grid; gap:0; border:0; border-radius:0; background:transparent!important; margin:20px 0 0; padding:0;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-terms label {
+  display:flex; align-items:flex-start; gap:12px; padding:13px 0; margin:0; border:0;
+  min-height:44px; background:transparent!important; font-size:13px; font-weight:430; line-height:1.55;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-terms label + label { border-top:1px solid var(--ck-hairline); }
+html[data-pure-finish] #account-root #nlx-form .nlx-terms input { margin:2px 0 0; }
+html[data-pure-finish] #account-root .nlx-single details > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  min-height:46px; color:#e7e7ea; cursor:pointer; font-weight:500; font-size:13px; list-style:none;
+}
+html[data-pure-finish] #account-root .nlx-single details > summary::-webkit-details-marker { display:none; }
+html[data-pure-finish] #account-root .nlx-single details > summary::after {
+  content:''; width:7px; height:7px; flex:none; margin-right:3px;
+  border-right:1px solid #ccc; border-bottom:1px solid #ccc; transform:translateY(-2px) rotate(45deg); transition:transform .17s;
+}
+html[data-pure-finish] #account-root .nlx-single details[open] > summary::after { transform:translateY(2px) rotate(225deg); }
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-order-note,.nlx-extra-box,.nlx-cross-sell,.nlx-cross-sell>div) {
+  background:transparent!important; border:0!important; border-radius:0; padding:0; margin:0;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box { min-height:54px; gap:9px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-icon,html[data-pure-finish] #account-root #nlx-form .nlx-trust { display:none; }
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-cross-sell article,.nlx-order-note textarea) { margin-bottom:10px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-cross-sell article { border-color:#343436; }
+html[data-pure-finish] #account-root .nlx-single :is(.nlx-primary,.nlx-disclosure-trigger,.nlx-remove) { text-transform:none; }
+html[data-pure-finish] #account-root .nlx-single .nlx-primary {
+  min-height:49px; padding:10px 16px; font-size:15px; line-height:1.2; letter-spacing:-.012em!important; text-transform:none!important;
+  font-weight:570!important; transition:background .16s,transform .16s;
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-primary:active:not(:disabled) { transform:scale(.986); }
+html[data-pure-finish] #account-root .nlx-single .nlx-primary:disabled { opacity:1; }
+
+/* Each line in the receipt keeps its product, variant and price together. */
+html[data-pure-finish] #account-root .nlx-single .nlx-summary {
+  position:sticky; top:22px; padding:clamp(18px,2.4vw,30px);
+  background:var(--ck-surface)!important; border:1px solid var(--ck-hairline)!important;
+  border-radius:12px!important; box-shadow:none!important; overflow:visible;
+}
+html[data-pure-finish] #account-root .nlx-single .nlx-summary-head {
+  display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+  background:transparent!important; margin:0; padding:0 0 17px; border-bottom:1px solid var(--ck-hairline);
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-summary-head h2 {
+  font-size:clamp(22px,2.2vw,30px); line-height:1.13; letter-spacing:-.05em; font-weight:510; margin:0;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-summary-head span { font-size:12px; font-weight:450; white-space:nowrap; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-head { display:none; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product {
+  position:relative; display:grid; align-items:center;
+  grid-template-columns:50px minmax(0,1fr) max-content; column-gap:12px; row-gap:0; padding:15px 0;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product > img {
+  grid-column:1; grid-row:1; align-self:start; width:50px; height:64px; border:none; border-radius:5px; object-fit:contain;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-name { grid-column:2; grid-row:1; min-width:0; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-name strong { font-size:15px; font-weight:560; letter-spacing:-.025em; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-name small { margin:2px 0 4px; line-height:1.35; font-size:12px; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-price {
+  grid-column:3; grid-row:1; align-self:start; font-weight:535; font-size:14px; line-height:1.35;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product > .nlx-remove {
+  position:absolute; right:0; bottom:9px; min-width:36px; min-height:40px; background:transparent; color:#b8b8bd!important;
+  border:0; font-size:20px; font-weight:400; text-align:right;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-product:has(>.nlx-product-name:first-child) .nlx-product-name,
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-membership-line .nlx-product-name { grid-column:1 / 3; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-membership-line:has(.nlx-remove) { min-height:88px; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-qty {
+  height:auto; display:inline-flex; align-items:center; background:transparent!important; border-color:#39393c!important;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-qty button {
+  width:32px; height:32px; color:#eee!important; background:transparent!important; font-weight:450;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-qty span { min-width:15px; padding:0; text-align:center; background:transparent!important; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-promo-free { font-size:10px; font-weight:530; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-protect { margin:0; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-protection-body {
+  display:flex; flex-wrap:nowrap; align-items:center; gap:8px; padding:9px 0;
+  border:0; border-bottom:1px solid var(--ck-hairline); border-radius:0; background:transparent!important;
+}
+html[data-pure-finish] #account-root #nlx-order-summary :is(.nlx-shield,.nlx-protection-lock) { display:none; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-protection-copy strong { font-weight:530; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-protection-price { font-size:12px; font-variant-numeric:tabular-nums; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-coupon { border:0; align-items:center; padding:4px 0 12px; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-coupon input { width:0; margin:0; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-coupon button { min-height:44px; padding:0 12px; border-radius:6px; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-total-rows { padding:12px 0 0; }
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-total-rows>div {
+  align-items:baseline; font-size:13px; line-height:1.4; padding:5px 0; border:0; font-weight:440;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-total-rows>.nlx-grand {
+  margin-top:10px; padding:15px 0 0; border-top:1px solid var(--ck-hairline);
+  font-size:16px; font-weight:530; color:#f6f6f6!important;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-grand strong {
+  font-size:clamp(24px,2.4vw,33px); letter-spacing:-.05em; font-weight:530; color:#fafafa!important;
+}
+html[data-pure-finish] #account-root #nlx-order-summary .nlx-points { margin-top:16px; }
+@media (max-width:770px) {
+  html[data-pure-finish] #ap-main-account:has(.nlx-single) { padding:20px 19px calc(86px + env(safe-area-inset-bottom,0px))!important; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-heading { display:grid; gap:8px; margin-bottom:21px; padding-bottom:19px; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-columns { display:block; padding:0; }
+  html[data-pure-finish] #account-root #nlx-form .nlx-two { gap:9px; }
+  html[data-pure-finish] #account-root #nlx-form .nlx-flow-section h2 { margin-bottom:15px; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-dock {
+    border-top:1px solid #444447!important; background:#101011!important;
+    box-shadow:0 -8px 28px #0006;
+  }
+  html[data-pure-finish] #account-root #nlx-order-summary .nlx-qty button { height:44px; width:44px; }
+  html[data-pure-finish] #account-root #nlx-order-summary .nlx-product>.nlx-remove { min-height:44px; min-width:44px; }
+  html[data-pure-finish] #account-root #nlx-order-summary .nlx-product-name strong { font-size:14px; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-dock .nlx-summary {
+    position:static; border:0!important; border-radius:0!important; padding:21px 19px 19px;
+  }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-actions {
+    display:grid; grid-template-columns:minmax(85px, .85fr) minmax(0,1.45fr);
+    align-items:center; gap:0 14px; padding:9px 18px calc(9px + env(safe-area-inset-bottom,0px));
+    background:#101011!important;
+  }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-summary-toggle {
+    color:#c9c9ce!important; font-size:11px; font-weight:450!important; line-height:1.3;
+    gap:3px; padding:0; min-height:46px;
+  }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-total { gap:5px; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-total strong { font-size:20px; font-weight:540; letter-spacing:-.045em; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-total small { font-size:10px; font-weight:450; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-actions .nlx-primary { min-height:46px; font-size:14px; padding:9px 12px; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-actions .nlx-status { grid-column:1/-1; }
+  html[data-pure-finish] #account-root .nlx-single .nlx-mobile-actions .nlx-status:empty { display:none; }
+}
+@media (max-width:340px) {
+  html[data-pure-finish] #account-root #nlx-form .nlx-two { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-pure-finish] #account-root #nlx-form .nlx-payment-choice-body:not([hidden]),
+  html[data-pure-finish] #account-root #nlx-form .nlx-billing-other:not([hidden]),
+  html[data-pure-finish] #account-root .nlx-single details[open] > :not(summary) { animation:ck-sheet-in .18s ease-out; }
+}
+
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box > div > div {
+  display:flex; flex-wrap:wrap; align-items:center; gap:0 8px;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box .nlx-disclosure { flex-basis:100%; }
+html[data-pure-finish] #account-root #nlx-form .nlx-extra-box .nlx-disclosure-trigger { margin:0; min-height:44px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-agreement { padding:0 0 6px 29px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-agreement summary {
+  width:fit-content; min-height:44px; gap:10px;
+  color:#c6c6cc; font-size:12px; text-decoration:underline; text-underline-offset:3px;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-agreement p { margin:0; font-size:13px; line-height:1.6; }
+html[data-pure-finish] #account-root #nlx-form .nlx-agreement-links { display:flex; flex-wrap:wrap; gap:0 16px; }
+html[data-pure-finish] #account-root #nlx-form .nlx-agreement-links a {
+  display:inline-flex; align-items:center; min-height:44px; font-size:12px; text-underline-offset:3px;
 }

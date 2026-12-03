@@ -33,6 +33,7 @@
  async function checkout(root,auth,user,options={}){
   const params=new URLSearchParams(location.search);
   const guest=!user;
+  const singlePage=!!document.documentElement?.hasAttribute('data-pure-finish');
   const memberStack=params.get('member_stack')==='1';
   const signIn='/account/login?returnTo='+encodeURIComponent(location.pathname+location.search);
   const savedOrderPath=(id,kind)=>{
@@ -48,7 +49,14 @@
    return standardCheckout(root,auth,user,options);
   }
   const cart=window.AltaStore?.cart||[];
-  const showEmpty=()=>root.replaceChildren(el('p','nlx-empty','Your cart is empty.'));
+  function showEmpty(){
+   if(!singlePage){root.replaceChildren(el('p','nlx-empty','Your cart is empty.'));return;}
+   const empty=el('section','nlx-empty-state');
+   const heading=el('h1','','Your cart is empty.');
+   const link=el('a','ck-empty-cta','Explore catalog');
+   link.href='/shop';empty.append(heading,link);root.replaceChildren(empty);
+   if(document.activeElement===document.body){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+  }
   if(!cart.length){showEmpty();return;}
   let data;
   const locale=window.AltaLocale;
@@ -92,7 +100,7 @@
   if(guest)state.paymentKind=paymentKind(preferred?.countries?.includes(state.country)?preferred:paymentMethods.find(method=>method.countries?.includes(state.country)))||'card';
   else if(state.paymentKind==='interac'&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
   root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
-  const div=document.createElement('div');div.className='nlx-page';root.replaceChildren(div);
+  const div=document.createElement('div');div.className=singlePage?'nlx-page nlx-single':'nlx-page';root.replaceChildren(div);
   div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p></div><div class="nlx-columns">'
     +'<section class="nlx-left"><nav class="nlx-progress" aria-label="Checkout steps">'+stepTitles.map((s,i)=>'<button type="button" data-nlx-step="'+i+'"><span>'+(i+1)+'</span>'+s+'</button>').join('')+'</nav><form id="nlx-form" novalidate></form></section>'
     +'<aside class="nlx-right" id="nlx-order-summary" aria-labelledby="nlx-summary-title"><div class="nlx-summary"><div class="nlx-summary-head"><h2 id="nlx-summary-title" tabindex="-1">Order Summary</h2><span data-nlx-item-count></span></div>'
@@ -100,6 +108,19 @@
     +'<p class="nlx-coupon-help">Use <strong>BLACKFRIDAY10</strong> for 10% off merchandise.</p><div class="nlx-coupon"><input aria-label="Coupon code" name="sidebar_coupon" placeholder="BLACKFRIDAY10" maxlength="40"><button type="button" data-nlx-coupon>APPLY</button><button type="button" data-nlx-remove-coupon hidden>REMOVE</button></div><p data-nlx-coupon-status role="status" aria-live="polite"></p>'
     +'<div class="nlx-total-rows" data-nlx-totals></div><div class="nlx-points" data-nlx-points></div><p class="nlx-quote-note" data-nlx-quote-note></p><div data-pure-membership-offer></div></div></aside></div>';
   const form=view('#nlx-form',div),detail=view('.nlx-summary',div),columns=view('.nlx-columns',div);
+  if(singlePage){
+   view('.nlx-progress',div).remove();
+   view('.nlx-heading h1',div).textContent='Checkout';
+   if(!guest)view('.nlx-heading p',div).remove();
+   const coupon=document.createElement('details');
+   coupon.className='nlx-coupon-group';
+   coupon.open=!!state.coupon;
+   const caption=el('summary','','Promo code');
+   coupon.append(caption);
+   const help=view('.nlx-coupon-help',detail),controls=view('.nlx-coupon',detail);
+   help.before(coupon);coupon.append(help,controls,view('[data-nlx-coupon-status]',detail));
+   view('[data-nlx-products]',detail).after(view('[data-nlx-protection]',detail));
+  }
   const summary=detail.parentElement,summaryTitle=view('#nlx-summary-title',summary);
   const summaryHome=document.createComment('Order summary desktop position');summary.before(summaryHome);
   const dock=el('div','nlx-mobile-dock');dock.hidden=true;columns.append(dock);
@@ -151,6 +172,7 @@
   }
   function layoutChanged(){
    if(!div.isConnected){mobileLayout?.removeEventListener?.('change',layoutChanged);return;}
+   if(singlePage){positionActions();updatePayment();return;}
    if(isMobile()&&stage===1){
     state.note=form.elements.note?.value.trim()||'';
     showStep(0,false);
@@ -159,7 +181,7 @@
    updateProgress();
    syncInlineDelivery();
    positionActions();
-   if(stage===2)updatePayment();
+   if(singlePage||stage===2)updatePayment();
   }
   mobileLayout?.addEventListener?.('change',layoutChanged);
   const status=()=>view('[data-nlx-status]',div);
@@ -291,7 +313,13 @@
     return '<article><img src="'+esc(photo)+'" alt=""><span><strong>'+esc(item.name)+'</strong><small>'+esc(variant.size)+' · <span data-nlx-cross-sell-price="'+price+'">'+usdDisplay(price)+'</span></small></span><button type="button" data-nlx-cross-sell-add="'+esc(item.id)+'" data-size="'+esc(variant.size)+'">Add</button></article>';
    }).join('')+'</div></section>';
   }
+  function optionalProducts(){
+   const options=shippingCrossSell();
+   return options?'<details class="nlx-related"><summary>Add another product</summary>'+options+'</details>':'';
+  }
   function renderSummary(){
+   const focused=document.activeElement;
+   const wasEditing=singlePage&&detail.contains(focused);
    const items=snapshotCart();
    view('.nlx-summary-head h2',detail).textContent=state.paymentKind==='interac'?'Order Summary · CAD':'Order Summary';
    const bonuses=currentPreview?.pricing?.bogo_campaign?.free_units||[];
@@ -315,7 +343,14 @@
      const member=currentPreview.pricing.membership_addon;
      view('[data-nlx-products]',detail).insertAdjacentHTML('beforeend','<div class="nlx-product nlx-membership-line"><button type="button" class="nlx-remove" data-nlx-remove-membership aria-label="Remove membership">×</button><div class="nlx-product-name"><strong>'+esc(member.name)+'</strong><span class="nlx-membership-period">'+esc(member.period==='monthly'?'First month':'Annual')+'</span></div><strong class="nlx-product-price">'+currentMoney(member.fee_cents)+'</strong></div>');
    }
-   view('[data-nlx-totals]',detail).innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+currentMoney(v)+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
+   const totals=view('[data-nlx-totals]',detail);
+   const keepTotals=singlePage&&!currentPreview&&totals.dataset.currency===paymentCurrency()&&totals.querySelector('.nlx-grand');
+   if(!keepTotals){
+    totals.innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+currentMoney(v)+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
+    totals.dataset.currency=currentPreview?.currency||'';
+   }
+   if(singlePage)totals.setAttribute('aria-busy',String(!currentPreview));
+
    if(!guest)window.PureMembershipCheckout?.offer(view('[data-pure-membership-offer]',detail),currentPreview,data.terms?.conversion,{
      onAdd:addon=>{
       state.membershipAddon=addon;
@@ -326,7 +361,7 @@
    const removeMember=view('[data-nlx-remove-membership]',detail);
    if(removeMember)removeMember.onclick=()=>{state.membershipAddon=null;sessionStorage.removeItem('pure-checkout-membership-item-v1');invalidate();renderSummary();void refresh();};
    const balances=view('[data-nlx-points]',detail),hasBalance=!guest&&((data.balances?.points||0)>0||(data.balances?.credit_cents||0)>0);balances.hidden=!hasBalance;balances.innerHTML=hasBalance?'<span>Available: '+Math.max(0,data.balances.points||0)+' points · '+usd(data.balances.credit_cents||0)+' store credit.</span>'+(state.paymentKind==='interac'?'<span>USD points and store credit cannot be applied to an Interac payment. Choose Card or Crypto to use these balances.</span>':'<a href="/checkout?balance=1">Use existing balance →</a>'):'';
-   view('[data-nlx-quote-note]',detail).textContent='';
+   view('[data-nlx-quote-note]',detail).textContent=keepTotals?'Updating total…':'';
    view('[data-nlx-remove-coupon]',detail).hidden=!state.coupon;
    const coupon=view('[name=sidebar_coupon]',detail);if(document.activeElement!==coupon)coupon.value=state.coupon;
    wireDisclosures(detail);
@@ -353,6 +388,13 @@
     renderSummary();refresh();
    }));
    syncCurrencyDisplays();if(onePayment||lastPlaced)lockCheckout();
+   if(wasEditing&&!focused.isConnected){
+    const controls=all('button,input',detail);
+    const target=controls.find(control=>control.tagName===focused.tagName&&
+     ['nlxQty','key','nlxRemove','nlxExtra','nlxInfo','nlxRemoveMembership'].some(key=>key in focused.dataset)&&
+     Object.keys(focused.dataset).every(key=>control.dataset[key]===focused.dataset[key]));
+    (target||summaryTitle).focus({preventScroll:true});
+   }
   }
   function invalidate(){if(lastPlaced||onePayment)return;sessionStorage.setItem(cartKey(snapshotCart()),JSON.stringify([...state.extras]));quoteVersion++;loadingPreview=false;view('[data-nlx-place]',div)?.setAttribute('disabled','');quote=null;currentPreview=null;orderId=crypto.randomUUID();updateActionTotal();}
   function recoverEmptyCart(){
@@ -399,17 +441,18 @@
      feedback=winningCode===state.coupon?state.coupon+' applied.':'A better eligible offer was applied. Your code is saved.';
     }
     if(!guest&&!feedback&&currentPreview.automatic_partner_offer)feedback='First-order partner savings applied.';
+    if(singlePage&&state.coupon)view('.nlx-coupon-group',detail).open=true;
     if(!feedback&&action==='remove')feedback=currentPreview.pricing?.crypto_discount_cents?'Coupon removed. The 5% crypto discount applies.':'Coupon removed. Regular prices restored.';
     message.textContent=feedback;
     syncCurrencyDisplays();
-    if(stage===2)updatePayment();else note('');
+    if(singlePage||stage===2)updatePayment();else note('');
    }catch(error){
     if(!isCurrent())return;
     loadingPreview=false;currentPreview=null;quote=null;
     renderSummary();syncCurrencyDisplays();
     view('[data-nlx-totals]',detail).textContent='';
     view('[data-nlx-quote-note]',detail).textContent=error.message;
-    note(error.message,true);if(stage===2)updatePayment();
+    note(error.message,true);if(singlePage||stage===2)updatePayment();
    }finally{if(isCurrent()){apply.disabled=false;remove.disabled=false;}}
   };
   function schedule(){if(lastPlaced||onePayment)return;invalidate();clearTimeout(quoteTimer);quoteTimer=setTimeout(refresh,180);}
@@ -519,7 +562,8 @@
    button.disabled=!(method&&currentPreview&&!loadingPreview&&!onePayment&&!lastPlaced&&form.elements.ruo?.checked&&form.elements.responsibility?.checked);
    const walletName=state.wallet==='apple'?'APPLE PAY':state.wallet==='google'?'GOOGLE PAY':null;
    const action=method?(state.paymentKind==='interac'?'PLACE ORDER':state.paymentKind==='card'?'CONTINUE TO '+(walletName||'CARD PAYMENT'):'CONTINUE TO CRYPTO PAYMENT'):state.paymentKind==='crypto'&&network?'SELECT A CRYPTO NETWORK':'PAYMENT UNAVAILABLE';
-   button.textContent=action+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents));
+   const compactAction=state.paymentKind==='interac'?'Place order':walletName?'Continue to '+(state.wallet==='apple'?'Apple Pay':'Google Pay'):'Continue to payment';
+   button.textContent=(singlePage&&method?compactAction:action)+(isMobile()?'':' · '+currentMoney(currentPreview?.total_cents));
    const card=paymentMethods.find(m=>paymentKind(m)==='card'&&m.countries?.includes(shippingCountry()));
    // The payment-page Card route has no wallet shortcuts: hide them rather than promise a wallet that is not wired up.
    const pageCard=card?.native_provider==='pure_gateway';
@@ -546,13 +590,16 @@
    return '<section class="nlx-payment"><h2>Choose how to pay</h2><div class="nlx-express-label"><strong>DIGITAL WALLET</strong><span data-nlx-wallet-amount>'+(state.paymentKind==='interac'?'Card payments in USD':usd(currentPreview?.total_cents||0))+'</span></div>'
     +'<div class="nlx-wallets" data-nlx-wallets><button type="button" class="nlx-wallet-button nlx-apple-pay" data-nlx-wallet="apple" aria-label="Choose Apple Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-apple-symbol" src="/assets/payment-brands/apple-mark-clean.svg" alt="" aria-hidden="true" width="20" height="24"><span class="nlx-wallet-wordmark">Pay</span></span></button><span class="nlx-or">or</span><button type="button" class="nlx-wallet-button nlx-google-pay" data-nlx-wallet="google" aria-label="Choose Google Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-google-symbol" src="/assets/payment-brands/google-g-clean.svg" alt="" aria-hidden="true" width="22" height="22"><span class="nlx-wallet-wordmark">Pay</span></span></button></div>'
     +'<div class="nlx-divider"><span>OR PAY ANOTHER WAY</span></div><div class="nlx-payment-rows">'+(rows||'<p class="nlx-error">No payment methods are available for this shipping address.</p>')+'</div>'
-    +'<div class="nlx-terms"><label><input type="checkbox" name="ruo" required><span>'+esc(terms1)+'</span></label><label><input type="checkbox" name="responsibility" required><span>'+esc(terms2)+'</span></label></div>'
-    +'<div class="nlx-payment-controls"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-place disabled>CONTINUE TO PAYMENT</button></div>'+trustMarkup+'</section>';
+    +'<div class="nlx-terms"><label><input type="checkbox" name="ruo" required><span>'+esc(terms1)+'</span></label><label><input type="checkbox" name="responsibility" required><span>'
+    +(singlePage?'I accept the Purchaser Responsibility &amp; Research Use Only Agreement and Terms &amp; Conditions.':esc(terms2))+'</span></label>'
+    +(singlePage?'<details class="nlx-agreement"><summary>Read full agreement</summary><p>'+esc(terms2)+'</p><div class="nlx-agreement-links"><a href="/research-use-policy" target="_blank" rel="noopener">Research use policy</a><a href="/terms-and-conditions" target="_blank" rel="noopener">Terms &amp; conditions</a></div></details>':'')+'</div>'
+    +'<div class="nlx-payment-controls"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="'+(singlePage?'submit':'button')+'" class="nlx-primary" data-nlx-place disabled>CONTINUE TO PAYMENT</button></div>'+(singlePage?'':trustMarkup)+'</section>';
   }
   function renderStep(){
    restoreActions();
    if(stage===0){
-    form.innerHTML='<div class="nlx-step-shipping" data-nlx-shipping><h2>Where should it ship?</h2><h3>YOUR INFORMATION</h3>'
+    const shippingStart=singlePage?'<section class="nlx-step-shipping nlx-flow-section" data-nlx-shipping aria-labelledby="nlx-contact-heading"><h2 id="nlx-contact-heading">Contact &amp; address</h2>':'<div class="nlx-step-shipping" data-nlx-shipping><h2>Where should it ship?</h2><h3>YOUR INFORMATION</h3>';
+    form.innerHTML=shippingStart
       +'<div class="nlx-two"><label>First name *<input name="first_name" autocomplete="given-name" required maxlength="60" value="'+esc(state.firstName??nameFirst)+'" placeholder="First name"></label><label>Last name *<input name="last_name" required maxlength="60" autocomplete="family-name" value="'+esc(state.lastName??nameLast)+'" placeholder="Last name"></label></div>'
       +(guest?'<label>Email address *<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(state.email)+'"></label><p class="nlx-email-help">We’ll send your order confirmation and tracking updates here.</p>':'')
       +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" placeholder="Phone number" value="'+esc(state.phone||saved.phone||'')+'"></label><h3>SHIPPING ADDRESS</h3>'
@@ -562,13 +609,14 @@
       +'<div class="nlx-two"><label>City *<input name="city" required maxlength="80" autocomplete="shipping address-level2" placeholder="City" value="'+esc(state.shippingData?.city??savedAddress.city)+'"></label><label>State / Province / Region *<input name="region" required maxlength="80" autocomplete="shipping address-level1" placeholder="State or region" value="'+esc(state.shippingData?.region??savedAddress.region)+'"></label></div>'
       +'<label>Postal / ZIP code *<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" placeholder="Postal or ZIP code" value="'+esc(state.shippingData?.postal_code??savedAddress.postal_code)+'"></label>'
       +(!guest?'<label>Email (optional)<input name="email" type="email" readonly value="'+esc(state.email)+'"></label><p class="nlx-email-help">Order confirmation and tracking go here. Leave blank to use your account email.</p>':'')
+      +(singlePage?'<details class="nlx-preferences"><summary>Billing &amp; text preferences</summary>':'')
       +'<label class="nlx-small-check nlx-sms"><input type="checkbox" name="sms_opt" '+(state.smsOptIn?'checked':'')+'><span><strong>Text me order updates and offers.</strong><small>By providing your phone number you agree to receive informational and marketing text messages from PURE. Consent is not a condition of purchase. Message frequency will vary. Msg &amp; data rates may apply. Reply HELP for help or STOP to cancel. <a href="/terms-and-conditions.html">Terms</a> &amp; <a href="/privacy-policy.html">Privacy</a>.</small></span></label>'
       +'<label class="nlx-small-check"><input type="checkbox" name="billing_same" '+(state.billingSame?'checked':'')+'>Billing address same as shipping</label>'
       +'<div class="nlx-billing-other" hidden><h3>BILLING ADDRESS</h3>'
       +'<label>Billing street *<input name="billing_line1" maxlength="180" placeholder="Billing street address"></label>'
       +'<div class="nlx-two"><label>Billing city *<input name="billing_city" maxlength="80"></label><label>Billing state / region *<input name="billing_region" maxlength="80"></label></div>'
       +'<div class="nlx-two"><label>Billing postal code *<input name="billing_postal" maxlength="20"></label><label>Billing country *<select name="billing_country">'+countries+'</select></label></div></div>'
-      +'<section data-nlx-inline-delivery hidden></section>'+shippingCrossSell()+'<div class="nlx-next"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-next>Continue</button></div>'+trustMarkup+'</div>';
+      +(singlePage?'</details></section><section class="nlx-step-delivery nlx-flow-section" aria-label="Delivery">'+deliveryFields()+optionalProducts()+'</section><section class="nlx-step-payment nlx-flow-section" aria-label="Payment"></section>':('<section data-nlx-inline-delivery hidden></section>'+shippingCrossSell()+'<div class="nlx-next"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-next>Continue</button></div>'+trustMarkup+'</div>'));
     form.elements.country.value=state.country;form.elements.billing_country.value=state.billingData?.country||state.country;
     if(!state.billingSame){
      const b=state.billingData||{};for(const [k,v] of Object.entries({billing_line1:b.line1,billing_city:b.city,billing_region:b.region,billing_postal:b.postal_code})){
@@ -585,6 +633,10 @@
      localStorage.setItem('ap-shipping-country',state.country);
      const rates=data.shipping_zones?.[state.country]||data.shipping_zones?.OTHER||{};
      if(!Number.isSafeInteger(rates[state.shipping]))state.shipping='economy';
+     if(singlePage){
+      state.cryptoMethodId=null;state.fxQuote=null;
+      restoreActions();renderSinglePayment();attachActions();
+     }
      schedule();syncCurrencyDisplays();
     });
     const other=view('.nlx-billing-other',form);form.elements.billing_same.addEventListener('change',()=>{
@@ -594,11 +646,17 @@
      try{
       if(typeof window.AltaStore?.addItems!=='function')throw Error('The cart is unavailable.');
       window.AltaStore.addItems([{id:button.dataset.nlxCrossSellAdd,size:button.dataset.size,qty:1}]);
+      if(singlePage){
+       button.textContent='Added';button.disabled=true;invalidate();renderSummary();void refresh();return;
+      }
       if(isMobile())state.note=form.elements.note?.value.trim()||'';
       keepShipping();invalidate();renderStep();refresh();
      }catch(error){view('[data-nlx-quote-note]',detail).textContent=error.message;}
     }));
-    view('[data-nlx-next]',form).addEventListener('click',goNext);
+    if(singlePage){
+     wireDelivery(view('.nlx-step-delivery',form));
+     renderSinglePayment();
+    }else view('[data-nlx-next]',form).addEventListener('click',goNext);
    }else if(stage===1){
     form.innerHTML='<div class="nlx-step-delivery"><div class="nlx-address-confirm"><div class="nlx-address-lines">'+displayAddress()+'<span>'+esc(state.phone||'')+'</span><span>'+esc(state.email)+'</span></div><button type="button" data-nlx-back-edit>Edit</button></div>'+deliveryFields()
       +'<div class="nlx-next"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-next>Continue to payment</button></div>'+trustMarkup+'</div>';
@@ -625,6 +683,22 @@
       </div><button type="button" data-nlx-edit="1" aria-label="Edit delivery">Edit</button></div>
     </div>${paymentLayout()}</div>`;
     all('[data-nlx-edit]',form).forEach(x=>x.addEventListener('click',()=>showStep(Number(x.dataset.nlxEdit))));
+    bindPayment();
+    updatePayment();
+   }
+   updateProgress();attachActions();syncInlineDelivery();renderSummary();
+  }
+  function renderSinglePayment(){
+   const target=view('.nlx-step-payment',form);
+   const agreementOpen=!!view('.nlx-agreement',target)?.open;
+   const accepted=['ruo','responsibility'].filter(name=>form.elements[name]?.checked);
+   target.innerHTML=paymentLayout();
+   view('.nlx-agreement',target).open=agreementOpen;
+   for(const name of accepted)form.elements[name].checked=true;
+   view('.nlx-payment h2',target).textContent='Payment';
+   bindPayment();updatePayment();
+  }
+  function bindPayment(){
     all('[name=payment_choice]',form).forEach(control=>control.addEventListener('change',()=>{
      if(control.disabled||onePayment||lastPlaced)return;state.paymentKind=control.value;state.wallet=null;invalidate();updatePayment();renderSummary();void refresh();
     }));
@@ -641,9 +715,17 @@
      updatePayment();
     }));
     all('[name=ruo],[name=responsibility]',form).forEach(control=>control.addEventListener('change',updatePayment));
-    view('[data-nlx-place]',form).addEventListener('click',async()=>{
+    if(!singlePage)view('[data-nlx-place]',form).addEventListener('click',submitPayment);
+  }
+  async function submitPayment(){
      const method=selectedMethod();
      if(!method||!currentPreview||loadingPreview||onePayment||lastPlaced||!form.elements.ruo?.checked||!form.elements.responsibility?.checked)return;
+     if(singlePage){
+      if(!form.reportValidity())return;
+      if(!supported.includes(shippingCountry())){note('Choose a supported shipping destination.',true);return;}
+      keepShipping();
+      state.note=form.elements.note.value.trim();
+     }
      onePayment=true;quoteVersion++;lockCheckout();
      try{
       const body={...draft(true),method_id:method.id,research_use:true,consent:true};
@@ -679,11 +761,12 @@
        await refresh();updatePayment();note(error.message,true);
       }
      }
-    });
-    updatePayment();
-   }
-   updateProgress();attachActions();syncInlineDelivery();renderSummary();
   }
+
+  if(singlePage)form.addEventListener('submit',event=>{
+   event.preventDefault();
+   void submitPayment();
+  });
   const changeCoupon=(candidate,action)=>{if(lastPlaced||onePayment)return;clearTimeout(quoteTimer);invalidate();renderSummary();void refresh(candidate,action);};
   view('[data-nlx-coupon]',detail).addEventListener('click',()=>changeCoupon(view('[name=sidebar_coupon]',detail).value.trim().toUpperCase(),'apply'));
   view('[data-nlx-remove-coupon]',detail).addEventListener('click',()=>changeCoupon('','remove'));
