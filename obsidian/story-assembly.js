@@ -107,6 +107,7 @@
     box = {
       top: root.top + window.scrollY,
       width, height, mobile, headerHeight,
+      shortLandscape: width > height && height <= 540,
       heroHeight, finalHeight,
       startX: hero.offsetLeft + (mediaReady ? 242 * artScale : heroProp.offsetLeft + heroProp.offsetWidth / 2),
       startY: hero.offsetTop + (mediaReady ? (artHeight - 752 * artScale) / 2 + 362 * artScale : heroProp.offsetTop + heroProp.offsetHeight / 2),
@@ -179,12 +180,15 @@
     const fieldFade = browsing ? 0 : (1 - smooth(.80, .98, progress)) * .93;
     const camera = smooth(.05, .96, progress);
     const lift = Math.sin(Math.PI * camera);
+    const viewTop = Math.max(0, position + box.headerHeight - box.top);
+    const compactness = box.shortLandscape ? smooth(.08, .36, progress) * (1 - smooth(.69, .91, progress)) : 0;
     const x = mix(box.startX, box.width / 2, camera) + lift * box.width * (box.mobile ? .025 : .09);
-    const y = mix(box.startY, box.endY, progress) + box.height * (box.mobile ? .06 : -.03) * lift;
-    const scale = mix(1, box.finalHeight / box.heroHeight, camera) + lift * (box.mobile ? .13 : .18);
+    const naturalY = mix(box.startY, box.endY, progress) + box.height * (box.mobile ? .06 : -.03) * lift;
+    const naturalScale = mix(1, box.finalHeight / box.heroHeight, camera) + lift * (box.mobile ? .13 : .18);
+    const y = mix(naturalY, viewTop + (box.height - box.headerHeight) * .54, compactness);
+    const scale = mix(naturalScale, Math.min(naturalScale, box.height * .54 / box.heroHeight), compactness);
     const yaw = -8 * (1 - camera) - lift * 24;
     const roll = -8 * (1 - camera) + lift * 20;
-    const viewTop = Math.max(0, position + box.headerHeight - box.top);
 
     if (position !== lastPosition) {
       lastPosition = position;
