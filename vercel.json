@@ -29,10 +29,6 @@
   },
   "rewrites": [
     {
-      "source": "/motion-review",
-      "destination": "/motion-review.html"
-    },
-    {
       "source": "/api/instagram/callback",
       "destination": "/api/customer-config?instagram=callback"
     },

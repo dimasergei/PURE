@@ -89,8 +89,38 @@
     render(false);
   }
 
+  function playMembershipFilm(art) {
+    if (!art || !window.IntersectionObserver || !window.matchMedia) return;
+    const video = art.querySelector('video');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false;
+    const update = () => {
+      if (!visible || document.hidden || reducedMotion.matches || navigator.connection?.saveData) {
+        video.pause();
+        return;
+      }
+      if (!video.getAttribute('src')) {
+        video.muted = true;
+        video.src = video.dataset.src;
+      }
+      video.play().catch(() => {});
+    };
+    video.addEventListener('playing', () => art.classList.add('is-playing'));
+    video.addEventListener('error', () => art.classList.remove('is-playing'));
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    }, {threshold: 0.15}).observe(art);
+    document.addEventListener('visibilitychange', update);
+    reducedMotion.addEventListener('change', update);
+    navigator.connection?.addEventListener?.('change', update);
+  }
+
   function page(root, config, embedded) {
-    root.innerHTML = `<section class="mx-membership-page${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-intro"><div><span class="mx-kicker">PURE MEMBERSHIPS</span><${embedded ? 'h2' : 'h1'} id="mx-title">MORE FROM<br>EVERY ORDER.</${embedded ? 'h2' : 'h1'}></div><div class="mx-intro-copy"><p>Compare prices, shipping and rewards for each PURE membership.</p>${embedded ? '<a href="/memberships">Explore memberships</a>' : '<span class="mx-intro-detail">Monthly or annual access</span>'}</div></header><div data-mx-comparison></div>${embedded ? '' : faq(config)}</section>`;
+    const art = embedded ? '' : `<div class="mx-film" aria-hidden="true"><img src="/obsidian/media/card-keyframe.webp" alt="" width="960" height="960" decoding="async"><video muted playsinline loop preload="none" disablepictureinpicture data-src="/obsidian/media/card-loop.mp4"></video><span>PURE</span></div>`;
+    const introCopy = `<div class="mx-intro-copy"><p>Compare prices, shipping and rewards for each PURE membership.</p>${embedded ? '<a href="/memberships">Explore memberships</a>' : '<span class="mx-intro-detail">Monthly or annual access</span>'}</div>`;
+    root.innerHTML = `<section class="mx-membership-page${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-intro${embedded ? '' : ' mx-intro-with-film'}"><div><span class="mx-kicker">PURE MEMBERSHIPS</span><${embedded ? 'h2' : 'h1'} id="mx-title">MORE FROM<br>EVERY ORDER.</${embedded ? 'h2' : 'h1'}>${embedded ? '' : introCopy}</div>${embedded ? introCopy : art}</header><div data-mx-comparison></div>${embedded ? '' : faq(config)}</section>`;
+    playMembershipFilm(root.querySelector('.mx-film'));
     mount(root.querySelector('[data-mx-comparison]'),config);
   }
 

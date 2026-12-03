@@ -34,7 +34,7 @@ module.exports = function closing() {
     </div>
     <div class="obc-bento">
       <div class="obc-card">
-        <div class="obc-card-stage" aria-hidden="true"><div class="obc-card-object"></div><div class="scene-media" data-scene="card"></div></div>
+        <div class="obc-card-stage" aria-hidden="true"><div class="obc-card-object"></div></div>
         <div class="obc-card-caption"><h3>Your referral code.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
         ${workflowLink('/account/partner', 'Join the program', 'obc-button')}</div>
       </div>

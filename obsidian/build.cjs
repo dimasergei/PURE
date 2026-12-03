@@ -10,7 +10,7 @@ const programs = require('./programs.cjs');
 const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
-const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth'];
+const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth', 'story-assembly', 'story-browse', 'story-touch'];
 const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
 const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
 
@@ -61,7 +61,7 @@ function build(outputDir = path.resolve('public-build')) {
   doc.head.querySelectorAll('[data-obsidian]').forEach(node => node.remove());
   require('./preview-offer.cjs')(doc);
   doc.body.className = 'ob-site';
-  doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + stage() + catalog() + programs() + closing() + '</main>';
+  doc.body.innerHTML = header() + '<main id="ob-main"><div class="ob-story">' + hero() + stage() + '</div>' + catalog() + programs() + closing() + '</main>';
   doc.querySelector('.obc-to-top').before(currency);
   doc.body.append(...retained);
   doc.body.insertAdjacentHTML('beforeend', commerce());
@@ -130,7 +130,6 @@ function build(outputDir = path.resolve('public-build')) {
   require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   require('./flow-depth.cjs')(outputDir);
-  require('./motion-review.cjs').build(outputDir);
   dom.window.close();
 }
 
