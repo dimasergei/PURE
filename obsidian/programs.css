@@ -11,3 +11,29 @@
 @media(max-width:700px){.pg-inner{width:calc(100% - 36px);padding-block:68px}.pg-bulk-intro,.pg-bulk-layout,.pg-sub-layout{grid-template-columns:1fr}.pg-bulk-intro{gap:18px;margin-bottom:34px}.pg-bulk-intro .pg-lede{max-width:38ch}.pg-bulk-layout{gap:22px}.pg-tier{padding:19px 0}.pg-tier>strong{font-size:clamp(57px,15.6vw,90px)}.pg-tier+.pg-tier{padding-left:20px}.pg-bulk-rates>.pg-label{margin-bottom:12px}.pg-bulk-rates>.pg-footnote{margin-top:11px}.pg-panel{padding:20px 16px}.pg-actions{margin-top:17px}.pg-sub-art{min-height:0;aspect-ratio:1/1.05}.pg-sub-copy{padding:22px}.pg-sub-layout{gap:30px}.pg-builder h3{font-size:30px}.pg-plan-line{grid-template-columns:23px minmax(0,1.55fr) minmax(0,.9fr);gap:7px}.pg-section select,.pg-section input:not([type=range]):not([type=checkbox]):not([type=radio]),.pg-section textarea,.pg-section .pg-plan-line select{font-size:16px}.pg-members{grid-template-columns:1fr;gap:16px}.pg-member+.pg-member{border-top:1px solid var(--pg-line);padding-top:15px}.pg-member p{margin-top:5px}.pg-inquiry .pg-form-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.pg-section *,.pg-section *::after{animation:none!important;transition:none!important}}
 .pg-section .pg-add-set+.pg-add-set:not([hidden]){margin-left:16px}
+
+@media (max-width:700px) {
+  #bulk-orders .pg-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:22px; }
+  #bulk-orders .pg-actions button {
+    display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px;
+    padding:10px 18px; margin:0; border-radius:100px; font-size:15px; font-weight:560;
+    line-height:1.2; letter-spacing:-.02em; text-decoration:none; text-transform:none;
+  }
+  #bulk-orders .pg-actions .pg-primary { color:#111; background:#f4f4f3; border:1px solid #f4f4f3; }
+  #bulk-orders #pg-add-line { color:#ededec; background:#151516; border:1px solid #3a3a3c; }
+  #bulk-orders .pg-actions button span { font:400 19px/1 Archivo,Arial,sans-serif; }
+  #bulk-orders .pg-inquiry { margin-top:16px; border:0; }
+  #bulk-orders .pg-inquiry > summary {
+    min-height:48px; padding:8px 12px 8px 16px; background:#101011; border:1px solid #303032;
+    border-radius:12px; color:#efefee; font-size:15px; font-weight:500; letter-spacing:-.015em;
+  }
+  #bulk-orders .pg-inquiry > summary > span {
+    display:grid; place-items:center; width:30px; height:30px; flex:none;
+    border:1px solid #404042; border-radius:50%; font-size:17px;
+  }
+  #bulk-orders .pg-inquiry[open] > summary { border-color:#767679; }
+  @media (prefers-reduced-motion:no-preference) {
+    #bulk-orders .pg-actions button { transition:transform .16s ease,background-color .16s; }
+    #bulk-orders .pg-actions button:active { transform:scale(.986); }
+  }
+}

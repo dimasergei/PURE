@@ -75,6 +75,13 @@ function build(outputDir = path.resolve('public-build')) {
     fs.copyFileSync(sdk, path.join(target, 'supabase.js'));
     accountSdk.src = '/obsidian/supabase.js';
     accountSdk.defer = true;
+    // Reuse the storefront's cached, lockfile-pinned SDK throughout payment.
+    for (const filename of ['account.html', 'pay.html']) {
+      const page = path.join(outputDir, filename);
+      const html = fs.readFileSync(page, 'utf8');
+      const externalSdk = /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2(?:\.\d+){0,2}"/g;
+      fs.writeFileSync(page, html.replace(externalSdk, 'src="/obsidian/supabase.js"'));
+    }
   }
   fs.cpSync(path.join(__dirname, 'media'), path.join(target, 'media'), {recursive: true});
   const scenes = JSON.parse(fs.readFileSync(path.join(__dirname, 'scenes.json'), 'utf8'));
@@ -106,6 +113,7 @@ function build(outputDir = path.resolve('public-build')) {
   commerce.prepareCheckout(outputDir);
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
+  require('./account-finish.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   dom.window.close();
 }

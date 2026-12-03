@@ -22,3 +22,16 @@
 .obc-card-object{overflow:hidden}
 .obc-card-object::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(113deg,transparent 24%,#e5e8ef06 36%,#e5e8ef35 48%,#eef0f908 57%,transparent 70%);transform:translateX(var(--ob-sheen,-60%))}
 .obc-card-stage:has(.ob-has-media) .obc-card-object{visibility:hidden}
+
+/* Let the graphite stage show through the unlettered packaging plate. */
+.ob-orbit .ob-film { mix-blend-mode:screen; }
+.pg-sub-art > [data-scene="molecule"].ob-has-media { background:#040405; }
+.pg-sub-art > [data-scene="molecule"] :is(.ob-scene-poster,.ob-scene-video) {
+  height:81%; width:100%; object-fit:contain; object-position:65% top;
+  mix-blend-mode:screen;
+}
+@media(max-width:700px) {
+  .pg-sub-art > [data-scene="molecule"] :is(.ob-scene-poster,.ob-scene-video) {
+    height:72%; width:88%; inset:0 0 auto auto; object-position:right top;
+  }
+}

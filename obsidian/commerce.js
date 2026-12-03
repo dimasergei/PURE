@@ -244,7 +244,7 @@
       }
       doc.addEventListener('click', insideFrame);
       doc.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !doc.querySelector('dialog[open]')) {
+        if (e.key === 'Escape' && !e.defaultPrevented && !doc.querySelector('dialog[open]')) {
           e.preventDefault();
           dismiss(sheet);
         }

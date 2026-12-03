@@ -23,10 +23,19 @@
       currency
     }).format(cents / 100);
 
+  function setAction(id, label, url) {
+    const link = document.getElementById(id);
+    if (link) {
+      link.textContent = label;
+      link.href = url;
+    }
+  }
+
   const showPaid = (data) => {
     title.textContent = 'Payment successful';
     message.textContent =
-      'Thank you. Your order has been received and is being processed. A confirmation email is on its way.';
+      'Your order is confirmed. Look for the confirmation email at the address you used at checkout.';
+    setAction('receipt-secondary', 'Track order', '/track-order');
 
     orderId.textContent =
       data.order_number || data.order_id || 'Confirmed';
@@ -52,7 +61,8 @@
       status === 'expired' ? 'Checkout expired' : 'Payment unsuccessful';
 
     message.textContent =
-      'Your checkout session is no longer active. Your cart has been retained, so you can return to the shop and try again.';
+      'Your checkout session has ended. Open your cart to review the items and try again.';
+    setAction('receipt-primary', 'Return to cart', '/cart');
   };
 
   const showUnavailable = () => {
@@ -77,6 +87,8 @@
 
       const data = await response.json();
       confirmedPending = data.status === 'pending' || data.status === 'processing';
+
+      if (confirmedPending && title.textContent !== 'Payment confirmation pending') showPending();
 
       if (data.status === 'paid') {
         showPaid(data);

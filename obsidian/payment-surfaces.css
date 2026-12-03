@@ -53,3 +53,29 @@ html:root body.ap-site.op-payment .confirm-actions a.pill-dark,.op-payment #nati
   .op-payment .confirm-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
   .op-payment .native-shell,.op-payment .interac-shell,.op-payment .confirm-page{width:calc(100% - 36px)}
 }
+
+/* Payment, bank transfer and receipt use the same open layout as checkout. */
+.op-payment .confirm-card,.op-payment .native-summary,.op-payment .interac-panel {
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  padding:0;
+}
+.op-payment .confirm-card::before,.op-payment .native-summary::before { content:none; }
+.op-payment .confirm-page,.op-payment .native-shell,.op-payment .interac-shell { max-width:650px; }
+.op-payment .confirm-card { overflow:visible; }
+.op-payment .confirm-eyebrow,.op-payment .native-summary .ap-eyebrow { display:block; margin:0 0 16px; }
+.op-payment .confirm-summary { display:block; padding:0; background:transparent; border:0; border-radius:0; }
+.op-payment .confirm-summary > div { display:flex; justify-content:space-between; align-items:baseline; gap:18px; border-bottom:1px solid #303033; padding:15px 0; }
+.op-payment .confirm-summary .confirm-label { text-transform:none; letter-spacing:0; font:inherit; color:#b8b8bb; }
+.op-payment .confirm-summary strong { margin:0; text-align:right; font-size:1rem; font-weight:520; }
+.op-payment .confirm-summary > div:last-child strong { font-size:1.36rem; letter-spacing:-.035em; }
+.op-payment .confirm-actions { margin-block:28px; align-items:center; }
+.op-payment .confirm-actions a { text-transform:none; letter-spacing:0; font:550 15px/1.2 'Archivo Payment',Archivo,sans-serif; }
+.op-payment .confirm-actions a.pill-ghost { background:transparent; border-color:transparent; text-decoration:underline; text-underline-offset:4px; }
+.op-payment .confirm-disclaimer { border-top:1px solid #29292b; padding-top:22px; }
+.op-payment .native-summary,.op-payment .interac-panel { border-bottom:1px solid #303033; padding-block:5px 22px; }
+.op-payment .native-status { padding:14px 0; border:0; background:transparent; }
+.op-payment #native-widget:has(.pure-usdc-payment),.op-payment .pure-usdc-payment { background:#0d0d0d; color:#eee; }
+.op-payment #native-billing :is(input:not([type=checkbox]),select) { font-size:16px; }
