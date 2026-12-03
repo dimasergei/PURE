@@ -1,6 +1,12 @@
 {
   "hero": {},
-  "showcase": {},
-  "molecule": {},
+  "showcase": {
+    "image": "/obsidian/media/showcase-keyframe.webp",
+    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_e212e6d5-747b-4951-8632-8eac1aac0157.png"
+  },
+  "molecule": {
+    "image": "/obsidian/media/molecule-keyframe.webp",
+    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png"
+  },
   "card": {}
 }

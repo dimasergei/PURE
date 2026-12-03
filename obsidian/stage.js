@@ -50,6 +50,7 @@
     const wrap = i => ((i % count) + count) % count;
     let sceneProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
     let width = 1, height = 1, raf = 0, stamp = 0, index = -1, drag = null;
+    const studyStart = .65;
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
     let readoutState, assemblyTrigger;
     let reveal = 0, revealTarget = 0;
@@ -76,7 +77,7 @@
     }
     function updateVideo() {
       if (!filmVideo || !Number.isFinite(filmVideo.duration) || filmVideo.duration <= 0 || filmVideo.error) return;
-      const time = bound((sceneProgress - .34) / .66, 0, 1) * Math.max(0, filmVideo.duration - .045);
+      const time = bound((sceneProgress - studyStart) / (1 - studyStart), 0, 1) * Math.max(0, filmVideo.duration - .045);
       if (!filmVideo.seeking && filmVideo.readyState >= 1 && Math.abs(time - filmVideo.currentTime) > .037) {
         try { filmVideo.currentTime = time; } catch {}
       }
@@ -84,7 +85,7 @@
     function setReadout() {
       const next = wrap(Math.round(current));
       index = next;
-      const study = reveal > .62 ? (sceneProgress < .76 ? 'Glass profile' : 'Metallic detail') : '';
+      const study = reveal > .62 ? (sceneProgress < .92 ? 'Glass profile' : 'Metallic detail') : '';
       const key = next + study;
       if (readoutState === key) return;
       readoutState = key;
@@ -98,10 +99,15 @@
     function paint(elapsed = .0167) {
       const filmReady = Boolean(filmVideo?.readyState >= 2 && !filmVideo.error);
       const pictureReady = Boolean(filmPicture?.complete && filmPicture.naturalWidth);
-      revealTarget = (filmReady || pictureReady) && !reduced.matches && !manual ? smooth(.34, .62, sceneProgress) : 0;
+      revealTarget = (filmReady || pictureReady) && !reduced.matches && !manual ? smooth(studyStart, .85, sceneProgress) : 0;
       reveal = reduced.matches ? 0 : revealTarget + (reveal - revealTarget) * Math.exp(-elapsed * 18);
       if (Math.abs(reveal - revealTarget) < .001) reveal = revealTarget;
       film.style.opacity = reveal.toFixed(3);
+      // Ease from the branded SKU to a separately captioned packaging study.
+      if (pictureReady && !filmReady && !reduced.matches) {
+        const travel = smooth(studyStart, 1, sceneProgress);
+        filmPicture.style.transform = 'scale(' + (.89 + travel * .11).toFixed(3) + ') rotate(' + ((1 - travel) * -4).toFixed(2) + 'deg)';
+      }
       if (!reduced.matches && !manual) updateVideo();
       const objectOpacity = 1 - reveal;
       // Keep all silhouettes on one ellipse, with a single shared vanishing point.
@@ -138,7 +144,7 @@
       glow.style.transform = 'translate3d(' + (Math.sin(angle) * 8).toFixed(2) + '%,' + (-3 * (1 - Math.cos(angle))).toFixed(2) + '%,0)';
       shadow.style.opacity = (objectOpacity * (1 - .27 * Math.abs(Math.sin(current * Math.PI)))).toFixed(3);
       // Hold each material annotation, mask it briefly as the point of interest changes.
-      const captionEnvelope = 1 - (1 - smooth(0, .075, Math.abs(sceneProgress - .76))) * .95;
+      const captionEnvelope = 1 - (1 - smooth(0, .075, Math.abs(sceneProgress - .92))) * .95;
       const studyInk = smooth(.62, .92, reveal) * captionEnvelope;
       const productInk = reveal > .62 ? 0 : objectOpacity * (1 - .82 * Math.abs(Math.sin(current * Math.PI)));
       callout.style.opacity = Math.max(studyInk, productInk).toFixed(3);
@@ -286,7 +292,7 @@
           onUpdate(self) {
             if (Math.abs(sceneProgress - self.progress) < .0001) return;
             const next = self.progress;
-            const track = (film.querySelector('video, img') ? Math.min(next / .38,1) : next) * (count - 1);
+            const track = (film.querySelector('video, img') ? Math.min(next / studyStart,1) : next) * (count - 1);
             target += track - scrollTrack;
             scrollTrack = track;
             sceneProgress = next;
