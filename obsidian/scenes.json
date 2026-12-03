@@ -13,7 +13,9 @@
   },
   "molecule": {
     "image": "/obsidian/media/molecule-keyframe.webp",
-    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png"
+    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png",
+    "video": "/obsidian/media/molecule-loop.mp4",
+    "sourceVideo": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_063635_4d7b7244-1488-4e1d-a310-545a1920c0cd.mp4"
   },
   "card": {
     "image": "/obsidian/media/card-keyframe.webp",

@@ -75,8 +75,11 @@
 .oc-detail-price small,.oc-detail-offer { color:#b9b9be; font-size:.78rem; }
 .oc-detail-body .oc-purchase { width:100%; background:#ededee; color:#0d0d0e; min-height:48px; border-radius:30px; padding:0 18px; font-size:.9rem; font-weight:550; }
 .oc-detail-cart { justify-content:center; min-height:44px; font-size:.87rem; }
-.oc-detail-doc { display:flex; justify-content:center; align-items:center; min-height:44px; padding:6px 0; font-size:.78rem; line-height:1.4; color:#c8c8ce!important; text-decoration:underline!important; text-underline-offset:3px; }
-.oc-detail-doc:hover { color:#fff!important; }
+.oc-detail-links { display:grid; gap:0; margin-top:8px; }
+.oc-detail-doc,.oc-detail-more { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; padding:6px 0; font-size:.875rem; line-height:1.4; color:#c8c8ce!important; text-decoration:underline!important; text-underline-offset:3px; }
+.oc-detail-doc:hover,.oc-detail-more:hover { color:#fff!important; }
+.oc-detail-fulfillment { margin:12px 0 0; padding-top:12px; border-top:1px solid #2e2e31; color:#b1b1b9; font-size:.875rem; line-height:1.5; }
+.oc-detail-fulfillment a { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:#dedee2; text-decoration:underline; text-underline-offset:3px; }
 .oc-detail-status:not(:empty) { color:#fff; font-size:.83rem; margin:8px 0; }
 .oc-detail-status:empty { display:none; }
 .oc-ruo { padding-top:13px; border-top:1px solid #2e2e31; color:#a9a9b0; font-size:.73rem; line-height:1.45; margin:14px 0 0; }

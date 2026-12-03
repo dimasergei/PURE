@@ -10,7 +10,7 @@ const programs = require('./programs.cjs');
 const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
-const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce'];
+const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth'];
 const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
 const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
 
@@ -111,11 +111,25 @@ function build(outputDir = path.resolve('public-build')) {
     }
   }
   commerce.prepareCheckout(outputDir);
+  require('esbuild').buildSync({
+    entryPoints: {'depth-hero':path.join(__dirname,'depth-hero.js'),'depth-stage':path.join(__dirname,'depth-stage.js')},
+    outdir:target,
+    chunkNames:'chunks/depth-[hash]',
+    bundle:true,
+    splitting:true,
+    minify:true,
+    format:'esm',
+    platform:'browser',
+    target:'es2022',
+    legalComments:'eof'
+  });
+  fs.copyFileSync(path.resolve(path.dirname(require.resolve('three')),'..','LICENSE'),path.join(target,'three-LICENSE.txt'));
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
   require('./account-finish.cjs')(outputDir);
   require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
+  require('./flow-depth.cjs')(outputDir);
   dom.window.close();
 }
 

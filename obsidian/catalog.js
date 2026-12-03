@@ -20,10 +20,8 @@
     }));
     let category = 'all', limit = 4, activeProduct, feedbackTimer;
 
-    const documentation = document.createElement('a');
-    documentation.className = 'oc-detail-doc';
-    documentation.setAttribute('data-commerce-open', '');
-    find('[data-oc-cart]').after(documentation);
+    const documentation = find('[data-oc-documentation]');
+    const fullDetails = find('[data-oc-full-detail]');
 
     function currencyLabel() {
       const code = window.AltaLocale?.effectiveCurrency || 'USD';
@@ -110,6 +108,8 @@
       documentation.href = '/coas?product=' + encodeURIComponent(p.id) + '&size=' + encodeURIComponent(v.size);
       documentation.textContent = `Testing & documentation · ${v.size} ↗`;
       documentation.setAttribute('aria-label', `View testing reports and documentation for ${p.name} ${v.size}`);
+      fullDetails.href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
+      fullDetails.setAttribute('aria-label', `View full product details for ${p.name} ${v.size}`);
       const add = find('[data-oc-detail-add]');
       add.disabled = unavailable(v);
       add.firstChild.textContent = add.disabled ? 'Unavailable ' : `Add ${v.size} to cart `;

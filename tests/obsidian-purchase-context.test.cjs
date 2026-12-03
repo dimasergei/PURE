@@ -93,6 +93,24 @@ test('quick-view documentation uses the selected product and strength and opens 
   } finally {f.close();}
 });
 
+test('full product details preserve the selected strength and close quick-view before opening', async () => {
+  const f = await fixture();
+  try {
+    const {d} = f;
+    f.open('bpc-157','5mg');
+    d.querySelector('[data-oc-variants] [data-size="10mg"]').click();
+    const link = d.querySelector('[data-oc-full-detail]');
+    assert.equal(link.getAttribute('href'),'/product/bpc-157?size=10mg');
+    assert.match(link.getAttribute('aria-label'),/BPC-157 10mg/);
+    assert.match(d.querySelector('.oc-detail-fulfillment').textContent,/Free Waterloo pickup.*eligible in-stock items.*confirmed at checkout/);
+    link.click();
+    assert.equal(d.querySelector('#oc-detail').open,false);
+    assert.equal(d.querySelector('#oc-workflow').open,true);
+    assert.equal(d.querySelector('.oc-frame').getAttribute('src'),'https://pure.example/product/bpc-157?size=10mg');
+    assert.deepEqual(f.added,[]);
+  } finally {f.close();}
+});
+
 test('cart currency disclosure survives quote rerenders while keeping amounts, inputs and wallet destinations intact', async () => {
   const f = await fixture();
   try {

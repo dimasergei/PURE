@@ -34,16 +34,24 @@
       "keyframePrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop. Photorealistic still keyframe with generous edge clearance.",
       "motionPrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop.",
       "keyframeJobId": "f94cbae9-8822-4528-9a59-521bd988ec0e",
-      "videoJobId": null,
-      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png"
+      "videoJobId": "4d7b7244-1488-4e1d-a310-545a1920c0cd",
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png",
+      "videoStatus": "completed",
+      "statusCheckedAt": "2026-12-03T07:52:45Z",
+      "videoUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_063635_4d7b7244-1488-4e1d-a310-545a1920c0cd.mp4",
+      "localVideo": "/obsidian/media/molecule-loop.mp4",
+      "loopTreatment": "Forward/reverse ambient loop; muted H.264 with fast start.",
+      "videoProcessing": "Reviewed the completed source for stable glass geometry, unclipped framing and subtle caustic motion. Silent forward/reverse ambient loop; H.264 High, yuv420p, 960 \u00d7 960, 24 fps, 242 frames, 10.083 seconds, fast start, 535524 bytes. First/last decoded-frame mean difference: 0.563 on an 8-bit channel scale."
     },
     "card": {
       "aspectRatio": "1:1",
       "keyframePrompt": "Brushed matte-black anodized titanium membership card resting diagonally on dark carbon slate with recessed dark-chrome beveled edges, zero text, slow left-to-right specular metallic light glint, static camera, seamless loop. Photo-real material keyframe, full card visible.",
       "motionPrompt": "Brushed matte-black anodized titanium membership card resting diagonally on dark carbon slate with recessed dark-chrome beveled edges, zero text, slow left-to-right specular metallic light glint, static camera, seamless loop.",
       "keyframeJobId": "929ff51a-8bb6-4c7f-bb81-37e95b8d0784",
-      "videoJobId": null,
-      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014124_929ff51a-8bb6-4c7f-bb81-37e95b8d0784.png"
+      "videoJobId": "cf118da2-260c-42bb-88f7-751b9612bc27",
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014124_929ff51a-8bb6-4c7f-bb81-37e95b8d0784.png",
+      "videoStatus": "waiting",
+      "statusCheckedAt": "2026-12-03T07:52:45Z"
     }
   }
 }

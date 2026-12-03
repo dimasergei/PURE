@@ -3,6 +3,7 @@
 const products = require('../lib/catalog.json');
 const photos = require('../assets/products-pure/manifest.json');
 const facts = require('../lib/public-site-facts.json');
+const local = require('../config/local-presence.json');
 const photoIndex = new Map(photos.map(p => [p.product_id + ':' + p.size, '/' + p.file]));
 const featured = ['ghk-cu', 'nad', 'bpc-157', 'glutathione'];
 const ordered = [...featured.map(id => products.find(p => p.id === id)).filter(Boolean), ...products.filter(p => !featured.includes(p.id))];
@@ -50,6 +51,8 @@ module.exports = function catalog() {
       <div class="oc-detail-price"><span data-oc-detail-price></span><small>per unit</small></div><p class="oc-detail-offer" data-oc-detail-offer hidden></p>
       <button type="button" class="oc-purchase" data-oc-detail-add>Add to cart <span aria-hidden="true">+</span></button>
       <a class="oc-detail-cart" data-oc-cart data-commerce-open href="/cart" hidden>View cart <span aria-hidden="true">${arrow}</span></a>
+      <nav class="oc-detail-links" aria-label="Product information"><a class="oc-detail-more" data-oc-full-detail data-commerce-open>Full product details ${arrow}</a><a class="oc-detail-doc" data-oc-documentation data-commerce-open>Testing &amp; documentation ${arrow}</a></nav>
+      <p class="oc-detail-fulfillment">Free ${escape(local.public_address.city)} pickup for eligible in-stock items. Availability and times are confirmed at checkout. <a data-commerce-open href="/local">Pickup details ${arrow}</a></p>
       <p data-oc-detail-status aria-live="polite" class="oc-detail-status"></p><p class="oc-ruo">${escape(facts.ruo)}</p></div></div></dialog>
       <div class="oc-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span data-oc-feedback></span><a data-commerce-open href="/cart">View cart</a></div>
     </div></section>`;

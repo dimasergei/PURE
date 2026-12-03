@@ -20,6 +20,8 @@
   function setupBulk(store, pricing) {
     const form = $('#pg-bulk-form');
     const {compound, strength, quantity} = form.elements;
+    const exact = $('#pg-bulk-exact');
+    const guidance = $('#pg-bulk-guidance');
     const status = $('#pg-bulk-status');
     const key = 'ap-bulk-draft-v2';
     const packed = ({id, size, qty}) => ({id, size, qty});
@@ -33,7 +35,13 @@
     let order = [];
     let validOrder = false;
     let inFlight = false;
-    const active = () => compound.value ? {id:compound.value, size:strength.value, qty:Number(quantity.value)} : null;
+    const validQuantity = () => exact.value.trim() !== '' && Number.isSafeInteger(Number(exact.value)) && Number(exact.value) >= 1 && Number(exact.value) <= 100;
+    const active = () => compound.value && validQuantity() ? {id:compound.value, size:strength.value, qty:Number(quantity.value)} : null;
+    function syncQuantity() {
+      exact.value = quantity.value;
+      exact.removeAttribute('aria-invalid');
+      exact.setCustomValidity('');
+    }
     function fillStrengths(selected) {
       const list = sizes(store.product(compound.value));
       strength.replaceChildren(...list.map(v => makeOption(v.size, v.size)));
@@ -49,6 +57,7 @@
     if (!restored) compound.selectedIndex = Array.from(compound.options).findIndex(o => o.defaultSelected);
     if (!compound.value) compound.selectedIndex = 1;
     fillStrengths(restored?.size);
+    syncQuantity();
 
     function estimate() {
       const line = active();
@@ -56,7 +65,7 @@
       const same = line && order.find(item => item.id === line.id && item.size === line.size);
       if (same) same.qty += line.qty;
       else if (line) order.push(line);
-      validOrder = Boolean(order.length) && order.length <= 60 && order.every(row => row.qty <= 100);
+      validOrder = Boolean(order.length) && (!compound.value || validQuantity()) && order.length <= 60 && order.every(row => row.qty <= 100);
       const counts = new Map();
       for (const row of order) counts.set(row.id, (counts.get(row.id) || 0) + row.qty);
       const gross = order.reduce((sum,row) => sum + Math.round(variant(store.product(row.id),row.size).price * 100) * row.qty, 0);
@@ -65,11 +74,17 @@
         return sum + pricing.bulkDiscountCents(amount,counts.get(row.id));
       }, 0);
       const units = [...counts.values()].reduce((a,b) => a+b, 0);
-      $('#pg-bulk-total').innerHTML = store.priceMarkup((gross-savings)/100);
-      $('#pg-bulk-saving').innerHTML = validOrder ? (savings ? `Save ${store.priceMarkup(savings/100)} on ${units} units.` : `Volume pricing starts at ${minimum} units per compound.`) : order.length ? 'Use up to 100 units per strength and 60 order lines.' : 'Choose a compound to begin.';
-      $('#pg-bulk-qty-readout').textContent = quantity.value + ' units';
+      $('#pg-bulk-total').innerHTML = compound.value && !validQuantity() ? '—' : store.priceMarkup((gross-savings)/100);
+      $('#pg-bulk-saving').innerHTML = compound.value && !validQuantity() ? '' : validOrder ? (savings ? `Save ${store.priceMarkup(savings/100)} on ${units} units.` : `Volume pricing starts at ${minimum} units per compound.`) : order.length ? 'Use up to 100 units per strength and 60 order lines.' : 'Choose a compound to begin.';
+      $('#pg-bulk-qty-readout').textContent = validQuantity() ? quantity.value + ' units' : 'Enter 1–100';
       $('#pg-add-line').disabled = !line || !validOrder || order.length >= 60;
-      form.querySelector('[type="submit"]').disabled = !validOrder || [...counts.values()].some(n => n < minimum) || inFlight;
+      const underMinimum = [...counts.entries()].filter(([,units]) => units < minimum);
+      form.querySelector('[type="submit"]').disabled = !validOrder || underMinimum.length > 0 || inFlight;
+      guidance.textContent = compound.value && !validQuantity() ? 'Enter a whole quantity from 1 to 100.' : underMinimum.length ? underMinimum.map(([id,units]) => `Add ${minimum-units} more ${store.product(id).name} ${minimum-units === 1 ? 'unit' : 'units'} to reach the ${minimum}-unit minimum.`).join(' ') : '';
+      exact.disabled = quantity.disabled = !compound.value;
+      for (const button of form.querySelectorAll('[data-pg-qty-step]')) {
+        button.disabled = !compound.value || validQuantity() && (Number(button.dataset.pgQtyStep) < 0 ? Number(quantity.value) <= 1 : Number(quantity.value) >= 100);
+      }
       const selectedRate = line ? pricing.bulkRate(counts.get(line.id)) : 0;
       document.querySelectorAll('[data-pg-tier]').forEach(button => button.setAttribute('aria-pressed', String(pricing.bulkRate(Number(button.dataset.pgTier)) === selectedRate)));
       $('#pg-inquiry-selection').textContent = order.length ? `Your inquiry includes ${order.map(item => item.qty+' × '+store.product(item.id).name+' '+item.size).join(', ')}.` : 'Choose at least one item in the estimator.';
@@ -91,14 +106,25 @@
     }
     for (const button of document.querySelectorAll('[data-pg-tier]')) button.addEventListener('click', () => {
       if (!compound.value) {compound.selectedIndex = 1; fillStrengths();}
-      quantity.value = button.dataset.pgTier; update(true);
+      quantity.value = button.dataset.pgTier; syncQuantity(); update(true);
     });
     compound.addEventListener('change', () => {fillStrengths(); update(true);});
     strength.addEventListener('change', () => update(true));
-    quantity.addEventListener('input', () => update(true));
+    quantity.addEventListener('input', () => {syncQuantity(); update(true);});
+    exact.addEventListener('input', () => {
+      const valid = validQuantity();
+      exact.setAttribute('aria-invalid', String(!valid));
+      exact.setCustomValidity(valid ? '' : 'Enter a whole quantity from 1 to 100.');
+      if (valid) quantity.value = exact.value;
+      update(true);
+    });
+    for (const button of form.querySelectorAll('[data-pg-qty-step]')) button.addEventListener('click', () => {
+      quantity.value = Math.max(1, Math.min(100, Number(quantity.value) + Number(button.dataset.pgQtyStep)));
+      syncQuantity(); update(true);
+    });
     $('#pg-add-line').addEventListener('click', () => {
       if (!validOrder || !active()) return;
-      extra = order.map(packed); compound.value = ''; quantity.value = minimum; fillStrengths(); update(true); compound.focus();
+      extra = order.map(packed); compound.value = ''; quantity.value = minimum; syncQuantity(); fillStrengths(); update(true); compound.focus();
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -187,11 +213,15 @@
       $('#pg-plan-total-label').textContent=monthly?'Estimated monthly subtotal':member?'Retail value before member pricing':'Merchandise subtotal';
       $('#pg-plan-total').innerHTML=chosen.length?store.priceMarkup(sum/100):'—';
       $('#pg-plan-terms').textContent=monthly?'Save 40% on each selected vial. Each set includes 3 mL Reconstitution Solution. Express shipping is included to the US and Canada.':member?'Verified members choose four different compounds for a one-time US delivery. PURE WHITE saves 20% on the set. PURE BLACK saves 40%. Membership is verified before checkout.':'Build a single delivery at regular catalog prices. Your cart shows eligible offers and checkout confirms delivery.';
+      $('#pg-sub-summary').textContent=monthly?'Four selections per set. Three monthly deliveries. One invoice at a time.':member?'Four different compounds. One delivery with verified member pricing.':'Four selections per set. One delivery, paid at checkout.';
+      $('#pg-plan-commitment').textContent=monthly?'Three monthly deliveries, with each invoice paid separately. The plan ends after delivery three. Change future selections after your first shipment; contact support for early cancellation.':member?'A one-time set for verified PURE WHITE or PURE BLACK members, with delivery in the United States.':'A single order, paid once at checkout.';
+      $('#pg-plan-terms-link').hidden=!monthly;
       continueButton.firstChild.textContent=monthly?'Review monthly delivery ':member?'Review Member Stack ':'Add set to cart ';
       continueButton.disabled=!complete || (monthly && monthlyState!=='available');
       addSet.hidden=member || !complete || rows().length>=60;
       removeSet.hidden=member || rows().length<=4;
-      out.textContent=monthly && monthlyState==='unavailable'?'Monthly checkout is currently unavailable. Choose One time to build a regular order.':'';
+      const remaining=rows().length-chosen.length;
+      out.textContent=monthly && monthlyState==='unavailable'?'Monthly checkout is currently unavailable. Choose One time to build a regular order.':remaining?`Choose ${remaining} more ${remaining === 1 ? 'selection' : 'selections'} to complete ${rows().length > 4 ? 'your sets' : 'your set'}.`:monthly && monthlyState==='loading'?'Checking monthly checkout availability…':'';
     }
     function switchMode() {out.textContent='';renderRows();summary();}
     for(const radio of form.querySelectorAll('[name="frequency"]')) radio.addEventListener('change',()=>{if(month()) stack.checked=false;switchMode();});

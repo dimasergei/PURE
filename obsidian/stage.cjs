@@ -23,7 +23,16 @@ function hero() {
       <p class="ob-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>
       <a class="ob-primary" href="#catalog">Explore Catalog</a>
     </div></div>
-    <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a><span class="ob-photo-caption">Laboratory research only</span></div>
+    <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a>
+      <div class="ob-hero-media-controls"><div class="ob-depth-controls" hidden>
+        <button type="button" data-depth-toggle aria-pressed="false">Explore in 3D</button>
+        <div class="ob-depth-rotation" role="group" aria-label="Rotate the research vial" hidden>
+          <button type="button" data-depth-turn="-1" aria-label="Rotate vial left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg></button>
+          <button type="button" data-depth-turn="1" aria-label="Rotate vial right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 5 5 5-5 5M14 10H4"/></svg></button>
+        </div>
+        <span class="ob-depth-status" role="status" aria-live="polite"></span>
+      </div></div>
+      <span class="ob-photo-caption">Laboratory research only</span></div>
   </section>`;
 }
 

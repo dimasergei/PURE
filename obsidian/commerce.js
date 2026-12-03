@@ -329,6 +329,7 @@
   function open(input, title, source) {
     const target = route(input);
     if (!target || document.getElementById('ap-age-dialog')?.open) return false;
+    const fullProductDetails = source?.hasAttribute?.('data-oc-full-detail');
     const sourceDialog = source?.closest?.('#ap-search-dialog[open],#ap-compare-dialog[open],#oc-detail[open]');
     if (sourceDialog) {
       sourceDialog.close();
@@ -349,7 +350,7 @@
       }
       return true;
     }
-    if (target.path.startsWith('/product/')) {
+    if (target.path.startsWith('/product/') && !fullProductDetails) {
       const detail = { id: target.path.slice(9), size: target.url.searchParams.get('size') };
       const consumed = !window.dispatchEvent(new CustomEvent('pure:quick-view', {cancelable: true, detail}));
       if (consumed) {
