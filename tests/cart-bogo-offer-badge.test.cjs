@@ -56,6 +56,6 @@ test('the drawer uses a verified session for partner savings without turning a l
   assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
   assert.equal(root.querySelector('[name=nlc_coupon]').value,'');
   assert.match(root.querySelector('[data-nlc-cart-totals]').textContent,/Partner savings.*25.00/);
-  assert.equal(root.querySelector('details').open,false);
+  assert.equal(root.querySelector('details.nlc-coupon').open,false);
  }finally{w.close();}
 });

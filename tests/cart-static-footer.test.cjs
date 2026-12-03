@@ -10,9 +10,9 @@ test('cart retains selected shipping protection without a duplicate checkbox or 
  assert.doesNotMatch(cart,/selected\.delete\('protection'\).*saveExtras/);
 });
 test('cart footer cannot scroll and product list can scroll',()=>{
- assert.match(css,/\.nlc-cart-checkout\{[^}]*overflow:visible/s);
- assert.doesNotMatch(css,/\.nlc-cart-checkout\{[^}]*overflow-y:auto/s);
- assert.match(css,/\.nlc-scrollable-items\{[^}]*overflow-y:auto/s);
+ assert.match(css,/\.nlc-cart-checkout\s*\{[^}]*overflow:visible/s);
+ assert.doesNotMatch(css,/\.nlc-cart-checkout\s*\{[^}]*overflow-y:auto/s);
+ assert.match(css,/\.nlc-scrollable-items\s*\{[^}]*overflow-y:auto/s);
 });
 test('wallet branding, payment amount and delivery estimate appear in cart',()=>{
  assert.match(cart,/nlc-google-mark/);

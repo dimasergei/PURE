@@ -202,6 +202,13 @@ test('one-page guest checkout keeps contact, delivery and payment together throu
   form.elements[name].value=value;
  }
  const pay=root.querySelector('[data-nlx-place]');
+ const preferences=form.querySelector('.nlx-preferences');
+ preferences.open=true;form.elements.billing_same.click();preferences.open=false;
+ pay.click();await settle();
+ assert.equal(orders.length,0);
+ assert.equal(preferences.open,true);
+ assert.equal(w.document.activeElement,form.elements.billing_line1);
+ form.elements.billing_same.click();
  pay.click();pay.click();await settle();
  assert.equal(orders.length,1);
  assert.equal(orders[0].action,'quote');

@@ -721,7 +721,10 @@
      const method=selectedMethod();
      if(!method||!currentPreview||loadingPreview||onePayment||lastPlaced||!form.elements.ruo?.checked||!form.elements.responsibility?.checked)return;
      if(singlePage){
-      if(!form.reportValidity())return;
+      const invalid=form.querySelector(':invalid');
+      const disclosure=invalid?.closest('details:not([open])');
+      if(disclosure)disclosure.open=true;
+      if(!form.reportValidity()){invalid?.focus();return;}
       if(!supported.includes(shippingCountry())){note('Choose a supported shipping destination.',true);return;}
       keepShipping();
       state.note=form.elements.note.value.trim();
