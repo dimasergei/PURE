@@ -39,7 +39,7 @@ html:has(#oc-workflow[open]), html:has(#ap-cart-dialog[open]) { overflow: hidden
 #ap-cart-dialog .ap-dialog-head { min-height: 60px; border-bottom: 1px solid #242426; background: #0d0d0d; }
 #ap-cart-dialog .ap-dialog-head h2 { color: white; font-weight: 550; letter-spacing: -.04em; }
 #ap-cart-dialog .ap-dialog-head button { min-width: 44px!important; min-height: 44px!important; border: 1px solid #39393d!important; color: #fff!important; background: #141416!important; }
-#ap-cart-dialog .nlc-proceed { min-height: 44px; display: grid; align-items: center; }
+#ap-cart-dialog .nlc-proceed { box-sizing: border-box; display: block; min-height: 44px; padding-block: 11px; line-height: 20px; text-align: center; }
 @keyframes oc-sheet-enter { from { transform: translateX(7%); opacity: .01; } to { transform: translateX(0); opacity: 1; } }
 @media (max-width: 700px) { .oc-sheet { width: 100vw; border: 0; } .oc-bar { min-height: 54px; padding-top: max(5px, env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) { .oc-sheet[open], #ap-cart-dialog[open] { animation: none; } }
@@ -70,6 +70,8 @@ html:has(#oc-workflow[open]), html:has(#ap-cart-dialog[open]) { overflow: hidden
   border-color: #454547 !important;
   color: #f5f5f5 !important;
 }
+#ap-cart-dialog .nlc-cart-totals .nlc-protection-static,
+#ap-cart-dialog .nlc-protection-static :is(span, strong, b) { color: #efeff0 !important; }
 #ap-cart-dialog .nlc-rec button { min-height: 34px; padding-inline: 12px; }
 #ap-cart-dialog .nlc-proceed, #ap-cart-dialog .nlc-empty-intro .ap-button {
   background: #f5f5f3 !important; border: 1px solid #fff !important; color: #101011 !important; letter-spacing: -.015em;
