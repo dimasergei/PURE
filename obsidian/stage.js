@@ -377,6 +377,8 @@
       hero.removeAttribute('data-vial-handoff');
       stage.removeAttribute('data-vial-handoff');
       heroArt.style.removeProperty('opacity');
+      hero.style.removeProperty('--ob-departure-ink');
+      hero.removeAttribute('data-copy-cleared');
       flightSource = null;
     }
 
@@ -409,16 +411,22 @@
       const sourceWidth = fallback ? sourceHeight * 365 / 863 : source.w * fit;
       const h = sourceHeight * (1 - t) + vialHeight * t;
       const w = sourceWidth * (1 - t) + vialHeight * 365 / 863 * t;
-      const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.56, .86, p) : 0;
-      const face = Math.cos(turn * Math.PI);
+      // Keep a cylindrical outline while the branded surface turns into view.
+      // Both faces share the cap/base registration throughout the material blend.
+      const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.63, .79, p) : 0;
       const x = fromX + (toX - fromX) * t, y = fromY + (toY - fromY) * t;
       const lean = fallback ? -9 * (1 - t) : Math.sin(t * Math.PI) * -6;
-      const scaleX = w / flightCanvas.width * Math.max(.10, Math.abs(face));
+      const scaleX = w / flightCanvas.width * (1 - .07 * Math.sin(turn * Math.PI));
       flight.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotate(' + lean.toFixed(2) + 'deg) scale(' + scaleX.toFixed(6) + ',' + (h / flightCanvas.height).toFixed(6) + ') translate(-50%,-50%)';
       flight.style.opacity = source.depthActive ? smooth(0, lift, p).toFixed(3) : '1';
-      flightCanvas.style.visibility = face > 0 ? 'visible' : 'hidden';
-      flightPhoto.style.visibility = face > 0 ? 'hidden' : 'visible';
+      flightCanvas.style.visibility = turn === 1 ? 'hidden' : 'visible';
+      flightPhoto.style.visibility = turn === 0 ? 'hidden' : 'visible';
+      flightCanvas.style.opacity = (1 - turn).toFixed(3);
+      flightPhoto.style.opacity = turn.toFixed(3);
       heroArt.style.opacity = (1 - smooth(0, lift, p)).toFixed(3);
+      const copyInk = 1 - smooth(.025, .17, p);
+      hero.style.setProperty('--ob-departure-ink', copyInk.toFixed(3));
+      hero.toggleAttribute('data-copy-cleared', copyInk === 0);
       hero.setAttribute('data-vial-handoff', '');
       stage.setAttribute('data-vial-handoff', '');
       flight.hidden = false;

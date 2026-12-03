@@ -115,6 +115,16 @@ test('one hero vial travels to the real first slot and follows the same poses in
       assert.equal(f.flight.hidden, false);
       assert.equal(f.showcase.hasAttribute('data-vial-handoff'), true);
       assert.equal(f.canvas.style.visibility, 'visible');
+      f.heroScroll(.72);
+      const photo = f.flight.querySelector('img');
+      const surface = () => [f.flight.style.transform, f.canvas.style.opacity, photo.style.opacity];
+      const turning = surface();
+      const [, sx, sy] = f.flight.style.transform.match(/scale\(([-.\d]+),([-.\d]+)\)/);
+      const diameter = Number(sx) * f.canvas.width, length = Number(sy) * f.canvas.height;
+      assert.ok(diameter / length > .30, 'The turning bottle retains a cylindrical silhouette');
+      assert.ok(Number(photo.style.opacity) > 0 && Number(photo.style.opacity) < 1);
+      assert.ok(Math.abs(Number(f.canvas.style.opacity) + Number(photo.style.opacity) - 1) < .002);
+      if (width <= 760) assert.ok(f.host.hasAttribute('data-copy-cleared'));
       f.heroScroll(.9999);
       const [x, y] = translation(f.flight);
       const scale = f.flight.style.transform.match(/scale\(([-.\d]+),([-.\d]+)\)/);
@@ -126,10 +136,13 @@ test('one hero vial travels to the real first slot and follows the same poses in
       f.heroScroll(1);
       assert.equal(f.showcase.hasAttribute('data-vial-handoff'), false);
       assert.equal(f.flight.hidden, true);
+      f.heroScroll(.72);
+      assert.deepEqual(surface(), turning);
       f.heroScroll(.42);
       assert.equal(f.flight.style.transform, midway);
       f.heroScroll(0);
       assert.equal(f.flight.hidden, true);
+      assert.equal(f.host.hasAttribute('data-copy-cleared'), false);
     } finally { f.close(); }
   }
 });
