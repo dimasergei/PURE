@@ -34,8 +34,9 @@
       "keyframePrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop. Photorealistic still keyframe with generous edge clearance.",
       "motionPrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop.",
       "keyframeJobId": "f94cbae9-8822-4528-9a59-521bd988ec0e",
-      "videoJobId": null,
-      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png"
+      "videoJobId": "4d7b7244-1488-4e1d-a310-545a1920c0cd",
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png",
+      "videoStatus": "waiting"
     },
     "card": {
       "aspectRatio": "1:1",
@@ -43,7 +44,8 @@
       "motionPrompt": "Brushed matte-black anodized titanium membership card resting diagonally on dark carbon slate with recessed dark-chrome beveled edges, zero text, slow left-to-right specular metallic light glint, static camera, seamless loop.",
       "keyframeJobId": "929ff51a-8bb6-4c7f-bb81-37e95b8d0784",
       "videoJobId": null,
-      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014124_929ff51a-8bb6-4c7f-bb81-37e95b8d0784.png"
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014124_929ff51a-8bb6-4c7f-bb81-37e95b8d0784.png",
+      "videoStatus": "not_submitted"
     }
   }
 }

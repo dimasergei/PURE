@@ -1,0 +1,50 @@
+/* A single accent for state and focus, with neutral primary purchase actions. */
+:is(body.ob-site, body.ob-shell) {
+  --ob-accent:#a4c5ff;
+  --ob-accent-edge:#648bd0;
+  --ob-accent-wash:#a4c5ff12;
+}
+:is(body.ob-site, body.ob-shell) :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible {
+  outline:2px solid var(--ob-accent);
+  outline-offset:4px;
+}
+:is(.ob-site,.ob-shell) .ob-nav a[aria-current]::after { background:var(--ob-accent); box-shadow:0 0 9px #a4c5ff36; }
+:is(.ob-site,.ob-shell) .ob-readline { background:var(--ob-accent-edge); }
+.ob-site .oc-filters button[aria-pressed=true] { color:var(--ob-accent); border-color:var(--ob-accent-edge); }
+.ob-site .oc-variants button[aria-pressed=true] { box-shadow:inset 0 -2px var(--ob-accent-edge); }
+.ob-site :is(.oc-detail-doc,.oc-detail-more) { color:var(--ob-accent)!important; text-decoration-color:#a4c5ff80; }
+.ob-site :is(.oc-detail-doc,.oc-detail-more):hover { color:#d5e3ff!important; }
+.ob-site .pg-plan-terms-link { color:var(--ob-accent); text-decoration-color:#a4c5ff80; }
+.ob-site .pg-frequency input:checked + span { border-color:var(--ob-accent-edge); }
+.ob-site .pg-tiers button[aria-pressed=true] { border-color:var(--ob-accent-edge); }
+.ob-site :is(#pg-plan-status:not(:empty),#pg-bulk-guidance:not(:empty)) { border-left:2px solid var(--ob-accent-edge); padding-left:12px; }
+:is(.ob-site,.ob-shell) :is(input[type=checkbox],input[type=radio]) { accent-color:var(--ob-accent); }
+.ob-site .obc-form :is(input,textarea,select):focus { border-color:var(--ob-accent); }
+
+/* The GPU layer replaces only decorative photographs, after its first frame. */
+.ob-depth-canvas { position:absolute; inset:0; z-index:3; display:block; width:100%; height:100%; pointer-events:none; opacity:0; }
+.ob-depth-ready :is(.ob-arc,.ob-orbit-line,.ob-floor) { visibility:hidden; }
+.ob-depth-ready .ob-stage-glow { background:radial-gradient(ellipse at 42% 45%,#2b2d33 0%,#17181c 36%,#080809 71%); }
+.ob-depth-ready .ob-stage-type span { filter:drop-shadow(0 10px 24px #0005); }
+
+/* Keep decorative depth out of text and form hit areas. */
+.ob-site .oc-photo { --ob-light-x:50%; --ob-light-y:35%; perspective:1000px; isolation:isolate; background:radial-gradient(ellipse at var(--ob-light-x) var(--ob-light-y),#24262c 0%,#141518 40%,#0a0a0c 76%); border-color:#303136; box-shadow:inset 0 1px 0 #ffffff0c,0 12px 26px #0002; }
+.ob-site .oc-photo::after { content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit; z-index:2; background:radial-gradient(ellipse at var(--ob-light-x) var(--ob-light-y),#e5ecff09,transparent 56%); }
+.ob-site .oc-photo .oc-object { transform:translateY(-2%) rotateX(var(--ob-tilt-x,0deg)) rotateY(var(--ob-tilt-y,0deg)) translateZ(12px); transform-style:preserve-3d; transition:transform .28s cubic-bezier(.2,.7,.2,1); }
+.ob-site .oc-photo .oc-object img { filter:drop-shadow(9px 17px 12px #0009); }
+.ob-site .obc-card-stage { perspective:1200px; }
+.ob-site .obc-card-stage .scene-media { perspective:1200px; }
+/* GSAP owns the scene wrapper's scroll transform; pointer tilt belongs to its media. */
+.ob-site .obc-card-stage .scene-media > :is(img,video) { transform-origin:50% 38%; transform:rotateX(var(--ob-tilt-x,0deg)) rotateY(var(--ob-tilt-y,0deg)) scale(1.025); transition:transform .35s cubic-bezier(.2,.7,.2,1); }
+.ob-site :is(.pg-panel,.pg-builder,.obc-calculator) { box-shadow:inset 0 1px 0 #ffffff09,0 18px 52px #0002; }
+.ob-site .obc-bento > div { border-color:#2a2b30; }
+@media(hover:hover) and (pointer:fine) {
+  .ob-site .oc-photo:hover { border-color:#565e6e; }
+  .ob-site .ob-stage-controls button:hover { border-color:var(--ob-accent); box-shadow:0 0 0 3px var(--ob-accent-wash); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ob-depth-canvas { display:none; }
+  .ob-depth-ready :is(.ob-arc,.ob-orbit-line,.ob-floor) { visibility:visible; }
+  .ob-site .oc-photo .oc-object { transform:translateY(-2%); transition:none; }
+  .ob-site .obc-card-stage .scene-media > :is(img,video) { transform:none; transition:none; }
+}

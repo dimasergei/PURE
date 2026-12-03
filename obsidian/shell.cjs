@@ -59,7 +59,7 @@ function applyShell(source) {
   if (productPage || localPage) doc.body.classList.add('ob-store-page', productPage ? 'ob-product-page' : 'ob-local-page');
   canonicalizeLinks(doc);
   doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#050505');
-  for (const name of ['page', 'closing', 'commerce', ...(productPage || localPage ? ['store-pages'] : [])]) {
+  for (const name of ['page', 'closing', 'commerce', ...(productPage || localPage ? ['store-pages'] : []), 'depth']) {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
     css.href = '/obsidian/' + name + '.css';

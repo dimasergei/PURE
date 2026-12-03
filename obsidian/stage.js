@@ -34,7 +34,7 @@
     const studyStart = .65;
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
     let readoutState, assemblyTrigger;
-    let reveal = 0, revealTarget = 0;
+    let reveal = 0, revealTarget = 0, assemblyProgress = 1;
 
     function requestFrame() {
       if (!raf) raf = requestAnimationFrame(frame);
@@ -131,6 +131,10 @@
       callout.style.opacity = Math.max(studyInk, productInk).toFixed(3);
       callout.style.transform = 'translate3d(' + ((1 - captionEnvelope) * reveal * 14).toFixed(2) + 'px,0,0)';
       setReadout();
+      // The optional geometric scene consumes the exact same selection and
+      // assembly state as the accessible photograph fallback.
+      stage.pureDepthFrame = { current, progress:sceneProgress, reveal, assembly:assemblyProgress };
+      stage.dispatchEvent(new CustomEvent('pure:stage-frame', {detail:stage.pureDepthFrame}));
     }
 
     function frame(time) {
@@ -219,6 +223,7 @@
     // The offsets belong to the photographed parts, so moving the whole vial along the arc
     // leaves the joints aligned. One scroll position always produces the same assembly state.
     function assemble(progress) {
+      assemblyProgress = progress;
       const left = 1 - smooth(.04, .89, progress);
       const neck = 1 - smooth(0, .77, progress);
       const base = 1 - smooth(0, .63, progress);
@@ -237,6 +242,7 @@
           'translate3d(' + x.toFixed(3) + '%,' + y.toFixed(3) + '%,0) rotate(' + rotation.toFixed(3) + 'deg)';
         part.style.transformOrigin = i === 0 ? '50% 19%' : i === 1 ? '50% 25%' : '50% 66%';
       });
+      requestFrame();
     }
 
     function measure() {

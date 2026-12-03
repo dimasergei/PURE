@@ -10,7 +10,7 @@ const programs = require('./programs.cjs');
 const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
-const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce'];
+const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth'];
 const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
 const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
 
@@ -110,6 +110,16 @@ function build(outputDir = path.resolve('public-build')) {
       copyAndLoad(file, path.join(__dirname, file));
     }
   }
+  // Bundle only the geometry/renderer used by the lazy product scene. The
+  // storefront does not load this module until the product stage approaches.
+  require('esbuild').buildSync({
+    entryPoints:[path.join(__dirname, 'depth-stage.js')],
+    outfile:path.join(target, 'depth-stage.js'),
+    bundle:true, minify:true, format:'esm', platform:'browser', target:'es2022',
+    nodePaths:(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean),
+    legalComments:'eof'
+  });
+  fs.copyFileSync(path.resolve(path.dirname(require.resolve('three')), '..', 'LICENSE'), path.join(target, 'three-LICENSE.txt'));
   commerce.prepareCheckout(outputDir);
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
