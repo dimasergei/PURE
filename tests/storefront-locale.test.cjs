@@ -35,7 +35,7 @@ function page({html=defaultHTML,stored={},countryData=country(),rateData=rates()
  if(clock){
   const RealDate=w.Date;
   w.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
-  w.setTimeout=(callback,delay)=>{const id=++timerId;timers.set(id,{callback,delay});return id;};
+  w.setTimeout=(callback,delay)=>{const id=++timerId;timers.set(id,{callback,delay,at:now+delay});return id;};
   w.clearTimeout=id=>timers.delete(id);
  }
  w.fetch=async(url,options)=>{requests.push({url:String(url),options});if(fetcher)return fetcher(String(url),options);return response(String(url).endsWith('=country')?countryData:rateData);};
@@ -47,6 +47,11 @@ function page({html=defaultHTML,stored={},countryData=country(),rateData=rates()
  return{dom,w,requests,identities,timers,advance:milliseconds=>{now+=milliseconds;}};
 }
 async function initialized(options){const env=page(options);await env.w.AltaLocale.ready;await tick();return env;}
+async function advanceTimers(env,milliseconds){
+ env.advance(milliseconds);
+ for(const[id,timer]of [...env.timers])if(timer.at<=env.w.Date.now()){env.timers.delete(id);timer.callback();}
+ await tick();
+}
 function markup(env,cents=1999,options={}){
  const host=env.w.document.getElementById('prices');host.innerHTML=env.w.AltaLocale.price(cents,options)+env.w.AltaLocale.currencyCode()+env.w.AltaLocale.estimateNote();return host;
 }
@@ -156,6 +161,80 @@ test('a failed country request leaves Automatic in USD while still offering the 
   assert.equal(env.w.AltaLocale.preference,'auto');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');
   assert.equal(env.w.document.getElementById('currency-select').options.length,31);
   await env.w.AltaLocale.setCurrency('JPY');assert.equal(env.w.AltaLocale.effectiveCurrency,'JPY');assertDocumentIntact(env);
+ }finally{env.dom.window.close();}
+});
+
+test('one delayed recovery restores estimates after the server backoff and allows the provider deadline plus transit',async()=>{
+ let attempts=0,retrySignal;const pending=defer(),countryPending=defer();
+ const env=page({stored:{'ap-currency':'CAD'},clock:true,fetcher:(url,options)=>{
+  if(url.endsWith('=country'))return countryPending.promise;
+  if(++attempts===1)throw Error('Temporary rate failure');
+  retrySignal=options.signal;
+  return pending.promise;
+ }});
+ try{
+  await tick();assert.equal(attempts,1);
+  countryPending.resolve(response(country()));await env.w.AltaLocale.ready;
+  assert.equal(attempts,1,'A late country response cannot bypass the scheduled recovery backoff');
+  const host=markup(env),input=env.w.document.getElementById('quantity');input.value='12';
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');assert.equal(host.querySelector('.pure-price-value').textContent,'$19.99');
+  await advanceTimers(env,59999);assert.equal(attempts,1,'Do not retry while the provider is in backoff');
+  await advanceTimers(env,1);assert.equal(attempts,2);
+  await advanceTimers(env,10000);assert.equal(retrySignal.aborted,false,'A response after the eight-second provider budget can still arrive');
+  pending.resolve(response(rates()));await tick();
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(host.querySelector('.pure-price-value').textContent,'$27.99');
+  assert.equal(host.querySelector('.pure-price').dataset.usdCents,'1999');assert.equal(input.value,'12');
+  assert.equal(env.w.document.getElementById('checkout-usd').textContent,'USD 119.99');
+  assert.equal(env.w.document.getElementById('checkout-cad').textContent,'CAD 168.42');
+  assertDocumentIntact(env);
+ }finally{env.dom.window.close();}
+});
+
+test('an invalid recovery response stays in USD and exhausts automatic retries',async()=>{
+ let attempts=0;
+ const env=await initialized({clock:true,fetcher:url=>{
+  if(url.endsWith('=country'))return response(country());
+  attempts++;
+  return response(attempts===1?rates({status:'unavailable'}):rates({rates:{...rates().rates,CAD:-1}}));
+ }});
+ try{
+  const host=markup(env);
+  await advanceTimers(env,60000);assert.equal(attempts,2);
+  await advanceTimers(env,600000);assert.equal(attempts,2,'A failed recovery cannot create a polling loop');
+  env.w.document.dispatchEvent(new env.w.Event('visibilitychange'));await tick();
+  assert.equal(attempts,2,'Visibility notifications cannot replenish an exhausted retry');
+  assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,'$19.99');
+  assert.match(env.w.document.getElementById('currency-display-status').textContent,/CAD estimates unavailable · showing USD/);
+ }finally{env.dom.window.close();}
+});
+
+test('a pending rate recovery pauses while hidden and resumes once visible',async()=>{
+ let attempts=0;
+ const env=await initialized({clock:true,fetcher:url=>{
+  if(url.endsWith('=country'))return response(country());
+  if(++attempts===1)throw Error('Temporary rate failure');
+  return response(rates());
+ }});
+ try{
+  let visibility='hidden';Object.defineProperty(env.w.document,'visibilityState',{get:()=>visibility});
+  env.w.document.dispatchEvent(new env.w.Event('visibilitychange'));
+  await advanceTimers(env,61000);assert.equal(attempts,1,'Hidden pages do not fetch recovery rates');
+  visibility='visible';env.w.document.dispatchEvent(new env.w.Event('visibilitychange'));
+  await advanceTimers(env,1);assert.equal(attempts,2);assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+ }finally{env.dom.window.close();}
+});
+
+test('choosing USD cancels a pending rate recovery',async()=>{
+ let attempts=0;
+ const env=await initialized({clock:true,fetcher:url=>{
+  if(url.endsWith('=country'))return response(country());
+  attempts++;throw Error('Temporary rate failure');
+ }});
+ try{
+  await env.w.AltaLocale.setCurrency('USD');await advanceTimers(env,61000);
+  assert.equal(attempts,1);assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');
+  assert.equal(env.w.document.getElementById('currency-display-status').textContent,'Catalog prices in USD.');
  }finally{env.dom.window.close();}
 });
 

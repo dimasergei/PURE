@@ -270,6 +270,7 @@
   let suggestedCurrency = "USD", detectedCountry = null, welcome = null;
   let language = languages.includes(read("ap-language", "en")) ? read("ap-language", "en") : "en";
   let rateData = null, rateRequest = null, loadingRates = false, expiryTimer = 0;
+  let rateRetryTimer = 0, rateRetryAt = 0, rateRetryUsed = false;
   const listeners = new Set(), boundControls = new WeakSet(), controlOptions = new WeakMap();
   const t = (key, fallback) => extendedTranslations[language]?.[key] || translations[language][key] || translations.en[key] || fallback || key;
   const displayCopy = {
@@ -379,9 +380,9 @@
     const lang=document.querySelector("#language-select");if(lang)lang.value=language;
     updateControls();refreshPrices();
   };
-  async function fetchJSON(url,cache="no-store"){
+  async function fetchJSON(url,cache="no-store",timeoutMs=8000){
     const controller=typeof AbortController==="function"?new AbortController():null;
-    const timeout=setTimeout(()=>controller?.abort(),8000);
+    const timeout=setTimeout(()=>controller?.abort(),timeoutMs);
     try{const response=await fetch(url,{cache,credentials:"omit",...(controller?{signal:controller.signal}:{})});if(!response.ok)throw Error("Display information unavailable");return await response.json();}
     finally{clearTimeout(timeout);}
   }
@@ -390,17 +391,37 @@
     if(!rateData)return;
     expiryTimer=setTimeout(()=>{notify("rates");if(currency!=="USD")loadRates(true);},Math.max(1,rateData.expires-Date.now()+1));
   }
+  function resetRateRetry(){
+    clearTimeout(rateRetryTimer);rateRetryTimer=0;rateRetryAt=0;rateRetryUsed=false;
+  }
+  function scheduleRateRetry(){
+    clearTimeout(rateRetryTimer);rateRetryTimer=0;
+    if(!rateRetryAt||currency==="USD"||document.visibilityState!=="visible")return;
+    rateRetryTimer=setTimeout(()=>{
+      rateRetryTimer=0;
+      if(currency==="USD"||document.visibilityState!=="visible")return;
+      rateRetryAt=0;rateRetryUsed=true;loadRates(true);
+    },Math.max(1,rateRetryAt-Date.now()));
+  }
   function loadRates(force=false){
     if(rateRequest)return rateRequest;
+    if(currency==="USD")return Promise.resolve(false);
+    if(rateRetryAt){scheduleRateRetry();return Promise.resolve(false);}
     if(!force&&validRates())return Promise.resolve(true);
     loadingRates=true;updateControls();refreshPrices();
     rateRequest=(async()=>{
       try{
-        const data=await fetchJSON('/api/customer-config?display_locale=rates','default');
+        // Leave room for the server's eight-second provider deadline and transit.
+        const data=await fetchJSON('/api/customer-config?display_locale=rates','default',15000);
         const validated=validateRates(data);if(!validated)throw Error("Rates unavailable");
-        rateData=validated;currencies=validated.supported;scheduleExpiry();return true;
+        rateData=validated;currencies=validated.supported;resetRateRetry();scheduleExpiry();return true;
       }catch{
-        if(!validRates()){rateData=null;clearTimeout(expiryTimer);expiryTimer=0;}
+        if(!validRates()){
+          rateData=null;clearTimeout(expiryTimer);expiryTimer=0;
+          // One recovery attempt, after the provider's failure backoff. Hidden
+          // pages retain the deadline without making background requests.
+          if(!rateRetryUsed&&currency!=="USD"){rateRetryAt=Date.now()+60000;scheduleRateRetry();}
+        }
         return false;
       }finally{loadingRates=false;rateRequest=null;notify("rates");}
     })();
@@ -410,6 +431,7 @@
     if(next!=="auto"&&!currencies.includes(next))return;
     preference=next==="auto"?"auto":"manual";
     currency=preference==="auto"?suggestedCurrency:next;
+    resetRateRetry();
     write("ap-currency-mode",preference);write("ap-currency",currency);
     notify("currency");
     if(currency!=="USD")await loadRates();
@@ -454,10 +476,17 @@
       if(controls)updateControls();
     }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-usd-cents","data-price-code","data-price-base","data-price-trim-whole"]});
   }
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currency!=="USD"&&!validRates()){notify("rates");loadRates(true);}});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState!=="visible"){clearTimeout(rateRetryTimer);rateRetryTimer=0;return;}
+    if(currency!=="USD"&&!validRates()){
+      notify("rates");
+      if(rateRetryAt)scheduleRateRetry();else if(!rateRetryUsed)loadRates(true);
+    }
+  });
   window.addEventListener("storage",event=>{
     if(!["ap-currency","ap-currency-mode"].includes(event.key))return;
     const saved=read("ap-currency","");preference=read("ap-currency-mode","")==="auto"?"auto":currencyPattern.test(saved)?"manual":"auto";currency=preference==="auto"?suggestedCurrency:saved;
+    resetRateRetry();
     notify("currency");if(currency!=="USD")loadRates();
   });
   const countryReady=loadCountry();
