@@ -13,7 +13,7 @@
       "aspectRatio": "16:9",
       "keyframePrompt": "Commercial macro photograph of a sleek matte-black cylindrical glass research vial with a brushed anodized aluminum cap resting slightly off-center on wet dark obsidian stone, sharp silver-white rim lighting, #050505 pitch-black background with clean negative space on the right for typography, 8k photorealistic. Product occupies the left third. Anonymous editorial glass study, no labels or lettering.",
       "motionPrompt": "Slow, smooth macro dolly-in toward the vial while a subtle volumetric silver light beam sweeps across the matte-black surface. Rigid geometry, zero morphing, seamless ambient loop, 24fps.",
-      "keyframeJobId": null,
+      "keyframeJobId": "7a745a0e-01f4-4d29-9a8d-1573535fb6fb",
       "videoJobId": null
     },
     "showcase": {
@@ -21,20 +21,22 @@
       "keyframePrompt": "Floating matte-black dropper bottle and matching sealed glass vial tilted 15 degrees in zero gravity against a pure #000000 solid black void, crisp metallic specular reflections, zero background clutter. Precise silhouette, both fully inside frame, anonymous editorial packaging, no lettering.",
       "motionPrompt": "Smooth continuous 360-degree horizontal orbital camera rotation around the floating matte-black products on a pure #000000 black background, constant speed, rigid geometry, 24fps.",
       "keyframeJobId": "e212e6d5-747b-4951-8632-8eac1aac0157",
-      "videoJobId": null
+      "videoJobId": "379916d4-13c1-479b-acd2-501e7593396c",
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_e212e6d5-747b-4951-8632-8eac1aac0157.png"
     },
     "molecule": {
       "aspectRatio": "1:1",
       "keyframePrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop. Photorealistic still keyframe with generous edge clearance.",
       "motionPrompt": "Interlocking dark smoked-glass spheres and liquid chrome molecular bonds suspended in #050505 pitch-black space, subtle silver light caustics, slow ambient floating oscillation, static camera, seamless loop.",
       "keyframeJobId": "f94cbae9-8822-4528-9a59-521bd988ec0e",
-      "videoJobId": null
+      "videoJobId": null,
+      "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_f94cbae9-8822-4528-9a59-521bd988ec0e.png"
     },
     "card": {
       "aspectRatio": "1:1",
       "keyframePrompt": "Brushed matte-black anodized titanium membership card resting diagonally on dark carbon slate with recessed dark-chrome beveled edges, zero text, slow left-to-right specular metallic light glint, static camera, seamless loop. Photo-real material keyframe, full card visible.",
       "motionPrompt": "Brushed matte-black anodized titanium membership card resting diagonally on dark carbon slate with recessed dark-chrome beveled edges, zero text, slow left-to-right specular metallic light glint, static camera, seamless loop.",
-      "keyframeJobId": null,
+      "keyframeJobId": "929ff51a-8bb6-4c7f-bb81-37e95b8d0784",
       "videoJobId": null
     }
   }
