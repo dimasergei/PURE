@@ -276,7 +276,7 @@
       try {
         store.addItems([...items.values()]);
         status('Plan added to your cart.');
-        document.querySelector('.ap-header [data-action="cart"]')?.click();
+        document.querySelector('#oc-native-cart, .ap-header [data-action="cart"]')?.click();
       } catch (error) {
         status(error.message);
       }

@@ -55,7 +55,7 @@
  async function render(data){
   model=data;widget?.destroy();widget=null;$('native-form').hidden=true;
   const i=data.invoice,g=data.gateway,link=$('native-back');
-  if(guest&&link){link.href='/shop';link.textContent='← Continue shopping';}
+  if(guest&&link){link.href='/#products';link.textContent='← Continue shopping';}
   $('native-title').textContent=i.status==='paid'?'Payment confirmed':guest?'Order payment':'Invoice payment';
   $('native-reference').textContent=(guest&&i.order_number?i.order_number:'INV-'+i.id.toUpperCase())+' · '+(guest?(i.pickup && i.status==='delivered'?'Picked up':orderStatuses[i.status]||'Awaiting payment'):i.status);
   const pickup = $('native-pickup');

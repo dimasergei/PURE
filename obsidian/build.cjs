@@ -114,6 +114,7 @@ function build(outputDir = path.resolve('public-build')) {
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
   require('./account-finish.cjs')(outputDir);
+  require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   dom.window.close();
 }

@@ -38,7 +38,7 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
   };
   window.localStorage.setItem(planKey, JSON.stringify(draft));
   let opened = 0;
-  document.querySelector('.ap-header [data-action="cart"]').addEventListener('click', () => { opened += 1; });
+  document.querySelector('#oc-native-cart').addEventListener('click', () => { opened += 1; });
   window.eval(planner);
   document.dispatchEvent(new window.Event('DOMContentLoaded'));
   const get = selector => document.querySelector(selector);
@@ -200,7 +200,7 @@ test('the published storefront router leaves the dedicated plan page mounted', a
     await new Promise(resolve => setTimeout(resolve, 0));
     window.AltaStore.render();
     assert.ok(window.document.querySelector('#subscribe-and-save-main [data-pss-planner]'));
-    assert.equal(window.document.querySelector('a.ap-skip').getAttribute('href'), '#subscribe-and-save-main');
+    assert.equal(window.document.querySelector('a.ob-skip').getAttribute('href'), '#subscribe-and-save-main');
   } finally {
     window.close();
   }

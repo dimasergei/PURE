@@ -31,10 +31,10 @@ for(const file of retired)assert.equal(fs.existsSync(path.join(out,file)),false,
 for(const file of ['memberships.html','subscribe-and-save.html','research-builder.html','membership-terms.html','membership-experience.js','membership-checkout.js','research-builder-client.js'])assert.ok(fs.existsSync(path.join(out,file)),'Restored program artifact: '+file);
 const config=JSON.parse(fs.readFileSync('vercel.json','utf8'));
 assert.ok(config.rewrites.some(r=>r.source==='/memberships'));assert.ok(!config.redirects.some(r=>r.source==='/memberships'));
-assert.equal(config.redirects.find(r=>r.source==='/research-builder')?.destination,'/subscribe-and-save');
+assert.equal(config.redirects.find(r=>r.source==='/research-builder')?.destination,'/#subscribe');
 assert.equal(config.redirects.find(r=>r.source==='/research-checkout')?.destination,'/memberships');
-assert.ok(config.rewrites.some(r=>r.source==='/subscribe-and-save'));
-assert.ok(config.redirects.some(r=>r.source==='/offers'&&r.destination==='/shop'));
+assert.equal(config.redirects.find(r=>r.source==='/subscribe-and-save')?.destination,'/#subscribe');
+assert.ok(config.redirects.some(r=>r.source==='/offers'&&r.destination==='/#products'));
 const forbiddenCopy=/\bBOGO\b|buy\s+more.{0,15}get\s+more|shop\s+the\s+(?:BOGO\s+)?sale|Alta Gold|Alta Platinum|PURE GOLD|PURE PLATINUM/i;
 let pages=0;
 for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.html'))){

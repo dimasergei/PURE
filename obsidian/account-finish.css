@@ -20,7 +20,7 @@ html[data-pure-account] body.ap-site {
   font-family:'PURE Account',Archivo,Arial,sans-serif;
 }
 html[data-pure-account] body > :is(.ap-announcement,.pure-floating-shop) {display:none!important}
-html[data-account-sheet] body > :is(.ap-header,.ap-footer) {display:none!important}
+html[data-account-sheet] body > :is(.ap-header,.ap-footer,.ob-header,.obc-footer,.ob-skip) {display:none!important}
 html[data-pure-account] body > .ap-header {
   position:relative; top:auto; color:var(--ac-ink); background:#080809!important;
   border:0; border-bottom:1px solid var(--ac-rule); box-shadow:none;
@@ -90,8 +90,12 @@ html[data-pure-account] #account-root:has(#direct-overview-root) > h1 {display:n
   html[data-pure-account] #monthly-main {max-width:calc(1216px + 10vw);margin-inline:auto}
   html[data-pure-account] #account-root:has(>.account-nav)>*,html[data-pure-account] #monthly-main:has(.monthly-account-nav:not([hidden]))>* {grid-column:2;min-width:0}
   html[data-pure-account] #account-root > nav.account-nav,html[data-pure-account] #monthly-main > .monthly-account-nav:not([hidden]) {
-    grid-column:1;grid-row:1/span 12;position:sticky;top:18px;align-self:start;
+    grid-column:1;grid-row:1/span 12;position:sticky;top:calc(var(--ob-header,66px) + 18px);align-self:start;
   }
+}
+@media(min-width:861px) {
+  html[data-pure-account][data-account-sheet] #account-root > nav.account-nav,
+  html[data-pure-account][data-account-sheet] #monthly-main > .monthly-account-nav:not([hidden]) { top:18px; }
 }
 @media(max-width:860px) {
   html[data-pure-account] .ap-header .ap-header-main {width:calc(100% - 32px);min-height:60px;height:60px!important;gap:12px}

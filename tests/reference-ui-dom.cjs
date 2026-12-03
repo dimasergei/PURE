@@ -149,7 +149,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
  for(const route of ['/','/shop','/product/semaglutide?size=10mg','/product/bpc-157?size=10mg']){
   const {dom,d}=await setup(route,offer);
   const link=d.querySelector('.ap-announcement .pure-offer-trigger');
-  assert.equal(link.getAttribute('href'),'/shop?offer=second-unit');
+  assert.equal(link.getAttribute('href'),'/?offer=second-unit#products');
   assert.equal(link.textContent,'25% off the second unit on eligible pairs');
   assert.equal(d.querySelector('[data-pure-home-campaign]'),null,'no duplicate hero message');
   if(route.includes('/product/')){
@@ -436,8 +436,8 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
  {
   const {dom,d}=await setup('/track-order'),main=d.querySelector('#ap-main');
   const vercel=require('../vercel.json');
-  assert.equal(vercel.rewrites.find(rule=>rule.source==='/track-order')?.destination,'/track-order.html');
-  assert.equal(vercel.redirects.some(rule=>rule.source==='/track-order'),false);
+  assert.equal(vercel.rewrites.some(rule=>rule.source==='/track-order'),false);
+  assert.equal(vercel.redirects.find(rule=>rule.source==='/track-order')?.destination,'/account/purchases?view=tracking');
   const form=main.querySelector('#ap-track-order-form');
   assert.ok(form.querySelector('input[name="order_number"][required]'));
   assert.ok(form.querySelector('input[name="email"][type="email"][required]'));

@@ -7,6 +7,16 @@
   const sizes = p => (p?.variants || []).filter(v => Number.isFinite(v.price) && v.price > 0);
   const storageNote = 'Allow browser storage so your selections can carry over to checkout.';
 
+  function incomingSelection(store, section, allowed) {
+    if (location.hash !== '#' + section) return null;
+    const params = new URLSearchParams(location.search);
+    const id = params.get('product');
+    if (!id || !allowed.has(id)) return null;
+    const product = store.product(id);
+    const selected = params.has('size') ? variant(product, params.get('size')) : sizes(product)[0];
+    return selected ? {id, size:selected.size} : null;
+  }
+
   function setupBulk(store, pricing) {
     const form = $('#pg-bulk-form');
     const {compound, strength, quantity} = form.elements;
@@ -16,7 +26,9 @@
     const saved = store.normalizeLines(store.read(key, [])).filter(line => Array.from(compound.options).some(o => o.value === line.id));
     const tiers = pricing.TIERS.filter(t => t.bps > 0).sort((a,b) => a.min-b.min);
     const minimum = tiers[0].min;
-    const restored = saved.pop();
+    const incoming = incomingSelection(store, 'bulk-orders', new Set(Array.from(compound.options, option => option.value)));
+    const matching = incoming ? saved.findIndex(line => line.id === incoming.id && line.size === incoming.size) : -1;
+    const restored = incoming ? matching >= 0 ? saved.splice(matching,1)[0] : {...incoming,qty:minimum} : saved.pop();
     let extra = saved.map(packed);
     let order = [];
     let validOrder = false;
@@ -131,6 +143,13 @@
     const saved=store.read('pure-subscribe-plan-v1',[]);
     const checked = Array.isArray(saved) ? saved.filter(row=>approved.has(row?.id) && variant(store.product(row.id),row.size)).slice(0,60) : [];
     let ordinarySlots=checked.map(({id,size})=>({id,size}));
+    const incoming = incomingSelection(store, 'subscribe', approved);
+    if (incoming) {
+      const matching = ordinarySlots.findIndex(row => row.id === incoming.id && row.size === incoming.size);
+      if (matching >= 0) ordinarySlots.splice(matching,1);
+      else if (ordinarySlots.length) ordinarySlots.shift();
+      ordinarySlots.unshift(incoming);
+    }
     const savedStack=store.read('pure-member-stack-v1',{});
     let stackSlots=Array.isArray(savedStack?.lines) ? savedStack.lines.filter((row,i,list)=>approved.has(row?.id) && variant(store.product(row.id),row.size) && list.findIndex(r=>r?.id===row.id)===i).slice(0,4) : [];
     let monthlyState='loading';

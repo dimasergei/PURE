@@ -21,8 +21,8 @@ html[data-pure-finish] #account-root {
   background:#050505!important;
   color:var(--ck-ink)!important;
 }
-html[data-pure-finish] body > :is(.ap-announcement,.ap-header,.pure-floating-shop) { display:none!important; }
-html[data-pure-finish="sheet"] body > .ap-footer { display:none!important; }
+html[data-pure-finish] body > :is(.ap-announcement,.ap-header,.ob-header,.ob-skip,.pure-floating-shop) { display:none!important; }
+html[data-pure-finish="sheet"] body > :is(.ap-footer,.obc-footer) { display:none!important; }
 html[data-pure-finish] #ap-main-account {
   padding:clamp(24px,4vw,68px) clamp(20px,4.6vw,84px) 68px!important;
   min-height:75vh;

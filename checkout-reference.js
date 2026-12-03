@@ -54,7 +54,7 @@
    const empty=el('section','nlx-empty-state');
    const heading=el('h1','','Your cart is empty.');
    const link=el('a','ck-empty-cta','Explore catalog');
-   link.href='/shop';empty.append(heading,link);root.replaceChildren(empty);
+   link.href='/#products';empty.append(heading,link);root.replaceChildren(empty);
    if(document.activeElement===document.body){heading.tabIndex=-1;heading.focus({preventScroll:true});}
   }
   if(!cart.length){showEmpty();return;}

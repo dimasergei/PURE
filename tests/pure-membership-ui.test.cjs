@@ -86,7 +86,7 @@ test('account comparison prevents duplicate paid memberships while current tier 
   assert.equal(root.querySelectorAll('a[href^="/checkout?plan="]').length,0);
   assert.match(root.querySelector('.mx-card-white').textContent,/YOUR CURRENT TIER/);
   assert.match(root.querySelector('.mx-card-black').textContent,/after your current paid term ends/);
-  assert.ok(root.querySelector('a[href="/shop"]'));
+  assert.ok(root.querySelector('a[href="/#products"]'));
   dom.window.close();
 });
 test('configuration labels are escaped before rendering',() => {

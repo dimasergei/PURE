@@ -81,7 +81,7 @@ test('monthly checkout reopens the selected draft with a static strength and a o
   assert.match(env.find('[data-review]').textContent,/\$280\.00/);
   assert.match(env.find('[data-review]').textContent,/Express shippingFree/);
   assert.match(env.find('aside').textContent,/Three monthly deliveries/);
-  assert.ok(env.find('a[href="/subscribe-and-save"]'));
+  assert.ok(env.find('a[href="/#subscribe"]'));
   assert.deepEqual(env.actions().map(body=>body.action),['preview']);
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
@@ -107,7 +107,7 @@ test('an absent or invalid saved draft offers the planner without exposing invoi
     const env=setup(t,{draft});
     env.w.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'subscription',lines:items}));
     await env.render();
-    assert.ok(env.find('a[href="/subscribe-and-save"]'));
+    assert.ok(env.find('a[href="/#subscribe"]'));
     assert.equal(env.find('form'),null);
     assert.deepEqual(env.actions(),[]);
     assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);

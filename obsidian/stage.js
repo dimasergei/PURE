@@ -8,25 +8,6 @@
   };
 
   function start() {
-    const offer = document.querySelector('[data-ob-offer]');
-    if (offer) {
-      let expiryTimer;
-      function refreshOffer() {
-        clearTimeout(expiryTimer);
-        const holiday = window.PureCampaign?.holiday;
-        const end = Date.parse(holiday?.endsAt);
-        const active = Boolean(holiday?.eligibleVariants?.length) && end > Date.now();
-        offer.hidden = !active;
-        if (!active) return;
-        const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',timeZone:'America/Toronto'}).format(end - 1);
-        offer.textContent = 'Christmas BOGO · Buy one eligible vial, get one of the same unit free, automatically. Unlimited pairs through ' + date + '.';
-        expiryTimer = setTimeout(refreshOffer, Math.min(end - Date.now() + 5, 0x7fffffff));
-      }
-      window.addEventListener('pure:campaign', refreshOffer);
-      document.addEventListener('visibilitychange', refreshOffer);
-      refreshOffer();
-    }
-
     const stage = document.querySelector('.ob-showcase');
     if (!stage || stage.dataset.motionReady) return;
     stage.dataset.motionReady = 'true';

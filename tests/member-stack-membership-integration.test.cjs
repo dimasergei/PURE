@@ -11,7 +11,7 @@ test('the account hover menu has four destinations and the dashboard retains Mem
   const menu=page.window.document.querySelector('#ap-account-menu');
   assert.ok(menu);
   const links=Array.from(menu.querySelectorAll('a')).map(x=>[x.textContent.trim(),x.getAttribute('href')]);
-  assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]);
+  assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/account/purchases?view=tracking'],['Profile','/account/profile']]);
   page.window.close();
  }
  const {window}=new JSDOM('',{runScripts:'outside-only'});

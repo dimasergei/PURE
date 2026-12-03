@@ -115,7 +115,7 @@ test('guest card return confirms and displays the scoped order without starting 
  assert.deepEqual(requests.map(row=>row.init.method),['GET','POST','GET']);
  assert.equal(w.document.getElementById('native-title').textContent,'Payment confirmed');
  assert.match(w.document.getElementById('native-reference').textContent,/P00001042 · Paid/);
- assert.equal(w.document.getElementById('native-back').getAttribute('href'),'/shop');
+ assert.equal(w.document.getElementById('native-back').getAttribute('href'),'/#products');
  w.document.getElementById('native-refresh').click();await settle();
  assert.equal(requests.at(-1).init.method,'GET');
 });
@@ -227,7 +227,8 @@ test('empty one-page checkout offers a return to the catalog',async t=>{
  await w.DirectCheckout.checkout(root,null,null);
  assert.equal(root.querySelector('h1').textContent,'Your cart is empty.');
  assert.equal(root.querySelector('a').textContent,'Explore catalog');
- assert.equal(root.querySelector('a').pathname,'/shop');
+ assert.equal(root.querySelector('a').pathname,'/');
+ assert.equal(root.querySelector('a').hash,'#products');
 });
 
 for(const member of [false,true])test((member?'member':'guest')+' can pick up a US cart in Waterloo without a shipping address',async t=>{

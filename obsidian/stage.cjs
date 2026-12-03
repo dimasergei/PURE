@@ -21,10 +21,9 @@ function hero() {
       <p class="ob-kicker">Laboratory research compounds</p>
       <h1 id="ob-hero-title"><span><b>Cutting edge</b></span> <span><b>purity.</b></span></h1>
       <p class="ob-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>
-      <a class="ob-primary" href="#products">Explore Catalog <span aria-hidden="true">↘</span></a>
-      <p class="ob-hero-offer" data-ob-offer hidden></p>
+      <a class="ob-primary" href="#products">Explore Catalog</a>
     </div></div>
-    <div class="ob-hero-foot"><a class="ob-down" href="#products"><span aria-hidden="true">↓</span> Scroll to explore</a><span class="ob-photo-caption">Laboratory research only</span></div>
+    <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a><span class="ob-photo-caption">Laboratory research only</span></div>
   </section>`;
 }
 
@@ -65,7 +64,7 @@ function stage() {
   }).join('');
   return `<section class="ob-showcase" id="products" aria-labelledby="ob-stage-title"><div class="ob-sticky">
     <div class="ob-stage-glow" aria-hidden="true"></div>
-    <div class="ob-stage-top"><div><p class="ob-kicker">Product collection</p><h2 id="ob-stage-title">In focus.</h2></div><a href="#catalog">Shop the catalog <span aria-hidden="true">↘</span></a></div>
+    <div class="ob-stage-top"><div><p class="ob-kicker">Product collection</p><h2 id="ob-stage-title">In focus.</h2></div><a href="#catalog">Shop the catalog</a></div>
     <div class="ob-orbit" role="group" tabindex="0" aria-label="Featured research compounds. Swipe or use the left and right arrow keys to explore.">
       <div class="ob-film scene-media" data-scene="showcase" aria-hidden="true"></div>
       <div class="ob-stage-type" aria-hidden="true">${layers}</div>
@@ -77,8 +76,8 @@ function stage() {
     </div>
     <div class="ob-stage-foot"><div class="ob-stage-readout"><small data-stage-size>${first.size} · Research vial</small><h3 data-stage-name>${first.name}</h3></div>
       <div class="ob-stage-controls" role="group" aria-label="Change featured compound">
-        <button type="button" data-step="-1" aria-label="Previous compound">←</button>
-        <span data-counter aria-hidden="true">01 / 04</span><button type="button" data-step="1" aria-label="Next compound">→</button>
+        <button type="button" data-step="-1" aria-label="Previous compound"></button>
+        <span data-counter aria-hidden="true">01 / 04</span><button type="button" data-step="1" aria-label="Next compound"></button>
       </div>
     </div>
     <span class="ob-stage-announcement" role="status" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden"></span>

@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  // The top-level storefront owns the single drawer and its navigation.
+  if (window !== window.parent) return;
+
   const sheet = document.getElementById('oc-workflow');
   const nativeCart = document.getElementById('ap-cart-dialog');
   if (!sheet || !nativeCart) return;
@@ -11,7 +14,7 @@
   const nativeTrigger = document.getElementById('oc-native-cart');
   const storeOrigin = location.origin;
   const sections = new Map([
-    ['/', '#hero'], ['/shop', '#catalog'], ['/bulk-orders', '#bulk-orders'],
+    ['/', '#hero'], ['/shop', '#products'], ['/bulk-orders', '#bulk-orders'],
     ['/subscribe-and-save', '#subscribe'], ['/partner-program', '#partner'], ['/contact', '#contact'],
   ]);
   const workflows = new Set([
@@ -147,7 +150,17 @@
     let url;
     try { url = new URL(input, location.href); } catch { return null; }
     if (url.origin !== storeOrigin || url.username || url.password) return null;
-    const path = url.pathname.replace(/\.html$/i, '').replace(/\/$/, '') || '/';
+    let path = url.pathname.replace(/\.html$/i, '').replace(/\/$/, '') || '/';
+    if (path === '/' && url.hash === '#faq') {
+      path = '/faq';
+      url.pathname = path;
+      url.hash = '';
+    }
+    if (path === '/track-order') {
+      path = '/account/purchases';
+      url.pathname = path;
+      url.searchParams.set('view', 'tracking');
+    }
     if (!sections.has(path) && !workflows.has(path) && !/^\/(?:my-account|account|product)\/[\w/-]+$/.test(path)) return null;
     return { url, path };
   }
@@ -218,7 +231,7 @@
     if (!target) return;
     // Keep disclosures in their own window so the existing quote stays intact.
     if (link.target === '_blank') return;
-    if ((sections.has(target.path) && !target.url.search) || target.path === '/cart') {
+    if (sections.has(target.path) || target.path === '/cart' || target.path.startsWith('/product/')) {
       event.preventDefault();
       open(target.url.href, '', trigger);
     }
@@ -230,6 +243,11 @@
       const win = frame.contentWindow;
       const doc = frame.contentDocument;
       if (!doc || !doc.documentElement || win.location.origin !== storeOrigin) return;
+      const redirected = route(win.location.href);
+      if (redirected && sections.has(redirected.path)) {
+        open(redirected.url.href, '', trigger);
+        return;
+      }
       win.PureStorefrontPaymentNavigate = destination => {
         const url = new URL(destination, win.location.href);
         if (url.origin === storeOrigin) return win.location.assign(url.href);
@@ -237,9 +255,9 @@
         window.location.assign(url.href);
       };
       const css = doc.createElement('style');
-      css.textContent = 'body > .ap-header,body > .ap-footer,body > .ap-announcement,.ap-skip,.pure-floating-shop,.ap-mobile-menu{display:none!important}html{scroll-padding-top:0}body{margin:0!important}.account-page{padding-top:1rem!important}';
+      css.textContent = 'body > .ap-header,body > .ap-footer,body > .ob-header,body > .obc-footer,body > .ap-announcement,.ap-skip,.ob-skip,.pure-floating-shop,.ap-mobile-menu{display:none!important}html{scroll-padding-top:0}body{margin:0!important}.account-page{padding-top:1rem!important}';
       doc.head.append(css);
-      for (const chrome of doc.querySelectorAll('body > .ap-header, body > .ap-footer, body > .ap-announcement, .pure-floating-shop, .ap-skip')) {
+      for (const chrome of doc.querySelectorAll('body > .ap-header, body > .ap-footer, body > .ob-header, body > .obc-footer, body > .ap-announcement, .pure-floating-shop, .ap-skip, .ob-skip')) {
         chrome.style.setProperty('display', 'none', 'important');
       }
       doc.addEventListener('click', insideFrame);
@@ -272,12 +290,24 @@
   function open(input, title, source) {
     const target = route(input);
     if (!target || document.getElementById('ap-age-dialog')?.open) return false;
+    const sourceDialog = source?.closest?.('#ap-search-dialog[open],#ap-compare-dialog[open]');
+    if (sourceDialog) {
+      sourceDialog.close();
+      const restored = document.activeElement;
+      source = restored?.isConnected && restored !== document.body && !sourceDialog.contains(restored)
+        ? restored : document.querySelector('.ob-wordmark');
+    }
     if (target.path === '/cart') {
       openCart(source);
       return true;
     }
-    if (sections.has(target.path) && !target.url.search) {
-      turnToSection(target.path, target.url.hash || sections.get(target.path));
+    if (sections.has(target.path)) {
+      const hash = target.url.hash || sections.get(target.path);
+      if (target.url.search || !document.querySelector('#ob-main')) {
+        window.location.assign('/' + target.url.search + hash);
+      } else {
+        turnToSection(target.path, hash);
+      }
       return true;
     }
     if (target.path.startsWith('/product/')) {
@@ -359,7 +389,10 @@
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     const control = event.target.closest('a[href],button[data-commerce-open]');
     if (!control || control.target === '_blank' || control.hasAttribute('download')) return;
-    if (!control.hasAttribute('data-commerce-open') && !nativeCart.contains(control)) return;
+    const target = route(control.getAttribute('href'));
+    const productLink = target?.path.startsWith('/product/');
+    const discoveryLink = control.closest('#ap-search-dialog,#ap-compare-dialog');
+    if (!control.hasAttribute('data-commerce-open') && !nativeCart.contains(control) && !productLink && !discoveryLink) return;
     const url = control.getAttribute('href') || control.dataset.commerceOpen || '/cart';
     if (!open(url, control.dataset.commerceTitle, control)) return;
     event.preventDefault();

@@ -73,10 +73,6 @@
       "destination": "/account.html"
     },
     {
-      "source": "/shop",
-      "destination": "/shop.html"
-    },
-    {
       "source": "/product/:slug",
       "destination": "/product/:slug.html"
     },
@@ -89,20 +85,12 @@
       "destination": "/monthly-orders.html"
     },
     {
-      "source": "/bulk-orders",
-      "destination": "/bulk-orders.html"
-    },
-    {
       "source": "/coas",
       "destination": "/coas.html"
     },
     {
       "source": "/about",
       "destination": "/about.html"
-    },
-    {
-      "source": "/contact",
-      "destination": "/contact.html"
     },
     {
       "source": "/local",
@@ -117,24 +105,12 @@
       "destination": "/gift-cards.html"
     },
     {
-      "source": "/track-order",
-      "destination": "/track-order.html"
-    },
-    {
-      "source": "/partner-program",
-      "destination": "/partner-program.html"
-    },
-    {
       "source": "/memberships",
       "destination": "/memberships.html"
     },
     {
       "source": "/spin-and-save",
       "destination": "/spin-and-save.html"
-    },
-    {
-      "source": "/subscribe-and-save",
-      "destination": "/subscribe-and-save.html"
     },
     {
       "source": "/research-builder",
@@ -149,6 +125,66 @@
     "deploymentEnabled": false
   },
   "redirects": [
+    {
+      "source": "/shop",
+      "destination": "/#products",
+      "permanent": true
+    },
+    {
+      "source": "/shop.html",
+      "destination": "/#products",
+      "permanent": true
+    },
+    {
+      "source": "/bulk-orders",
+      "destination": "/#bulk-orders",
+      "permanent": true
+    },
+    {
+      "source": "/bulk-orders.html",
+      "destination": "/#bulk-orders",
+      "permanent": true
+    },
+    {
+      "source": "/subscribe-and-save",
+      "destination": "/#subscribe",
+      "permanent": true
+    },
+    {
+      "source": "/subscribe-and-save.html",
+      "destination": "/#subscribe",
+      "permanent": true
+    },
+    {
+      "source": "/partner-program",
+      "destination": "/#partner",
+      "permanent": true
+    },
+    {
+      "source": "/partner-program.html",
+      "destination": "/#partner",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/#contact",
+      "permanent": true
+    },
+    {
+      "source": "/contact.html",
+      "destination": "/#contact",
+      "permanent": true
+    },
+    {
+      "source": "/track-order",
+      "destination": "/account/purchases?view=tracking",
+      "permanent": true
+    },
+    {
+      "source": "/track-order.html",
+      "destination": "/account/purchases?view=tracking",
+      "permanent": true
+    },
     {
       "source": "/local.html",
       "destination": "/local",
@@ -176,7 +212,7 @@
     },
     {
       "source": "/research-subscriptions",
-      "destination": "/subscribe-and-save",
+      "destination": "/#subscribe",
       "permanent": false
     },
     {
@@ -191,12 +227,12 @@
     },
     {
       "source": "/research-builder.html",
-      "destination": "/subscribe-and-save",
+      "destination": "/#subscribe",
       "permanent": false
     },
     {
       "source": "/research-builder",
-      "destination": "/subscribe-and-save",
+      "destination": "/#subscribe",
       "permanent": false
     },
     {
@@ -206,12 +242,12 @@
     },
     {
       "source": "/offers",
-      "destination": "/shop",
+      "destination": "/#products",
       "permanent": true
     },
     {
       "source": "/offers.html",
-      "destination": "/shop",
+      "destination": "/#products",
       "permanent": true
     },
     {
@@ -265,7 +301,7 @@
       "statusCode": 301
     },
     {
-      "source": "/:page(about|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
+      "source": "/:page(about|cart|checkout|coas|faq|gift-cards|memberships|monthly-orders|spin-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
       "destination": "/:page",
       "statusCode": 301
     }

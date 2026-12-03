@@ -63,8 +63,11 @@
   }
   addEventListener('scroll',requestNav,{passive:true});
   addEventListener('resize',requestNav,{passive:true});
-  new ResizeObserver(requestNav).observe(document.querySelector('#ob-main'));
+  const main = document.querySelector('#ob-main') || document.querySelector('main');
+  if (main) new ResizeObserver(requestNav).observe(main);
   updateNav();
+  // Account and service pages share the navigation, but not the home scenes.
+  if (!document.querySelector('#ob-main')) return;
   const scenes=[...document.querySelectorAll('[data-scene]')];
   const molecule=document.querySelector('[data-scene="molecule"]');
   if(molecule){

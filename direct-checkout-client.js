@@ -136,8 +136,8 @@
     if(stack&&(cart.length!==4||new Set(cart.map(item=>item.id)).size!==4||cart.some(item=>item.qty!==1)))throw Error('Choose four different compounds in your Member Stack first.');
    const stackQuote=stack?await api(auth,{action:'quote',mode:'member_stack',items:cart.map(({id,size,qty})=>({id,size,qty}))},'stack-quote'):null;
    const builder=params.get('source')==='storefront'?'/#subscribe':'/account/membership#member-stack';
-   root.innerHTML='<div class="dc-topline"><a href="'+(stack?builder:bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
-   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/bulk-orders':'/shop'));return;}
+   root.innerHTML='<div class="dc-topline"><a href="'+(stack?builder:bulk?'/#bulk-orders':'/#products')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
+   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/#bulk-orders':'/#products'));return;}
    const methods=data.methods.filter(method=>(method.sale_scope==='both'||method.sale_scope==='goods')&&paymentKind(method)&&(!stack||['card','crypto'].includes(paymentKind(method))));
    const profile=user?.user_metadata?.alta_profile||{},address=profile.shipping||{};
    const form=node('form');form.className='ap-form dc-form';form.dataset.bulkOrder=String(bulk);form.dataset.expressBulk=String(bulk);form.dataset.memberStack=String(stack);
@@ -199,7 +199,7 @@
     const note=node('p','Bulk pricing applies to this order. Your regular cart stays saved for later.');
     root.querySelector('.dc-heading').append(note);
     aside.querySelector('h2').textContent='Bulk order summary';
-    const edit=link('Change quantities','/bulk-orders');
+    const edit=link('Change quantities','/#bulk-orders');
     edit.className='ap-text-link';
     aside.insertBefore(edit,estimate);
    }

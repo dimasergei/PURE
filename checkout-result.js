@@ -35,7 +35,7 @@
     title.textContent = 'Payment successful';
     message.textContent =
       'Your order is confirmed. Look for the confirmation email at the address you used at checkout.';
-    setAction('receipt-secondary', 'Track order', '/track-order');
+    setAction('receipt-secondary', 'Track order', '/account/purchases?view=tracking');
 
     orderId.textContent =
       data.order_number || data.order_id || 'Confirmed';

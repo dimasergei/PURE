@@ -13,7 +13,7 @@ function currencyControl(id,statusId){
  return `<div class="pure-currency-control"><label class="ap-sr" for="${id}" data-currency-control-label>Display currency</label><span class="pure-currency-picker"><span aria-hidden="true" data-display-currency="code">USD</span><select id="${id}" data-currency-select aria-describedby="${statusId}"><option value="auto">Automatic (USD)</option>${options}</select></span><p id="${statusId}" class="ap-sr" data-currency-status role="status" aria-live="polite">Catalog prices in USD.</p></div>`;
 }
 const primaryLinks=[['Products','/shop','shop'],['Bulk Orders','/bulk-orders','bulk'],['Contact Us','/contact','contact'],['Partner','/partner-program']];
-const accountLinks=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']];
+const accountLinks=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/account/purchases?view=tracking'],['Profile','/account/profile']];
 function menuLinks(items){
  return items.map(([label,url,translation])=>`<a href="${url}"${translation?` data-ap-i18n="${translation}"`:''}>${label}</a>`).join('');
 }

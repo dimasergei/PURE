@@ -3,13 +3,14 @@ const sections = [
   ['Products','products'], ['Bulk Orders','bulk-orders'], ['Subscribe &amp; Save','subscribe'],
   ['Partner','partner'], ['Contact Us','contact']
 ];
-module.exports = function header(){
-  const links = sections.map(([label,id]) => `<a href="#${id}" data-ob-nav="${id}">${label}</a>`).join('');
-  const accountLinks = [['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]
+module.exports = function header({ home = true, mainId = 'ob-main' } = {}){
+  const prefix = home ? '' : '/';
+  const links = sections.map(([label,id]) => `<a href="${prefix}#${id}" data-ob-nav="${id}">${label}</a>`).join('');
+  const accountLinks = [['Overview','/my-account'],['Orders','/account/purchases'],['Track','/account/purchases?view=tracking'],['Profile','/account/profile']]
     .map(([label,href]) => `<a href="${href}">${label}</a>`).join('');
-  return `<a class="ob-skip" href="#products">Skip to products</a>
+  return `<a class="ob-skip" href="#${home ? 'products' : mainId}">${home ? 'Skip to products' : 'Skip to content'}</a>
   <header class="ob-header" id="ob-header"><div class="ob-header-inner">
-    <a class="ob-wordmark" href="#hero" aria-label="PURE home"><img src="/assets/pure-wordmark.svg" alt="PURE" width="104" height="24"></a>
+    <a class="ob-wordmark" href="${prefix}#hero" aria-label="PURE home"><img src="/assets/pure-wordmark.svg" alt="PURE" width="104" height="24"></a>
     <nav class="ob-nav" aria-label="Main navigation">${links}</nav>
     <div class="ob-header-actions"><div class="ob-account" data-header-menu>
     <button type="button" class="ob-account-trigger" data-menu-trigger aria-label="My account" aria-expanded="false" aria-controls="ap-account-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></button>

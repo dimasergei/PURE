@@ -66,7 +66,7 @@ test('an opted-in subscriber gets the configured code on-screen and in email', a
   assert.equal(message.from, env.ORDER_CONFIRMATION_FROM);
   assert.match(message.subject, /PURE CLUB 10% off code/);
   assert.ok(message.text.includes(promotions.coupon));
-  assert.ok(message.text.includes(site + '/shop'));
+  assert.ok(message.text.includes(site + '/#products'));
   const key = sent.headers['Idempotency-Key'];
   assert.match(key, /^pure-club\/[a-f0-9]{64}$/);
   assert.equal(repeated.headers['Idempotency-Key'], key);

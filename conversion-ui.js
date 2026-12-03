@@ -22,7 +22,7 @@
      <div class="cv-member-summary">
       <div class="cv-program-heading"><span class="cv-program-kicker">YOUR MEMBERSHIP</span><span class="cv-program-badge">${active?'ACTIVE':'FREE ACCOUNT'}</span></div>
       <h2><button class="cv-member-toggle" type="button" aria-expanded="false" aria-controls="cv-member-details" aria-label="${esc(name)} membership details">${esc(name)}</button></h2>
-      <a class="cv-program-primary cv-member-shop" href="/shop" aria-label="Shop with your account">Shop</a>
+      <a class="cv-program-primary cv-member-shop" href="/#products" aria-label="Shop with your account">Shop</a>
      </div>
      <div class="cv-member-details" id="cv-member-details" hidden>
       <p>${active?`Your paid benefits are active${expires?' through '+esc(expires):''}. Sign in at checkout to use your eligible member savings.`:'Your account brings your orders, tracking, points and store credit together. Choose a paid tier for more benefits.'}</p>
@@ -35,7 +35,7 @@
       <div class="cv-program-actions"><a class="cv-program-link" href="/account/points">View points & credit</a></div>
      </div>
     </section>
-    ${active?`<section class="cv-program-note"><h3>Your paid term</h3><p>Your benefits are available until ${esc(expires||'the end of your paid term')}. To continue, purchase a new term when this one ends.</p><a href="/membership-terms.html">Membership terms ↗</a></section><details class="cv-tier-options"><summary>Compare membership tiers <span aria-hidden="true">+</span></summary><div data-cv-memberships></div></details>`:'<section class="cv-tier-options"><h2>Choose your membership</h2><p class="cv-program-intro">Choose a monthly or annual term. Benefits start when your payment is confirmed; extend with another invoice at term end.</p><div data-cv-memberships></div></section>'}
+    ${active?`<section class="cv-program-note"><h3>Your paid term</h3><p>Your benefits are available until ${esc(expires||'the end of your paid term')}. To continue, purchase a new term when this one ends.</p><a href="/membership-terms.html">Membership terms</a></section><details class="cv-tier-options"><summary>Compare membership tiers <span aria-hidden="true">+</span></summary><div data-cv-memberships></div></details>`:'<section class="cv-tier-options"><h2>Choose your membership</h2><p class="cv-program-intro">Choose a monthly or annual term. Benefits start when your payment is confirmed; extend with another invoice at term end.</p><div data-cv-memberships></div></section>'}
    </div>`;
    const toggle=root.querySelector('.cv-member-toggle'),details=root.querySelector('#cv-member-details');
    toggle.addEventListener('click',()=>{
@@ -47,11 +47,11 @@
     const pendingName=pending.name||window.PureMemberships.displayName(pending.plan),needsReview=pending.expired===true||pending.requires_review===true;
     const pendingExpiry=dateLabel(pending.expires_at)?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(pending.expires_at)):null;
     const amount=Number.isSafeInteger(pending.total_cents)&&pending.total_cents>0&&['USD','CAD'].includes(pending.currency)?new Intl.NumberFormat('en-US',{style:'currency',currency:pending.currency,currencyDisplay:'code'}).format(pending.total_cents/100):null;
-    root.querySelector('.cv-programs').insertAdjacentHTML('afterbegin',`<section class="cv-pending-membership"><div class="cv-program-heading"><span class="cv-program-kicker">MEMBERSHIP PURCHASE</span><span class="cv-program-badge">${needsReview?'NEEDS ATTENTION':'AWAITING PAYMENT'}</span></div><h2>${esc(pendingName)}</h2><p>${amount?esc(amount)+' · ':''}${pending.billing_period==='annual'?'One prepaid year':'One prepaid month'}.</p>${needsReview?'<p><strong>Unpaid membership needs attention.</strong> Open your saved order to check its status. If you have not sent payment, cancel the unpaid order before starting again. If you sent payment, contact PURE so it can be checked.</p>':'<p>Your benefits begin after this payment is confirmed.</p>'}${pendingExpiry&&!needsReview?'<p class="cv-pending-expiry">Complete this payment before '+esc(pendingExpiry)+'.</p>':''}<a class="cv-program-primary" href="/account/purchases${pending.invoice_id?'?id='+encodeURIComponent(pending.invoice_id):''}">${needsReview?'Review membership order':'Continue payment'} <span aria-hidden="true">↗</span></a></section>`);
+    root.querySelector('.cv-programs').insertAdjacentHTML('afterbegin',`<section class="cv-pending-membership"><div class="cv-program-heading"><span class="cv-program-kicker">MEMBERSHIP PURCHASE</span><span class="cv-program-badge">${needsReview?'NEEDS ATTENTION':'AWAITING PAYMENT'}</span></div><h2>${esc(pendingName)}</h2><p>${amount?esc(amount)+' · ':''}${pending.billing_period==='annual'?'One prepaid year':'One prepaid month'}.</p>${needsReview?'<p><strong>Unpaid membership needs attention.</strong> Open your saved order to check its status. If you have not sent payment, cancel the unpaid order before starting again. If you sent payment, contact PURE so it can be checked.</p>':'<p>Your benefits begin after this payment is confirmed.</p>'}${pendingExpiry&&!needsReview?'<p class="cv-pending-expiry">Complete this payment before '+esc(pendingExpiry)+'.</p>':''}<a class="cv-program-primary" href="/account/purchases${pending.invoice_id?'?id='+encodeURIComponent(pending.invoice_id):''}">${needsReview?'Review membership order':'Continue payment'}</a></section>`);
     const heading=root.querySelector('.cv-tier-options>h2'),intro=root.querySelector('.cv-tier-options>.cv-program-intro');if(heading)heading.textContent='Membership tiers';if(intro)intro.textContent=needsReview?'Review your saved membership order before choosing another tier. Your account benefits have not changed.':'Your membership purchase is awaiting payment. Complete the existing purchase to activate your paid benefits.';
    }
    window.PureMemberships.mount(root.querySelector('[data-cv-memberships]'),config,{active,pending,context:'account',period:active?.period==='annual'||pending?.billing_period==='annual'?'annual':'monthly'});
-  }catch(error){root.innerHTML=`<section class="cv-program-error"><h2>Membership details</h2><p role="alert">${esc(error.message)}</p><a href="/account/membership">Try again ↗</a></section>`;}
+  }catch(error){root.innerHTML=`<section class="cv-program-error"><h2>Membership details</h2><p role="alert">${esc(error.message)}</p><a href="/account/membership">Try again</a></section>`;}
  }
  const partnerDisclosure = 'I earn a commission when you buy through my PURE link or code.';
 
@@ -65,7 +65,7 @@
     const params = new URLSearchParams();
     if (bulk) params.set('product', product.id);
     params.set('size', variant.size);
-    const path = (bulk ? '/bulk-orders' : '/product/' + encodeURIComponent(product.id)) + '?' + params;
+    const path = (bulk ? '/' : '/product/' + encodeURIComponent(product.id)) + '?' + params + (bulk ? '#bulk-orders' : '');
     return `<option value="${esc(path)}">${esc(product.name)} · ${esc(variant.size)}</option>`;
    })).join('');
   }
@@ -76,8 +76,8 @@
    <h2>Your referral link</h2>
    <p>Choose a destination. Copy the link or a caption with your commission disclosure.</p>
    <div class="rd-referral-fields">
-    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/shop">Full catalog</option><option value="/bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
-    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
+    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/#products">Full catalog</option><option value="/#bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
+    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/#bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
     ${codes.length > 1 ? `<label>Referral code<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
    </div>
    <input data-referral-url readonly aria-label="Your referral link">
@@ -106,7 +106,7 @@
   let disclosure = partnerDisclosure;
 
   function update() {
-   const bulk = destination.value === '/bulk-orders';
+   const bulk = destination.value === '/#bulk-orders';
    disclosure = bulk ? 'I earn a commission on qualifying purchases made through this PURE link.' : partnerDisclosure;
    if (bulkField) bulkField.hidden = !bulk;
    const page = bulk && bulkVariant ? bulkVariant.selectedOptions[0] : destination.selectedOptions[0];
@@ -240,7 +240,7 @@
     </details>
    </section>
    ${partnerPayoutHistory(d.payouts)}
-   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum US$100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms →</a></section>`;
+   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum US$100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms</a></section>`;
  }
 
  const partnerTabs=[['overview','Overview'],['commissions','Commissions'],['wallet','Wallet']];
@@ -545,7 +545,7 @@
  function mountChristmasOffer(loop,{end,offset}){
   const slide=document.createElement('a'),countdown=document.createElement('time'),snowflake=document.createElement('span');
   slide.className='pure-offer-trigger pure-christmas-slide';
-  slide.href='/shop';
+  slide.href='/#products';
   slide.innerHTML='<span class="pure-christmas-snowflake" aria-hidden="true">❄</span><span class="pure-offer-buy pure-christmas-title"><i class="pure-christmas-hat" aria-hidden="true"></i>Christmas</span><strong class="pure-offer-free"><span>BOGO Sale</span></strong>';
   countdown.dateTime=new Date(end).toISOString();
   countdown.title='Ends at the end of December 24, Toronto time';
@@ -601,7 +601,7 @@
   }
   if(offer&&fallback){
    const trigger=document.createElement('a');
-   trigger.href='/shop?offer=second-unit';
+   trigger.href='/?offer=second-unit#products';
    trigger.className='pure-offer-trigger';
    trigger.textContent=percent+'% off the second unit on eligible pairs';
    announcement.classList.add('pure-offer-active');

@@ -436,7 +436,7 @@
   const terms=value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const pages=[
    ['Shipping policy','/shipping-policy.html','shipping delivery rates costs transit international Canada'],
-   ['Frequently asked questions','/#faq','help faq ordering payments questions'],
+   ['Frequently asked questions','/faq','help faq ordering payments questions'],
    ['Contact Us','/contact','help support customer service'],
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],

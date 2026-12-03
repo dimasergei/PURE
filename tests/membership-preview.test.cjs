@@ -59,8 +59,8 @@ test('site generation maintains authenticated membership routing and retires the
   assert.match(account,/window\.AltaWorkspace\.renderAccountPanel\(path,document\.getElementById\('ap-account-panel'\),auth,user\)/);
   const routing=JSON.parse(read('vercel.json'));
   const redirect=source=>routing.redirects.find(entry=>entry.source===source)?.destination;
-  assert.equal(redirect('/research-builder'),'/subscribe-and-save');
-  assert.equal(redirect('/research-subscriptions'),'/subscribe-and-save');
+  assert.equal(redirect('/research-builder'),'/#subscribe');
+  assert.equal(redirect('/research-subscriptions'),'/#subscribe');
   assert.equal(redirect('/research-checkout'),'/memberships');
   assert.equal(routing.rewrites.find(entry=>entry.source==='/subscribe-and-save/checkout')?.destination,'/monthly-orders.html');
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
