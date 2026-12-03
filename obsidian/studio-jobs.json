@@ -18,7 +18,8 @@
       "keyframeUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014126_7a745a0e-01f4-4d29-9a8d-1573535fb6fb.png",
       "videoUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_052844_223a5ab9-8208-4687-a6e6-9ee1f0ebcde6.mp4",
       "videoStatus": "completed",
-      "videoProcessing": "Reviewed the completed source and retained frames 0\u201347 before the later cap crop. Shifted the image 400 px left with a 160 px fade to black at the right edge, preserving right-side negative space. Joined forward and reversed frames into a silent ambient loop. H.264, 1280\u00d7720, 24 fps, 96 frames, approximately 4 seconds, CRF 20, fast-start MP4. Existing high-quality poster retained because the reframed subject position matches."
+      "videoProcessing": "Forward-only edit of source frames 0\u201347, before the source camera clips the cap. Stabilized the source camera scale against the original vial silhouette; preserved the approved 400 px left offset and 160 px fade into right-side negative space. Used a 12-source-frame matched endpoint blend and interpolated the resulting 36-frame forward cycle to a four-second ambient loop. No reversed footage, no generated replacement geometry, no label changes. Silent H.264 High Level 3.1, yuv420p, 1280 \u00d7 720, constant 24 fps, 96 frames, CRF 18, fast-start MP4, 327510 bytes. Full decode and sampled frame review passed; wrap-boundary pixel change is within the ordinary motion range.",
+      "loopTreatment": "Forward-only stabilized light sweep with a short matched endpoint blend; no reverse or boomerang playback."
     },
     "showcase": {
       "aspectRatio": "1:1",

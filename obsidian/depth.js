@@ -11,43 +11,22 @@
   const allowed=()=>!suspended&&!reduced.matches&&!connection?.saveData;
   const capable=()=>typeof WebGL2RenderingContext!=='undefined'&&typeof ResizeObserver!=='undefined'&&typeof IntersectionObserver!=='undefined';
   const scenes=[
-    {kind:'hero',host:main.querySelector('.ob-hero'),load:()=>import('/obsidian/depth-hero.js'),method:'mountDepthHero'},
-    {kind:'stage',host:main.querySelector('.ob-showcase'),load:()=>import('/obsidian/depth-stage.js'),method:'mountDepthStage'}
-  ].filter(scene=>scene.host).map(scene=>({...scene,near:false,failed:false,requested:scene.kind!=='hero',version:0,loading:false,controller:null,dispose:null,announced:null}));
+    // Preserve the approved carousel photographs; stage.js owns their spatial motion.
+    {kind:'hero',host:main.querySelector('.ob-hero'),load:()=>import('/obsidian/depth-hero.js'),method:'mountDepthHero'}
+  ].filter(scene=>scene.host).map(scene=>({...scene,near:false,failed:false,requested:true,version:0,loading:false,controller:null,dispose:null,announced:null}));
 
-  const heroScene=scenes.find(scene=>scene.kind==='hero');
-  const controls=heroScene?.host.querySelector('.ob-depth-controls');
-  const toggle=controls?.querySelector('[data-depth-toggle]');
-  const rotation=controls?.querySelector('.ob-depth-rotation');
-  const status=controls?.querySelector('.ob-depth-status');
-  function updateControls(){
-    if(!controls||!heroScene)return;
-    const ready=heroScene.host.dataset.depthReady==='true';
-    controls.hidden=!allowed()||!capable();
-    toggle.setAttribute('aria-pressed',String(ready));
-    toggle.textContent=ready?'View film':heroScene.requested?'Cancel 3D':'Explore in 3D';
-    toggle.setAttribute('aria-busy',String(heroScene.requested&&!ready));
-    rotation.hidden=!ready;
-  }
-
-  function announce(scene,force=false){
+  function announce(scene){
     const ready=scene.host.dataset.depthReady==='true';
-    if(scene.kind==='hero'){
-      delete scene.host.dataset.depthPending;
-      updateControls();
-      if(status&&ready)status.textContent='Interactive vial. Drag horizontally or use the rotation buttons.';
-    }
-    if(!force&&scene.announced===ready)return;
-    scene.announced=ready;
-    scene.host.dispatchEvent(new CustomEvent('pure:depth-change',{bubbles:true,detail:{kind:scene.kind,ready}}));
+    const active=ready&&scene.host.dataset.depthActive==='true';
+    const state=String(ready)+':'+String(active);
+    if(scene.announced===state)return;
+    scene.announced=state;
+    scene.host.dispatchEvent(new CustomEvent('pure:depth-change',{bubbles:true,detail:{kind:scene.kind,ready,active}}));
   }
   function fallback(scene){
-    if(scene.kind==='hero'){
-      delete scene.host.dataset.depthPending;
-      if(scene.failed){scene.requested=false;if(status)status.textContent='The interactive view is unavailable. The film is still available.';}
-      updateControls();
-    }
-    announce(scene,true);
+    delete scene.host.dataset.depthPending;
+    delete scene.host.dataset.depthActive;
+    announce(scene);
   }
   function disposeScene(scene){
     scene.version++;
@@ -62,7 +41,7 @@
     if(!allowed()||!capable()||!scene.requested||document.hidden||!scene.near||scene.failed||scene.loading||scene.dispose)return;
     const version=++scene.version,controller=new AbortController();
     scene.controller=controller;scene.loading=true;
-    if(scene.kind==='hero'){scene.host.dataset.depthPending='true';updateControls();}
+    scene.host.dataset.depthPending='true';
     try{
       const module=await scene.load();
       if(version!==scene.version||controller.signal.aborted)return;
@@ -84,33 +63,16 @@
       scene.host.querySelectorAll('.ob-depth-'+scene.kind).forEach(canvas=>canvas.remove());
       fallback(scene);
     }finally{
-      if(version===scene.version){scene.loading=false;if(!scene.dispose)scene.controller=null;updateControls();}
+      if(version===scene.version){scene.loading=false;if(!scene.dispose)scene.controller=null;}
     }
   }
   const readiness=new MutationObserver(records=>{
     for(const {target} of records){const scene=scenes.find(item=>item.host===target);if(scene)announce(scene);}
   });
   for(const scene of scenes){
-    readiness.observe(scene.host,{attributes:true,attributeFilter:['data-depth-ready']});
+    readiness.observe(scene.host,{attributes:true,attributeFilter:['data-depth-ready','data-depth-active']});
     if(scene.kind==='hero')fallback(scene);
   }
-  toggle?.addEventListener('click',()=>{
-    if(!heroScene||!allowed()||!capable())return;
-    heroScene.requested=!heroScene.requested;
-    if(heroScene.requested){
-      heroScene.failed=false;
-      if(status)status.textContent='Opening interactive vial.';
-      void mount(heroScene);
-    }else{
-      disposeScene(heroScene);
-      if(status)status.textContent='Film view.';
-    }
-    updateControls();
-  });
-  controls?.addEventListener('click',event=>{
-    const button=event.target.closest('[data-depth-turn]');
-    if(button&&heroScene?.host.dataset.depthReady==='true')heroScene.host.dispatchEvent(new CustomEvent('pure:hero-turn',{detail:{direction:Number(button.dataset.depthTurn)}}));
-  });
   const proximity='IntersectionObserver' in window?new IntersectionObserver(entries=>{
     for(const entry of entries){
       const scene=scenes.find(item=>item.host===entry.target);if(!scene)continue;
@@ -217,12 +179,10 @@
   function reconcile(){
     main.toggleAttribute('data-depth-motion',allowed());
     if(!allowed()){
-      if(heroScene)heroScene.requested=false;
       scenes.forEach(disposeScene);surfaces.forEach(item=>resetSurface(item,true));
       if(surfaceFrame)cancelAnimationFrame(surfaceFrame);if(scrollFrame)cancelAnimationFrame(scrollFrame);
       surfaceFrame=scrollFrame=0;changes.clear();
     }else{scenes.forEach(scene=>{void mount(scene);});requestScroll();}
-    updateControls();
   }
   reduced.addEventListener('change',reconcile);
   connection?.addEventListener?.('change',reconcile);

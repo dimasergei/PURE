@@ -84,7 +84,7 @@
   }
   function updateFilmControl(){
     if(!filmControl)return;
-    filmControl.hidden=Boolean(heroVideo.error)||heroScene.closest('.ob-hero')?.dataset.depthReady==='true';
+    filmControl.hidden=Boolean(heroVideo.error)||heroScene.closest('.ob-hero')?.dataset.depthActive==='true';
     const playing=!heroVideo.paused&&!heroVideo.ended;
     filmControl.textContent=playing?'Pause film':'Play film';
     filmControl.setAttribute('aria-label',playing?'Pause hero film':'Play hero film');
@@ -118,7 +118,7 @@
     const video=scene.querySelector('video');
     if(!video || scene.dataset.scene==='showcase')return;
     const hero=scene===heroScene;
-    const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthReady==='true';
+    const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthActive==='true';
     const motionAllowed=(!motion.matches&&!navigator.connection?.saveData)||(hero&&filmRequestedByUser);
     if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&!(hero&&filmPausedByUser)&&video.getAttribute('src')){
       video.play().then(updateFilmControl).catch(updateFilmControl);
@@ -142,7 +142,7 @@
     for(const event of ['playing','pause','ended','error'])heroVideo.addEventListener(event,updateFilmControl);
     document.addEventListener('pure:depth-change',()=>play(heroScene));
     document.addEventListener('pointerdown',event=>{
-      if(event.target.closest('[data-film-play],[data-depth-toggle],[data-depth-turn]'))return;
+      if(event.target.closest('[data-film-play],[data-depth-turn]'))return;
       if(!filmPausedByUser&&!motion.matches&&!navigator.connection?.saveData){
         loadVideo(heroScene);
         play(heroScene);

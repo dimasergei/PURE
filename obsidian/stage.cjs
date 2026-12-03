@@ -24,14 +24,7 @@ function hero() {
       <a class="ob-primary" href="#catalog">Explore Catalog</a>
     </div></div>
     <div class="ob-hero-foot"><a class="ob-down" href="#products">Scroll to explore</a>
-      <div class="ob-hero-media-controls"><div class="ob-depth-controls" hidden>
-        <button type="button" data-depth-toggle aria-pressed="false">Explore in 3D</button>
-        <div class="ob-depth-rotation" role="group" aria-label="Rotate the research vial" hidden>
-          <button type="button" data-depth-turn="-1" aria-label="Rotate vial left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg></button>
-          <button type="button" data-depth-turn="1" aria-label="Rotate vial right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 5 5 5-5 5M14 10H4"/></svg></button>
-        </div>
-        <span class="ob-depth-status" role="status" aria-live="polite"></span>
-      </div></div>
+      <div class="ob-hero-media-controls"></div>
       <span class="ob-photo-caption">Laboratory research only</span></div>
   </section>`;
 }
@@ -53,8 +46,16 @@ function projectedArc(side) {
 }
 
 function stage() {
-  const first = specimens[0];
-  const layers = specimens.map((p,i) => `<span data-type="${i}" aria-hidden="true"${i ? ' style="opacity:0"' : ''}>${p.name}</span>`).join('');
+  const escape = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+  const featured = specimens.map((specimen,i) => {
+    const id = selections[i][0];
+    const variant = catalog.find(product => product.id === id).variants.find(row => row.size === specimen.size);
+    const cents = Math.round(variant.price * 100);
+    if (!Number.isSafeInteger(cents) || cents < 0) throw new Error('Featured variant has no valid price: ' + id);
+    return {...specimen,id,cents,url:'/product/' + encodeURIComponent(id) + '?size=' + encodeURIComponent(specimen.size)};
+  });
+  const first = featured[0];
+  const layers = featured.map((p,i) => `<span data-type="${i}" aria-hidden="true"${i ? ' style="opacity:0"' : ''}>${escape(p.name)}</span>`).join('');
   // The two boundaries follow the crimp and shoulder of the original 365 × 863 photograph.
   // Curved complementary paths preserve the glass silhouette when the three parts register.
   const jointA = 'M0 .243 L.16 .243 C.166 .210 .189 .192 .238 .185 C.399 .163 .602 .163 .762 .185 C.811 .192 .834 .210 .84 .243 L1 .243';
@@ -64,17 +65,17 @@ function stage() {
     <clipPath id="ob-neck-cut" clipPathUnits="objectBoundingBox"><path d="${jointA} L1 .304 H.837 C.821 .287 .801 .283 .757 .279 C.596 .266 .404 .266 .243 .279 C.199 .283 .179 .287 .163 .304 H0 Z"/></clipPath>
     <clipPath id="ob-body-cut" clipPathUnits="objectBoundingBox"><path d="${jointB} V1 H0 Z"/></clipPath>
   </defs></svg>`;
-  const arc = specimens.map((p,i) => {
+  const arc = featured.map((p,i) => {
     const image = `src="/obsidian/media/${p.file}" alt="" width="365" height="863" decoding="async"`;
     const visual = i === 0
       ? '<div class="ob-assembly">' + ['cap','neck','body'].map(part => `<img ${image} class="ob-part" data-part="${part}" style="clip-path:url(#ob-${part}-cut)">`).join('') + '</div>'
       : `<img ${image}>`;
-    return `<div class="ob-specimen${i === 0 ? ' is-assembled' : ''}" data-specimen="${i}" data-name="${p.name}" data-size="${p.size}" data-sku="${p.sku}" aria-hidden="true">${visual}</div>`;
+    return `<div class="ob-specimen${i === 0 ? ' is-assembled' : ''}" data-specimen="${i}" data-product-id="${escape(p.id)}" data-name="${escape(p.name)}" data-size="${escape(p.size)}" data-sku="${escape(p.sku)}" data-price-cents="${p.cents}" data-product-url="${escape(p.url)}" aria-hidden="true">${visual}</div>`;
   }).join('');
   return `<section class="ob-showcase" id="products" aria-labelledby="ob-stage-title"><div class="ob-sticky">
     <div class="ob-stage-glow" aria-hidden="true"></div>
     <div class="ob-stage-top"><div><p class="ob-kicker">Product collection</p><h2 id="ob-stage-title">In focus.</h2></div><a href="#catalog">Shop the catalog</a></div>
-    <div class="ob-orbit" role="group" tabindex="0" aria-label="Featured research compounds. Swipe or use the left and right arrow keys to explore.">
+    <div class="ob-orbit" role="group" aria-roledescription="carousel" tabindex="0" aria-label="Featured research compounds. Swipe or use the left and right arrow keys to explore. Home selects the first compound; End selects the last.">
       <div class="ob-film scene-media" data-scene="showcase" aria-hidden="true"></div>
       <div class="ob-stage-type" aria-hidden="true">${layers}</div>
       <div class="ob-floor" aria-hidden="true"></div>
@@ -83,7 +84,8 @@ function stage() {
       ${projectedArc('front')}
       <div class="ob-stage-callout" aria-hidden="true"><span data-stage-callout>${first.sku}</span></div>
     </div>
-    <div class="ob-stage-foot"><div class="ob-stage-readout"><small data-stage-size>${first.size} · Research vial</small><h3 data-stage-name>${first.name}</h3></div>
+    <div class="ob-stage-foot"><div class="ob-stage-readout"><small data-stage-size>${escape(first.size)} · Research vial</small><h3 data-stage-name>${escape(first.name)}</h3></div>
+      <div class="ob-stage-purchase"><div class="ob-stage-price" data-stage-price-wrap><strong data-stage-price><span class="pure-price pure-price-compact" data-usd-cents="${first.cents}" data-price-code="true" data-price-base="false"><span class="pure-price-value">${new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(first.cents / 100)}</span></span></strong><small><span data-stage-currency>USD</span> · per vial</small></div><a class="ob-stage-details" data-stage-details data-commerce-open href="${escape(first.url)}" aria-label="View ${escape(first.name)} ${escape(first.size)} product details">View product</a></div>
       <div class="ob-stage-controls" role="group" aria-label="Change featured compound">
         <button type="button" data-step="-1" aria-label="Previous compound"></button>
         <span data-counter aria-hidden="true">01 / 04</span><button type="button" data-step="1" aria-label="Next compound"></button>

@@ -19,6 +19,12 @@
     const sku = stage.querySelector('[data-stage-callout]');
     const counter = stage.querySelector('[data-counter]');
     const live = stage.querySelector('.ob-stage-announcement');
+    const readout = stage.querySelector('.ob-stage-readout');
+    const purchase = stage.querySelector('.ob-stage-purchase');
+    const price = stage.querySelector('[data-stage-price]');
+    const priceWrap = stage.querySelector('[data-stage-price-wrap]');
+    const priceCode = stage.querySelector('[data-stage-currency]');
+    const details = stage.querySelector('[data-stage-details]');
     const callout = sku.parentElement;
     const glow = stage.querySelector('.ob-stage-glow');
     const shadow = stage.querySelector('.ob-floor');
@@ -27,6 +33,7 @@
     const film = stage.querySelector('.ob-film');
     const parts = [...stage.querySelectorAll('.ob-part')];
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
     const count = vials.length;
     const wrap = i => ((i % count) + count) % count;
     let sceneProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
@@ -35,6 +42,7 @@
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
     let readoutState, assemblyTrigger;
     let reveal = 0, revealTarget = 0, assemblyProgress = 1;
+    let surfaceX = 0, surfaceY = 0, pointerX = 0, pointerY = 0;
 
     function requestFrame() {
       if (!raf) raf = requestAnimationFrame(frame);
@@ -63,6 +71,27 @@
         try { filmVideo.currentTime = time; } catch {}
       }
     }
+    function renderPrice() {
+      const data = vials[index < 0 ? 0 : index].dataset;
+      const cents = Number(data.priceCents);
+      if (price && Number.isSafeInteger(cents)) {
+        if (window.AltaLocale?.price) price.innerHTML = window.AltaLocale.price(cents,{compact:true});
+        else {
+          const amount = document.createElement('span');
+          amount.className = 'pure-price pure-price-compact';
+          amount.dataset.usdCents = String(cents);
+          amount.dataset.priceCode = 'true';
+          amount.dataset.priceBase = 'false';
+          const value = document.createElement('span');
+          value.className = 'pure-price-value';
+          value.textContent = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents / 100);
+          amount.append(value);
+          price.replaceChildren(amount);
+        }
+      }
+      const code = window.AltaLocale?.effectiveCurrency || 'USD';
+      if (priceCode) priceCode.textContent = code === 'USD' ? code : code + ' estimate';
+    }
     function setReadout() {
       const next = wrap(Math.round(current));
       index = next;
@@ -75,9 +104,26 @@
       size.textContent = study ? 'Packaging study' : data.size + ' · Research vial';
       sku.textContent = study || data.sku;
       counter.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(count).padStart(2, '0');
+      stage.dataset.stageView = study ? 'study' : 'product';
+      vials.forEach((vial,i) => vial.toggleAttribute('data-stage-selected',i === index && !study));
+      if (priceWrap) priceWrap.hidden = Boolean(study);
+      if (details) {
+        details.setAttribute('href',study ? '#catalog' : data.productUrl);
+        details.textContent = study ? 'Browse catalog' : 'View product';
+        details.setAttribute('aria-label',study ? 'Browse the research compound catalog' : 'View ' + data.name + ' ' + data.size + ' product details');
+      }
+      renderPrice();
     }
 
     function paint(elapsed = .0167) {
+      if (reduced.matches) pointerX = pointerY = 0;
+      const surfaceBlend = 1 - Math.exp(-elapsed * 15);
+      surfaceX = reduced.matches ? 0 : surfaceX + (pointerX - surfaceX) * surfaceBlend;
+      surfaceY = reduced.matches ? 0 : surfaceY + (pointerY - surfaceY) * surfaceBlend;
+      if (Math.abs(surfaceX - pointerX) < .001) surfaceX = pointerX;
+      if (Math.abs(surfaceY - pointerY) < .001) surfaceY = pointerY;
+      stage.style.setProperty('--ob-stage-light-x',(41 + surfaceX * 9).toFixed(2) + '%');
+      stage.style.setProperty('--ob-stage-light-y',(52 + surfaceY * 6).toFixed(2) + '%');
       const filmReady = Boolean(filmVideo?.readyState >= 2 && !filmVideo.error);
       const pictureReady = Boolean(filmPicture?.complete && filmPicture.naturalWidth);
       revealTarget = (filmReady || pictureReady) && !reduced.matches && !manual ? smooth(studyStart, .85, sceneProgress) : 0;
@@ -103,13 +149,14 @@
         const recession = (1 - Math.cos(angle)) * .5;
         const fade = 1 - smooth(.73, 1, recession);
         const opacity = (1 - recession * .92) * fade * objectOpacity;
-        const scale = 1 - recession * .50;
+        const weighted = 1 - smooth(0, .86, Math.abs(distance));
+        const pressure = !reduced.matches && drag ? 1 - weighted * .018 : 1;
+        const scale = (1 - recession * .50) * pressure;
         const x = spread * side + reveal * side * width * .05;
         const y = (-recession * .068 + reveal * .10) * height;
         vial.style.zIndex = String(10 + Math.round(80 * (1 - recession)));
         vial.style.opacity = opacity.toFixed(3);
-        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15).toFixed(2) + 'deg) rotateZ(' + (side * 4).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
-        const weighted = 1 - smooth(0, .86, Math.abs(distance));
+        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15 + surfaceX * weighted * 2.4).toFixed(2) + 'deg) rotateX(' + (-surfaceY * weighted * 1.8).toFixed(2) + 'deg) rotateZ(' + (side * 4).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
         const word = words[i];
         word.style.opacity = (weighted * objectOpacity).toFixed(3);
         word.style.transform = 'translate3d(' + (distance * 11).toFixed(2) + '%,0,0)';
@@ -134,6 +181,14 @@
       callout.style.opacity = Math.max(studyInk, productInk).toFixed(3);
       callout.style.transform = 'translate3d(' + ((1 - captionEnvelope) * reveal * 14).toFixed(2) + 'px,0,0)';
       setReadout();
+      // The product identity and purchase context share the vial's arrival.
+      // Keyboard focus keeps its target stable while neighbouring art moves.
+      const focus = 1 - smooth(.08, .5, Math.abs(current - Math.round(current)));
+      const settled = reduced.matches || reveal > .62 || purchase?.contains(document.activeElement) ? 1 : focus;
+      for (const node of [readout,purchase]) if (node) {
+        node.style.opacity = (.46 + settled * .54).toFixed(3);
+        node.style.transform = 'translate3d(0,' + ((1 - settled) * 5).toFixed(2) + 'px,0)';
+      }
       stage.pureDepthFrame = {current, progress:sceneProgress, reveal, assembly:assemblyProgress};
       stage.dispatchEvent(new CustomEvent('pure:stage-frame',{detail:stage.pureDepthFrame}));
     }
@@ -153,10 +208,10 @@
       const moving = Math.abs(target - current) > .0004 || Math.abs(speed) > .006;
       if (!moving) { current = target; speed = 0; stamp = 0; }
       paint(elapsed);
-      if (moving || reveal !== revealTarget) requestFrame();
+      if (moving || reveal !== revealTarget || surfaceX !== pointerX || surfaceY !== pointerY) requestFrame();
       else if (announce) {
         const data = vials[index].dataset;
-        live.textContent = data.name + ', ' + data.size + ', ' + (index + 1) + ' of ' + count;
+        live.textContent = data.name + ', ' + data.size + (price ? ', ' + price.textContent + ' ' + priceCode.textContent : '') + ', ' + (index + 1) + ' of ' + count;
         announce = false;
       }
     }
@@ -172,21 +227,33 @@
       if (button) step(Number(button.dataset.step));
     });
     orbit.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
-      step(event.key === 'ArrowLeft' ? -1 : 1);
+      if (event.key === 'Home' || event.key === 'End') {
+        const next = event.key === 'Home' ? 0 : count - 1;
+        step(next - wrap(Math.round(target)));
+      } else step(event.key === 'ArrowLeft' ? -1 : 1);
     });
     orbit.style.touchAction = 'pan-y pinch-zoom';
     orbit.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
       drag = {id:event.pointerId, x:event.clientX, y:event.clientY, from:current, horizontal:false};
+      requestFrame();
     });
     orbit.addEventListener('pointermove', event => {
-      if (event.pointerId !== drag?.id) return;
+      if (event.pointerId !== drag?.id) {
+        if (!drag && fine.matches && !reduced.matches && event.pointerType !== 'touch') {
+          const box = orbit.getBoundingClientRect();
+          pointerX = bound((event.clientX - box.left) / Math.max(1,box.width) * 2 - 1,-1,1);
+          pointerY = bound((event.clientY - box.top) / Math.max(1,box.height) * 2 - 1,-1,1);
+          requestFrame();
+        }
+        return;
+      }
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.horizontal) {
         if (Math.max(Math.abs(dx),Math.abs(dy)) < 8) return;
-        if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        if (Math.abs(dy) > Math.abs(dx)) { drag = null; requestFrame(); return; }
         drag.horizontal = true;
         orbit.setPointerCapture(event.pointerId);
       }
@@ -198,6 +265,7 @@
       if (event.pointerId !== drag?.id) return;
       const began = drag;
       drag = null;
+      requestFrame();
       if (began.horizontal) {
         const delta = target - began.from;
         target = Math.abs(delta) > .20 && Math.round(target) === Math.round(began.from) ? Math.round(began.from) + Math.sign(delta) : Math.round(target);
@@ -211,7 +279,13 @@
     }
     orbit.addEventListener('pointerup', endDrag);
     orbit.addEventListener('pointercancel', endDrag);
-    orbit.addEventListener('pointerleave', () => { if (drag && !drag.horizontal) drag = null; });
+    orbit.addEventListener('pointerleave', () => {
+      if (drag && !drag.horizontal) drag = null;
+      pointerX = pointerY = 0;
+      requestFrame();
+    });
+    fine.addEventListener('change', () => {pointerX = pointerY = 0; requestFrame();});
+    window.AltaLocale?.onChange?.(renderPrice);
     orbit.addEventListener('wheel', event => {
       const horizontal = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
       if (!horizontal || (!event.shiftKey && Math.abs(horizontal) <= Math.abs(event.deltaY))) return;

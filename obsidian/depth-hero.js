@@ -1,15 +1,25 @@
 import * as THREE from 'three';
 
-// A real, independently rendered product hero. Pointer and horizontal touch
-// gestures rotate physical geometry while vertical gestures keep page scrolling.
+// A live material study aligned to the approved unlettered hero vial. The film
+// remains the resting composition; pointer, keyboard and scroll reveal real geometry.
 export function mountDepthHero(hero, {signal} = {}) {
   const stage = hero;
-  const orbit = stage.querySelector('.ob-hero-prop');
+  const orbit = stage.querySelector('.ob-hero-art');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   if (!orbit || signal?.aborted || reduced.matches || navigator.connection?.saveData) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'ob-depth-hero';
   canvas.setAttribute('aria-hidden', 'true');
+  const layer=document.createElement('div');
+  layer.className='ob-depth-hero-layer';
+  layer.setAttribute('aria-hidden','true');
+  layer.append(canvas);
+  const hitarea=document.createElement('div');
+  hitarea.className='ob-depth-hitarea';
+  hitarea.tabIndex=-1;
+  hitarea.setAttribute('role','group');
+  hitarea.setAttribute('aria-label','Interactive vial. Use the left and right arrow keys to turn it. Press Home to reset.');
+  hitarea.innerHTML='<span>Arrow keys to explore · Home to reset</span>';
   let disposed = false, ready = false, visible = false, frame = 0, last = 0;
   let width = 0, height = 0, lost = false;
   let context, renderer, scene, environment, resizeObserver, observer, key;
@@ -24,7 +34,8 @@ export function mountDepthHero(hero, {signal} = {}) {
   const material = value => { materials.add(value); return value; };
   const texture = value => { textures.add(value); return value; };
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, yaw: 0, targetYaw: 0 };
-  let drag = null, scroll = 0;
+  let drag = null, scroll = 0, blend = 0, hover = false, focused = false;
+  let baseX = 0, baseY = 0, imageScale = 1, imageTop = 0, touchUntil = 0;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   try {
     context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -34,7 +45,7 @@ export function mountDepthHero(hero, {signal} = {}) {
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = .95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
@@ -68,10 +79,10 @@ export function mountDepthHero(hero, {signal} = {}) {
       scene.environment = environment.texture;
     }
     rebuildEnvironment();
-    scene.environmentIntensity = 1.1;
+    scene.environmentIntensity = .9;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x161616, 1.3));
-    key = new THREE.DirectionalLight(0xffffff, 3.1);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x030303, .32));
+    key = new THREE.DirectionalLight(0xffffff, 2.3);
     key.position.set(-3, 5, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -83,20 +94,24 @@ export function mountDepthHero(hero, {signal} = {}) {
     const edge = new THREE.DirectionalLight(0xffffff, 2);
     edge.position.set(4, 1, -3);
     scene.add(edge);
-    const fill = new THREE.DirectionalLight(0xffffff, .6);
+    const fill = new THREE.DirectionalLight(0xffffff, .18);
     fill.position.set(0, 0, 5);
     scene.add(fill);
 
-    const floor = new THREE.Mesh(geometry(new THREE.PlaneGeometry(30, 30)), material(new THREE.ShadowMaterial({ opacity: .32 })));
+    const floor = new THREE.Mesh(geometry(new THREE.PlaneGeometry(30, 30)), material(new THREE.MeshPhysicalMaterial({color:0x030303,roughness:.32,metalness:.2,clearcoat:.9,clearcoatRoughness:.2})));
     floor.rotation.x = -Math.PI/2;
     floor.position.y = -1.67;
     floor.receiveShadow = true;
     scene.add(floor);
     const glass = material(new THREE.MeshPhysicalMaterial({
-      color: 0xeaeae6, metalness: .08, roughness: .12, transmission: .75,
-      thickness: .23, ior: 1.48, clearcoat: .9, clearcoatRoughness: .1,
-      attenuationColor: new THREE.Color(0xd1d1cd), attenuationDistance: 5,
-      envMapIntensity: 1.4
+      color:0x030304,metalness:.04,roughness:.16,transmission:.06,
+      thickness:.24,ior:1.48,clearcoat:1,clearcoatRoughness:.08,
+      attenuationColor:new THREE.Color(0x121214),attenuationDistance:.5,
+      envMapIntensity:1.1
+    }));
+    const clearGlass=material(new THREE.MeshPhysicalMaterial({
+      color:0xa0a0a2,metalness:.02,roughness:.07,transmission:.68,
+      thickness:.12,ior:1.48,clearcoat:1,envMapIntensity:1.15
     }));
     const brushing=document.createElement('canvas'); brushing.width=128; brushing.height=128;
     const brushingContext=brushing.getContext('2d');
@@ -110,83 +125,43 @@ export function mountDepthHero(hero, {signal} = {}) {
     const aluminium = material(new THREE.MeshStandardMaterial({ color: 0xb6b6b4, metalness: 1, roughness: .29, bumpMap:grain, bumpScale:.008 }));
     const darkMetal = material(new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: .7, roughness: .31 }));
     const stopperMaterial = material(new THREE.MeshStandardMaterial({ color: 0x242424, roughness: .86 }));
-    const powderMaterial = material(new THREE.MeshStandardMaterial({ color: 0xdedfdc, roughness: .95 }));
+
+    // Measured silhouette from hero-keyframe.webp: 1344 × 752 canvas,
+    // vial approximately x=136..347, y=60..664. No product name or label.
     const profile = [
-      [0, -1.57], [.40, -1.57], [.49, -1.55], [.54, -1.49], [.565, -1.39],
-      [.565, .43], [.558, .53], [.53, .62], [.46, .72], [.36, .82],
-      [.343, .88], [.343, 1.05], [.385, 1.08], [.385, 1.13], [.32, 1.15]
+      [0,-1.57],[.42,-1.57],[.51,-1.54],[.55,-1.47],[.555,-1.36],
+      [.555,.54],[.55,.65],[.51,.76],[.43,.83],[.395,.87],
+      [.395,1.01],[.43,1.04],[.43,1.09],[.35,1.11]
     ];
     const bodyGeometry = geometry(new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 64));
-    const baseGeometry = geometry(new THREE.CylinderGeometry(.465, .45, .095, 48));
-    const labelGeometry = geometry(new THREE.CylinderGeometry(.57, .57, 1.44, 64, 1, true));
     const capGeometry = geometry(new THREE.LatheGeometry([
-      [0, 1.09], [.42, 1.09], [.48, 1.12], [.485, 1.36], [.46, 1.40], [0, 1.40]
+      [0,1.09],[.53,1.09],[.567,1.115],[.567,1.615],[.54,1.64],[0,1.64]
     ].map(p => new THREE.Vector2(...p)), 64));
     const topGeometry = geometry(new THREE.LatheGeometry([
-      [0, 1.40], [.45, 1.40], [.51, 1.43], [.51, 1.51], [.48, 1.55], [0, 1.55]
+      [0,1.64],[.54,1.64],[.56,1.65],[.54,1.67],[0,1.67]
     ].map(p => new THREE.Vector2(...p)), 64));
     const stopperGeometry = geometry(new THREE.CylinderGeometry(.345, .345, .12, 48));
     const seamGeometry = geometry(new THREE.TorusGeometry(.481, .009, 6, 64));
     const bottomGeometry = geometry(new THREE.TorusGeometry(.502, .022, 8, 64));
 
-    function labelFor(data) {
-      const surface = document.createElement('canvas');
-      surface.width = 1024;
-      surface.height = 512;
-      const ctx = surface.getContext('2d');
-      ctx.fillStyle = '#080808';
-      ctx.fillRect(0, 0, 1024, 512);
-      // The center third of the cylindrical label faces the camera.
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#f4f4f3';
-      ctx.font = '850 114px "Archivo Obsidian", Arial, sans-serif';
-      ctx.fillText('PURE', 512, 157, 350);
-      ctx.font = '650 44px "Archivo Obsidian", Arial, sans-serif';
-      ctx.fillText(data.name, 512, 320, 340);
-      ctx.fillStyle = '#cececa';
-      ctx.font = '400 19px "Archivo Obsidian", Arial, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('RESEARCH USE ONLY', 344, 414, 222);
-      ctx.textAlign = 'right';
-      ctx.fillText(data.size, 680, 414, 94);
-      ctx.strokeStyle = '#898986';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(574, 388); ctx.lineTo(574, 428); ctx.stroke();
-      ctx.fillStyle = '#a0a09c';
-      ctx.textAlign = 'center';
-      ctx.font = '400 16px "Archivo Obsidian", Arial, sans-serif';
-      ctx.fillText(data.sku || '', 116, 403, 150);
-      const map = texture(new THREE.CanvasTexture(surface));
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-      return material(new THREE.MeshStandardMaterial({ map, roughness: .55, metalness: .08 }));
-    }
-    const models = [document.querySelector('.ob-showcase [data-specimen]') || {dataset:{name:'NAD+',size:'500mg'}}].map(item => {
+    const models = [null].map(() => {
       const group = new THREE.Group();
       const body = new THREE.Group();
       const shell = new THREE.Mesh(bodyGeometry, glass);
       shell.castShadow = true;
       body.add(shell);
-      const powder = new THREE.Mesh(baseGeometry, powderMaterial);
-      powder.position.y = -1.39;
-      body.add(powder);
-      const label = new THREE.Mesh(labelGeometry, labelFor(item.dataset));
-      label.position.y = -.38;
-      label.rotation.y = Math.PI;
-      label.castShadow = true;
-      body.add(label);
-      const bottom = new THREE.Mesh(bottomGeometry, glass);
+      const bottom = new THREE.Mesh(bottomGeometry, clearGlass);
       bottom.rotation.x = Math.PI/2;
       bottom.position.y = -1.49;
       body.add(bottom);
       const cap = new THREE.Group();
-      for (const [shape, coating] of [[capGeometry, aluminium], [topGeometry, darkMetal]]) {
+      for (const [shape, coating] of [[capGeometry, aluminium], [topGeometry, aluminium]]) {
         const mesh = new THREE.Mesh(shape, coating);
         mesh.castShadow = true;
         cap.add(mesh);
       }
-      for (const y of [1.15, 1.34]) {
-        const seam = new THREE.Mesh(seamGeometry, darkMetal);
+      for (const y of [.9, 1.03]) {
+        const seam = new THREE.Mesh(seamGeometry, clearGlass);
         seam.rotation.x = Math.PI/2;
         seam.position.y = y;
         cap.add(seam);
@@ -197,92 +172,116 @@ export function mountDepthHero(hero, {signal} = {}) {
       scene.add(group);
       return { group, body, stopper, cap };
     });
-    orbit.append(canvas);
+    orbit.append(layer);
+    stage.append(hitarea);
 
     function resize() {
-      width = orbit.clientWidth;
-      height = orbit.clientHeight;
-      if (width < 2 || height < 2) return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 1.5, Math.sqrt(1800000/(width*height))));
-      renderer.setSize(width, height, false);
-      camera.aspect = width/height;
-      // Fit to both axes, matching the photographed fallback's mobile silhouette.
-      const desiredHeight = Math.min(height*.87, width*.89*2.35);
-      camera.fov = 2*Math.atan((3.35*height/Math.max(1, desiredHeight))/(2*8))*180/Math.PI;
+      width=orbit.clientWidth;height=orbit.clientHeight;
+      if(width<2||height<2)return;
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<760?1.25:1.5,Math.sqrt(1400000/(width*height))));
+      renderer.setSize(width,height,false);
+      camera.aspect=width/height;
+      // Match the film's left-centered contain layout and its mobile cover crop.
+      imageScale=innerWidth<=760?Math.max(width/1344,height/752):Math.min(width/1344,height/752);
+      imageTop=(height-752*imageScale)/2;
+      const visibleHeight=604*imageScale;
+      const worldPerPixel=3.24/Math.max(1,visibleHeight);
+      camera.fov=2*Math.atan(height*worldPerPixel/16)*180/Math.PI;
       camera.updateProjectionMatrix();
-      schedule();
+      baseX=(242*imageScale-width/2)*worldPerPixel;
+      baseY=(height/2-(362*imageScale+imageTop))*worldPerPixel;
+      const artBox=orbit.getBoundingClientRect(),heroBox=stage.getBoundingClientRect();
+      hitarea.style.left=(artBox.left-heroBox.left+100*imageScale)+'px';
+      hitarea.style.top=(artBox.top-heroBox.top+imageTop+42*imageScale)+'px';
+      hitarea.style.width=(285*imageScale)+'px';
+      hitarea.style.height=(637*imageScale)+'px';
+      updateScroll();schedule();
     }
     function schedule() {
       if (ready && visible && !document.hidden && !lost && !disposed && !frame) frame = requestAnimationFrame(draw);
     }
     function draw(now) {
-      frame = 0;
-      if (disposed || lost || !visible || document.hidden || width < 2 || height < 2) return;
-      const elapsed = Math.min((now-(last || now-16.7))/1000, .05);
-      last = now;
-      const blend = 1-Math.exp(-elapsed*11);
-      pointer.x += (pointer.targetX-pointer.x)*blend;
-      pointer.y += (pointer.targetY-pointer.y)*blend;
-      pointer.yaw += (pointer.targetYaw-pointer.yaw)*blend;
+      frame=0;
+      if(disposed||lost||!visible||document.hidden||width<2||height<2)return;
+      const elapsed=Math.min((now-(last||now-16.7))/1000,.05);last=now;
+      const easing=1-Math.exp(-elapsed*10);
+      pointer.x+=(pointer.targetX-pointer.x)*easing;
+      pointer.y+=(pointer.targetY-pointer.y)*easing;
+      pointer.yaw+=(pointer.targetYaw-pointer.yaw)*easing;
+      const narrative=smooth(0,.68,scroll);
+      const reveal=Math.max(smooth(.015,.22,scroll),hover||focused||drag||now<touchUntil?1:0);
+      blend+=(reveal-blend)*(1-Math.exp(-elapsed*8));
+      if(Math.abs(reveal-blend)<.001)blend=reveal;
       const model=models[0];
-      model.group.rotation.set(-.025+pointer.y*.12,.12+pointer.yaw+pointer.x*.22+scroll*.2,-.16-pointer.x*.035+scroll*.055);
-      model.group.position.set(pointer.x*.045,scroll*.13,0);
-      camera.position.set(pointer.x*.16,.18+pointer.y*.10,8);
+      model.group.position.set(baseX+pointer.x*.035,baseY+narrative*.10,0);
+      model.group.rotation.set(-.025+pointer.y*.08+narrative*.16,.04+pointer.yaw+pointer.x*.19+narrative*.58,-pointer.x*.025+narrative*.065);
+      model.group.scale.setScalar(1+narrative*.10);
+      floor.position.set(baseX,baseY-1.60,0);
+      camera.position.set(pointer.x*.04,.12+pointer.y*.025,8);
       camera.lookAt(0,0,0);
-      key.position.x=-3+pointer.x*1.1;
-      edge.position.z=-3+pointer.x*.7;
-      canvas.style.setProperty('--ob-depth-opacity', '1');
-      try { renderer.render(scene, camera); }
-      catch { destroy(); return; }
-      if (!context.isContextLost() && stage.dataset.depthReady !== 'true') stage.dataset.depthReady = 'true';
-      if (Math.abs(pointer.x-pointer.targetX)+Math.abs(pointer.y-pointer.targetY)+Math.abs(pointer.yaw-pointer.targetYaw) > .001) schedule();
-      else last = 0;
+      key.position.x=-3+pointer.x*.9+narrative*4.0;
+      edge.position.z=-3+pointer.x*.55+narrative*1.5;
+      stage.style.setProperty('--ob-hero-depth-blend',blend.toFixed(4));
+      try{renderer.render(scene,camera);}catch(error){console.warn('PURE hero render failed:',error);destroy();return;}
+      if(!context.isContextLost()){
+        if(stage.dataset.depthReady!=='true'){stage.dataset.depthReady='true';delete stage.dataset.depthPending;hitarea.tabIndex=0;}
+        const active=blend>.001;
+        if(active!==(stage.dataset.depthActive==='true')){
+          if(active)stage.dataset.depthActive='true';else delete stage.dataset.depthActive;
+        }
+      }
+      const moving=Math.abs(pointer.x-pointer.targetX)+Math.abs(pointer.y-pointer.targetY)+Math.abs(pointer.yaw-pointer.targetYaw)>.001||blend!==reveal;
+      if(moving||now<touchUntil)schedule();else last=0;
     }
-    const updateScroll=()=>{
+    function smooth(a,b,value){const t=clamp((value-a)/(b-a),0,1);return t*t*(3-2*t);}
+    function updateScroll(){
       const rect=stage.getBoundingClientRect();
-      scroll=clamp(-rect.top/Math.max(1,rect.height),0,1);
+      const header=document.querySelector('.ob-header')?.offsetHeight||0;
+      scroll=clamp((header-rect.top)/Math.max(1,Math.min(rect.height,innerHeight)),0,1);
+      schedule();
+    }
+    function withinArt(event){
+      const box=hitarea.getBoundingClientRect();
+      return event.clientX>=box.left&&event.clientX<=box.right&&event.clientY>=box.top&&event.clientY<=box.bottom;
+    }
+    const onDown=event=>{
+      if(!event.isPrimary||event.button!==0||event.target.closest('a,button,input,select,textarea')||!withinArt(event))return;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,yaw:pointer.targetYaw,horizontal:false};
+      touchUntil=performance.now()+450;
       schedule();
     };
-    const withinArt=event=>{
-      const rect=orbit.getBoundingClientRect();
-      return event.clientX>=rect.left && event.clientX<=rect.right && event.clientY>=rect.top && event.clientY<=rect.bottom;
-    };
-    const onDown=event=>{
-      if(!event.isPrimary || event.button!==0 || event.target.closest('a,button,input,select,textarea') || !withinArt(event)) return;
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,yaw:pointer.targetYaw,horizontal:false};
-    };
     const onPointer=event=>{
-      if(event.pointerId===drag?.id) {
+      if(event.pointerId===drag?.id){
         const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-        if(!drag.horizontal) {
-          if(Math.max(Math.abs(dx),Math.abs(dy))<8) return;
-          if(Math.abs(dy)>Math.abs(dx)){drag=null;return;}
+        if(!drag.horizontal){
+          if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+          if(Math.abs(dy)>Math.abs(dx)){drag=null;touchUntil=0;hover=false;schedule();return;}
           drag.horizontal=true;
-          stage.setPointerCapture(event.pointerId);
+          try{stage.setPointerCapture(event.pointerId);}catch{}
         }
-        pointer.targetYaw=drag.yaw+dx/Math.max(160,orbit.clientWidth)*Math.PI*1.3;
-        pointer.targetY=clamp(dy/Math.max(100,orbit.clientHeight),-.8,.8);
+        pointer.targetYaw=clamp(drag.yaw+dx/Math.max(120,285*imageScale)*.9,-.9,.9);
+        pointer.targetY=clamp(dy/Math.max(100,637*imageScale),-.65,.65);
         schedule();return;
       }
-      if(event.pointerType==='touch' || reduced.matches || !withinArt(event)) return;
-      const box=orbit.getBoundingClientRect();
-      pointer.targetX=clamp((event.clientX-box.left)/Math.max(1,box.width)*2-1,-1,1);
-      pointer.targetY=clamp((event.clientY-box.top)/Math.max(1,box.height)*2-1,-1,1);
+      if(event.pointerType==='touch')return;
+      hover=withinArt(event);
+      if(hover){const box=hitarea.getBoundingClientRect();pointer.targetX=clamp((event.clientX-box.left)/Math.max(1,box.width)*2-1,-1,1);pointer.targetY=clamp((event.clientY-box.top)/Math.max(1,box.height)*2-1,-1,1);}
+      else pointer.targetX=pointer.targetY=0;
       schedule();
     };
     const onEnd=event=>{
       if(event.pointerId!==drag?.id)return;
-      if(stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
-      drag=null;pointer.targetY=0;schedule();
+      const id=drag.id;drag=null;
+      if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
+      pointer.targetY=0;touchUntil=performance.now()+450;schedule();
     };
-    const onTurn=event=>{
-      const direction=Number(event.detail?.direction);
-      if(direction!==-1&&direction!==1)return;
-      pointer.targetYaw+=direction*Math.PI/6;
+    const onLeave=()=>{if(!drag?.horizontal){hover=false;pointer.targetX=pointer.targetY=0;schedule();}};
+    const onKey=event=>{
+      if(!['ArrowLeft','ArrowRight','Home','Escape'].includes(event.key))return;
+      event.preventDefault();
+      if(event.key==='Escape'){hitarea.blur();return;}
+      pointer.targetYaw=event.key==='Home'?0:clamp(pointer.targetYaw+(event.key==='ArrowRight'?1:-1)*Math.PI/12,-.9,.9);
       schedule();
-    };
-    const onLeave=()=>{
-      if(!drag?.horizontal){drag=null;pointer.targetX=pointer.targetY=0;schedule();}
     };
     const onVisibility = () => {
       if (document.hidden && frame) { cancelAnimationFrame(frame); frame = 0; last = 0; }
@@ -291,7 +290,9 @@ export function mountDepthHero(hero, {signal} = {}) {
     const onLost = event => {
       event.preventDefault(); lost = true;
       stage.removeAttribute('data-depth-ready');
-      canvas.style.setProperty('--ob-depth-opacity', '0');
+      stage.removeAttribute('data-depth-active');
+      stage.style.setProperty('--ob-hero-depth-blend','0');
+      hitarea.tabIndex=-1;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
     };
@@ -314,7 +315,9 @@ export function mountDepthHero(hero, {signal} = {}) {
     listen(stage, 'pointercancel', onEnd);
     listen(stage, 'lostpointercapture', onEnd);
     listen(stage, 'pointerleave', onLeave, {passive:true});
-    listen(stage, 'pure:hero-turn', onTurn);
+    listen(hitarea,'keydown',onKey);
+    listen(hitarea,'focus',()=>{focused=true;schedule();});
+    listen(hitarea,'blur',()=>{focused=false;pointer.targetYaw=0;schedule();});
     listen(window, 'scroll', updateScroll, {passive:true});
     updateScroll();
     listen(document, 'visibilitychange', onVisibility);
@@ -346,6 +349,8 @@ export function mountDepthHero(hero, {signal} = {}) {
   function destroy() {
     if (disposed) return;
     disposed = true;
+    if(drag&&stage.hasPointerCapture(drag.id)){try{stage.releasePointerCapture(drag.id);}catch{}}
+    drag=null;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     ready = false;
@@ -360,6 +365,8 @@ export function mountDepthHero(hero, {signal} = {}) {
     release(environment);
     release(renderer);
     try { context?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
-    canvas.remove(); stage.removeAttribute('data-depth-ready');
+    layer.remove();hitarea.remove();
+    stage.removeAttribute('data-depth-ready');stage.removeAttribute('data-depth-active');
+    stage.style.removeProperty('--ob-hero-depth-blend');
   }
 }
