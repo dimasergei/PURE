@@ -156,9 +156,7 @@
         gate.addEventListener('close',()=>intro.play(0),{once:true});
       }
       const exit=gsap.timeline({scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
-      exit.to('.ob-hero-prop',{yPercent:11,rotation:5,scale:.86,ease:'none'},0)
-        .to('.ob-hero-copy',{yPercent:-9,ease:'none'},0)
-        .to('.ob-hero-art',{scale:1.07,transformOrigin:'34% 65%',ease:'none'},0);
+      exit.to('.ob-hero-copy',{yPercent:-9,ease:'none'},0);
       for (const scene of scenes.filter(s=>['molecule','card'].includes(s.dataset.scene))) {
         gsap.fromTo(scene,{scale:.97,yPercent:2},{scale:1.025,yPercent:-2,ease:'none',scrollTrigger:{trigger:scene.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
       }

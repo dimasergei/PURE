@@ -58,6 +58,11 @@ body.ob-site { --ob-header:66px; --ob-edge:clamp(24px,5.1vw,94px); margin:0; min
 .ob-hero-prop { z-index:-3; display:flex; justify-content:center; align-items:center; width:52%; }
 .ob-hero-vial { position:relative; height:clamp(290px,64svh,700px); width:auto; max-width:63%; object-fit:contain; transform:rotate(-9deg); filter:drop-shadow(16px 34px 20px #000b); }
 .ob-hero-art.ob-has-media + .ob-hero-prop { visibility:hidden; }
+.ob-hero[data-vial-handoff] { overflow:visible; z-index:1; }
+.ob-hero[data-vial-handoff] .ob-hero-prop { visibility:hidden; }
+.ob-vial-flight { position:fixed; top:0; left:0; width:230px; height:620px; z-index:-1; pointer-events:none; transform-origin:0 0; }
+.ob-vial-flight > * { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
+.ob-showcase[data-vial-handoff] [data-specimen="0"] { visibility:hidden; }
 .ob-hero-inner { width:100%; margin:auto; padding:clamp(60px,8vh,120px) var(--ob-edge) clamp(25px,4vh,62px) 51%; }
 .ob-hero-copy { max-width:720px; }
 .ob-hero .ob-kicker,.ob-showcase .ob-kicker { margin:0; color:#c3c3c9; font-size:clamp(10px,.76vw,13px); text-transform:uppercase; font-weight:540; letter-spacing:.16em; line-height:1.45; }
@@ -89,7 +94,7 @@ body.ob-site { --ob-header:66px; --ob-edge:clamp(24px,5.1vw,94px); margin:0; min
 .ob-orbit:active { cursor:grabbing; }
 .ob-orbit:focus-visible { outline-offset:-5px; }
 .ob-orbit :is(.ob-film,.ob-stage-type,.ob-arc) { position:absolute; inset:0; pointer-events:none; }
-.ob-film { z-index:1; opacity:0; }
+.ob-film { z-index:1; visibility:hidden; }
 .ob-film :is(.ob-scene-poster,.ob-scene-video) { object-fit:contain; }
 .ob-stage-type { display:grid; place-items:center; z-index:2; }
 .ob-stage-type span { position:absolute; display:flex; align-items:center; justify-content:center; width:100%; height:100%; max-width:none; white-space:nowrap; font-size:clamp(80px,27vw,500px); font-weight:680; line-height:.87; letter-spacing:-.093em; text-transform:uppercase; color:#848489; background:linear-gradient(180deg,#efeff2 10%,#9c9ca2 40%,#45454a 72%,#222225 93%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }

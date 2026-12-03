@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export function mountDepthHero(hero, {signal} = {}) {
   const stage = hero;
   const orbit = stage.querySelector('.ob-hero-art');
+  const sharedVial = stage.querySelector('.ob-vial-flight');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   if (!orbit || signal?.aborted || reduced.matches || navigator.connection?.saveData) return null;
   const canvas = document.createElement('canvas');
@@ -208,8 +209,9 @@ export function mountDepthHero(hero, {signal} = {}) {
       pointer.x+=(pointer.targetX-pointer.x)*easing;
       pointer.y+=(pointer.targetY-pointer.y)*easing;
       pointer.yaw+=(pointer.targetYaw-pointer.yaw)*easing;
-      const narrative=smooth(0,.68,scroll);
-      const reveal=Math.max(smooth(.015,.22,scroll),hover||focused||drag||now<touchUntil?1:0);
+      const narrative=sharedVial ? 0 : smooth(0,.68,scroll);
+      const interacting=hover||focused||drag||now<touchUntil ? 1 : 0;
+      const reveal=sharedVial ? (scroll > 0 ? 0 : interacting) : Math.max(smooth(.015,.22,scroll),interacting);
       blend+=(reveal-blend)*(1-Math.exp(-elapsed*8));
       if(Math.abs(reveal-blend)<.001)blend=reveal;
       const model=models[0];

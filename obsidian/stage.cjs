@@ -17,6 +17,7 @@ function hero() {
   return `<section class="ob-hero" id="hero" aria-labelledby="ob-hero-title">
     <div class="ob-hero-art scene-media" data-scene="hero" aria-hidden="true"></div>
     <div class="ob-hero-prop" aria-hidden="true"><img class="ob-hero-vial" src="/obsidian/media/nad-500mg.webp" width="365" height="863" alt="" fetchpriority="high"></div>
+    <div class="ob-vial-flight" aria-hidden="true" hidden><canvas width="230" height="620"></canvas><img src="/obsidian/media/nad-500mg.webp" width="365" height="863" alt=""></div>
     <div class="ob-hero-inner"><div class="ob-hero-copy">
       <p class="ob-kicker">Laboratory research compounds</p>
       <h1 id="ob-hero-title"><span><b>Cutting edge</b></span> <span><b>purity.</b></span></h1>

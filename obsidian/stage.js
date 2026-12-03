@@ -32,16 +32,23 @@
     const glints = ringLayers.map(layer => layer.querySelector('[data-ring-glint]'));
     const film = stage.querySelector('.ob-film');
     const parts = [...stage.querySelectorAll('.ob-part')];
+    const sticky = stage.querySelector('.ob-sticky');
+    const hero = document.querySelector('.ob-hero');
+    const heroArt = hero?.querySelector('.ob-hero-art');
+    const flight = hero?.querySelector('.ob-vial-flight');
+    const flightCanvas = flight?.querySelector('canvas');
+    const flightPhoto = flight?.querySelector('img');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
     const count = vials.length;
     const wrap = i => ((i % count) + count) % count;
     let sceneProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
-    let width = 1, height = 1, raf = 0, stamp = 0, index = -1, drag = null;
-    const studyStart = .65;
+    let width = 1, height = 1, riseDistance = 1, fallDistance = 1, raf = 0, stamp = 0, index = -1, drag = null;
+    const studyStart = .55, studySeated = .83;
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
-    let readoutState, assemblyTrigger;
+    let readoutState, handoffTrigger, flightSource;
     let reveal = 0, revealTarget = 0, assemblyProgress = 1;
+    let studyAvailable = false, catchUp = false, showFilmVideo = false, settleSelection = false;
     let surfaceX = 0, surfaceY = 0, pointerX = 0, pointerY = 0;
 
     function requestFrame() {
@@ -65,11 +72,15 @@
       requestFrame();
     }
     function updateVideo() {
-      if (!filmVideo || !Number.isFinite(filmVideo.duration) || filmVideo.duration <= 0 || filmVideo.error) return;
-      const time = bound((sceneProgress - studyStart) / (1 - studyStart), 0, 1) * Math.max(0, filmVideo.duration - .045);
-      if (!filmVideo.seeking && filmVideo.readyState >= 1 && Math.abs(time - filmVideo.currentTime) > .037) {
+      if (!filmVideo || !Number.isFinite(filmVideo.duration) || filmVideo.duration <= 0 || filmVideo.error) return false;
+      const turn = bound((sceneProgress - studySeated) / (1 - studySeated), 0, 1);
+      const time = turn * turn * (2 - turn) * Math.max(0, filmVideo.duration - .045);
+      if (filmVideo.seeking || filmVideo.readyState < 1) return false;
+      if (Math.abs(time - filmVideo.currentTime) > .037) {
         try { filmVideo.currentTime = time; } catch {}
+        return false;
       }
+      return filmVideo.readyState >= 2;
     }
     function renderPrice() {
       const data = vials[index < 0 ? 0 : index].dataset;
@@ -126,16 +137,21 @@
       stage.style.setProperty('--ob-stage-light-y',(52 + surfaceY * 6).toFixed(2) + '%');
       const filmReady = Boolean(filmVideo?.readyState >= 2 && !filmVideo.error);
       const pictureReady = Boolean(filmPicture?.complete && filmPicture.naturalWidth);
-      revealTarget = (filmReady || pictureReady) && !reduced.matches && !manual ? smooth(studyStart, .85, sceneProgress) : 0;
-      reveal = reduced.matches ? 0 : revealTarget + (reveal - revealTarget) * Math.exp(-elapsed * 18);
-      if (Math.abs(reveal - revealTarget) < .001) reveal = revealTarget;
-      film.style.opacity = reveal.toFixed(3);
-      // Ease from the branded SKU to a separately captioned packaging study.
-      if (pictureReady && !filmReady && !reduced.matches) {
-        const travel = smooth(studyStart, 1, sceneProgress);
-        filmPicture.style.transform = 'scale(' + (.89 + travel * .11).toFixed(3) + ') rotate(' + ((1 - travel) * -4).toFixed(2) + 'deg)';
-      }
-      if (!reduced.matches && !manual) updateVideo();
+      const available = filmReady || pictureReady;
+      revealTarget = available && !reduced.matches && !manual ? smooth(studyStart, studySeated, sceneProgress) : 0;
+      if (manual || available !== studyAvailable) catchUp = true;
+      studyAvailable = available;
+      reveal = catchUp && !reduced.matches ? revealTarget + (reveal - revealTarget) * Math.exp(-elapsed * 18) : revealTarget;
+      if (Math.abs(reveal - revealTarget) < .001) { reveal = revealTarget; catchUp = manual; }
+      // The opaque video sits behind every outgoing photograph. Its transparent
+      // matching poster carries the pair in from above before the video turns.
+      film.style.visibility = reveal > 0 ? 'visible' : 'hidden';
+      film.style.transform = 'translate3d(0,' + (-(1 - reveal) * riseDistance).toFixed(2) + 'px,0) rotate(' + ((1 - reveal) * -8).toFixed(2) + 'deg)';
+      const frameReady = !reduced.matches && !manual && updateVideo();
+      if (reveal === 0 || (!manual && reveal < 1) || !filmReady) showFilmVideo = false;
+      else if (frameReady) showFilmVideo = true;
+      if (filmVideo) filmVideo.style.visibility = pictureReady && !showFilmVideo ? 'hidden' : 'inherit';
+      if (pictureReady) filmPicture.style.transform = showFilmVideo ? '' : 'rotate(' + (smooth(studySeated, 1, sceneProgress) * 7).toFixed(2) + 'deg)';
       const objectOpacity = 1 - reveal;
       // Fade the graphite lighting with the photographs. The full film then
       // meets a black stage without screening its dark surfaces into gray.
@@ -148,15 +164,19 @@
         const side = Math.sin(angle);
         const recession = (1 - Math.cos(angle)) * .5;
         const fade = 1 - smooth(.73, 1, recession);
-        const opacity = (1 - recession * .92) * fade * objectOpacity;
+        const depthOpacity = (1 - recession * .92) * fade;
+        const opacity = depthOpacity + (1 - depthOpacity) * smooth(0, .43, reveal);
         const weighted = 1 - smooth(0, .86, Math.abs(distance));
         const pressure = !reduced.matches && drag ? 1 - weighted * .018 : 1;
         const scale = (1 - recession * .50) * pressure;
-        const x = spread * side + reveal * side * width * .05;
-        const y = (-recession * .068 + reveal * .10) * height;
+        // Split the near and far centerlines in opposite directions as the
+        // side pair follows its existing tangent. All four clear the viewport.
+        const outward = side * .82 + Math.cos(angle) * .36;
+        const x = spread * side + reveal * outward * width;
+        const y = -recession * .068 * height + reveal * fallDistance * (1 + recession * .14);
         vial.style.zIndex = String(10 + Math.round(80 * (1 - recession)));
         vial.style.opacity = opacity.toFixed(3);
-        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15 + surfaceX * weighted * 2.4).toFixed(2) + 'deg) rotateX(' + (-surfaceY * weighted * 1.8).toFixed(2) + 'deg) rotateZ(' + (side * 4).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15 + surfaceX * weighted * 2.4).toFixed(2) + 'deg) rotateX(' + (-surfaceY * weighted * 1.8).toFixed(2) + 'deg) rotateZ(' + (side * 4 + outward * reveal * 16).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
         const word = words[i];
         word.style.opacity = (weighted * objectOpacity).toFixed(3);
         word.style.transform = 'translate3d(' + (distance * 11).toFixed(2) + '%,0,0)';
@@ -197,7 +217,7 @@
       raf = 0;
       const elapsed = bound((time - (stamp || time - 16.7)) / 1000, .001, .04);
       stamp = time;
-      if (reduced.matches || drag?.horizontal) { current = target; speed = 0; }
+      if (reduced.matches || (!manual && !settleSelection) || drag?.horizontal) { current = target; speed = 0; }
       else {
         // Analytic critically damped spring. Changing target preserves position and velocity.
         const delta = current - target, stiffness = 15, damping = Math.exp(-stiffness * elapsed);
@@ -206,7 +226,7 @@
         speed = (speed - stiffness * b * elapsed) * damping;
       }
       const moving = Math.abs(target - current) > .0004 || Math.abs(speed) > .006;
-      if (!moving) { current = target; speed = 0; stamp = 0; }
+      if (!moving) { current = target; speed = 0; stamp = 0; settleSelection = false; }
       paint(elapsed);
       if (moving || reveal !== revealTarget || surfaceX !== pointerX || surfaceY !== pointerY) requestFrame();
       else if (announce) {
@@ -217,6 +237,7 @@
     }
 
     function step(amount) {
+      if (hero?.hasAttribute('data-vial-handoff')) finishHandoff();
       target = Math.round(target) + amount;
       manual = true;
       announce = true;
@@ -259,6 +280,7 @@
       }
       manual = true;
       target = drag.from - dx / bound(width * .32, 78, 310);
+      if (hero?.hasAttribute('data-vial-handoff')) finishHandoff();
       requestFrame();
     });
     function endDrag(event) {
@@ -320,42 +342,136 @@
       requestFrame();
     }
 
+    // Both hero sources show the same stationary vial with moving highlights.
+    // These silhouettes are in the poster's 1344 × 752 coordinate space; the
+    // film is framed a little wider around the cap. Capture once per passage.
+    function captureHero() {
+      const video = heroArt.querySelector('video');
+      const poster = heroArt.querySelector('.ob-scene-poster');
+      const moving = video?.readyState >= 2 && video.videoWidth && !video.error;
+      const media = moving ? video : poster;
+      if (!moving && !poster?.naturalWidth) {
+        const image = hero.querySelector('.ob-hero-vial');
+        return image?.naturalWidth ? {fallback:image} : null;
+      }
+      const box = moving ? {x:134,y:56,w:230,h:618} : {x:134,y:59,w:214,h:605};
+      const mediaWidth = moving ? video.videoWidth : poster.naturalWidth;
+      const mediaHeight = moving ? video.videoHeight : poster.naturalHeight;
+      const canvas = flightCanvas;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.scale(canvas.width / 214, canvas.height / 605);
+      ctx.translate(-134, -59);
+      ctx.clip(new Path2D('M134 76Q134 59 241 59T348 76L348 160Q348 165 331 167Q338 176 329 182L320 186L320 207Q320 213 328 217Q345 226 345 251L345 628Q345 653 326 657Q284 668 202 662Q138 659 137 640L137 251Q137 226 154 218Q162 214 162 208L162 186Q146 183 147 174L149 167Q134 165 134 161Z'));
+      const sx = mediaWidth / 1344, sy = mediaHeight / 752;
+      ctx.drawImage(media, box.x * sx, box.y * sy, box.w * sx, box.h * sy, 134, 59, 214, 605);
+      ctx.restore();
+      return {x:box.x * sx, y:box.y * sy, w:box.w * sx, h:box.h * sy, mediaWidth, mediaHeight, depthActive:hero.dataset.depthActive === 'true'};
+    }
+
+    function finishHandoff() {
+      if (!flight) return;
+      flight.hidden = true;
+      hero.removeAttribute('data-vial-handoff');
+      stage.removeAttribute('data-vial-handoff');
+      heroArt.style.removeProperty('opacity');
+      flightSource = null;
+    }
+
+    function handoff(self) {
+      const p = self.progress;
+      if (p < 1 && self.direction < 0 && manual && sceneProgress === 0) {
+        target = current = speed = 0;
+        manual = false;
+        requestFrame();
+      }
+      if (p <= 0 || p >= 1 || reduced.matches || manual) return finishHandoff();
+      flightSource ||= captureHero();
+      if (!flightSource) return;
+      // Let the original background recede while its isolated highlight is
+      // still registered pixel-for-pixel. The lens then follows the vial down.
+      const art = heroArt.getBoundingClientRect(), source = flightSource;
+      const fallback = source.fallback?.getBoundingClientRect();
+      const fit = fallback ? 1 : (window.matchMedia('(max-width:760px)').matches ? Math.max : Math.min)(art.width / source.mediaWidth, art.height / source.mediaHeight);
+      const fromX = fallback ? fallback.left + fallback.width / 2 : art.left + (source.x + source.w / 2) * fit;
+      const lift = .14;
+      const sourceY = fallback ? fallback.top + fallback.height / 2 : art.top + (art.height - source.mediaHeight * fit) / 2 + (source.y + source.h / 2) * fit;
+      const fromY = sourceY + Math.max(0, p - lift) * (self.end - self.start);
+      const landing = orbit.getBoundingClientRect();
+      const headerHeight = document.getElementById('ob-header')?.offsetHeight || 0;
+      const toY = headerHeight + landing.top - sticky.getBoundingClientRect().top + landing.height / 2;
+      const toX = landing.left + landing.width / 2;
+      const t = smooth(lift, 1, p);
+      const vialHeight = Math.min(vials[0].offsetHeight, vials[0].offsetWidth * 863 / 365);
+      const sourceHeight = fallback ? Math.min(source.fallback.offsetHeight, source.fallback.offsetWidth * 863 / 365) : source.h * fit;
+      const sourceWidth = fallback ? sourceHeight * 365 / 863 : source.w * fit;
+      const h = sourceHeight * (1 - t) + vialHeight * t;
+      const w = sourceWidth * (1 - t) + vialHeight * 365 / 863 * t;
+      const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.56, .86, p) : 0;
+      const face = Math.cos(turn * Math.PI);
+      const x = fromX + (toX - fromX) * t, y = fromY + (toY - fromY) * t;
+      const lean = fallback ? -9 * (1 - t) : Math.sin(t * Math.PI) * -6;
+      const scaleX = w / flightCanvas.width * Math.max(.10, Math.abs(face));
+      flight.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotate(' + lean.toFixed(2) + 'deg) scale(' + scaleX.toFixed(6) + ',' + (h / flightCanvas.height).toFixed(6) + ') translate(-50%,-50%)';
+      flight.style.opacity = source.depthActive ? smooth(0, lift, p).toFixed(3) : '1';
+      flightCanvas.style.visibility = face > 0 ? 'visible' : 'hidden';
+      flightPhoto.style.visibility = face > 0 ? 'hidden' : 'visible';
+      heroArt.style.opacity = (1 - smooth(0, lift, p)).toFixed(3);
+      hero.setAttribute('data-vial-handoff', '');
+      stage.setAttribute('data-vial-handoff', '');
+      flight.hidden = false;
+    }
+
     function measure() {
       width = orbit.clientWidth || 1;
       height = orbit.clientHeight || 1;
       // A fitted vial may be constrained by either axis. The projected ellipse
       // stays at the measured base in portrait and landscape compositions.
       const vialHeight = Math.min(vials[0].offsetHeight, vials[0].offsetWidth * 863 / 365);
+      const center = (document.getElementById('ob-header')?.offsetHeight || 0) + orbit.offsetTop + height / 2;
+      riseDistance = center + Math.min(width, height) * .62 + 24;
+      fallDistance = Math.max(height * .6, innerHeight - center) + vials[0].offsetHeight * .62 + 24;
       const ringHeight = bound(vialHeight * .17, 22, 72);
       orbit.style.setProperty('--ob-ring-height',ringHeight.toFixed(2) + 'px');
       orbit.style.setProperty('--ob-ring-floor',(vialHeight * .485 - ringHeight * .413).toFixed(2) + 'px');
       orbit.style.setProperty('--ob-ring-width',Math.min(width * .83, Math.max(vialHeight * 1.5, width * .55), 810).toFixed(2) + 'px');
+      if (flight && handoffTrigger?.progress > 0 && handoffTrigger.progress < 1) handoff(handoffTrigger);
       requestFrame();
     }
     function setMotionMode() {
-      assemblyTrigger?.kill();
-      assemblyTrigger = undefined;
+      handoffTrigger?.kill();
+      handoffTrigger = undefined;
+      finishHandoff();
       assemble(1);
       pin?.kill(true);
       pin = undefined;
       sceneProgress = 0;
       scrollTrack = 0;
       manual = false;
+      target = current = speed = 0;
       if (!reduced.matches && window.gsap && window.ScrollTrigger) {
         window.gsap.registerPlugin(window.ScrollTrigger);
-        assemblyTrigger = window.ScrollTrigger.create({
+        const headerEdge = () => 'top ' + (document.getElementById('ob-header')?.offsetHeight || 0) + 'px';
+        handoffTrigger = window.ScrollTrigger.create(flight ? {
+          id:'ob-hero-handoff', trigger:hero, start:headerEdge, endTrigger:stage, end:headerEdge,
+          invalidateOnRefresh:true, onRefresh:handoff, onUpdate:handoff
+        } : {
           trigger:stage, start:'top 90%', end:'top 8%',
           onUpdate:self => assemble(self.progress), onRefresh:self => assemble(self.progress)
         });
         pin = window.ScrollTrigger.create({
-          trigger:stage, pin:stage.querySelector('.ob-sticky'), start:() => 'top ' + (document.getElementById('ob-header')?.offsetHeight || 0) + 'px',
-          end:() => '+=' + Math.round(Math.max(410, window.innerHeight * 1.15)),
+          id:'ob-product-stage', trigger:stage, pin:sticky, start:headerEdge,
+          end:() => '+=' + Math.round(Math.max(520, window.innerHeight * 1.45)),
           invalidateOnRefresh:true, anticipatePin:1, onRefresh:measure,
           onUpdate(self) {
             if (Math.abs(sceneProgress - self.progress) < .0001) return;
             const next = self.progress;
             const track = (film.querySelector('video, img') ? Math.min(next / studyStart,1) : next) * (count - 1);
-            target += track - scrollTrack;
+            if (manual && next > 0 && Math.abs(current - target) > .0004) settleSelection = true;
+            if (next === 0) settleSelection = false;
+            target = next === 0 ? 0 : target + track - scrollTrack;
             scrollTrack = track;
             sceneProgress = next;
             manual = false;
@@ -367,6 +483,7 @@
     }
 
     if (window.ResizeObserver) new ResizeObserver(measure).observe(orbit);
+    flightPhoto?.addEventListener('load', measure);
     window.addEventListener('resize', measure, {passive:true});
     new MutationObserver(synchronizeMedia).observe(film,{childList:true,subtree:true});
     reduced.addEventListener('change', setMotionMode);
