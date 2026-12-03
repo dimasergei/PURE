@@ -1,4 +1,19 @@
-/* Reserve the photographic stage before its canvas initializes. */
+/* A full-section transparent field; its anchor only reserves the composition. */
+.pg-bulk { position:relative; isolation:isolate; overflow:visible; }
+.pg-bulk > .pg-inner { position:relative; z-index:1; }
+.pg-bulk > .pg-field {
+  position:absolute;
+  inset:-96px 0;
+  width:100%;
+  height:calc(100% + 192px);
+  display:block;
+  z-index:0;
+  pointer-events:none;
+  background:transparent;
+  /* Vanish before the distant canvas perimeter, never at the artwork bounds. */
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 96px,#000 calc(100% - 96px),transparent);
+  mask-image:linear-gradient(to bottom,transparent,#000 96px,#000 calc(100% - 96px),transparent);
+}
 .pg-bulk .pg-bulk-intro {
   position:relative;
   display:flex;
@@ -16,7 +31,7 @@
 }
 .pg-bulk .pg-bulk-intro h2 { max-width:7.7ch; }
 .pg-bulk .pg-bulk-intro > .pg-lede { width:31ch; }
-.pg-field {
+.pg-field-anchor {
   position:absolute;
   inset:0 -1.75vw 0 auto;
   width:61%;
@@ -37,5 +52,5 @@
   .pg-bulk .pg-bulk-intro > div { grid-row:1; }
   .pg-bulk .pg-bulk-intro h2 { max-width:100%; }
   .pg-bulk .pg-bulk-intro > .pg-lede { grid-row:3; width:min(38ch,100%); }
-  .pg-field { position:relative; inset:auto; grid-column:1; grid-row:2; width:calc(100% + 36px); height:100%; margin-inline:-18px; }
+  .pg-field-anchor { position:relative; inset:auto; grid-column:1; grid-row:2; width:calc(100% + 36px); height:100%; margin-inline:-18px; }
 }

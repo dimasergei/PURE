@@ -2,13 +2,20 @@
   'use strict';
 
   const intro = document.querySelector('#bulk-orders .pg-bulk-intro');
-  if (!intro || intro.querySelector('.pg-field')) return;
+  const section = intro?.closest('.pg-bulk');
+  if (!section || section.querySelector('.pg-field')) return;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', {alpha:true});
   if (!ctx) return;
   canvas.className = 'pg-field';
   canvas.setAttribute('aria-hidden','true');
-  intro.append(canvas);
+  // The anchor preserves the original composition and scroll timing; the canvas
+  // belongs to the whole section so released grains can pass behind its copy.
+  const anchor = document.createElement('span');
+  anchor.className = 'pg-field-anchor';
+  anchor.setAttribute('aria-hidden','true');
+  intro.append(anchor);
+  section.prepend(canvas);
 
   const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
   const smooth = (a,b,value) => {
@@ -50,12 +57,18 @@
   const ink=['#3a3b3e','#636467','#929398','#adaeb2','#d1d2d4','#f7f7f5'];
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
   let width=0,height=0,scale=1,visible=false,raf=0,last=NaN;
+  let sceneWidth=0,sceneHeight=0,sceneX=0,sceneY=0;
 
   function resize() {
     const box=canvas.getBoundingClientRect();
     width=box.width;
     height=box.height;
-    scale=Math.min(window.devicePixelRatio||1,1.5);
+    const scene=anchor.getBoundingClientRect();
+    sceneWidth=scene.width;sceneHeight=scene.height;
+    sceneX=scene.left-box.left;sceneY=scene.top-box.top;
+    // Full-section coverage must not multiply the mobile backing-store cost.
+    scale=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(3000000/Math.max(1,width*height)));
+    last=NaN;
     const w=Math.round(width*scale),h=Math.round(height*scale);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width=w;canvas.height=h;
@@ -70,9 +83,9 @@
   function draw() {
     raf=0;
     if (!visible || document.hidden || width < 2 || height < 2) return;
-    const rect=canvas.getBoundingClientRect();
+    const rect=anchor.getBoundingClientRect();
     const vh=window.innerHeight;
-    const progress=reduce.matches ? .40 : clamp((vh*.71-rect.top)/(vh*.64+height*.60),0,1);
+    const progress=reduce.matches ? .40 : clamp((vh*.71-rect.top)/(vh*.64+sceneHeight*.60),0,1);
     if (progress===last) return;
     last=progress;
     ctx.clearRect(0,0,width,height);
@@ -87,8 +100,8 @@
     // The camera moves in as it pitches from looking into the torus aperture to
     // skimming the edge. Foreshortening and depth size use the same projection.
     const distance=5.10-1.08*pitchTurn+.38*dissolve;
-    const extent=Math.min(width*(.33+.085*pitchTurn),height*(.37+.40*pitchTurn));
-    const cx=width*(.51-.026*pitchTurn),centerY=height*(.52-.028*pitchTurn);
+    const extent=Math.min(sceneWidth*(.33+.085*pitchTurn),sceneHeight*(.37+.40*pitchTurn));
+    const cx=sceneX+sceneWidth*(.51-.026*pitchTurn),centerY=sceneY+sceneHeight*(.52-.028*pitchTurn);
     let px=0,py=0,depth=0,k=0;
     function project(x,y,z) {
       const xx=x*cy+z*sy,zz=-x*sy+z*cy;
@@ -115,8 +128,8 @@
     if (streak>.005) {
       ctx.save();ctx.translate(cx,centerY);ctx.rotate(-.57);
       for (const beam of spokes) {
-        const x=beam.x*width*.72,y=beam.y*height*.94;
-        const span=(.10+beam.length*.65)*width;
+        const x=beam.x*sceneWidth*.72,y=beam.y*sceneHeight*.94;
+        const span=(.10+beam.length*.65)*sceneWidth;
         const beamInk=ctx.createLinearGradient(x-span*.65,y,x+span*.35,y);
         beamInk.addColorStop(0,'rgba(196,200,209,0)');
         beamInk.addColorStop(.66,'rgba(224,226,234,'+streak*(.08+.32*beam.fade)+')');
@@ -177,7 +190,7 @@
     filament(1.398,0,true,.17);
 
     const buckets=ink.map(()=>new Path2D());
-    const count=width<530?1640:particles.length;
+    const count=sceneWidth<530?1640:particles.length;
     for (let i=0;i<count;i++) {
       const p=particles[i];
       if (dissolve>.015 && p.releaseAt<dissolve*.95) continue;
@@ -188,7 +201,7 @@
       const flash=Math.pow(clamp((p.x*hx+p.z*hz+.10)/1.30,0,1),4);
       const lit=clamp(.27+p.gloss*.62+depth*.20+.12*pitchTurn+.36*flash,0,.999);
       const band=Math.floor(lit*ink.length);
-      const dot=(.65+p.grain*1.04)*(1+.62*flash)*(width>530?1.23:1)*k;
+      const dot=(.65+p.grain*1.04)*(1+.62*flash)*(sceneWidth>530?1.23:1)*k;
       buckets[band].rect(px,py,dot*p.stretch,dot);
     }
     ctx.globalAlpha=1-.43*dissolve;
@@ -201,7 +214,10 @@
     if (visible) schedule();
     else if (raf) {cancelAnimationFrame(raf);raf=0;}
   },{rootMargin:'80px 0px'}).observe(canvas);
-  new ResizeObserver(resize).observe(canvas);
+  const geometryObserver=new ResizeObserver(resize);
+  geometryObserver.observe(canvas);
+  geometryObserver.observe(intro);
+  geometryObserver.observe(anchor);
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',resize,{passive:true});
   reduce.addEventListener('change',()=>{last=NaN;schedule();});
