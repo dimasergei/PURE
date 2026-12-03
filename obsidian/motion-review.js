@@ -37,7 +37,7 @@
    vials[i].style.opacity=alpha.toFixed(4);vials[i].style.visibility=alpha<.002?'hidden':'visible';vials[i].style.transform=`translate3d(calc(-50% + ${x.toFixed(2)}px),calc(-50% + ${y.toFixed(2)}px),${(-depth*100*collection).toFixed(2)}px) rotateY(${turn.toFixed(2)}deg) rotateZ(${(-side*5*collection+mix(-6,4,form)*(1-collection)).toFixed(2)}deg) scale(${scale.toFixed(4)})`;vials[i].style.zIndex=String(4+Math.round((1-depth)*10));surfaces[i].style.transform=`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*9+yaw).toFixed(2)}deg)`;}
   // Each masked part moves as its own scene object. Moving a clipped image
   // outside a composited vial parent can crop the cap at the parent's bounds.
-  const separation=smooth(.17,.255,p)*(1-smooth(.29,.39,p)),transforms=[[-.09,-.25,-10],[.06,-.075,5],[0,.035,-1.5]];
+  const separation=smooth(.17,.255,p)*(1-smooth(.29,.39,p)),transforms=[[-.09,-.20,-10],[.06,-.075,5],[0,.035,-1.5]];
   mainPhoto.style.visibility=separation<.002?'visible':'hidden';
   for(let i=0;i<parts.length;i++){
    const[x,y,r]=transforms[i];
