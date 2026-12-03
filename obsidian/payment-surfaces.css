@@ -1,0 +1,54 @@
+@font-face {
+  font-family: 'Archivo Payment';
+  src: url('/assets/fonts/archivo-latin-variable.woff') format('woff');
+  font-weight: 100 900;
+  font-display: swap;
+}
+html:has(.op-payment),body.op-payment { background:#050505!important; color:#f4f4f4; }
+body.op-payment { margin:0; min-width:0; min-height:100svh; font:400 16px/1.48 'Archivo Payment',Archivo,Arial,sans-serif; }
+.op-payment * { box-sizing:border-box; }
+.op-payment [hidden] { display:none!important; }
+.op-payment .op-topbar,.op-payment header.topbar { min-height:64px; padding:0 clamp(20px,5vw,80px); display:flex; align-items:center; justify-content:space-between; flex-direction:row; background:#080808!important; border-bottom:1px solid #282828; gap:20px; }
+.op-payment .op-topbar a,.op-payment a.brand { display:inline-flex; align-items:center; min-height:44px; }
+.op-payment .op-wordmark { width:clamp(74px,7vw,100px); height:auto; display:block; }
+.op-payment .top-links { display:flex; align-items:center; gap:clamp(10px,2vw,34px); }
+.op-payment .top-links a { color:#d8d8dc; font-size:13px; min-height:44px; display:inline-flex; align-items:center; }
+.op-payment .native-shell,.op-payment .interac-shell,.op-payment .confirm-page { background:transparent!important; width:min(calc(100% - 40px),760px); margin:0 auto; padding:clamp(32px,6vw,94px) 0; min-height:62svh; }
+.op-payment .confirm-card,.op-payment .native-summary,.op-payment .interac-panel { background:#0d0d0e; color:#f1f1f2; border:1px solid #2d2d2f; border-radius:12px; padding:clamp(22px,4.5vw,64px); box-shadow:none; }
+.op-payment .confirm-card,.op-payment .native-summary { position:relative; isolation:isolate; overflow:hidden; }
+.op-payment .confirm-card::before,.op-payment .native-summary::before { content:''; width:34%; height:1px; position:absolute; top:0; left:8%; background:linear-gradient(90deg,transparent,#b8b8bd,transparent); }
+.op-payment .confirm-eyebrow,.op-payment .ap-eyebrow,.op-payment .confirm-label { color:#bdbdc3; text-transform:uppercase; font:600 10px/1.4 'Archivo Payment',Archivo,sans-serif; letter-spacing:.14em; }
+.op-payment main h1 { color:#f5f5f6; font-family:inherit; font-size:clamp(34px,5.2vw,72px); letter-spacing:-.06em; line-height:1.01; font-weight:510; margin:14px 0 18px; text-transform:none; }
+.op-payment main h2 { color:#efeff1; font:550 clamp(23px,2.8vw,34px)/1.12 'Archivo Payment',Archivo,sans-serif; letter-spacing:-.045em; }
+.op-payment main p,.op-payment #confirm-message { color:#c4c4ca!important; }
+.op-payment .native-summary,.op-payment .interac-panel { margin:20px 0; }
+.op-payment .interac-total,.op-payment #native-total { color:#fff; font-size:clamp(22px,3.5vw,36px); font-variant-numeric:tabular-nums; }
+.op-payment .native-status,.op-payment .confirm-note,.op-payment .confirm-summary { background:#171718; border:1px solid #303033; border-radius:6px; color:#dedee0; }
+.op-payment .confirm-note,.op-payment .native-status { padding:14px 16px; }
+.op-payment .confirm-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:18px; padding:18px; }
+.op-payment .confirm-summary strong { display:block; margin-top:4px; color:white; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.op-payment .confirm-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.op-payment .confirm-actions a,.op-payment main .ap-button { min-height:46px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #48484a; border-radius:99px; background:#161617; color:#ededee; padding:8px 20px; text-decoration:none; }
+.op-payment .confirm-actions a.pill-dark,.op-payment #native-crypto { color:#080808!important; background:#f2f2f2!important; }
+.op-payment main a:not(.pill) { color:#e1e1e4; text-underline-offset:3px; }
+.op-payment main button:disabled { opacity:.55; }
+.op-payment #native-billing label { color:#dfdfe2; }
+.op-payment #native-billing :is(input:not([type=checkbox]),select) { min-height:46px; width:100%; color-scheme:dark; font:inherit; border:1px solid #49494b; border-radius:5px; background:#111112; color:#f4f4f5; }
+.op-payment #native-billing input[type=checkbox] { accent-color:#eee; width:19px; height:19px; }
+.op-payment #native-billing .ap-checkbox-label { min-height:44px; align-content:center; }
+.op-payment :is(a,button,input,select):focus-visible { outline:2px solid #cddcf0; outline-offset:3px; }
+.op-payment #native-widget:not(:empty) { border-radius:8px; background:white; color:#191919; padding:12px; }
+.op-payment .confirm-disclaimer,.op-payment .ap-fine { color:#acacb3; font-size:13px; }
+.op-payment .footer { margin:0; padding:24px clamp(20px,5vw,80px); background:#090909; color:#bcbcc2; border-top:1px solid #2e2e30; }
+.op-payment .footer :is(a,p,address) { color:#bcbcc2; }
+@media (prefers-reduced-motion:no-preference) {
+  .op-payment #order-details:not([hidden]),.op-payment .interac-panel:not([hidden]) { animation:op-receipt .24s ease-out both; }
+  @keyframes op-receipt { from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none} }
+}
+@media (max-width:520px) {
+  .op-payment .op-topbar,.op-payment header.topbar{min-height:56px;gap:8px;padding-inline:18px}
+  .op-payment .top-links{gap:10px}.op-payment .top-links a{font-size:11px}
+  .op-payment .confirm-summary{grid-template-columns:1fr;gap:10px}
+  .op-payment .confirm-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .op-payment .native-shell,.op-payment .interac-shell,.op-payment .confirm-page{width:calc(100% - 36px)}
+}

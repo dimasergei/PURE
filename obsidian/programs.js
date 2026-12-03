@@ -195,7 +195,7 @@
       if(month()){
         try{sessionStorage.setItem('pure-monthly-builder',JSON.stringify(items));sessionStorage.setItem('pure-monthly-builder-order',JSON.stringify(chosen));}catch{out.textContent=storageNote;return;}
         openWorkflow('/subscribe-and-save/checkout','Monthly delivery checkout');
-      }else if(stack.checked){openWorkflow('/research-builder','Verify your Member Stack');}
+      }else if(stack.checked){openWorkflow('/checkout?member_stack=1&source=storefront','Member Stack checkout');}
       else {try{store.addItems(items);openWorkflow('/cart','Your cart');out.textContent='Set added to your cart.';}catch(error){out.textContent=error.message;}}
     });
     renderRows();summary();

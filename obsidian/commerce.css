@@ -110,3 +110,24 @@ html.ob-workflow-checkout { background: #050505; color-scheme: dark; }
 #ap-cart-dialog .nlc-recs { background: #101011 !important; border-color: #303033 !important; }
 #ap-cart-dialog .nlc-recs header h3, #ap-cart-dialog .nlc-size { color: #b5b5ba !important; }
 #ap-cart-dialog .nlc-rec-controls button { background:#1a1a1c !important; color:#f5f5f5 !important; border-color:#454547 !important; min-width:44px; min-height:44px; }
+
+.oc-commerce-brand { display:block; width:64px; height:auto; }
+.oc-bar-label h2 { border-inline-start:1px solid #444448; padding-inline-start:14px; }
+.oc-frame { transition:opacity .16s ease-out; }
+.oc-feedback-vial { width:28px; height:38px; flex:none; object-fit:fill; clip-path:url(#oc-vial-outline); pointer-events:none; }
+.oc-feedback-vial[hidden] { display:none; }
+.oc-wait { align-content:center; gap:16px; background:radial-gradient(ellipse at 50% 42%,#232326,#0d0d0d 53%); }
+.oc-wait-material { height:clamp(122px,23vh,188px); position:relative; display:grid; place-items:center; width:100%; isolation:isolate; }
+.oc-wait-material[hidden]{display:none}
+.oc-wait-material::after { content:''; position:absolute; left:50%; bottom:3%; width:clamp(98px,17vh,160px); height:16%; border:1px solid #73737877; border-bottom-color:#bdbdc0aa; border-radius:100%; transform:translateX(-50%); z-index:-1; }
+.oc-wait-vial { height:100%; width:auto; aspect-ratio:1081/1455; display:block; clip-path:url(#oc-vial-outline); }
+#ap-cart-dialog .ap-dialog-head::before { content:''; grid-column:1; grid-row:1; align-self:center; width:46px; height:16px; background: url('/assets/pure-wordmark.svg') center / contain no-repeat; }
+#ap-cart-dialog .ap-dialog-head { border-bottom-color:#343437!important; }
+#ap-cart-dialog .ap-dialog-head h2 { grid-row:1; }
+#ap-cart-dialog .ap-dialog-head button { grid-row:1; }
+#ap-cart-dialog .nlc-line [data-action="cart-quantity"],#ap-cart-dialog .nlc-line [data-action="cart-remove"] { min-height:44px!important; min-width:44px!important; }
+#ap-cart-dialog .nlc-line .ap-quantity { min-height:46px!important; }
+#ap-cart-dialog .nlc-line > img { align-self:start; }
+#ap-cart-dialog .nlc-line .nlc-price strong,#ap-cart-dialog .nlc-proceed [data-usd-cents] { font-variant-numeric:tabular-nums; }
+@media(max-width:420px) { .oc-catalog .oc-feedback { gap:8px; padding-inline:10px; }.oc-feedback-vial{width:25px;height:34px} }
+@media(prefers-reduced-motion:reduce){.oc-frame {transition:none}}

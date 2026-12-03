@@ -3,7 +3,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const liveAccountOrigin='https://getpurelabs.com';
 window.PureAccountNavigation?.bind(root);
 const googleClientId='259510881588-qk99i7meksolpbd3dpihclkt43ah5lov.apps.googleusercontent.com';
-let googleLibrary;
+let googleLibrary,authServiceOrigin;
 function accountAuthOrigin(){
  return /^https?:\/\/(?:www\.)?(?:getpurelabs|altapurelabs)\.com$/.test(location.origin)?liveAccountOrigin:location.origin;
 }
@@ -34,6 +34,7 @@ async function start(restored){try{
   const response=await fetch('/api/customer-config',{cache:'no-store'});
   if(!response.ok)throw Error();
   const config=await response.json();
+  authServiceOrigin=new URL(config.supabaseUrl).origin;
   auth=window.supabase.createClient(config.supabaseUrl,config.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
   auth.auth.onAuthStateChange((event,session)=>{
    user=session?.user||null;
@@ -125,8 +126,16 @@ function bindGoogle(){
   fallback.querySelector('span').textContent='Redirecting to Google…';
   note.textContent='';
   try{
-   const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:signInCallbackUrl()}});
+   const embedded=window!==window.top;
+   const options={redirectTo:signInCallbackUrl()};
+   if(embedded)options.skipBrowserRedirect=true;
+   const {data,error}=await auth.auth.signInWithOAuth({provider:'google',options});
    if(error)throw error;
+   if(embedded){
+    const destination=new URL(data.url);
+    if(destination.protocol!=='https:'||destination.origin!==authServiceOrigin||destination.username||destination.password)throw Error('Invalid sign-in destination.');
+    window.top.location.assign(destination.href);
+   }
   }catch{
    fallback.disabled=false;
    fallback.querySelector('span').textContent='Continue with Google';

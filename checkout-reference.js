@@ -33,6 +33,7 @@
  async function checkout(root,auth,user,options={}){
   const params=new URLSearchParams(location.search);
   const guest=!user;
+  const memberStack=params.get('member_stack')==='1';
   const signIn='/account/login?returnTo='+encodeURIComponent(location.pathname+location.search);
   const savedOrderPath=(id,kind)=>{
    const reference=encodeURIComponent(id);
@@ -40,9 +41,9 @@
    return kind==='interac'?'/guest-interac-pay.html?invoice='+reference:'/pay.html?invoice='+reference+'&guest=1';
   };
   if(location.pathname?.replace(/\/$/,'')==='/bulk-orders/checkout')return standardCheckout(root,auth,user,{...options,bulk:true});
-  if(guest&&(params.has('plan')||params.has('period')||params.get('bulk')==='1'||params.get('balance')==='1')){location.assign(signIn);return;}
+  if(guest&&(params.has('plan')||params.has('period')||params.get('bulk')==='1'||params.get('balance')==='1'||memberStack)){location.assign(signIn);return;}
   if(params.has('plan')||params.has('period'))return window.PureMembershipCheckout.checkout(root,auth,user);
-  if(params.get('bulk')==='1'||params.get('balance')==='1'){
+  if(params.get('bulk')==='1'||params.get('balance')==='1'||memberStack){
    if(!standardCheckout){root.replaceChildren(el('p','nlx-error','Checkout is unavailable.'));return;}
    return standardCheckout(root,auth,user,options);
   }

@@ -13,7 +13,7 @@
   const guest=mode==='guest';
   const s=guest?null:await auth.auth.getSession(),token=s?.data?.session?.access_token;
   if(!guest&&!token)throw Error('Sign in to continue.');
-  const url=mode==='orders'?'/api/customer-config?commerce=customer'+(id?'&id='+encodeURIComponent(id):''):'/api/customer-config?checkout='+(guest?(body?'customer':'public'):mode);
+  const url=mode==='stack-quote'?'/api/customer-config?research_builder=1':mode==='orders'?'/api/customer-config?commerce=customer'+(id?'&id='+encodeURIComponent(id):''):'/api/customer-config?checkout='+(guest?(body?'customer':'public'):mode);
   const r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(guest?{...body,guest:true}:body)}:{})});
   const data=await r.json();if(!r.ok)throw Error(data.error||'The request could not be confirmed.');return data;
  }
@@ -134,7 +134,9 @@
     // Member Stack is a one-time paid member benefit; no separate plan or renewal is created.
     const cart=stack?window.AltaStore.normalizeLines(Array.isArray(stackDraft.lines)?stackDraft.lines:[]):bulk?window.AltaStore.normalizeLines(window.AltaStore.read('ap-bulk-draft-v2',[])):window.AltaStore?.cart||[];
     if(stack&&(cart.length!==4||new Set(cart.map(item=>item.id)).size!==4||cart.some(item=>item.qty!==1)))throw Error('Choose four different compounds in your Member Stack first.');
-   root.innerHTML='<div class="dc-topline"><a href="'+(stack?'/account/membership#member-stack':bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
+   const stackQuote=stack?await api(auth,{action:'quote',mode:'member_stack',items:cart.map(({id,size,qty})=>({id,size,qty}))},'stack-quote'):null;
+   const builder=params.get('source')==='storefront'?'/#subscribe':'/account/membership#member-stack';
+   root.innerHTML='<div class="dc-topline"><a href="'+(stack?builder:bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
    if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/bulk-orders':'/shop'));return;}
    const methods=data.methods.filter(method=>(method.sale_scope==='both'||method.sale_scope==='goods')&&paymentKind(method)&&(!stack||['card','crypto'].includes(paymentKind(method))));
    const profile=user?.user_metadata?.alta_profile||{},address=profile.shipping||{};
@@ -211,16 +213,25 @@
     root.append(form);layout.remove();form.append(left,aside);aside.insertBefore(payment,review);
     button.textContent='Place order';button.classList.add('dc-bulk-place');status.before(button);
    }
-   window.ReadinessUI.enhanceCheckout(form,aside,auth,cart,data,bulk?(quote,pending)=>{
-    visibleEstimate=quote;
-    button.disabled=pending;
-   }:undefined);
-    if(stack){
+   if(stack){
+      window.ReadinessUI.syncCheckoutPrices(form,aside,cart,data,stackQuote);
+      const rows=[['Retail subtotal',stackQuote.retail_cents],['Member Stack savings ('+stackQuote.discount_bps/100+'%)',-stackQuote.discount_cents],['Estimated total',stackQuote.total_cents]];
+      estimate.replaceChildren(...rows.map(([label,amount])=>{
+       const row=node('div');row.className='dc-total-row';row.append(node('span',label),node('strong',money(amount)));return row;
+      }));
+      form.querySelector('.dc-section p').textContent='Your membership includes '+stackShipping+' shipping to a US address.';
+      const includedPrice=form.querySelector('[data-rd-shipping-price="'+stackShipping+'"]');
+      if(includedPrice)includedPrice.textContent='Included';
       form.querySelectorAll('[name=shipping_speed]').forEach(input=>{input.checked=input.value===stackShipping;input.disabled=input.value!==stackShipping;input.closest('label')?.toggleAttribute('hidden',input.value!==stackShipping);});
       form.querySelectorAll('[name=delivery_extra]').forEach(input=>{input.checked=false;input.disabled=true;input.closest('label')?.setAttribute('hidden','');});
       form.querySelector('.rd-delivery-extras')?.setAttribute('hidden','');
       form.querySelector('.rd-delivery-grid')?.insertAdjacentHTML('afterend','<p class="dc-note">US '+stackShipping+' shipping and Reconstitution Solution 3mL are included with your Member Stack.</p>');
-    }
+   }else{
+    window.ReadinessUI.enhanceCheckout(form,aside,auth,cart,data,bulk?(quote,pending)=>{
+     visibleEstimate=quote;
+     button.disabled=pending;
+    }:undefined);
+   }
    if(bulk&&!user){
     const signIn=link('Sign in to complete your order','/account/login?returnTo='+encodeURIComponent('/bulk-orders/checkout'));
     button.replaceWith(signIn);
@@ -305,7 +316,10 @@
      placing=true;await placeOrder();
     }catch(err){status.textContent=err.message;}finally{if(!placing)unlock();}
    };
-  }catch(e){root.replaceChildren(node('p',e.message));}
+  }catch(e){
+   root.replaceChildren(node('p',e.message));
+   if(new URLSearchParams(location.search).get('member_stack')==='1')root.append(link('Return to Member Stack','/#subscribe'));
+  }
  }
  function shipmentCertificates(order){
   if(!['shipped','delivered'].includes(order.status)||!order.coas?.length)return null;

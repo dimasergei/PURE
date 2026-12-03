@@ -21,9 +21,11 @@ function generatedAccount(){
 }
 const source=generatedAccount(),user={id:'fixture-member',email:'researcher@example.test',user_metadata:{full_name:'Fixture Researcher'}};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function page(route,{signedIn=false,storedReturn=null,origin='https://pure.example',google='',rejectGoogleToken=false}={}){
+async function page(route,{signedIn=false,storedReturn=null,origin='https://pure.example',google='',rejectGoogleToken=false,oauthRedirect=null}={}){
  const dom=new JSDOM('<body class="ap-site ap-account-site"><main class="account-page"><div class="account-shell"><section id="account-root" class="account-card"><h1 data-account-loading>Loading your account…</h1></section></div></main><span id="year"></span></body>',{url:origin+route});
  const w=dom.window,assigned=[],replaced=[],panels=[],signins=[],signups=[],oauth=[],resets=[],requests=[],idTokens=[],googleInitializations=[],googleButtons=[];
+ const externalNavigation=[];
+ if(oauthRedirect)dom.reconfigure({windowTop:{location:{assign:href=>externalNavigation.push(href)}}});
  if(google){
   Object.defineProperty(w.crypto,'subtle',{value:{digest:async(algorithm,bytes)=>{
    assert.equal(algorithm,'SHA-256');return createHash('sha256').update(bytes).digest();
@@ -41,7 +43,7 @@ async function page(route,{signedIn=false,storedReturn=null,origin='https://pure
   getSession:async()=>({data:{session:signedIn?{user,access_token:'fixture-token'}:null}}),
   signInWithPassword:async value=>{signins.push(value);return {error:null};},
   signUp:async value=>{signups.push(value);return {data:{session:null},error:null};},
-  signInWithOAuth:async value=>{oauth.push(value);return {error:null};},
+  signInWithOAuth:async value=>{oauth.push(value);return {data:{url:oauthRedirect},error:null};},
   ...(google?{signInWithIdToken:async value=>{
    idTokens.push(value);return rejectGoogleToken?{data:null,error:new Error('Fixture refusal')}:{data:{session:{user}},error:null};
   }}:{}),
@@ -59,7 +61,7 @@ async function page(route,{signedIn=false,storedReturn=null,origin='https://pure
  vm.runInNewContext(read('account-navigation.js'),context,{timeout:1000});
  vm.runInNewContext(source,context,{timeout:1000});await tick();
  const restore=async()=>{w.dispatchEvent(new w.PageTransitionEvent('pageshow',{persisted:true}));await tick();};
- return {dom,w,assigned,replaced,panels,signins,signups,oauth,resets,requests,idTokens,googleInitializations,googleButtons,restore,
+ return {dom,w,assigned,replaced,panels,signins,signups,oauth,externalNavigation,resets,requests,idTokens,googleInitializations,googleButtons,restore,
   signOut:()=>{signedIn=false;},recovery:()=>onState('PASSWORD_RECOVERY',{user})};
 }
 function authLink(env,route){
@@ -160,8 +162,28 @@ test('browser Back re-enables sign-in after cancelling Google and preserves chec
  }finally{login.dom.window.close();checkout.dom.window.close();}
 });
 
+test('embedded Google fallback opens the configured auth service at top level and retains checkout',async()=>{
+ const destination='/checkout?member_stack=1&source=storefront',url='https://fixture.invalid/auth/v1/authorize?provider=google';
+ const embedded=await page('/account/login?returnTo='+encodeURIComponent(destination),{oauthRedirect:url});
+ try{
+  await embedded.w.document.querySelector('#google-signin').onclick();
+  assert.deepEqual(embedded.externalNavigation,[url]);
+  assert.equal(embedded.oauth[0].options.skipBrowserRedirect,true);
+  assert.equal(embedded.w.sessionStorage.getItem('ap-account-return'),destination);
+ }finally{embedded.dom.window.close();}
+});
+
+test('Member Stack sign-in resumes the exact checkout and keeps regular guest orders open',async()=>{
+ const destination='/checkout?member_stack=1&source=storefront',guest=await page(destination),regular=await page('/checkout');
+ try{
+  assertDestination(guest.replaced[0],'/account/login',destination);
+  assert.deepEqual(guest.panels,[]);
+  assert.deepEqual(regular.panels,['/checkout']);
+ }finally{guest.dom.window.close();regular.dom.window.close();}
+});
+
 test('auth cross-links retain partner enrollment and membership checkout in fresh page contexts and through password reset feedback',async()=>{
- for(const destination of ['/account/partner','/checkout?plan=vip&period=monthly','/checkout?plan=elite&period=annual']){
+ for(const destination of ['/account/partner','/checkout?plan=vip&period=monthly','/checkout?plan=elite&period=annual','/checkout?member_stack=1&source=storefront']){
   const pages=[];
   try{
    const login=await page('/account/login?returnTo='+encodeURIComponent(destination));pages.push(login);

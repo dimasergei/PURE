@@ -6,10 +6,10 @@ const path = require('node:path');
 module.exports = function commerce() {
   return `<dialog class="oc-sheet" id="oc-workflow" aria-labelledby="oc-title">
     <header class="oc-bar">
-      <div class="oc-bar-label"><span class="oc-mark" aria-hidden="true"></span><h2 id="oc-title">Checkout</h2></div>
+      <div class="oc-bar-label"><img class="oc-commerce-brand" src="/assets/pure-wordmark.svg" alt="PURE" width="66" height="16"><h2 id="oc-title">Checkout</h2></div>
       <button type="button" class="oc-workflow-close" aria-label="Close and return to the storefront" autofocus><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </header>
-    <div class="oc-body"><div class="oc-wait" role="status">Opening…</div></div>
+    <div class="oc-body"><div class="oc-wait" role="status"><div class="oc-wait-material" hidden><img class="oc-wait-vial" alt="" width="1081" height="1455"></div><span data-oc-wait-label>Opening…</span></div></div>
   </dialog>
   <button type="button" data-action="cart" id="oc-native-cart" hidden tabindex="-1" aria-hidden="true">Open cart</button>`;
 };
