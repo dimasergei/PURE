@@ -38,6 +38,7 @@ function fixture(width, height, { late = false } = {}) {
   let scroll = 0, time = 0, nextFrame = 0, ready = !late, seeking = false, desiredTime = 0;
   dimensions(w, { innerHeight: height, innerWidth: width, scrollY: () => scroll });
   dimensions($('#ob-header'), { offsetHeight: header });
+  dimensions(sticky, { offsetHeight: height - header });
   dimensions(orbit, { clientWidth: width, clientHeight: orbitHeight, offsetTop: orbitTop });
   for (const vial of vials) dimensions(vial, { offsetWidth: boxWidth, offsetHeight: boxHeight });
   art.getBoundingClientRect = () => rect(header - scroll, width, mobile ? heroHeight * .52 : heroHeight);
@@ -96,7 +97,17 @@ function fixture(width, height, { late = false } = {}) {
   return {
     host, flight, canvas, showcase, vials, film, movie, photoHeight, centerY,
     heroScroll: p => go(triggers.find(t => t.trigger === host), p, 0, heroHeight),
-    stageScroll: p => go(triggers.find(t => t.pin), p, heroHeight, heroHeight + height * 1.45),
+    stageScroll(p) {
+      const pinned = triggers.find(t => t.pin);
+      go(pinned, p, heroHeight, heroHeight + height * 1.45);
+      const study = triggers.find(t => t.id === 'ob-study-rotation');
+      const start = pinned.start + (pinned.end - pinned.start) * .55;
+      const end = pinned.end + height;
+      const progress = Math.max(0, Math.min(1, (scroll - start) / (end - start)));
+      Object.assign(study, { progress, start, end });
+      study.onUpdate(study);
+      tick();
+    },
     reveal: () => showcase.pureDepthFrame.reveal,
     seekDone() { seeking = false; movie.dispatchEvent(new w.Event('seeked')); tick(); },
     load() { ready = true; pair.dispatchEvent(new w.Event('load')); movie.dispatchEvent(new w.Event('loadeddata')); tick(); },
@@ -174,6 +185,8 @@ test('late media catches up smoothly and a fast reverse waits for the matching d
     f.stageScroll(.831);
     assert.equal(f.movie.seeking, true);
     assert.equal(f.movie.style.visibility, 'hidden', 'Do not paint the old end frame over the entry poster');
+    f.seekDone();
+    assert.equal(f.movie.style.visibility, 'hidden', 'A newer scroll position must also finish decoding');
     f.seekDone();
     assert.notEqual(f.movie.style.visibility, 'hidden');
   } finally { f.close(); }

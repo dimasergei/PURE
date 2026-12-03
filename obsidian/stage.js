@@ -42,11 +42,11 @@
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
     const count = vials.length;
     const wrap = i => ((i % count) + count) % count;
-    let sceneProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
+    let sceneProgress = 0, studyProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
     let width = 1, height = 1, riseDistance = 1, fallDistance = 1, raf = 0, stamp = 0, index = -1, drag = null;
     const studyStart = .55, studySeated = .83;
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
-    let readoutState, handoffTrigger, flightSource;
+    let readoutState, handoffTrigger, studyTrigger, flightSource;
     let reveal = 0, revealTarget = 0, assemblyProgress = 1;
     let studyAvailable = false, catchUp = false, showFilmVideo = false, settleSelection = false;
     let surfaceX = 0, surfaceY = 0, pointerX = 0, pointerY = 0;
@@ -73,10 +73,14 @@
     }
     function updateVideo() {
       if (!filmVideo || !Number.isFinite(filmVideo.duration) || filmVideo.duration <= 0 || filmVideo.error) return false;
-      const turn = bound((sceneProgress - studySeated) / (1 - studySeated), 0, 1);
-      const time = turn * turn * (2 - turn) * Math.max(0, filmVideo.duration - .045);
+      // A pin ending is not the same as the bottles leaving the viewport.
+      // Scrub the film from its entrance through the entire unpinned exit.
+      const time = studyProgress * Math.max(0, filmVideo.duration - .045);
       if (filmVideo.seeking || filmVideo.readyState < 1) return false;
       if (Math.abs(time - filmVideo.currentTime) > .037) {
+        // Retain adjacent decoded frames during ordinary scrubbing. For a
+        // large jump, cover the stale pose until the requested frame is ready.
+        if (Math.abs(time - filmVideo.currentTime) > .35) showFilmVideo = false;
         try { filmVideo.currentTime = time; } catch {}
         return false;
       }
@@ -143,15 +147,15 @@
       studyAvailable = available;
       reveal = catchUp && !reduced.matches ? revealTarget + (reveal - revealTarget) * Math.exp(-elapsed * 18) : revealTarget;
       if (Math.abs(reveal - revealTarget) < .001) { reveal = revealTarget; catchUp = manual; }
-      // The opaque video sits behind every outgoing photograph. Its transparent
-      // matching poster carries the pair in from above before the video turns.
+      // The pair arrives behind the outgoing photographs and is already turning.
+      // The matching poster covers loading/seeking without an opacity transition.
       film.style.visibility = reveal > 0 ? 'visible' : 'hidden';
       film.style.transform = 'translate3d(0,' + (-(1 - reveal) * riseDistance).toFixed(2) + 'px,0) rotate(' + ((1 - reveal) * -8).toFixed(2) + 'deg)';
       const frameReady = !reduced.matches && !manual && updateVideo();
-      if (reveal === 0 || (!manual && reveal < 1) || !filmReady) showFilmVideo = false;
+      if (reveal === 0 || !filmReady) showFilmVideo = false;
       else if (frameReady) showFilmVideo = true;
       if (filmVideo) filmVideo.style.visibility = pictureReady && !showFilmVideo ? 'hidden' : 'inherit';
-      if (pictureReady) filmPicture.style.transform = showFilmVideo ? '' : 'rotate(' + (smooth(studySeated, 1, sceneProgress) * 7).toFixed(2) + 'deg)';
+      if (pictureReady) filmPicture.style.transform = showFilmVideo ? '' : 'rotate(' + (studyProgress * 18).toFixed(2) + 'deg)';
       const objectOpacity = 1 - reveal;
       // Fade the graphite lighting with the photographs. The full film then
       // meets a black stage without screening its dark surfaces into gray.
@@ -209,7 +213,7 @@
         node.style.opacity = (.46 + settled * .54).toFixed(3);
         node.style.transform = 'translate3d(0,' + ((1 - settled) * 5).toFixed(2) + 'px,0)';
       }
-      stage.pureDepthFrame = {current, progress:sceneProgress, reveal, assembly:assemblyProgress};
+      stage.pureDepthFrame = {current, progress:sceneProgress, studyProgress, reveal, assembly:assemblyProgress};
       stage.dispatchEvent(new CustomEvent('pure:stage-frame',{detail:stage.pureDepthFrame}));
     }
 
@@ -409,7 +413,7 @@
       const sourceWidth = fallback ? sourceHeight * 365 / 863 : source.w * fit;
       const h = sourceHeight * (1 - t) + vialHeight * t;
       const w = sourceWidth * (1 - t) + vialHeight * 365 / 863 * t;
-      const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.56, .86, p) : 0;
+      const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.56, 1, p) : 0;
       const face = Math.cos(turn * Math.PI);
       const x = fromX + (toX - fromX) * t, y = fromY + (toY - fromY) * t;
       const lean = fallback ? -9 * (1 - t) : Math.sin(t * Math.PI) * -6;
@@ -441,6 +445,8 @@
       requestFrame();
     }
     function setMotionMode() {
+      studyTrigger?.kill();
+      studyTrigger = undefined;
       handoffTrigger?.kill();
       handoffTrigger = undefined;
       finishHandoff();
@@ -448,6 +454,7 @@
       pin?.kill(true);
       pin = undefined;
       sceneProgress = 0;
+      studyProgress = 0;
       scrollTrack = 0;
       manual = false;
       target = current = speed = 0;
@@ -468,7 +475,8 @@
           onUpdate(self) {
             if (Math.abs(sceneProgress - self.progress) < .0001) return;
             const next = self.progress;
-            const track = (film.querySelector('video, img') ? Math.min(next / studyStart,1) : next) * (count - 1);
+            // Continue the same angular travel while the four vials fan out.
+            const track = (film.querySelector('video, img') ? next / studyStart : next) * (count - 1);
             if (manual && next > 0 && Math.abs(current - target) > .0004) settleSelection = true;
             if (next === 0) settleSelection = false;
             target = next === 0 ? 0 : target + track - scrollTrack;
@@ -477,6 +485,18 @@
             manual = false;
             requestFrame();
           }
+        });
+        const updateStudy = self => {
+          studyProgress = self.progress;
+          requestFrame();
+        };
+        studyTrigger = window.ScrollTrigger.create({
+          id:'ob-study-rotation', trigger:stage,
+          start:() => pin.start + (pin.end - pin.start) * studyStart,
+          // Include the whole stage so neither bottle reaches its final frame
+          // while any part could still be on screen, even in short landscapes.
+          end:() => pin.end + (document.getElementById('ob-header')?.offsetHeight || 0) + sticky.offsetHeight,
+          invalidateOnRefresh:true, onRefresh:updateStudy, onUpdate:updateStudy
         });
       }
       measure();

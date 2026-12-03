@@ -9,8 +9,8 @@
 </style>
 <header>
   <strong>Motion review</strong>
-  <label>Viewport<select id="viewport"><option value="375,812">375 × 812</option><option value="390,844" selected>390 × 844</option><option value="430,932">430 × 932</option><option value="1200,800">1200 × 800</option></select></label>
-  <button data-position="top">Top</button><button data-position="hero">Hero midpoint</button><button data-position="hero-turn">Hero turn</button><button data-position="carousel">Carousel</button><button data-position="exit-start">Exit start</button><button data-position="exit-mid">Exit midpoint</button><button data-position="study">Study</button>
+  <label>Viewport<select id="viewport"><option value="375,812">375 × 812</option><option value="390,844" selected>390 × 844</option><option value="430,932">430 × 932</option><option value="640,390">640 × 390</option><option value="1200,800">1200 × 800</option></select></label>
+  <button data-position="top">Top</button><button data-position="hero">Hero midpoint</button><button data-position="hero-turn">Hero turn</button><button data-position="carousel">Carousel</button><button data-position="exit-start">Exit start</button><button data-position="exit-mid">Exit midpoint</button><button data-position="study">Study</button><button data-position="pin-end">Pin end</button><button data-position="post-100">Exit +100</button><button data-position="post-250">Exit +250</button><button data-position="post-500">Exit +500</button>
   <label>Scroll Y<input id="scroll-position" type="number" min="0" step="20" value="0"></label><button id="scroll-go">Go</button><output id="state">Loading page</output>
 </header>
 <main><iframe id="site" src="/" title="PURE responsive storefront"></iframe></main>
@@ -25,7 +25,7 @@
   function go(y){frame.contentWindow.scrollTo({top:y,behavior:'instant'});scrollPosition.value=Math.round(y);update();}
   document.querySelectorAll('[data-position]').forEach(button=>button.addEventListener('click',()=>{
     const w=frame.contentWindow;const stage=w.document.querySelector('.ob-showcase');const trigger=w.ScrollTrigger?.getAll().find(t=>t.trigger===stage&&t.pin);const handoff=w.ScrollTrigger?.getById('ob-hero-handoff');const start=trigger?.start??stage.offsetTop;const end=trigger?.end??start+w.innerHeight;const heroStart=handoff?.start??0;const heroEnd=handoff?.end??start;
-    const positions={top:0,hero:heroStart+(heroEnd-heroStart)*.45,'hero-turn':heroStart+(heroEnd-heroStart)*.72,carousel:start,'exit-start':start+(end-start)*.55,'exit-mid':start+(end-start)*.69,study:start+(end-start)*.94};go(positions[button.dataset.position]);
+    const positions={top:0,hero:heroStart+(heroEnd-heroStart)*.45,'hero-turn':heroStart+(heroEnd-heroStart)*.72,carousel:start,'exit-start':start+(end-start)*.55,'exit-mid':start+(end-start)*.69,study:start+(end-start)*.94,'pin-end':end,'post-100':end+100,'post-250':end+250,'post-500':end+500};go(positions[button.dataset.position]);
   }));
   document.getElementById('scroll-go').addEventListener('click',()=>go(Number(scrollPosition.value)||0));
 </script>
