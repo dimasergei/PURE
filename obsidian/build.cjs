@@ -113,6 +113,7 @@ function build(outputDir = path.resolve('public-build')) {
   commerce.prepareCheckout(outputDir);
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
+  require('./account-finish.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   dom.window.close();
 }

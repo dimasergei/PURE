@@ -1,0 +1,198 @@
+/* Customer workspaces retain the same paper, type and focus treatment as the
+   storefront. The route marker excludes the public and payment routes. */
+html[data-pure-account] {
+  --av-ink:#f4f4f3;
+  --av-muted:#b3b3ba;
+  --av-line:#333336;
+  --av-panel:#101012;
+  --av-raise:#19191c;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) {
+  min-width:0; width:100%; color:var(--av-ink); text-align:start; overflow-wrap:anywhere;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#monthly-content) h2 {
+  margin:0 0 12px; color:var(--av-ink); font-size:clamp(22px,2.5vw,34px); font-weight:520;
+  letter-spacing:-.05em; line-height:1.1; text-transform:none;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(h3,h4) {
+  color:var(--av-ink); font-weight:560; text-transform:none; letter-spacing:-.025em;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(p,small,dt,.muted,.account-muted,.ap-fine) { color:var(--av-muted); line-height:1.55; }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(.ae-panel,.ap-panel,.rd-empty,.account-order,.ap-request-card,.plan-card) {
+  padding:clamp(16px,2.7vw,30px); margin:14px 0;
+  text-align:start!important; color:var(--av-ink)!important; background:var(--av-panel)!important;
+  border:1px solid var(--av-line)!important; border-radius:10px!important; box-shadow:none!important;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#monthly-content) :is(.ae-panel,.ap-panel) :is(a:not(.ap-button),strong) { color:var(--av-ink); }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(input:not([type=checkbox]):not([type=radio]),textarea,select) {
+  box-sizing:border-box; min-width:0; max-width:100%; min-height:46px;
+  border:1px solid #464648!important; background:#141416!important; color:var(--av-ink)!important;
+  border-radius:6px!important; padding:10px 12px; font-family:inherit; box-shadow:none;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#monthly-content) input:is([type=checkbox],[type=radio]) { accent-color:#f0f0ef; color-scheme:dark; }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#monthly-content) label { color:var(--av-ink); font-size:13px; font-weight:510; text-align:start; }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(.ap-button,.button,button.secondary,.rd-copy,.mx-choose,.cv-program-primary) {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; max-width:100%;
+  padding:9px 17px; border:1px solid #f2f2ef!important; background:#f2f2ef!important; color:#0b0b0c!important;
+  border-radius:99px; text-decoration:none; text-transform:none!important; font-family:inherit; font-size:13px; font-weight:555;
+  line-height:1.3; letter-spacing:normal!important; white-space:normal; text-align:center;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) :is(.ap-button-secondary,.secondary,.mx-choose-secondary,.rd-referral-actions button) {
+  color:#f1f1f2!important; background:transparent!important; border-color:#555559!important;
+}
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#ap-requests-panel,#monthly-content) button:disabled { opacity:.5; }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#monthly-content) :is(a,button,input,select,textarea,summary):focus-visible { outline:2px solid #cfd7ec!important; outline-offset:2px; }
+html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#ae-balance,#monthly-content) :is(.rd-table,.rd-stat-grid,.dc-totals,.line,.rd-balance,dd) { font-variant-numeric:tabular-nums; }
+html[data-pure-account] #account-root :is(.ae-subnav,.rd-partner-tabs) {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:start; gap:4px; margin:0 0 18px;
+  padding:0 0 8px; border:0; border-bottom:1px solid var(--av-line); background:transparent!important;
+}
+html[data-pure-account] #account-root :is(.ae-subnav a,.rd-partner-tabs button) {
+  box-sizing:border-box; flex:0 1 auto; display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; padding:7px 13px; border:1px solid transparent!important; border-radius:99px!important;
+  color:var(--av-muted)!important; background:transparent!important; line-height:1.3;
+  font-family:inherit; font-size:13px; font-weight:500; text-transform:none!important; letter-spacing:0; text-decoration:none;
+}
+html[data-pure-account] #account-root :is(.ae-subnav a[aria-current=page],.rd-partner-tabs button[aria-selected=true]) {
+  border-color:#49494d!important; background:#1e1e21!important; color:#fafafa!important;
+}
+html[data-pure-account] #direct-orders-root .ae-order-tools {
+  display:flex; align-items:end; justify-content:space-between; gap:14px; margin:16px 0 22px; padding:0;
+}
+html[data-pure-account] #direct-orders-root .ae-order-tools label { display:grid; gap:6px; flex:1; max-width:500px; }
+html[data-pure-account] #direct-orders-root .ae-order-tools .ap-button { flex:none; }
+html[data-pure-account] #direct-orders-root .dc-clean-order-head {
+  display:flex; align-items:start; justify-content:space-between; gap:12px; padding:0 0 12px;
+}
+html[data-pure-account] #direct-orders-root .dc-clean-order-head h2 { margin:0 0 5px; font-size:clamp(20px,2.1vw,27px); }
+html[data-pure-account] #direct-orders-root .dc-clean-order-right { display:grid; text-align:end; gap:4px; font-variant-numeric:tabular-nums; }
+html[data-pure-account] #direct-orders-root .dc-clean-order-right strong { font-weight:530; font-size:19px; letter-spacing:-.04em; }
+html[data-pure-account] #direct-orders-root .dc-clean-order-right span { color:var(--av-muted)!important; border:0; border-radius:0; background:transparent!important; font-size:12px; }
+html[data-pure-account] #direct-orders-root :is(.dc-clean-items,.dc-clean-meta,.dc-clean-actions,.dc-shipment-certificates,.dc-shipment-certificate-group,.dc-interac-invoice,.dc-total-row) {
+  border-color:var(--av-line)!important; color:var(--av-ink)!important; background:transparent!important;
+}
+html[data-pure-account] #direct-orders-root .dc-clean-items>div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 0; border-bottom:1px solid var(--av-line); }
+html[data-pure-account] #direct-orders-root :is(.dc-clean-meta span,.dc-invoice-reference,.dc-invoice-instructions) { color:var(--av-muted)!important; background:transparent!important; overflow-wrap:anywhere; white-space:pre-wrap; }
+html[data-pure-account] #direct-orders-root .dc-clean-actions { display:flex; justify-content:start; flex-wrap:wrap; gap:8px; }
+html[data-pure-account] :is(#ae-current-orders,#ae-earlier-orders,#ap-requests-panel) > p:only-child,
+html[data-pure-account] #ae-earlier-orders > h2+p.account-muted {
+  color:var(--av-muted); border-top:1px solid var(--av-line); padding:20px 0; margin:0;
+}
+html[data-pure-account] #ae-earlier-orders { margin-top:26px; }
+html[data-pure-account] #ae-search-count:empty { display:none; }
+html[data-pure-account] #ap-requests-panel pre { white-space:pre-wrap; color:#dedee2; }
+html[data-pure-account] #ap-account-panel .rd-partner-dashboard { min-width:0; }
+html[data-pure-account] #ap-account-panel .rd-partner-overview {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:16px;
+}
+html[data-pure-account] #ap-account-panel .rd-partner-overview .ae-panel { margin:0; }
+html[data-pure-account] #ap-account-panel :is(.rd-referral-fields,.rd-referral-actions,.rd-bank-fields,.rd-crypto-fields) { min-width:0; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid { display:grid; gap:1px; grid-template-columns:repeat(auto-fit,minmax(min(45%,140px),1fr)); border:1px solid var(--av-line); border-radius:7px; overflow:hidden; background:var(--av-line)!important; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid>div { min-width:0; padding:14px; background:#141416!important; border:0!important; border-radius:0; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid dt { font-size:12px; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid dd { margin:5px 0 0; color:var(--av-ink); font-weight:530; font-size:clamp(20px,2.7vw,30px); letter-spacing:-.045em; }
+html[data-pure-account] #ap-account-panel :is(.rd-referral,.rd-payout-entry,.rd-code-list li,.rd-payout-destination,.rd-payout-preference,.rd-bank-fields,.rd-crypto-fields) {
+  max-width:100%; color:var(--av-ink)!important; border-color:var(--av-line)!important; background:var(--av-panel)!important; box-shadow:none;
+}
+html[data-pure-account] #ap-account-panel .rd-code-list { margin:0; padding:0; }
+html[data-pure-account] #ap-account-panel .rd-code-list li { padding:12px 0; }
+html[data-pure-account] #ap-account-panel :is(.rd-payout-state,.rd-empty) { border-color:var(--av-line); background:#1a1a1c!important; color:#e8e8ec!important; }
+html[data-pure-account] #ap-account-panel :is(.rd-payout-destination,code) { overflow-wrap:anywhere; word-break:break-word; }
+html[data-pure-account] #account-root .rd-table { display:block; min-width:0; width:100%; overflow-x:auto; overscroll-behavior-inline:contain; border-radius:4px; }
+html[data-pure-account] #account-root .rd-table table { width:100%; border-collapse:collapse; text-align:start; font-size:13px; }
+html[data-pure-account] #account-root .rd-table :is(td,th) { background:transparent!important; color:var(--av-ink)!important; border-color:var(--av-line)!important; padding:11px 8px; text-align:left; }
+html[data-pure-account] #account-root .rd-table th { color:var(--av-muted)!important; font-weight:500; }
+html[data-pure-account] #account-root .rd-balance {
+  display:grid; justify-items:start; gap:7px; border:0!important; border-bottom:1px solid var(--av-line)!important; border-radius:0!important;
+  padding:14px 0 24px; margin:0 0 20px; background:transparent!important;
+}
+html[data-pure-account] #account-root .rd-balance :is(h2,strong) { margin:0; color:var(--av-ink)!important; font-size:clamp(38px,6vw,68px); font-weight:500; letter-spacing:-.065em; }
+
+html[data-pure-account] #ap-account-panel .cv-programs { text-align:start; color:var(--av-ink); }
+html[data-pure-account] #ap-account-panel :is(.cv-member-status,.cv-pending-membership,.cv-tier-options,.cv-program-note) {
+  padding:clamp(18px,3vw,36px); border:1px solid var(--av-line)!important; border-radius:12px;
+  background:#0f0f10!important; color:var(--av-ink)!important; box-shadow:none;
+}
+html[data-pure-account] #ap-account-panel .cv-member-status { background:linear-gradient(128deg,#222225,#101011 61%,#1c1c1e)!important; }
+html[data-pure-account] #ap-account-panel :is(.cv-program-heading,.cv-program-badge,.cv-program-kicker,.cv-member-details,.mx-description,.mx-billing-note,.mx-features li) { color:var(--av-muted)!important; border-color:#454548; }
+html[data-pure-account] #ap-account-panel .cv-member-toggle {
+  color:var(--av-ink)!important; font-size:clamp(30px,4vw,49px); font-weight:525; letter-spacing:-.055em;
+  text-transform:none!important;
+}
+html[data-pure-account] #ap-account-panel .cv-member-metrics>div { min-width:0; padding:12px 0; border-color:var(--av-line); }
+html[data-pure-account] #ap-account-panel :is(.cv-member-metrics strong,.cv-member-benefits li,.mx-price,.mx-feature-emphasis,.mx-feature-groups h4,.mx-card h3) { color:var(--av-ink)!important; }
+html[data-pure-account] #ap-account-panel .cv-tier-options { padding-inline:0; border:0!important; background:transparent!important; }
+html[data-pure-account] #ap-account-panel .mx-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); align-items:stretch; gap:12px; background:transparent;
+}
+html[data-pure-account] #ap-account-panel .mx-card {
+  min-width:0; max-width:100%; padding:clamp(15px,2vw,24px); background:var(--av-panel)!important; color:var(--av-ink)!important;
+  border:1px solid var(--av-line)!important; border-radius:9px; box-shadow:none!important;
+}
+html[data-pure-account] #ap-account-panel .mx-card[aria-label] { border-color:#8b8b90!important; }
+html[data-pure-account] #ap-account-panel .mx-card h3 { font-size:clamp(20px,2vw,30px); font-weight:550; letter-spacing:-.045em; }
+html[data-pure-account] #ap-account-panel .mx-price { font-size:clamp(29px,3.7vw,44px); font-weight:505; letter-spacing:-.06em; }
+html[data-pure-account] #ap-account-panel :is(.mx-current-note,.mx-tier-label,.cv-program-badge,.mx-billing,.mx-price-period,.mx-billing button span) {
+  background:var(--av-raise)!important; color:#e2e2e5!important; border-color:var(--av-line)!important;
+}
+html[data-pure-account] #ap-account-panel .mx-price-period { background:transparent!important; font-size:12px; letter-spacing:normal; }
+html[data-pure-account] #ap-account-panel .mx-billing button { min-height:44px; background:transparent!important; color:var(--av-muted)!important; }
+html[data-pure-account] #ap-account-panel .mx-billing button[aria-pressed=true] { color:#080809!important; background:#eeefed!important; }
+html[data-pure-account] #ap-account-panel .mx-billing button[aria-pressed=true] span { color:#080809!important; background:transparent!important; }
+html[data-pure-account] #ap-account-panel :is(.cv-member-details,.cv-member-benefits,.mx-feature-groups section,.mx-terms) { border-color:#39393c; }
+html[data-pure-account] #monthly-main .monthly-account-nav, html[data-pure-account] #monthly-content { min-width:0; }
+html[data-pure-account] #monthly-content { --monthly-ink:var(--av-ink); --monthly-muted:var(--av-muted); --monthly-border:var(--av-line); }
+html[data-pure-account] #monthly-content :is(article,.transfer-instructions,.monthly-checkout-summary) {
+  color:var(--av-ink)!important; background:var(--av-panel)!important; border:1px solid var(--av-line)!important; border-radius:10px;
+  padding:clamp(16px,2.6vw,28px); margin:12px 0; text-align:start;
+}
+html[data-pure-account] #monthly-content article h2 { font-size:clamp(20px,2.2vw,29px); }
+html[data-pure-account] #monthly-content .line { display:flex; justify-content:space-between; align-items:baseline; border-color:var(--av-line); gap:8px 18px; }
+html[data-pure-account] #monthly-content .line strong { color:var(--av-ink); font-weight:540; }
+html[data-pure-account] #monthly-content .actions { display:flex; flex-wrap:wrap; justify-content:start; align-items:center; gap:6px; }
+html[data-pure-account] #monthly-content :is(.payment-option,.protection,.monthly-set,.monthly-details,.item-edit) { background:var(--av-panel)!important; border-color:var(--av-line)!important; color:var(--av-ink)!important; }
+html[data-pure-account] #monthly-content :is(.payment-option:has(:checked),.protection:has(:checked)) { border-color:#aaaab0!important; }
+html[data-pure-account] #monthly-content :is(.monthly-item-amount,.monthly-item-placeholder,.monthly-summary-plan,.monthly-deliveries) { color:var(--av-ink)!important; background:transparent!important; border-color:var(--av-line); }
+html[data-pure-account] #monthly-content .monthly-legal { color:var(--av-muted); }
+html[data-pure-account] #account-root:has(.account-address) :is(.account-order,.account-grid>div,.account-actions) { background:transparent!important; color:var(--av-ink); border-color:var(--av-line)!important; }
+html[data-pure-account] #account-root:has(.account-address) .account-order { padding:20px 0; border:0; border-top:1px solid var(--av-line); border-radius:0; }
+html[data-pure-account] #account-root:has(.account-address) :is(.account-total,.account-status) { background:transparent; color:var(--av-ink)!important; font-variant-numeric:tabular-nums; }
+html[data-pure-account] #account-root:has(.account-address) .account-address { white-space:pre-line; }
+@media(max-width:700px) {
+  html[data-pure-account] #direct-orders-root .ae-order-tools { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; }
+  html[data-pure-account] #direct-orders-root .ae-order-tools .ap-button { justify-self:start; }
+  html[data-pure-account] #account-root .ae-order-views { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+  html[data-pure-account] #account-root .ae-order-views a { justify-content:start; }
+  html[data-pure-account] #ap-account-panel :is(.rd-referral-fields,.rd-bank-fields,.rd-crypto-fields) { grid-template-columns:minmax(0,1fr); }
+  html[data-pure-account] #ap-account-panel .rd-bank-address { grid-column:auto; }
+  html[data-pure-account] #account-root :is(.dc-clean-order-head,.dc-clean-meta) { flex-wrap:wrap; }
+  html[data-pure-account] :is(#direct-orders-root,#ap-account-panel,#monthly-content) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size:16px; }
+  html[data-pure-account] #monthly-content .actions :is(button,a) { flex:0 1 auto; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-pure-account] #ap-account-panel [data-partner-panel]:not([hidden]),
+  html[data-pure-account] #ap-account-panel #cv-member-details:not([hidden]) { animation:av-enter .17s ease-out; }
+  @keyframes av-enter { from { transform:translateY(3px); opacity:.7; } to { transform:none; opacity:1; } }
+}
+
+/* Reset legacy brand paint on filled actions and keep transaction details
+   legible against their dark surfaces, including in WebKit. */
+html[data-pure-account] :is(#account-root,#monthly-main) :is(.mx-choose,.cv-program-primary,.ap-button,.button,button.secondary) {
+  -webkit-text-fill-color:currentColor!important;
+}
+html[data-pure-account] #account-root #direct-orders-root :is(.dc-clean-items span,.account-items,.account-items span,.account-meta,.account-muted),
+html[data-pure-account] #account-root:has(.account-address) :is(.account-order p,.account-order .account-items span,.account-address) {
+  color:var(--av-muted)!important;
+}
+html[data-pure-account] #account-root:has(.account-address) .account-order :is(.account-total,strong,b) { color:var(--av-ink)!important; }
+html[data-pure-account] #account-root #ap-requests-panel .ap-request-card pre {
+  max-width:100%; padding:12px; background:#19191c!important; border:1px solid #363639;
+  border-radius:6px; color:#e1e1e4!important; font-family:inherit;
+}
+html[data-pure-account] #monthly-main #monthly-content h2 { text-transform:none!important; font-weight:520!important; letter-spacing:-.04em!important; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid { background:transparent!important; grid-auto-rows:1fr; border:0; gap:8px; }
+html[data-pure-account] #ap-account-panel .rd-stat-grid>div { border:1px solid var(--av-line)!important; border-radius:6px; }
+html[data-pure-account] #account-root .rd-table :is(table,thead,tbody,tr) {
+  color:var(--av-ink)!important; background:transparent!important;
+}
+html[data-pure-account] #account-root .rd-table thead tr { background:#1a1a1c!important; }
