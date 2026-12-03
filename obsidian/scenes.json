@@ -1,7 +1,9 @@
 {
   "hero": {
     "image": "/obsidian/media/hero-keyframe.webp",
-    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014126_7a745a0e-01f4-4d29-9a8d-1573535fb6fb.png"
+    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014126_7a745a0e-01f4-4d29-9a8d-1573535fb6fb.png",
+    "video": "/obsidian/media/hero-loop.mp4",
+    "sourceVideo": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_052844_223a5ab9-8208-4687-a6e6-9ee1f0ebcde6.mp4"
   },
   "showcase": {
     "image": "/obsidian/media/showcase-keyframe.webp",
