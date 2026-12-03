@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const story=document.querySelector('.mr-story'),stage=story?.querySelector('.mr-stage');if(!stage)return;
- const art=stage.querySelector('.mr-art'),vials=[...stage.querySelectorAll('[data-vial]')],surfaces=vials.map(v=>v.querySelector('.mr-vial-surface')),products=vials.map(v=>JSON.parse(v.dataset.product)),parts=[...vials[0].querySelectorAll('[data-part]')];
+ const art=stage.querySelector('.mr-art'),vials=[...stage.querySelectorAll('[data-vial]')],surfaces=vials.map(v=>v.querySelector('.mr-vial-surface')),products=vials.map(v=>JSON.parse(v.dataset.product)),parts=[...stage.querySelectorAll('[data-component]')],mainPhoto=vials[0].querySelector('img');
  const copies=[...stage.querySelectorAll('[data-copy]')],ghost=stage.querySelector('.mr-ghost'),ring=stage.querySelector('.mr-orbit-ring'),card=stage.querySelector('.mr-card'),cardSurface=card.querySelector('.mr-card-surface'),video=card.querySelector('video'),playCard=stage.querySelector('.mr-card-play');
  const reduced=matchMedia('(prefers-reduced-motion:reduce)'),fine=matchMedia('(hover:hover) and (pointer:fine)'),readout=stage.querySelector('.mr-product-readout'),name=readout.querySelector('[data-product-name]'),size=readout.querySelector('[data-product-size]'),link=readout.querySelector('[data-product-link]'),counter=readout.querySelector('[data-product-counter]'),annotation=stage.querySelector('.mr-annotation'),status=stage.querySelector('[data-announcement]');
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);},wrap=v=>((v%products.length)+products.length)%products.length;
@@ -35,10 +35,18 @@
   const spread=Math.min(width*(mobile?.62:.30),460),initialX=landscape?width*.23:mobile?width*.05:-width*.25,formX=landscape?width*.23:mobile?width*.04:width*.16,commonX=mix(mix(initialX,formX,form),0,collection),commonY=mix(mix(mobile?stageHeight*.06:0,mobile?stageHeight*.09:landscape?stageHeight*.045:stageHeight*.015,form),mobile?(stageHeight<700?-stageHeight*.025:stageHeight*.075):stageHeight*.065,collection),primaryScale=mix(mix(mobile?1.04:1,.79,form),mobile?(stageHeight<700?.79:.95):.87,collection);
   for(let i=0;i<vials.length;i++){const distance=wrap(i-current+2)-2,angle=distance*Math.PI/2,side=Math.sin(angle),depth=(1-Math.cos(angle))*.5,alpha=(i===0?1:collection)*(1-depth*.86)*(1-smooth(.83,1,depth))*(1-cardEntry),scale=primaryScale*(1-depth*.40)*(pressed&&i===wrap(Math.round(current))?.982:1)*(1-cardEntry*.28),x=commonX+side*spread*collection,y=commonY-depth*stageHeight*.05*collection+cardEntry*stageHeight*.12,turn=mix(-8,8,form)*(1-collection)-side*17*collection+cardEntry*24;
    vials[i].style.opacity=alpha.toFixed(4);vials[i].style.visibility=alpha<.002?'hidden':'visible';vials[i].style.transform=`translate3d(calc(-50% + ${x.toFixed(2)}px),calc(-50% + ${y.toFixed(2)}px),${(-depth*100*collection).toFixed(2)}px) rotateY(${turn.toFixed(2)}deg) rotateZ(${(-side*5*collection+mix(-6,4,form)*(1-collection)).toFixed(2)}deg) scale(${scale.toFixed(4)})`;vials[i].style.zIndex=String(4+Math.round((1-depth)*10));surfaces[i].style.transform=`rotateX(${(-tilt.y*5).toFixed(2)}deg) rotateY(${(tilt.x*9+yaw).toFixed(2)}deg)`;}
-  // Photograph masks follow the approved cap/shoulder. Restore a single full
-  // layer at rest so subpixel seams cannot appear in the reassembled vial.
+  // Each masked part moves as its own scene object. Moving a clipped image
+  // outside a composited vial parent can crop the cap at the parent's bounds.
   const separation=smooth(.17,.255,p)*(1-smooth(.29,.39,p)),transforms=[[-.09,-.25,-10],[.06,-.075,5],[0,.035,-1.5]];
-  for(let i=0;i<parts.length;i++){const[x,y,r]=transforms[i];parts[i].style.transform=`translate(${(x*100*separation).toFixed(3)}%,${(y*100*separation).toFixed(3)}%) rotate(${(r*separation).toFixed(3)}deg)`;parts[i].style.transformOrigin=i===0?'50% 19%':i===1?'50% 25%':'50% 66%';if(i===2)parts[i].style.clipPath=separation<.002?'none':parts[i].dataset.cut;else parts[i].style.visibility=separation<.002?'hidden':'visible';}
+  mainPhoto.style.visibility=separation<.002?'visible':'hidden';
+  for(let i=0;i<parts.length;i++){
+   const[x,y,r]=transforms[i];
+   parts[i].style.opacity=vials[0].style.opacity;
+   parts[i].style.visibility=separation<.002?'hidden':vials[0].style.visibility;
+   parts[i].style.zIndex=String(17-i);
+   parts[i].style.transform=vials[0].style.transform+` translate(${(x*100*separation).toFixed(3)}%,${(y*100*separation).toFixed(3)}%) rotateZ(${(r*separation).toFixed(3)}deg)`;
+   parts[i].querySelector('.mr-vial-surface').style.transform=surfaces[0].style.transform;
+  }
   annotation.style.opacity=(separation*.9).toFixed(4);annotation.style.translate='0 '+(-separation*12).toFixed(2)+'px';ring.style.opacity=(collection*(1-cardEntry)*.7).toFixed(4);ring.style.transform=`translate(-50%,-50%) rotateX(${mix(74,68,collection).toFixed(2)}deg) rotateZ(${(current*4).toFixed(2)}deg)`;
   const next=wrap(Math.round(current));if(next!==selected){selected=next;const product=products[selected];name.textContent=product.name;size.textContent=product.size+' · Research vial';link.href='https://getpurelabs.com/product/'+product.id+'?size='+encodeURIComponent(product.size);link.setAttribute('aria-label','View '+product.name+' '+product.size+' product details');counter.textContent=String(selected+1).padStart(2,'0')+' / 04';}
   readout.hidden=!(p>.43&&p<.81);readout.style.opacity=(smooth(.43,.49,p)*(1-smooth(.76,.81,p))).toFixed(4);
