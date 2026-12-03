@@ -98,10 +98,7 @@ export function mountDepthHero(hero, {signal} = {}) {
     fill.position.set(0, 0, 5);
     scene.add(fill);
 
-    const floor = new THREE.Mesh(
-      geometry(new THREE.PlaneGeometry(30, 30)),
-      material(new THREE.MeshStandardMaterial({ color: 0x080809, roughness: .94, envMapIntensity: .13 }))
-    );
+    const floor = new THREE.Mesh(geometry(new THREE.PlaneGeometry(30, 30)), material(new THREE.MeshPhysicalMaterial({color:0x030303,roughness:.32,metalness:.2,clearcoat:.9,clearcoatRoughness:.2})));
     floor.rotation.x = -Math.PI/2;
     floor.position.y = -1.67;
     floor.receiveShadow = true;
