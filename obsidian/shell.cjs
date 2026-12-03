@@ -66,7 +66,7 @@ function applyShell(source) {
     doc.head.append(css);
   }
   if (!doc.querySelector('#oc-workflow')) doc.body.insertAdjacentHTML('beforeend', commerce());
-  for (const name of ['page', 'commerce']) {
+  for (const name of ['page', 'commerce', ...(productPage ? ['store-pages'] : [])]) {
     const js = doc.createElement('script');
     js.defer = true;
     js.src = '/obsidian/' + name + '.js';
@@ -80,7 +80,7 @@ function applyShell(source) {
 module.exports = function buildSharedShell(outputDir) {
   const assets = path.join(outputDir, 'obsidian');
   fs.mkdirSync(assets, {recursive: true});
-  fs.copyFileSync(path.join(__dirname, 'store-pages.css'), path.join(assets, 'store-pages.css'));
+  for (const file of ['store-pages.css', 'store-pages.js']) fs.copyFileSync(path.join(__dirname, file), path.join(assets, file));
   function update(filename) {
     const source = fs.readFileSync(filename, 'utf8');
     const updated = applyShell(source);

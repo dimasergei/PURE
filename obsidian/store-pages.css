@@ -29,7 +29,13 @@ body.ob-product-page .ap-detail-price .ap-fine { margin:0; color:#b0b0b7; font-s
 body.ob-product-page .ap-detail-copy .nl-label { margin:20px 0 10px; color:#d1d1d6; font-size:12px; }
 body.ob-product-page .ap-size-options { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
 html:root body.ap-site.ob-product-page :is(.ap-size-options,.ap-mobile-sizes) button { min-height:44px; min-width:58px; padding:10px 15px; border:1px solid #45454b; border-radius:3px; background:#111113; color:#d6d6dc; font:inherit; font-size:13px; font-weight:500; box-shadow:none; }
-html:root body.ap-site.ob-product-page :is(.ap-size-options,.ap-mobile-sizes) button[aria-pressed=true] { background:#ededf0; color:#111113; border-color:#ededf0; }
+html:root body.ap-site.ob-product-page :is(.ap-size-options,.ap-mobile-sizes) button[aria-pressed=true] { background:#ededf0; color:#111113!important; border-color:#ededf0; }
+/* The legacy brand layer marks filled actions white with !important. These are inverse actions. */
+html:root body.ap-site.ob-product-page main .ap-button:not(.ap-button-secondary) { color:#101012!important; }
+body.ob-product-page .ob-product-currency { display:inline-flex; align-items:baseline; flex:none; gap:4px; color:#c5c5cc; font-size:11px; font-weight:450; line-height:1.4; letter-spacing:.01em; white-space:nowrap; }
+body.ob-product-page .ob-product-estimate { display:none; }
+html[data-display-currency]:not([data-display-currency=USD]) body.ob-product-page .ob-product-estimate { display:inline; }
+body.ob-product-page .ap-mobile-price strong { margin-left:auto; }
 body.ob-product-page .nl-purchase { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:stretch; margin:0 0 26px; }
 body.ob-product-page .ap-quantity { display:flex; width:auto; height:auto; min-height:50px; margin:0; border:1px solid #45454b; border-radius:3px; background:#101012; overflow:hidden; }
 body.ob-product-page .ap-quantity button { width:40px; min-height:48px; padding:0; border:0; border-radius:0; background:transparent; color:#ededf0; font-size:20px; }

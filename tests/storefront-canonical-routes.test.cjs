@@ -7,7 +7,7 @@ const {JSDOM} = require('jsdom');
 const routes = require('../vercel.json');
 
 const retired = {
-  '/shop': '/#products',
+  '/shop': '/#catalog',
   '/bulk-orders': '/#bulk-orders',
   '/subscribe-and-save': '/#subscribe',
   '/partner-program': '/#partner',
