@@ -85,3 +85,28 @@ test('the order dashboard shows physical blend units beside their original charg
  assert.equal(lines.length,2);assert.match(lines[0].textContent,/Wolverine · 10mg × 4 \(2 paid \+ 2 free\)\$192\.10/);
  assert.match(lines[1].textContent,/Recon solution · 3 mL × 1 \(free gift\)\$0\.00/);
 });
+
+test('Waterloo order displays its recorded window and permits collection only after confirmed payment',async t=>{
+ const {pickupInfo}=require('../lib/pickup-display');
+ const raw={id:uuid(202),kind:'goods',status:'paid',version:2,request_data:{pickup:{location_id:'waterloo',scheduled_at:'2026-12-04T15:00:00Z'},address:{line1:'Billing street'},items:[]}};
+ const pickup=pickupInfo(raw);
+ const row={id:raw.id,source:'commerce',kind:'goods',commerce_status:raw.status,payment_status:'paid',fulfillment_status:'processing',pickup,order_number:'P01000202',total_cents:2000,currency:'CAD',created_at:'2026-12-02T15:00:00Z'};
+ const {dom,w,calls,shippingMounts}=setup([row],{order:raw,allocations:[],jobs:[]},body=>{
+  assert.equal(body.action,'complete_pickup');
+  row.fulfillment_status=row.commerce_status=raw.status='delivered';
+  return {saved:true};
+ });
+ t.after(()=>{w.AltaFulfillment.clear();dom.window.close()});
+ await tick();w.document.querySelector('.uc-order-row button').click();await tick();
+ const dialog=w.document.querySelector('dialog');
+ assert.match(dialog.textContent,/Free Waterloo pickup/);
+ assert.match(dialog.textContent,/Dec 4.*10.*11.*ET/);
+ assert.match(dialog.textContent,/145 Columbia St. W/);
+ assert.doesNotMatch(dialog.textContent,/Billing street|Edit shipping address|Shipping label|Carrier and tracking|Ship to/);
+ assert.ok(dialog.querySelector('#uc-tab-Pickup'));
+ assert.equal(shippingMounts.length,0);
+ await [...dialog.querySelectorAll('button')].find(button=>button.textContent==='Mark as collected').onclick();
+ assert.ok(calls.some(call=>call.options?.body&&JSON.parse(call.options.body).action==='complete_pickup'));
+ assert.match(dialog.textContent,/Collected/);
+ assert.doesNotMatch(dialog.textContent,/Mark as collected/);
+});

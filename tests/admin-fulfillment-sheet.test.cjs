@@ -219,3 +219,24 @@ test('a premixed retail vial, BOGO units and overlapping recon awards export onc
  assert.throws(()=>normalizeSheet({order:raw,source:'commerce',allocations:allocations.slice(0,1)}),/missing/);
  assert.throws(()=>normalizeSheet({order:raw,source:'commerce',allocations:[{...allocations[0],item},allocations[1]]}),/quantities/);
 });
+
+test('local pickup packing sheets preserve the collection window, address and physical units without carrier release', () => {
+  const {pickupInfo} = require('../lib/pickup-display');
+  const snapshot = {location_id:'waterloo', scheduled_at:'2026-12-04T15:00:00Z', address:'145 Columbia St. W, Waterloo, ON N2L 0K7, Canada'};
+  assert.equal(pickupInfo(order()), null);
+  for (const [status,title] of [['accepted','PAYMENT PENDING'],['paid','DO NOT SHIP'],['processing','DO NOT SHIP'],['delivered','COLLECTED']]) {
+    const o = order({status});
+    o.request_data.pickup = snapshot;
+    const s = normalizeSheet({order:o,source:'commerce'});
+    assert.equal(s.release.ready,false);
+    assert.ok(s.release.title.includes(title));
+    assert.equal(s.shipping_service,'Free Waterloo pickup');
+    assert.equal(s.items[0].total,4);
+    for (const doc of [buildFulfillmentCsv(s).toString('utf8'),buildFulfillmentPdf(s).toString('latin1')]) {
+      assert.match(doc,/Free Waterloo pickup/);
+      assert.match(doc,/145 Columbia St. W/);
+      assert.match(doc,/Dec 4.*10.*11.*ET/);
+      assert.doesNotMatch(doc,/10 Example Street|SHIP TO|Carrier:|Dispatch record/i);
+    }
+  }
+});

@@ -410,3 +410,28 @@ test('saved Canadian sender keeps domestic customs optional and requires customs
   await assert.rejects(shipping.handleAction(h.db, { ...h.input, sender: initial.draft.sender, customs: null }, h.options), /certify the customs declaration/);
   assert.equal(h.calls.length, 1, 'missing international customs fails before contacting a carrier');
 });
+
+test('pickup cannot purchase postage with an otherwise valid old quote', async () => {
+  const {db, input, row} = fixture();
+  const from = db.from.bind(db);
+  db.from = table => table === 'commerce_invoices'
+    ? {select(){return this;},eq(){return this;},maybeSingle(){return {data:{pricing:{pickup:{location_id:'waterloo'}}}};}}
+    : from(table);
+  const charges = [];
+  await assert.rejects(shipping.purchase(db,input,{env,fetch:async url=>{charges.push(url);}}), /local pickup/i);
+  assert.equal(row.status,'quoted');
+  assert.deepEqual(charges,[]);
+});
+
+test('pickup with a full billing address is ineligible for rates, single or bulk', async () => {
+  const f = quoteFixture('commerce',{status:'paid',pricing:{pickup:{location_id:'waterloo'}}});
+  const state = await shipping.state(f.db,f.input,f.options);
+  assert.equal(state.quote_eligible,false);
+  assert.equal(state.eligible,false);
+  assert.match(state.quote_reason,/local pickup/i);
+  for (const bulk of [false,true]) {
+    await assert.rejects(shipping.quote(f.db,f.input,f.options,bulk),/local pickup/i);
+  }
+  assert.deepEqual(f.calls,[]);
+  assert.deepEqual(f.labels,[]);
+});

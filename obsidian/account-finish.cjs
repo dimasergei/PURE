@@ -9,7 +9,7 @@ function enterAccount() {
   if (html.dataset.pureFinish) return;
   const route = location.pathname.replace(/\/$/, '').replace(/^\/my-account(?=\/|$)/, '/account');
   const matches = /^\/account(?:\/([^/]+)(?:\/.*)?)?$/.exec(route);
-  const monthly = route === '/monthly-orders';
+  const monthly = route === '/monthly-orders' || route === '/subscribe-and-save/checkout';
   if (!matches && !monthly) return;
   const aliases = { purchases: 'orders', tracking: 'orders' };
   const tab = monthly ? 'subscription' : matches[1] || 'overview';

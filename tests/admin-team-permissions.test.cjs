@@ -21,7 +21,7 @@ const sessionDigest = createHmac('sha256', createHmac('sha256', env.ADMIN_AUTH_S
 const previousEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
 Object.assign(process.env, env);
 const savedModules = new Map();
-let role, validSession, calls;
+let role, validSession, calls, invoice;
 const db = {
   async rpc(name, args) {
     if (name === 'pure_admin_resolve_workspace_session') {
@@ -53,7 +53,8 @@ const db = {
       single() { spec.single = true; return this; },
       maybeSingle() { spec.single = true; return this; },
       then(resolve, reject) {
-        const row = table === 'supplier_batches' ? { id, status: 'draft', archived_at: null, supplier_batch_items: [], ...spec.value } : null;
+        const row = table === 'supplier_batches' ? { id, status: 'draft', archived_at: null, supplier_batch_items: [], ...spec.value } :
+          table === 'commerce_invoices' && spec.filters.some(([key,value]) => key === 'id' && value === id) ? invoice : null;
         return Promise.resolve({ data: spec.single ? (spec.duplicate ? null : row) : [], count: 0 }).then(resolve, reject);
       }
     };
@@ -95,6 +96,7 @@ const previousFetch = global.fetch;
 test.before(() => { global.fetch = async () => { calls.network++; throw Error('Permission tests must never contact a provider.'); }; });
 test.beforeEach(() => {
   role = 'TEAM'; validSession = true;
+  invoice = {id,kind:'goods',status:'paid',version:1,request_data:{items:[]},pricing:{}};
   calls = { auth: 0, tables: [], commands: [], orders: 0, labels: [], preferences: [], archive: [], fulfillment: [], intake: 0, network: 0 };
 });
 test.afterEach(() => assert.equal(calls.network, 0));
@@ -192,6 +194,29 @@ test('TEAM may update fulfillment, tracking, packed lots and shipping labels', a
   assert.deepEqual(calls.fulfillment, ['update_order', 'update_tracking', 'edit_shipping']);
   assert.equal(calls.commands.filter(call => call.name === 'commerce_fulfillment_admin').length, 2);
   assert.equal(calls.labels.length, 6);
+});
+
+test('TEAM can record collection but cannot ship pickup orders or bypass session and CSRF authorization', async () => {
+  invoice.request_data.checkout = {delivery:{shipping:'pickup'}};
+  invoice.pricing.pickup = {location_id:'waterloo'};
+  const url = '/api/customer-config?lotus=admin';
+  const body = {action:'complete_pickup',id,version:1,note:'Collected by the purchaser in Waterloo.'};
+  assert.equal((await request(config,url,{method:'POST',body})).statusCode,200);
+  assert.deepEqual(calls.fulfillment,['complete_pickup']);
+
+  const blocked = await request(config,url,{method:'POST',body:{action:'shipment',id,note:'Attempted carrier dispatch.'}});
+  assert.equal(blocked.statusCode,409);
+  assert.match(blocked.body.error,/local pickup/i);
+  assert.equal(calls.commands.length,0,'Pickup shipment guard runs before the fulfillment write');
+
+  const reads = calls.tables.length;
+  for(const headers of [{'x-pure-admin-csrf':''},{origin:'https://untrusted.example'},{'sec-fetch-site':'cross-site'}])
+    assert.equal((await request(config,url,{method:'POST',body,headers})).statusCode,403);
+  validSession = false;
+  for(const signedIn of [true,false])
+    assert.equal((await request(config,url,{method:'POST',body,signedIn})).statusCode,401);
+  assert.equal(calls.tables.length,reads,'Unauthorized collection cannot read order data');
+  assert.deepEqual(calls.fulfillment,['complete_pickup'],'Unauthorized collection never reaches the action');
 });
 
 test('TEAM stock adjustments and intake work, while archive and supplier administration are denied', async () => {

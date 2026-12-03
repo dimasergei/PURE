@@ -62,3 +62,14 @@ test('the worker sends physical BOGO quantities and one gift once, including aft
  assert.deepEqual(payloads.map(p=>p.lines),[[{product:22,vials:1,quantity:4},{product:8,vials:1,quantity:1}]]);
  assert.equal(f.order.request_data.items[0].qty,2);
 });
+
+test('pickup jobs stop without provider calls, including stale prepared payloads',async()=>{
+ for(const payload of [null,{reference:'ALTA-'+id}]){
+  const f=fixture({payload});f.order.pricing={pickup:{location_id:'waterloo'}};
+  const requests=[];
+  const result=await run(f.db,{env,fetchImpl:async url=>{requests.push(url);}});
+  assert.equal(result.status,'blocked');assert.deepEqual(requests,[]);
+  assert.deepEqual(f.saved,[{status:'blocked',last_error:'local_pickup',release:true}]);
+  assert.ok(!f.rpc.some(call=>call.name==='commerce_fulfillment_sync'));
+ }
+});

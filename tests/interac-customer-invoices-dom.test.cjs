@@ -145,3 +145,17 @@ test('payment options advertise direct CAD checkout without publishing receiving
   assert.doesNotMatch(root.textContent,/PURE Fixture Receiver|fixture-receiver@example\.test/);
  }finally{dom.window.close();}
 });
+
+test('collected pickup account order retains location, appointment and free CAD service',async()=>{
+ const {pickupInfo}=require('../lib/pickup-display');
+ const pickup=pickupInfo({pricing:{pickup:{location_id:'waterloo',scheduled_at:'2026-12-04T15:00:00Z'}}});
+ const f=fixture({record:invoice({pickup,status:'delivered',shipping_cents:0})});
+ try {
+  await f.open();
+  assert.equal(f.root.querySelector('.dc-clean-order-right span').textContent,'Collected');
+  assert.match(f.root.querySelector('.dc-pickup-details').textContent,/Free Waterloo pickup.*Dec 4.*10.*11.*ET.*145 Columbia St/);
+  assert.match(f.root.textContent,/PickupFree/);
+  assert.match(f.root.textContent,/Payment: Paid/);
+  assert.doesNotMatch(f.root.textContent,/tracking number|in transit|confirm your order/i);
+ } finally { f.dom.window.close(); }
+});

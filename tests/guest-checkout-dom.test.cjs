@@ -229,3 +229,57 @@ test('empty one-page checkout offers a return to the catalog',async t=>{
  assert.equal(root.querySelector('a').textContent,'Explore catalog');
  assert.equal(root.querySelector('a').pathname,'/shop');
 });
+
+for(const member of [false,true])test((member?'member':'guest')+' can pick up a US cart in Waterloo without a shipping address',async t=>{
+ const w=fixture(t,'/checkout'),doc=w.document,root=doc.querySelector('main');
+ doc.documentElement.dataset.pureFinish='sheet';
+ const item={id:'fixture',size:'5mg',key:'fixture:5mg',name:'Catalog item',price:63,qty:1};
+ w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/fixture.svg'};
+ w.localStorage.setItem('ap-shipping-country','US');
+ const slot='2027-03-09T14:00:00.000Z',address='145 Columbia St W, Waterloo, ON';
+ const available={eligible:true,slots:[{start:slot,end:'2027-03-09T15:00:00.000Z',label:'Tue, Mar 9 · 9–10 a.m. ET'}],address,timezone:'America/Toronto',unavailable:[]};
+ let stock=true;
+ const estimates=[],orders=[];
+ const profile=member?{email:'member@example.test',user_metadata:{full_name:'Morgan Slate'}}:null;
+ const auth=member?{auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}}:null;
+ w.fetch=async(url,init)=>{
+  if(!init.body)return response({config,shipping_zones,delivery_options,methods:[card],guest_methods:[card.id]});
+  const body=JSON.parse(init.body);
+  if(url.endsWith('checkout=cart')){
+   estimates.push(body);
+   const availability=stock?available:{...available,eligible:false,slots:[],unavailable:[{id:item.id,size:item.size}]};
+   return response(body.delivery.shipping==='pickup'?{...preview,pickup_available:availability,total_cents:6300,pricing:{subtotal_cents:6300,delivery:{shipping_cents:0,extras:[]},pickup:{scheduled_at:slot}}}:{...preview,pickup_available:availability});
+  }
+  orders.push(body);return response({error:'Fixture stops at quote'},400);
+ };
+ w.eval(read('checkout-reference.js'));await w.DirectCheckout.checkout(root,auth,profile);await settle();
+ const form=root.querySelector('form'),mode=value=>form.querySelector('[name=fulfillment][value='+value+']');
+ assert.equal(form.elements.country.value,'US');assert.ok(mode('pickup'));
+ form.elements.line1.value='123 Previous St';
+ mode('pickup').click();await settle();
+ assert.ok(form.querySelector('[data-nlx-address]').disabled&&form.querySelector('[data-nlx-address]').hidden);
+ assert.equal(form.querySelector('[data-pickup-address]').textContent,address);
+ assert.equal(form.elements.pickup_at.value,'');
+ assert.equal(root.querySelector('[data-nlx-place]').disabled,true);
+ assert.equal(root.querySelector('[data-nlx-extra=protection]'),null);
+ form.elements.pickup_at.value=slot;form.elements.pickup_at.dispatchEvent(new w.Event('change'));await settle();
+ assert.deepEqual(estimates.at(-1).delivery,{shipping:'pickup',extras:[],pickup_at:slot});assert.equal(estimates.at(-1).country,'CA');
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Pickup in WaterlooFree/);
+ mode('shipping').click();await settle();
+ assert.equal(form.elements.country.value,'US');assert.equal(form.elements.line1.value,'123 Previous St');
+ assert.equal(form.querySelector('[data-nlx-address]').disabled,false);
+ assert.ok(estimates.at(-1).delivery.extras.includes('protection'));
+ mode('pickup').click();await settle();
+ form.elements.first_name.value='Morgan';form.elements.last_name.value='Slate';form.elements.phone.value='5195550151';
+ if(!member)form.elements.email.value='guest@example.test';
+ form.elements.ruo.click();form.elements.responsibility.click();
+ root.querySelector('[data-nlx-place]').click();await settle();
+ assert.equal(orders.length,1);assert.equal(orders[0].action,'quote');
+ assert.equal(orders[0].country,'CA');assert.equal(orders[0].address,undefined);
+ assert.equal(orders[0].email,profile?.email||'guest@example.test');
+ assert.equal(orders[0].delivery.pickup_at,slot);
+ stock=false;mode('shipping').click();await settle();mode('pickup').click();await settle();
+ assert.equal(form.elements.pickup_at.disabled,true);
+ assert.match(form.querySelector('[data-pickup-status]').textContent,/Catalog item 5mg/);
+ assert.equal(root.querySelector('[data-nlx-place]').disabled,true);
+});

@@ -57,10 +57,15 @@
   const i=data.invoice,g=data.gateway,link=$('native-back');
   if(guest&&link){link.href='/shop';link.textContent='← Continue shopping';}
   $('native-title').textContent=i.status==='paid'?'Payment confirmed':guest?'Order payment':'Invoice payment';
-  $('native-reference').textContent=(guest&&i.order_number?i.order_number:'INV-'+i.id.toUpperCase())+' · '+(guest?(orderStatuses[i.status]||'Awaiting payment'):i.status);
+  $('native-reference').textContent=(guest&&i.order_number?i.order_number:'INV-'+i.id.toUpperCase())+' · '+(guest?(i.pickup && i.status==='delivered'?'Picked up':orderStatuses[i.status]||'Awaiting payment'):i.status);
+  const pickup = $('native-pickup');
+  if (pickup) {
+   pickup.hidden = !i.pickup;
+   pickup.textContent = i.pickup ? [i.pickup.name, i.pickup.address, i.pickup.label].join(' · ') : '';
+  }
   $('native-total').textContent=money(i.amount_cents,i.currency);refresh.hidden=false;refresh.disabled=false;
   if(orderStatuses[i.status]){
-   $('native-status').textContent=guest?'Order status: '+orderStatuses[i.status]+'.':'Current invoice status: '+i.status+'. View your invoice history for details.';return;
+   $('native-status').textContent=guest?'Order status: '+(i.pickup && i.status==='delivered'?'Picked up':orderStatuses[i.status])+'.':'Current invoice status: '+i.status+'. View your invoice history for details.';return;
   }
   if(i.status!=='accepted'){$('native-status').textContent=guest?'This order is unavailable for payment. Contact support with your order reference.':'Accept the final amount in My invoices before paying.';return;}
 

@@ -191,7 +191,8 @@
    if(!Number.isSafeInteger(qty)||qty<1||qty>100)throw Error('Choose 1 to 100 units per item.');
    return {id,size,qty};
   });
-  const shippingCountry=()=>form.elements.country?.value||state.shippingData?.country||state.country;
+  let pickup=false,pickupAt='',pickupAvailability=null;
+  const shippingCountry=()=>pickup?'CA':form.elements.country?.value||state.shippingData?.country||state.country;
   const paymentCurrency=()=>state.paymentKind==='interac'?'CAD':'USD';
   const currentMoney=value=>Number.isSafeInteger(value)&&currentPreview?.currency===paymentCurrency()?money(value,paymentCurrency()):'Calculating…';
   function usdDisplay(value){
@@ -223,7 +224,8 @@
    const shipping=view('[data-nlx-confirm-shipping-price]',form);if(shipping)shipping.textContent=currentMoney(currentPreview?.pricing?.delivery?.shipping_cents);
    updateActionTotal();
   }
-  const selection=()=>({shipping:state.shipping,extras:[...state.extras].sort()});
+  const shipSelection=()=>({shipping:state.shipping,extras:[...state.extras].sort()});
+  const selection=()=>pickup?{shipping:'pickup',extras:[],pickup_at:pickupAt}:shipSelection();
   const formatAddress=()=>state.shippingData||{
    line1:savedAddress.line1||'',line2:savedAddress.line2||'',city:savedAddress.city||'',region:savedAddress.region||'',
    postal_code:savedAddress.postal_code||'',country:state.country
@@ -247,14 +249,14 @@
     id:orderId,kind:'goods',items:checkoutItems(),
     name:((state.firstName||nameFirst)+' '+(state.lastName||nameLast)).trim(),
     phone:state.phone||'',email:state.email,organization:'',
-    address:formatAddress(),research_use:!!form.elements.ruo?.checked,consent:!!consent,
-    sms_opt_in:state.smsOptIn,billing_same:state.billingSame,
+    ...(pickup?{country:'CA',...(state.billingData?{billing_address:state.billingData}:{})}:{address:formatAddress()}),research_use:!!form.elements.ruo?.checked,consent:!!consent,
+    sms_opt_in:state.smsOptIn,billing_same:!pickup&&state.billingSame,
     note:state.note,method_id:selectedMethod()?.id,
     points:0,credit_cents:0,coupon:state.coupon,
     delivery:selection(),checkout_version:data.config.version,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
     ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{})
   });
-  async function fetchPreview(coupon,current){
+  async function fetchPreview(coupon,current,availabilityOnly=false){
    const addr=shippingCountry();
    const s=guest?null:await auth.auth.getSession(),token=s?.data?.session?.access_token;
    if(current!==quoteVersion||onePayment||lastPlaced)return null;
@@ -263,12 +265,19 @@
      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
      body:JSON.stringify({items:checkoutItems(),
        ...(guest?{guest:true}:{}),
-       method_id:selectedMethod()?.id||null,coupon,delivery:selection(),country:addr,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
+       method_id:selectedMethod()?.id||null,coupon,delivery:availabilityOnly?{shipping:'economy',extras:[]}:selection(),country:addr,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
        ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{})})});
    const result=await res.json().catch(()=>null);
    if(current!==quoteVersion||onePayment||lastPlaced)return null;
    if(recoverEmptyCart())return null;
    if(!res.ok||!Number.isSafeInteger(result?.total_cents))throw Object.assign(Error(result?.error||'Could not calculate final total.'),{status:res.status});
+   if(singlePage){
+    pickupAvailability=result.pickup_available||null;
+    if(pickupAt&&(!pickupAvailability?.eligible||!pickupAvailability.slots?.some(slot=>slot.start===pickupAt)))pickupAt='';
+    syncFulfillment();
+   }
+   if(availabilityOnly)return result;
+   if(pickup&&!matchesPickup(result))throw Error('Pickup availability changed. Choose an available pickup time.');
    if(result.currency!==paymentCurrency()||result.request_only===true||state.paymentKind==='interac'&&(!result.fx_quote||!Number.isSafeInteger(result.pricing?.fx_ppm)||result.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
    if(state.paymentKind==='interac')state.fxQuote=result.fx_quote;
    state.coupon=result.requested_coupon||(result.automatic_partner_offer?'':result.pricing?.affiliate_code||result.pricing?.coupon_code||'');saveCoupon(state.coupon);
@@ -288,7 +297,7 @@
     if(p?.pricing?.quantity_discount_cents>0)counts.push(['Quantity savings',-p.pricing.quantity_discount_cents]);
    if(cryptoSavings)counts.push(['Crypto discount (5%)',-cryptoSavings]);
    if(!guest&&p?.pricing?.membership_addon)counts.push([p.pricing.membership_addon.name+' — '+(p.pricing.membership_addon.period==='monthly'?'first month':'annual'),p.pricing.membership_addon.fee_cents]);
-   counts.push(['Shipping',shipBase]);
+   counts.push([pickup?'Pickup in Waterloo':'Shipping',shipBase]);
    for(const x of fees)counts.push([x.label,x.amount_cents]);
    if(!p&&ships&&!fees.length)counts.push(['Shipping and add-ons',ships]);
    if(p?.tax_cents)counts.push(['Tax',p.tax_cents]);
@@ -325,7 +334,7 @@
    const bonuses=currentPreview?.pricing?.bogo_campaign?.free_units||[];
    const gifts=currentPreview?.pricing?.bundled_items||[];
    let itemCount=gifts.reduce((sum,gift)=>sum+(gift.qty||1),0);
-   view('[data-nlx-protection]',detail).innerHTML=isActive('protection')?'<div class="nlx-protection-body"><span class="nlx-shield">'+shieldIcon+'</span><div class="nlx-protection-copy"><strong><span class="nlx-protection-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Shipping Protection</strong><button type="button" class="nlx-disclosure-trigger" data-testid="protection-disclosure" data-nlx-info="protection" aria-controls="nlx-protection-detail" aria-expanded="false">Read more</button><div class="nlx-disclosure" id="nlx-protection-detail" data-testid="protection-disclosure-panel" data-nlx-panel hidden><p>'+esc(optionsById.protection.description||'Optional protection for eligible shipments.')+'</p><a href="/shipping-protection.html">Full shipping protection policy</a></div></div><span class="nlx-protection-price">'+extraDisplay('protection')+'</span><label class="nlx-mini-check"><input type="checkbox" data-nlx-extra="protection" '+(state.extras.has('protection')?'checked':'')+' aria-label="Shipping protection"></label></div>':'';
+   view('[data-nlx-protection]',detail).innerHTML=!pickup&&isActive('protection')?'<div class="nlx-protection-body"><span class="nlx-shield">'+shieldIcon+'</span><div class="nlx-protection-copy"><strong><span class="nlx-protection-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Shipping Protection</strong><button type="button" class="nlx-disclosure-trigger" data-testid="protection-disclosure" data-nlx-info="protection" aria-controls="nlx-protection-detail" aria-expanded="false">Read more</button><div class="nlx-disclosure" id="nlx-protection-detail" data-testid="protection-disclosure-panel" data-nlx-panel hidden><p>'+esc(optionsById.protection.description||'Optional protection for eligible shipments.')+'</p><a href="/shipping-protection.html">Full shipping protection policy</a></div></div><span class="nlx-protection-price">'+extraDisplay('protection')+'</span><label class="nlx-mini-check"><input type="checkbox" data-nlx-extra="protection" '+(state.extras.has('protection')?'checked':'')+' aria-label="Shipping protection"></label></div>':'';
    view('[data-nlx-products]',detail).innerHTML='<div class="nlx-product-head"><span>PRODUCT</span><span>SUBTOTAL</span></div>'+items.map(x=>{
     const image=window.AltaStore?.image?.(window.AltaStore.product(x.id),x.size)||'';
     const line=currentPreview?.pricing?.lines?.find(item=>item.id===x.id&&item.size===x.size&&item.qty===x.qty);
@@ -344,9 +353,9 @@
      view('[data-nlx-products]',detail).insertAdjacentHTML('beforeend','<div class="nlx-product nlx-membership-line"><button type="button" class="nlx-remove" data-nlx-remove-membership aria-label="Remove membership">×</button><div class="nlx-product-name"><strong>'+esc(member.name)+'</strong><span class="nlx-membership-period">'+esc(member.period==='monthly'?'First month':'Annual')+'</span></div><strong class="nlx-product-price">'+currentMoney(member.fee_cents)+'</strong></div>');
    }
    const totals=view('[data-nlx-totals]',detail);
-   const keepTotals=singlePage&&!currentPreview&&totals.dataset.currency===paymentCurrency()&&totals.querySelector('.nlx-grand');
+   const keepTotals=singlePage&&!pickup&&!currentPreview&&totals.dataset.currency===paymentCurrency()&&totals.querySelector('.nlx-grand');
    if(!keepTotals){
-    totals.innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+currentMoney(v)+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
+    totals.innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+(pickup&&n==='Pickup in Waterloo'&&v===0?'Free':currentMoney(v))+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
     totals.dataset.currency=currentPreview?.currency||'';
    }
    if(singlePage)totals.setAttribute('aria-busy',String(!currentPreview));
@@ -414,13 +423,20 @@
    const apply=view('[data-nlx-coupon]',detail),remove=view('[data-nlx-remove-coupon]',detail),message=view('[data-nlx-coupon-status]',detail);
    const version=++quoteVersion;
    const isCurrent=()=>version===quoteVersion&&!lastPlaced&&!onePayment;
-   loadingPreview=true;apply.disabled=true;remove.disabled=true;updateActionTotal();
+   loadingPreview=true;apply.disabled=true;remove.disabled=true;updateActionTotal();if(pickup)syncFulfillment();
    if(action!=='refresh')message.textContent=action==='remove'?'Removing coupon…':'Checking coupon…';
    // On a rejected edit, retain a previously confirmed code if it still applies.
    // A rejected saved code is cleared only when a regular-price quote succeeds.
    const candidates=new Set(action==='apply'?[candidate,state.coupon,'']:[candidate,'']);
    let rejection='';
    try{
+    if(pickup&&!pickupAt){
+     await fetchPreview('',version,true);
+     if(!isCurrent())return;
+     loadingPreview=false;syncFulfillment();renderSummary();updatePayment();
+     view('[data-nlx-totals]',detail).textContent=pickupAvailability?.eligible?'Choose a pickup time to see your total.':'Choose shipping to see your total.';
+     return;
+    }
     for(const code of candidates){
      try{
       const preview=await fetchPreview(code,version);
@@ -448,7 +464,12 @@
     if(singlePage||stage===2)updatePayment();else note('');
    }catch(error){
     if(!isCurrent())return;
+    if(pickup&&pickupAt&&[400,409].includes(error.status)){
+     try{await fetchPreview('',version,true);}catch{if(isCurrent()){pickupAvailability=null;pickupAt='';syncFulfillment();}}
+     if(!isCurrent())return;
+    }
     loadingPreview=false;currentPreview=null;quote=null;
+    if(pickup)syncFulfillment();
     renderSummary();syncCurrencyDisplays();
     view('[data-nlx-totals]',detail).textContent='';
     view('[data-nlx-quote-note]',detail).textContent=error.message;
@@ -526,6 +547,58 @@
    }).join('');
    return '<h2>Delivery speed</h2><div class="nlx-delivery-list">'+options+'</div><div class="nlx-addons">'+extra+'</div>';
   }
+  function matchesPickup(value){
+   const record=value?.pricing?.pickup;
+   return Boolean(pickupAt&&record?.scheduled_at===pickupAt&&value.pricing.delivery?.shipping_cents===0&&!value.pricing.delivery.extras?.length);
+  }
+  function fulfillmentFields(){
+   return '<fieldset class="nlx-fulfillment"><legend>Fulfillment</legend><label><input type="radio" name="fulfillment" value="shipping" checked><span>Ship</span></label><label><input type="radio" name="fulfillment" value="pickup"><span>Free pickup</span></label></fieldset>';
+  }
+  function wireFulfillment(){
+   const delivery=view('.nlx-step-delivery',form);
+   const slot=document.createElement('section');
+   slot.className='nlx-pickup-slot';slot.hidden=true;
+   slot.innerHTML='<h2>Waterloo pickup</h2><p data-pickup-address></p><label>Pickup time (Toronto)<select name="pickup_at" required></select></label><p data-pickup-status role="status"></p>';
+   delivery.prepend(slot);
+   form.elements.pickup_at.addEventListener('change',()=>{
+    pickupAt=form.elements.pickup_at.value;invalidate();renderSummary();void refresh();
+   });
+   for(const radio of form.elements.fulfillment)radio.addEventListener('change',()=>{
+    if(onePayment||lastPlaced)return;
+    pickup=radio.value==='pickup';
+    if(!availableMethods(state.paymentKind).length){
+     state.paymentKind=paymentKind(paymentMethods.find(method=>method.countries?.includes(shippingCountry())))||'card';
+     state.wallet=null;
+    }
+    state.fxQuote=null;
+    restoreActions();renderSinglePayment();attachActions();
+    syncFulfillment();invalidate();renderSummary();void refresh();
+   });
+  }
+  function syncFulfillment(){
+   const slot=view('.nlx-pickup-slot',form);
+   if(!slot)return;
+   const address=view('[data-nlx-address]',form);
+   address.hidden=pickup;address.disabled=pickup;
+   const section=slot.parentElement;
+   for(const panel of section.querySelectorAll(':scope > h2,.nlx-delivery-list,.nlx-addons'))panel.hidden=pickup;
+   view('#nlx-contact-heading',form).textContent=pickup?'Contact':'Contact & address';
+   const billing=form.elements.billing_same;
+   billing.parentElement.lastChild.textContent=pickup?'Use billing details from payment':'Billing address same as shipping';
+   slot.hidden=!pickup;
+   const select=form.elements.pickup_at;
+   const slots=pickupAvailability?.eligible?pickupAvailability.slots||[]:[];
+   select.disabled=!pickup||!slots.length;
+   if(!pickup)return;
+   view('[data-pickup-address]',slot).textContent=pickupAvailability?.address||'';
+   const options='<option value="">Select a pickup time</option>'+slots.map(item=>'<option value="'+esc(item.start)+'">'+esc(item.label)+'</option>').join('');
+   if(select.innerHTML!==options)select.innerHTML=options;
+   select.value=pickupAt;
+   const unavailable=pickupAvailability?.unavailable||[];
+   const names=unavailable.map(item=>{const line=snapshotCart().find(row=>row.id===item.id&&row.size===item.size);return (line?.name||window.AltaStore?.product?.(item.id)?.name||item.id)+' '+item.size;});
+   const message=!pickupAvailability?(loadingPreview?'Checking local availability…':'Pickup availability could not be confirmed. Choose shipping or try pickup again.'):names.length?'Shipping required for '+names.join(', ')+'.':!slots.length?'No pickup times are currently available. Choose shipping to continue.':'';
+   view('[data-pickup-status]',slot).textContent=message;
+  }
   function deliveryFields(){
    return deliveryCards()+'<details class="nlx-order-note"><summary>Add order notes (optional)</summary><textarea name="note" rows="3" maxlength="1000" placeholder="Special handling instructions">'+esc(state.note)+'</textarea></details>';
   }
@@ -599,15 +672,16 @@
    restoreActions();
    if(stage===0){
     const shippingStart=singlePage?'<section class="nlx-step-shipping nlx-flow-section" data-nlx-shipping aria-labelledby="nlx-contact-heading"><h2 id="nlx-contact-heading">Contact &amp; address</h2>':'<div class="nlx-step-shipping" data-nlx-shipping><h2>Where should it ship?</h2><h3>YOUR INFORMATION</h3>';
-    form.innerHTML=shippingStart
+    form.innerHTML=shippingStart+(singlePage?fulfillmentFields():'')
       +'<div class="nlx-two"><label>First name *<input name="first_name" autocomplete="given-name" required maxlength="60" value="'+esc(state.firstName??nameFirst)+'" placeholder="First name"></label><label>Last name *<input name="last_name" required maxlength="60" autocomplete="family-name" value="'+esc(state.lastName??nameLast)+'" placeholder="Last name"></label></div>'
       +(guest?'<label>Email address *<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(state.email)+'"></label><p class="nlx-email-help">We’ll send your order confirmation and tracking updates here.</p>':'')
-      +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" placeholder="Phone number" value="'+esc(state.phone||saved.phone||'')+'"></label><h3>SHIPPING ADDRESS</h3>'
+      +'<label>Phone number *<input name="phone" type="tel" required minlength="7" maxlength="30" autocomplete="tel" placeholder="Phone number" value="'+esc(state.phone||saved.phone||'')+'"></label>'+(singlePage?'<fieldset class="nlx-address-fields" data-nlx-address>':'')+'<h3>SHIPPING ADDRESS</h3>'
       +'<label>Country / Region *<select name="country" autocomplete="country" required>'+countries+'</select></label>'
       +'<label>Street address *<input name="line1" required maxlength="180" autocomplete="shipping address-line1" placeholder="Street address" value="'+esc(state.shippingData?.line1??savedAddress.line1)+'"></label>'
       +'<label>Suite, building, unit (optional)<input name="line2" maxlength="180" autocomplete="shipping address-line2" placeholder="Suite, building, unit" value="'+esc(state.shippingData?.line2??savedAddress.line2)+'"></label>'
       +'<div class="nlx-two"><label>City *<input name="city" required maxlength="80" autocomplete="shipping address-level2" placeholder="City" value="'+esc(state.shippingData?.city??savedAddress.city)+'"></label><label>State / Province / Region *<input name="region" required maxlength="80" autocomplete="shipping address-level1" placeholder="State or region" value="'+esc(state.shippingData?.region??savedAddress.region)+'"></label></div>'
       +'<label>Postal / ZIP code *<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" placeholder="Postal or ZIP code" value="'+esc(state.shippingData?.postal_code??savedAddress.postal_code)+'"></label>'
+      +(singlePage?'</fieldset>':'')
       +(!guest?'<label>Email (optional)<input name="email" type="email" readonly value="'+esc(state.email)+'"></label><p class="nlx-email-help">Order confirmation and tracking go here. Leave blank to use your account email.</p>':'')
       +(singlePage?'<details class="nlx-preferences"><summary>Billing &amp; text preferences</summary>':'')
       +'<label class="nlx-small-check nlx-sms"><input type="checkbox" name="sms_opt" '+(state.smsOptIn?'checked':'')+'><span><strong>Text me order updates and offers.</strong><small>By providing your phone number you agree to receive informational and marketing text messages from PURE. Consent is not a condition of purchase. Message frequency will vary. Msg &amp; data rates may apply. Reply HELP for help or STOP to cancel. <a href="/terms-and-conditions.html">Terms</a> &amp; <a href="/privacy-policy.html">Privacy</a>.</small></span></label>'
@@ -624,6 +698,7 @@
      }
      view('.nlx-billing-other',form).hidden=false;all('input',view('.nlx-billing-other',form)).forEach(x=>x.required=true);
     }
+    if(singlePage)wireFulfillment();
     form.elements.country.addEventListener('change',()=>{
      state.country=shippingCountry();
      if(!availableMethods(state.paymentKind).length&&(guest||state.paymentKind==='interac')){
@@ -654,7 +729,7 @@
      }catch(error){view('[data-nlx-quote-note]',detail).textContent=error.message;}
     }));
     if(singlePage){
-     wireDelivery(view('.nlx-step-delivery',form));
+     wireDelivery(view('.nlx-step-delivery',form));syncFulfillment();
      renderSinglePayment();
     }else view('[data-nlx-next]',form).addEventListener('click',goNext);
    }else if(stage===1){
@@ -734,7 +809,7 @@
       const body={...draft(true),method_id:method.id,research_use:true,consent:true};
       note('Verifying your order total…');
       const q=await checkoutApi({...body,action:'quote'});
-      if(!snapshotCart().length||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||state.paymentKind==='interac'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');
+      if(!snapshotCart().length||pickup&&!matchesPickup(q)||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||state.paymentKind==='interac'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');
       if(state.paymentKind==='interac'&&(q.request_only===true||q.currency!=='CAD'||!q.fx_quote))throw Error('Your CAD total could not be verified. Refresh checkout before placing the order.');
       if(state.paymentKind==='interac')body.fx_quote=q.fx_quote;
       lastPlaced=body.id;note('Saving your order…');
@@ -747,7 +822,7 @@
       else if(q.total_cents>0){
        note(state.paymentKind==='card'?'Opening secure card payment…':'Opening USDC wallet payment…');
        if(typeof window.DirectCheckout.openHostedPayment!=='function')throw Error('Open your saved order to continue payment.');
-       const payment=await window.DirectCheckout.openHostedPayment(auth,lastPlaced,q.total_cents,q.currency,method,{country:(state.billingData||state.shippingData||formatAddress()).country},guest);
+       const payment=await window.DirectCheckout.openHostedPayment(auth,lastPlaced,q.total_cents,q.currency,method,{country:state.billingData?.country||formatAddress().country},guest);
        if(!payment.paid)destination=payment.url;
       }
       const current=snapshotCart().map(({id,size,qty})=>({id,size,qty}));
@@ -761,7 +836,7 @@
       }else{
        onePayment=false;all('input,select,textarea,button',div).forEach(control=>control.disabled=false);
        all('[name=payment_choice]',form).forEach(control=>{control.disabled=!paymentMethods.some(m=>paymentKind(m)===control.value&&Array.isArray(m.countries)&&m.countries.includes(shippingCountry()));});
-       await refresh();updatePayment();note(error.message,true);
+       syncFulfillment();await refresh();updatePayment();note(error.message,true);
       }
      }
   }

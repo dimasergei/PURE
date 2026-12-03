@@ -24,6 +24,7 @@ const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:con
  address:{line1:'123 Fixture Street',city:'Fixture City',region:'NY',postal_code:'10001',country:'US'}};
 
 function fixture(){
+ const pickupStock=new Map(),pickupReads=[];
  const invoices=[],attempts=[],calls=[],requests=[],rates=[];
  const db={auth:{getUser:async token=>token==='account-token-fixture-01234'?{data:{user:customer}}:{error:true}},
   from(table){
@@ -38,8 +39,12 @@ function fixture(){
    return query;
   },
   async rpc(name,args){
+   if(name==='commerce_waterloo_availability'){
+    pickupReads.push(args.p_items);
+    return {data:args.p_items.map(({sku_key,qty})=>({sku_key,available:(pickupStock.get(sku_key)||0)>=qty}))};
+   }
    calls.push({name,args});
-   if(name==='commerce_place_checkout'||name==='commerce_place_interac_checkout'){
+   if(name==='commerce_place_checkout'||name==='commerce_place_interac_checkout'||name==='commerce_place_local_pickup'){
     const order=args.p_data;
     invoices.push({...order,request_data:order.request,request_digest:order.digest,status:'accepted',
      public_order_number:orderNumber,expires_at:new Date(Date.now()+86400000).toISOString()});
@@ -75,7 +80,7 @@ function fixture(){
     chargeId:'ch_guestFixture123456',paidAt:'2026-11-26T01:00:00.000Z',metadata:{orderId:invoice.id,orderNumber}};
   return {ok:true,json:async()=>value};
  }};
- return {deps,calls,requests,rates,invoices};
+ return {deps,calls,requests,rates,invoices,pickupStock,pickupReads};
 }
 
 async function call(handler,params,deps,body,headers={}){
@@ -221,4 +226,82 @@ test('Trybe VID persists at order placement without changing pricing or calling 
   assert.equal(f.invoices[0].total_cents,quote.data.total_cents);
   assert.deepEqual(f.invoices[0].request_data.attribution,privacy['sec-gpc']?undefined:{trybe_vid:'fixture_paid_visitor_123'});
  }
+});
+
+test('Waterloo guest checkout includes all physical gifts in availability, prices pickup in USD or CAD and permits safe replay',async()=>{
+ const now=Date.parse('2026-12-02T16:00:00Z');
+ for(const selectedMethod of [method,interac]){
+  const f=fixture();
+  f.deps.now=now;
+  f.deps.interacFx={resolve:async()=>({token:'test-cad-fx',fx_ppm:1350000,source:'fixture'})};
+  const body={...checkoutBody,id:randomUUID(),method_id:selectedMethod.id,coupon:'',country:'US',
+   items:[{id:'fixture',size:'5mg',qty:3}],address:undefined,billing_same:false,billing_address:checkoutBody.address};
+  const cart=(change={})=>call(checkout.handle,'checkout=cart',f.deps,{...body,...change});
+  const run=(change,headers)=>call(checkout.handle,'checkout=customer',f.deps,{...body,...change},headers);
+  const needed=[{sku_key:'bac-3-3-ml',qty:1},{sku_key:'fixture-5mg',qty:6}];
+  f.pickupStock.set('fixture-5mg',6);
+  const unavailable=await cart({method_id:method.id});
+  assert.equal(unavailable.code,200);
+  assert.deepEqual(unavailable.data.pickup_available.unavailable,[{id:'bac-3',size:'3 mL'}]);
+  assert.deepEqual(unavailable.data.pickup_available.slots,[]);
+  assert.deepEqual(f.pickupReads[0],needed);
+  f.pickupStock.set('bac-3-3-ml',1);
+  const shipping=await cart({method_id:method.id});
+  const slot=shipping.data.pickup_available.slots[0];
+  assert.ok(slot);
+  const delivery={shipping:'pickup',extras:[],pickup_at:slot.start};
+  const preview=await cart({delivery});
+  assert.equal(preview.code,200);
+  assert.equal(preview.data.pickup_available.eligible,true);
+  assert.equal(preview.data.free_shipping_threshold_cents,null);
+  const quoted=await run({action:'quote',delivery});
+  assert.equal(quoted.code,200,JSON.stringify(quoted.data));
+  const q=quoted.data;
+  assert.deepEqual(q.pricing,preview.data.pricing);
+  assert.deepEqual(q.pricing.pickup.items,needed);
+  assert.equal(q.pricing.pickup.scheduled_at,slot.start);
+  assert.equal(q.pricing.pickup.timezone,'America/Toronto');
+  assert.equal(q.currency,selectedMethod.currency);
+  assert.equal(q.pricing.delivery.total_cents,0);
+  assert.equal(q.pricing.delivery.extras_cents,0);
+  assert.equal(q.shipping_cents,0);
+  assert.equal(q.total_cents,selectedMethod===interac?40500:30000);
+  const cookie=quoted.headers['Set-Cookie'].split(';')[0];
+  const place={action:'place',delivery,quote:q.quote,fx_quote:q.fx_quote};
+  f.pickupStock.set('fixture-5mg',5);
+  assert.equal((await run(place,{cookie})).code,409);
+  assert.equal(f.invoices.length,0);
+  f.pickupStock.set('fixture-5mg',6);
+  const placed=await run(place,{cookie});
+  assert.equal(placed.code,201,JSON.stringify(placed.data));
+  assert.deepEqual(f.calls.filter(c=>c.name.startsWith('commerce_place')).map(c=>c.name),['commerce_place_local_pickup']);
+  const order=f.invoices[0];
+  assert.equal(order.request_data.pickup.scheduled_at,slot.start);
+  assert.deepEqual(order.request_data.address,{region:'ON',country:'CA'});
+  assert.equal(order.request_data.billing_address.country,'US');
+  assert.equal(order.request_data.checkout.billing_same,false);
+  assert.equal(order.request_data.checkout.guest,true);
+  f.pickupStock.clear();
+  f.deps.now=now+8*86400000;
+  const previousReads=f.pickupReads.length;
+  const replay=await run(place,{cookie});
+  assert.equal(replay.code,200);
+  assert.equal(replay.data.replayed,true);
+  assert.equal(f.pickupReads.length,previousReads);
+  assert.equal((await run({...place,delivery:{...delivery,pickup_at:shipping.data.pickup_available.slots[1].start}},{cookie})).code,409);
+ }
+});
+
+test('unavailable pickup service leaves normal shipping usable, and cannot produce a pickup quote',async()=>{
+ const f=fixture();
+ const original=f.deps.db.rpc;
+ f.deps.db.rpc=(name,args)=>name==='commerce_waterloo_availability'?{error:{code:'PGRST202'}}:original(name,args);
+ const response=await call(checkout.handle,'checkout=cart',f.deps,{...checkoutBody,country:'US'});
+ assert.equal(response.code,200);
+ assert.equal(response.data.pickup_available.eligible,false);
+ assert.equal(response.data.pricing.delivery.selection.shipping,'economy');
+ const pickup=await call(checkout.handle,'checkout=customer',f.deps,{...checkoutBody,action:'quote',address:undefined,
+  delivery:{shipping:'pickup',extras:[],pickup_at:'2026-12-03T15:00:00.000Z'}});
+ assert.equal(pickup.code,409);
+ assert.equal(f.invoices.length,0);
 });

@@ -334,7 +334,7 @@
   }
   if(!groups.size)return null;
   const section=node('section');section.className='dc-shipment-certificates';
-  section.append(node('h3','Certificates for this shipment'));
+  section.append(node('h3',order.pickup?'Certificates for this pickup':'Certificates for this shipment'));
   for(const [key,reports] of groups){
    const shipped=order.shipments?.find(item=>item.variant_key===key);
    const requested=order.request_data?.items?.find(item=>item.id+'|'+item.size===key);
@@ -345,7 +345,7 @@
    }
    if(Number.isSafeInteger(shipped?.qty)&&shipped.qty>0){
     const bonus=shipped.bogo_free_qty;
-    const quantity=shipped.qty+' shipped'+(Number.isSafeInteger(bonus)&&bonus>0&&bonus<=shipped.qty?' ('+bonus+' free)':'');
+    const quantity=shipped.qty+(order.pickup?' collected':' shipped')+(Number.isSafeInteger(bonus)&&bonus>0&&bonus<=shipped.qty?' ('+bonus+' free)':'');
     group.append(node('small',quantity));
    }
    const list=node('ul');
@@ -373,9 +373,9 @@
    if(r.currency!=='CAD'||!Number.isSafeInteger(r.total_cents)||r.total_cents<=0){box.append(node('p',r.status==='void'?'This order was canceled. No payment is due.':r.status==='refunded'?'This order was refunded. No payment is due.':'Your order total is unavailable. Contact support before sending payment.'));return box;}
    box.append(node('h3','Order total · CAD'));
    const totals=node('div');totals.className='dc-totals';
-   for(const [label,value] of [['Subtotal',r.subtotal_cents],['Discount',-r.discount_cents],['Delivery',r.shipping_cents],['Tax',r.tax_cents],['Total (CAD)',r.total_cents]]){
+   for(const [label,value] of [['Subtotal',r.subtotal_cents],['Discount',-r.discount_cents],[r.pickup?'Pickup':'Delivery',r.shipping_cents],['Tax',r.tax_cents],['Total (CAD)',r.total_cents]]){
     if(!Number.isSafeInteger(value)||label==='Discount'&&!value)continue;
-    const row=node('div');row.className='dc-total-row'+(label==='Total (CAD)'?' dc-due':'');row.append(node('span',label),node('strong',money(value,'CAD')));totals.append(row);
+    const row=node('div');row.className='dc-total-row'+(label==='Total (CAD)'?' dc-due':'');row.append(node('span',label),node('strong',r.pickup&&label==='Pickup'&&value===0?'Free':money(value,'CAD')));totals.append(row);
    }
    box.append(totals);
    if(Number.isSafeInteger(r.pricing?.fx_ppm))box.append(node('p','Exchange rate: 1 USD = '+(r.pricing.fx_ppm/1000000).toFixed(6).replace(/0+$/,'').replace(/\.$/,'')+' CAD.'));
@@ -386,7 +386,7 @@
     box.append(node('p',tax.label+' '+(tax.rate_ppm/10000)+'%: '+money(tax.amount_cents,'CAD')+' · Registration / authority: '+tax.registration_number));
    }
    const delivery=taxReview?.delivery;
-   if(delivery){
+   if(delivery&&!r.pickup){
     box.append(node('p','Delivery: '+delivery.carrier+' · '+delivery.service+'. Handling: up to '+delivery.handling_max_days+' business days. Estimated transit: '+delivery.transit_min_days+'–'+delivery.transit_max_days+' business days after dispatch.'));
     if(delivery.duties&&delivery.duties!=='domestic')box.append(node('p',(delivery.duties==='seller'?'PURE':'The customer')+' handles import duties, taxes and brokerage.'));
    }
@@ -413,14 +413,19 @@
   }
   try{
    const data=await api(auth,null,'orders',new URLSearchParams(location.search).get('id'));root.replaceChildren();
-   const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
+   const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.pickup||!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
    if(!invoices.length)root.append(node('p',options.view==='tracking'?'Tracking appears here when your order ships.':options.view==='pending'?'No orders are awaiting payment.':'No checkout orders yet.'));
    for(const r of invoices){
     const card=node('article');card.className='ap-panel dc-clean-order';
     const head=node('div');head.className='dc-clean-order-head';
     const left=node('div');left.append(node('h2','Order '+(r.public_order_number||compact(r.id))),node('small',new Date(r.created_at).toLocaleString()));
-    const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'CAD total pending':'CAD total unavailable':money(r.total_cents,r.currency)),node('span',orderState(r)));
+    const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'CAD total pending':'CAD total unavailable':money(r.total_cents,r.currency)),node('span',r.pickup&&r.status==='delivered'?'Collected':orderState(r)));
     head.append(left,right);card.append(head);
+    if(r.pickup){
+     const pickup=node('section');pickup.className='dc-pickup-details';
+     pickup.append(node('h3',r.pickup.name),node('p',r.pickup.label),node('p',r.pickup.address));
+     card.append(pickup);
+    }
     const items=node('div');items.className='dc-clean-items';
     for(const x of r.pricing?.lines||r.request_data?.items||[]){
      const item=node('div');item.append(node('span',(x.name||'Research item')+' · '+(x.size||'')+' × '+(x.qty||1)));
@@ -429,8 +434,8 @@
     }if(items.childElementCount)card.append(items);
     const reports=shipmentCertificates(r);
     if(reports)card.append(reports);
-    const detail=node('div');detail.className='dc-clean-meta';detail.append(node('span','Payment: '+orderState(r)));
-    if(r.tracking_number)detail.append(node('span','Tracking: '+r.tracking_carrier+' '+r.tracking_number));
+    const detail=node('div');detail.className='dc-clean-meta';detail.append(node('span','Payment: '+(r.pickup&&['paid','processing','delivered'].includes(r.status)?'Paid':orderState(r))));
+    if(!r.pickup&&r.tracking_number)detail.append(node('span','Tracking: '+r.tracking_carrier+' '+r.tracking_number));
     if(r.status==='accepted'&&!r.cancellation_status)detail.append(node('span','Payment required before fulfillment'));
     card.append(detail);
     const actions=node('div');actions.className='dc-clean-actions';

@@ -177,7 +177,7 @@ html[data-pure-account] #account-root :is(.ae-billing-check,.account-check) {col
 html[data-pure-account] #ae-profile-root .ae-security {margin-top:25px}
 html[data-pure-account] #ae-profile-root :is(hr,.ae-security hr) {border-color:var(--ac-rule);margin:24px 0}
 html[data-pure-account] #ae-profile-root :is(p,legend) {overflow-wrap:anywhere}
-html[data-pure-account] #ae-profile-root .ap-button,html[data-pure-account] #account-root :is(.account-form .pill-dark,.account-actions .pill-dark) {
+html[data-pure-account] #ae-profile-root .ap-button,html[data-pure-account] #account-root .pill-dark {
   display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 24px;
   border:1px solid #e4e4e4;border-radius:99px;box-shadow:none;background:#eeeeef!important;
   color:#101010!important;-webkit-text-fill-color:#101010!important;text-decoration:none;
@@ -206,6 +206,10 @@ html[data-pure-account] #account-root .google-button[hidden] {display:none!impor
 html[data-pure-account] #account-root .account-tabs {gap:6px}
 html[data-pure-account] #account-root .account-divider {color:#bdbdc2}
 html[data-pure-account] #account-root .account-divider::before,html[data-pure-account] #account-root .account-divider::after {background:var(--ac-rule)}
+html[data-pure-account] #account-root :is(.account-form,.ae-form) :is(input,textarea)::placeholder {color:#929298;opacity:1}
+html[data-pure-account] #account-root :is(.account-form,.ae-form) button:disabled {cursor:wait;opacity:.55}
+html[data-pure-account] #account-root .account-actions {gap:10px;flex-wrap:wrap}
+html[data-pure-account] #account-root .account-actions .pill {margin:0}
 @media (prefers-reduced-motion:no-preference) {
   html[data-pure-account] #account-root > :is(h1,section):not([data-account-loading]),
   html[data-pure-account] #monthly-content > article:first-child {animation:account-enter .22s ease-out both}

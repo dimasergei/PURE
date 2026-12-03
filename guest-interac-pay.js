@@ -32,10 +32,15 @@
       if (order.currency !== 'CAD' || !Number.isSafeInteger(order.total_cents) || order.total_cents <= 0) {
         throw Error('Order total could not be verified. Contact support before sending a transfer.');
       }
+      const pickup = byId('pickup');
+      if (pickup) {
+        pickup.hidden = !order.pickup;
+        pickup.textContent = order.pickup ? [order.pickup.name, order.pickup.address, order.pickup.label].join(' · ') : '';
+      }
       byId('order').textContent = 'Order ' + order.order_number;
       byId('total').textContent = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(order.total_cents / 100);
       summary.hidden = false;
-      status.textContent = states[order.status] || 'Order payment details are unavailable. Contact support for assistance.';
+      status.textContent = (order.pickup && order.status === 'delivered' ? 'Your order has been picked up.' : states[order.status]) || 'Order payment details are unavailable. Contact support for assistance.';
       if (order.status === 'accepted' && order.payment) {
         const expires = new Date(order.expires_at);
         if (!Number.isFinite(expires.getTime()) || expires.getTime() <= Date.now()) {

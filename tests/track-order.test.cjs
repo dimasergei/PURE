@@ -173,3 +173,18 @@ test('tracking page posts checkout details privately and displays the generic ac
     dom.window.close();
   }
 });
+
+test('pickup status emails show collection details and omit carrier tracking', async () => {
+ const pickup = {location_id:'waterloo',address:'145 Columbia St. W, Waterloo, ON N2L 0K7',label:'Thu, Dec 3, 9–10 a.m. ET'};
+ const res = response();
+ let message;
+ await handle(request(requestBody), res, dependencies({...stored, status:'delivered', pickup}, {
+  send: async value => { message = value; }
+ }));
+ assert.equal(res.statusCode, 202);
+ for (const body of [message.text, message.html]) {
+  assert.match(body,/Picked up/);
+  assert.ok(body.includes(pickup.label) && body.includes(pickup.address));
+  assert.doesNotMatch(body,/Track with the carrier|1Z100|ups\.com/);
+ }
+});

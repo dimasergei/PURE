@@ -34,13 +34,13 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
  const member=async customer=>(await db.query('select * from commerce_internal.active_paid_membership($1,now())',[customer])).rows[0];
  const count=async(table,id)=>(await db.query('select count(*)::int n from '+table+(id?' where invoice_id=$1':''),id?[id]:[])).rows[0].n;
  let methods={};
- async function make({kind='goods',plan='vip',period='monthly',customer=randomUUID(),route='card',coupon='',points=0,credit=0,shipping='standard',extras=[],country=route==='interac'?'CA':'US',items,cat=catalog,rate=1375000,builder=false,bulk=false,membershipAddon=null,referral=null,campaign=null,secondUnit=null}={}){
+ async function make({kind='goods',plan='vip',period='monthly',customer=randomUUID(),route='card',coupon='',points=0,credit=0,shipping='standard',extras=[],pickupAt=null,country=route==='interac'?'CA':'US',items,cat=catalog,rate=1375000,builder=false,bulk=false,membershipAddon=null,referral=null,campaign=null,secondUnit=null}={}){
   const method=methods[route],user={id:customer,email:'membership-fixture@example.test'};
   const body={id:randomUUID(),kind,plan:kind==='membership'?plan:undefined,billing_period:kind==='membership'?period:undefined,
    method_id:method.id,checkout_version:config.version,consent:true,research_use:true,name:'Isolated researcher',
    coupon,points,credit_cents:credit,items:items||cat.slice(0,builder?4:2).map(x=>({id:x.id,size:x.variants[0].size,qty:1})),
    address:{line1:'123 Fixture Street',city:'Fixture City',region:country==='CA'?'ON':'NY',postal_code:country==='CA'?'N2L 1A1':'10001',country},
-   delivery:{shipping,extras},...(builder?{research_builder_mode:'one_time'}:{}),...(bulk?{bulk_order:true}:{}),...(membershipAddon?{membership_addon:membershipAddon}:{})};
+   delivery:{shipping,extras,...(pickupAt?{pickup_at:pickupAt}:{})},...(builder?{research_builder_mode:'one_time'}:{}),...(bulk?{bulk_order:true}:{}),...(membershipAddon?{membership_addon:membershipAddon}:{})};
   const record=await checkout.normalize({},user,body,cat);
   if(route==='interac'){
    record.request.checkout.input_digest=record.digest;
@@ -740,6 +740,78 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
     await place(order);
     assert.equal((await load(order.id)).total_cents,order.total_cents);
    }
+  });
+  await t.test('Waterloo holds use the existing USD and CAD order transactions, then reconcile against actual payment and collection',async()=>{
+   const pickup=require('../lib/local-pickup');
+   const stockMigrations=[
+    '20261118024600_pure_standalone_inventory.sql','20261127035820_christmas_bogo_checkout.sql',
+    '20261203024054_waterloo_welcome_gift.sql','20261203024105_waterloo_local_pickup.sql'
+   ];
+   for(const file of stockMigrations)await db.exec(read(file));
+   // The handoff's postage guards only need this table, whose real migration is
+   // otherwise tied to the independent legacy orders schema and shipment tests.
+   await db.exec('create table if not exists public.admin_shipping_labels (source text,order_id uuid,status text)');
+   await db.exec(read('20261203024109_local_pickup_handoff.sql'));
+   await db.exec("insert into public.pure_stock_items (sku,product_name,strength,unit,quantity,location) values ('GC-50-V','GHK-Cu','50mg','vial',10,'Waterloo, ON'),('BAC-3-3-ML','bac-3','3 mL','vial',10,'Waterloo, ON')");
+   const readStock=async sku=>(await db.query('select quantity from public.pure_stock_items where sku=$1',[sku])).rows[0].quantity;
+   const cat=[{id:'ghk-cu',name:'GHK-Cu',variants:[{size:'50mg',price:100}]}];
+   const now=new Date(),slot=pickup.slots(now)[0];
+   for(const at of ['2026-12-04T18:59:59Z','2026-12-04T19:00:00Z','2026-03-07T19:00:00Z','2026-10-31T18:00:00Z']){
+    const windows=pickup.slots(at);
+    for(const selected of [windows[0],windows.at(-1)])
+     assert.equal(await rpc('commerce_internal.waterloo_slot_valid',[selected.start,at]),true,'SQL agrees with Toronto/DST slot generation');
+    assert.equal(await rpc('commerce_internal.waterloo_slot_valid',[new Date(at).toISOString(),at]),false,'Past/current windows cannot be selected');
+   }
+   assert.equal(await rpc('commerce_internal.waterloo_slot_valid',['2026-12-05T16:30:00.000Z','2026-12-04T19:00:00Z']),false);
+   assert.equal(await rpc('commerce_internal.waterloo_slot_valid',['2026-12-04T20:00:00.000Z','2026-12-04T19:00:00Z']),false,'The 2pm cutoff is enforced inside PostgreSQL');
+   const pickupRights=(await db.query("select has_function_privilege('anon','public.commerce_place_local_pickup(jsonb)','execute') as anon_place,has_function_privilege('authenticated','public.commerce_waterloo_availability(jsonb)','execute') as auth_stock,has_table_privilege('service_role','commerce_internal.waterloo_reservations','update') as raw_update,has_function_privilege('service_role','public.commerce_place_local_pickup(jsonb)','execute') as server_place")).rows[0];
+   assert.deepEqual(pickupRights,{anon_place:false,auth_stock:false,raw_update:false,server_place:true});
+   async function build(route,coupon='BLACKFRIDAY10',customer=randomUUID()){
+    const order=await make({cat,customer,route,coupon,shipping:'pickup',extras:[],pickupAt:slot.start,country:'CA'});
+    const welcome=!coupon&&await rpc('commerce_waterloo_welcome_gift',[customer]);
+    const physical=[...order.request.items,...(order.pricing.bundled_items||[])];
+    if(welcome)physical.push({id:'gift-bac-3',size:'3 mL',qty:1});
+    order.pricing.pickup={...slot,address:pickup.ADDRESS,timezone:pickup.TIMEZONE,location_id:'waterloo',
+     scheduled_at:slot.start,items:pickup.requirements(physical),...(welcome?{welcome_bac_reserved:true}:{})};
+    return order;
+   }
+   const commit=p=>rpc('commerce_place_local_pickup',[p]);
+   const stale=await build('card');
+   await db.query("update public.pure_stock_items set quantity=0 where sku='GC-50-V'");
+   await assert.rejects(commit(stale),/Pickup stock unavailable|Pickup stock changed/);
+   assert.equal(await load(stale.id),undefined,'A sold-out pickup never persists an unpaid invoice');
+   assert.equal((await db.query('select count(*)::int n from commerce_internal.waterloo_reservations where invoice_id=$1',[stale.id])).rows[0].n,0);
+   await db.query("update public.pure_stock_items set quantity=10 where sku='GC-50-V'");
+   const forged=await build('card');
+   forged.pricing.pickup.items[0].qty=2;
+   await assert.rejects(commit(forged),/Pickup stock unavailable/);
+   assert.equal(await readStock('GC-50-V'),10,'Client reservation quantities cannot alter physical stock demand');
+   for(const route of ['card','interac']){
+    const p=await build(route);
+    assert.equal((await commit(p)).id,p.id);
+    assert.equal((await load(p.id)).pricing.delivery.shipping_cents,0);
+    assert.equal(await readStock('GC-50-V'),9);
+    await commit(p);assert.equal(await readStock('GC-50-V'),9);
+    await rpc('commerce_cancel_checkout',[p.id,p.customer_id]);
+    assert.equal(await readStock('GC-50-V'),10);
+   }
+   const paid=await build('interac','');
+   await commit(paid);
+   assert.equal(await readStock('GC-50-V'),9);
+   assert.equal(await readStock('BAC-3-3-ML'),9);
+   await pay(paid);
+   const accepted=await load(paid.id);
+   assert.equal(accepted.status,'paid');
+   assert.equal(accepted.pricing.first_order_bac,true);
+   assert.equal(await rpc('commerce_waterloo_welcome_gift',[paid.customer_id]),false);
+   await rpc('commerce_complete_local_pickup',[paid.id,accepted.version,'Collected at Waterloo']);
+   assert.equal((await load(paid.id)).status,'delivered');
+   await refund(paid);
+   assert.equal(await readStock('GC-50-V'),9);
+   assert.equal(await readStock('BAC-3-3-ML'),9);
+   const canceled=await build('interac');
+   await commit(canceled);await pay(canceled);await refund(canceled);
+   assert.equal(await readStock('GC-50-V'),9);
   });
  }finally{await db.close();}
 });

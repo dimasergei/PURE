@@ -22,6 +22,9 @@
     menu.setAttribute('aria-expanded','true');
     menu.setAttribute('aria-label','Close menu');
   });
+  const accountMenu = header.querySelector('.ob-account');
+  accountMenu?.addEventListener('pointerdown', () => closeMenu());
+  accountMenu?.addEventListener('focusin', () => closeMenu());
   window.matchMedia('(min-width:761px)').addEventListener('change',()=>closeMenu());
   document.addEventListener('pointerdown',event=>{ if (!header.contains(event.target)) closeMenu(); });
   header.addEventListener('focusout',e=>{ if(e.relatedTarget && !header.contains(e.relatedTarget)) closeMenu(); });

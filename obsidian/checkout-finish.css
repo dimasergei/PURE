@@ -187,7 +187,7 @@ html[data-pure-finish] #account-root #nlx-form .nlx-flow-section h3 {
   font-weight:570; font-size:12px; letter-spacing:.015em; text-transform:none;
   margin:20px 0 11px;
 }
-html[data-pure-finish] #account-root #nlx-form .nlx-step-shipping label:not(:has(input[type=checkbox])) {
+html[data-pure-finish] #account-root #nlx-form .nlx-step-shipping label:not(:has(input[type=checkbox],input[type=radio])) {
   color:#d3d3d6!important; font-weight:480; font-size:12px; line-height:1.4;
 }
 html[data-pure-finish] #account-root #nlx-form .nlx-two {
@@ -424,3 +424,31 @@ html[data-pure-finish] #account-root .ck-empty-cta {
   display:inline-flex; align-items:center; justify-content:center; min-height:46px; margin-top:12px; padding:0 19px;
   background:#f3f3f1!important; color:#101011!important; border-radius:99px; text-decoration:none; font-size:14px; font-weight:540;
 }
+
+html[data-pure-finish] #account-root #nlx-form .nlx-address-fields {
+  display:contents; padding:0; margin:0; border:0; min-inline-size:0;
+}
+html[data-pure-finish] #account-root #nlx-form :is(.nlx-address-fields,.nlx-pickup-slot,.nlx-step-delivery > h2,.nlx-delivery-list,.nlx-addons)[hidden] {
+  display:none!important;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-fulfillment {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; padding:3px; margin:0 0 20px;
+  border:1px solid #303033; border-radius:12px; background:#101011; min-inline-size:0;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-fulfillment legend {
+  position:absolute; inline-size:1px; block-size:1px; padding:0; clip-path:inset(50%); overflow:hidden;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-step-shipping .nlx-fulfillment label {
+  position:relative; display:grid; place-items:center; min-block-size:44px; padding:0 8px; margin:0;
+  border-radius:9px; cursor:pointer; color:#bebec3!important; font-size:14px; font-weight:550; text-align:center;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-fulfillment input {
+  position:absolute; inset:0; opacity:0; inline-size:100%; block-size:100%; margin:0; cursor:pointer;
+}
+html[data-pure-finish] #account-root #nlx-form .nlx-fulfillment label:has(:checked) {background:#eeeef0; color:#101011!important}
+html[data-pure-finish] #account-root #nlx-form .nlx-fulfillment label:focus-within {outline:2px solid #bcbcc1; outline-offset:2px}
+html[data-pure-finish] #account-root #nlx-form .nlx-pickup-slot {min-inline-size:0; margin:0 0 16px}
+html[data-pure-finish] #account-root #nlx-form .nlx-pickup-slot p {margin:0 0 12px; color:#c5c5c9; overflow-wrap:anywhere}
+html[data-pure-finish] #account-root #nlx-form .nlx-pickup-slot label {display:grid; gap:6px; font-size:14px}
+html[data-pure-finish] #account-root #nlx-form .nlx-pickup-slot select {min-width:0; width:100%; min-height:44px; text-overflow:ellipsis}
+html[data-pure-finish] #account-root #nlx-form .nlx-pickup-slot [data-pickup-status]:empty {display:none}

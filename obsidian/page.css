@@ -26,8 +26,14 @@ body.ob-site { --ob-header:66px; --ob-edge:clamp(24px,5.1vw,94px); margin:0; min
 .ob-nav :is(a:hover,[aria-current],[data-active=true]),#ob-menu-panel a[aria-current] { color:white; }
 .ob-nav a[aria-current]::after { content:''; position:absolute; bottom:10px; left:50%; width:4px; height:4px; border-radius:100%; background:#eee; transform:translateX(-50%); }
 .ob-header-actions { gap:3px; border-left:1px solid #ffffff29; padding-left:16px; }
-.ob-bag,.ob-menu { display:grid; place-items:center; position:relative; height:44px; width:44px; appearance:none; border:0; color:#eee; background:none; cursor:pointer; }
-.ob-bag svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+.ob-bag,.ob-menu,.ob-account-trigger { display:grid; place-items:center; position:relative; height:44px; width:44px; appearance:none; border:0; color:#eee; background:none; cursor:pointer; }
+.ob-bag svg,.ob-account-trigger svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+.ob-account {position:relative;flex:none}
+.ob-header .ob-account .ap-header-popover {inset:100% 0 auto auto;width:210px;max-width:calc(100vw - 40px);padding:7px;background:#141416;border:1px solid #353539;border-radius:10px;box-shadow:0 20px 55px #0006;color:#f3f3f5}
+.ob-header .ob-account .ap-header-popover a {display:flex!important;align-items:center;min-height:44px;padding:10px 13px;color:#d4d4d9;background:transparent;border-radius:5px;font-size:14px;font-weight:500;line-height:1.35;letter-spacing:0;text-transform:none}
+.ob-header .ob-account .ap-header-popover a:is(:hover,:focus-visible) {color:#fff;background:#242427}
+.ob-header .ob-account .ap-header-popover a:focus-visible {outline:2px solid #eee;outline-offset:0}
+@media(prefers-reduced-motion:no-preference){.ob-header .ob-account .ap-header-popover:not([hidden]){animation:ob-account-enter .16s ease-out}@keyframes ob-account-enter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
 .ob-bag [data-commerce-count]:not(:empty):not([hidden]) { position:absolute; top:2px; right:0; font-size:9px; display:grid; place-items:center; font-weight:600; background:#f5f5f5; color:#090909; padding:0 3px; min-width:15px; height:15px; border-radius:12px; }
 .ob-menu { display:none; }
 .ob-readline { position:absolute; bottom:-1px; left:0; right:0; height:1px; background:#c0c0c3; transform:scaleX(0); transform-origin:left; pointer-events:none; }

@@ -88,3 +88,21 @@ test('manual assignment uses PURE’s manual route with Lotus disabled and ignor
  }
  assert.deepEqual(recorded.map(row=>[row.route,row.supplier_name]),[['manual','PURE manual fulfillment'],['manual','PURE manual fulfillment']]);
 });
+
+test('pickup accepts real payment and collection, blocking shipment edits and supplier dispatch',async()=>{
+ const pickup={location_id:'waterloo'};
+ const paid=fixture({order:{status:'paid',request_data:{pickup}}});
+ for(const attempt of [{action:'edit_shipping'},{action:'update_tracking'}, {action:'update_order',status:'shipped'}, {action:'update_order',status:'delivered'}]){
+  assert.equal((await execute(paid,{...attempt,id,version:1,note:'Fixture fulfillment action',tracking_carrier:'UPS',tracking_number:'TRACK12345'},quiet)).status,409);
+ }
+ assert.deepEqual(paid.calls,[]);
+ let supplier=0;
+ const pending=fixture({order:{pricing:{pickup}}});
+ assert.equal((await execute(pending,payment,{...quiet,env:{LOTUS_FULFILLMENT_ENABLED:'true'},lotusRun:async()=>{supplier++;}})).status,200);
+ assert.equal(supplier,0);
+ const handoff={action:'complete_pickup',id,version:1,note:'Collected at the counter'};
+ assert.equal((await execute(pending,handoff,quiet)).status,409);
+ assert.equal((await execute(fixture({order:{status:'paid'}}),handoff,quiet)).status,409);
+ assert.equal((await execute(paid,handoff,quiet)).status,200);
+ assert.deepEqual(paid.calls,[{name:'commerce_complete_local_pickup',args:{p_invoice:id,p_version:1,p_note:handoff.note}}]);
+});
