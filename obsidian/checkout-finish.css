@@ -418,3 +418,9 @@ html[data-pure-finish] #account-root #nlx-form .nlx-agreement-links { display:fl
 html[data-pure-finish] #account-root #nlx-form .nlx-agreement-links a {
   display:inline-flex; align-items:center; min-height:44px; font-size:12px; text-underline-offset:3px;
 }
+html[data-pure-finish] #account-root .nlx-empty-state { margin:clamp(32px,8vh,96px) auto; max-width:640px; padding:24px 0; border-top:1px solid var(--ck-line); }
+html[data-pure-finish] #account-root .nlx-empty-state h1 { margin:14px 0; font-size:clamp(32px,5vw,60px); line-height:1.02; font-weight:510; letter-spacing:-.06em; }
+html[data-pure-finish] #account-root .ck-empty-cta {
+  display:inline-flex; align-items:center; justify-content:center; min-height:46px; margin-top:12px; padding:0 19px;
+  background:#f3f3f1!important; color:#101011!important; border-radius:99px; text-decoration:none; font-size:14px; font-weight:540;
+}
