@@ -102,7 +102,11 @@ html[data-pure-account] #account-root .rd-table { display:block; min-width:0; wi
 html[data-pure-account] #account-root .rd-table table { width:100%; border-collapse:collapse; text-align:start; font-size:13px; }
 html[data-pure-account] #account-root .rd-table :is(td,th) { background:transparent!important; color:var(--av-ink)!important; border-color:var(--av-line)!important; padding:11px 8px; text-align:left; }
 html[data-pure-account] #account-root .rd-table th { color:var(--av-muted)!important; font-weight:500; }
-html[data-pure-account] #direct-overview-root .rd-table th { white-space:nowrap; }
+html[data-pure-account] #direct-overview-root .rd-table :is(td,th) { white-space:nowrap; }
+@media (max-width:560px) {
+  html[data-pure-account] #direct-overview-root .rd-table table { font-size:12px; }
+  html[data-pure-account] #direct-overview-root .rd-table :is(td,th) { padding:11px 6px; }
+}
 html[data-pure-account] #account-root .rd-balance {
   display:grid; justify-items:start; gap:7px; border:0!important; border-bottom:1px solid var(--av-line)!important; border-radius:0!important;
   padding:14px 0 24px; margin:0 0 20px; background:transparent!important;
