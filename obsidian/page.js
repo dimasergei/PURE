@@ -71,32 +71,14 @@
   const scenes=[...document.querySelectorAll('[data-scene]')];
   const heroScene=scenes.find(scene=>scene.dataset.scene==='hero');
   const heroVideo=heroScene?.querySelector('video');
-  let filmControl, filmPausedByUser=false, filmRequestedByUser=false;
-  if(heroVideo){
-    filmControl=document.createElement('button');
-    filmControl.type='button';
-    filmControl.className='ob-film-control';
-    filmControl.dataset.filmPlay='';
-    filmControl.textContent='Play film';
-    filmControl.setAttribute('aria-label','Play hero film');
-    const heroFoot=heroScene.closest('.ob-hero').querySelector('.ob-hero-foot');
-    (heroFoot?.querySelector('.ob-hero-media-controls')||heroFoot)?.append(filmControl);
-  }
-  function updateFilmControl(){
-    if(!filmControl)return;
-    filmControl.hidden=Boolean(heroVideo.error)||heroScene.closest('.ob-hero')?.dataset.depthActive==='true';
-    const playing=!heroVideo.paused&&!heroVideo.ended;
-    filmControl.textContent=playing?'Pause film':'Play film';
-    filmControl.setAttribute('aria-label',playing?'Pause hero film':'Play hero film');
-  }
-  function loadVideo(scene,requested=false){
+  function loadVideo(scene){
     const video=scene.querySelector('video[data-src]');
-    if(!video||video.getAttribute('src')||(!requested&&(motion.matches||navigator.connection?.saveData)))return;
+    if(!video||video.getAttribute('src')||(motion.matches||navigator.connection?.saveData))return;
     video.defaultMuted=true;
     video.muted=true;
     video.playsInline=true;
     video.src=video.dataset.src;
-    video.preload=scene.dataset.scene==='showcase'||requested?'auto':'metadata';
+    video.preload=scene.dataset.scene==='showcase'?'auto':'metadata';
     video.load();
   }
   const molecule=document.querySelector('[data-scene="molecule"]');
@@ -119,31 +101,16 @@
     if(!video || scene.dataset.scene==='showcase')return;
     const hero=scene===heroScene;
     const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthActive==='true';
-    const motionAllowed=(!motion.matches&&!navigator.connection?.saveData)||(hero&&filmRequestedByUser);
-    if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&!(hero&&filmPausedByUser)&&video.getAttribute('src')){
-      video.play().then(updateFilmControl).catch(updateFilmControl);
+    const motionAllowed=!motion.matches&&!navigator.connection?.saveData;
+    if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&video.getAttribute('src')){
+      video.play().catch(()=>{});
     }else video.pause();
-    if(hero)updateFilmControl();
   }
-  filmControl?.addEventListener('click',()=>{
-    if(!heroVideo.paused){
-      filmPausedByUser=true;
-      heroVideo.pause();
-    }else{
-      filmPausedByUser=false;
-      filmRequestedByUser=true;
-      loadVideo(heroScene,true);
-      // Keep play() inside this trusted click for mobile autoplay restrictions.
-      heroVideo.play().then(updateFilmControl).catch(updateFilmControl);
-    }
-    updateFilmControl();
-  });
   if(heroVideo){
-    for(const event of ['playing','pause','ended','error'])heroVideo.addEventListener(event,updateFilmControl);
     document.addEventListener('pure:depth-change',()=>play(heroScene));
     document.addEventListener('pointerdown',event=>{
-      if(event.target.closest('[data-film-play],[data-depth-turn]'))return;
-      if(!filmPausedByUser&&!motion.matches&&!navigator.connection?.saveData){
+      if(event.target.closest('[data-depth-turn]'))return;
+      if(!motion.matches&&!navigator.connection?.saveData){
         loadVideo(heroScene);
         play(heroScene);
       }
@@ -170,7 +137,7 @@
     }
   }
   document.addEventListener('visibilitychange',()=>scenes.forEach(play));
-  function motionPreferencesChanged(){filmRequestedByUser=false;for(const scene of scenes){sources.unobserve(scene);sources.observe(scene);play(scene);}}
+  function motionPreferencesChanged(){for(const scene of scenes){sources.unobserve(scene);sources.observe(scene);play(scene);}}
   motion.addEventListener('change',motionPreferencesChanged);
   navigator.connection?.addEventListener?.('change',motionPreferencesChanged);
   addEventListener('pageshow',()=>scenes.forEach(play));

@@ -49,9 +49,8 @@ function fixture({reduced = false, saveData = false, rejectAutoplay = false} = {
     observe(target){this.targets.add(target);} unobserve(target){this.targets.delete(target);} disconnect(){this.targets.clear();}
   };
   w.eval(read('obsidian/page.js'));
-  const control = stage.querySelector('[data-film-play]');
-  assert.ok(control,'The actual scene receives a usable film control');
-  return {w,d,stage,scene,video,image,control,calls,
+  assert.equal(stage.querySelector('.ob-film-control,[data-film-play]'),null,'The hero has no film button');
+  return {w,d,stage,scene,video,image,calls,
     async view(visible = true){for(const observer of observers)if(observer.targets.has(scene))observer.callback([{target:scene,isIntersecting:visible}]);await tick();},
     async depth({ready,active} = {}){
       if(ready!==undefined)stage.dataset.depthReady=String(ready);
@@ -61,12 +60,13 @@ function fixture({reduced = false, saveData = false, rejectAutoplay = false} = {
     async visibility(value){hidden=value;d.dispatchEvent(new w.Event('visibilitychange'));await tick();},
     async motion(value){const state=media.get('(prefers-reduced-motion: reduce)');state.matches=value;state.dispatchEvent(new w.Event('change'));await tick();},
     async dataSaving(value){connection.saveData=value;connection.dispatchEvent(new w.Event('change'));await tick();},
+    async pointer(target=scene){target.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));await tick();},
     allowPlay(){rejectPlay=false;},
     close(){dom.window.close();assert.deepEqual(errors,[],'No unexpected DOM or CSS execution errors');},
   };
 }
 
-test('a ready 3D layer leaves the visible hero film playing and its control available', async () => {
+test('a ready 3D layer leaves the visible hero film playing without a film control', async () => {
   const f=fixture();
   try {
     await f.view();
@@ -77,27 +77,24 @@ test('a ready 3D layer leaves the visible hero film playing and its control avai
     await f.depth({ready:true});
     assert.equal(f.video.paused,false,'Renderer readiness must not interrupt the resting film');
     assert.equal(f.calls.pause,pauses);
-    assert.equal(f.control.hidden,false);
-    assert.equal(f.control.getAttribute('aria-label'),'Pause hero film');
+    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
     assert.notEqual(f.w.getComputedStyle(f.video).visibility,'hidden','The real depth stylesheet must not hide a film merely because WebGL is ready');
     assert.notEqual(f.w.getComputedStyle(f.image).visibility,'hidden','The poster remains a fallback before active interaction');
   } finally {f.close();}
 });
 
-test('active 3D pauses film and hides its control, then returns to permitted playback', async () => {
+test('active 3D pauses film, then returns to permitted playback', async () => {
   const f=fixture();
   try {
     await f.view();
     await f.depth({ready:true,active:true});
     assert.equal(f.video.paused,true);
-    assert.equal(f.control.hidden,true);
     const plays=f.calls.play;
     f.d.dispatchEvent(new f.w.Event('visibilitychange'));await tick();
     assert.equal(f.calls.play,plays,'A page lifecycle event cannot play beneath active 3D');
     await f.depth({active:false});
     assert.equal(f.video.paused,false);
-    assert.equal(f.control.hidden,false);
-    assert.equal(f.control.textContent,'Pause film');
+    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
   } finally {f.close();}
 });
 
@@ -119,62 +116,96 @@ test('leaving active 3D only resumes film when in view and the document is visib
   } finally {f.close();}
 });
 
-test('explicit film pause survives depth, visibility and focus changes until the user plays it', async () => {
+test('ordinary film playback pauses offscreen and in hidden tabs, then resumes on return', async () => {
   const f=fixture();
   try {
-    await f.view();f.control.click();await tick();
+    await f.view();assert.equal(f.video.paused,false);
+    await f.view(false);assert.equal(f.video.paused,true);
+    const offscreenPlays=f.calls.play;
+    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
+    assert.equal(f.calls.play,offscreenPlays,'Lifecycle events cannot play an offscreen film');
+    await f.view();assert.equal(f.video.paused,false);
+    await f.visibility(true);assert.equal(f.video.paused,true);
+    const hiddenPlays=f.calls.play;
+    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
+    assert.equal(f.calls.play,hiddenPlays,'Lifecycle events cannot play in a hidden tab');
+    await f.visibility(false);assert.equal(f.video.paused,false);
+  } finally {f.close();}
+});
+
+test('loaded film respects changed motion and data preferences across lifecycle events', async () => {
+  const f=fixture();
+  try {
+    await f.view();
+    await f.motion(true);
     assert.equal(f.video.paused,true);
-    assert.equal(f.control.textContent,'Play film');
     const plays=f.calls.play;
+    await f.pointer();
     await f.depth({ready:true,active:true});await f.depth({active:false});
     await f.visibility(true);await f.visibility(false);
     f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
     assert.equal(f.video.paused,true);
-    assert.equal(f.calls.play,plays,'Lifecycle recovery must respect an intentional pause');
-    assert.equal(f.control.hidden,false);
-    f.control.click();await tick();
+    assert.equal(f.calls.play,plays,'Pointer and lifecycle recovery must respect reduced motion');
+    await f.motion(false);
     assert.equal(f.video.paused,false);
-    assert.equal(f.control.getAttribute('aria-label'),'Pause hero film');
+    await f.dataSaving(true);
+    const savingPlays=f.calls.play;
+    await f.depth({active:true});await f.depth({active:false});
+    await f.visibility(true);await f.visibility(false);
+    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
+    assert.equal(f.video.paused,true);
+    assert.equal(f.calls.play,savingPlays,'Lifecycle recovery must respect data saving');
+    await f.dataSaving(false);
+    assert.equal(f.video.paused,false);
   } finally {f.close();}
 });
 
-test('reduced motion keeps a manual play fallback without automatic downloads or playback', async () => {
+test('reduced motion retains the static poster without downloads or pointer overrides', async () => {
   const f=fixture({reduced:true});
   try {
     await f.view();await f.depth({ready:true});
+    await f.pointer();
+    await f.depth({active:true});await f.depth({active:false});
+    await f.visibility(true);await f.visibility(false);
+    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
     assert.equal(f.calls.load,0);
     assert.equal(f.calls.play,0);
     assert.equal(f.video.getAttribute('src'),null);
-    assert.equal(f.control.hidden,false);
-    assert.equal(f.control.textContent,'Play film');
-    f.control.click();await tick();
-    assert.equal(f.calls.load,1);
-    assert.equal(f.video.getAttribute('src'),'/hero-loop.mp4');
-    assert.equal(f.video.paused,false,'A deliberate request may play the film');
-    await f.depth({active:true});await f.depth({active:false});
-    assert.equal(f.video.paused,false,'Returning from depth preserves the explicit film request');
-    await f.motion(false);await f.motion(true);
-    assert.equal(f.video.paused,true,'Changing motion preferences revokes automatic continuation of the old request');
-    assert.equal(f.control.hidden,false);
+    assert.equal(f.video.paused,true);
+    assert.equal(f.image.hidden,false);
+    assert.ok(f.scene.classList.contains('ob-has-media'),'The poster remains available');
+    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
   } finally {f.close();}
 });
 
-test('data saving and denied autoplay retain a usable explicit recovery path', async () => {
+test('data saving retains the static poster and cannot be overridden by a pointer event', async () => {
   const saving=fixture({saveData:true});
   try {
     await saving.view();
+    await saving.pointer();
+    await saving.depth({ready:true,active:true});await saving.depth({active:false});
+    await saving.visibility(true);await saving.visibility(false);
     assert.equal(saving.calls.load,0);assert.equal(saving.calls.play,0);
-    saving.control.click();await tick();assert.equal(saving.video.paused,false);
-    await saving.dataSaving(false);await saving.dataSaving(true);
-    assert.equal(saving.video.paused,true);assert.equal(saving.control.hidden,false);
+    assert.equal(saving.video.getAttribute('src'),null);
+    assert.equal(saving.video.paused,true);assert.equal(saving.image.hidden,false);
+    assert.ok(saving.scene.classList.contains('ob-has-media'));
+    await saving.dataSaving(false);await saving.view();
+    assert.equal(saving.calls.load,1);assert.equal(saving.video.paused,false);
   } finally {saving.close();}
+});
+
+test('denied autoplay keeps a visual fallback and recovers on the first natural pointer interaction', async () => {
   const denied=fixture({rejectAutoplay:true});
   try {
     await denied.view();
-    assert.equal(denied.video.paused,true);assert.equal(denied.control.hidden,false);
-    assert.equal(denied.control.getAttribute('aria-label'),'Play hero film');
-    denied.allowPlay();denied.control.click();await tick();
+    assert.equal(denied.video.paused,true);
+    assert.ok(denied.scene.classList.contains('ob-has-media'));
+    assert.equal(denied.image.hidden,false);
+    assert.equal(denied.stage.querySelector('.ob-film-control,[data-film-play]'),null);
+    const plays=denied.calls.play;
+    denied.allowPlay();await denied.pointer();
+    assert.ok(denied.calls.play>plays,'An ordinary page interaction retries permitted playback');
     assert.equal(denied.video.paused,false);
-    assert.equal(denied.control.getAttribute('aria-label'),'Pause hero film');
+    assert.equal(denied.calls.load,1,'Recovery reuses the already loaded film');
   } finally {denied.close();}
 });

@@ -130,6 +130,7 @@ function build(outputDir = path.resolve('public-build')) {
   require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   require('./flow-depth.cjs')(outputDir);
+  require('./motion-review.cjs').build(outputDir);
   dom.window.close();
 }
 
