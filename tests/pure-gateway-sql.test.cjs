@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/enabled-offer-fixture.cjs');
 // Disposable PostgreSQL only (PGlite). No production credentials, provider calls or remote DDL.
 // Applies the real migration chain up to the newest checkout validators, then the pure_gateway card route.
 const {test}=require('node:test');

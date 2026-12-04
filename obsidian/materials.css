@@ -15,19 +15,14 @@
 .ob-molecule .m-e { width:27%; aspect-ratio:1; left:35%; top:31%; }
 [data-scene="molecule"].ob-has-media .ob-molecule { visibility:hidden; }
 @media(max-width:700px){.ob-molecule{width:min(65%,240px);top:32%;}}
-.ob-specimen.is-assembled{container-type:size;display:flex;align-items:center;justify-content:center}
-.ob-assembly{position:relative;width:min(100cqw,42.294cqh);aspect-ratio:365/863;flex:none;overflow:visible;filter:drop-shadow(7px 15px 9px #0005)}
-.ob-specimen .ob-part{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;filter:none}
 
 .obc-card-object{overflow:hidden}
 .obc-card-object::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(113deg,transparent 24%,#e5e8ef06 36%,#e5e8ef35 48%,#eef0f908 57%,transparent 70%);transform:translateX(var(--ob-sheen,-60%))}
 .obc-card-stage:has(.ob-has-media) .obc-card-object{visibility:hidden}
 
-/* Preserve the film's black materials and reflections at their original contrast. */
-.ob-orbit .ob-film { mix-blend-mode:normal; }
 /* Match the molecule matte to the surrounding section so no media rectangle shows. */
-.pg-sub-art:has([data-scene="molecule"]) { background:#050505; border-color:transparent; }
-.pg-sub-art > [data-scene="molecule"].ob-has-media { background:#050505; }
+.pg-sub-art:has([data-scene="molecule"]) { background:#000; border-color:transparent; }
+.pg-sub-art > [data-scene="molecule"].ob-has-media { background:#000; }
 .pg-sub-art > [data-scene="molecule"] :is(.ob-scene-poster,.ob-scene-video) {
   height:81%; width:100%; object-fit:contain; object-position:65% top;
   mix-blend-mode:screen;

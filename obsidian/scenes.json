@@ -1,15 +1,7 @@
 {
   "hero": {
     "image": "/obsidian/media/hero-keyframe.webp",
-    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014126_7a745a0e-01f4-4d29-9a8d-1573535fb6fb.png",
-    "video": "/obsidian/media/hero-loop.mp4",
-    "sourceVideo": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_052844_223a5ab9-8208-4687-a6e6-9ee1f0ebcde6.mp4"
-  },
-  "showcase": {
-    "image": "/obsidian/media/showcase-keyframe.webp",
-    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_003938_e212e6d5-747b-4951-8632-8eac1aac0157.png",
-    "video": "/obsidian/media/showcase-scrub.mp4",
-    "sourceVideo": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014138_379916d4-13c1-479b-acd2-501e7593396c.mp4"
+    "sourceImage": "https://d8j0ntlcm91z4.cloudfront.net/user_39BqeOwSRSMZcKlpOQENgJXn5GL/hf_20261203_014126_7a745a0e-01f4-4d29-9a8d-1573535fb6fb.png"
   },
   "molecule": {
     "image": "/obsidian/media/molecule-keyframe.webp",

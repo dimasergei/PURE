@@ -21,6 +21,7 @@ function setup(path='/memberships',data=config(),withLocale=false) {
     dom.window.fetch=async url=>{const response=displayLocaleResponse(url);assert.ok(response,'Only display locale requests are expected');return response;};
     dom.window.eval(localeSource);
   }
+  dom.window.document.documentElement.setAttribute('data-promotions-paused','');
   dom.window.AltaConversionConfig = data;
   dom.window.eval(source);
   dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
@@ -36,7 +37,7 @@ test('PURE tier selection uses exact monthly and annual prices and retains keybo
   assert.match(d.querySelector('.mx-card-white').textContent,/\$191\.90/);
   assert.match(d.querySelector('.mx-card-black').textContent,/\$959\.90/);
   assert.equal(d.querySelector('.mx-currency-note'),null);
-  assert.match(d.querySelector('[data-mx-period="annual"]').textContent,/Save 20%/);
+  assert.equal(d.querySelector('[data-mx-period="annual"]').textContent,'Annual');
   assert.doesNotMatch(d.querySelector('.mx-comparison').textContent,/≈|CAD \/ year/);
   assert.equal(d.querySelector('.mx-card-black .mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
   assert.equal(d.activeElement.dataset.mxPeriod,'annual');
@@ -48,7 +49,7 @@ test('PURE tier selection uses exact monthly and annual prices and retains keybo
 test('benefits are sourced from configuration, with credit qualification disclosed only on BLACK',() => {
   const dom = setup(),d = dom.window.document;
   const white = d.querySelector('.mx-card-white'),black = d.querySelector('.mx-card-black');
-  assert.match(white.textContent,/5% off eligible merchandise/);
+  assert.doesNotMatch(white.textContent+black.textContent,/% off/);
   assert.match(white.textContent,/5 points per eligible \$1 spent/);
   assert.match(white.textContent,/Free US 2-Day Express shipping/);
   assert.doesNotMatch(white.textContent,/monthly credit|Reconstitution Solution 3mL with each eligible product order/);

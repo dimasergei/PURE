@@ -85,31 +85,19 @@ async function publishedReferencePages(){
    assert.equal(new URL(card.querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),v.size);
   }
   dom.window.close();
-  let finishQuote;
-  const campaign={ends_at:'2026-12-25T05:00:00.000Z',server_time:'2026-12-10T16:00:00.000Z',eligible_variants:['bpc-157:10mg','ghk-cu:50mg']};
-  const f=await open('/',{accepted:false,campaign,quote:new Promise(resolve=>{finishQuote=resolve;})});
+  const f=await open('/',{accepted:false});
   try{
    const age=f.d.querySelector('#ap-age-dialog');assert.equal(age.open,true);
-   assert.equal(f.d.querySelector('[data-oc-id="ghk-cu"] .oc-offer').hidden,true,'an unverified offer is not advertised');
    age.querySelector('[data-action="age-confirm"]').click();
-   assert.equal(age.open,false,'age confirmation does not wait on a promotion request');
+   assert.equal(age.open,false);
    assert.match(f.d.cookie,/pure_age=21-v1/);
-   assert.ok(f.d.querySelector('#catalog [data-oc-add]'),'the catalog remains available');
-   finishQuote({pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at:campaign.ends_at,free_units:[{id:'bpc-157',size:'10mg',qty:1}]}}});
-   await tick();await tick();
-   assert.deepEqual(plain(f.w.PureCampaign.holiday.eligibleVariants),campaign.eligible_variants);
-   assert.equal(f.d.querySelector('[data-oc-id="ghk-cu"] .oc-offer').textContent,'Buy one, get one free');
-   assert.equal(f.d.querySelector('[data-oc-id="bpc-157"] .oc-offer').hidden,true,'only the displayed eligible strength is badged');
-   const request=f.requests.find(item=>item.url.includes('checkout=cart'));
-   assert.deepEqual(JSON.parse(request.body).items,[{id:'bpc-157',size:'10mg',qty:1}]);
-   assert.equal(f.w.AltaStore.cart.length,0,'promotion verification never adds cart items');
+   assert.ok(f.d.querySelector('#catalog [data-oc-add]'));
+   assert.equal(f.w.PureCampaign.status,'inactive');
+   assert.equal(f.w.PureCampaign.holiday,null);
+   assert.ok(f.d.documentElement.hasAttribute('data-promotions-paused'));
+   assert.equal(f.d.querySelector('.oc-offer,[data-copy-offer]'),null);
+   assert.equal(f.requests.some(item=>/campaign=window|checkout=cart/.test(item.url)),false,'browsing makes no promotional eligibility requests');
   }finally{f.close();}
-  const invalid=await open('/',{campaign,quote:{pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at:campaign.ends_at,free_units:{}}}}});
-  try{
-   assert.equal(invalid.w.PureCampaign.holiday,null);
-   assert.ok([...invalid.d.querySelectorAll('.oc-offer')].every(node=>node.hidden));
-   assert.ok(invalid.d.querySelector('#catalog [data-oc-add]'),'invalid promotion evidence cannot hide the catalog');
-  }finally{invalid.close();}
  }
 
  // Search, category controls, pagination, selected strengths and actual cart data.
@@ -118,7 +106,8 @@ async function publishedReferencePages(){
   try{
    const visible=()=>[...d.querySelectorAll('[data-oc-id]')].filter(card=>!card.hidden);
    assert.equal(visible().length,4);
-   d.querySelector('[data-oc-more]').click();assert.equal(visible().length,12);
+   const more=d.querySelector('[data-oc-more]');assert.equal(more.textContent.trim(),'Show all products');
+   more.click();assert.equal(visible().length,d.querySelectorAll('[data-oc-id]').length);assert.ok(more.parentElement.hidden);
    const search=d.querySelector('[data-oc-search]');change(w,search,'BPC-157','input');
    assert.deepEqual(visible().map(card=>card.dataset.ocId),['bpc-157']);
    change(w,search,'not-a-catalog-compound','input');assert.equal(visible().length,0);assert.equal(d.querySelector('[data-oc-empty]').hidden,false);
@@ -134,7 +123,7 @@ async function publishedReferencePages(){
    const variant=w.AltaStore.product('bpc-157').variants.find(row=>row.size==='10mg');
    assert.equal(detail.querySelector('[data-oc-detail-price]').textContent,w.AltaStore.money(variant.price));
    assert.equal(detail.querySelector('.oc-price-currency').textContent,'USD');
-   assert.equal(detail.querySelector('.oc-detail-doc').getAttribute('href'),'/coas?product=bpc-157&size=10mg');
+   assert.equal(detail.querySelector('a[href^="/coas"]'),null);
    assert.equal(card.querySelector('[data-oc-price]').dataset.usdCents,String(Math.round(variant.price*100)));
    detail.querySelector('[data-oc-detail-add]').click();
    assert.deepEqual(plain(w.AltaStore.cart).map(({id,size,qty,price})=>({id,size,qty,price})),[{id:'bpc-157',size:'10mg',qty:1,price:variant.price}]);
@@ -156,11 +145,9 @@ async function publishedReferencePages(){
  {
   const f=await open('/',{campaign:offer});
   try{
-   assert.equal(f.d.querySelector('[data-oc-id="ghk-cu"] .oc-offer').textContent,'Second unit 25% off');
    f.d.querySelector('[data-oc-id="bpc-157"] [data-oc-view]').click();
    f.d.querySelector('#oc-detail [data-size="10mg"]').click();
-   assert.equal(f.d.querySelector('[data-oc-detail-offer]').textContent,'Second unit 25% off');
-   f.d.querySelector('#oc-detail [data-size="5mg"]').click();assert.equal(f.d.querySelector('[data-oc-detail-offer]').hidden,true);
+   assert.equal(f.d.querySelector('.oc-offer,[data-oc-detail-offer]'),null);
    assert.equal(f.w.AltaStore.cart.length,0);
   }finally{f.close();}
  }
@@ -171,7 +158,7 @@ async function publishedReferencePages(){
    assert.match(d.querySelector('h1').textContent,/10mg/);
    assert.equal(d.querySelector('.ap-size-options [aria-pressed="true"]').dataset.size,'10mg');
    const report=new URL(d.querySelector('.nl-document-link').href);assert.equal(report.pathname,'/coas');assert.equal(report.searchParams.get('product'),id);assert.equal(report.searchParams.get('size'),'10mg');
-   assert.equal(d.querySelector('[data-campaign-product]').hidden,id!=='bpc-157');
+   assert.equal(d.querySelector('[data-campaign-product]').hidden,true);
    assert.equal(d.querySelector('.ap-detail-price [data-display-currency="code"]').textContent,'USD');
    const p=w.AltaStore.product(id),next=p.variants.find(v=>v.size!=='10mg');
    change(w,d.querySelector('#ap-detail-quantity'),'2','input');
@@ -195,7 +182,7 @@ async function publishedReferencePages(){
    const cents=Math.round(w.AltaStore.product('bpc-157').variants.find(v=>v.size==='10mg').price*100);
    for(const units of [1,9,10,50]){
     change(w,quantity,String(units),'input');
-    const net=cents*units-w.PureQuantityPricing.bulkDiscountCents(cents*units,units);
+    const net=cents*units;
     assert.equal(d.querySelector('#pg-bulk-total').textContent,w.AltaStore.money(net/100));
     assert.equal(form.querySelector('[type="submit"]').disabled,units<10);
     assert.deepEqual(JSON.parse(w.localStorage.getItem('ap-bulk-draft-v2')),[{id:'bpc-157',size:'10mg',qty:units}]);
@@ -269,13 +256,14 @@ async function publishedReferencePages(){
   assert.equal(d.querySelector('meta[property="og:url"]').content,d.querySelector('link[rel="canonical"]').href);
   assert.equal(d.querySelector('meta[property="og:description"]').content,expectedMetadata.partnerDescription);
   assert.equal(d.querySelector('meta[name="description"]').content,expectedMetadata.partnerDescription);
-  assert.match(d.querySelector('main').textContent,/20% off[\s\S]*at least \$100 USD in merchandise after discounts/);
+  assert.doesNotMatch(d.querySelector('main').textContent,/% off|enter your code/i);
   assert.match(d.querySelector('main').textContent,/first valid referral link is remembered for 30 days/);
   dom.window.close();
   const terms=new JSDOM(read('public-build/partner-terms.html')),policy=terms.window.document;
   assert.equal(policy.querySelector('link[rel="canonical"]').href,expectedMetadata.termsCanonical);
   assert.equal(policy.querySelector('meta[property="og:url"]').content,expectedMetadata.termsCanonical);
-  assert.match(policy.querySelector('main').textContent,/discounted merchandise subtotal must be at least \$100 USD/i);terms.window.close();
+  assert.match(policy.querySelector('main').textContent,/Share your referral link/);
+  assert.doesNotMatch(policy.querySelector('main').textContent,/% off|enter a code/i);terms.window.close();
   assert.match(read('public-build/sitemap.xml'),/<loc>https:\/\/getpurelabs\.com\/partner-program<\/loc>/);
   assert.doesNotMatch(read('public-build/robots.txt'),/Disallow: \/(?:partner|$)/m);
  }
@@ -472,7 +460,7 @@ async function publishedReferencePages(){
   }
   const bulk=d.querySelector('.pure-home-volume');
   assert.equal(d.querySelector('.nl-featured').nextElementSibling,bulk.parentElement,'bulk savings follow featured products');
-  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
+  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'BULK ORDERS');
   assert.equal(d.querySelector('[data-mx-membership-home]'),null);
   const testing=d.querySelector('.nl-editorial');
   assert.equal(testing.querySelector('.nl-capsule.pure-glow-pill').textContent,'PURE DOCUMENTATION');
@@ -498,7 +486,7 @@ async function publishedReferencePages(){
   assert.doesNotMatch(bulk.textContent,/BOGO|monthly auto.?billing/i);
   const form=bulk.querySelector('form[data-home-bulk]');
   const tiers=[...form.querySelectorAll('[data-home-bulk-tier]')];
-  assert.deepEqual(tiers.map(tier=>[tier.value,tier.labels[0].querySelector('strong').textContent,tier.labels[0].querySelector('small').textContent,tier.checked]),[['10','10 units','50% off',true],['50','50 units','60% off',false]]);
+  assert.deepEqual(tiers.map(tier=>[tier.value,tier.labels[0].querySelector('strong').textContent,tier.checked]),[['10','10 units',true],['50','50 units',false]]);
   assert.equal(bulk.querySelector('header a.pure-home-express-more[href="/bulk-orders"]').getAttribute('aria-label'),'View all bulk products');
   assert.equal(form.querySelector('img,article,details,[data-home-bulk-step],[data-home-bulk-remove]'),null);
   assert.equal(form.querySelectorAll('button').length,1);
@@ -516,10 +504,9 @@ async function publishedReferencePages(){
   const assertTotal=quantity=>{
    const variant=w.AltaStore.product(compound.value).variants.find(v=>v.size===strength.value);
    const retail=Math.round(variant.price*100)*quantity;
-   const net=retail-w.PureQuantityPricing.bulkDiscountCents(retail,quantity);
    assert.equal(estimate.querySelector('span').textContent,'Est. subtotal');
-   assert.equal(estimate.querySelector('del').textContent,w.AltaStore.money(retail/100));
-   assert.equal(estimate.querySelector('strong').textContent,w.AltaStore.money(net/100));
+   assert.equal(estimate.querySelector('del'),null);
+   assert.equal(estimate.querySelector('strong').textContent,w.AltaStore.money(retail/100));
   };
   assertTotal(10);
   assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null);
@@ -627,21 +614,16 @@ async function publishedReferencePages(){
   const paths=[...d.querySelectorAll('.nl-product-saving-card')];
   assert.equal(paths.length,2);
   assert.match(paths[0].getAttribute('href'),/^\/subscribe-and-save\?product=/);
-  assert.match(paths[0].textContent,/SUBSCRIBE & SAVE/);
-  assert.match(paths[1].textContent,/Save up to 60%/);
+  assert.match(paths[0].textContent,/monthly delivery/i);
+  assert.match(paths[1].textContent,/Build a bulk order/);
   assert.match(paths[1].getAttribute('href'),/^\/bulk-orders\?product=/);
   assert.equal(d.querySelector('[data-bundle-quantity]'),null);
   assert.equal(d.querySelector('#ap-detail-quantity').value,'1');d.querySelector('[data-action="detail-add"]').click();assert.equal(w.AltaStore.cart[0].qty,1);const options=d.querySelectorAll('[data-action="detail-size"]');options[1].click();assert.ok(d.querySelector('h1').textContent.includes(options[1].dataset.size));dom.window.close();}
  {const{dom,d,w}=await setup('/bulk-orders');
   assert.equal(d.querySelector('.nl-bulk-count'),null);assert.equal(d.querySelector('#ap-bulk-count'),null);
-  const benefits=[...d.querySelectorAll('.nl-bulk-benefit')];
-  assert.deepEqual(benefits.map(benefit=>benefit.querySelector('.nl-bulk-benefit-rate').textContent),['50%','60%']);
-  assert.deepEqual(benefits.map(benefit=>benefit.querySelector('.nl-bulk-benefit-copy').textContent),['Off every unit at 10+','Off every unit at 50+']);
   const hero=d.querySelector('.nl-bulk-hero');
-  assert.equal(hero.querySelector('.nl-capsule.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
-  assert.equal(hero.querySelector('h1').textContent,'BUY IN BULK. SAVE UP TO 60%.');
-  assert.doesNotMatch(hero.textContent,/Start with 10 units per compound/);
-  assert.match(hero.querySelector('p').textContent,/50% on every unit at 10\+ or 60% at 50\+, based on retail prices/);
+  assert.equal(hero.querySelector('h1').textContent,'Bulk orders');
+  assert.match(hero.querySelector('p').textContent,/at least 10 units of each compound/);
   assert.equal(hero.querySelector('a,button'),null);
   assert.deepEqual([...d.querySelectorAll('[data-action="bulk-category"]')].map(button=>button.textContent),['All Products','Peptides','Mist Applicators','Supplies']);
   const category=d.querySelector('[data-action="bulk-category"][data-group="Supplies"]');category.click();
@@ -659,8 +641,8 @@ async function publishedReferencePages(){
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true);
   for(const row of card.querySelectorAll('.nl-bulk-sizes button')){
    const retail=product.variants.find(v=>v.size===row.dataset.size).price;
-   assert.equal(row.querySelector('del').textContent,money(retail));
-   assert.equal(row.querySelector('strong').textContent,money(retail/2)+' / unit');
+   assert.equal(row.querySelector('del'),null);
+   assert.equal(row.querySelector('strong').textContent,money(retail)+' / unit');
   }
   const preview=selectedPrice();
   qty.value='1';qty.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -671,14 +653,12 @@ async function publishedReferencePages(){
   qty.value='10';qty.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(subtotal(),money(variant.price*10),'larger quantities retain the same catalog unit price');
   assert.equal(w.AltaStore.read('ap-bulk-draft-v2',[])[0].qty,10,'the draft contains exactly the selected units');
-  assert.equal(d.querySelector('[data-action="bulk-checkout"]').textContent,'Checkout · '+money(variant.price*5));
-  assert.equal(d.querySelector('[data-bulk-threshold="10"]').dataset.tierActive,'true');
+  assert.equal(d.querySelector('[data-action="bulk-checkout"]').textContent,'Checkout · '+money(variant.price*10));
   assert.equal(selectedPrice(),preview,'adding the minimum matches the advertised unit price');
   qty.value='50';qty.dispatchEvent(new w.Event('input',{bubbles:true}));
-  assert.equal(d.querySelector('[data-bulk-threshold="50"]').dataset.tierActive,'true');
-  assert.equal(selectedPrice(),money(variant.price*.4)+' / unit');
-  assert.equal(card.querySelector('.nl-bulk-sizes [aria-pressed="true"] del').textContent,money(variant.price));
-  assert.match(card.querySelector('[data-bulk-photo-discount]').textContent,/60% off/);
+  assert.equal(selectedPrice(),money(variant.price)+' / unit');
+  assert.equal(card.querySelector('.nl-bulk-sizes [aria-pressed="true"] del'),null);
+  assert.equal(card.querySelector('[data-bulk-photo-discount]'),null);
   qty.value='9';qty.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(d.querySelector('[data-bulk-threshold][data-tier-active="true"]'),null);
   assert.equal(selectedPrice(),preview);
@@ -785,7 +765,7 @@ async function publishedReferencePages(){
   assert.equal(raw.querySelector('meta[property="og:description"]').content,expectedMetadata.partnerDescription,metadataPhase+' partner description');
   assert.equal(raw.querySelector('meta[name="description"]').content,raw.querySelector('meta[property="og:description"]').content);
   assert.equal(raw.querySelector('#ap-main').innerHTML,d.querySelector('#ap-main').innerHTML,'the public landing page is identical before and after JavaScript');
-  assert.match(raw.querySelector('main').textContent,/20% off[\s\S]*at least \$100 USD in merchandise after discounts/);
+  assert.doesNotMatch(raw.querySelector('main').textContent,/% off|enter your code/i);
   assert.match(raw.querySelector('main').textContent,/first day of the following month.*eligible balance reaches \$100 USD/);
   assert.match(raw.querySelector('main').textContent,/recorded chargebacks reverse/);
   assert.match(raw.querySelector('main').textContent,/first valid referral link is remembered for 30 days/);
@@ -795,7 +775,8 @@ async function publishedReferencePages(){
   const policy=termsPage.window.document;
   assert.equal(policy.querySelector('link[rel="canonical"]').href,expectedMetadata.termsCanonical,metadataPhase+' partner terms canonical');
   assert.equal(policy.querySelector('meta[property="og:url"]').content,policy.querySelector('link[rel="canonical"]').href);
-  assert.match(policy.querySelector('main').textContent,/discounted merchandise subtotal must be at least \$100 USD/i);
+  assert.match(policy.querySelector('main').textContent,/Share your referral link/);
+  assert.doesNotMatch(policy.querySelector('main').textContent,/% off|enter a code/i);
   rawPage.window.close();termsPage.window.close();
   dom.window.close();
  }

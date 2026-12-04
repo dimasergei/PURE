@@ -9,7 +9,7 @@ html[data-pure-account] {
   color-scheme: dark;
   --ac-ink: #f4f4f2;
   --ac-muted: #a6a6ab;
-  --ac-bg: #080809;
+  --ac-bg: #000;
   --ac-panel: #101011;
   --ac-rule: #303033;
   background:var(--ac-bg);

@@ -84,7 +84,8 @@ test('membership tiers stay prepaid while Subscribe & Save has its own invoice c
   [{id:'fixture',name:'Fixture',category:'injectables',variants:[{size:'S',price:12.50}]}],
   'US',require('../lib/delivery-options').defaults);
  assert.equal(snapshot.pricing.billing_mode,'invoice_per_cycle');
- assert.equal(snapshot.total_cents,3000);
+ assert.equal(snapshot.total_cents,5000);
+ assert.equal(snapshot.pricing.discount_cents,0);
  assert.match(read('conversion-ui.js'),/request\('checkout=account',null,auth\)/);
  assert.doesNotMatch(read('conversion-ui.js'),/user_metadata\?\.(points|store_credit|rewards|membership)/);
 });

@@ -1,11 +1,11 @@
 /* Direct search entries share the storefront materials; commerce clients stay intact. */
-html:has(body.ob-store-page) { background:#050505; color-scheme:dark; }
+html:has(body.ob-store-page) { background:#000; color-scheme:dark; }
 body.ap-site.ob-store-page {
   --sp-ink:#f3f3f5; --sp-muted:#b6b6bd; --sp-rule:#303033; --sp-surface:#101012;
-  margin:0; min-width:0; background:#050505; color:var(--sp-ink);
+  margin:0; min-width:0; background:#000; color:var(--sp-ink);
   font-family:'Archivo Obsidian',Archivo,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased;
 }
-.ob-store-page > main { background:#050505; color:var(--sp-ink); }
+.ob-store-page > main { background:#000; color:var(--sp-ink); }
 .ob-store-page > main :where(*,*::before,*::after) { box-sizing:border-box; }
 .ob-store-page > main [hidden] { display:none!important; }
 .ob-store-page > main :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible { outline:2px solid #efeff2; outline-offset:4px; }
@@ -72,7 +72,7 @@ body.ob-product-page .ap-page-intro p { color:var(--sp-muted); }
 /* Local information uses the same typography and quiet ruled sections. */
 body.ob-local-page .pure-local {
   --local-ink:#ededf1; --local-muted:#b6b6bd; --local-line:#303033; --local-surface:#111113;
-  width:min(1450px,100%); max-width:none; margin-inline:auto; padding:clamp(38px,6vw,86px) var(--ob-edge) clamp(54px,8vw,110px); background:#050505; color:var(--sp-ink);
+  width:min(1450px,100%); max-width:none; margin-inline:auto; padding:clamp(38px,6vw,86px) var(--ob-edge) clamp(54px,8vw,110px); background:#000; color:var(--sp-ink);
 }
 body.ob-local-page .pure-local-hero { max-width:900px; padding-block:0 clamp(36px,6vw,70px); }
 body.ob-local-page .pure-local-eyebrow { color:#b0b0b7; font-size:10px; font-weight:500; letter-spacing:.14em; }

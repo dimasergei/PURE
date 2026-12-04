@@ -86,7 +86,7 @@ test('referral builder emits canonical catalog/bulk links with referral and vari
     assert.equal(selected().pathname, '/');
     assert.equal(selected().hash, '#bulk-orders');
     assert.deepEqual(Object.fromEntries(selected().searchParams), {product:'ghk-cu', size:'100mg', ref:'LAB-B'});
-    assert.match(root.querySelector('[data-referral-caption]').value, /qualifying purchases.*\n[\s\S]*bulk pricing for GHK-Cu · 100mg/);
+    assert.match(root.querySelector('[data-referral-caption]').value, /qualifying purchases.*\n[\s\S]*bulk ordering for GHK-Cu · 100mg/);
     change(destination, '/product/ghk-cu?size=50mg');
     assert.equal(selected().pathname, '/product/ghk-cu');
     assert.equal(selected().hash, '');

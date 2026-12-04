@@ -2,8 +2,6 @@
 
 const products = require('../lib/catalog.json');
 const photos = require('../assets/products-pure/manifest.json');
-const facts = require('../lib/public-site-facts.json');
-const local = require('../config/local-presence.json');
 const photoIndex = new Map(photos.map(p => [p.product_id + ':' + p.size, '/' + p.file]));
 const featured = ['ghk-cu', 'nad', 'bpc-157', 'glutathione'];
 const ordered = [...featured.map(id => products.find(p => p.id === id)).filter(Boolean), ...products.filter(p => !featured.includes(p.id))];
@@ -22,7 +20,7 @@ function card(p, index) {
       <span class="oc-object"><img src="${escape(img)}" width="1081" height="1455" loading="lazy" decoding="async" alt="${escape(p.name+' '+v.size+' PURE vial')}"></span>
       <span class="oc-size">${escape(v.size)}</span><span class="oc-expand" aria-hidden="true">${arrow}</span>
     </a>
-    <div class="oc-item-info"><div class="oc-offer" hidden></div>
+    <div class="oc-item-info">
       <h3><a data-oc-view aria-haspopup="dialog" href="${href}">${escape(p.name)}</a></h3>
       <div class="oc-item-meta"><span data-oc-price data-usd-cents="${Math.round(v.price*100)}" data-price-code="true"><span class="pure-price-value">$${v.price.toFixed(2)} USD</span></span>
       <button type="button" data-oc-view aria-haspopup="dialog">${p.variants.length === 1 ? 'Details' : p.variants.length + ' sizes'}</button></div>
@@ -41,19 +39,17 @@ module.exports = function catalog() {
     <div class="oc-results-info"><span data-oc-results role="status" aria-live="polite">${products.length} products</span><span data-display-currency="note">Catalog prices in USD.</span></div>
     <div class="oc-grid">${ordered.map(card).join('')}</div>
     <div class="oc-empty" data-oc-empty hidden><p>No products match this search.</p><button type="button" class="oc-quiet" data-oc-reset>Clear filters</button></div>
-    <div class="oc-more"><button type="button" data-oc-more>Show more products ${down}</button></div>
+    <div class="oc-more"><button type="button" data-oc-more>Show all products ${down}</button></div>
     <noscript><p><a href="/shop/browse">Browse the full catalog</a></p></noscript>
     <dialog class="oc-detail" id="oc-detail" aria-labelledby="oc-detail-title"><div class="oc-detail-inner">
       <div class="oc-detail-photo"><span class="oc-sku" data-oc-detail-sku></span><span class="oc-object"><img alt="" width="1081" height="1455" data-oc-detail-image></span></div>
       <button class="oc-close" type="button" data-oc-close aria-label="Close product details">×</button>
       <div class="oc-detail-body"><p class="oc-area" data-oc-area></p><h3 id="oc-detail-title"></h3><p class="oc-blurb" data-oc-blurb></p>
       <fieldset class="oc-variants"><legend>Size</legend><div data-oc-variants></div></fieldset>
-      <div class="oc-detail-price"><span data-oc-detail-price></span><small>per unit</small></div><p class="oc-detail-offer" data-oc-detail-offer hidden></p>
+      <div class="oc-detail-price"><span data-oc-detail-price></span><small>per unit</small></div>
       <button type="button" class="oc-purchase" data-oc-detail-add>Add to cart <span aria-hidden="true">+</span></button>
       <a class="oc-detail-cart" data-oc-cart data-commerce-open href="/cart" hidden>View cart <span aria-hidden="true">${arrow}</span></a>
-      <nav class="oc-detail-links" aria-label="Product information"><a class="oc-detail-more" data-oc-full-detail data-commerce-open>Full product details ${arrow}</a><a class="oc-detail-doc" data-oc-documentation data-commerce-open>Testing &amp; documentation ${arrow}</a></nav>
-      <p class="oc-detail-fulfillment">Free ${escape(local.public_address.city)} pickup for eligible in-stock items. Availability and times are confirmed at checkout. <a data-commerce-open href="/local">Pickup details ${arrow}</a></p>
-      <p data-oc-detail-status aria-live="polite" class="oc-detail-status"></p><p class="oc-ruo">${escape(facts.ruo)}</p></div></div></dialog>
+      <p data-oc-detail-status aria-live="polite" class="oc-detail-status"></p></div></div></dialog>
       <div class="oc-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span data-oc-feedback></span><a data-commerce-open href="/cart">View cart</a></div>
     </div></section>`;
 };

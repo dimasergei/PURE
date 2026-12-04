@@ -52,13 +52,10 @@ test('bulk quantities stay in a separate draft and checkout requires ten units p
     assert.equal(document.querySelector('.nl-bulk-included-shipping'),null);
     setQuantity('10');
     assert.equal(checkout().disabled,false);
-    assert.match(document.querySelector('#ap-bulk-summary').textContent,/50% off/);
-    assert.ok(input.closest('article').querySelector('.nl-bulk-sizes button[aria-pressed=true] del'));
     const line = document.querySelector('.nl-bulk-menu-line-price');
-    assert.deepEqual([...line.children].map(child => child.tagName),['STRONG','DEL']);
-    assert.match(line.parentElement.querySelector('.nl-bulk-progress').textContent,/^50% off applied/);
-    assert.equal(document.querySelector('.nl-bulk-estimate-total del').textContent,line.querySelector('del').textContent);
-    assert.match(document.querySelector('.nl-bulk-tier-savings strong').textContent,/^−/);
+    assert.deepEqual([...line.children].map(child => child.tagName),['STRONG']);
+    assert.equal(document.querySelector('.nl-bulk-estimate-total strong').textContent,line.textContent);
+    assert.equal(document.querySelector('.nl-bulk-tier-savings, .nl-bulk-progress, .nl-bulk-prices del'),null);
     assert.equal(document.querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
     assert.equal(document.querySelector('.nl-bulk-included-shipping small'),null);
     assert.match(document.querySelector('.nl-bulk-faq').textContent,/US bulk orders include free two-day express shipping after dispatch/);

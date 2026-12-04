@@ -7,7 +7,7 @@ const read=file=>fs.readFileSync(file,'utf8');
 
 test('membership pages and embedded home tiers omit redundant note, approximation and currency suffix',()=>{
  const member=read('membership-experience.js'),fx=read('config/conversion.json');
- assert.match(member,/Save 20%/);
+ assert.doesNotMatch(member,/Save 20%/);
  assert.doesNotMatch(member,/Save ≈20%|mx-currency-note|currencyCode\(\)\} \/ /);
  assert.match(member,/mx-price-period/);
  assert.ok(JSON.parse(fx).plans.elite.annual_cents===Math.round(JSON.parse(fx).plans.elite.monthly_cents*12*.8));

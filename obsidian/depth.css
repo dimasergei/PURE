@@ -1,17 +1,4 @@
-/* The approved film is the resting composition. Real geometry blends in only
-   while pointer, keyboard or native scrolling engages the hero material study. */
-.ob-depth-hero-layer { position:absolute; inset:0; z-index:2; pointer-events:none; background:#000; opacity:0; }
-.ob-depth-hero { display:block; width:100%; height:100%; pointer-events:none; background:transparent; }
-.ob-hero[data-depth-active="true"] .ob-depth-hero-layer { opacity:var(--ob-hero-depth-blend,1); }
-/* The opaque material layer supplies the crossfade; retaining the source below
-   avoids double attenuation and poster ghosting halfway through the handoff. */
-.ob-hero[data-depth-ready="true"] { touch-action:pan-y pinch-zoom; }
-.ob-depth-hitarea { position:absolute; z-index:3; pointer-events:none; outline:0; border-radius:8px; }
-.ob-depth-hitarea:focus-visible { outline:1px solid #ffffff70; outline-offset:8px; }
-.ob-depth-hitarea > span { position:absolute; left:50%; bottom:-28px; transform:translateX(-50%); white-space:nowrap; font:450 10px/1.4 'Archivo Obsidian',Arial,sans-serif; letter-spacing:.035em; color:#d3d3d5; opacity:0; }
-.ob-depth-hitarea:focus-visible > span { opacity:1; }
 .ob-hero-foot { gap:12px; flex-wrap:wrap; }
-.ob-hero-media-controls { display:flex; align-items:center; justify-content:center; gap:6px; margin-left:auto; }
 
 /* Artwork moves; its link, label and price remain stationary. */
 .ob-site .oc-photo[data-depth-surface] { --ob-surface-x:50%; --ob-surface-y:42%; --ob-surface-light:.025; perspective:1050px; background:radial-gradient(ellipse at var(--ob-surface-x) var(--ob-surface-y),#343434 0%,#212121 47%,#131313 100%); }
@@ -24,7 +11,7 @@
 .ob-site .obc-card-stage[data-depth-surface] .scene-media > :is(img,video) { transform-origin:50% 38%; transform:rotateX(var(--ob-surface-rx,0deg)) rotateY(var(--ob-surface-ry,0deg)) scale(calc(var(--ob-surface-scale,1) * 1.025)); transition:transform .38s cubic-bezier(.18,.72,.2,1); }
 .ob-site .obc-card-stage[data-depth-pressed] .scene-media > :is(img,video) { transition-duration:.12s; }
 .ob-site .obc-card-stage[data-depth-surface]::after { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at var(--ob-surface-x,50%) var(--ob-surface-y,42%),rgb(255 255 255 / var(--ob-surface-light,.025)),transparent 57%); }
-.ob-site .obc-card-stage[data-depth-surface] > .obc-card-object { transform:perspective(680px) rotateX(calc(34deg + var(--ob-surface-rx,0deg))) rotateY(calc(-14deg + var(--ob-surface-ry,0deg))) rotateZ(-21deg) scale(var(--ob-surface-scale,1)); transition:transform .38s cubic-bezier(.18,.72,.2,1); }
+.ob-site .obc-card-stage[data-depth-surface] .obc-card-object { transform:perspective(680px) rotateX(calc(34deg + var(--ob-surface-rx,0deg))) rotateY(calc(-14deg + var(--ob-surface-ry,0deg))) rotateZ(-21deg) scale(var(--ob-surface-scale,1)); transition:transform .38s cubic-bezier(.18,.72,.2,1); }
 
 /* Scroll progress changes a short heading and its material light, never forms. */
 #ob-main[data-depth-motion] [data-depth-scroll="catalog"] .oc-head,#ob-main[data-depth-motion] [data-depth-scroll="partner"] .obc-intro { transform:translate3d(0,var(--ob-depth-rise,0px),0); }
@@ -34,11 +21,8 @@
 #ob-main[data-depth-motion] [data-depth-scroll="partner"] .obc-card-stage { background:radial-gradient(ellipse at var(--ob-depth-sweep,44%) 31%,#252525 0,#121212 38%,#080808 76%); }
 @media(hover:hover) and (pointer:fine) { .ob-site .oc-photo[data-depth-surface]:hover .oc-object { filter:drop-shadow(3px 14px 9px #000a); } }
 @media(prefers-reduced-motion:reduce) {
-  .ob-depth-hero-layer,.ob-depth-hitarea { display:none; }
-  .ob-hero .ob-hero-art > .ob-scene-poster { opacity:1; }
-  .ob-hero .ob-hero-art > .ob-scene-video.ob-loaded { opacity:1; }
   .ob-site .oc-photo[data-depth-surface] .oc-object { transform:translateY(-2%); transition:none; }
   .ob-site .obc-card-stage[data-depth-surface] .scene-media > :is(img,video) { transform:none; transition:none; }
-  .ob-site .obc-card-stage[data-depth-surface] > .obc-card-object { transform:perspective(680px) rotateX(34deg) rotateY(-14deg) rotateZ(-21deg); transition:none; }
+  .ob-site .obc-card-stage[data-depth-surface] .obc-card-object { transform:perspective(680px) rotateX(34deg) rotateY(-14deg) rotateZ(-21deg); transition:none; }
   #ob-main [data-depth-scroll] :is(.oc-head,.obc-intro) { transform:none; }
 }

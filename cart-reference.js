@@ -1,11 +1,12 @@
 (()=>{
  'use strict';
+ const promotionsPaused=document.documentElement.hasAttribute('data-promotions-paused');
  const usdMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((Number(n)||0)/100);
  const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):usdMoney(n);
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const couponKeys=['ap-checkout-coupon','ap-cart-coupon'];
  const saveCoupon=value=>couponKeys.forEach(key=>value?localStorage.setItem(key,value):localStorage.removeItem(key));
- const storedCoupon=()=>{const code=(localStorage.getItem(couponKeys[0])||localStorage.getItem(couponKeys[1])||'').trim().toUpperCase();const valid=/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)&&code!=='BOGO'?code:'';saveCoupon(valid);return valid;};
+ const storedCoupon=()=>{if(promotionsPaused){saveCoupon('');return '';}const code=(localStorage.getItem(couponKeys[0])||localStorage.getItem(couponKeys[1])||'').trim().toUpperCase();const valid=/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)&&code!=='BOGO'?code:'';saveCoupon(valid);return valid;};
  let seq=0,config=null;
  const methods=async()=>{
   if(config)return config;
@@ -115,9 +116,9 @@
    +'<div class="nlc-cart-totals" data-nlc-cart-totals><p role="status">Calculating your order total…</p></div>'
    +'<p class="nlc-delivery-est" data-nlc-estimate><a href="/shipping-policy.html">Estimated delivery</a> · 4–10 business days after payment</p></details>'
    +'<section class="nlc-rewards" aria-label="Cart rewards" hidden><p data-nlc-unlock-copy role="status"></p><div class="nlc-reward-rail"></div></section>'
-   +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
+   +(promotionsPaused?'':'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
    +'<div class="nlc-coupon-fields"><input type="text" name="nlc_coupon" aria-label="Coupon code" aria-describedby="nlc-coupon-status" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="'+html(appliedCoupon)+'"><button type="button" data-nlc-apply>Apply</button><button type="button" data-nlc-remove-coupon hidden>Remove</button></div><p id="nlc-coupon-status" data-nlc-coupon-status role="status"></p></details>'
-   +'<p class="nlc-partner-sign-in" data-nlc-partner-sign-in hidden><a href="/account/login?returnTo=%2Fcheckout">Sign in to check your partner offer</a></p></div>'
+   +'<p class="nlc-partner-sign-in" data-nlc-partner-sign-in hidden><a href="/account/login?returnTo=%2Fcheckout">Sign in to check your partner offer</a></p></div>')
    +'<section class="nlc-recs" data-nlc-add-on hidden></section>'
    +'</div><div class="nlc-cart-checkout cart__checkout" data-testid="cart-fixed-footer">'
    +'<a class="nlc-proceed" href="/checkout"><span>Proceed to Checkout</span></a>'
@@ -129,16 +130,18 @@
   const proceed=root.querySelector('.nlc-proceed');
   const redraw=async(candidate=appliedCoupon,action='refresh')=>{
    const id=++seq;
-   apply.disabled=true;remove.disabled=true;
-   couponStatus.textContent=action==='remove'?'Removing coupon…':candidate?'Checking coupon…':'';
-   input.removeAttribute('aria-invalid');
+   if(input){
+    apply.disabled=true;remove.disabled=true;
+    couponStatus.textContent=action==='remove'?'Removing coupon…':candidate?'Checking coupon…':'';
+    input.removeAttribute('aria-invalid');
+   }
    try{
     const session=async()=>{
      try{return (await (await window.AltaWorkspace?.authClient?.())?.auth.getSession())?.data?.session;}catch{return null;}
     };
     const locale=window.AltaLocale;
     const [settings,account]=await Promise.all([methods(),session(),window.PurePartnerVisit,locale?.countryReady]);
-    if(!input.isConnected||id!==seq)return;
+    if(!track.isConnected||id!==seq)return;
     const savedCountry=account?.user?.user_metadata?.alta_profile?.shipping?.country;
     const country=[savedCountry,locale?.country,localStorage.getItem('ap-shipping-country')].find(code=>/^[A-Z]{2}$/.test(code||''))||'US';
     const availableExtras=(settings.delivery_options||[]).filter(option=>option.kind==='extra'&&option.enabled===true);
@@ -160,20 +163,22 @@
     catch(error){
      // Reprice the same items before discarding a rejected saved code. Unrelated
      // failures (for example an unavailable destination) must retain the code.
-     if(id!==seq||!input.isConnected)return;
+     if(id!==seq||!track.isConnected)return;
      if(action!=='refresh'||!candidate||error.status!==400)throw error;
      data=await fetchQuote('');
      rejectedCode=candidate;
     }
-    if(id!==seq||!input.isConnected)return;
-    const quotedCode=data.pricing?.affiliate_code||data.pricing?.coupon_code||'';
-    const winningCode=data.pricing?.coupon_discount_cents>0?quotedCode:'';
-    appliedCoupon=data.requested_coupon||(data.automatic_partner_offer?'':quotedCode);
-    saveCoupon(appliedCoupon);input.value=appliedCoupon;remove.hidden=!appliedCoupon;
-    root.querySelector('[data-nlc-coupon-label]').textContent=appliedCoupon?'Coupon · '+appliedCoupon:data.partner_offer_pending?'Partner link saved · Add coupon':'Add coupon code';
-    root.querySelector('[data-nlc-partner-sign-in]').hidden=!data.partner_offer_pending||!!account;
-    couponStatus.textContent=data.partner_offer_pending?'First-order eligibility is confirmed when you sign in.':appliedCoupon&&winningCode!==appliedCoupon?'A better eligible offer was applied. Your code is saved.':appliedCoupon?appliedCoupon+' applied.':action==='remove'?'Coupon removed.':'';
-    if(rejectedCode)couponStatus.textContent=rejectedCode+' no longer applies.';
+    if(id!==seq||!track.isConnected)return;
+    if(input){
+     const quotedCode=data.pricing?.affiliate_code||data.pricing?.coupon_code||'';
+     const winningCode=data.pricing?.coupon_discount_cents>0?quotedCode:'';
+     appliedCoupon=data.requested_coupon||(data.automatic_partner_offer?'':quotedCode);
+     saveCoupon(appliedCoupon);input.value=appliedCoupon;remove.hidden=!appliedCoupon;
+     root.querySelector('[data-nlc-coupon-label]').textContent=appliedCoupon?'Coupon · '+appliedCoupon:data.partner_offer_pending?'Partner link saved · Add coupon':'Add coupon code';
+     root.querySelector('[data-nlc-partner-sign-in]').hidden=!data.partner_offer_pending||!!account;
+     couponStatus.textContent=data.partner_offer_pending?'First-order eligibility is confirmed when you sign in.':appliedCoupon&&winningCode!==appliedCoupon?'A better eligible offer was applied. Your code is saved.':appliedCoupon?appliedCoupon+' applied.':action==='remove'?'Coupon removed.':'';
+     if(rejectedCode)couponStatus.textContent=rejectedCode+' no longer applies.';
+    }
     const shipping=data.pricing?.delivery?.shipping_cents||0;
     const features=data.pricing?.delivery?.extras||[];
     const nodes=[['Subtotal',data.subtotal_cents]];
@@ -209,7 +214,7 @@
     hasQuote=true;
     window.PureFunnel?.mark('cart');
    }catch(error){
-    if(!input.isConnected||id!==seq)return;
+    if(!track.isConnected||id!==seq)return;
     if(action==='apply'&&error.status===400){
      input.setAttribute('aria-invalid','true');
      couponStatus.textContent=error.message;
@@ -221,11 +226,11 @@
      track.closest('details').open=true;
      track.querySelector('[data-nlc-retry]').onclick=()=>redraw();
     }
-   }finally{if(input.isConnected&&id===seq){apply.disabled=false;remove.disabled=false;}}
+   }finally{if(input?.isConnected&&id===seq){apply.disabled=false;remove.disabled=false;}}
   };
-  apply.addEventListener('click',()=>redraw(input.value.trim().toUpperCase(),'apply'));
-  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply.click();}});
-  remove.addEventListener('click',()=>redraw('','remove'));
+  apply?.addEventListener('click',()=>redraw(input.value.trim().toUpperCase(),'apply'));
+  input?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply.click();}});
+  remove?.addEventListener('click',()=>redraw('','remove'));
   await redraw();
  }
  window.AltaCartNmi=Object.assign(window.AltaCartNmi||{},{offer});

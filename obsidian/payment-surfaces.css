@@ -4,7 +4,7 @@
   font-weight: 100 900;
   font-display: swap;
 }
-html:has(.op-payment),body.op-payment { background:#050505!important; color:#f4f4f4; }
+html:has(.op-payment),body.op-payment { background:#000!important; color:#f4f4f4; }
 body.op-payment { margin:0; min-width:0; min-height:100svh; font:400 16px/1.48 'Archivo Payment',Archivo,Arial,sans-serif; }
 .op-payment * { box-sizing:border-box; }
 .op-payment [hidden] { display:none!important; }

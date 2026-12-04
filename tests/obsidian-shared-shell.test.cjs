@@ -12,7 +12,7 @@ const commerce = require('../obsidian/commerce.cjs');
 const read = file => fs.readFileSync(require.resolve('../' + file), 'utf8');
 
 const sectionLinks = [
-  ['Products', '/#catalog'], ['Bulk Orders', '/#bulk-orders'], ['Subscribe & Save', '/#subscribe'],
+  ['Products', '/#catalog'], ['Bulk Orders', '/#bulk-orders'], ['Monthly delivery', '/#subscribe'],
   ['Partner', '/#partner'], ['Contact Us', '/#contact'],
 ];
 const accountLinks = [

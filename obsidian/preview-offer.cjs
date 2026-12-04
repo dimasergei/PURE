@@ -5,6 +5,7 @@ const proof = require('./preview-offer-proof.json');
 // A preview can display the verified campaign while its isolated checkout
 // lacks credentials. This proof never enters a cart, invoice, or order request.
 module.exports = function attachPreviewOffer(document) {
+  if (require('../config/checkout.json').promotions.paused) return;
   if (process.env.VERCEL_ENV === 'production') return;
   const expires = Date.parse(proof.endsAt);
   if (!Number.isFinite(expires) || expires <= Date.now()) return;

@@ -141,7 +141,7 @@ test('account with no monthly invoices states that no plans exist',async()=>{
     assert.equal(menu.querySelector('[aria-current="page"]').textContent,'Subscription');
     assert.equal(menu.querySelector('.account-nav-toggle').getAttribute('aria-expanded'),'false');
     assert.equal(env.root.querySelector('article'),null);
-    assert.equal(env.root.querySelector('a.button[href="/#subscribe"]').textContent,'Subscribe & Save');
+    assert.equal(env.root.querySelector('a.button[href="/#subscribe"]').textContent,'Monthly delivery');
     assert.equal(env.calls[1].url,'/api/customer-config?repeat_orders=1');
     assert.equal(env.calls[1].options.method,'GET');
     assert.equal(env.calls[1].options.cache,'no-store');
@@ -189,7 +189,7 @@ test('partners can copy the commission disclosure beside their referral link',as
   assert.ok(disclosure);
   assert.equal(disclosure.open,false);
   await disclosure.querySelector('button').onclick();
-  assert.deepEqual(copied,['I earn a commission when you buy through my PURE link or code.']);
+  assert.deepEqual(copied,['I earn a commission when you buy through my PURE link.']);
   assert.equal(disclosure.querySelector('textarea').value.split('\n')[0],copied[0]);
  }finally{env.dom.window.close();}
 });
@@ -270,8 +270,9 @@ test('bulk referral links open the builder with the selected strength and partne
   choose(env.root.querySelector('[data-link-code]'), 'OTHER');
   assert.equal(link.value, 'https://pure.example/?product=bpc-157&size=10mg&ref=OTHER#bulk-orders');
   assert.match(caption.value, /^I earn a commission/);
-  assert.match(caption.value, /bulk pricing for BPC-157 · 10mg/i);
-  assert.match(caption.value, /50% at 10 units or 60% at 50 units of the same compound/);
+  assert.match(caption.value, /bulk ordering for BPC-157 · 10mg/i);
+  assert.match(caption.value, /Strengths of the same compound can be combined/);
+  assert.doesNotMatch(caption.value, /save|%/i);
   assert.doesNotMatch(caption.value, /BOGO|coupon|code|20%/i);
   assert.ok(caption.value.endsWith(link.value));
 

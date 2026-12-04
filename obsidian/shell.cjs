@@ -57,9 +57,11 @@ function applyShell(source) {
   const productPage = /^https:\/\/getpurelabs\.com\/product\/[^/?#]+/.test(canonical);
   const localPage = Boolean(doc.querySelector('main.pure-local'));
   if (productPage || localPage) doc.body.classList.add('ob-store-page', productPage ? 'ob-product-page' : 'ob-local-page');
+  const contentPage = !productPage && !localPage && !doc.body.matches('.ap-account-site,.ap-checkout-page') && !main?.matches('.monthly-main');
+  if (contentPage) doc.body.classList.add('ob-content-page');
   canonicalizeLinks(doc);
-  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#050505');
-  for (const name of ['page', 'closing', 'commerce', ...(productPage || localPage ? ['store-pages'] : [])]) {
+  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000');
+  for (const name of ['page', 'closing', 'commerce', ...(productPage || localPage ? ['store-pages'] : contentPage ? ['customer-pages'] : [])]) {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
     css.href = '/obsidian/' + name + '.css';
@@ -80,7 +82,7 @@ function applyShell(source) {
 module.exports = function buildSharedShell(outputDir) {
   const assets = path.join(outputDir, 'obsidian');
   fs.mkdirSync(assets, {recursive: true});
-  for (const file of ['store-pages.css', 'store-pages.js']) fs.copyFileSync(path.join(__dirname, file), path.join(assets, file));
+  for (const file of ['store-pages.css', 'store-pages.js', 'customer-pages.css']) fs.copyFileSync(path.join(__dirname, file), path.join(assets, file));
   function update(filename) {
     const source = fs.readFileSync(filename, 'utf8');
     const updated = applyShell(source);

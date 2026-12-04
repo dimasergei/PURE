@@ -6,7 +6,7 @@
 }
 html[data-pure-finish] {
   color-scheme:dark;
-  background:#050505;
+  background:#000;
   --ck-ink:#f5f5f3;
   --ck-muted:#b6b6bb;
   --ck-line:#38383b;
@@ -18,7 +18,7 @@ html[data-pure-finish] body,
 html[data-pure-finish] #ap-main-account,
 html[data-pure-finish] #account-root {
   font-family:"Archivo Finish",Archivo,Arial,sans-serif;
-  background:#050505!important;
+  background:#000!important;
   color:var(--ck-ink)!important;
 }
 html[data-pure-finish] body > :is(.ap-announcement,.ap-header,.ob-header,.ob-skip,.pure-floating-shop) { display:none!important; }
@@ -149,7 +149,7 @@ html[data-pure-finish] #account-root .nlx-confirm:not([hidden]) { animation:ck-s
 /* The single form shares the storefront's open black canvas. The receipt
    is the only elevated panel; sections are separated by rules and space. */
 html[data-pure-finish] .nlx-single {
-  --ck-canvas: #050505;
+  --ck-canvas: #000;
   --ck-surface: #101011;
   --ck-hairline: #303032;
   --ck-caption: #b4b4b9;

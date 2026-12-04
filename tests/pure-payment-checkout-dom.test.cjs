@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/enabled-offer-fixture.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{webcrypto}=require('node:crypto');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json'),delivery=require('../config/delivery-options.json'),zones=require('../config/shipping-zones.json');

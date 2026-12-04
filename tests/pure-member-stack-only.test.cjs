@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/enabled-offer-fixture.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {JSDOM}=require('jsdom');
 const pricing=require('../lib/research-builder-pricing');
@@ -103,6 +104,22 @@ test('member-only builder shows one paid purchase with no standalone billing or 
   assert.ok(calls.some(call=>call.body?.mode==='member_stack'));
  }finally{w.close();}
 });
+test('a paused storefront offers monthly delivery from both retired one-time workflows',async()=>{
+ const dom=new JSDOM('<html data-promotions-paused><body><main></main></body></html>',{url:'https://getpurelabs.com/research-builder',runScripts:'outside-only'});
+ const w=dom.window,root=w.document.querySelector('main');
+ w.fetch=()=>{throw Error('A paused set must not request member pricing.');};
+ try {
+  w.eval(fs.readFileSync('research-builder-client.js','utf8'));
+  await w.PureResearchBuilder.mount(root);
+  assert.equal(root.querySelector('a').getAttribute('href'),'/#subscribe');
+  assert.equal(root.querySelector('button'),null);
+  w.eval(fs.readFileSync('research-checkout-client.js','utf8'));
+  await w.ResearchCheckout.render(root);
+  assert.equal(root.querySelector('a').textContent,'Build your monthly delivery');
+  assert.doesNotMatch(root.textContent,/%|discount|off your/i);
+ } finally {w.close();}
+});
+
 test('database migration rejects old standalone invoice mode and requires paid member',()=>{
  const sql=fs.readFileSync('supabase/migrations/20261119213000_pure_membership_only_stack.sql','utf8');
  assert.match(sql,/not in \('one_time','member_stack'\)/);

@@ -1,19 +1,20 @@
-/* A full-section transparent field; its anchor only reserves the composition. */
-.pg-bulk { position:relative; isolation:isolate; overflow:visible; }
-.pg-bulk > .pg-inner { position:relative; z-index:1; }
-.pg-bulk > .pg-field {
-  position:absolute;
-  inset:-96px 0;
+/* The page stays black beneath a single particle layer. Cards and controls
+   paint above it, and the hero keeps its original opaque photograph. */
+body.ob-site { isolation:isolate; }
+.ob-site > .pg-field {
+  position:fixed;
+  inset:0;
   width:100%;
-  height:calc(100% + 192px);
+  height:100%;
   display:block;
-  z-index:0;
+  z-index:-1;
   pointer-events:none;
   background:transparent;
-  /* Vanish before the distant canvas perimeter, never at the artwork bounds. */
-  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 96px,#000 calc(100% - 96px),transparent);
-  mask-image:linear-gradient(to bottom,transparent,#000 96px,#000 calc(100% - 96px),transparent);
 }
+.ob-site:has(> .pg-field) #ob-main,
+.ob-site:has(> .pg-field) #ob-main > :is(section:not(#hero),footer) { background-color:transparent; }
+.pg-bulk { position:relative; isolation:isolate; overflow:visible; }
+.pg-bulk > .pg-inner { position:relative; z-index:1; }
 .pg-bulk .pg-bulk-intro {
   position:relative;
   display:flex;

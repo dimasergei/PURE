@@ -12,20 +12,23 @@ const commerce = require('./commerce.cjs');
 
 const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth'];
 const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
-const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
 
 function addSceneMedia(document, scenes) {
-  for (const name of sceneNames) {
-    const slot = document.querySelector('[data-scene="' + name + '"]');
-    if (!slot) throw new Error('Missing storefront scene ' + name);
-    const scene = scenes[name] || {};
+  for (const slot of document.querySelectorAll('[data-scene]')) {
+    const name = slot.dataset.scene;
+    const scene = scenes[name];
+    if (!scene) throw new Error('Missing storefront media for ' + name);
     if (scene.image) {
       const image = document.createElement('img');
       image.className = 'ob-scene-poster';
       image.alt = '';
       image.src = scene.image;
       image.decoding = 'async';
-      if (name === 'hero') image.setAttribute('fetchpriority', 'high');
+      if (name === 'hero') {
+        image.width = 1344;
+        image.height = 752;
+        image.setAttribute('fetchpriority', 'high');
+      }
       else image.setAttribute('loading', 'lazy');
       slot.append(image);
     }
@@ -39,10 +42,8 @@ function addSceneMedia(document, scenes) {
       video.setAttribute('aria-hidden', 'true');
       video.dataset.src = scene.video;
       if (scene.image) video.setAttribute('poster', scene.image);
-      if (name !== 'showcase') {
-        video.setAttribute('loop', '');
-        video.setAttribute('autoplay', '');
-      }
+      video.setAttribute('loop', '');
+      video.setAttribute('autoplay', '');
       slot.append(video);
     }
   }
@@ -102,7 +103,7 @@ function build(outputDir = path.resolve('public-build')) {
       doc.body.append(node);
     }
   }
-  for(const style of ['materials.css','orbit.css']) copyAndLoad(style, path.join(__dirname, style));
+  for(const style of ['materials.css','featured.css']) copyAndLoad(style, path.join(__dirname, style));
   for (const file of vendors) copyAndLoad(file, require.resolve('gsap/dist/' + file));
   for (const name of modules) {
     for (const extension of (name === 'stage' ? ['js'] : ['css', 'js'])) {
@@ -111,19 +112,6 @@ function build(outputDir = path.resolve('public-build')) {
     }
   }
   commerce.prepareCheckout(outputDir);
-  require('esbuild').buildSync({
-    entryPoints: {'depth-hero':path.join(__dirname,'depth-hero.js'),'depth-stage':path.join(__dirname,'depth-stage.js')},
-    outdir:target,
-    chunkNames:'chunks/depth-[hash]',
-    bundle:true,
-    splitting:true,
-    minify:true,
-    format:'esm',
-    platform:'browser',
-    target:'es2022',
-    legalComments:'eof'
-  });
-  fs.copyFileSync(path.resolve(path.dirname(require.resolve('three')),'..','LICENSE'),path.join(target,'three-LICENSE.txt'));
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
   require('./account-finish.cjs')(outputDir);
@@ -138,4 +126,4 @@ function build(outputDir = path.resolve('public-build')) {
 }
 
 if (require.main === module) build();
-module.exports = {build};
+module.exports = {build, addSceneMedia};

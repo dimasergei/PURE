@@ -6,115 +6,108 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
 const {stage} = require('../obsidian/stage.cjs');
-const source = fs.readFileSync(require.resolve('../obsidian/stage.js'),'utf8');
+const script = fs.readFileSync(require.resolve('../obsidian/stage.js'), 'utf8');
+const poster = '/obsidian/media/featured-glass.webp';
+const animation = '/obsidian/media/featured-glass-turn.webp';
 
-function fixture({reduced = true, film = false} = {}) {
-  const dom = new JSDOM('<!doctype html><body class="ob-site">' + stage() + '</body>',{url:'https://pure.example/',runScripts:'outside-only',pretendToBeVisual:true});
-  const w=dom.window, d=w.document, frames=new Map(), triggers=[], listeners=[];
-  const orbit=d.querySelector('.ob-orbit');
-  let id=0, time=0, captured=0, currency='USD';
-  Object.defineProperties(orbit,{clientWidth:{value:390},clientHeight:{value:450}});
-  orbit.getBoundingClientRect=()=>({left:0,top:0,width:390,height:450});
-  orbit.setPointerCapture=()=>{captured++;};
-  orbit.hasPointerCapture=()=>captured>0;
-  orbit.releasePointerCapture=()=>{captured--;};
-  w.requestAnimationFrame=callback=>{frames.set(++id,callback);return id;};
-  w.cancelAnimationFrame=key=>frames.delete(key);
-  w.ResizeObserver=class {observe(){}};
-  w.matchMedia=query=>({matches:query.includes('reduced-motion') ? reduced : true,addEventListener(){}});
-  w.AltaLocale={get effectiveCurrency(){return currency;},price:cents=>'<span class="pure-price" data-usd-cents="'+cents+'"><span class="pure-price-value">'+(cents*(currency==='CAD'?1.4:1)/100).toFixed(2)+'</span></span>',onChange:fn=>listeners.push(fn)};
-  w.gsap={registerPlugin(){}};
-  w.ScrollTrigger={create:options=>{triggers.push(options);return {kill(){}};}};
-  if (film) {
-    const image=d.createElement('img');
-    Object.defineProperties(image,{complete:{value:true},naturalWidth:{value:720}});
-    d.querySelector('.ob-film').append(image);
-  }
-  w.eval(source);
-  d.dispatchEvent(new w.Event('DOMContentLoaded'));
-  function flush() {
-    let remaining=400;
-    while(frames.size&&remaining--){const current=[...frames.values()];frames.clear();time+=16.7;current.forEach(fn=>fn(time));}
-    assert.ok(remaining>0,'The carousel must settle instead of leaving a continuous animation loop');
-  }
-  flush();
-  const key=value=>{orbit.dispatchEvent(new w.KeyboardEvent('keydown',{key:value,bubbles:true,cancelable:true}));flush();};
-  const pointer=(type,x,y)=>{
-    const event=new w.MouseEvent(type,{button:0,clientX:x,clientY:y,bubbles:true,cancelable:true});
-    Object.defineProperties(event,{isPrimary:{value:true},pointerId:{value:1},pointerType:{value:'touch'}});
-    orbit.dispatchEvent(event);
-    assert.equal(event.defaultPrevented,false,'Vertical scrolling and native touch behavior must not be cancelled');
-    flush();
+function fixture() {
+  const dom = new JSDOM(stage(), {runScripts:'outside-only', pretendToBeVisual:true});
+  const w = dom.window, doc = w.document;
+  const track = doc.querySelector('#ob-featured-track');
+  const slides = [...doc.querySelectorAll('.ob-featured-slide')];
+  const preference = new w.EventTarget(), connection = new w.EventTarget();
+  const observers = [];
+  let offset = 0;
+  w.matchMedia = () => preference;
+  Object.defineProperty(w.navigator, 'connection', {value:connection});
+  w.IntersectionObserver = class {
+    constructor(callback) { observers.push(callback); }
+    observe() {}
   };
-  return {w,d,orbit,key,pointer,flush,triggers,frames,get captured(){return captured;},currency(code){currency=code;listeners.forEach(fn=>fn());},close:()=>w.close()};
+  track.getBoundingClientRect = () => ({left:0,width:500});
+  slides.forEach((slide, i) => {
+    slide.getBoundingClientRect = () => ({left:100 + i * 325 - offset,width:300});
+  });
+  track.scrollBy = ({left}) => {
+    offset += left;
+    track.dispatchEvent(new w.Event('scroll'));
+  };
+  return {
+    doc, slides, track, preference, connection,
+    open() {w.eval(script);},
+    view(isIntersecting) {observers.forEach(callback => callback([{isIntersecting}]));},
+    key(key) {track.dispatchEvent(new w.KeyboardEvent('keydown', {key,bubbles:true}));},
+    settle() {return new Promise(resolve => w.setTimeout(resolve, 130));},
+    change(target, property, value) {target[property] = value; target.dispatchEvent(new w.Event('change'));},
+    sources() {return slides.map(slide => slide.querySelector('img').getAttribute('src'));},
+    offset() {return offset;},
+    close() {w.close();}
+  };
 }
 
-test('the stage retains the approved photographs and binds every price and destination to its actual variant', () => {
-  const f=fixture();
+test('all four featured links, strengths and prices work before JavaScript and use the catalog', () => {
+  const f = fixture();
   try {
-    const expected=[['nad','500mg','nad-500mg.webp'],['ghk-cu','50mg','ghk-cu-50mg.webp'],['b-12','10mg','b-12-10mg.webp'],['glutathione','600mg','glutathione-600mg.webp']];
-    const specimens=[...f.d.querySelectorAll('[data-specimen]')];
-    assert.equal(specimens.length,4);
-    specimens.forEach((node,i)=>{
-      const [id,size,file]=expected[i], product=catalog.find(row=>row.id===id), variant=product.variants.find(row=>row.size===size);
-      assert.equal(node.dataset.name,product.name);
-      assert.equal(Number(node.dataset.priceCents),Math.round(variant.price*100));
-      assert.equal(node.dataset.productUrl,'/product/'+id+'?size='+size);
-      for(const image of node.querySelectorAll('img'))assert.equal(image.getAttribute('src'),'/obsidian/media/'+file);
+    const names = ['GLP-3','GLP-2','BPC-157','GHK-Cu'];
+    assert.deepEqual(f.slides.map(slide => slide.dataset.productId), ['retatrutide','tirzepatide','bpc-157','ghk-cu']);
+    f.slides.forEach((slide, i) => {
+      const item = catalog.find(row => row.id === slide.dataset.productId);
+      const variant = item.variants[0];
+      assert.equal(slide.querySelector('h3').textContent, item.name);
+      assert.equal(slide.querySelector('.ob-featured-word').textContent, names[i]);
+      assert.equal(slide.querySelector('a').getAttribute('href'), '/product/' + item.id + '?size=' + variant.size);
+      assert.equal(Number(slide.querySelector('[data-usd-cents]').dataset.usdCents), Math.round(variant.price * 100));
+      assert.equal(slide.querySelector('img').getAttribute('src'), poster);
     });
-    assert.equal(f.d.querySelectorAll('.ob-specimen img').length,6,'The original three-part photograph and three complete photographs stay intact');
-    assert.equal(f.d.querySelector('canvas'),null);
+    assert.equal(f.doc.querySelector('.ob-featured-controls').hidden, true);
   } finally {f.close();}
 });
 
-test('arrow/Home/End navigation keeps product identity, selected strength, price and details in agreement', () => {
-  const f=fixture();
+test('buttons and keyboard move horizontally, keep bounds, and announce settled slides', async () => {
+  const f = fixture();
   try {
-    const verify=id=>{
-      const item=f.d.querySelector('[data-product-id="'+id+'"]'), product=catalog.find(row=>row.id===id);
-      assert.equal(f.d.querySelector('[data-stage-name]').textContent,product.name);
-      assert.match(f.d.querySelector('[data-stage-size]').textContent,new RegExp(item.dataset.size));
-      assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),item.dataset.productUrl);
-      assert.equal(f.d.querySelector('[data-stage-price] [data-usd-cents]').dataset.usdCents,item.dataset.priceCents);
-      assert.equal(item.hasAttribute('data-stage-selected'),true);
-    };
-    verify('nad');
-    f.key('ArrowRight');verify('ghk-cu');
-    f.currency('CAD');
-    assert.equal(f.d.querySelector('[data-stage-currency]').textContent,'CAD estimate');
-    verify('ghk-cu');
-    f.key('End');verify('glutathione');
-    f.key('Home');verify('nad');
-    assert.match(f.d.querySelector('.ob-stage-announcement').textContent,/NAD\+.*500mg.*CAD estimate.*1 of 4/);
-    assert.equal(f.frames.size,0);
+    f.open();
+    const back = f.doc.querySelector('[data-step="-1"]'), next = f.doc.querySelector('[data-step="1"]');
+    assert.equal(back.getAttribute('aria-disabled'), 'true');
+    next.click();
+    await f.settle();
+    assert.equal(f.offset(), 325);
+    assert.equal(f.doc.querySelector('[role=status]').textContent, 'Tirzepatide, 2 of 4');
+    f.key('End');
+    await f.settle();
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+    assert.equal(f.doc.querySelector('[data-counter]').textContent, '04 / 04');
+    f.key('ArrowRight');
+    assert.equal(f.offset(), 975);
+    f.key('Home');
+    await f.settle();
+    assert.equal(f.doc.querySelector('[data-counter]').textContent, '01 / 04');
   } finally {f.close();}
 });
 
-test('vertical touch movement leaves selection and scroll alone while horizontal swipe selects the next original vial', () => {
-  const f=fixture();
+test('vials share one timed rotation while visible and respect pause, data saving and reduced motion', () => {
+  const f = fixture();
   try {
-    f.pointer('pointerdown',200,200);f.pointer('pointermove',202,250);f.pointer('pointerup',202,250);
-    assert.equal(f.captured,0);
-    assert.equal(f.d.querySelector('[data-stage-name]').textContent,catalog.find(p=>p.id==='nad').name);
-    f.pointer('pointerdown',250,200);f.pointer('pointermove',125,202);f.pointer('pointerup',125,202);
-    assert.equal(f.captured,0,'The completed swipe releases pointer capture');
-    assert.equal(f.d.querySelector('[data-stage-name]').textContent,catalog.find(p=>p.id==='ghk-cu').name);
-    assert.equal(f.orbit.style.touchAction,'pan-y pinch-zoom');
-  } finally {f.close();}
-});
-
-test('the packaging film has no misleading SKU price or product link, and manual exploration restores the matching product', () => {
-  const f=fixture({reduced:false,film:true});
-  try {
-    const pinned=f.triggers.find(trigger=>trigger.pin);
-    pinned.onUpdate({progress:1});f.flush();
-    assert.equal(f.d.querySelector('.ob-showcase').dataset.stageView,'study');
-    assert.equal(f.d.querySelector('[data-stage-price-wrap]').hidden,true);
-    assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),'#catalog');
-    assert.equal(f.d.querySelector('[data-stage-size]').textContent,'Packaging study');
-    f.key('ArrowLeft');
-    assert.equal(f.d.querySelector('.ob-showcase').dataset.stageView,'product');
-    assert.equal(f.d.querySelector('[data-stage-price-wrap]').hidden,false);
-    assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),'/product/b-12?size=10mg');
+    f.open();
+    const all = src => assert.deepEqual(f.sources(), Array(4).fill(src));
+    const button = f.doc.querySelector('.ob-featured-motion');
+    all(poster);
+    f.view(true);
+    all(animation);
+    assert.equal(f.offset(), 0);
+    button.click();
+    all(poster);
+    button.click();
+    all(animation);
+    f.change(f.preference, 'matches', true);
+    all(poster);
+    assert.equal(button.hidden, true);
+    f.change(f.connection, 'saveData', true);
+    f.change(f.preference, 'matches', false);
+    all(poster);
+    f.change(f.connection, 'saveData', false);
+    all(animation);
+    f.view(false);
+    all(poster);
   } finally {f.close();}
 });

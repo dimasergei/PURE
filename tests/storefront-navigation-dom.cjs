@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const primary=[['Products','catalog'],['Bulk Orders','bulk-orders'],['Subscribe & Save','subscribe'],['Partner','partner'],['Contact Us','contact']];
+const primary=[['Products','catalog'],['Bulk Orders','bulk-orders'],['Monthly delivery','subscribe'],['Partner','partner'],['Contact Us','contact']];
 const accounts=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/account/purchases?view=tracking'],['Profile','/account/profile']];
 const entries=root=>[...root.querySelectorAll('a')].map(a=>[a.textContent.trim(),new URL(a.getAttribute('href'),'https://getpurelabs.com/').href]);
 const expectedPrimary=primary.map(([name,id])=>[name,'https://getpurelabs.com/#'+id]);

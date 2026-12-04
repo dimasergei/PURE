@@ -1,6 +1,6 @@
 'use strict';
 const sections = [
-  ['Products','catalog'], ['Bulk Orders','bulk-orders'], ['Subscribe &amp; Save','subscribe'],
+  ['Products','catalog'], ['Bulk Orders','bulk-orders'], ['Monthly delivery','subscribe'],
   ['Partner','partner'], ['Contact Us','contact']
 ];
 module.exports = function header({ home = true, mainId = 'ob-main' } = {}){

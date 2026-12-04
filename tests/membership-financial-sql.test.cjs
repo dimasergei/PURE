@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/enabled-offer-fixture.cjs');
 // Disposable PostgreSQL only. Set NODE_PATH to the pinned PGlite installation.
 // No production credentials, provider calls, real transfers or remote DDL.
 const {test}=require('node:test');
@@ -812,6 +813,48 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
    const canceled=await build('interac');
    await commit(canceled);await pay(canceled);await refund(canceled);
    assert.equal(await readStock('GC-50-V'),9);
+  });
+  await t.test('regular prices place through USD and CAD RPCs with zero volume, member or crypto incentives',async()=>{
+   const previous=await make({coupon:'BLACKFRIDAY10'});
+   await db.exec(read('20261204095148_regular_price_checkout.sql'));
+   await place(previous);
+   assert.equal((await load(previous.id)).discount_cents,previous.discount_cents);
+   config.promotions.paused=true;
+   try {
+    const referredCustomer=randomUUID(),partner=randomUUID(),code='REGULARPRICEPARTNER';
+    await rpc('commerce_join_partner',[partner,code,'partner-2026-11-v1']);
+    for(const first of [true,false]){
+     const order=await make({customer:referredCustomer,referral:{customer_id:partner,code,first_order:first}});
+     assert.equal(order.discount_cents,0);assert.equal(order.pricing.affiliate_code,undefined);
+     await place(order);await pay(order);
+     const ledger=await db.query('select rate_bps,amount_cents from commerce_partner_commissions where invoice_id=$1 and partner_id=$2',[order.id,partner]);
+     assert.deepEqual(ledger.rows,[{rate_bps:first?4000:1000,amount_cents:first?8000:2000}]);
+    }
+    const customer=randomUUID();
+    const fee=await make({kind:'membership',plan:'elite',customer});
+    await place(fee);await pay(fee);
+    for(const route of ['card','crypto','interac'])for(const bulk of [false,true]){
+     const order=await make({route,customer,bulk,items:[{id:'fixture-a',size:'5mg',qty:bulk?10:2}]});
+     assert.equal(order.pricing.retail_price_policy,'regular-price-v1');
+     assert.equal(order.pricing.membership_discount_bps,0);
+     assert.equal(order.pricing.crypto_discount_eligible,false);
+     assert.equal(order.discount_cents,0);
+     assert.equal(order.pricing.lines[0].discount_reason,'none');
+     assert.equal(order.pricing.lines[0].line_total_cents,order.subtotal_cents);
+     assert.equal(order.total_cents,order.subtotal_cents+order.shipping_cents);
+     assert.ok(order.earned_points>0);
+     for(const tamper of [
+      p=>{p.pricing.bogo_campaign={ends_at:'2099-01-01',free_units:[]};},
+      p=>{p.request.checkout.affiliate_code='CODE';},
+      p=>{p.pricing.lines[0].discount_bps=1000;},
+      p=>{p.total_cents-=1;},
+     ]){
+      const invalid=structuredClone(order);tamper(invalid);
+      await assert.rejects(place(invalid));assert.equal(await load(order.id),undefined);
+     }
+     await place(order);assert.equal((await load(order.id)).total_cents,order.total_cents);
+    }
+   } finally {config.promotions.paused=false;}
   });
  }finally{await db.close();}
 });

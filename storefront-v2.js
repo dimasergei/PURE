@@ -39,7 +39,7 @@
  const route=()=>location.pathname.replace(/\.html$/,'').replace(/\/$/,'')||'/';
  const homeEntry=$('#ap-main > [data-pure-home-pending]')?.outerHTML;
  const initialParams=new URLSearchParams(location.search);
- const initialCategory=initialParams.get('offer')==='second-unit'?'Offers':initialParams.get('category')||'All';
+ const initialCategory=!document.documentElement.hasAttribute('data-promotions-paused')&&initialParams.get('offer')==='second-unit'?'Offers':initialParams.get('category')||'All';
  const shopCategories=['All','Peptides','Mist Applicators','Supplies'];
  const categoryOf=p=>p.category==='supplies'?'Supplies':'Peptides';
  const state={query:'',group:initialCategory==='Reconstitution Solution & Supplies'?'Supplies':groups.includes(initialCategory)&&initialCategory!=='All'?'Peptides':initialCategory,sort:'popular',limit:12,maxPrice:Math.ceil(Math.max(0,...catalog.flatMap(p=>p.variants.map(v=>v.price)))),savedOnly:false};
@@ -172,20 +172,18 @@
  function homeBulkEstimate(p,size,qty){
   const variant=p.variants.find(v=>v.size===size)||homeBulkVariants(p)[0];
   const retail=Math.round(variant.price*100)*qty;
-  const net=retail-window.PureQuantityPricing.bulkDiscountCents(retail,qty);
   return `<span>Est. subtotal</span><span class="pure-home-express-prices">
-   <span class="ap-sr">Retail subtotal </span><del>${priceMarkup(retail/100)}</del>
-   <span class="ap-sr">Bulk subtotal </span><strong>${priceMarkup(net/100)}</strong>
+   <strong>${priceMarkup(retail/100)}</strong>
   </span>`;
  }
  function homeBulkPromo(featured){
-  const tiers=(window.PureQuantityPricing?.TIERS||[]).filter(tier=>tier.bps>0).slice().reverse();
+  const tiers=(window.PureQuantityPricing?.TIERS||[]).filter(tier=>tier.min>1).slice().reverse();
   const products=featured.filter(p=>p.category!=='supplies'&&p.variants.length).slice(0,3);
   const active=products.find(p=>p.id===activeHomeBulkProduct)||products[0];
   const quantity=tiers.find(tier=>tier.min===homeBulkQuantity)?.min??tiers[0]?.min;
   const browse='<a class="pure-home-express-more" href="/bulk-orders" aria-label="View all bulk products">View all <span aria-hidden="true">→</span></a>';
   return `<div class="pure-home-volume-section">
-  <div class="pure-home-volume-kicker"><span class="nl-capsule pure-glow-pill pure-home-dark-pill">BULK ORDERS · SALE PRICING</span></div>
+  <div class="pure-home-volume-kicker"><span class="nl-capsule pure-glow-pill pure-home-dark-pill">BULK ORDERS</span></div>
   <section class="ap-container pure-home-volume" aria-labelledby="pure-home-volume-title">
     <header class="pure-home-volume-header"><h2 id="pure-home-volume-title">Bulk Orders</h2>${browse}</header>
     ${active&&quantity?`<form class="pure-home-express" data-home-bulk>
@@ -196,7 +194,7 @@
       <fieldset class="pure-home-volume-tiers">
         <legend>Quantity</legend>
         <div class="pure-home-volume-options">
-          ${tiers.map(tier=>`<label><input class="ap-sr" type="radio" name="quantity" value="${tier.min}" data-home-bulk-tier${tier.min===quantity?' checked':''}><span><strong>${tier.min} units</strong><small>${tier.bps/100}% off</small></span></label>`).join('')}
+          ${tiers.map(tier=>`<label><input class="ap-sr" type="radio" name="quantity" value="${tier.min}" data-home-bulk-tier${tier.min===quantity?' checked':''}><span><strong>${tier.min} units</strong></span></label>`).join('')}
         </div>
       </fieldset>
       <div class="pure-home-express-footer">
@@ -280,6 +278,7 @@
   </section>`;
  }
  function homeEmailUpdates(){
+  if(document.documentElement.hasAttribute('data-promotions-paused'))return '';
   return `<section class="ap-container pure-home-email" aria-labelledby="pure-home-email-title">
     <div class="pure-home-email-copy"><span class="pure-home-email-club pure-glow-pill">PURE CLUB</span><h2 id="pure-home-email-title">Get 10% off your first order.</h2><p>New compounds, restocks, and COAs first. One code, straight to your inbox.</p></div>
     <form class="ap-newsletter-form">
@@ -519,7 +518,7 @@
   if(action==='cart-remove'){removeItem(button.dataset.key);return;}
   if(action==='cart-quantity'){adjustQuantity(button.dataset.key,Number(button.dataset.step));return;}
   if(action==='cart-export'){exportLines(cart,'PURE-cart.csv');return;}
-  if(action==='clear-filters'){state.query='';state.group=new URLSearchParams(location.search).get('offer')==='second-unit'?'Offers':'All';state.maxPrice=Math.ceil(Math.max(...catalog.flatMap(p=>p.variants.map(v=>v.price))));state.savedOnly=false;state.limit=12;render();return;}
+  if(action==='clear-filters'){state.query='';state.group=!document.documentElement.hasAttribute('data-promotions-paused')&&new URLSearchParams(location.search).get('offer')==='second-unit'?'Offers':'All';state.maxPrice=Math.ceil(Math.max(...catalog.flatMap(p=>p.variants.map(v=>v.price))));state.savedOnly=false;state.limit=12;render();return;}
   if(action==='more'){state.limit+=12;renderCatalogResults();return;}
   if(action==='compare-clear'){compared=[];updateCompare();return;}
   if(action==='compare-open'){renderCompare();showDialog('#ap-compare-dialog');return;}

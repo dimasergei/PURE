@@ -69,8 +69,6 @@
   // Account and service pages share the navigation, but not the home scenes.
   if (!document.querySelector('#ob-main')) return;
   const scenes=[...document.querySelectorAll('[data-scene]')];
-  const heroScene=scenes.find(scene=>scene.dataset.scene==='hero');
-  const heroVideo=heroScene?.querySelector('video');
   function loadVideo(scene){
     const video=scene.querySelector('video[data-src]');
     if(!video||video.getAttribute('src')||(motion.matches||navigator.connection?.saveData))return;
@@ -78,7 +76,7 @@
     video.muted=true;
     video.playsInline=true;
     video.src=video.dataset.src;
-    video.preload=scene.dataset.scene==='showcase'?'auto':'metadata';
+    video.preload='metadata';
     video.load();
   }
   const molecule=document.querySelector('[data-scene="molecule"]');
@@ -98,23 +96,11 @@
   const inView=new Set();
   function play(scene){
     const video=scene.querySelector('video');
-    if(!video || scene.dataset.scene==='showcase')return;
-    const hero=scene===heroScene;
-    const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthActive==='true';
+    if(!video)return;
     const motionAllowed=!motion.matches&&!navigator.connection?.saveData;
-    if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&video.getAttribute('src')){
+    if(inView.has(scene)&&!document.hidden&&motionAllowed&&video.getAttribute('src')){
       video.play().catch(()=>{});
     }else video.pause();
-  }
-  if(heroVideo){
-    document.addEventListener('pure:depth-change',()=>play(heroScene));
-    document.addEventListener('pointerdown',event=>{
-      if(event.target.closest('[data-depth-turn]'))return;
-      if(!motion.matches&&!navigator.connection?.saveData){
-        loadVideo(heroScene);
-        play(heroScene);
-      }
-    },{once:true,passive:true});
   }
   const playback=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
@@ -146,25 +132,13 @@
     gsap.registerPlugin(ScrollTrigger);
     const match=gsap.matchMedia();
     match.add('(prefers-reduced-motion:no-preference)',()=>{
-      const hero=document.querySelector('.ob-hero');
-      const intro=gsap.timeline({defaults:{ease:'power3.out'}});
-      intro.from('.ob-hero h1 b',{yPercent:107,stagger:.095,duration:.94})
-        .from('.ob-hero-description,.ob-primary',{y:14,opacity:0,stagger:.08,duration:.62},.32);
-      const gate=document.querySelector('#ap-age-dialog');
-      if(gate?.open && hero.getBoundingClientRect().bottom>0){
-        intro.pause(0);
-        gate.addEventListener('close',()=>intro.play(0),{once:true});
-      }
-      const exit=gsap.timeline({scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
-      exit.to('.ob-hero-copy',{yPercent:-9,ease:'none'},0);
-      for (const scene of scenes.filter(s=>['molecule','card'].includes(s.dataset.scene))) {
+      for (const scene of scenes.filter(s=>s.dataset.scene==='molecule')) {
         gsap.fromTo(scene,{scale:.97,yPercent:2},{scale:1.025,yPercent:-2,ease:'none',scrollTrigger:{trigger:scene.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
       }
       const card=document.querySelector('.obc-card-object');
       if(card) gsap.fromTo(card,{'--ob-sheen':'-120%'},{'--ob-sheen':'140%',ease:'none',scrollTrigger:{trigger:card.parentElement,start:'top 90%',end:'bottom 25%',scrub:true}});
       const structure=document.querySelector('.ob-molecule');
       if(structure) gsap.fromTo(structure,{rotation:-19},{rotation:13,ease:'none',scrollTrigger:{trigger:molecule.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
-      return ()=>intro.kill();
     });
     let lastHeight = document.documentElement.scrollHeight, refreshTimer;
     const observeLayout = new ResizeObserver(()=>{

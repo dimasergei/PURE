@@ -109,10 +109,6 @@
       "destination": "/memberships.html"
     },
     {
-      "source": "/spin-and-save",
-      "destination": "/spin-and-save.html"
-    },
-    {
       "source": "/research-builder",
       "destination": "/research-builder.html"
     },
@@ -125,6 +121,8 @@
     "deploymentEnabled": false
   },
   "redirects": [
+    { "source": "/spin-and-save", "destination": "/gift-cards", "permanent": false },
+    { "source": "/spin-and-save.html", "destination": "/gift-cards", "permanent": false },
     {
       "source": "/shop",
       "destination": "/#catalog",
@@ -301,7 +299,7 @@
       "statusCode": 301
     },
     {
-      "source": "/:page(about|cart|checkout|coas|faq|gift-cards|memberships|monthly-orders|spin-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
+      "source": "/:page(about|cart|checkout|coas|faq|gift-cards|memberships|monthly-orders|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
       "destination": "/:page",
       "statusCode": 301
     }

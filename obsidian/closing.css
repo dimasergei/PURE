@@ -3,7 +3,7 @@
   --obc-secondary: #adadb4;
   --obc-line: #262627;
   color: var(--obc-ink);
-  background: #050505;
+  background: #000;
 }
 .obc *, .obc *::before, .obc *::after { box-sizing: border-box; }
 .obc :where(h2, h3, p, address) { margin: 0; }
@@ -21,8 +21,26 @@
 }
 .obc-card { min-height: clamp(440px, 39vw, 610px); display: flex; flex-direction: column; justify-content: end; overflow: hidden; }
 .obc-card-stage { position: absolute; z-index: -2; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 44% 31%, #222226 0, #111114 38%, #080809 76%); }
-.obc-card-stage .scene-media, .obc-card-stage .scene-media :where(video,img) { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
-.obc-card-stage .scene-media { pointer-events: none; }
+/* Isolate the photographed card from the slate in its square source frames. */
+.obc-card-fall { position: absolute; inset: 0; pointer-events: none; }
+.obc-card-fall .scene-media {
+  position: absolute; top: -1%; left: 50%; translate: -50% 0; width: min(72%, 39vh, 365px); aspect-ratio: 1;
+  filter: drop-shadow(5px 14px 13px #000a);
+}
+.obc-card-fall .scene-media :where(video,img) {
+  width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain;
+  clip-path: polygon(3.3% 33.5%,4.5% 32%,6.3% 31.2%,82.9% 15.7%,85.5% 15.9%,87.5% 17.1%,88.8% 19.3%,98.1% 57.8%,98.1% 60.6%,97.2% 62.9%,95.1% 64.4%,17.8% 81.5%,15.3% 81.4%,13.2% 79.9%,12.1% 77.8%,3.1% 38.4%,2.8% 35.4%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .obc-card-stage[data-fall="ready"] .obc-card-fall { transform: translateY(-100%); }
+  .obc-card-stage[data-fall="playing"] .obc-card-fall { animation: obc-card-fall 1.15s backwards; }
+  @keyframes obc-card-fall {
+    0% { transform: translateY(-100%) rotate(-15deg); animation-timing-function: cubic-bezier(.42,0,.85,.55); }
+    68% { transform: translateY(2%) rotate(1.5deg); animation-timing-function: ease-out; }
+    86% { transform: translateY(-1%) rotate(-.6deg); animation-timing-function: ease-in-out; }
+    100% { transform: none; }
+  }
+}
 .obc-card::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #070708 2%, #080809db 18%, #0808096e 36%, transparent 60%); pointer-events:none; }
 .obc-card-object {
   position: absolute; left: 15%; top: 11%; width: 65%; aspect-ratio: 1.64; border-radius: 5%; transform: perspective(680px) rotateX(34deg) rotateY(-14deg) rotateZ(-21deg);
@@ -72,7 +90,7 @@
 .obc-partner-terms > div { max-width: 76ch; color: var(--obc-secondary); font-size: 15px; line-height: 1.55; padding-bottom: 15px; }
 .obc-partner-terms p { margin: 6px 0 12px; }
 .obc-text-link, .obc-to-top { display: inline-flex; align-items: center; min-height: 44px; }
-.obc-contact { border-block: 1px solid var(--obc-line); padding-block: clamp(72px, 8vw, 125px); background: #090909; }
+.obc-contact { border-block: 1px solid var(--obc-line); padding-block: clamp(72px, 8vw, 125px); background: #000; }
 .obc-contact-layout { display: grid; grid-template-columns: 1fr 1fr; justify-content: space-between; gap: clamp(35px, 7vw, 120px); }
 .obc-contact-head address { margin: clamp(24px, 4vw, 64px) 0 0; display: grid; justify-items: start; font-style: normal; font-size: clamp(15px, 1.4vw, 22px); color: #d0d0d4; }
 .obc-contact-head address a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }

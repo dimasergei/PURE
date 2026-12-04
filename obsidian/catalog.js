@@ -20,9 +20,6 @@
     }));
     let category = 'all', limit = 4, activeProduct, feedbackTimer;
 
-    const documentation = find('[data-oc-documentation]');
-    const fullDetails = find('[data-oc-full-detail]');
-
     function currencyLabel() {
       const code = window.AltaLocale?.effectiveCurrency || 'USD';
       return code === 'USD' ? code : `${code} estimate`;
@@ -51,13 +48,6 @@
 
     function selected(p) { return p.variants.find(v => v.size === selections.get(p.id)) || p.variants[0]; }
     function unavailable(v) { return v.available === false || v.stock_status === 'out_of_stock'; }
-    function offer(p, v) {
-      const campaign = window.PureCampaign;
-      if (campaign?.holiday?.eligibleVariants.includes(p.id + ':' + v.size)) return 'Buy one, get one free';
-      if (campaign?.eligible?.(p.id,v.size)) return `Second unit ${campaign.discountPercent}% off`;
-      return '';
-    }
-    function updateOffer(node,text) { node.textContent = text; node.hidden = !text; }
     function updateCard(card) {
       const p = store.product(card.dataset.ocId);
       if (!p) return;
@@ -77,7 +67,6 @@
       add.disabled = unavailable(v);
       add.firstElementChild.textContent = add.disabled ? 'Unavailable' : `Add ${v.size}`;
       add.setAttribute('aria-label',add.disabled ? `${p.name} ${v.size} unavailable` : `Add ${p.name} ${v.size} to cart`);
-      updateOffer(card.querySelector('.oc-offer'),offer(p,v));
     }
     function filter() {
       const terms = search.value.trim().split(/\s+/).map(normalized).filter(Boolean);
@@ -105,15 +94,9 @@
       for (const button of sizeChoices.children) button.setAttribute('aria-pressed',String(button.dataset.size === v.size));
       find('[data-oc-detail-price]').innerHTML = store.priceMarkup(v.price,{compact:true});
       labelPrice(find('[data-oc-detail-price]'));
-      documentation.href = '/coas?product=' + encodeURIComponent(p.id) + '&size=' + encodeURIComponent(v.size);
-      documentation.textContent = `Testing & documentation · ${v.size} ↗`;
-      documentation.setAttribute('aria-label', `View testing reports and documentation for ${p.name} ${v.size}`);
-      fullDetails.href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
-      fullDetails.setAttribute('aria-label', `View full product details for ${p.name} ${v.size}`);
       const add = find('[data-oc-detail-add]');
       add.disabled = unavailable(v);
       add.firstChild.textContent = add.disabled ? 'Unavailable ' : `Add ${v.size} to cart `;
-      updateOffer(find('[data-oc-detail-offer]'),offer(p,v));
     }
     function openDetail(p) {
       activeProduct = p;
@@ -180,7 +163,7 @@
         category = 'all'; search.value = ''; limit = 4; filter(); search.focus();
       } else if (el === more) {
         const firstHidden = cards.filter(card => card.hidden);
-        limit += 8; filter();
+        limit = cards.length; filter();
         if (event.detail === 0) firstHidden.find(card => !card.hidden)?.querySelector('[data-oc-view]')?.focus({preventScroll:true});
       }
     });
@@ -193,7 +176,6 @@
     detail.addEventListener('close',() => { if (!detail.open) activeProduct = null; });
     search.addEventListener('input',() => { limit = 4; filter(); });
     window.addEventListener('alta:cart',updateCount);
-    window.addEventListener('pure:campaign',() => { cards.forEach(updateCard); renderDetail(); });
     window.AltaLocale?.onChange(refreshCurrencyLabels);
     filter(); cards.forEach(updateCard); updateCount();
   }

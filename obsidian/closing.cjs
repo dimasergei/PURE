@@ -1,7 +1,6 @@
 'use strict';
 
 const { partner } = require('../config/conversion.json');
-const { affiliateMinimum } = require('../lib/order-thresholds');
 const { site } = require('../config/site.ts');
 const footer = require('./footer.cjs');
 
@@ -34,8 +33,10 @@ module.exports = function closing() {
     </div>
     <div class="obc-bento">
       <div class="obc-card">
-        <div class="obc-card-stage" aria-hidden="true"><div class="obc-card-object"></div></div>
-        <div class="obc-card-caption"><h3>Your referral code.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
+        <div class="obc-card-stage" aria-hidden="true">
+          <div class="obc-card-fall"><div class="obc-card-object"></div><div class="scene-media" data-scene="card"></div></div>
+        </div>
+        <div class="obc-card-caption"><h3>Your referral link.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
         ${workflowLink('/account/partner', 'Join the program', 'obc-button')}</div>
       </div>
       <div class="obc-calculator" aria-labelledby="obc-calc-title">
@@ -53,7 +54,7 @@ module.exports = function closing() {
     </div>
     <details class="obc-partner-terms"><summary>Commission and payout details<span aria-hidden="true"></span></summary>
       <div><p>Estimates use eligible paid merchandise after discounts, points and store credit. Shipping, taxes, membership fees and self-referrals are excluded. Returns and chargebacks can reverse commissions.</p>
-      <p>Your first valid referral link is remembered for ${partner.cookie_days} days. A signed-in new customer can save ${percentage(partner.customer_discount_bps)} with your code on a qualifying first order of ${dollars(affiliateMinimum)} USD or more in merchandise after discounts.</p>
+      <p>Your first valid referral link is remembered for ${partner.cookie_days} days.</p>
       <p>Delivered orders become eligible on the first day of the following month (UTC). Monthly payouts start at ${dollars(partner.minimum_payout_cents)} USD. Choose bank transfer or native USDC on Polygon in your Wallet.</p>
       ${workflowLink('/partner-terms.html', 'Read partner terms', 'obc-text-link')}</div>
     </details>

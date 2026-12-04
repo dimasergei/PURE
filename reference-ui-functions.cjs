@@ -20,27 +20,17 @@ function detail(id) {
  const related=catalog.filter(x=>x.id!==p.id&&x.group===p.group).slice(0,6);
  const sizeButtons=p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('');
  return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options" role="group" aria-label="Choose a size">${sizeButtons}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-product-saving-options" aria-label="Savings options">
-  ${p.category==='injectables' ? `<a class="nl-product-saving-card nl-product-saving-card-member" href="/subscribe-and-save?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}"><span>SUBSCRIBE &amp; SAVE</span><strong>Build a monthly plan</strong><small>Save this strength and reorder when needed</small></a>` : ''}
-  <a class="nl-product-saving-card nl-product-saving-card-bulk" href="/bulk-orders?product=${encodeURIComponent(p.id)}"><span>BULK ORDERS</span><strong>Save up to 60%</strong><small>50% off 10+ units · 60% off 50+ units</small></a>
+  ${p.category==='injectables' ? `<a class="nl-product-saving-card nl-product-saving-card-member" href="/subscribe-and-save?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}"><span>MONTHLY DELIVERY</span><strong>Build your monthly delivery</strong><small>Start with this strength</small></a>` : ''}
+  <a class="nl-product-saving-card nl-product-saving-card-bulk" href="/bulk-orders?product=${encodeURIComponent(p.id)}"><span>BULK ORDERS</span><strong>Build a bulk order</strong><small>Combine strengths of the same compound</small></a>
   </div><div class="ap-mobile-purchase"><div class="ap-mobile-price"><span>${esc(p.name)} · ${esc(v.size)}</span><strong data-mobile-total></strong></div><div class="ap-mobile-controls"><div class="ap-mobile-sizes" role="group" aria-label="Quick size selection">${sizeButtons}</div><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add</button></div></div><div class="nl-mini-benefits"><span>✓ Member savings available</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}"><svg class="nl-document-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"><path d="M5.5 2.5h9l5 5v12a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 2.5 19.5 8H16a2 2 0 0 1-2-2V2.5Z" fill="currentColor"/><path d="M7 10.25h3m-3 2.5h9m-9 2.5h9m-9 2.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>View testing reports for ${esc(v.size)}</span></a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free priority shipping when eligible merchandise reaches $250 after discounts and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy.html">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section>${related.length?`<section class="ap-container ap-section nl-featured ap-related"><div class="ap-section-head"><h2 class="nl-related-title">RELATED PRODUCTS</h2></div><div class="nl-carousel" aria-label="Related products">${related.map(x=>card(x,{featured:true,quickAdd:true})).join('')}</div></section>`:''}`;
 }
 function bulkPage() {
  return `
   <section class="nl-wide-hero nl-bulk-hero">
    <div class="ap-container">
-    <span class="nl-capsule pure-glow-pill">BULK ORDERS · SALE PRICING</span>
-    <h1>BUY IN BULK. SAVE UP TO <strong>60%</strong>.</h1>
-    <p>Save 50% on every unit at 10+ or 60% at 50+, based on retail prices. U.S. bulk orders ship with <strong>free 2-day express delivery after dispatch.</strong></p>
+    <h1>Bulk orders</h1>
+    <p>Select at least 10 units of each compound. You can combine strengths to meet the minimum.</p>
    </div>
-  </section>
-  <section class="ap-container nl-wide-benefits nl-bulk-benefits" aria-label="Bulk order highlights">
-   <article class="nl-bulk-benefit" data-bulk-threshold="10">
-    <strong class="nl-bulk-benefit-rate">50<span>%</span></strong><span class="nl-bulk-benefit-copy">Off every unit at 10+</span><small>Per compound, strengths combined</small>
-   </article>
-   <article class="nl-bulk-benefit nl-bulk-benefit-best" data-bulk-threshold="50">
-    <div class="nl-bulk-tier-head"><strong class="nl-bulk-benefit-rate">60<span>%</span></strong><span class="nl-bulk-best-value">Best value</span></div>
-    <span class="nl-bulk-benefit-copy">Off every unit at 50+</span><small>Applies to the full compound quantity</small>
-   </article>
   </section>
   <div class="ap-container ap-workspace-layout nl-bulk-layout" id="ap-bulk-catalog">
    <div>
@@ -54,15 +44,14 @@ function bulkPage() {
    <aside class="ap-summary nl-bulk-summary" aria-label="Your bulk order"><div id="ap-bulk-summary"></div></aside>
   </div>
   <button class="nl-bulk-mobile-bar" type="button" data-action="bulk-open-summary" aria-haspopup="dialog" aria-controls="nl-bulk-sheet" aria-expanded="false">
-   <span><strong data-bulk-bar-total>Bulk order</strong><small data-bulk-bar-detail>10+ units per product · up to 60% off</small></span><span aria-hidden="true">⌃</span>
+   <span><strong data-bulk-bar-total>Bulk order</strong><small data-bulk-bar-detail>10+ units per compound</small></span><span aria-hidden="true">⌃</span>
   </button>
   <dialog id="nl-bulk-sheet" class="nl-bulk-sheet" aria-label="Your bulk order"><button type="button" class="nl-bulk-close" data-action="bulk-close-summary" aria-label="Close bulk order" autofocus>×</button></dialog>
   <section class="ap-container nl-bulk-faq">
-   <div class="nl-bulk-faq-intro"><h2>Bulk order FAQs</h2><p>Volume pricing, eligible quantities and delivery.</p><a href="/contact">Contact us <span aria-hidden="true">↗</span></a></div>
+   <div class="nl-bulk-faq-intro"><h2>Bulk order FAQs</h2><p>Order quantities and delivery.</p><a href="/contact">Contact us <span aria-hidden="true">↗</span></a></div>
    <div class="nl-bulk-faq-list">
-    <details><summary>How are prices calculated?</summary><p>At 10 units of a compound, every unit of that compound is 50% off. At 50 units, the 60% discount applies to every unit of that compound.</p></details>
-    <details><summary>Can I combine strengths or compounds?</summary><p>Strengths of the same compound count together. Different compounds can go in one order, and each compound reaches its own tier.</p></details>
-    <details><summary>Can I apply other offers to bulk pricing?</summary><p>The bulk tier is your merchandise discount. Buy-one-get-one offers, coupon and partner codes, membership discounts and Crypto savings are available on eligible retail orders.</p></details>
+    <details><summary>How are prices calculated?</summary><p>Each line uses the catalog price for the strength you select.</p></details>
+    <details><summary>Can I combine strengths or compounds?</summary><p>Strengths of the same compound count together. Different compounds can go in one order, and each compound has its own 10-unit minimum.</p></details>
     <details><summary>How is shipping calculated?</summary><p>US bulk orders include free two-day express shipping after dispatch. Other destinations show available delivery options and rates at checkout.</p></details>
     <details><summary>How do I complete my order?</summary><p>Choose your strengths and quantities, then select Checkout to review the order.</p></details>
    </div>

@@ -1,0 +1,42 @@
+/* Shared canvas for customer information, catalog and program documents. */
+@media screen {
+  html:has(body.ob-content-page),
+  html:root body.ap-site.ob-content-page,
+  html:root body.ob-content-page > main {
+    background:#000; color:#ededf0;
+  }
+  html:root body.ob-content-page :is(.ap-page-intro,.mx-membership-page,.pure-shop-page,.nl-shop,.pure-coa-page,.ap-coa-hero,.pure-shop-hero) {
+    background:#000!important; color:#ededf0;
+  }
+  html:root body.ob-content-page .ap-page-intro :is(h1,h2,em,p,.ap-eyebrow,a:not(.ap-button)),
+  html:root body.ob-content-page .nl-shop-header :is(h1,h2,p,.pure-shop-section-label),
+  html:root body.ob-content-page .nl-shop-sort-label,
+  html:root body.ob-content-page .pure-shop-hero :is(h1,p,.pure-shop-kicker),
+  html:root body.ob-content-page .ap-coa-results-heading :is(p,a),
+  html:root body.ob-content-page .pure-coa-page #ap-supplier-references > .ap-fine {
+    color:#d3d3d8!important;
+  }
+  html:root body.ob-content-page .pure-shop-page .ap-product-card { color:#ededf0; background:#111113!important; border-color:#353539; }
+  html:root body.ob-content-page .pure-shop-page .ap-product-card :is(h3 a,.nl-featured-price,.pure-price-value) { color:#ededf0!important; }
+  html:root body.ob-content-page .pure-coa-page :is(.ap-coa-search-panel,.ap-supplier-coa-grid,.ap-coa-missing) { color:#151515; }
+  html:root body.ob-content-page .pure-coa-page .pure-coa-hero-copy :is(h1,h1 em) { color:#fff!important; }
+  html:root body.ob-content-page .mx-membership-page { --mx-ink:#ededf0; --mx-muted:#b8b8be; --mx-line:#39393c; }
+  html:root body.ob-content-page .mx-membership-page :is(.mx-intro h1,.mx-intro h2,.mx-faq h2,.mx-faq summary,.mx-faq a) { color:#ededf0; }
+  html:root body.ob-content-page .mx-membership-page :is(.mx-intro-copy p,.mx-intro-copy a,.mx-intro-detail,.mx-currency-note,.mx-terms,.mx-faq details p) { color:#bdbdc3; }
+  html:root body.ob-content-page .mx-card-black { border-color:#414145; }
+  html:root body.ob-content-page .pgc :is(.pgc-caption,.pgc-intro,form small,.pgc-faq details p) { color:#bdbdc3; }
+  html:root body.ob-content-page .pgc :is(.pgc-submit,.pgc-presets [aria-pressed=true],.pgc-mode label:has(input:checked)) { border-color:#aaaab0; }
+  html:root body.ob-content-page .pure-policy-content :is(h1,h2,h3,h4,strong,summary,a:not(.ap-button),.shipping-rates) { color:#ededf0; }
+  html:root body.ob-content-page .pure-policy-content :is(p,li,.effective,.pure-policy-meta,.pure-policy-kicker,.ap-eyebrow) { color:#bdbdc3; }
+  html:root body.ob-content-page .pure-policy-content :is(#manual-invoice-policy-note,#supplier-delivery-estimates,.ap-guide-note) {
+    background:#141416; border-color:#36363a; color:#ededf0;
+  }
+  html:root body.ob-content-page :is(.pure-track-intro,.pure-track-help) :is(h1,h2,h3,p,a) { color:#d3d3d8; }
+  html:root body.ob-content-page .pure-track-form,
+  html:root body.ob-content-page :is(.pc-filters,.pc-preview) { color:#151515; }
+  html:root body.ob-content-page .pc-reports thead { background:#171719; color:#ededf0; }
+  html:root body.ob-content-page .pc-reports small { color:#bdbdc3; }
+  html:root body.ob-content-page main :is(a,button,summary,input,select,textarea):focus-visible {
+    outline:2px solid #999!important; outline-offset:3px;
+  }
+}

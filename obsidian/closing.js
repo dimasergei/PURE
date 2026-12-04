@@ -5,6 +5,18 @@
   const form = document.getElementById('obc-inquiry');
   if (!partner || !form) return;
 
+  const cardStage = partner.querySelector('.obc-card-stage');
+  if (cardStage && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    cardStage.dataset.fall = 'ready';
+    const entrance = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        cardStage.dataset.fall = 'playing';
+        entrance.disconnect();
+      }
+    }, {threshold: 0.15});
+    entrance.observe(cardStage);
+  }
+
   const usd = new Intl.NumberFormat('en-US', {
     style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2
   });

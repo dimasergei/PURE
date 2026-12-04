@@ -19,22 +19,14 @@
     const findVariant = (id, size) => catalog.get(id)?.find(variant => variant.size === size);
     const esc = store.esc;
     const price = amount => store.priceMarkup(amount, { trimWhole: true });
-    const monthlyCents = amount => Math.round(Math.round(amount * 100) * 0.6);
     const products = get('products');
     const selection = get('selection');
-    const cart = get('cart');
     const search = get('search');
     const summary = get('summary');
     const drawer = get('drawer');
     const mobileReview = get('mobile-review');
     const mobileContinue = get('mobile-continue');
     const monthly = get('monthly');
-    const monthlyLines = root.querySelectorAll('[data-pss-monthly-line]');
-    const gift = store.product('bac-3');
-    const giftVariant = gift?.variants.find(variant => variant.size === '3 mL');
-    const giftUnitCents = Number.isFinite(giftVariant?.price) && giftVariant.price > 0
-      ? Math.round(giftVariant.price * 100)
-      : 0;
     const sizes = new Map();
     const saved = store.read(planKey, []);
     const chosen = Array.isArray(saved) ? saved.filter(item => findVariant(item?.id, item?.size)) : [];
@@ -43,11 +35,8 @@
     let capacity = minimumSlots();
     let group = '';
     let monthlyAvailable = false;
-    const useMonthlyPricing = () => monthlyAvailable && chosen.length <= 60;
-    const itemPrice = (id, size) => {
-      const amount = findVariant(id, size).price;
-      return price(useMonthlyPricing() ? monthlyCents(amount) / 100 : amount);
-    };
+    const monthlyReady = () => monthlyAvailable && chosen.length > 0 && chosen.length <= 60 && chosen.length === capacity;
+    const itemPrice = (id, size) => price(findVariant(id, size).price);
     const groups = [...new Set([...catalog.keys()].map(id => store.product(id).group).filter(Boolean))];
 
     function status(message) {
@@ -98,7 +87,7 @@
         const matched = chosen.filter(item => item.id === id && item.size === size).length;
         const rows = variants.map(variant =>
           `<button type="button" data-pss-size="${esc(variant.size)}" aria-pressed="${variant.size === size}">
-            <span>${esc(variant.size)}</span><strong class="pss-card-price">${itemPrice(id,variant.size)}${useMonthlyPricing() ? ' <small>/mo</small>' : ''}</strong>
+            <span>${esc(variant.size)}</span><strong class="pss-card-price">${itemPrice(id,variant.size)} <small>/mo</small></strong>
           </button>`
         ).join('');
         return `<article class="pss-card" data-pss-product="${esc(id)}">
@@ -114,46 +103,27 @@
 
     function renderReview() {
       const count = chosen.length;
-      const monthlyPricing = useMonthlyPricing();
       const itemsCents = chosen.reduce((sum, item) => sum + Math.round(findVariant(item.id, item.size).price * 100), 0);
-      const monthlyTotalCents = chosen.reduce((sum, item) => sum + monthlyCents(findVariant(item.id, item.size).price), 0);
-      const includedCount = monthlyPricing ? Math.floor(count / setSize) : 0;
-      const giftCents = giftUnitCents * includedCount;
       const remaining = capacity - count;
       get('count').textContent = count + ' / ' + capacity;
       get('mobile-count').textContent = count + '/' + capacity;
       get('progress').max = capacity;
       get('progress').value = count;
-      const retailValue = price((itemsCents + giftCents) / 100);
-      get('subtotal').innerHTML = monthlyPricing && count ? `<del>${retailValue}</del>` : retailValue;
-      get('monthly-total').innerHTML = price(monthlyTotalCents / 100) + ' <small>/mo</small>';
-      get('savings').innerHTML = (itemsCents ? '−' : '') + price((itemsCents - monthlyTotalCents) / 100);
-      get('gift-savings').innerHTML = giftCents ? '−' + price(giftCents / 100) : 'Bundled';
-      get('gift-line').hidden = !includedCount;
-      for (const line of monthlyLines) line.hidden = !monthlyPricing;
-      get('timeline').hidden = !monthlyPricing;
-      const amountLabel = 'Continue · ' + price(monthlyTotalCents / 100) + '/mo';
+      get('subtotal').innerHTML = price(itemsCents / 100);
+      get('timeline').hidden = !monthlyAvailable;
       const chooseLabel = count ? 'Choose ' + remaining + ' more' : 'Choose four products';
-      monthly.innerHTML = remaining ? chooseLabel : monthlyPricing ? amountLabel : 'Continue';
-      mobileContinue.innerHTML = monthly.hidden ? cart.textContent : monthly.innerHTML;
-      cart.disabled = remaining > 0;
-      monthly.disabled = !monthlyPricing || cart.disabled;
-      mobileContinue.disabled = monthly.hidden ? cart.disabled : monthly.disabled;
+      monthly.innerHTML = remaining ? chooseLabel : 'Continue · ' + price(itemsCents / 100) + '/mo';
+      mobileContinue.innerHTML = monthly.innerHTML;
+      mobileContinue.disabled = monthly.disabled = !monthlyReady();
       const row = ({ id, size }, index) => {
         const product = store.product(id);
-        const retail = monthlyPricing ? `<del>${price(findVariant(id, size).price)}</del>` : '';
         return `<li class="pss-selected">
           <img width="42" height="48" src="${esc(store.image(product, size))}" alt="">
           <span class="pss-item-text"><strong>${esc(product.name)}</strong><small>${esc(size)}</small></span>
-          <span class="pss-price-stack"><strong class="pss-row-price">${itemPrice(id, size)}</strong>${retail}</span>
+          <span class="pss-price-stack"><strong class="pss-row-price">${itemPrice(id, size)}</strong></span>
           <button type="button" class="pss-remove" data-pss-remove="${index}" aria-label="Remove ${esc(product.name)} ${esc(size)}">×</button>
         </li>`;
       };
-      const bundled = includedCount ? `<li class="pss-included">
-        <img width="42" height="48" src="${esc(store.image(gift, '3 mL'))}" alt="">
-        <span class="pss-item-text"><strong>Reconstitution solution</strong><small>3 mL · Every delivery</small></span>
-        <span class="pss-price-stack"><strong class="pss-gift-label">Bundled</strong>${giftUnitCents ? `<del>${price(giftUnitCents / 100)}</del>` : ''}</span>
-      </li>` : '';
       selection.innerHTML = Array.from({ length: capacity / setSize }, (_, set) => {
         const start = set * setSize;
         const setRows = Array.from({ length: setSize }, (_, slot) => {
@@ -162,7 +132,7 @@
             `<li class="pss-open-slot"><button type="button" data-pss-choose aria-label="Choose a product for selection ${index + 1}"><span aria-hidden="true">+</span>Choose a product</button></li>`;
         }).join('');
         const heading = `pss-set-${set + 1}`;
-        return `<section class="pss-set" aria-labelledby="${heading}"><h3 id="${heading}">Set ${set + 1}</h3><ul class="pss-selection">${setRows}${set < includedCount ? bundled : ''}</ul></section>`;
+        return `<section class="pss-set" aria-labelledby="${heading}"><h3 id="${heading}">Set ${set + 1}</h3><ul class="pss-selection">${setRows}</ul></section>`;
       }).join('');
     }
 
@@ -252,40 +222,20 @@
       }
       return items;
     }
-    mobileContinue.addEventListener('click', () => (monthly.hidden ? cart : monthly).click());
+    mobileContinue.addEventListener('click', () => monthly.click());
     monthly.addEventListener('click', () => {
-      if (!useMonthlyPricing() || cart.disabled) return;
+      if (!monthlyReady()) return;
       try {
         sessionStorage.setItem('pure-monthly-builder', JSON.stringify([...orderLines().values()]));
+        sessionStorage.setItem(checkoutOrderKey, JSON.stringify(chosen));
       } catch {
         status('Allow this site to save your selection to review monthly invoices.');
         return;
       }
-      try { sessionStorage.setItem(checkoutOrderKey, JSON.stringify(chosen)); } catch {}
       location.assign('/subscribe-and-save/checkout');
     });
-    cart.addEventListener('click', () => {
-      if (!chosen.length || chosen.length % setSize !== 0) return;
-      const items = orderLines();
-      const existing = new Map(store.cart.map(item => [item.key, item.qty]));
-      if (new Set([...existing.keys(), ...items.keys()]).size > 60 ||
-          [...items].some(([key, item]) => (existing.get(key) || 0) + item.qty > 100)) {
-        status('Remove or reduce items in your plan or cart before adding the plan.');
-        return;
-      }
-      try {
-        store.addItems([...items.values()]);
-        status('Plan added to your cart.');
-        document.querySelector('#oc-native-cart, .ap-header [data-action="cart"]')?.click();
-      } catch (error) {
-        status(error.message);
-      }
-    });
-
     function unavailable() {
-      monthly.hidden = true;
-      cart.hidden = false;
-      status('Monthly checkout is unavailable. You can still add these products to your cart.');
+      status('Monthly checkout is currently unavailable.');
       renderReview();
     }
 

@@ -18,7 +18,7 @@ test('the four selected SKU strengths enter the checkout sheet together',async()
   w.PureQuantityPricing=require('../quantity-pricing.js');w.fetch=async()=>({ok:true,json:async()=>({available:true})});
   let route;w.addEventListener('pure:commerce',e=>{route=e.detail.url;});
   client(w,'obsidian/programs.js');await new Promise(resolve=>setImmediate(resolve));
-  d.querySelector('[name=stack]').click();
+  assert.equal(d.querySelector('[name=stack]'),null);
   items.forEach(({id,size},index)=>{
    const choice=()=>d.querySelectorAll('.pg-plan-line')[index].querySelectorAll('select');
    choice()[0].value=id;choice()[0].dispatchEvent(new w.Event('change'));
@@ -26,8 +26,8 @@ test('the four selected SKU strengths enter the checkout sheet together',async()
   });
   assert.equal(d.querySelector('#pg-plan-continue').disabled,false);
   d.querySelector('#pg-plan').requestSubmit();
-  assert.equal(route,checkoutUrl);
-  assert.deepEqual(JSON.parse(w.localStorage.getItem('pure-member-stack-v1')).lines,items);
+  assert.equal(route,'/subscribe-and-save/checkout');
+  assert.deepEqual(JSON.parse(w.sessionStorage.getItem('pure-monthly-builder')),items);
  }finally{dom.window.close();}
 });
 

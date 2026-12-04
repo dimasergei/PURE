@@ -25,9 +25,9 @@
       <a class="cv-program-primary cv-member-shop" href="/#products" aria-label="Shop with your account">Shop</a>
      </div>
      <div class="cv-member-details" id="cv-member-details" hidden>
-      <p>${active?`Your paid benefits are active${expires?' through '+esc(expires):''}. Sign in at checkout to use your eligible member savings.`:'Your account brings your orders, tracking, points and store credit together. Choose a paid tier for more benefits.'}</p>
+      <p>${active?`Your paid benefits are active${expires?' through '+esc(expires):''}. Sign in to review your membership benefits.`:'Your account brings your orders, tracking, points and store credit together. Choose a paid tier for more benefits.'}</p>
       <div class="cv-member-metrics">
-       <div><strong>${plan.discount_bps?plan.discount_bps/100+'%':'—'}</strong><span>${plan.discount_bps?'Eligible merchandise savings':'Paid tier savings available'}</span></div>
+       ${plan.discount_bps&&!promotionsPaused?`<div><strong>${plan.discount_bps/100}%</strong><span>Eligible merchandise savings</span></div>`:''}
        <div><strong>${plan.points_per_dollar||0}×</strong><span>Points per eligible $1</span></div>
        <div><strong>${active?'Paid':'Free'}</strong><span>${active?'Current membership term':'No membership fee'}</span></div>
       </div>
@@ -53,7 +53,7 @@
    window.PureMemberships.mount(root.querySelector('[data-cv-memberships]'),config,{active,pending,context:'account',period:active?.period==='annual'||pending?.billing_period==='annual'?'annual':'monthly'});
   }catch(error){root.innerHTML=`<section class="cv-program-error"><h2>Membership details</h2><p role="alert">${esc(error.message)}</p><a href="/account/membership">Try again</a></section>`;}
  }
- const partnerDisclosure = 'I earn a commission when you buy through my PURE link or code.';
+ const partnerDisclosure = 'I earn a commission when you buy through my PURE link.';
 
  function referralTools(partner, codes) {
   if (partner.status !== 'active') {
@@ -78,7 +78,7 @@
    <div class="rd-referral-fields">
     <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/#products">Full catalog</option><option value="/#bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
     ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/#bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
-    ${codes.length > 1 ? `<label>Referral code<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
+    ${codes.length > 1 ? `<label>Referral link name<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
    </div>
    <input data-referral-url readonly aria-label="Your referral link">
    <div class="rd-referral-actions">
@@ -116,7 +116,7 @@
    let intro = 'Browse the PURE research catalog.';
    if (bulk) {
     const subject = url.searchParams.has('product') ? ' for ' + page.textContent : '';
-    intro = 'Explore PURE bulk pricing' + subject + '. Save 50% at 10 units or 60% at 50 units of the same compound. Strengths can be combined.';
+    intro = 'Explore PURE bulk ordering' + subject + '. Strengths of the same compound can be combined.';
    } else if (page.parentElement.tagName === 'OPTGROUP') {
     intro = 'Product information for ' + page.textContent + ' at PURE.';
    }
@@ -154,7 +154,7 @@
     ${partnerMetrics([['New link starts',stats.starts],['Paid orders',stats.paid_orders],['Commissionable sales · USD',money(stats.merchandise_cents)]])}
     <p>${esc(stats.first_orders)} first orders · ${esc(stats.repeat_orders)} repeat · ${esc(stats.delivered_orders)} delivered</p>
     <details><summary>How activity is counted</summary><p>Link counting began on ${esc(stats.tracking_since)} (UTC). A start counts when a referral link issues a fresh cookie. A new device or cleared cookie can count again. Privacy opt-outs and recognized automated visits are excluded.</p>
-    <p>Orders include link and code referrals, grouped by payment date in UTC. Reversals are excluded. Commissionable sales are the merchandise amount used to calculate commission.</p></details>
+    <p>Orders include qualifying referrals, grouped by payment date in UTC. Reversals are excluded. Commissionable sales are the merchandise amount used to calculate commission.</p></details>
    </section>`;
  }
 
@@ -278,9 +278,9 @@
   root.textContent='Loading your partner dashboard…';
   try{
    const d=await request('partner=dashboard',null,auth);
-   const codeField='<label>Choose your referral code<input name="code" maxlength="24" minlength="3" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,23}" placeholder="YOURNAME" required autocomplete="off"><small>3–24 letters, numbers, hyphens or underscores.</small></label>';
+   const codeField='<label>Choose your referral link name<input name="code" maxlength="24" minlength="3" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,23}" placeholder="YOURNAME" required autocomplete="off"><small>3–24 letters, numbers, hyphens or underscores.</small></label>';
    if(!d.partner){
-    root.innerHTML=`<section class="ae-panel"><h2>Become a PURE partner</h2><p>Join free, choose your code and receive a referral link immediately. No application review.</p><p>Earn 40% on eligible first orders and 10% on future orders.</p><form class="ap-form rd-partner-form">${codeField}<label class="ap-checkbox-label"><input type="checkbox" required> I accept the <a href="/partner-terms.html" target="_blank" rel="noopener">partner terms</a>.</label><button class="ap-button">Join and Get My Code</button><p role="status"></p></form></section>`;
+    root.innerHTML=`<section class="ae-panel"><h2>Become a PURE partner</h2><p>Join free, create your referral link. No application review.</p><p>Earn 40% on eligible first orders and 10% on future orders.</p><form class="ap-form rd-partner-form">${codeField}<label class="ap-checkbox-label"><input type="checkbox" required> I accept the <a href="/partner-terms.html" target="_blank" rel="noopener">partner terms</a>.</label><button class="ap-button">Get my referral link</button><p role="status"></p></form></section>`;
     root.querySelector('form').onsubmit=async event=>{
      event.preventDefault();
      const form=event.target,button=form.querySelector('button');
@@ -299,7 +299,7 @@
    const codes=d.codes?.length?d.codes:[{code:d.partner.code}];
    const summary=d.summary||{},sharing=d.partner.status==='active';
    const panels={
-    overview:`${referralTools(d.partner,codes)}<div class="rd-partner-overview">${partnerCodes(codes,d.partner.code,sharing,codeField)}${partnerActivity(d.performance)}</div>`,
+    overview:`${referralTools(d.partner,codes)}<div class="rd-partner-overview">${document.documentElement.hasAttribute('data-promotions-paused')?'':partnerCodes(codes,d.partner.code,sharing,codeField)}${partnerActivity(d.performance)}</div>`,
     commissions:partnerCommissions(summary,d.events),
     wallet:partnerWallet(d,summary,notice)
    };
@@ -394,6 +394,7 @@
    root.textContent=error.message;
   }
  }
+ const promotionsPaused=document.documentElement.hasAttribute('data-promotions-paused');
  let campaignRequest;
  let holidayOffer=null;
  function requestCampaign(path,body){
@@ -612,7 +613,7 @@
   publishCampaign(campaign?(offer?'active':'inactive'):'unavailable',offer?.eligible_variants,percent);
  }
  async function mountCountdown(root){
-  if(!root)return;
+  if(promotionsPaused||!root)return;
   try{
    const offer=secondUnitOffer(await readCampaign());
    if(!root.isConnected||!offer?.eligible_variants.includes(root.dataset.campaignProduct))return;
@@ -638,13 +639,15 @@
    publishCampaign('unavailable');
   });
  }
- if(document.querySelector('.ap-announcement [data-default-offer]')){
+ if(promotionsPaused){
+  publishCampaign('inactive');
+ }else if(document.querySelector('.ap-announcement [data-default-offer]')){
   startCampaignStrip();
  }else if(/^\/(?:$|index(?:\.html)?$|shop(?:\.html)?\/?$|product\/)/.test(location.pathname)){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCampaignStrip,{once:true});
   else startCampaignStrip();
  }
- if(/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
+ if(!promotionsPaused&&/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
   document.addEventListener('mouseout',function exitOffer(event){
    if(document.getElementById('ob-main'))return;
    if(event.relatedTarget||event.clientY>0||document.querySelector('dialog[open]'))return;

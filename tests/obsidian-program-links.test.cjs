@@ -108,6 +108,8 @@ test('exact bulk entry, step buttons, slider and tiers keep one saved quantity',
   try {
     const d = f.w.document, exact = d.querySelector('#pg-bulk-exact'), range = f.form.elements.quantity;
     const setExact = value => {exact.value = value; exact.dispatchEvent(new f.w.Event('input',{bubbles:true}));};
+    assert.equal(d.querySelectorAll('#bulk-orders form').length,1);
+    assert.doesNotMatch(d.querySelector('#bulk-orders').textContent,/request a volume quote/i);
     assert.equal(exact.value,'10');
     setExact('37');
     assert.equal(range.value,'37');
@@ -153,25 +155,20 @@ test('bulk minimum guidance combines strengths of the same compound', async () =
   } finally {f.w.close();}
 });
 
-test('delivery guidance explains missing selections and follows monthly, one-time and member modes', async () => {
+test('the monthly-only builder shows selection guidance and catalog prices',async () => {
   const f=await fixture('/',{bulk:[],plan:[]});
   try {
-    const d=f.w.document, form=d.querySelector('#pg-plan'), status=d.querySelector('#pg-plan-status');
+    const d=f.w.document,form=d.querySelector('#pg-plan'),status=d.querySelector('#pg-plan-status');
+    assert.equal(form.querySelector('h3').textContent,'Build your monthly delivery');
+    assert.equal(form.querySelector('[name="frequency"],[name="stack"],#pg-plan-terms-link'),null);
+    assert.equal(d.querySelector('.pg-membership'),null);
     assert.match(status.textContent,/Choose 4 more selections/);
-    assert.match(d.querySelector('#pg-plan-commitment').textContent,/each invoice paid separately.*ends after delivery three/);
-    assert.equal(d.querySelector('#pg-plan-terms-link').hidden,false);
-    const first=d.querySelector('.pg-plan-line select');
-    first.value='bpc-157'; first.dispatchEvent(new f.w.Event('change',{bubbles:true}));
+    const first=form.querySelector('.pg-plan-line select');
+    first.value='bpc-157';first.dispatchEvent(new f.w.Event('change',{bubbles:true}));
     assert.match(status.textContent,/Choose 3 more selections/);
-    const once=form.querySelector('[name="frequency"][value="once"]');
-    once.checked=true; once.dispatchEvent(new f.w.Event('change',{bubbles:true}));
-    assert.match(d.querySelector('#pg-sub-summary').textContent,/One delivery, paid at checkout/);
-    assert.equal(d.querySelector('#pg-plan-commitment').textContent,'A single order, paid once at checkout.');
-    assert.equal(d.querySelector('#pg-plan-terms-link').hidden,true);
-    form.elements.stack.checked=true; form.elements.stack.dispatchEvent(new f.w.Event('change',{bubbles:true}));
-    assert.match(d.querySelector('#pg-plan-commitment').textContent,/one-time set.*verified PURE WHITE or PURE BLACK.*United States/);
-    assert.match(d.querySelector('#pg-sub-summary').textContent,/Four different compounds/);
-    assert.match(status.textContent,/Choose 3 more selections/);
+    assert.equal(Number(d.querySelector('#pg-plan-total').textContent),catalog.find(p=>p.id==='bpc-157').variants[0].price);
+    form.requestSubmit();
+    assert.deepEqual(f.workflows,[]);
   } finally {f.w.close();}
 });
 

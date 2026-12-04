@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/enabled-offer-fixture.cjs');
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -102,4 +103,12 @@ test('email failure preserves signup and the on-screen code', async () => {
     assert.deepEqual(inserts, [{ email }]);
     assert.equal(sends.length, options.emailError ? 1 : 0);
   }
+});
+
+test('paused campaigns accept newsletter consent without publishing or emailing a code',async t=>{
+ promotions.paused=true;t.after(()=>{promotions.paused=false;});
+ const {signup,inserts,sends}=fixture();
+ assert.deepEqual(await signup(),{status:200,data:{subscribed:true}});
+ assert.deepEqual(inserts,[{email}]);
+ assert.deepEqual(sends,[]);
 });

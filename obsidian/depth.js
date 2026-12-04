@@ -9,78 +9,6 @@
   const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value));
   let suspended=false;
   const allowed=()=>!suspended&&!reduced.matches&&!connection?.saveData;
-  const capable=()=>typeof WebGL2RenderingContext!=='undefined'&&typeof ResizeObserver!=='undefined'&&typeof IntersectionObserver!=='undefined';
-  const scenes=[
-    // Preserve the approved carousel photographs; stage.js owns their spatial motion.
-    {kind:'hero',host:main.querySelector('.ob-hero'),load:()=>import('/obsidian/depth-hero.js'),method:'mountDepthHero'}
-  ].filter(scene=>scene.host).map(scene=>({...scene,near:false,failed:false,requested:true,version:0,loading:false,controller:null,dispose:null,announced:null}));
-
-  function announce(scene){
-    const ready=scene.host.dataset.depthReady==='true';
-    const active=ready&&scene.host.dataset.depthActive==='true';
-    const state=String(ready)+':'+String(active);
-    if(scene.announced===state)return;
-    scene.announced=state;
-    scene.host.dispatchEvent(new CustomEvent('pure:depth-change',{bubbles:true,detail:{kind:scene.kind,ready,active}}));
-  }
-  function fallback(scene){
-    delete scene.host.dataset.depthPending;
-    delete scene.host.dataset.depthActive;
-    announce(scene);
-  }
-  function disposeScene(scene){
-    scene.version++;
-    scene.controller?.abort();scene.controller=null;scene.loading=false;
-    const dispose=scene.dispose;scene.dispose=null;
-    try{dispose?.();}catch{}
-    delete scene.host.dataset.depthReady;
-    scene.host.querySelectorAll('.ob-depth-'+scene.kind).forEach(canvas=>canvas.remove());
-    fallback(scene);
-  }
-  async function mount(scene){
-    if(!allowed()||!capable()||!scene.requested||document.hidden||!scene.near||scene.failed||scene.loading||scene.dispose)return;
-    const version=++scene.version,controller=new AbortController();
-    scene.controller=controller;scene.loading=true;
-    scene.host.dataset.depthPending='true';
-    try{
-      const module=await scene.load();
-      if(version!==scene.version||controller.signal.aborted)return;
-      if(!allowed()||!scene.requested||document.hidden||!scene.near){controller.abort();fallback(scene);return;}
-      const dispose=await module[scene.method](scene.host,{signal:controller.signal});
-      if(version!==scene.version||controller.signal.aborted||!allowed()){
-        if(typeof dispose==='function')dispose();
-        return;
-      }
-      if(typeof dispose!=='function'){scene.failed=true;controller.abort();fallback(scene);return;}
-      scene.dispose=dispose;
-      // The renderer announces success only after an actual first frame.
-      if(scene.host.dataset.depthReady==='true')announce(scene);
-    }catch(error){
-      console.warn('PURE interactive scene could not load:',scene.kind,error);
-      if(version!==scene.version)return;
-      scene.failed=true;controller.abort();
-      delete scene.host.dataset.depthReady;
-      scene.host.querySelectorAll('.ob-depth-'+scene.kind).forEach(canvas=>canvas.remove());
-      fallback(scene);
-    }finally{
-      if(version===scene.version){scene.loading=false;if(!scene.dispose)scene.controller=null;}
-    }
-  }
-  const readiness=new MutationObserver(records=>{
-    for(const {target} of records){const scene=scenes.find(item=>item.host===target);if(scene)announce(scene);}
-  });
-  for(const scene of scenes){
-    readiness.observe(scene.host,{attributes:true,attributeFilter:['data-depth-ready','data-depth-active']});
-    if(scene.kind==='hero')fallback(scene);
-  }
-  const proximity='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-    for(const entry of entries){
-      const scene=scenes.find(item=>item.host===entry.target);if(!scene)continue;
-      scene.near=entry.isIntersecting;if(scene.near)void mount(scene);
-    }
-  },{rootMargin:'350px 0px'}):null;
-  for(const scene of scenes){if(proximity)proximity.observe(scene.host);else fallback(scene);}
-
   // Move only artwork. Passive touch handlers never capture a gesture or cancel
   // native clicks/scrolls; a scroll-sized movement immediately releases pressure.
   const surfaces=[...main.querySelectorAll('.oc-photo,.obc-card-stage')].map(surface=>({
@@ -179,10 +107,10 @@
   function reconcile(){
     main.toggleAttribute('data-depth-motion',allowed());
     if(!allowed()){
-      scenes.forEach(disposeScene);surfaces.forEach(item=>resetSurface(item,true));
+      surfaces.forEach(item=>resetSurface(item,true));
       if(surfaceFrame)cancelAnimationFrame(surfaceFrame);if(scrollFrame)cancelAnimationFrame(scrollFrame);
       surfaceFrame=scrollFrame=0;changes.clear();
-    }else{scenes.forEach(scene=>{void mount(scene);});requestScroll();}
+    }else requestScroll();
   }
   reduced.addEventListener('change',reconcile);
   connection?.addEventListener?.('change',reconcile);
@@ -195,8 +123,8 @@
     }else reconcile();
   });
   addEventListener('pagehide',()=>{suspended=true;reconcile();});
-  addEventListener('pageshow',event=>{
-    suspended=false;if(event.persisted)scenes.forEach(scene=>{scene.failed=false;});
+  addEventListener('pageshow',()=>{
+    suspended=false;
     for(const item of scrollTargets)item.last='';reconcile();
   });
   reconcile();

@@ -70,44 +70,42 @@ test('catalog and quick-view labels follow real display FX without changing sele
   } finally {f.close();}
 });
 
-test('quick-view documentation uses the selected product and strength and opens above the closed product dialog', async () => {
+test('quick-view retains blend strengths and purchase controls without the removed copy', async () => {
   const f = await fixture();
   try {
     const {d} = f;
-    f.open('bpc-157','5mg');
-    let link = d.querySelector('.oc-detail-doc');
-    assert.equal(link.getAttribute('href'),'/coas?product=bpc-157&size=5mg');
-    d.querySelector('[data-oc-variants] [data-size="10mg"]').click();
-    assert.equal(link.getAttribute('href'),'/coas?product=bpc-157&size=10mg');
-    assert.match(link.getAttribute('aria-label'),/BPC-157 10mg/);
     const blend = products.find(p => p.variants.some(v => v.size.includes('/')));
     const size = blend.variants.find(v => v.size.includes('/')).size;
     f.open(blend.id,size);
-    link = d.querySelector('.oc-detail-doc');
-    const expected = '/coas?product=' + encodeURIComponent(blend.id) + '&size=' + encodeURIComponent(size);
-    assert.equal(link.getAttribute('href'),expected);
-    link.click();
-    assert.equal(d.querySelector('#oc-detail').open,false);
-    assert.equal(d.querySelector('#oc-workflow').open,true);
-    assert.equal(d.querySelector('.oc-frame').getAttribute('src'),'https://pure.example' + expected);
+    const dialog = d.querySelector('#oc-detail');
+    assert.equal(dialog.open,true);
+    assert.equal(dialog.querySelector('[data-oc-detail-sku]').textContent,blend.sku_code);
+    assert.equal(dialog.querySelector('[data-oc-variants] [aria-pressed="true"]').dataset.size,size);
+    assert.doesNotMatch(dialog.textContent,/Full product details|Testing & documentation|pickup|Not for human or veterinary use|buy one, get one/i);
+    dialog.querySelector('[data-oc-detail-add]').click();
+    assert.deepEqual(f.added,[{id:blend.id,size,qty:1}]);
+    dialog.querySelector('[data-oc-close]').click();
+    assert.equal(dialog.open,false);
   } finally {f.close();}
 });
 
-test('full product details preserve the selected strength and close quick-view before opening', async () => {
+test('Show all products reveals every matching item in one activation and keeps keyboard focus in the catalog', async () => {
   const f = await fixture();
   try {
     const {d} = f;
-    f.open('bpc-157','5mg');
-    d.querySelector('[data-oc-variants] [data-size="10mg"]').click();
-    const link = d.querySelector('[data-oc-full-detail]');
-    assert.equal(link.getAttribute('href'),'/product/bpc-157?size=10mg');
-    assert.match(link.getAttribute('aria-label'),/BPC-157 10mg/);
-    assert.match(d.querySelector('.oc-detail-fulfillment').textContent,/Free Waterloo pickup.*eligible in-stock items.*confirmed at checkout/);
-    link.click();
-    assert.equal(d.querySelector('#oc-detail').open,false);
-    assert.equal(d.querySelector('#oc-workflow').open,true);
-    assert.equal(d.querySelector('.oc-frame').getAttribute('src'),'https://pure.example/product/bpc-157?size=10mg');
-    assert.deepEqual(f.added,[]);
+    const cards = [...d.querySelectorAll('[data-oc-id]')];
+    const more = d.querySelector('[data-oc-more]');
+    assert.equal(cards.filter(card => !card.hidden).length,4);
+    assert.equal(more.textContent.trim(),'Show all products');
+    more.click();
+    assert.equal(cards.filter(card => !card.hidden).length,products.length);
+    assert.equal(d.activeElement.closest('[data-oc-id]'),cards[4]);
+    assert.equal(more.parentElement.hidden,true);
+    d.querySelector('[data-oc-filter="injectables"]').click();
+    more.click();
+    const visible = cards.filter(card => !card.hidden).map(card => card.dataset.ocId).sort();
+    assert.deepEqual(visible,products.filter(p => p.category === 'injectables').map(p => p.id).sort());
+    assert.equal(more.parentElement.hidden,true);
   } finally {f.close();}
 });
 
