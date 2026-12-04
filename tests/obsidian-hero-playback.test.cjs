@@ -3,209 +3,125 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {JSDOM, VirtualConsole} = require('jsdom');
+const {JSDOM} = require('jsdom');
+const hero = require('../obsidian/stage.cjs');
 const header = require('../obsidian/header.cjs');
-const {hero} = require('../obsidian/stage.cjs');
-const read = path => fs.readFileSync(require.resolve('../' + path), 'utf8');
-const tick = () => new Promise(resolve => setImmediate(resolve));
+const catalog = require('../obsidian/catalog.cjs');
+const {site} = require('../config/site.ts');
+const reports = require('../data/supplier-coas.json').reports;
+const page = fs.readFileSync(require.resolve('../obsidian/page.js'), 'utf8');
 
-function fixture({reduced = false, saveData = false, rejectAutoplay = false} = {}) {
-  const errors = [], vc = new VirtualConsole();
-  vc.on('jsdomError', error => errors.push(error.message));
-  const html = '<!doctype html><html><head><style>' + read('obsidian/page.css') + '\n' + read('obsidian/depth.css') +
-    '</style></head><body class="ob-site">' + header() + '<main id="ob-main">' + hero() + '</main></body></html>';
-  const dom = new JSDOM(html, {url:'https://pure.example/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
-  const w = dom.window, d = w.document, stage = d.querySelector('.ob-hero'), scene = stage.querySelector('[data-scene="hero"]');
-  scene.innerHTML = '<img class="ob-scene-poster" alt="" src="/hero-poster.webp"><video class="ob-scene-video" data-src="/hero-loop.mp4" muted playsinline loop preload="none"></video>';
-  const video = scene.querySelector('video'), image = scene.querySelector('img');
-  Object.defineProperty(image,'naturalWidth',{get:()=>1280});
-  const observers = [], media = new Map(), frames = new Map();
-  const calls = {play:0,pause:0,load:0};
-  let paused = true, hidden = false, rejectPlay = rejectAutoplay, frameId = 0;
-  Object.defineProperty(d,'hidden',{get:()=>hidden});
-  Object.defineProperties(video,{paused:{get:()=>paused},ended:{get:()=>false},error:{get:()=>null}});
-  video.load = () => {calls.load++;video.dispatchEvent(new w.Event('loadeddata'));};
-  video.play = () => {
-    calls.play++;
-    if (rejectPlay) return Promise.reject(new w.DOMException('User activation required','NotAllowedError'));
-    paused = false; video.dispatchEvent(new w.Event('playing')); return Promise.resolve();
-  };
-  video.pause = () => {calls.pause++;if(!paused){paused=true;video.dispatchEvent(new w.Event('pause'));}};
-  w.matchMedia = query => {
-    if(!media.has(query)){
-      const state = new w.EventTarget();
-      state.matches = query.includes('prefers-reduced-motion') ? reduced : false;
-      media.set(query,state);
-    }
-    return media.get(query);
-  };
-  const connection = new w.EventTarget(); connection.saveData = saveData;
-  Object.defineProperty(w.navigator,'connection',{value:connection});
-  w.requestAnimationFrame = callback => {frames.set(++frameId,callback);return frameId;};
-  w.cancelAnimationFrame = id => frames.delete(id);
-  w.ResizeObserver = class {observe(){} unobserve(){} disconnect(){}};
-  w.IntersectionObserver = class {
-    constructor(callback,options){this.callback=callback;this.options=options;this.targets=new Set();observers.push(this);}
-    observe(target){this.targets.add(target);} unobserve(target){this.targets.delete(target);} disconnect(){this.targets.clear();}
-  };
-  w.eval(read('obsidian/page.js'));
-  assert.equal(stage.querySelector('.ob-film-control,[data-film-play]'),null,'The hero has no film button');
-  return {w,d,stage,scene,video,image,calls,
-    async view(visible = true){for(const observer of observers)if(observer.targets.has(scene))observer.callback([{target:scene,isIntersecting:visible}]);await tick();},
-    async depth({ready,active} = {}){
-      if(ready!==undefined)stage.dataset.depthReady=String(ready);
-      if(active!==undefined)stage.dataset.depthActive=String(active);
-      d.dispatchEvent(new w.CustomEvent('pure:depth-change'));await tick();
-    },
-    async visibility(value){hidden=value;d.dispatchEvent(new w.Event('visibilitychange'));await tick();},
-    async motion(value){const state=media.get('(prefers-reduced-motion: reduce)');state.matches=value;state.dispatchEvent(new w.Event('change'));await tick();},
-    async dataSaving(value){connection.saveData=value;connection.dispatchEvent(new w.Event('change'));await tick();},
-    async pointer(target=scene){target.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));await tick();},
-    allowPlay(){rejectPlay=false;},
-    close(){dom.window.close();assert.deepEqual(errors,[],'No unexpected DOM or CSS execution errors');},
-  };
+function visit(t, {reduced = false, saveData = false} = {}) {
+  const main = '<main id="ob-main">' + hero() + catalog() + '</main>';
+  const dom = new JSDOM('<!doctype html><body class="ob-site">' + header() + main + '</body>', {
+    url:'https://pure.example/', runScripts:'outside-only', pretendToBeVisual:true,
+  });
+  const w = dom.window;
+  t.after(() => w.close());
+  w.matchMedia = query => ({
+    matches:query === '(prefers-reduced-motion: reduce)' && reduced,
+    addEventListener(){},
+  });
+  w.ResizeObserver = class { observe(){} };
+  Object.defineProperty(w.navigator, 'connection', {value:{saveData}});
+  const d = w.document;
+  const link = d.querySelector('.ob-hero .ob-primary');
+  const target = d.querySelector(link.hash);
+  const scrolls = [];
+  target.scrollIntoView = options => scrolls.push(options.behavior);
+  w.eval(page);
+  return {w,d,link,target,scrolls};
 }
 
-test('a ready 3D layer leaves the visible hero film playing without a film control', async () => {
-  const f=fixture();
-  try {
-    await f.view();
-    assert.equal(f.video.paused,false);
-    assert.equal(f.video.muted,true);
-    assert.equal(f.video.playsInline,true);
-    const pauses=f.calls.pause;
-    await f.depth({ready:true});
-    assert.equal(f.video.paused,false,'Renderer readiness must not interrupt the resting film');
-    assert.equal(f.calls.pause,pauses);
-    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
-    assert.notEqual(f.w.getComputedStyle(f.video).visibility,'hidden','The real depth stylesheet must not hide a film merely because WebGL is ready');
-    assert.notEqual(f.w.getComputedStyle(f.image).visibility,'hidden','The poster remains a fallback before active interaction');
-  } finally {f.close();}
+test('the static hero serves one high-priority local WebP with reserved dimensions', () => {
+  const fragment = JSDOM.fragment(hero());
+  const images = fragment.querySelectorAll('#hero img');
+  assert.equal(images.length, 1);
+  const image = images[0];
+  const src = image.getAttribute('src');
+  assert.equal(src, '/obsidian/media/hero-keyframe.webp');
+  assert.equal(fs.readFileSync(require.resolve('..' + src)).toString('ascii', 8, 12), 'WEBP');
+  assert.equal(image.getAttribute('width'), '1344');
+  assert.equal(image.getAttribute('height'), '752');
+  assert.equal(image.getAttribute('fetchpriority'), 'high');
+  assert.notEqual(image.getAttribute('loading'), 'lazy');
 });
 
-test('active 3D pauses film, then returns to permitted playback', async () => {
-  const f=fixture();
-  try {
-    await f.view();
-    await f.depth({ready:true,active:true});
-    assert.equal(f.video.paused,true);
-    const plays=f.calls.play;
-    f.d.dispatchEvent(new f.w.Event('visibilitychange'));await tick();
-    assert.equal(f.calls.play,plays,'A page lifecycle event cannot play beneath active 3D');
-    await f.depth({active:false});
-    assert.equal(f.video.paused,false);
-    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
-  } finally {f.close();}
+test('the artwork stays decorative and the two-line heading names its section', () => {
+  const section = JSDOM.fragment(hero()).querySelector('#hero');
+  const heading = section.querySelector('h1');
+  assert.equal(section.getAttribute('aria-labelledby'), heading.id);
+  assert.deepEqual([...heading.children].map(line => line.textContent), ['Research peptides,', 'documented lot by lot.']);
+  const art = section.querySelector('.ob-hero-art');
+  assert.equal(art.getAttribute('aria-hidden'), 'true');
+  assert.equal(art.querySelector('img').alt, '');
+  assert.equal(art.querySelector('button,a[href],[tabindex]'), null);
 });
 
-test('leaving active 3D only resumes film when in view and the document is visible', async () => {
-  const f=fixture();
-  try {
-    await f.view();await f.depth({ready:true,active:true});await f.view(false);
-    const offscreenPlays=f.calls.play;
-    await f.depth({active:false});
-    assert.equal(f.video.paused,true);
-    assert.equal(f.calls.play,offscreenPlays);
-    await f.view();assert.equal(f.video.paused,false);
-    await f.depth({active:true});await f.visibility(true);
-    const hiddenPlays=f.calls.play;
-    await f.depth({active:false});
-    assert.equal(f.video.paused,true);
-    assert.equal(f.calls.play,hiddenPlays);
-    await f.visibility(false);assert.equal(f.video.paused,false);
-  } finally {f.close();}
+test('the hero publishes the archive count, shipping origin and research-use caption without JavaScript', () => {
+  const section = JSDOM.fragment(hero()).querySelector('#hero');
+  const description = section.querySelector('.ob-hero-description').textContent;
+  assert.ok(description.includes(reports.length + ' third-party reports published.'));
+  assert.ok(description.includes(site.shipping.originStatement));
+  assert.equal(section.querySelector('.ob-photo-caption').textContent, 'Laboratory research only');
 });
 
-test('ordinary film playback pauses offscreen and in hidden tabs, then resumes on return', async () => {
-  const f=fixture();
-  try {
-    await f.view();assert.equal(f.video.paused,false);
-    await f.view(false);assert.equal(f.video.paused,true);
-    const offscreenPlays=f.calls.play;
-    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
-    assert.equal(f.calls.play,offscreenPlays,'Lifecycle events cannot play an offscreen film');
-    await f.view();assert.equal(f.video.paused,false);
-    await f.visibility(true);assert.equal(f.video.paused,true);
-    const hiddenPlays=f.calls.play;
-    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
-    assert.equal(f.calls.play,hiddenPlays,'Lifecycle events cannot play in a hidden tab');
-    await f.visibility(false);assert.equal(f.video.paused,false);
-  } finally {f.close();}
+test('the hero offers a native link to the rendered catalog before enhancement', () => {
+  const fragment = JSDOM.fragment(hero() + catalog());
+  const actions = fragment.querySelectorAll('#hero a[href],#hero button');
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].getAttribute('href'), '#catalog');
+  assert.equal(fragment.querySelector(actions[0].hash).classList.contains('oc-catalog'), true);
 });
 
-test('loaded film respects changed motion and data preferences across lifecycle events', async () => {
-  const f=fixture();
-  try {
-    await f.view();
-    await f.motion(true);
-    assert.equal(f.video.paused,true);
-    const plays=f.calls.play;
-    await f.pointer();
-    await f.depth({ready:true,active:true});await f.depth({active:false});
-    await f.visibility(true);await f.visibility(false);
-    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
-    assert.equal(f.video.paused,true);
-    assert.equal(f.calls.play,plays,'Pointer and lifecycle recovery must respect reduced motion');
-    await f.motion(false);
-    assert.equal(f.video.paused,false);
-    await f.dataSaving(true);
-    const savingPlays=f.calls.play;
-    await f.depth({active:true});await f.depth({active:false});
-    await f.visibility(true);await f.visibility(false);
-    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
-    assert.equal(f.video.paused,true);
-    assert.equal(f.calls.play,savingPlays,'Lifecycle recovery must respect data saving');
-    await f.dataSaving(false);
-    assert.equal(f.video.paused,false);
-  } finally {f.close();}
+test('activating Explore Catalog scrolls and focuses the catalog without duplicating history', t => {
+  const {w,d,link,target,scrolls} = visit(t);
+  const before = w.history.length;
+  link.click();
+  assert.equal(w.location.hash, '#catalog');
+  assert.equal(d.activeElement, target);
+  assert.deepEqual(scrolls, ['smooth']);
+  link.click();
+  assert.equal(w.history.length, before + 1);
 });
 
-test('reduced motion retains the static poster without downloads or pointer overrides', async () => {
-  const f=fixture({reduced:true});
-  try {
-    await f.view();await f.depth({ready:true});
-    await f.pointer();
-    await f.depth({active:true});await f.depth({active:false});
-    await f.visibility(true);await f.visibility(false);
-    f.w.dispatchEvent(new f.w.Event('focus'));f.w.dispatchEvent(new f.w.Event('pageshow'));await tick();
-    assert.equal(f.calls.load,0);
-    assert.equal(f.calls.play,0);
-    assert.equal(f.video.getAttribute('src'),null);
-    assert.equal(f.video.paused,true);
-    assert.equal(f.image.hidden,false);
-    assert.ok(f.scene.classList.contains('ob-has-media'),'The poster remains available');
-    assert.equal(f.stage.querySelector('.ob-film-control,[data-film-play]'),null);
-  } finally {f.close();}
+test('reduced-motion catalog navigation focuses the same destination instantly', t => {
+  const {d,link,target,scrolls} = visit(t, {reduced:true});
+  link.click();
+  assert.deepEqual(scrolls, ['instant']);
+  assert.equal(d.activeElement, target);
 });
 
-test('data saving retains the static poster and cannot be overridden by a pointer event', async () => {
-  const saving=fixture({saveData:true});
-  try {
-    await saving.view();
-    await saving.pointer();
-    await saving.depth({ready:true,active:true});await saving.depth({active:false});
-    await saving.visibility(true);await saving.visibility(false);
-    assert.equal(saving.calls.load,0);assert.equal(saving.calls.play,0);
-    assert.equal(saving.video.getAttribute('src'),null);
-    assert.equal(saving.video.paused,true);assert.equal(saving.image.hidden,false);
-    assert.ok(saving.scene.classList.contains('ob-has-media'));
-    await saving.dataSaving(false);await saving.view();
-    assert.equal(saving.calls.load,1);assert.equal(saving.video.paused,false);
-  } finally {saving.close();}
+test('modified catalog clicks preserve the native action and current location', t => {
+  const {w,d,link,scrolls} = visit(t);
+  // Record the result after the document handler, then suppress jsdom's native follow.
+  const outcomes = [];
+  w.addEventListener('click', event => {
+    outcomes.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+  for (const keys of [{ctrlKey:true},{metaKey:true}]) {
+    link.dispatchEvent(new w.MouseEvent('click', {bubbles:true,cancelable:true,...keys}));
+  }
+  assert.deepEqual(outcomes, [false,false]);
+  assert.deepEqual(scrolls, []);
+  assert.equal(w.location.hash, '');
+  assert.equal(d.activeElement, d.body);
 });
 
-test('denied autoplay keeps a visual fallback and recovers on the first natural pointer interaction', async () => {
-  const denied=fixture({rejectAutoplay:true});
-  try {
-    await denied.view();
-    assert.equal(denied.video.paused,true);
-    assert.ok(denied.scene.classList.contains('ob-has-media'));
-    assert.equal(denied.image.hidden,false);
-    assert.equal(denied.stage.querySelector('.ob-film-control,[data-film-play]'),null);
-    const plays=denied.calls.play;
-    denied.allowPlay();await denied.pointer();
-    assert.ok(denied.calls.play>plays,'An ordinary page interaction retries permitted playback');
-    assert.equal(denied.video.paused,false);
-    assert.equal(denied.calls.load,1,'Recovery reuses the already loaded film');
-  } finally {denied.close();}
+test('pointer and page lifecycle events keep the same static poster in ordinary and data-saving sessions', t => {
+  for (const saveData of [false,true]) {
+    const {w,d} = visit(t,{saveData});
+    const section = d.querySelector('#hero');
+    const poster = section.querySelector('img');
+    const original = poster.getAttribute('src');
+    poster.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    w.dispatchEvent(new w.Event('pageshow'));
+    w.dispatchEvent(new w.Event('focus'));
+    assert.equal(section.querySelector('img'), poster);
+    assert.equal(poster.getAttribute('src'), original);
+    assert.equal(poster.hidden, false);
+    assert.equal(d.querySelector('video,canvas,source[type^="video/"],[autoplay]'), null);
+  }
 });

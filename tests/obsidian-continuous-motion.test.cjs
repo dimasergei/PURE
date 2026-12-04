@@ -3,212 +3,97 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { JSDOM } = require('jsdom');
-const { hero, stage } = require('../obsidian/stage.cjs');
-const script = fs.readFileSync(require.resolve('../obsidian/stage.js'), 'utf8');
+const {JSDOM} = require('jsdom');
+const header = require('../obsidian/header.cjs');
+const hero = require('../obsidian/stage.cjs');
+const {featuredCards} = require('../obsidian/catalog.cjs');
+const script = fs.readFileSync(require.resolve('../obsidian/page.js'), 'utf8');
 
-// JSDOM has no layout engine. Supply responsive DOM measurements, drive the
-// public scroll and media callbacks, and inspect the resulting artwork poses.
-const phones = [[375, 812], [390, 844], [430, 932]];
-const rectangles = [...phones, [844, 390], [1440, 900]];
-const dimensions = (node, values) => Object.defineProperties(node, Object.fromEntries(
-  Object.entries(values).map(([key, value]) => [key, { configurable: true, get: typeof value === 'function' ? value : () => value }])
-));
-const rect = (top, width, height) => ({ left: 0, right: width, top, bottom: top + height, width, height });
-const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < .5, `${actual} should register with ${expected}`);
-const translation = element => {
-  const result = element.style.transform.match(/translate3d\(([-.\d]+)px,([-.\d]+)px,0\)/);
-  assert.ok(result, 'The artwork has a resolved translation');
-  return result.slice(1).map(Number);
-};
-
-function fixture(width, height, { late = false } = {}) {
-  const dom = new JSDOM('<!doctype html><div id="ob-header"></div><main>' + hero() + stage() + '</main>',
-    { pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://pure.example/' });
-  const w = dom.window, d = w.document, $ = selector => d.querySelector(selector);
-  const host = $('.ob-hero'), art = $('.ob-hero-art'), flight = $('.ob-vial-flight');
-  const showcase = $('.ob-showcase'), sticky = $('.ob-sticky'), orbit = $('.ob-orbit'), film = $('.ob-film');
-  const vials = [...d.querySelectorAll('[data-specimen]')];
-  const mobile = width <= 760, header = mobile ? 59 : 66, heroHeight = height - header;
-  const orbitTop = mobile ? 80 : 105, orbitHeight = height - header - orbitTop - (mobile ? 135 : 108);
-  const boxWidth = Math.min(width * (mobile ? .34 : .28), mobile ? 215 : 280);
-  const boxHeight = orbitHeight * (mobile ? .76 : .81);
-  const photoHeight = Math.min(boxHeight, boxWidth * 863 / 365);
-  const centerY = header + orbitTop + orbitHeight / 2;
-  let scroll = 0, time = 0, nextFrame = 0, ready = !late, seeking = false, desiredTime = 0;
-  dimensions(w, { innerHeight: height, innerWidth: width, scrollY: () => scroll });
-  dimensions($('#ob-header'), { offsetHeight: header });
-  dimensions(orbit, { clientWidth: width, clientHeight: orbitHeight, offsetTop: orbitTop });
-  for (const vial of vials) dimensions(vial, { offsetWidth: boxWidth, offsetHeight: boxHeight });
-  art.getBoundingClientRect = () => rect(header - scroll, width, mobile ? heroHeight * .52 : heroHeight);
-  host.getBoundingClientRect = () => rect(header - scroll, width, heroHeight);
-  sticky.getBoundingClientRect = () => rect(Math.max(header, header + heroHeight - scroll), width, height - header);
-  orbit.getBoundingClientRect = () => rect(sticky.getBoundingClientRect().top + orbitTop, width, orbitHeight);
-
-  const poster = d.createElement('img'), pair = d.createElement('img'), movie = d.createElement('video');
-  poster.className = pair.className = 'ob-scene-poster';
-  dimensions(poster, { complete: true, naturalWidth: 1344, naturalHeight: 752 });
-  dimensions(flight.querySelector('img'), { complete: true, naturalWidth: 365, naturalHeight: 863 });
-  dimensions(pair, { complete: () => ready, naturalWidth: () => ready ? 1024 : 0 });
-  dimensions(movie, { duration: () => ready ? 5 : NaN, readyState: () => ready ? 2 : 0, seeking: () => seeking });
-  Object.defineProperty(movie, 'currentTime', { get: () => desiredTime, set: t => { desiredTime = t; seeking = true; } });
-  movie.pause = () => {};
-  art.append(poster);
-  film.append(pair, movie);
-  const canvas = flight.querySelector('canvas');
-  canvas.getContext = () => ({ clearRect() {}, save() {}, scale() {}, translate() {}, clip() {}, drawImage() {}, restore() {} });
-  w.Path2D = class {};
-
-  const media = new w.EventTarget(), frames = new Map(), triggers = [];
-  media.matches = false;
-  w.matchMedia = query => query.includes('reduced-motion') ? media : {
-    matches: query.includes('max-width') ? mobile : !mobile, addEventListener() {}
-  };
+function fixture(t) {
+  const row = '<section class="oc-featured"><div class="oc-grid">' + featuredCards(['nad:500mg']) + '</div></section>';
+  const dom = new JSDOM(header() + '<main id="ob-main">' + hero() + row + '</main>', {runScripts:'outside-only'});
+  const w = dom.window, d = w.document;
+  t.after(() => w.close());
+  const art = d.querySelector('.ob-hero-art');
+  const grid = d.querySelector('.oc-featured .oc-grid');
+  const preference = new w.EventTarget();
+  preference.matches = false;
+  w.matchMedia = query => query.includes('reduced-motion') ? preference : new w.EventTarget();
   w.ResizeObserver = class { observe() {} };
-  w.requestAnimationFrame = cb => { frames.set(++nextFrame, cb); return nextFrame; };
-  w.cancelAnimationFrame = id => frames.delete(id);
-  w.gsap = { registerPlugin() {} };
-  w.ScrollTrigger = { create(options) {
-    const trigger = { ...options, progress: 0, kill() { triggers.splice(triggers.indexOf(trigger), 1); } };
-    triggers.push(trigger);
-    return trigger;
-  } };
-  w.eval(script);
-  d.dispatchEvent(new w.Event('DOMContentLoaded'));
-  function tick() {
-    time += 1000 / 60;
-    const callbacks = [...frames.values()];
-    frames.clear();
-    callbacks.forEach(fn => fn(time));
-  }
-  function settle() {
-    for (let i = 0; i < 400 && frames.size; i++) tick();
-    assert.equal(frames.size, 0, 'Artwork should settle without a permanent animation loop');
-  }
-  function go(trigger, progress, start, end) {
-    scroll = start + (end - start) * progress;
-    trigger.direction = Math.sign(progress - trigger.progress);
-    Object.assign(trigger, { progress, start, end });
-    trigger.onUpdate(trigger);
-    tick();
-  }
-  settle();
-  return {
-    host, flight, canvas, showcase, vials, film, movie, photoHeight, centerY,
-    heroScroll: p => go(triggers.find(t => t.trigger === host), p, 0, heroHeight),
-    stageScroll: p => go(triggers.find(t => t.pin), p, heroHeight, heroHeight + height * 1.45),
-    reveal: () => showcase.pureDepthFrame.reveal,
-    seekDone() { seeking = false; movie.dispatchEvent(new w.Event('seeked')); tick(); },
-    load() { ready = true; pair.dispatchEvent(new w.Event('load')); movie.dispatchEvent(new w.Event('loadeddata')); tick(); },
-    key(value) { orbit.dispatchEvent(new w.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true })); tick(); },
-    reduce() { media.matches = true; media.dispatchEvent(new w.Event('change')); tick(); },
-    settle, close: () => w.close()
+  let observed, notify;
+  w.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(element) { observed = element; }
+    disconnect() { observed = null; }
   };
+  const animations = [];
+  w.HTMLElement.prototype.animate = function(frames, timing) {
+    const animation = {element:this, frames, timing, cancel() { this.oncancel(); }};
+    animations.push(animation);
+    return animation;
+  };
+  function intersect(visible) {
+    if (observed) notify([{target:observed, isIntersecting:visible}]);
+  }
+  function layout(heroRect, cardRect) {
+    art.getBoundingClientRect = () => heroRect;
+    grid.querySelector('.oc-photo').getBoundingClientRect = () => cardRect;
+  }
+  w.eval(script);
+  assert.equal(observed, grid);
+  return {w, grid, animations, intersect, layout, preference};
 }
 
-test('one hero vial travels to the real first slot and follows the same poses in reverse', () => {
-  for (const [width, height] of rectangles) {
-    const f = fixture(width, height);
-    try {
-      f.heroScroll(.42);
-      const midway = f.flight.style.transform;
-      assert.equal(f.flight.hidden, false);
-      assert.equal(f.showcase.hasAttribute('data-vial-handoff'), true);
-      assert.equal(f.canvas.style.visibility, 'visible');
-      f.heroScroll(.72);
-      const photo = f.flight.querySelector('img');
-      const surface = () => [f.flight.style.transform, f.canvas.style.opacity, photo.style.opacity];
-      const turning = surface();
-      const [, sx, sy] = f.flight.style.transform.match(/scale\(([-.\d]+),([-.\d]+)\)/);
-      const diameter = Number(sx) * f.canvas.width, length = Number(sy) * f.canvas.height;
-      assert.ok(diameter / length > .30, 'The turning bottle retains a cylindrical silhouette');
-      assert.ok(Number(photo.style.opacity) > 0 && Number(photo.style.opacity) < 1);
-      assert.ok(Math.abs(Number(f.canvas.style.opacity) + Number(photo.style.opacity) - 1) < .002);
-      if (width <= 760) assert.ok(f.host.hasAttribute('data-copy-cleared'));
-      f.heroScroll(.9999);
-      const [x, y] = translation(f.flight);
-      const scale = f.flight.style.transform.match(/scale\(([-.\d]+),([-.\d]+)\)/);
-      near(x, width / 2);
-      near(y, f.centerY);
-      near(Number(scale[1]) * f.canvas.width, f.photoHeight * 365 / 863);
-      near(Number(scale[2]) * f.canvas.height, f.photoHeight);
-      assert.equal(f.flight.querySelector('img').style.visibility, 'visible');
-      f.heroScroll(1);
-      assert.equal(f.showcase.hasAttribute('data-vial-handoff'), false);
-      assert.equal(f.flight.hidden, true);
-      f.heroScroll(.72);
-      assert.deepEqual(surface(), turning);
-      f.heroScroll(.42);
-      assert.equal(f.flight.style.transform, midway);
-      f.heroScroll(0);
-      assert.equal(f.flight.hidden, true);
-      assert.equal(f.host.hasAttribute('data-copy-cleared'), false);
-    } finally { f.close(); }
-  }
+for (const [surface, heroRect, cardRect, dx, dy] of [
+  ['mobile', {left:24,width:342,bottom:160}, {left:24,top:260,width:160,height:160}, 91, -180],
+  ['desktop', {left:720,width:600,bottom:320}, {left:80,top:480,width:380,height:380}, 750, -350],
+]) {
+  test(surface + ' handoff travels from the hero edge to the first featured photo, once', t => {
+    const {grid, layout, intersect, animations} = fixture(t);
+    const photo = grid.querySelector('.oc-photo');
+    layout(heroRect, cardRect);
+    intersect(false);
+    assert.equal(animations.length, 0);
+    intersect(true);
+    assert.equal(animations.length, 1);
+    const animation = animations[0];
+    assert.equal(animation.element, photo.querySelector('.oc-object'));
+    assert.deepEqual(JSON.parse(JSON.stringify(animation.frames)), [
+      {transform:'translate(' + dx + 'px, ' + dy + 'px)', opacity:0},
+      {transform:'translate(0, 0)', opacity:1}
+    ]);
+    assert.ok(animation.timing.duration > 0 && animation.timing.duration <= 400);
+    assert.equal(animation.timing.easing, 'ease-out');
+    assert.ok(photo.hasAttribute('data-handoff'));
+    animation.onfinish();
+    assert.equal(photo.hasAttribute('data-handoff'), false);
+    intersect(false);
+    intersect(true);
+    assert.equal(animations.length, 1);
+  });
+}
+
+test('a refreshed campaign before intersection targets the newly selected card and cancels cleanly on reduced motion', t => {
+  const {w, grid, intersect, layout, animations, preference} = fixture(t);
+  const previous = grid.querySelector('.oc-photo');
+  grid.innerHTML = featuredCards(['ghk-cu:50mg']);
+  const next = grid.querySelector('.oc-photo');
+  layout({left:0,width:320,bottom:140}, {left:0,top:200,width:140,height:140});
+  intersect(true);
+  assert.equal(previous.isConnected, false);
+  assert.equal(animations.length, 1);
+  assert.equal(animations[0].element, next.querySelector('.oc-object'));
+  preference.matches = true;
+  preference.dispatchEvent(new w.Event('change'));
+  assert.equal(next.hasAttribute('data-handoff'), false);
+  assert.equal(previous.hasAttribute('data-handoff'), false);
 });
 
-test('all four products depart through the viewport as the packaging pair enters and retraces its path', () => {
-  for (const [width, height] of rectangles) {
-    const f = fixture(width, height);
-    try {
-      f.stageScroll(.55);
-      const initialY = f.vials.map(v => translation(v)[1]);
-      f.stageScroll(.68);
-      const poses = () => [f.film.style.transform, ...f.vials.map(v => v.style.transform)];
-      const midway = poses();
-      assert.equal(f.film.style.visibility, 'visible');
-      assert.equal(f.movie.style.visibility, 'hidden');
-      assert.ok(f.vials.every((v, i) => Number(v.style.opacity) > .9 && translation(v)[1] > initialY[i] + 20));
-      f.stageScroll(.9);
-      for (const vial of f.vials) {
-        const scale = Number(vial.style.transform.match(/scale\(([-.\d]+)\)/)[1]);
-        const halfDiagonal = Math.hypot(f.photoHeight, f.photoHeight * 365 / 863) / 2;
-        assert.ok(f.centerY + translation(vial)[1] - halfDiagonal * scale > height,
-          'Even the rotated top of the product clears the viewport');
-      }
-      f.stageScroll(.68);
-      assert.deepEqual(poses(), midway);
-    } finally { f.close(); }
-  }
-});
-
-test('late media catches up smoothly and a fast reverse waits for the matching decoded film pose', () => {
-  const f = fixture(390, 844, { late: true });
-  try {
-    f.stageScroll(1);
-    assert.equal(f.reveal(), 0);
-    f.load();
-    assert.ok(f.reveal() > 0 && f.reveal() < 1, 'Products remain visible as late packaging media enters');
-    f.settle();
-    assert.equal(f.movie.style.visibility, 'hidden');
-    f.seekDone();
-    assert.notEqual(f.movie.style.visibility, 'hidden');
-    f.stageScroll(.7);
-    f.stageScroll(.831);
-    assert.equal(f.movie.seeking, true);
-    assert.equal(f.movie.style.visibility, 'hidden', 'Do not paint the old end frame over the entry poster');
-    f.seekDone();
-    assert.notEqual(f.movie.style.visibility, 'hidden');
-  } finally { f.close(); }
-});
-
-test('manual selection, a fresh hero passage, and reduced motion restore the correct artwork owner', () => {
-  const f = fixture(390, 844);
-  try {
-    f.heroScroll(.85);
-    f.key('ArrowRight');
-    f.settle();
-    assert.equal(f.flight.hidden, true);
-    f.heroScroll(0);
-    f.heroScroll(.43);
-    assert.equal(f.flight.hidden, false);
-    assert.equal(f.showcase.pureDepthFrame.current, 0);
-    f.reduce();
-    assert.equal(f.flight.hidden, true);
-    assert.equal(f.showcase.hasAttribute('data-vial-handoff'), false);
-    assert.equal(f.film.style.visibility, 'hidden');
-    f.key('End');
-    f.settle();
-    assert.equal(f.showcase.querySelector('[data-stage-selected]').dataset.productId, 'glutathione');
-  } finally { f.close(); }
+test('jumping past the hero leaves the featured row immediately readable', t => {
+  const {grid, intersect, layout, animations} = fixture(t);
+  layout({left:0,width:320,bottom:-10}, {left:0,top:20,width:120,height:120});
+  intersect(true);
+  assert.equal(animations.length, 0);
+  assert.equal(grid.querySelector('[data-handoff]'), null);
+  assert.equal(grid.querySelector('.oc-photo').getAttribute('href'), '/product/nad?size=500mg');
 });

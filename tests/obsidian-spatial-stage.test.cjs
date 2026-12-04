@@ -4,117 +4,97 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
-const catalog = require('../lib/catalog.json');
-const {stage} = require('../obsidian/stage.cjs');
-const source = fs.readFileSync(require.resolve('../obsidian/stage.js'),'utf8');
+const products = require('../lib/catalog.json');
+const renderCatalog = require('../obsidian/catalog.cjs');
+const client = fs.readFileSync(require.resolve('../obsidian/catalog.js'), 'utf8');
+const product = id => products.find(p => p.id === id);
 
-function fixture({reduced = true, film = false} = {}) {
-  const dom = new JSDOM('<!doctype html><body class="ob-site">' + stage() + '</body>',{url:'https://pure.example/',runScripts:'outside-only',pretendToBeVisual:true});
-  const w=dom.window, d=w.document, frames=new Map(), triggers=[], listeners=[];
-  const orbit=d.querySelector('.ob-orbit');
-  let id=0, time=0, captured=0, currency='USD';
-  Object.defineProperties(orbit,{clientWidth:{value:390},clientHeight:{value:450}});
-  orbit.getBoundingClientRect=()=>({left:0,top:0,width:390,height:450});
-  orbit.setPointerCapture=()=>{captured++;};
-  orbit.hasPointerCapture=()=>captured>0;
-  orbit.releasePointerCapture=()=>{captured--;};
-  w.requestAnimationFrame=callback=>{frames.set(++id,callback);return id;};
-  w.cancelAnimationFrame=key=>frames.delete(key);
-  w.ResizeObserver=class {observe(){}};
-  w.matchMedia=query=>({matches:query.includes('reduced-motion') ? reduced : true,addEventListener(){}});
-  w.AltaLocale={get effectiveCurrency(){return currency;},price:cents=>'<span class="pure-price" data-usd-cents="'+cents+'"><span class="pure-price-value">'+(cents*(currency==='CAD'?1.4:1)/100).toFixed(2)+'</span></span>',onChange:fn=>listeners.push(fn)};
-  w.gsap={registerPlugin(){}};
-  w.ScrollTrigger={create:options=>{triggers.push(options);return {kill(){}};}};
-  if (film) {
-    const image=d.createElement('img');
-    Object.defineProperties(image,{complete:{value:true},naturalWidth:{value:720}});
-    d.querySelector('.ob-film').append(image);
-  }
-  w.eval(source);
-  d.dispatchEvent(new w.Event('DOMContentLoaded'));
-  function flush() {
-    let remaining=400;
-    while(frames.size&&remaining--){const current=[...frames.values()];frames.clear();time+=16.7;current.forEach(fn=>fn(time));}
-    assert.ok(remaining>0,'The carousel must settle instead of leaving a continuous animation loop');
-  }
-  flush();
-  const key=value=>{orbit.dispatchEvent(new w.KeyboardEvent('keydown',{key:value,bubbles:true,cancelable:true}));flush();};
-  const pointer=(type,x,y)=>{
-    const event=new w.MouseEvent(type,{button:0,clientX:x,clientY:y,bubbles:true,cancelable:true});
-    Object.defineProperties(event,{isPrimary:{value:true},pointerId:{value:1},pointerType:{value:'touch'}});
-    orbit.dispatchEvent(event);
-    assert.equal(event.defaultPrevented,false,'Vertical scrolling and native touch behavior must not be cancelled');
-    flush();
+function fixture(t, eligible, end = '2099-01-01T00:00:00Z') {
+  const cards = renderCatalog.featuredCards(eligible);
+  const row = '<section id="products" class="oc-catalog oc-featured" data-campaign-end="' + end +
+    '"><div class="oc-grid">' + cards + '</div></section>';
+  const dom = new JSDOM(row + renderCatalog(), {runScripts:'outside-only', url:'https://pure.example/'});
+  const w = dom.window;
+  const d = w.document;
+  const added = [];
+  t.after(() => w.close());
+  w.AltaStore = {
+    product, cart:[], image:(p,size) => '/vials/' + p.id + '/' + size,
+    money:price => price.toFixed(2), priceMarkup:price => price.toFixed(2),
+    addItems:lines => added.push(...JSON.parse(JSON.stringify(lines)))
   };
-  return {w,d,orbit,key,pointer,flush,triggers,frames,get captured(){return captured;},currency(code){currency=code;listeners.forEach(fn=>fn());},close:()=>w.close()};
+  w.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  w.HTMLDialogElement.prototype.close = function() { this.open = false; this.dispatchEvent(new w.Event('close')); };
+  w.eval(client);
+  d.dispatchEvent(new w.Event('DOMContentLoaded'));
+  function publish(campaign) {
+    w.PureCampaign = campaign;
+    w.dispatchEvent(new w.Event('pure:campaign'));
+  }
+  return {d, added, publish, section:d.querySelector('#products')};
 }
 
-test('the stage retains the approved photographs and binds every price and destination to its actual variant', () => {
-  const f=fixture();
-  try {
-    const expected=[['nad','500mg','nad-500mg.webp'],['ghk-cu','50mg','ghk-cu-50mg.webp'],['b-12','10mg','b-12-10mg.webp'],['glutathione','600mg','glutathione-600mg.webp']];
-    const specimens=[...f.d.querySelectorAll('[data-specimen]')];
-    assert.equal(specimens.length,4);
-    specimens.forEach((node,i)=>{
-      const [id,size,file]=expected[i], product=catalog.find(row=>row.id===id), variant=product.variants.find(row=>row.size===size);
-      assert.equal(node.dataset.name,product.name);
-      assert.equal(Number(node.dataset.priceCents),Math.round(variant.price*100));
-      assert.equal(node.dataset.productUrl,'/product/'+id+'?size='+size);
-      for(const image of node.querySelectorAll('img'))assert.equal(image.getAttribute('src'),'/obsidian/media/'+file);
-    });
-    assert.equal(f.d.querySelectorAll('.ob-specimen img').length,6,'The original three-part photograph and three complete photographs stay intact');
-    assert.equal(f.d.querySelector('canvas'),null);
-  } finally {f.close();}
+test('featured markup renders up to three distinct eligible products at their matching strengths and prices', () => {
+  const eligible = ['retatrutide:40mg', 'ghk-cu:100mg', 'nad:500mg', 'bpc-157:10mg', 'nad:1000mg'];
+  const root = JSDOM.fragment(renderCatalog.featuredCards(eligible));
+  const cards = [...root.querySelectorAll('[data-oc-id]')];
+  const ids = cards.map(card => card.dataset.ocId);
+  assert.equal(cards.length, 3);
+  assert.equal(new Set(ids).size, 3);
+  for (const card of cards) {
+    const p = product(card.dataset.ocId);
+    const size = card.querySelector('.oc-size').textContent;
+    const variant = p.variants.find(v => v.size === size);
+    assert.ok(eligible.includes(p.id + ':' + size));
+    assert.equal(card.querySelector('h3').textContent, p.name);
+    assert.equal(card.querySelector('[data-oc-price]').dataset.usdCents, String(Math.round(variant.price * 100)));
+    assert.equal(card.querySelector('.oc-photo').getAttribute('href'), '/product/' + p.id + '?size=' + encodeURIComponent(size));
+  }
+  assert.equal(renderCatalog.featuredCards(['unknown:1mg']), '');
+  assert.equal(renderCatalog.featuredCards([]), '');
 });
 
-test('arrow/Home/End navigation keeps product identity, selected strength, price and details in agreement', () => {
-  const f=fixture();
-  try {
-    const verify=id=>{
-      const item=f.d.querySelector('[data-product-id="'+id+'"]'), product=catalog.find(row=>row.id===id);
-      assert.equal(f.d.querySelector('[data-stage-name]').textContent,product.name);
-      assert.match(f.d.querySelector('[data-stage-size]').textContent,new RegExp(item.dataset.size));
-      assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),item.dataset.productUrl);
-      assert.equal(f.d.querySelector('[data-stage-price] [data-usd-cents]').dataset.usdCents,item.dataset.priceCents);
-      assert.equal(item.hasAttribute('data-stage-selected'),true);
-    };
-    verify('nad');
-    f.key('ArrowRight');verify('ghk-cu');
-    f.currency('CAD');
-    assert.equal(f.d.querySelector('[data-stage-currency]').textContent,'CAD estimate');
-    verify('ghk-cu');
-    f.key('End');verify('glutathione');
-    f.key('Home');verify('nad');
-    assert.match(f.d.querySelector('.ob-stage-announcement').textContent,/NAD\+.*500mg.*CAD estimate.*1 of 4/);
-    assert.equal(f.frames.size,0);
-  } finally {f.close();}
+test('changing strength from the featured row updates both copies and their cart actions', t => {
+  const {d, section, added} = fixture(t, ['ghk-cu:50mg']);
+  section.querySelector('button[data-oc-view]').click();
+  const dialog = d.querySelector('#oc-detail');
+  assert.ok(dialog.open);
+  dialog.querySelector('[data-size="100mg"]').click();
+  dialog.querySelector('[data-oc-close]').click();
+  const cards = [...d.querySelectorAll('[data-oc-id="ghk-cu"]')];
+  assert.equal(cards.length, 2);
+  for (const card of cards) {
+    assert.equal(card.querySelector('.oc-size').textContent, '100mg');
+    assert.equal(card.querySelector('.oc-photo').getAttribute('href'), '/product/ghk-cu?size=100mg');
+    card.querySelector('[data-oc-add]').click();
+  }
+  assert.deepEqual(added, Array(2).fill({id:'ghk-cu', size:'100mg', qty:1}));
 });
 
-test('vertical touch movement leaves selection and scroll alone while horizontal swipe selects the next original vial', () => {
-  const f=fixture();
-  try {
-    f.pointer('pointerdown',200,200);f.pointer('pointermove',202,250);f.pointer('pointerup',202,250);
-    assert.equal(f.captured,0);
-    assert.equal(f.d.querySelector('[data-stage-name]').textContent,catalog.find(p=>p.id==='nad').name);
-    f.pointer('pointerdown',250,200);f.pointer('pointermove',125,202);f.pointer('pointerup',125,202);
-    assert.equal(f.captured,0,'The completed swipe releases pointer capture');
-    assert.equal(f.d.querySelector('[data-stage-name]').textContent,catalog.find(p=>p.id==='ghk-cu').name);
-    assert.equal(f.orbit.style.touchAction,'pan-y pinch-zoom');
-  } finally {f.close();}
+test('the live campaign can replace featured products while a different catalog category is selected', t => {
+  const {d, section, publish, added} = fixture(t, ['nad:500mg']);
+  d.querySelector('[data-oc-filter="supplies"]').click();
+  publish({status:'active', discountPercent:25, eligible:(id,size) => id === 'bpc-157' && size === '10mg'});
+  const cards = [...section.querySelectorAll('[data-oc-id]')];
+  assert.deepEqual(cards.map(card => card.dataset.ocId), ['bpc-157']);
+  assert.equal(cards[0].hidden, false);
+  assert.equal(cards[0].querySelector('.oc-offer').textContent, 'Second unit 25% off');
+  assert.equal(d.querySelector('#catalog [data-oc-id="bpc-157"]').hidden, true);
+  assert.equal(d.querySelectorAll('[id="oc-detail"]').length, 1);
+  cards[0].querySelector('[data-oc-add]').click();
+  assert.deepEqual(added, [{id:'bpc-157',size:'10mg',qty:1}]);
+  publish({status:'inactive'});
+  assert.equal(section.hidden, true);
+  assert.equal(section.querySelectorAll('[data-oc-id]').length, 0);
 });
 
-test('the packaging film has no misleading SKU price or product link, and manual exploration restores the matching product', () => {
-  const f=fixture({reduced:false,film:true});
-  try {
-    const pinned=f.triggers.find(trigger=>trigger.pin);
-    pinned.onUpdate({progress:1});f.flush();
-    assert.equal(f.d.querySelector('.ob-showcase').dataset.stageView,'study');
-    assert.equal(f.d.querySelector('[data-stage-price-wrap]').hidden,true);
-    assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),'#catalog');
-    assert.equal(f.d.querySelector('[data-stage-size]').textContent,'Packaging study');
-    f.key('ArrowLeft');
-    assert.equal(f.d.querySelector('.ob-showcase').dataset.stageView,'product');
-    assert.equal(f.d.querySelector('[data-stage-price-wrap]').hidden,false);
-    assert.equal(f.d.querySelector('[data-stage-details]').getAttribute('href'),'/product/b-12?size=10mg');
-  } finally {f.close();}
+test('an expired build-time featured row stays hidden while campaign data is unavailable', t => {
+  const {section, publish} = fixture(t, ['nad:500mg'], '2000-01-01T00:00:00Z');
+  assert.equal(section.hidden, true);
+  publish({status:'unavailable'});
+  assert.equal(section.hidden, true);
+  publish({status:'active', holiday:{eligibleVariants:['nad:1000mg']}});
+  assert.equal(section.hidden, false);
+  assert.equal(section.querySelector('.oc-size').textContent, '1000mg');
+  assert.equal(section.querySelector('.oc-offer').textContent, 'Buy one, get one free');
 });

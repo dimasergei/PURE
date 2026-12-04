@@ -74,11 +74,12 @@ async function publishedReferencePages(){
  {
   const dom=new JSDOM(read('public-build/index.html')),d=dom.window.document;
   assert.equal(d.querySelector('#ap-main,[data-pure-home-pending],.pure-bogo-home'),null);
-  assert.equal(d.querySelector('#ob-main h1').textContent,'Cutting edge purity.');
+  assert.equal(d.querySelector('#ob-main h1').textContent,'Research peptides, documented lot by lot.');
   assert.equal(d.querySelector('.ob-primary').getAttribute('href'),'#catalog');
   assert.ok(d.querySelector('#catalog noscript a[href="/shop/browse"]'));
-  assert.equal(d.querySelectorAll('[data-oc-id]').length,catalog.length,'all products have server-rendered links and prices');
-  for(const card of d.querySelectorAll('[data-oc-id]')){
+  const catalogCards=d.querySelectorAll('#catalog [data-oc-id]');
+  assert.deepEqual([...catalogCards].map(card=>card.dataset.ocId).sort(),catalog.map(p=>p.id).sort(),'the catalog has one server-rendered card per product');
+  for(const card of catalogCards){
    const p=catalog.find(product=>product.id===card.dataset.ocId),v=p.variants[0];
    assert.equal(card.querySelector('h3').textContent,p.name);
    assert.equal(card.querySelector('[data-oc-price]').dataset.usdCents,String(Math.round(v.price*100)));
@@ -99,7 +100,14 @@ async function publishedReferencePages(){
    await tick();await tick();
    assert.deepEqual(plain(f.w.PureCampaign.holiday.eligibleVariants),campaign.eligible_variants);
    assert.equal(f.d.querySelector('[data-oc-id="ghk-cu"] .oc-offer').textContent,'Buy one, get one free');
-   assert.equal(f.d.querySelector('[data-oc-id="bpc-157"] .oc-offer').hidden,true,'only the displayed eligible strength is badged');
+   const featured=[...f.d.querySelectorAll('#products [data-oc-id]')];
+   assert.deepEqual(featured.map(card=>card.dataset.ocId+':'+card.querySelector('.oc-size').textContent).sort(),[...campaign.eligible_variants].sort(),'featured cards show the verified campaign strengths');
+   const bpc=f.d.querySelector('#catalog [data-oc-id="bpc-157"]');
+   assert.equal(bpc.querySelector('.oc-size').textContent,'10mg');
+   assert.equal(bpc.querySelector('.oc-offer').textContent,'Buy one, get one free');
+   bpc.querySelector('[data-oc-view]').click();
+   f.d.querySelector('#oc-detail [data-size="5mg"]').click();
+   assert.equal(bpc.querySelector('.oc-offer').hidden,true,'an ineligible strength has no badge');
    const request=f.requests.find(item=>item.url.includes('checkout=cart'));
    assert.deepEqual(JSON.parse(request.body).items,[{id:'bpc-157',size:'10mg',qty:1}]);
    assert.equal(f.w.AltaStore.cart.length,0,'promotion verification never adds cart items');
@@ -116,7 +124,7 @@ async function publishedReferencePages(){
  {
   const f=await open('/'),{w,d}=f;
   try{
-   const visible=()=>[...d.querySelectorAll('[data-oc-id]')].filter(card=>!card.hidden);
+   const visible=()=>[...d.querySelectorAll('#catalog [data-oc-id]')].filter(card=>!card.hidden);
    assert.equal(visible().length,4);
    d.querySelector('[data-oc-more]').click();assert.equal(visible().length,12);
    const search=d.querySelector('[data-oc-search]');change(w,search,'BPC-157','input');

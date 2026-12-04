@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {apply} = require('../obsidian/flow-depth.cjs');
 const source = fs.readFileSync(require.resolve('../obsidian/flow-depth.js'), 'utf8');
@@ -108,14 +109,55 @@ test('surface lighting batches pointer movement and cancels immediately for redu
   } finally {f.close();}
 });
 
-test('flow assets enhance customer shells once and do not attach to an administration page', () => {
-  for (const marker of ['<body class="ob-site">','<body class="ob-shell">','<body class="op-payment">','<script id="pure-checkout-finish"></script><body>','<script id="pure-account-finish"></script><body>']) {
-    const html='<!doctype html><html><head></head>'+marker+'</body></html>';
-    const enhanced=apply(html);
-    assert.match(enhanced,/href="\/obsidian\/flow-depth\.css"/);
-    assert.match(enhanced,/defer src="\/obsidian\/flow-depth\.js"/);
-    assert.equal(apply(enhanced),enhanced);
+test('flow assets attach once to the remaining customer shells before CSS consolidation', () => {
+  for (const marker of ['<body class="ob-shell">','<body class="op-payment">','<script id="pure-checkout-finish"></script><body>','<script id="pure-account-finish"></script><body>']) {
+    const enhanced = apply('<!doctype html><html><head></head>' + marker + '</body></html>');
+    assert.match(enhanced, /href="\/obsidian\/flow-depth\.css"/);
+    assert.match(enhanced, /defer src="\/obsidian\/flow-depth\.js"/);
+    assert.equal(apply(enhanced), enhanced);
   }
-  const admin='<!doctype html><html><head></head><body class="admin-page"><input value="Keep"></body></html>';
-  assert.equal(apply(admin),admin);
+  for (const classes of ['ob-site', 'ob-shell ob-store-page ob-product-page', 'admin-page']) {
+    const html = '<!doctype html><html><head></head><body class="' + classes + '"></body></html>';
+    assert.equal(apply(html), html);
+  }
+});
+
+test('compiled pages load the flow client and its bundled press feedback on the same surfaces', t => {
+  // Both builders also update a server-side template relative to their own module.
+  // Give them a private source and output tree, with access to the installed jsdom.
+  const root = fs.mkdtempSync(path.join(__dirname, '.flow-build-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const output = path.join(root, 'public-build');
+  for (const dir of ['lib', 'obsidian', 'public-build/obsidian', 'public-build/product']) {
+    fs.mkdirSync(path.join(root, dir), {recursive:true});
+  }
+  for (const file of ['flow-depth.cjs', 'flow-depth.js', 'flow-depth.css', 'surface-styles.cjs', 'tokens.css', 'browse.css']) {
+    fs.copyFileSync(require.resolve('../obsidian/' + file), path.join(root, 'obsidian', file));
+  }
+  for (const file of ['page.css', 'store-pages.css']) {
+    fs.copyFileSync(require.resolve('../obsidian/' + file), path.join(output, 'obsidian', file));
+  }
+  const shell = classes => '<!doctype html><html><head><link rel="stylesheet" href="/obsidian/page.css"></head><body class="' + classes + '"></body></html>';
+  fs.writeFileSync(path.join(root, 'lib/public-catalog-shell.html'), shell('ob-shell'));
+  const pages = [
+    ['index.html', 'ob-site', false], ['product/bpc-157.html', 'ob-shell ob-product-page', false],
+    ['account.html', 'ob-shell', true], ['pay.html', 'op-payment', true]
+  ];
+  for (const [file, classes] of pages) fs.writeFileSync(path.join(output, file), shell(classes));
+  require(path.join(root, 'obsidian/flow-depth.cjs'))(output);
+  require(path.join(root, 'obsidian/surface-styles.cjs'))(output);
+  for (const [file, , enabled] of pages) {
+    const dom = new JSDOM(fs.readFileSync(path.join(output, file), 'utf8'));
+    try {
+      const doc = dom.window.document;
+      const sheets = doc.querySelectorAll('link[rel="stylesheet"]');
+      assert.equal(sheets.length, 1, file + ' should have one surface stylesheet');
+      assert.ok(sheets[0].hasAttribute('data-surface-bundle'), file);
+      const css = fs.readFileSync(path.join(output, sheets[0].getAttribute('href')), 'utf8');
+      assert.equal(css.includes('[data-of-control][data-of-pressed]'), enabled, file + ' bundled feedback');
+      const scripts = doc.querySelectorAll('script[src="/obsidian/flow-depth.js"]');
+      assert.equal(scripts.length, Number(enabled), file + ' flow client');
+      if (enabled) assert.ok(scripts[0].defer, file);
+    } finally { dom.window.close(); }
+  }
 });
