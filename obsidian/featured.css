@@ -87,3 +87,74 @@
   .ob-featured-details .pure-price { text-align:right; }
   .ob-showcase .ob-featured-details a { justify-self:start; padding:8px 14px; }
 }
+
+/* The native strip above also provides all four product links before enhancement. */
+.ob-featured-track.is-orbit {
+  --art-height:clamp(286px,53svh,550px);
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--art-height) auto;
+  align-items:center;
+  isolation:isolate;
+  overflow:clip;
+  touch-action:pan-y pinch-zoom;
+  scroll-snap-type:none;
+  cursor:grab;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.ob-featured-track.is-orbit:active { cursor:grabbing; }
+.ob-featured-track.is-orbit::before {
+  content:'';
+  grid-area:1 / 1;
+  place-self:center;
+  width:min(80%,810px);
+  height:clamp(19px,4svh,45px);
+  border-radius:50%;
+  border:1px solid #565657;
+  border-bottom-color:#919196;
+  box-shadow:inset 0 -1px 3px #ffffff12;
+  transform:translateY(calc(var(--art-height) * .33));
+  opacity:.62;
+  pointer-events:none;
+}
+.ob-featured-track.is-orbit::after { display:none; }
+.is-orbit :is(.ob-featured-slide,.ob-featured-art) { display:contents; }
+.is-orbit .ob-featured-word {
+  position:relative;
+  grid-area:1 / 1;
+  place-self:center;
+  z-index:1;
+  font-size:clamp(76px,22vw,370px);
+  pointer-events:none;
+}
+.is-orbit .ob-featured-slide:nth-of-type(n+3) .ob-featured-word { font-size:clamp(66px,17vw,304px); }
+.is-orbit .ob-featured-vial {
+  grid-area:1 / 1;
+  place-self:center;
+  position:relative;
+  inset:auto;
+  width:min(52vw,calc(var(--art-height) * .78));
+  height:90%;
+  will-change:transform;
+}
+.is-orbit .ob-featured-details {
+  grid-area:2 / 1;
+  align-self:stretch;
+  width:min(calc(100% - 2 * var(--ob-edge)),1050px);
+  justify-self:center;
+  visibility:hidden;
+  pointer-events:none;
+  cursor:auto;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.is-orbit [data-selected] .ob-featured-details { visibility:visible; pointer-events:auto; }
+.ob-featured-controls[hidden],.ob-showcase .ob-featured-motion[hidden] { display:none; }
+@media(max-width:760px) {
+  .ob-featured-track.is-orbit { --art-height:clamp(235px,40svh,365px); }
+  .is-orbit .ob-featured-vial { width:min(56vw,calc(var(--art-height) * .79)); }
+}
+@media(max-height:550px) and (orientation:landscape) {
+  .ob-featured-track.is-orbit { --art-height:clamp(140px,43svh,210px); }
+}

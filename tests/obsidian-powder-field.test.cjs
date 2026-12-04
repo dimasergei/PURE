@@ -8,7 +8,7 @@ const script = fs.readFileSync(require.resolve('../obsidian/field.js'), 'utf8');
 test('the storefront dust gathers at the bulk anchor, disperses on exit and stops animating for reduced motion', () => {
   const dom = new JSDOM('<main><section id="bulk-orders"><div class="pg-bulk-intro"></div></section></main>', {runScripts:'outside-only', pretendToBeVisual:true});
   const w = dom.window, doc = w.document;
-  let center = 2300, pending, drawn = [];
+  let center = 2300, pending, drawn = [], filaments = 0, glints = 0;
   const preference = new w.EventTarget();
   w.matchMedia = () => preference;
   w.ResizeObserver = class { observe() {} };
@@ -18,7 +18,10 @@ test('the storefront dust gathers at the bulk anchor, disperses on exit and stop
     rect(x, y) { this.dots.push([x,y]); }
   };
   w.HTMLCanvasElement.prototype.getContext = () => ({
-    setTransform() {}, clearRect() {drawn = [];}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    setTransform() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    createRadialGradient() {return {addColorStop() {}};}, createLinearGradient() {return {addColorStop() {}};},
+    drawImage() {glints++;}, fillRect() {}, clearRect() {drawn = [];filaments = 0;glints = 0;},
+    beginPath() {}, moveTo() {}, lineTo() {}, stroke() {filaments++;},
     fill(path) { drawn.push(...path.dots); }
   });
   w.HTMLElement.prototype.getBoundingClientRect = function () {
@@ -39,10 +42,18 @@ test('the storefront dust gathers at the bulk anchor, disperses on exit and stop
     assert.ok(ambient.length > 0 && Math.max(...ambient.map(([x]) => x)) > 900);
     assert.notDeepEqual(frame(100), ambient);
     center = 400;
+    w.dispatchEvent(new w.Event('scroll'));
     const ring = frame(150);
     assert.ok(ring.length > ambient.length * 3);
     assert.ok(ring.every(([x, y]) => x > 400 && x < 810 && y > 200 && y < 600));
+    assert.equal(filaments, 16, 'the original 14 filament strips and two precessing rims');
+    assert.ok(glints >= 29, 'the original specular bloom');
+    assert.equal(pending, null, 'the formed ring follows scroll and needs no idle repaint');
+    center = 220;
+    w.dispatchEvent(new w.Event('scroll'));
+    assert.notDeepEqual(frame(155), ring, 'scroll updates the camera on the very next frame');
     center = -200;
+    w.dispatchEvent(new w.Event('scroll'));
     assert.equal(frame(200).length, ambient.length);
     preference.matches = true;
     preference.dispatchEvent(new w.Event('change'));

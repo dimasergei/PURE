@@ -5,16 +5,46 @@
   const form = document.getElementById('obc-inquiry');
   if (!partner || !form) return;
 
-  const cardStage = partner.querySelector('.obc-card-stage');
-  if (cardStage && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    cardStage.dataset.fall = 'ready';
-    const entrance = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        cardStage.dataset.fall = 'playing';
-        entrance.disconnect();
+  const stage = partner.querySelector('.obc-referral-stage');
+  const card = stage?.querySelector('.obc-referral-card');
+  if (card && window.matchMedia) {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+
+    function drawCard() {
+      frame = 0;
+      if (motion.matches) {
+        card.style.removeProperty('transform');
+        return;
       }
-    }, {threshold: 0.15});
-    entrance.observe(cardStage);
+      const rect = stage.getBoundingClientRect();
+      const height = window.innerHeight;
+      const progress = Math.max(0, Math.min(1, (.94 * height - rect.top) / (.64 * height)));
+      if (progress === 1) {
+        card.style.removeProperty('transform');
+        return;
+      }
+      const ease = progress * progress * (3 - 2 * progress);
+      const remaining = 1 - ease;
+      const landY = rect.top + rect.height / 2;
+      // Begin above the viewport, not just beyond the top edge of the glass panel.
+      const startY = -card.offsetHeight * 1.12 - progress * height * .64;
+      const x = rect.width * .12 * remaining * Math.sin(progress * Math.PI * 1.15 + .6);
+      const y = (startY - landY) * remaining;
+      const rx = -351 * remaining + 10.89 * ease;
+      const ry = -252 * remaining + 10.31 * ease;
+      const rz = 50.42 * remaining - 9.17 * ease;
+      card.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) perspective(1050px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) rotateZ(' + rz + 'deg)';
+    }
+    function requestFrame() {
+      if (!frame && !motion.matches) frame = requestAnimationFrame(drawCard);
+    }
+    drawCard();
+    if ('ResizeObserver' in window) new ResizeObserver(requestFrame).observe(stage);
+    window.addEventListener('scroll', requestFrame, {passive:true});
+    window.addEventListener('resize', requestFrame, {passive:true});
+    window.addEventListener('pageshow', drawCard);
+    motion.addEventListener?.('change', drawCard);
   }
 
   const usd = new Intl.NumberFormat('en-US', {

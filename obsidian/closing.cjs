@@ -33,8 +33,11 @@ module.exports = function closing() {
     </div>
     <div class="obc-bento">
       <div class="obc-card">
-        <div class="obc-card-stage" aria-hidden="true">
-          <div class="obc-card-fall"><div class="obc-card-object"></div><div class="scene-media" data-scene="card"></div></div>
+        <div class="obc-referral-stage" aria-hidden="true">
+          <div class="obc-referral-card">
+            <div class="obc-referral-face obc-referral-front"><img src="/obsidian/media/referral-front.webp" width="1536" height="960" alt="" decoding="async" loading="lazy"></div>
+            <div class="obc-referral-face obc-referral-back"><img src="/obsidian/media/referral-back.webp" width="1536" height="960" alt="" decoding="async" loading="lazy"></div>
+          </div>
         </div>
         <div class="obc-card-caption"><h3>Your referral link.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
         ${workflowLink('/account/partner', 'Join the program', 'obc-button')}</div>

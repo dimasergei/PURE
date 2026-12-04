@@ -38,13 +38,13 @@ function stage() {
       <div class="ob-featured-details">
         <div><small>${variant.size} · Research vial</small><h3>${product.name}</h3></div>
         <span class="pure-price pure-price-compact" data-usd-cents="${Math.round(variant.price * 100)}" data-price-code="true" data-price-base="false"><span class="pure-price-value">${usd.format(variant.price)}</span></span>
-        <a href="${url}" aria-label="View ${product.name} ${variant.size} product details">View product <span aria-hidden="true">↗</span></a>
+        <a href="${url}" aria-label="View ${product.name} ${variant.size} product details">View product</a>
       </div>
     </article>`;
   }).join('');
   return `<section class="ob-showcase" id="products" aria-labelledby="ob-stage-title" aria-roledescription="carousel">
     <div class="ob-stage-top"><div><p class="ob-kicker">Product collection</p><h2 id="ob-stage-title">In focus.</h2></div><a href="#catalog">Shop the catalog</a></div>
-    <div class="ob-featured-track" id="ob-featured-track" tabindex="0" role="group" aria-label="Featured research compounds">${slides}</div>
+    <div class="ob-featured-track" id="ob-featured-track" tabindex="0" role="group" aria-label="Featured research compounds. Swipe or use the left and right arrow keys.">${slides}</div>
     <div class="ob-stage-controls ob-featured-controls" aria-label="Change featured compound" role="group" hidden>
       <button type="button" data-step="-1" aria-controls="ob-featured-track" aria-label="Previous compound"></button>
       <span data-counter aria-hidden="true">01 / 04</span>

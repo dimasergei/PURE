@@ -17,7 +17,10 @@ function fixture() {
   const slides = [...doc.querySelectorAll('.ob-featured-slide')];
   const preference = new w.EventTarget(), connection = new w.EventTarget();
   const observers = [];
-  let offset = 0;
+  let clock = w.performance.now(), nextFrame = 0;
+  const frames = new Map();
+  w.requestAnimationFrame = callback => { frames.set(++nextFrame, callback); return nextFrame; };
+  w.cancelAnimationFrame = id => frames.delete(id);
   w.matchMedia = () => preference;
   Object.defineProperty(w.navigator, 'connection', {value:connection});
   w.IntersectionObserver = class {
@@ -25,22 +28,29 @@ function fixture() {
     observe() {}
   };
   track.getBoundingClientRect = () => ({left:0,width:500});
-  slides.forEach((slide, i) => {
-    slide.getBoundingClientRect = () => ({left:100 + i * 325 - offset,width:300});
-  });
-  track.scrollBy = ({left}) => {
-    offset += left;
-    track.dispatchEvent(new w.Event('scroll'));
-  };
+  track.setPointerCapture = () => {};
+  track.hasPointerCapture = () => false;
   return {
     doc, slides, track, preference, connection,
     open() {w.eval(script);},
     view(isIntersecting) {observers.forEach(callback => callback([{isIntersecting}]));},
     key(key) {track.dispatchEvent(new w.KeyboardEvent('keydown', {key,bubbles:true}));},
-    settle() {return new Promise(resolve => w.setTimeout(resolve, 130));},
+    settle() {
+      for (let i = 0; i < 120 && frames.size; i++) {
+        const pending = [...frames.values()];
+        frames.clear();
+        clock += 16;
+        pending.forEach(callback => callback(clock));
+      }
+      assert.equal(frames.size, 0);
+    },
+    pointer(type,x,y) {
+      const event = new w.MouseEvent(type, {clientX:x,clientY:y,button:0,bubbles:true});
+      Object.assign(event,{isPrimary:true,pointerId:4});
+      track.dispatchEvent(event);
+    },
     change(target, property, value) {target[property] = value; target.dispatchEvent(new w.Event('change'));},
     sources() {return slides.map(slide => slide.querySelector('img').getAttribute('src'));},
-    offset() {return offset;},
     close() {w.close();}
   };
 }
@@ -63,25 +73,56 @@ test('all four featured links, strengths and prices work before JavaScript and u
   } finally {f.close();}
 });
 
-test('buttons and keyboard move horizontally, keep bounds, and announce settled slides', async () => {
+test('button and keyboard advance around the complete orbit with a single accessible product link', () => {
   const f = fixture();
   try {
     f.open();
-    const back = f.doc.querySelector('[data-step="-1"]'), next = f.doc.querySelector('[data-step="1"]');
-    assert.equal(back.getAttribute('aria-disabled'), 'true');
-    next.click();
-    await f.settle();
-    assert.equal(f.offset(), 325);
+    function check(selected) {
+      f.settle();
+      const near = f.slides.find(slide => slide.hasAttribute('data-selected'));
+      assert.equal(near, f.slides[selected]);
+      const vial = near.querySelector('.ob-featured-vial');
+      assert.equal(vial.style.opacity, '1');
+      for (const slide of f.slides.filter(item => item !== near)) {
+        assert.ok(+slide.querySelector('.ob-featured-vial').style.zIndex < +vial.style.zIndex);
+        assert.equal(slide.querySelector('.ob-featured-details').inert, true);
+      }
+      assert.equal(near.querySelector('a').textContent.trim(), 'View product');
+      assert.match(f.doc.querySelector('[data-counter]').textContent, new RegExp('0' + (selected + 1) + ' / 04'));
+    }
+    check(0);
+    f.doc.querySelector('[data-step="-1"]').click();
+    check(3);
+    f.key('ArrowRight');
+    check(0);
+    f.doc.querySelector('[data-step="1"]').click();
+    check(1);
     assert.equal(f.doc.querySelector('[role=status]').textContent, 'Tirzepatide, 2 of 4');
     f.key('End');
-    await f.settle();
-    assert.equal(next.getAttribute('aria-disabled'), 'true');
-    assert.equal(f.doc.querySelector('[data-counter]').textContent, '04 / 04');
-    f.key('ArrowRight');
-    assert.equal(f.offset(), 975);
+    check(3);
     f.key('Home');
-    await f.settle();
-    assert.equal(f.doc.querySelector('[data-counter]').textContent, '01 / 04');
+    check(0);
+  } finally {f.close();}
+});
+
+test('a horizontal drag moves the vials along the projected ellipse and vertical gestures retain the selection', () => {
+  const f = fixture();
+  try {
+    f.open();
+    const vial = f.slides[0].querySelector('.ob-featured-vial');
+    const resting = vial.style.transform;
+    f.pointer('pointerdown',300,100);
+    f.pointer('pointermove',225,107);
+    assert.notEqual(vial.style.transform, resting);
+    assert.ok(+vial.style.opacity < 1);
+    f.pointer('pointerup',225,107);
+    f.settle();
+    assert.equal(f.slides[1].hasAttribute('data-selected'),true);
+    f.pointer('pointerdown',300,100);
+    f.pointer('pointermove',296,200);
+    f.pointer('pointerup',290,300);
+    f.settle();
+    assert.equal(f.slides[1].hasAttribute('data-selected'),true);
   } finally {f.close();}
 });
 
@@ -94,7 +135,7 @@ test('vials share one timed rotation while visible and respect pause, data savin
     all(poster);
     f.view(true);
     all(animation);
-    assert.equal(f.offset(), 0);
+    assert.equal(f.slides[0].hasAttribute('data-selected'), true);
     button.click();
     all(poster);
     button.click();
