@@ -29,13 +29,12 @@ module.exports = function closing() {
 <section id="partner" class="obc obc-partner" aria-labelledby="obc-partner-title">
   <div class="obc-shell">
     <div class="obc-intro">
-      <div><p class="obc-kicker">Partner program</p><h2 id="obc-partner-title">Introduce a lab.</h2></div>
+      <h2 id="obc-partner-title">Partner program</h2>
       <p>Refer a research organization to PURE. Earn on its first qualifying order and the orders that follow.</p>
     </div>
     <div class="obc-bento">
       <div class="obc-card">
-        <div class="obc-card-stage" aria-hidden="true"><div class="obc-card-object"></div></div>
-        <div class="obc-card-caption"><h3>Your referral code.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
+        <div class="obc-card-caption"><h3>Your referral code</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
         ${workflowLink('/account/partner', 'Join the program', 'obc-button')}</div>
       </div>
       <div class="obc-calculator" aria-labelledby="obc-calc-title">
@@ -62,7 +61,7 @@ module.exports = function closing() {
 <section id="contact" class="obc obc-contact" aria-labelledby="obc-contact-title">
   <div class="obc-shell obc-contact-layout">
     <div class="obc-contact-head">
-      <p class="obc-kicker">Contact us</p><h2 id="obc-contact-title">Speak with <br>PURE.</h2>
+      <h2 id="obc-contact-title">Contact PURE</h2>
       <address><a href="mailto:${email}">${email}</a><a href="tel:+1${tel}">+1 ${site.company.phone}</a></address>
     </div>
     <form class="obc-form" id="obc-inquiry" method="post">

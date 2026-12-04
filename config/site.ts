@@ -74,6 +74,8 @@ const site = {
     disclosure: 'Catalog prices are in USD. Converted catalog prices are display estimates. Card and direct USDC orders are quoted in USD. Canadian Interac is charged in CAD. Review the final currency and amount before payment.'
   },
   shipping: {
+    // Storefront wording supplied by the owner on 2026-12-04.
+    originStatement: 'Shipped from Ontario.',
     countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),
     regions: ['United States', 'Canada', 'Other eligible destinations'],
     cutoff: dispatch?.time || null, timeZone: dispatch?.time_zone || null,

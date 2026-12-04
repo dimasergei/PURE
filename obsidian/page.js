@@ -7,7 +7,6 @@
   const navLinks = [...header.querySelectorAll('[data-ob-nav]')];
   const sections = [...new Set(navLinks.map(link => document.getElementById(link.dataset.obNav)))].filter(Boolean);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const readLine = header.querySelector('.ob-readline');
 
   function closeMenu(restoreFocus = false) {
     if (panel.hidden) return;
@@ -55,8 +54,6 @@
         else link.removeAttribute('aria-current');
       }
     }
-    const range=document.documentElement.scrollHeight-innerHeight;
-    readLine.style.transform='scaleX('+Math.min(1,Math.max(0,scrollY/(range||1)))+')';
   }
   function requestNav(){
     if(!scheduled){scheduled=true;requestAnimationFrame(updateNav);}
@@ -66,115 +63,30 @@
   const main = document.querySelector('#ob-main') || document.querySelector('main');
   if (main) new ResizeObserver(requestNav).observe(main);
   updateNav();
-  // Account and service pages share the navigation, but not the home scenes.
-  if (!document.querySelector('#ob-main')) return;
-  const scenes=[...document.querySelectorAll('[data-scene]')];
-  const heroScene=scenes.find(scene=>scene.dataset.scene==='hero');
-  const heroVideo=heroScene?.querySelector('video');
-  function loadVideo(scene){
-    const video=scene.querySelector('video[data-src]');
-    if(!video||video.getAttribute('src')||(motion.matches||navigator.connection?.saveData))return;
-    video.defaultMuted=true;
-    video.muted=true;
-    video.playsInline=true;
-    video.src=video.dataset.src;
-    video.preload=scene.dataset.scene==='showcase'?'auto':'metadata';
-    video.load();
-  }
-  const molecule=document.querySelector('[data-scene="molecule"]');
-  if(molecule){
-    const model=document.createElement('div');
-    model.className='ob-molecule';
-    model.setAttribute('aria-hidden','true');
-    model.innerHTML='<b class="m-b1"></b><b class="m-b2"></b><b class="m-b3"></b><b class="m-b4"></b><i class="m-a"></i><i class="m-b"></i><i class="m-c"></i><i class="m-d"></i><i class="m-e"></i>';
-    molecule.prepend(model);
-  }
-  const sources=new IntersectionObserver(entries=>{
-    for(const {target,isIntersecting} of entries){
-      if(!isIntersecting) continue;
-      loadVideo(target);
-    }
-  },{rootMargin:'400px'});
-  const inView=new Set();
-  function play(scene){
-    const video=scene.querySelector('video');
-    if(!video || scene.dataset.scene==='showcase')return;
-    const hero=scene===heroScene;
-    const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthActive==='true';
-    const motionAllowed=!motion.matches&&!navigator.connection?.saveData;
-    if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&video.getAttribute('src')){
-      video.play().catch(()=>{});
-    }else video.pause();
-  }
-  if(heroVideo){
-    document.addEventListener('pure:depth-change',()=>play(heroScene));
-    document.addEventListener('pointerdown',event=>{
-      if(event.target.closest('[data-depth-turn]'))return;
-      if(!motion.matches&&!navigator.connection?.saveData){
-        loadVideo(heroScene);
-        play(heroScene);
-      }
-    },{once:true,passive:true});
-  }
-  const playback=new IntersectionObserver(entries=>{
-    for(const {target,isIntersecting} of entries){
-      if(isIntersecting)inView.add(target);
-      else inView.delete(target);
-      play(target);
-    }
-  },{threshold:0.05});
-  for(const scene of scenes){
-    const img=scene.querySelector('.ob-scene-poster');
-    const video=scene.querySelector('video');
-    const usePoster=()=>{if(img?.naturalWidth)scene.classList.add('ob-has-media');};
-    if(img){img.addEventListener('load',usePoster);img.addEventListener('error',()=>img.hidden=true);usePoster();}
-    if(video){
-      video.defaultMuted=true;
-      video.muted=true;
-      video.addEventListener('loadeddata',()=>{video.classList.add('ob-loaded');scene.classList.add('ob-has-media');play(scene);});
-      video.addEventListener('error',()=>{video.classList.remove('ob-loaded');if(!img?.naturalWidth)scene.classList.remove('ob-has-media');});
-      sources.observe(scene);playback.observe(scene);
-    }
-  }
-  document.addEventListener('visibilitychange',()=>scenes.forEach(play));
-  function motionPreferencesChanged(){for(const scene of scenes){sources.unobserve(scene);sources.observe(scene);play(scene);}}
-  motion.addEventListener('change',motionPreferencesChanged);
-  navigator.connection?.addEventListener?.('change',motionPreferencesChanged);
-  addEventListener('pageshow',()=>scenes.forEach(play));
-  addEventListener('focus',()=>scenes.forEach(play));
-  if(window.gsap && window.ScrollTrigger){
-    gsap.registerPlugin(ScrollTrigger);
-    const match=gsap.matchMedia();
-    match.add('(prefers-reduced-motion:no-preference)',()=>{
-      const hero=document.querySelector('.ob-hero');
-      const intro=gsap.timeline({defaults:{ease:'power3.out'}});
-      intro.from('.ob-hero h1 b',{yPercent:107,stagger:.095,duration:.94})
-        .from('.ob-hero-description,.ob-primary',{y:14,opacity:0,stagger:.08,duration:.62},.32);
-      const gate=document.querySelector('#ap-age-dialog');
-      if(gate?.open && hero.getBoundingClientRect().bottom>0){
-        intro.pause(0);
-        gate.addEventListener('close',()=>intro.play(0),{once:true});
-      }
-      const exit=gsap.timeline({scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
-      exit.to('.ob-hero-copy',{yPercent:-9,ease:'none'},0);
-      for (const scene of scenes.filter(s=>['molecule','card'].includes(s.dataset.scene))) {
-        gsap.fromTo(scene,{scale:.97,yPercent:2},{scale:1.025,yPercent:-2,ease:'none',scrollTrigger:{trigger:scene.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
-      }
-      const card=document.querySelector('.obc-card-object');
-      if(card) gsap.fromTo(card,{'--ob-sheen':'-120%'},{'--ob-sheen':'140%',ease:'none',scrollTrigger:{trigger:card.parentElement,start:'top 90%',end:'bottom 25%',scrub:true}});
-      const structure=document.querySelector('.ob-molecule');
-      if(structure) gsap.fromTo(structure,{rotation:-19},{rotation:13,ease:'none',scrollTrigger:{trigger:molecule.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
-      return ()=>intro.kill();
-    });
-    let lastHeight = document.documentElement.scrollHeight, refreshTimer;
-    const observeLayout = new ResizeObserver(()=>{
-      const height=document.documentElement.scrollHeight;
-      if(Math.abs(height-lastHeight)<2) return;
-      lastHeight=height;
-      clearTimeout(refreshTimer);
-      refreshTimer=setTimeout(()=>ScrollTrigger.refresh(),140);
-    });
-    observeLayout.observe(document.querySelector('#ob-main'));
-    document.fonts?.ready.then(()=>ScrollTrigger.refresh());
-  }
+  const hero = document.querySelector('.ob-hero-art');
+  const featured = document.querySelector('.oc-featured .oc-grid');
+  if (!hero || !featured || motion.matches || !window.IntersectionObserver) return;
+  let entrance;
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    if (motion.matches) return;
+    const target = featured.querySelector('.oc-photo');
+    const object = target?.querySelector('.oc-object');
+    const from = hero.getBoundingClientRect();
+    if (from.bottom <= 0 || !object?.animate) return;
+    const to = target.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - to.left - to.width / 2;
+    const dy = from.bottom - to.top - to.height / 2;
+    target.dataset.handoff = '';
+    entrance = object.animate([
+      {transform:`translate(${dx}px, ${dy}px)`, opacity:0},
+      {transform:'translate(0, 0)', opacity:1}
+    ], {duration:320, easing:'ease-out'});
+    entrance.onfinish = entrance.oncancel = () => { delete target.dataset.handoff; };
+  }, {threshold:.1});
+  observer.observe(featured);
+  motion.addEventListener('change', () => {
+    if (motion.matches) { observer.disconnect(); entrance?.cancel(); }
+  });
 })();

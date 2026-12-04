@@ -1,18 +1,20 @@
 (() => {
   'use strict';
   function start() {
-    const root = document.querySelector('.oc-catalog');
+    const root = document.getElementById('catalog');
     const store = window.AltaStore;
     if (!root || !store || root.dataset.ocReady) return;
     root.dataset.ocReady = 'true';
     const find = selector => root.querySelector(selector);
     const cards = [...root.querySelectorAll('[data-oc-id]')];
+    const featured = document.getElementById('products')?.querySelector('.oc-grid');
     const detail = find('#oc-detail');
     const search = find('[data-oc-search]');
     const more = find('[data-oc-more]');
     const results = find('[data-oc-results]');
     const sizeChoices = find('[data-oc-variants]');
     const selections = new Map();
+    for (const card of featured?.children || []) selections.set(card.dataset.ocId,card.querySelector('.oc-size').textContent);
     const normalized = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g,'');
     const textById = new Map(cards.map(card => {
       const p = store.product(card.dataset.ocId);
@@ -44,7 +46,7 @@
     }
     function refreshCurrencyLabels() {
       const text = currencyLabel();
-      root.querySelectorAll('.oc-price-currency').forEach(label => {
+      document.querySelectorAll('.oc-catalog .oc-price-currency').forEach(label => {
         if (label.textContent !== text) label.textContent = text;
       });
     }
@@ -78,6 +80,40 @@
       add.firstElementChild.textContent = add.disabled ? 'Unavailable' : `Add ${v.size}`;
       add.setAttribute('aria-label',add.disabled ? `${p.name} ${v.size} unavailable` : `Add ${p.name} ${v.size} to cart`);
       updateOffer(card.querySelector('.oc-offer'),offer(p,v));
+    }
+    function refreshFeatured() {
+      if (!featured) return;
+      const section = featured.closest('section');
+      const campaign = window.PureCampaign;
+      if (!campaign || campaign.status === 'loading' || campaign.status === 'unavailable') {
+        if (Date.parse(section.dataset.campaignEnd) <= Date.now()) section.hidden = true;
+        return;
+      }
+      const next = [];
+      for (const card of cards) {
+        const p = store.product(card.dataset.ocId);
+        const v = p?.variants.find(variant => offer(p,variant));
+        if (v) {
+          if (!offer(p,selected(p))) selections.set(p.id,v.size);
+          next.push(card);
+        }
+        if (next.length === 3) break;
+      }
+      const same = next.length === featured.children.length &&
+        next.every((card, index) => featured.children[index].dataset.ocId === card.dataset.ocId);
+      if (!same) {
+        featured.replaceChildren(...next.map(card => {
+          const copy = card.cloneNode(true);
+          copy.hidden = false;
+          return copy;
+        }));
+      }
+      section.hidden = !next.length;
+    }
+    function refreshCards() {
+      refreshFeatured();
+      cards.forEach(updateCard);
+      for (const card of featured?.children || []) updateCard(card);
     }
     function filter() {
       const terms = search.value.trim().split(/\s+/).map(normalized).filter(Boolean);
@@ -151,7 +187,7 @@
       const count = store.cart.reduce((sum,line) => sum + line.qty,0);
       find('[data-oc-cart-count]').textContent = count ? `(${count})` : '';
     }
-    root.addEventListener('click',event => {
+    function handleClick(event) {
       const el = event.target.closest('a,button');
       if (!el) {
         if (event.target === detail) {
@@ -169,7 +205,10 @@
       else if (el.parentNode === sizeChoices && activeProduct) {
         selections.set(activeProduct.id,el.dataset.size);
         find('[data-oc-detail-status]').textContent = '';
-        renderDetail(); updateCard(cards.find(card => card.dataset.ocId === activeProduct.id));
+        renderDetail();
+        for (const card of [...cards,...(featured?.children || [])]) {
+          if (card.dataset.ocId === activeProduct.id) updateCard(card);
+        }
       } else if (el.hasAttribute('data-oc-close')) detail.close();
       else if (el.hasAttribute('data-commerce-open')) {
         find('.oc-feedback').hidden = true;
@@ -183,7 +222,9 @@
         limit += 8; filter();
         if (event.detail === 0) firstHidden.find(card => !card.hidden)?.querySelector('[data-oc-view]')?.focus({preventScroll:true});
       }
-    });
+    }
+    root.addEventListener('click',handleClick);
+    featured?.addEventListener('click',handleClick);
     window.addEventListener('pure:quick-view',event => {
       const p = store.product(event.detail?.id);
       if (!p || !detail.showModal) return;
@@ -193,9 +234,9 @@
     detail.addEventListener('close',() => { if (!detail.open) activeProduct = null; });
     search.addEventListener('input',() => { limit = 4; filter(); });
     window.addEventListener('alta:cart',updateCount);
-    window.addEventListener('pure:campaign',() => { cards.forEach(updateCard); renderDetail(); });
+    window.addEventListener('pure:campaign',() => { refreshCards(); renderDetail(); });
     window.AltaLocale?.onChange(refreshCurrencyLabels);
-    filter(); cards.forEach(updateCard); updateCount();
+    filter(); refreshCards(); updateCount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});
   else start();

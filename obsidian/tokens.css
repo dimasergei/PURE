@@ -1,0 +1,66 @@
+@font-face {
+  font-family: Inter;
+  src: url('/assets/fonts/inter-variable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --ob-font: Inter, sans-serif;
+  --ob-display: clamp(40px, 4.4vw, 56px);
+  --ob-section: clamp(19px, 1.8vw, 22px);
+  --ob-body: clamp(14px, 1.2vw, 15px);
+  --ob-ui: 13px;
+  --ob-micro: 10.5px;
+  --ob-display-tracking: -.035em;
+  --ob-section-tracking: -.02em;
+  --ob-micro-tracking: .13em;
+  --ob-body-leading: 1.55;
+  --ob-heading-weight: 600;
+  --ob-ink: #0a0a0a;
+  --ob-white: #fff;
+  --ob-surface: #fafafa;
+  --ob-line: #f0f0f0;
+  --ob-edge-ink: #8a8a8a;
+  --ob-body-ink: #555;
+  --ob-accent: #1646a0;
+  --ob-space-1: 8px;
+  --ob-space-2: 16px;
+  --ob-space-3: 24px;
+  --ob-space-4: 32px;
+  --ob-space-5: 40px;
+  --ob-space-6: 48px;
+  --ob-section-space: 96px;
+  --ob-max: 1280px;
+  --ob-edge: 24px;
+  --ob-gap: 12px;
+  --ob-columns: 12;
+  --ob-width: min(var(--ob-max), calc(100% - 2 * var(--ob-edge)));
+  --ob-header: 64px;
+  --ob-control: 48px;
+  --ob-radius: 8px;
+  --ob-buy-shadow: 0 -8px 24px rgb(10 10 10 / .08);
+  --ob-motion: 200ms ease-out;
+}
+
+@media (max-width: 1023px) {
+  :root { --ob-section-space: 64px; }
+}
+@media (max-width: 767px) {
+  :root { --ob-columns: 4; --ob-section-space: 48px; --ob-header: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ob-motion: 0s; }
+}
+
+/* The legacy brand sheet assigns Archivo directly to most HTML elements. */
+html:root body:is(.ob-site,.ob-store-page),
+html:root body.ob-site #ob-main *,
+html:root body.ob-store-page > main,
+html:root body.ob-store-page > main *,
+html:root body.ob-product-page > #ap-main *,
+html:root body:is(.ob-site,.ob-shell) :is(.ob-header,.obc-footer,#ap-age-dialog),
+html:root body:is(.ob-site,.ob-shell) :is(.ob-header,.obc-footer,#ap-age-dialog) * {
+  font-family:var(--ob-font)!important;
+}

@@ -257,7 +257,6 @@ body.ap-site [data-pure-home-hero] .nl-trust { column-gap: 8px; }
 @media (forced-colors: active) {
   [data-pure-home-hero] .nl-trust > div + div::before { border-inline-start: 1px solid CanvasText; background: none; }
 }
-body.ap-site:has([data-pure-home-pending], [data-pure-home-hero].pure-sale-cta-visible) .spin-save-shortcut { visibility: hidden; }
 
 @media (max-width: 767px) {
   :is(.pure-bogo-hero, .pure-home-entry) {
@@ -774,4 +773,3 @@ html:root body.ap-site .pure-floating-shop:focus-visible { outline: 2px solid #1
 }
 
 body.ap-site:has(.pure-floating-shop) .ap-footer { padding-block-end: calc(86px + env(safe-area-inset-bottom)); }
-body.ap-site:has(#ap-compare-bar:not([hidden])) .pure-floating-shop { inset-block-end: calc(80px + env(safe-area-inset-bottom)); }

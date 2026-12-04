@@ -23,7 +23,7 @@ fs.writeFileSync('workspace-v2.js',workspace);
 // Extend navigation to the real operations inbox without modifying order workflows.
 for(const file of ['admin-operations-overview.html']){let html=fs.readFileSync(file,'utf8');if(!html.includes('href="/admin-operations.html"'))html=html.replace('</main>','<p><a href="/admin-operations.html">Requests & operating readiness →</a></p></main>');fs.writeFileSync(file,html);}
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
-const retiredFiles=new Set(['offers.html']);
+const retiredFiles=new Set(['offers.html','spin-and-save.html','spin-save.css','spin-save.js']);
 for(const entry of fs.readdirSync(root,{withFileTypes:true}))if(entry.isFile()&&!retiredFiles.has(entry.name)&&/\.(html|css|js)$/.test(entry.name))fs.copyFileSync(entry.name,path.join(out,entry.name));
 function copyImages(dir){if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const src=path.join(dir,entry.name);if(entry.isDirectory())copyImages(src);else if(/\.(png|jpe?g|webp|svg|gif|ico)$/i.test(entry.name)){fs.mkdirSync(path.dirname(path.join(out,src)),{recursive:true});fs.copyFileSync(src,path.join(out,src));}}}
 copyImages('assets');

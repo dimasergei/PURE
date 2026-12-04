@@ -20,7 +20,7 @@
   function setupBulk(store, pricing) {
     const form = $('#pg-bulk-form');
     const {compound, strength, quantity} = form.elements;
-    const exact = $('#pg-bulk-exact');
+    const readout = $('#pg-bulk-qty-readout');
     const guidance = $('#pg-bulk-guidance');
     const status = $('#pg-bulk-status');
     const key = 'ap-bulk-draft-v2';
@@ -35,12 +35,20 @@
     let order = [];
     let validOrder = false;
     let inFlight = false;
-    const validQuantity = () => exact.value.trim() !== '' && Number.isSafeInteger(Number(exact.value)) && Number(exact.value) >= 1 && Number(exact.value) <= 100;
+    const validQuantity = () => Number.isSafeInteger(quantity.valueAsNumber) && quantity.valueAsNumber >= 1 && quantity.valueAsNumber <= 100;
     const active = () => compound.value && validQuantity() ? {id:compound.value, size:strength.value, qty:Number(quantity.value)} : null;
-    function syncQuantity() {
-      exact.value = quantity.value;
-      exact.removeAttribute('aria-invalid');
-      exact.setCustomValidity('');
+    function setQuantity(value) {
+      quantity.value = value;
+      quantity.removeAttribute('aria-invalid');
+      quantity.setCustomValidity('');
+    }
+    function showQuantity(total, showMinimum) {
+      if (!compound.value) readout.value = '—';
+      else if (!validQuantity()) readout.value = 'Enter 1–100';
+      else if (showMinimum) {
+        const progress = Math.min(total, minimum);
+        readout.value = total + ' units · ' + progress + ' of ' + minimum + ' toward the compound minimum';
+      } else readout.value = total + ' units';
     }
     function fillStrengths(selected) {
       const list = sizes(store.product(compound.value));
@@ -50,14 +58,13 @@
     }
     if (restored) {
       compound.value = restored.id;
-      quantity.value = restored.qty;
+      setQuantity(restored.qty);
       fillStrengths(restored.size);
     }
     compound.insertBefore(makeOption('Choose another compound', ''), compound.firstChild);
     if (!restored) compound.selectedIndex = Array.from(compound.options).findIndex(o => o.defaultSelected);
     if (!compound.value) compound.selectedIndex = 1;
     fillStrengths(restored?.size);
-    syncQuantity();
 
     function estimate() {
       const line = active();
@@ -76,12 +83,12 @@
       const units = [...counts.values()].reduce((a,b) => a+b, 0);
       $('#pg-bulk-total').innerHTML = compound.value && !validQuantity() ? '—' : store.priceMarkup((gross-savings)/100);
       $('#pg-bulk-saving').innerHTML = compound.value && !validQuantity() ? '' : validOrder ? (savings ? `Save ${store.priceMarkup(savings/100)} on ${units} units.` : `Volume pricing starts at ${minimum} units per compound.`) : order.length ? 'Use up to 100 units per strength and 60 order lines.' : 'Choose a compound to begin.';
-      $('#pg-bulk-qty-readout').textContent = validQuantity() ? quantity.value + ' units' : 'Enter 1–100';
+      showQuantity(counts.get(compound.value) || 0, false);
       $('#pg-add-line').disabled = !line || !validOrder || order.length >= 60;
       const underMinimum = [...counts.entries()].filter(([,units]) => units < minimum);
       form.querySelector('[type="submit"]').disabled = !validOrder || underMinimum.length > 0 || inFlight;
       guidance.textContent = compound.value && !validQuantity() ? 'Enter a whole quantity from 1 to 100.' : underMinimum.length ? underMinimum.map(([id,units]) => `Add ${minimum-units} more ${store.product(id).name} ${minimum-units === 1 ? 'unit' : 'units'} to reach the ${minimum}-unit minimum.`).join(' ') : '';
-      exact.disabled = quantity.disabled = !compound.value;
+      quantity.disabled = !compound.value;
       for (const button of form.querySelectorAll('[data-pg-qty-step]')) {
         button.disabled = !compound.value || validQuantity() && (Number(button.dataset.pgQtyStep) < 0 ? Number(quantity.value) <= 1 : Number(quantity.value) >= 100);
       }
@@ -106,25 +113,27 @@
     }
     for (const button of document.querySelectorAll('[data-pg-tier]')) button.addEventListener('click', () => {
       if (!compound.value) {compound.selectedIndex = 1; fillStrengths();}
-      quantity.value = button.dataset.pgTier; syncQuantity(); update(true);
+      setQuantity(button.dataset.pgTier); update(true);
     });
     compound.addEventListener('change', () => {fillStrengths(); update(true);});
     strength.addEventListener('change', () => update(true));
-    quantity.addEventListener('input', () => {syncQuantity(); update(true);});
-    exact.addEventListener('input', () => {
+    quantity.addEventListener('input', () => {
       const valid = validQuantity();
-      exact.setAttribute('aria-invalid', String(!valid));
-      exact.setCustomValidity(valid ? '' : 'Enter a whole quantity from 1 to 100.');
-      if (valid) quantity.value = exact.value;
+      quantity.setAttribute('aria-invalid', String(!valid));
+      quantity.setCustomValidity(valid ? '' : 'Enter a whole quantity from 1 to 100.');
       update(true);
     });
+    quantity.addEventListener('blur', () => {
+      const total = order.reduce((sum,row) => sum + (row.id === compound.value ? row.qty : 0), 0);
+      showQuantity(total, true);
+    });
     for (const button of form.querySelectorAll('[data-pg-qty-step]')) button.addEventListener('click', () => {
-      quantity.value = Math.max(1, Math.min(100, Number(quantity.value) + Number(button.dataset.pgQtyStep)));
-      syncQuantity(); update(true);
+      setQuantity(Math.max(1, Math.min(100, Math.trunc(Number(quantity.value)) + Number(button.dataset.pgQtyStep))));
+      update(true);
     });
     $('#pg-add-line').addEventListener('click', () => {
       if (!validOrder || !active()) return;
-      extra = order.map(packed); compound.value = ''; quantity.value = minimum; syncQuantity(); fillStrengths(); update(true); compound.focus();
+      extra = order.map(packed); compound.value = ''; setQuantity(minimum); fillStrengths(); update(true); compound.focus();
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();

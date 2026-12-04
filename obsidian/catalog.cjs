@@ -12,8 +12,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&
 const arrow = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg>';
 const down = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M8 2v12m-5-5 5 5 5-5"/></svg>';
 
-function card(p, index) {
-  const v = p.variants[0];
+function card(p, index, v = p.variants[0]) {
   const img = photoIndex.get(p.id + ':' + v.size);
   const href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
   return `<article class="oc-item" data-oc-id="${escape(p.id)}"${index >= 4 ? ' hidden' : ''}>
@@ -33,13 +32,13 @@ function card(p, index) {
 module.exports = function catalog() {
   return `<section id="catalog" class="oc-catalog" aria-labelledby="oc-catalog-title">
     <svg width="0" height="0" aria-hidden="true" focusable="false" class="oc-mask"><defs><clipPath id="oc-vial-outline" clipPathUnits="objectBoundingBox"><path d="M.499 .080 C.605 .080 .692 .093 .703 .121 L.704 .167 Q.701 .181 .687 .186 L.688 .241 Q.685 .259 .645 .268 L.644 .300 Q.704 .319 .722 .375 L.723 .847 Q.720 .880 .679 .884 Q.5 .899 .319 .884 Q.275 .881 .274 .850 L.279 .379 Q.289 .325 .355 .301 L.355 .270 Q.312 .260 .311 .244 L.312 .185 Q.295 .183 .295 .168 L.296 .121 Q.312 .083 .499 .080Z"/></clipPath></defs></svg>
-    <div class="oc-wrap"><div class="oc-head"><h2 id="oc-catalog-title">The catalog<span>.</span></h2>
+    <div class="oc-wrap"><div class="oc-head"><h2 id="oc-catalog-title">The catalog</h2>
       <a class="oc-cart-link" href="/cart" data-commerce-open>View cart <span data-oc-cart-count></span><span aria-hidden="true">${arrow}</span></a></div>
     <div class="oc-toolbar"><div class="oc-filters" role="group" aria-label="Product category">
       <button type="button" data-oc-filter="all" aria-pressed="true">All materials</button><button type="button" data-oc-filter="injectables" aria-pressed="false">Compounds</button><button type="button" data-oc-filter="supplies" aria-pressed="false">Supplies</button>
     </div><label class="oc-search"><span aria-hidden="true"></span><input type="search" placeholder="Search catalog" aria-label="Search catalog by product, size or research area" maxlength="100" data-oc-search></label></div>
     <div class="oc-results-info"><span data-oc-results role="status" aria-live="polite">${products.length} products</span><span data-display-currency="note">Catalog prices in USD.</span></div>
-    <div class="oc-grid">${ordered.map(card).join('')}</div>
+    <div class="oc-grid">${ordered.map((product, index) => card(product, index)).join('')}</div>
     <div class="oc-empty" data-oc-empty hidden><p>No products match this search.</p><button type="button" class="oc-quiet" data-oc-reset>Clear filters</button></div>
     <div class="oc-more"><button type="button" data-oc-more>Show more products ${down}</button></div>
     <noscript><p><a href="/shop/browse">Browse the full catalog</a></p></noscript>
@@ -56,4 +55,15 @@ module.exports = function catalog() {
       <p data-oc-detail-status aria-live="polite" class="oc-detail-status"></p><p class="oc-ruo">${escape(facts.ruo)}</p></div></div></dialog>
       <div class="oc-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span data-oc-feedback></span><a data-commerce-open href="/cart">View cart</a></div>
     </div></section>`;
+};
+
+module.exports.featuredCards = function featuredCards(eligibleVariants) {
+  const eligible = new Set(eligibleVariants);
+  const cards = [];
+  for (const product of ordered) {
+    const variant = product.variants.find(v => eligible.has(product.id + ':' + v.size));
+    if (variant) cards.push(card(product, cards.length, variant));
+    if (cards.length === 3) break;
+  }
+  return cards.join('');
 };

@@ -8,8 +8,8 @@
   root.setAttribute('data-pure-flow-ready', '');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
-  const scope = '.ob-site,.ob-shell,.op-payment,[data-pure-account] #account-root,[data-pure-account] #monthly-main,[data-pure-finish] #account-root,#ap-cart-dialog';
-  const surfaces = '.ap-detail-image,.ap-product-image,.rd-welcome,.rd-points,.mx-card,.nlx-summary,.confirm-summary,.native-status';
+  const scope = '.ob-shell,.op-payment,[data-pure-account] #account-root,[data-pure-account] #monthly-main,[data-pure-finish] #account-root,#ap-cart-dialog';
+  const surfaces = '.ap-product-image,.rd-welcome,.rd-points,.mx-card,.nlx-summary,.confirm-summary,.native-status';
   const controls = 'button,a[href],[role="button"],.nlx-delivery-card,.nlx-payment-choice,.payment-option';
   let lit = null, point = null, frame = 0, pressed = null, pointerId = null;
 

@@ -7,13 +7,13 @@
 .pc-filters label{display:grid;gap:6px;font-weight:650;font-size:.875rem;min-width:0}
 .pc-filters input,.pc-filters select{min-height:44px;width:100%;min-width:0;padding:8px 12px;background:white;border:1px solid #92928f;color:#171717;font:inherit;border-radius:5px}
 .pc-form-actions,.pc-card-actions,.pc-pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.pc-form-actions a,.pc-pager a,.pc-compare,.pc-details summary,.pc-reports a{min-height:44px;align-content:center}
+.pc-form-actions a,.pc-pager a,.pc-details summary,.pc-reports a{min-height:44px;align-content:center}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:clamp(12px,2.3vw,28px)}
 .pc-card{min-width:0;border:1px solid #dededb;border-radius:12px;overflow:hidden}
 .pc-card>div{padding:16px}.pc-card h3,.pc-card p{margin:0 0 8px}.pc-card-actions{margin-top:12px}
 .pc-card-image img{width:100%;height:auto;aspect-ratio:1081/1455;display:block;object-fit:cover}
 .pc-pager{margin:24px 0}.pc-pager a{display:grid;place-items:center;min-width:44px;border:1px solid #aaa;border-radius:4px}
-.pc-pager a[aria-current=page]{background:#151515;color:white}.pc-compare{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.pc-pager a[aria-current=page]{background:#151515;color:white}
 .pc-details{border-block-start:1px solid #ccc;margin-block:12px;padding-block:8px}
 .pc-details summary{cursor:pointer;font-weight:700;padding:8px 0}
 .pc-table-scroll{max-width:100%;overflow-x:auto}.pc-reports{width:100%;border-collapse:collapse;text-align:left;font-size:.92rem;min-width:650px}

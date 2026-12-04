@@ -4,64 +4,34 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const header = require('./header.cjs');
-const { hero, stage } = require('./stage.cjs');
+const hero = require('./stage.cjs');
+const { checkoutCampaign } = require('../lib/campaign-window');
 const catalog = require('./catalog.cjs');
 const programs = require('./programs.cjs');
 const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
-const modules = ['page', 'stage', 'catalog', 'programs', 'selection', 'field', 'closing', 'commerce', 'depth'];
-const vendors = ['gsap.min.js', 'ScrollTrigger.min.js'];
-const sceneNames = ['hero', 'showcase', 'molecule', 'card'];
-
-function addSceneMedia(document, scenes) {
-  for (const name of sceneNames) {
-    const slot = document.querySelector('[data-scene="' + name + '"]');
-    if (!slot) throw new Error('Missing storefront scene ' + name);
-    const scene = scenes[name] || {};
-    if (scene.image) {
-      const image = document.createElement('img');
-      image.className = 'ob-scene-poster';
-      image.alt = '';
-      image.src = scene.image;
-      image.decoding = 'async';
-      if (name === 'hero') image.setAttribute('fetchpriority', 'high');
-      else image.setAttribute('loading', 'lazy');
-      slot.append(image);
-    }
-    if (scene.video) {
-      const video = document.createElement('video');
-      video.className = 'ob-scene-video';
-      video.setAttribute('muted', '');
-      video.setAttribute('playsinline', '');
-      video.setAttribute('disablepictureinpicture', '');
-      video.setAttribute('preload', 'none');
-      video.setAttribute('aria-hidden', 'true');
-      video.dataset.src = scene.video;
-      if (scene.image) video.setAttribute('poster', scene.image);
-      if (name !== 'showcase') {
-        video.setAttribute('loop', '');
-        video.setAttribute('autoplay', '');
-      }
-      slot.append(video);
-    }
-  }
-}
+const modules = ['page', 'catalog', 'programs', 'closing', 'commerce'];
 
 function build(outputDir = path.resolve('public-build')) {
   const index = path.join(outputDir, 'index.html');
   const dom = new JSDOM(fs.readFileSync(index, 'utf8'));
   const doc = dom.window.document;
   const retained = [...doc.body.querySelectorAll(
-    '#ap-age-dialog, #ap-cart-dialog, #ap-search-dialog, #ap-compare-dialog, #ap-toast, #ap-compare-bar'
+    '#ap-age-dialog, #ap-cart-dialog, #ap-search-dialog, #ap-toast'
   )];
   const currency = doc.querySelector('#currency-select')?.closest('.pure-currency-control');
-  if (retained.length !== 6 || !currency) throw new Error('The production storefront shell changed. Review dialogs and currency before publishing.');
+  if (retained.length !== 4 || !currency) throw new Error('The production storefront shell changed. Review dialogs and currency before publishing.');
   const scripts = [...doc.body.querySelectorAll('script')].filter(script => !script.hasAttribute('data-obsidian'));
   doc.head.querySelectorAll('[data-obsidian]').forEach(node => node.remove());
   require('./preview-offer.cjs')(doc);
   doc.body.className = 'ob-site';
-  doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + stage() + catalog() + programs() + closing() + '</main>';
+  const campaign = checkoutCampaign();
+  const cards = catalog.featuredCards(campaign.eligible_variants);
+  const featured = `<section class="oc-catalog oc-featured" id="products" aria-labelledby="oc-featured-title" data-campaign-end="${campaign.ends_at || ''}"${cards ? '' : ' hidden'}>
+    <div class="oc-wrap"><div class="oc-head"><h2 id="oc-featured-title">Featured products</h2></div>
+    <div class="oc-grid">${cards}</div></div></section>`;
+  doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + featured + catalog() + programs() + closing() + '</main>';
   doc.querySelector('.obc-to-top').before(currency);
   doc.body.append(...retained);
   doc.body.insertAdjacentHTML('beforeend', commerce());
@@ -83,9 +53,10 @@ function build(outputDir = path.resolve('public-build')) {
       fs.writeFileSync(page, html.replace(externalSdk, 'src="/obsidian/supabase.js"'));
     }
   }
-  fs.cpSync(path.join(__dirname, 'media'), path.join(target, 'media'), {recursive: true});
-  const scenes = JSON.parse(fs.readFileSync(path.join(__dirname, 'scenes.json'), 'utf8'));
-  addSceneMedia(doc, scenes);
+  fs.mkdirSync(path.join(target, 'media'), {recursive: true});
+  for (const image of ['hero-keyframe.webp', 'card-keyframe.webp', 'studio.webp']) {
+    fs.copyFileSync(path.join(__dirname, 'media', image), path.join(target, 'media', image));
+  }
 
   function copyAndLoad(file, source) {
     fs.copyFileSync(source, path.join(target, file));
@@ -102,38 +73,20 @@ function build(outputDir = path.resolve('public-build')) {
       doc.body.append(node);
     }
   }
-  for(const style of ['materials.css','orbit.css']) copyAndLoad(style, path.join(__dirname, style));
-  for (const file of vendors) copyAndLoad(file, require.resolve('gsap/dist/' + file));
   for (const name of modules) {
-    for (const extension of (name === 'stage' ? ['js'] : ['css', 'js'])) {
+    for (const extension of ['css', 'js']) {
       const file = name + '.' + extension;
       copyAndLoad(file, path.join(__dirname, file));
     }
   }
   commerce.prepareCheckout(outputDir);
-  require('esbuild').buildSync({
-    entryPoints: {'depth-hero':path.join(__dirname,'depth-hero.js'),'depth-stage':path.join(__dirname,'depth-stage.js')},
-    outdir:target,
-    chunkNames:'chunks/depth-[hash]',
-    bundle:true,
-    splitting:true,
-    minify:true,
-    format:'esm',
-    platform:'browser',
-    target:'es2022',
-    legalComments:'eof'
-  });
-  fs.copyFileSync(path.resolve(path.dirname(require.resolve('three')),'..','LICENSE'),path.join(target,'three-LICENSE.txt'));
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);
   require('./account-finish.cjs')(outputDir);
   require('./shell.cjs')(outputDir);
   fs.writeFileSync(index, dom.serialize());
   require('./flow-depth.cjs')(outputDir);
-  // The responsive review surface is available only on private preview builds.
-  if (process.env.VERCEL_ENV === 'preview') {
-    fs.copyFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'motion-review.html'), path.join(outputDir, '__motion-review.html'));
-  }
+  require('./surface-styles.cjs')(outputDir);
   dom.window.close();
 }
 

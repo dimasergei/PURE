@@ -49,7 +49,7 @@ module.exports = function buildPolicyLayout(outputDirectory) {
   });
   const footer = shell.querySelector('.ap-footer');
   if (!footer) throw Error('Shared PURE policy shell is missing its footer');
-  const controls = ['#ap-search-dialog', '#ap-cart-dialog', '#ap-compare-dialog', '#ap-toast', '#ap-compare-bar']
+  const controls = ['#ap-search-dialog', '#ap-cart-dialog', '#ap-toast']
     .map(selector => shell.querySelector(selector)).filter(Boolean);
   const styles = [...shell.querySelectorAll('link[rel="stylesheet"]')];
   const scripts = [...shell.querySelectorAll('script[src]')].filter(script => {

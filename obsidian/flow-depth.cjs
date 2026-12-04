@@ -7,6 +7,7 @@ const path = require('node:path');
 // Account routes share account.html, including all dynamically rendered tabs.
 function apply(source) {
   if (source.includes('data-pure-flow')) return source;
+  if (/<body\b[^>]*\bclass="[^"]*\b(?:ob-site|ob-product-page)\b/.test(source)) return source;
   const customerPage = /class="[^"]*\b(?:ob-site|ob-shell|op-payment)\b/.test(source)
     || /id="pure-(?:checkout|account)-finish"/.test(source);
   if (!customerPage) return source;

@@ -14,13 +14,6 @@ function enterAccount() {
   const aliases = { purchases: 'orders', tracking: 'orders' };
   const tab = monthly ? 'subscription' : matches[1] || 'overview';
   html.dataset.pureAccount = aliases[tab] || tab;
-  for (const name of ['account-finish.css','account-views.css']) {
-    const sheet = document.createElement('link');
-    sheet.rel = 'stylesheet';
-    sheet.href = '/obsidian/' + name;
-    sheet.setAttribute('blocking','render');
-    document.head.append(sheet);
-  }
   const client = document.createElement('script');
   client.src = '/obsidian/account-finish.js';
   document.head.append(client);
@@ -39,7 +32,9 @@ module.exports = function finishAccount(outputDir) {
     const source = fs.readFileSync(filename,'utf8');
     if (source.includes('id="pure-account-finish"')) continue;
     if (!source.includes('</head>')) throw Error('Missing account document head in '+file);
-    const assets = '<script id="pure-account-finish">(' + enterAccount.toString() + ')()</script>';
+    // Both sheets are scoped to the account route markers set by enterAccount.
+    const styles = '<link rel="stylesheet" href="/obsidian/account-finish.css"><link rel="stylesheet" href="/obsidian/account-views.css">';
+    const assets = styles + '<script id="pure-account-finish">(' + enterAccount.toString() + ')()</script>';
     fs.writeFileSync(filename,source.replace('</head>',assets+'</head>'));
   }
 };

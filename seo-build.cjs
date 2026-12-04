@@ -110,7 +110,6 @@ const pages = {
     'Website Terms and Conditions',
     'Read the terms for using PURE’s website, ordering research-use-only materials and accessing account features.'
   ],
-  '/spin-and-save': ['Spin & Save', 'View the availability and terms of the PURE Spin & Save promotion.'],
   '/404': ['Page Not Found', 'Find your way back to the PURE catalog or contact support about an unavailable page.']
 };
 
@@ -123,7 +122,7 @@ const homeShare = {
   width: 1024,
   height: 1024
 };
-const noindex = new Set(['/404', '/spin-and-save']);
+const noindex = new Set(['/404']);
 const pixelRoutes = new Set(['/', '/shop', '/bulk-orders', '/coas', '/about']);
 const pixelPageViewTag = String.raw`<script id="pure-meta-pixel">
 (function () {
