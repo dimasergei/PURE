@@ -32,6 +32,13 @@
     background:#141416; border-color:#36363a; color:#ededf0;
   }
   html:root body.ob-content-page :is(.pure-track-intro,.pure-track-help) :is(h1,h2,h3,p,a) { color:#d3d3d8; }
+  .ob-content-page .pc-page .oc-mask { position:absolute; pointer-events:none; }
+  .ob-content-page .pc-card-image {
+    display:block;
+    background:radial-gradient(ellipse at 44% 42%,rgb(255 255 255 / .045),transparent 72%);
+  }
+  .ob-content-page .pc-card-image img[src^="/assets/products-pure/"] { clip-path:url(#oc-vial-outline); }
+  .ob-content-page .pc-card :is(h3 a, p, strong, .pc-compare) { color:#ededee; }
   html:root body.ob-content-page .pure-track-form,
   html:root body.ob-content-page :is(.pc-filters,.pc-preview) { color:#151515; }
   html:root body.ob-content-page .pc-reports thead { background:#171719; color:#ededf0; }

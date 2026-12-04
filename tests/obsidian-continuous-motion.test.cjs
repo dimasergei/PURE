@@ -7,7 +7,7 @@ const {JSDOM} = require('jsdom');
 const {stage} = require('../obsidian/stage.cjs');
 const script = fs.readFileSync(require.resolve('../obsidian/stage.js'), 'utf8');
 
-test('ordinary vertical scrolling keeps the current product and leaves the rotating artwork to its own clock', () => {
+test('ordinary vertical scrolling leaves the product, orbit and glass pose at rest', () => {
   const dom = new JSDOM(stage(), {runScripts:'outside-only', pretendToBeVisual:true});
   try {
     const w = dom.window, doc = w.document, track = doc.querySelector('#ob-featured-track');
@@ -18,14 +18,14 @@ test('ordinary vertical scrolling keeps the current product and leaves the rotat
     track.scrollBy = () => {horizontalMoves++;};
     w.eval(script);
     const vial = track.querySelector('img');
-    const turning = vial.src;
-    assert.match(turning, /featured-glass-turn\.webp$/);
+    const resting = vial.closest('.ob-featured-vial').style.cssText;
+    assert.match(vial.src, /featured-glass-poses\.webp$/);
     for (const delta of [100,300,-200]) {
       const wheel = new w.WheelEvent('wheel', {deltaY:delta,bubbles:true,cancelable:true});
       track.dispatchEvent(wheel);
       assert.equal(wheel.defaultPrevented, false);
       w.dispatchEvent(new w.Event('scroll'));
-      assert.equal(vial.src, turning);
+      assert.equal(vial.closest('.ob-featured-vial').style.cssText, resting);
     }
     assert.equal(horizontalMoves, 0);
     assert.equal(doc.querySelector('[data-counter]').textContent, '01 / 04');

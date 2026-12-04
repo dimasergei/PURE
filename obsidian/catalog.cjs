@@ -1,6 +1,7 @@
 'use strict';
 
 const products = require('../lib/catalog.json');
+const vialOutline = require('../lib/catalog-vial-outline.cjs');
 const photos = require('../assets/products-pure/manifest.json');
 const photoIndex = new Map(photos.map(p => [p.product_id + ':' + p.size, '/' + p.file]));
 const featured = ['ghk-cu', 'nad', 'bpc-157', 'glutathione'];
@@ -14,7 +15,7 @@ function card(p, index) {
   const v = p.variants[0];
   const img = photoIndex.get(p.id + ':' + v.size);
   const href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
-  return `<article class="oc-item" data-oc-id="${escape(p.id)}"${index >= 4 ? ' hidden' : ''}>
+  return `<article class="oc-item ob-glass" data-oc-id="${escape(p.id)}"${index >= 4 ? ' hidden' : ''}>
     <a class="oc-photo" href="${href}" data-oc-view aria-haspopup="dialog" aria-label="View ${escape(p.name)} options">
       <span class="oc-sku">${escape(p.sku_code)}</span>
       <span class="oc-object"><img src="${escape(img)}" width="1081" height="1455" loading="lazy" decoding="async" alt="${escape(p.name+' '+v.size+' PURE vial')}"></span>
@@ -30,18 +31,18 @@ function card(p, index) {
 
 module.exports = function catalog() {
   return `<section id="catalog" class="oc-catalog" aria-labelledby="oc-catalog-title">
-    <svg width="0" height="0" aria-hidden="true" focusable="false" class="oc-mask"><defs><clipPath id="oc-vial-outline" clipPathUnits="objectBoundingBox"><path d="M.499 .080 C.605 .080 .692 .093 .703 .121 L.704 .167 Q.701 .181 .687 .186 L.688 .241 Q.685 .259 .645 .268 L.644 .300 Q.704 .319 .722 .375 L.723 .847 Q.720 .880 .679 .884 Q.5 .899 .319 .884 Q.275 .881 .274 .850 L.279 .379 Q.289 .325 .355 .301 L.355 .270 Q.312 .260 .311 .244 L.312 .185 Q.295 .183 .295 .168 L.296 .121 Q.312 .083 .499 .080Z"/></clipPath></defs></svg>
+    ${vialOutline}
     <div class="oc-wrap"><div class="oc-head"><h2 id="oc-catalog-title">The catalog<span>.</span></h2>
       <a class="oc-cart-link" href="/cart" data-commerce-open>View cart <span data-oc-cart-count></span><span aria-hidden="true">${arrow}</span></a></div>
     <div class="oc-toolbar"><div class="oc-filters" role="group" aria-label="Product category">
       <button type="button" data-oc-filter="all" aria-pressed="true">All materials</button><button type="button" data-oc-filter="injectables" aria-pressed="false">Compounds</button><button type="button" data-oc-filter="supplies" aria-pressed="false">Supplies</button>
     </div><label class="oc-search"><span aria-hidden="true"></span><input type="search" placeholder="Search catalog" aria-label="Search catalog by product, size or research area" maxlength="100" data-oc-search></label></div>
-    <div class="oc-results-info"><span data-oc-results role="status" aria-live="polite">${products.length} products</span><span data-display-currency="note">Catalog prices in USD.</span></div>
+    <span class="ap-sr" data-oc-results role="status" aria-live="polite">${products.length} products</span>
     <div class="oc-grid">${ordered.map(card).join('')}</div>
     <div class="oc-empty" data-oc-empty hidden><p>No products match this search.</p><button type="button" class="oc-quiet" data-oc-reset>Clear filters</button></div>
     <div class="oc-more"><button type="button" data-oc-more>Show all products ${down}</button></div>
     <noscript><p><a href="/shop/browse">Browse the full catalog</a></p></noscript>
-    <dialog class="oc-detail" id="oc-detail" aria-labelledby="oc-detail-title"><div class="oc-detail-inner">
+    <dialog class="oc-detail ob-glass" id="oc-detail" aria-labelledby="oc-detail-title"><div class="oc-detail-inner">
       <div class="oc-detail-photo"><span class="oc-sku" data-oc-detail-sku></span><span class="oc-object"><img alt="" width="1081" height="1455" data-oc-detail-image></span></div>
       <button class="oc-close" type="button" data-oc-close aria-label="Close product details">×</button>
       <div class="oc-detail-body"><p class="oc-area" data-oc-area></p><h3 id="oc-detail-title"></h3><p class="oc-blurb" data-oc-blurb></p>

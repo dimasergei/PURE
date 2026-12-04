@@ -14,25 +14,32 @@
   const words = slides.map(slide => slide.querySelector('.ob-featured-word'));
   const panels = slides.map(slide => slide.querySelector('.ob-featured-details'));
   let current = 0, target = 0, active = -1;
-  let width = 0, frame = 0, previousTime = 0, drag = null, wheelTimer = 0;
+  let width = 0, artHeight = 0, frame = 0, previousTime = 0, drag = null, wheelTimer = 0;
 
   function paint() {
-    const spread = Math.min(width * .30, 392);
+    const nearest = wrap(Math.round(current));
+    const radius = Math.min(width * .36, 363);
     slides.forEach((slide, i) => {
       const distance = wrap(i - current + count / 2) - count / 2;
-      const angle = distance * 2 * Math.PI / count;
-      const side = Math.sin(angle);
+      const phase = wrap(i - current) / count;
+      const angle = phase * 2 * Math.PI;
       const depth = (1 - Math.cos(angle)) / 2;
-      // The original projected ellipse puts the near vial in front of the side pair.
-      const x = spread * side;
-      const y = -depth * Math.min(width * .09, 42);
-      vials[i].style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + (1 - depth * .50).toFixed(4) + ')';
+      // Project the orbit towards the camera. Near and far vials exchange depth as they cross.
+      const scale = .69 / (1 - .31 * Math.cos(angle));
+      const x = radius * Math.sin(angle) * scale + Math.min(width * .095, 72) * depth;
+      const y = artHeight * (.055 - .255 * depth);
+      vials[i].style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + scale.toFixed(4) + ')';
       vials[i].style.zIndex = String(4 + Math.round(80 * (1 - depth)));
-      vials[i].style.opacity = ((1 - depth * .86) * Math.min(1, (1 - depth) * 4)).toFixed(3);
-      words[i].style.opacity = Math.max(0, 1 - Math.abs(distance)).toFixed(3);
-      words[i].style.transform = 'translateX(' + (distance * 10).toFixed(2) + '%)';
+      vials[i].style.opacity = (1 - depth * .43).toFixed(3);
+      // The eight-by-eight still sheet samples the glass from the original orbit.
+      // Every orbital angle has a fixed lighting and tilt, including when motion stops.
+      const pose = Math.round(phase * 64) % 64;
+      vials[i].style.setProperty('--pose-x', -(pose % 8) * 12.5 + '%');
+      vials[i].style.setProperty('--pose-y', -Math.floor(pose / 8) * 12.5 + '%');
+      // Keep the active name readable even when the user holds two vials halfway across.
+      words[i].style.opacity = i === nearest ? String(1 - .24 * Math.abs(distance)) : '0';
+      words[i].style.transform = 'translateX(' + (Math.sin(distance * 2 * Math.PI) * 3).toFixed(2) + '%)';
     });
-    const nearest = wrap(Math.round(current));
     if (active === nearest) return;
     const focused = panels.some(panel => panel.contains(document.activeElement));
     active = nearest;
@@ -64,6 +71,7 @@
   }
   function measure() {
     width = track.getBoundingClientRect().width;
+    artHeight = parseFloat(getComputedStyle(track).gridTemplateRows) || 0;
     paint();
   }
   for (const button of controls.querySelectorAll('[data-step]')) {
@@ -128,31 +136,4 @@
   measure();
   if ('ResizeObserver' in window) new ResizeObserver(measure).observe(track);
   else window.addEventListener('resize', measure, {passive:true});
-
-  const motionButton = controls.querySelector('.ob-featured-motion');
-  const connection = navigator.connection;
-  let inView = false, paused = false;
-  function play() {
-    const allowed = !reduced.matches && !connection?.saveData;
-    motionButton.hidden = !allowed;
-    const playing = allowed && inView && !document.hidden && !paused;
-    const src = '/obsidian/media/featured-glass' + (playing ? '-turn' : '') + '.webp';
-    for (const vial of vials) {
-      const image = vial.querySelector('img');
-      if (image.getAttribute('src') !== src) image.src = src;
-    }
-  }
-  motionButton.addEventListener('click', () => {
-    paused = !paused;
-    motionButton.setAttribute('aria-pressed', String(paused));
-    motionButton.setAttribute('aria-label', paused ? 'Resume vial rotation' : 'Pause vial rotation');
-    play();
-  });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; play(); }).observe(track);
-  } else inView = true;
-  reduced.addEventListener('change', play);
-  connection?.addEventListener?.('change', play);
-  document.addEventListener('visibilitychange', play);
-  play();
 })();

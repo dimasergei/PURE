@@ -33,7 +33,7 @@ function stage() {
     return `<article class="ob-featured-slide" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${featured.length}" data-product-id="${id}">
       <div class="ob-featured-art" aria-hidden="true">
         <span class="ob-featured-word">${backdrop}</span>
-        <span class="ob-featured-vial"><img src="/obsidian/media/featured-glass.webp" width="350" height="432" alt="" loading="lazy" decoding="async" draggable="false"></span>
+        <span class="ob-featured-vial"><img src="/obsidian/media/featured-glass-poses.webp" width="2144" height="2648" alt="" loading="lazy" decoding="async" draggable="false"></span>
       </div>
       <div class="ob-featured-details">
         <div><small>${variant.size} · Research vial</small><h3>${product.name}</h3></div>
@@ -49,7 +49,6 @@ function stage() {
       <button type="button" data-step="-1" aria-controls="ob-featured-track" aria-label="Previous compound"></button>
       <span data-counter aria-hidden="true">01 / 04</span>
       <button type="button" data-step="1" aria-controls="ob-featured-track" aria-label="Next compound"></button>
-      <button type="button" class="ob-featured-motion" aria-label="Pause vial rotation" aria-pressed="false" hidden></button>
     </div>
     <span class="ob-featured-announcement" role="status" aria-atomic="true"></span>
   </section>`;

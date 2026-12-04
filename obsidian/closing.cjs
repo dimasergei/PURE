@@ -32,7 +32,7 @@ module.exports = function closing() {
       <p>Refer a research organization to PURE. Earn on its first qualifying order and the orders that follow.</p>
     </div>
     <div class="obc-bento">
-      <div class="obc-card">
+      <div class="obc-card ob-glass">
         <div class="obc-referral-stage" aria-hidden="true">
           <div class="obc-referral-card">
             <div class="obc-referral-face obc-referral-front"><img src="/obsidian/media/referral-front.webp" width="1536" height="960" alt="" decoding="async" loading="lazy"></div>
@@ -42,7 +42,7 @@ module.exports = function closing() {
         <div class="obc-card-caption"><h3>Your referral link.</h3><p>Free enrollment. A personal link and a dashboard to track your commissions.</p>
         ${workflowLink('/account/partner', 'Join the program', 'obc-button')}</div>
       </div>
-      <div class="obc-calculator" aria-labelledby="obc-calc-title">
+      <div class="obc-calculator ob-glass" aria-labelledby="obc-calc-title">
         <div class="obc-calc-top"><h3 id="obc-calc-title">Commission estimate</h3><span>USD</span></div>
         <div class="obc-rates">
           <div><strong>${percentage(partner.first_order_bps)}</strong><span>First qualifying order</span></div>

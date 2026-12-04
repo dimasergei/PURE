@@ -40,7 +40,7 @@
     if (!form || !art || !region || document.querySelector('.ps-assembly')) return;
     const side = document.createElement('div'); side.className = 'ps-side';
     art.before(side); side.append(art);
-    const figure = document.createElement('figure'); figure.className = 'ps-assembly'; figure.hidden = true;
+    const figure = document.createElement('figure'); figure.className = 'ps-assembly ob-glass'; figure.hidden = true;
     const caption = document.createElement('figcaption');
     const heading = document.createElement('strong'), setNumber = document.createElement('span');
     caption.append(heading,setNumber);
