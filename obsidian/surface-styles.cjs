@@ -88,9 +88,13 @@ module.exports = function buildSurfaceStyles(output) {
       const css = node.localName === 'link' ? sheet(new URL(node.href)) : absoluteResources(node.textContent, base);
       return node.media ? '@media ' + node.media + ' {\n' + css + '\n}' : css;
     });
-    const surface = relative === 'index.html' ? 'home' : relative.startsWith('product/') ? 'product' : 'customer';
+    let surface = 'customer';
+    if (relative === 'index.html') surface = 'home';
+    else if (relative.startsWith('product/')) surface = 'product';
+    else if (relative === 'shop/browse') surface = 'browse';
     const chrome = nodes.some(node => node.href && new URL(node.href).pathname === '/obsidian/page.css');
     if (chrome) parts.push(tokens);
+    if (surface === 'browse') parts.push(fs.readFileSync(path.join(__dirname, 'browse.css'), 'utf8'));
     const css = parts.join('\n\n');
     const digest = createHash('sha256').update(css).digest('hex').slice(0, 16);
     const asset = surface + '-' + digest + '.css';
