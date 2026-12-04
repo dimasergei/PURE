@@ -61,7 +61,7 @@ function build(outputDir = path.resolve('public-build')) {
   doc.head.querySelectorAll('[data-obsidian]').forEach(node => node.remove());
   require('./preview-offer.cjs')(doc);
   doc.body.className = 'ob-site';
-  doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + stage() + catalog() + programs() + closing() + '</main>';
+  doc.body.innerHTML = header() + '<main id="ob-main" data-spatial-experience="true">' + hero() + stage() + catalog() + programs() + closing() + '</main>';
   doc.querySelector('.obc-to-top').before(currency);
   doc.body.append(...retained);
   doc.body.insertAdjacentHTML('beforeend', commerce());
@@ -110,9 +110,14 @@ function build(outputDir = path.resolve('public-build')) {
       copyAndLoad(file, path.join(__dirname, file));
     }
   }
+  for (const file of ['product-scene.css', 'story-scene.css']) copyAndLoad(file, path.join(__dirname, file));
   commerce.prepareCheckout(outputDir);
   require('esbuild').buildSync({
-    entryPoints: {'depth-hero':path.join(__dirname,'depth-hero.js'),'depth-stage':path.join(__dirname,'depth-stage.js')},
+    entryPoints: {
+      'depth-hero':path.join(__dirname,'depth-hero.js'),
+      'depth-stage':path.join(__dirname,'depth-stage.js'),
+      'spatial-experience':path.join(__dirname,'spatial-experience.js')
+    },
     outdir:target,
     chunkNames:'chunks/depth-[hash]',
     bundle:true,
@@ -123,6 +128,11 @@ function build(outputDir = path.resolve('public-build')) {
     target:'es2022',
     legalComments:'eof'
   });
+  const experience = doc.createElement('script');
+  experience.type = 'module';
+  experience.src = '/obsidian/spatial-experience.js';
+  experience.setAttribute('data-obsidian', '');
+  doc.body.append(experience);
   fs.copyFileSync(path.resolve(path.dirname(require.resolve('three')),'..','LICENSE'),path.join(target,'three-LICENSE.txt'));
   require('./payment-surfaces.cjs')(outputDir);
   require('./checkout-finish.cjs')(outputDir);

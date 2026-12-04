@@ -100,7 +100,7 @@
     const video=scene.querySelector('video');
     if(!video || scene.dataset.scene==='showcase')return;
     const hero=scene===heroScene;
-    const depthActive=hero&&scene.closest('.ob-hero')?.dataset.depthActive==='true';
+    const depthActive=hero&&(scene.closest('.ob-hero')?.dataset.depthActive==='true'||document.body.dataset.productSceneReady==='true');
     const motionAllowed=!motion.matches&&!navigator.connection?.saveData;
     if(inView.has(scene)&&!document.hidden&&motionAllowed&&!depthActive&&video.getAttribute('src')){
       video.play().catch(()=>{});
@@ -108,6 +108,7 @@
   }
   if(heroVideo){
     document.addEventListener('pure:depth-change',()=>play(heroScene));
+    new MutationObserver(()=>play(heroScene)).observe(document.body,{attributes:true,attributeFilter:['data-product-scene-ready']});
     document.addEventListener('pointerdown',event=>{
       if(event.target.closest('[data-depth-turn]'))return;
       if(!motion.matches&&!navigator.connection?.saveData){

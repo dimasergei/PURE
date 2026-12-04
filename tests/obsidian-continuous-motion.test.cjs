@@ -22,10 +22,11 @@ const translation = element => {
   return result.slice(1).map(Number);
 };
 
-function fixture(width, height, { late = false } = {}) {
+function fixture(width, height, { late = false, geometric = false } = {}) {
   const dom = new JSDOM('<!doctype html><div id="ob-header"></div><main>' + hero() + stage() + '</main>',
     { pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://pure.example/' });
   const w = dom.window, d = w.document, $ = selector => d.querySelector(selector);
+  if (geometric) d.body.dataset.productSceneReady='true';
   const host = $('.ob-hero'), art = $('.ob-hero-art'), flight = $('.ob-vial-flight');
   const showcase = $('.ob-showcase'), sticky = $('.ob-sticky'), orbit = $('.ob-orbit'), film = $('.ob-film');
   const vials = [...d.querySelectorAll('[data-specimen]')];
@@ -48,8 +49,8 @@ function fixture(width, height, { late = false } = {}) {
 
   const poster = d.createElement('img'), pair = d.createElement('img'), movie = d.createElement('video');
   poster.className = pair.className = 'ob-scene-poster';
-  dimensions(poster, { complete: true, naturalWidth: 1344, naturalHeight: 752 });
-  dimensions(flight.querySelector('img'), { complete: true, naturalWidth: 365, naturalHeight: 863 });
+  dimensions(poster, { complete: !geometric, naturalWidth: geometric?0:1344, naturalHeight: geometric?0:752 });
+  dimensions(flight.querySelector('img'), { complete: !geometric, naturalWidth: geometric?0:365, naturalHeight: geometric?0:863 });
   dimensions(pair, { complete: () => ready, naturalWidth: () => ready ? 1024 : 0 });
   dimensions(movie, { duration: () => ready ? 5 : NaN, readyState: () => ready ? 2 : 0, seeking: () => seeking });
   Object.defineProperty(movie, 'currentTime', { get: () => desiredTime, set: t => { desiredTime = t; seeking = true; } });
@@ -145,7 +146,23 @@ test('one hero vial travels to the real first slot and follows the same poses in
   }
 });
 
-test('all four products depart through the viewport as the packaging pair enters and retraces its path', () => {
+test('the geometric hero publishes its full handoff without waiting for poster or film pixels', () => {
+  const f=fixture(390,844,{late:true,geometric:true});
+  try {
+    f.heroScroll(.63);
+    const pose={...f.host.pureVialHandoff};
+    assert.equal(pose.progress,.63);
+    assert.ok([pose.x,pose.y,pose.width,pose.height].every(Number.isFinite));
+    assert.ok(pose.height>100);
+    f.heroScroll(.9);
+    f.heroScroll(.63);
+    assert.deepEqual({...f.host.pureVialHandoff},pose);
+    f.heroScroll(1);
+    assert.equal(f.host.pureVialHandoff,null);
+  } finally {f.close();}
+});
+
+test('all four products leave sideways at staggered times and retrace the same path', () => {
   for (const [width, height] of rectangles) {
     const f = fixture(width, height);
     try {
@@ -156,13 +173,20 @@ test('all four products depart through the viewport as the packaging pair enters
       const midway = poses();
       assert.equal(f.film.style.visibility, 'visible');
       assert.equal(f.movie.style.visibility, 'hidden');
-      assert.ok(f.vials.every((v, i) => Number(v.style.opacity) > .9 && translation(v)[1] > initialY[i] + 20));
+      assert.ok(f.vials.every((v, i) => Number(v.style.opacity) > .9 &&
+        Math.abs(translation(v)[1] - initialY[i]) < height * .08),
+        'Departures remain at the carousel height rather than dropping below it');
+      const departures=f.showcase.pureDepthFrame.poses.map(p=>p.departure);
+      assert.equal(new Set(departures.map(p=>p.toFixed(4))).size,4,
+        'Each product has a distinct, subtle departure timing');
+      assert.ok(departures.every(p=>p>0&&p<1));
       f.stageScroll(.9);
       for (const vial of f.vials) {
         const scale = Number(vial.style.transform.match(/scale\(([-.\d]+)\)/)[1]);
         const halfDiagonal = Math.hypot(f.photoHeight, f.photoHeight * 365 / 863) / 2;
-        assert.ok(f.centerY + translation(vial)[1] - halfDiagonal * scale > height,
-          'Even the rotated top of the product clears the viewport');
+        const centerX=width/2+translation(vial)[0];
+        assert.ok(centerX+halfDiagonal*scale<0 || centerX-halfDiagonal*scale>width,
+          'The complete rotating product clears one side of the viewport');
       }
       f.stageScroll(.68);
       assert.deepEqual(poses(), midway);

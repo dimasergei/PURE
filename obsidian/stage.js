@@ -43,7 +43,7 @@
     const count = vials.length;
     const wrap = i => ((i % count) + count) % count;
     let sceneProgress = 0, studyProgress = 0, scrollTrack = 0, target = 0, current = 0, speed = 0;
-    let width = 1, height = 1, riseDistance = 1, fallDistance = 1, raf = 0, stamp = 0, index = -1, drag = null;
+    let width = 1, height = 1, riseDistance = 1, raf = 0, stamp = 0, index = -1, drag = null;
     const studyStart = .55, studySeated = .83;
     let filmVideo, filmPicture, pin, wheelEnd, wheelActive = false, manual = false, announce = false;
     let readoutState, handoffTrigger, studyTrigger, flightSource;
@@ -162,6 +162,10 @@
       glow.style.opacity = objectOpacity.toFixed(3);
       // Keep all silhouettes on one ellipse, with a single shared vanishing point.
       const spread = Math.min(width * .30, 392);
+      const photoHeight = Math.min(vials[0].offsetHeight, vials[0].offsetWidth * 863 / 365);
+      const exitOrigin = current - (!manual ? Math.max(0, sceneProgress / studyStart - 1) * (count - 1) : 0);
+      const delays = [0, .095, .035, .14];
+      const poses = [];
       vials.forEach((vial, i) => {
         const distance = wrap(i - current + count / 2) - count / 2;
         const angle = distance * 2 * Math.PI / count;
@@ -173,14 +177,20 @@
         const weighted = 1 - smooth(0, .86, Math.abs(distance));
         const pressure = !reduced.matches && drag ? 1 - weighted * .018 : 1;
         const scale = (1 - recession * .50) * pressure;
-        // Split the near and far centerlines in opposite directions as the
-        // side pair follows its existing tangent. All four clear the viewport.
-        const outward = side * .82 + Math.cos(angle) * .36;
-        const x = spread * side + reveal * outward * width;
-        const y = -recession * .068 * height + reveal * fallDistance * (1 + recession * .14);
+        // Keep each exit on its original side. Subtle offsets in its release
+        // make the departures overlap naturally; there is no downward drop.
+        const departureAngle = (wrap(i - exitOrigin + count / 2) - count / 2) * 2 * Math.PI / count;
+        const outward = Math.sin(departureAngle) * .82 + Math.cos(departureAngle) * .36 >= 0 ? 1 : -1;
+        const depart = smooth(delays[i], .78 + delays[i], reveal);
+        const x = spread * side + depart * outward * (width * .78 + photoHeight * .72);
+        const y = -recession * .068 * height;
+        const yaw = -side * 15 + surfaceX * weighted * 2.4 + outward * depart * 115;
+        const pitch = -surfaceY * weighted * 1.8;
+        const roll = side * 4 + outward * depart * 11;
         vial.style.zIndex = String(10 + Math.round(80 * (1 - recession)));
         vial.style.opacity = opacity.toFixed(3);
-        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + (-side * 15 + surfaceX * weighted * 2.4).toFixed(2) + 'deg) rotateX(' + (-surfaceY * weighted * 1.8).toFixed(2) + 'deg) rotateZ(' + (side * 4 + outward * reveal * 16).toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+        vial.style.transform = 'translate3d(-50%,-50%,0) translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotateY(' + yaw.toFixed(2) + 'deg) rotateX(' + pitch.toFixed(2) + 'deg) rotateZ(' + roll.toFixed(2) + 'deg) scale(' + scale.toFixed(4) + ')';
+        poses.push({x,y,height:photoHeight * scale,yaw,pitch,roll,opacity,departure:depart});
         const word = words[i];
         word.style.opacity = (weighted * objectOpacity).toFixed(3);
         word.style.transform = 'translate3d(' + (distance * 11).toFixed(2) + '%,0,0)';
@@ -213,7 +223,7 @@
         node.style.opacity = (.46 + settled * .54).toFixed(3);
         node.style.transform = 'translate3d(0,' + ((1 - settled) * 5).toFixed(2) + 'px,0)';
       }
-      stage.pureDepthFrame = {current, progress:sceneProgress, studyProgress, reveal, assembly:assemblyProgress};
+      stage.pureDepthFrame = {current, progress:sceneProgress, studyProgress, reveal, assembly:assemblyProgress, manual, poses};
       stage.dispatchEvent(new CustomEvent('pure:stage-frame',{detail:stage.pureDepthFrame}));
     }
 
@@ -241,9 +251,10 @@
     }
 
     function step(amount) {
+      manual = true;
+      if (stage.pureDepthFrame) stage.pureDepthFrame.manual = true;
       if (hero?.hasAttribute('data-vial-handoff')) finishHandoff();
       target = Math.round(target) + amount;
-      manual = true;
       announce = true;
       requestFrame();
     }
@@ -350,6 +361,11 @@
     // These silhouettes are in the poster's 1344 × 752 coordinate space; the
     // film is framed a little wider around the cap. Capture once per passage.
     function captureHero() {
+      // Geometric artwork has its own materials and must not wait on a decoded
+      // poster or film before publishing the scroll path.
+      if (document.body.dataset.productSceneReady === 'true') {
+        return {x:134,y:59,w:214,h:605,mediaWidth:1344,mediaHeight:752};
+      }
       const video = heroArt.querySelector('video');
       const poster = heroArt.querySelector('.ob-scene-poster');
       const moving = video?.readyState >= 2 && video.videoWidth && !video.error;
@@ -382,6 +398,8 @@
       stage.removeAttribute('data-vial-handoff');
       heroArt.style.removeProperty('opacity');
       flightSource = null;
+      hero.pureVialHandoff = null;
+      hero.dispatchEvent(new CustomEvent('pure:hero-handoff', {detail:null}));
     }
 
     function handoff(self) {
@@ -416,6 +434,8 @@
       const turn = fallback ? 1 : flightPhoto.naturalWidth ? smooth(.56, 1, p) : 0;
       const face = Math.cos(turn * Math.PI);
       const x = fromX + (toX - fromX) * t, y = fromY + (toY - fromY) * t;
+      hero.pureVialHandoff = {progress:p, x, y, width:w, height:h};
+      hero.dispatchEvent(new CustomEvent('pure:hero-handoff', {detail:hero.pureVialHandoff}));
       const lean = fallback ? -9 * (1 - t) : Math.sin(t * Math.PI) * -6;
       const scaleX = w / flightCanvas.width * Math.max(.10, Math.abs(face));
       flight.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotate(' + lean.toFixed(2) + 'deg) scale(' + scaleX.toFixed(6) + ',' + (h / flightCanvas.height).toFixed(6) + ') translate(-50%,-50%)';
@@ -436,7 +456,6 @@
       const vialHeight = Math.min(vials[0].offsetHeight, vials[0].offsetWidth * 863 / 365);
       const center = (document.getElementById('ob-header')?.offsetHeight || 0) + orbit.offsetTop + height / 2;
       riseDistance = center + Math.min(width, height) * .62 + 24;
-      fallDistance = Math.max(height * .6, innerHeight - center) + vials[0].offsetHeight * .62 + 24;
       const ringHeight = bound(vialHeight * .17, 22, 72);
       orbit.style.setProperty('--ob-ring-height',ringHeight.toFixed(2) + 'px');
       orbit.style.setProperty('--ob-ring-floor',(vialHeight * .485 - ringHeight * .413).toFixed(2) + 'px');
@@ -444,6 +463,14 @@
       if (flight && handoffTrigger?.progress > 0 && handoffTrigger.progress < 1) handoff(handoffTrigger);
       requestFrame();
     }
+    document.body.addEventListener('pure:product-scene-ready', () => {
+      // A context loss can change the artwork owner midway through the flight.
+      // Recapture the fallback instead of revealing metadata-only canvas pixels.
+      flightSource = null;
+      if (handoffTrigger?.progress > 0 && handoffTrigger.progress < 1) handoff(handoffTrigger);
+      else finishHandoff();
+      requestFrame();
+    });
     function setMotionMode() {
       studyTrigger?.kill();
       studyTrigger = undefined;

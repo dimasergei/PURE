@@ -10,7 +10,8 @@ const ordered = [...featured.map(id => products.find(p => p.id === id)).filter(B
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
 
 const arrow = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg>';
-const down = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M8 2v12m-5-5 5 5 5-5"/></svg>';
+const previous = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M13 8H3m5-5L3 8l5 5"/></svg>';
+const next = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M3 8h10M8 3l5 5-5 5"/></svg>';
 
 function card(p, index) {
   const v = p.variants[0];
@@ -24,6 +25,7 @@ function card(p, index) {
     </a>
     <div class="oc-item-info"><div class="oc-offer" hidden></div>
       <h3><a data-oc-view aria-haspopup="dialog" href="${href}">${escape(p.name)}</a></h3>
+      <p class="oc-strength" data-oc-strength>${escape(v.size)}</p>
       <div class="oc-item-meta"><span data-oc-price data-usd-cents="${Math.round(v.price*100)}" data-price-code="true"><span class="pure-price-value">$${v.price.toFixed(2)} USD</span></span>
       <button type="button" data-oc-view aria-haspopup="dialog">${p.variants.length === 1 ? 'Details' : p.variants.length + ' sizes'}</button></div>
       <button type="button" data-oc-add class="oc-add" aria-label="Add ${escape(p.name+' '+v.size)} to cart"><span>Add ${escape(v.size)}</span><span aria-hidden="true">+</span></button>
@@ -31,7 +33,7 @@ function card(p, index) {
 }
 
 module.exports = function catalog() {
-  return `<section id="catalog" class="oc-catalog" aria-labelledby="oc-catalog-title">
+  return `<section id="catalog" class="oc-catalog oc-spatial-catalog" aria-labelledby="oc-catalog-title">
     <svg width="0" height="0" aria-hidden="true" focusable="false" class="oc-mask"><defs><clipPath id="oc-vial-outline" clipPathUnits="objectBoundingBox"><path d="M.499 .080 C.605 .080 .692 .093 .703 .121 L.704 .167 Q.701 .181 .687 .186 L.688 .241 Q.685 .259 .645 .268 L.644 .300 Q.704 .319 .722 .375 L.723 .847 Q.720 .880 .679 .884 Q.5 .899 .319 .884 Q.275 .881 .274 .850 L.279 .379 Q.289 .325 .355 .301 L.355 .270 Q.312 .260 .311 .244 L.312 .185 Q.295 .183 .295 .168 L.296 .121 Q.312 .083 .499 .080Z"/></clipPath></defs></svg>
     <div class="oc-wrap"><div class="oc-head"><h2 id="oc-catalog-title">The catalog<span>.</span></h2>
       <a class="oc-cart-link" href="/cart" data-commerce-open>View cart <span data-oc-cart-count></span><span aria-hidden="true">${arrow}</span></a></div>
@@ -39,9 +41,16 @@ module.exports = function catalog() {
       <button type="button" data-oc-filter="all" aria-pressed="true">All materials</button><button type="button" data-oc-filter="injectables" aria-pressed="false">Compounds</button><button type="button" data-oc-filter="supplies" aria-pressed="false">Supplies</button>
     </div><label class="oc-search"><span aria-hidden="true"></span><input type="search" placeholder="Search catalog" aria-label="Search catalog by product, size or research area" maxlength="100" data-oc-search></label></div>
     <div class="oc-results-info"><span data-oc-results role="status" aria-live="polite">${products.length} products</span><span data-display-currency="note">Catalog prices in USD.</span></div>
-    <div class="oc-grid">${ordered.map(card).join('')}</div>
+    <div class="oc-spatial-stage">
+      <div class="oc-spatial-art" aria-hidden="true"></div>
+      <div class="oc-grid" role="region" aria-roledescription="carousel" aria-label="Research materials" aria-describedby="oc-spatial-help" tabindex="0">${ordered.map(card).join('')}</div>
+    </div>
+    <div class="oc-spatial-nav" data-oc-navigation hidden>
+      <p id="oc-spatial-help">Drag or swipe to explore<span> · Use arrow keys</span></p>
+      <div class="oc-spatial-position"><button type="button" data-oc-previous aria-label="Previous product">${previous}</button><span data-oc-position aria-live="off">01 / ${ordered.length}</span><button type="button" data-oc-next aria-label="Next product">${next}</button></div>
+    </div>
     <div class="oc-empty" data-oc-empty hidden><p>No products match this search.</p><button type="button" class="oc-quiet" data-oc-reset>Clear filters</button></div>
-    <div class="oc-more"><button type="button" data-oc-more>Show more products ${down}</button></div>
+    <div class="oc-more"><a href="/shop/browse">Browse all products ${arrow}</a></div>
     <noscript><p><a href="/shop/browse">Browse the full catalog</a></p></noscript>
     <dialog class="oc-detail" id="oc-detail" aria-labelledby="oc-detail-title"><div class="oc-detail-inner">
       <div class="oc-detail-photo"><span class="oc-sku" data-oc-detail-sku></span><span class="oc-object"><img alt="" width="1081" height="1455" data-oc-detail-image></span></div>

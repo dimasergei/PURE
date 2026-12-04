@@ -10,10 +10,10 @@
   let suspended=false;
   const allowed=()=>!suspended&&!reduced.matches&&!connection?.saveData;
   const capable=()=>typeof WebGL2RenderingContext!=='undefined'&&typeof ResizeObserver!=='undefined'&&typeof IntersectionObserver!=='undefined';
-  const scenes=[
-    // Preserve the approved carousel photographs; stage.js owns their spatial motion.
+  const spatial=main.dataset.spatialExperience==='true';
+  const scenes=(spatial?[]:[
     {kind:'hero',host:main.querySelector('.ob-hero'),load:()=>import('/obsidian/depth-hero.js'),method:'mountDepthHero'}
-  ].filter(scene=>scene.host).map(scene=>({...scene,near:false,failed:false,requested:true,version:0,loading:false,controller:null,dispose:null,announced:null}));
+  ]).filter(scene=>scene.host).map(scene=>({...scene,near:false,failed:false,requested:true,version:0,loading:false,controller:null,dispose:null,announced:null}));
 
   function announce(scene){
     const ready=scene.host.dataset.depthReady==='true';
@@ -83,7 +83,7 @@
 
   // Move only artwork. Passive touch handlers never capture a gesture or cancel
   // native clicks/scrolls; a scroll-sized movement immediately releases pressure.
-  const surfaces=[...main.querySelectorAll('.oc-photo,.obc-card-stage')].map(surface=>({
+  const surfaces=(spatial?[]:[...main.querySelectorAll('.oc-photo,.obc-card-stage')]).map(surface=>({
     surface,target:surface.matches('.obc-card-stage')?surface.closest('.obc-card')||surface:surface,
     box:null,pointer:null,x:0,y:0,pressed:false,active:false
   }));

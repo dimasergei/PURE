@@ -9,7 +9,12 @@
     const cards = [...root.querySelectorAll('[data-oc-id]')];
     const detail = find('#oc-detail');
     const search = find('[data-oc-search]');
-    const more = find('[data-oc-more]');
+    const stage = find('.oc-spatial-stage');
+    const grid = find('.oc-grid');
+    const navigation = find('[data-oc-navigation]');
+    const previous = find('[data-oc-previous]');
+    const next = find('[data-oc-next]');
+    const position = find('[data-oc-position]');
     const results = find('[data-oc-results]');
     const sizeChoices = find('[data-oc-variants]');
     const selections = new Map();
@@ -18,7 +23,15 @@
       const p = store.product(card.dataset.ocId);
       return [card.dataset.ocId, normalized(p && [p.name,p.group,p.sku_code,...p.variants.map(v => v.size)].join(' '))];
     }));
-    let category = 'all', limit = 4, activeProduct, feedbackTimer;
+    let category = 'all', activeProduct, feedbackTimer;
+    let matching = [], current = 0, target = 0, animation = 0, drag = null, ignoreClickUntil = 0;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const wrap = (value, length) => length ? ((value % length) + length) % length : 0;
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const cardControls = new Map(cards.map(card => [card, [...card.querySelectorAll('a,button')]]));
+    root.dataset.spatialCatalogUi = 'true';
+    navigation.hidden = false;
+    find('.oc-more').hidden = true;
 
     const documentation = find('[data-oc-documentation]');
     const fullDetails = find('[data-oc-full-detail]');
@@ -67,6 +80,7 @@
       if (img.getAttribute('src') !== src) img.src = src;
       img.alt = `${p.name} ${v.size} PURE vial`;
       card.querySelector('.oc-size').textContent = v.size;
+      card.querySelector('[data-oc-strength]').textContent = v.size;
       for (const link of card.querySelectorAll('a[data-oc-view]')) link.href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
       const price = card.querySelector('[data-oc-price]');
       price.dataset.usdCents = String(Math.round(v.price*100));
@@ -79,18 +93,94 @@
       add.setAttribute('aria-label',add.disabled ? `${p.name} ${v.size} unavailable` : `Add ${p.name} ${v.size} to cart`);
       updateOffer(card.querySelector('.oc-offer'),offer(p,v));
     }
+    function layout() {
+      const width = stage.clientWidth || window.innerWidth || 1024;
+      const height = stage.clientHeight || (width < 600 ? 560 : 620);
+      const mobile = width < 600;
+      const vialHeight = Math.min(mobile ? 304 : 352, height * .57);
+      const gap = mobile ? width * .37 : Math.min(310, width * .245);
+      const selectedIndex = wrap(Math.round(target), matching.length);
+      const state = {width, height, selectedIndex, total:matching.length, items:[]};
+      const visible = new Set();
+      const candidates = matching.map((card, index) => {
+        let distance = index - current;
+        if (matching.length > 1) distance -= Math.round(distance / matching.length) * matching.length;
+        return {card,index,distance};
+      }).sort((a,b) => Math.abs(a.distance) - Math.abs(b.distance)).slice(0,5);
+      for (const {card,index,distance} of candidates) {
+        if (Math.abs(distance) > 2.55) continue;
+        const p = store.product(card.dataset.ocId);
+        const v = selected(p);
+        const depth = Math.min(Math.abs(distance), 2.5);
+        const scale = 1 / (1 + depth * .3);
+        const photoHeight = vialHeight * scale;
+        const x = width / 2 + distance * gap;
+        const y = 38 + vialHeight / 2 - depth * 30;
+        const itemWidth = mobile ? Math.min(216, width * .56) : 264;
+        const selectedNow = index === selectedIndex;
+        const opacity = clamp(1 - depth * .17, .35, 1);
+        visible.add(card);
+        card.hidden = false;
+        card.dataset.ocSelected = String(selectedNow);
+        card.setAttribute('role','group');
+        card.setAttribute('aria-roledescription','slide');
+        card.setAttribute('aria-label',`${index + 1} of ${matching.length}: ${p.name}, ${v.size}`);
+        card.style.cssText = `--oc-item-width:${itemWidth}px;--oc-photo-height:${photoHeight}px;--oc-label-width:${selectedNow ? itemWidth : mobile ? 110 : 190}px;--oc-yaw:${-distance * 12}deg;--oc-roll:${distance * -3}deg;left:${x}px;top:${y - photoHeight / 2}px;opacity:${opacity};z-index:${10 - Math.round(depth * 2)};`;
+        for (const control of cardControls.get(card)) {
+          if (selectedNow) control.removeAttribute('tabindex');
+          else control.setAttribute('tabindex','-1');
+        }
+        state.items.push({id:p.id,name:p.name,size:v.size,sku:p.sku_code || '',x,y,height:photoHeight,
+          yaw:-distance * .24,roll:distance * -.045,opacity,selected:selectedNow});
+      }
+      for (const card of cards) if (!visible.has(card)) {
+        card.hidden = true; card.dataset.ocSelected = 'false';
+      }
+      const count = matching.length;
+      position.textContent = `${count ? String(selectedIndex + 1).padStart(2,'0') : '00'} / ${String(count).padStart(2,'0')}`;
+      previous.disabled = next.disabled = count < 2;
+      stage.hidden = !count;
+      navigation.hidden = !count;
+      root.pureSpatialCatalog = state;
+      root.dispatchEvent(new CustomEvent('pure:catalog-frame',{bubbles:true,detail:state}));
+    }
+    function animate() {
+      animation = 0;
+      current += (target - current) * .19;
+      if (Math.abs(target - current) < .003) current = target;
+      layout();
+      if (current !== target) animation = requestAnimationFrame(animate);
+    }
+    function moveTo(value, immediate = false) {
+      if (!matching.length) return;
+      target = Math.round(value);
+      if (Math.abs(target - current) > matching.length / 2) target -= Math.round((target - current) / matching.length) * matching.length;
+      const selectedIndex = wrap(target, matching.length);
+      const product = store.product(matching[selectedIndex].dataset.ocId);
+      results.textContent = `${selectedIndex + 1} of ${matching.length} products · ${product.name}`;
+      if (immediate || motionPreference.matches || typeof requestAnimationFrame !== 'function') {
+        if (animation) cancelAnimationFrame(animation);
+        animation = 0; current = target; layout();
+      } else if (!animation) animation = requestAnimationFrame(animate);
+    }
+    function selectCard(card) {
+      const index = matching.indexOf(card);
+      if (index < 0) return;
+      let distance = index - current;
+      if (matching.length > 1) distance -= Math.round(distance / matching.length) * matching.length;
+      moveTo(current + distance);
+    }
     function filter() {
       const terms = search.value.trim().split(/\s+/).map(normalized).filter(Boolean);
-      const matching = cards.filter(card => {
+      matching = cards.filter(card => {
         const p = store.product(card.dataset.ocId);
         return p && (category === 'all' || p.category === category) && terms.every(term => textById.get(p.id).includes(term));
       });
-      const shown = new Set(matching.slice(0,limit));
-      for (const card of cards) card.hidden = !shown.has(card);
-      more.parentElement.hidden = shown.size >= matching.length;
       find('[data-oc-empty]').hidden = matching.length > 0;
-      results.textContent = matching.length ? `Showing ${shown.size} of ${matching.length} ${matching.length === 1 ? 'product' : 'products'}` : '0 products';
+      results.textContent = matching.length ? `${matching.length} ${matching.length === 1 ? 'product' : 'products'} · ${store.product(matching[0].dataset.ocId).name}` : '0 products';
       for (const button of root.querySelectorAll('[data-oc-filter]')) button.setAttribute('aria-pressed',String(button.dataset.ocFilter === category));
+      if (animation) cancelAnimationFrame(animation);
+      animation = 0; current = target = 0; layout();
     }
     function renderDetail() {
       const p = activeProduct;
@@ -151,6 +241,18 @@
       const count = store.cart.reduce((sum,line) => sum + line.qty,0);
       find('[data-oc-cart-count]').textContent = count ? `(${count})` : '';
     }
+    // Commerce handles product links during document capture. Resolve only
+    // drag completion and neighbor selection before that handler sees a link.
+    window.addEventListener('click',event => {
+      if (!stage.contains(event.target)) return;
+      if (performance.now() < ignoreClickUntil) {
+        event.preventDefault(); event.stopImmediatePropagation(); return;
+      }
+      const item = event.target.closest('[data-oc-id]');
+      if (item && item.dataset.ocSelected === 'false' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault(); event.stopImmediatePropagation(); selectCard(item);
+      }
+    },true);
     root.addEventListener('click',event => {
       const el = event.target.closest('a,button');
       if (!el) {
@@ -169,33 +271,81 @@
       else if (el.parentNode === sizeChoices && activeProduct) {
         selections.set(activeProduct.id,el.dataset.size);
         find('[data-oc-detail-status]').textContent = '';
-        renderDetail(); updateCard(cards.find(card => card.dataset.ocId === activeProduct.id));
+        renderDetail(); updateCard(cards.find(card => card.dataset.ocId === activeProduct.id)); layout();
       } else if (el.hasAttribute('data-oc-close')) detail.close();
       else if (el.hasAttribute('data-commerce-open')) {
         find('.oc-feedback').hidden = true;
         if (detail.open) detail.close();
       } else if (el.hasAttribute('data-oc-filter')) {
-        category = el.dataset.ocFilter; limit = 4; filter();
+        category = el.dataset.ocFilter; filter();
       } else if (el.hasAttribute('data-oc-reset')) {
-        category = 'all'; search.value = ''; limit = 4; filter(); search.focus();
-      } else if (el === more) {
-        const firstHidden = cards.filter(card => card.hidden);
-        limit += 8; filter();
-        if (event.detail === 0) firstHidden.find(card => !card.hidden)?.querySelector('[data-oc-view]')?.focus({preventScroll:true});
-      }
+        category = 'all'; search.value = ''; filter(); search.focus();
+      } else if (el === previous) moveTo(target - 1);
+      else if (el === next) moveTo(target + 1);
     });
     window.addEventListener('pure:quick-view',event => {
       const p = store.product(event.detail?.id);
       if (!p || !detail.showModal) return;
       if (p.variants.some(v => v.size === event.detail.size)) selections.set(p.id,event.detail.size);
+      updateCard(cards.find(card => card.dataset.ocId === p.id)); layout();
       openDetail(p); event.preventDefault();
     });
     detail.addEventListener('close',() => { if (!detail.open) activeProduct = null; });
-    search.addEventListener('input',() => { limit = 4; filter(); });
+    search.addEventListener('input',filter);
+    grid.addEventListener('keydown',event => {
+      if (event.target.matches('input,textarea,select') || event.altKey || event.ctrlKey || event.metaKey) return;
+      let value;
+      if (event.key === 'ArrowRight') value = target + 1;
+      else if (event.key === 'ArrowLeft') value = target - 1;
+      else if (event.key === 'Home') value = 0;
+      else if (event.key === 'End') value = matching.length - 1;
+      else return;
+      event.preventDefault(); moveTo(value);
+      if (event.target !== grid) grid.focus({preventScroll:true});
+    });
+    grid.addEventListener('pointerdown',event => {
+      if (matching.length < 2 || event.isPrimary === false || event.button > 0 || event.target.closest('button,.oc-item-info')) return;
+      drag = {id:event.pointerId,x:event.clientX,y:event.clientY,start:current,locked:false};
+    });
+    grid.addEventListener('pointermove',event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.locked) {
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+        drag.locked = true;
+        if (animation) cancelAnimationFrame(animation);
+        animation = 0; grid.setPointerCapture?.(event.pointerId);
+        grid.classList.add('is-dragging');
+      }
+      if (event.cancelable) event.preventDefault();
+      const width = stage.clientWidth || window.innerWidth || 1024;
+      const gap = width < 600 ? width * .37 : Math.min(310,width * .245);
+      current = drag.start - dx / gap;
+      target = Math.round(current); layout();
+    });
+    function finishDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      const saved = drag; drag = null;
+      grid.classList.remove('is-dragging');
+      if (!saved.locked) return;
+      if (grid.hasPointerCapture?.(event.pointerId)) grid.releasePointerCapture(event.pointerId);
+      ignoreClickUntil = performance.now() + 400;
+      const dx = event.clientX - saved.x;
+      const delta = event.type === 'pointercancel' ? Math.round(current - saved.start) :
+        Math.abs(dx) > 28 ? Math.sign(-dx) * Math.max(1,Math.round(Math.abs(current - saved.start))) : 0;
+      moveTo(saved.start + delta);
+    }
+    grid.addEventListener('pointerup',finishDrag);
+    grid.addEventListener('pointercancel',finishDrag);
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(layout) : null;
+    if (resizeObserver) resizeObserver.observe(stage);
+    else window.addEventListener('resize',layout,{passive:true});
+    motionPreference.addEventListener?.('change',() => { if (motionPreference.matches) moveTo(target,true); });
     window.addEventListener('alta:cart',updateCount);
-    window.addEventListener('pure:campaign',() => { cards.forEach(updateCard); renderDetail(); });
+    window.addEventListener('pure:campaign',() => { cards.forEach(updateCard); renderDetail(); layout(); });
     window.AltaLocale?.onChange(refreshCurrencyLabels);
-    filter(); cards.forEach(updateCard); updateCount();
+    cards.forEach(updateCard); filter(); updateCount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});
   else start();

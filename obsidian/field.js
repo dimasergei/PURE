@@ -56,6 +56,8 @@
 
   const ink=['#3a3b3e','#636467','#929398','#adaeb2','#d1d2d4','#f7f7f5'];
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const main=document.querySelector('#ob-main');
+  let superseded=main?.dataset.storyReady==='true';
   let width=0,height=0,scale=1,visible=false,raf=0,last=NaN;
   let sceneWidth=0,sceneHeight=0,sceneX=0,sceneY=0;
 
@@ -78,11 +80,11 @@
     schedule();
   }
   function schedule() {
-    if (visible && !document.hidden && !raf) raf=requestAnimationFrame(draw);
+    if (!superseded && visible && !document.hidden && !raf) raf=requestAnimationFrame(draw);
   }
   function draw() {
     raf=0;
-    if (!visible || document.hidden || width < 2 || height < 2) return;
+    if (superseded || !visible || document.hidden || width < 2 || height < 2) return;
     const rect=anchor.getBoundingClientRect();
     const vh=window.innerHeight;
     const progress=reduce.matches ? .40 : clamp((vh*.71-rect.top)/(vh*.64+sceneHeight*.60),0,1);
@@ -209,6 +211,15 @@
     ctx.globalAlpha=1;
   }
 
+  if (main) new MutationObserver(()=>{
+    const next=main.dataset.storyReady==='true';
+    if (next===superseded) return;
+    superseded=next;
+    canvas.style.visibility=next?'hidden':'';
+    if (raf) {cancelAnimationFrame(raf);raf=0;}
+    last=NaN;
+    if (!next) schedule();
+  }).observe(main,{attributes:true,attributeFilter:['data-story-ready']});
   new IntersectionObserver(entries=>{
     visible=entries[0].isIntersecting;
     if (visible) schedule();

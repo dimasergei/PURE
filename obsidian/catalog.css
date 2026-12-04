@@ -108,3 +108,60 @@ body:has(.oc-feedback:not([hidden]),.oc-detail[open]) #ap-toast { visibility:hid
 
 .oc-catalog .oc-arrow { width:14px; height:14px; display:block; flex:none; stroke:currentColor; fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 .oc-more button { display:inline-flex; align-items:center; justify-content:center; gap:12px; }
+
+/* Product names and prices belong to the floating objects, not to display tiles. */
+.oc-strength { margin:7px 0 5px; color:#b9b9c1; font-size:.8rem; line-height:1.35; }
+.oc-more a { display:inline-flex; align-items:center; gap:12px; min-height:44px; font-size:.85rem; text-decoration:underline; text-underline-offset:4px; }
+.oc-spatial-catalog { --oc-gutter:clamp(20px,5vw,86px); background:transparent; }
+.oc-spatial-catalog .oc-wrap { position:relative; z-index:3; }
+.oc-spatial-art { display:none; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-spatial-stage { position:relative; height:620px; width:calc(100% + 2 * var(--oc-gutter)); margin-inline:calc(-1 * var(--oc-gutter)); overflow:hidden; overflow:clip; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-grid { display:block; position:absolute; inset:0; width:100%; height:100%; touch-action:pan-y pinch-zoom; cursor:grab; user-select:none; -webkit-user-select:none; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-grid.is-dragging { cursor:grabbing; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item { position:absolute; display:block; width:var(--oc-item-width,264px); min-width:0; margin:0; border:0; border-radius:0; background:transparent; transform:translateX(-50%); will-change:left,top; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo { display:block; width:100%; height:var(--oc-photo-height,352px); aspect-ratio:auto; overflow:visible; background:none; border:0; border-radius:0; box-shadow:none; isolation:auto; transform:none; cursor:inherit; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo::before,
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo :is(.oc-sku,.oc-size,.oc-expand) { display:none; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo .oc-object { inset:0; height:100%; width:100%; filter:drop-shadow(0 12px 16px #0008); transform:rotate(var(--oc-roll,0deg)) rotateY(var(--oc-yaw,0deg)); transition:none; pointer-events:none; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo .oc-object img { height:122%; top:-9.7%; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item-info { position:relative; left:50%; transform:translateX(-50%); width:var(--oc-label-width,264px); padding:22px 0 0; text-align:center; text-shadow:0 2px 16px #000; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item h3 { font-size:27px; line-height:1.05; letter-spacing:-.045em; font-weight:500; overflow-wrap:normal; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-strength { margin:8px 0 3px; font-size:.8rem; letter-spacing:.025em; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item-meta { justify-content:center; gap:13px; padding:0; font-size:1rem; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-price-display { justify-content:center; gap:3px 5px; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item-meta [data-oc-price] { color:#e5e5e9; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-price-currency { color:#b5b5be; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item-meta button { font-size:.77rem; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item .oc-add { width:min(100%,216px); min-height:44px; margin:5px auto 0; border:1px solid #8a8a9459; border-radius:50px; padding:0 16px; font-size:.83rem; background:#06060880; backdrop-filter:blur(8px); }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] h3 { font-size:17px; line-height:1.15; letter-spacing:-.02em; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] .oc-strength { font-size:.74rem; margin-top:6px; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] .oc-item-meta { font-size:.81rem; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] :is(.oc-add,.oc-offer,.oc-item-meta button) { display:none; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] { cursor:pointer; }
+.oc-spatial-catalog[data-spatial-catalog-ui] .oc-spatial-art { display:block; position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0; }
+.oc-spatial-art canvas { display:block; width:100%; height:100%; }
+.oc-spatial-catalog[data-spatial-catalog-ready=true] .oc-spatial-art { opacity:1; }
+.oc-spatial-catalog[data-spatial-catalog-ready=true] .oc-photo .oc-object { visibility:hidden; }
+.oc-spatial-nav { display:flex; justify-content:space-between; align-items:center; gap:18px; border-top:1px solid #ffffff24; padding:17px 0 0; }
+.oc-spatial-nav p { margin:0; color:#b2b2bc; font-size:.78rem; letter-spacing:.01em; }
+.oc-spatial-nav p span { color:#7e7e89; }
+.oc-spatial-position { display:flex; align-items:center; gap:18px; flex:none; }
+.oc-spatial-position > span { color:#c7c7d0; font-size:.73rem; font-variant-numeric:tabular-nums; letter-spacing:.1em; }
+.oc-spatial-catalog .oc-spatial-position button { display:grid; place-items:center; border:1px solid #ffffff38; border-radius:50%; width:44px; height:44px; }
+.oc-spatial-position .oc-arrow { width:16px; height:16px; }
+@media (hover:hover) { .oc-spatial-catalog .oc-spatial-position button:hover { background:#ffffff0e; border-color:#ffffff80; } .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item .oc-add:hover { background:#ffffff12; border-color:#cfcfd77a; } }
+@media (max-width:600px) {
+  .oc-spatial-catalog { --oc-gutter:18px; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-spatial-stage { height:560px; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item h3 { font-size:25px; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] h3 { font-size:14px; overflow-wrap:anywhere; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] .oc-strength { font-size:.7rem; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] .oc-price-currency { font-size:.61rem; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item-meta .pure-price-value { font-size:1rem; }
+  .oc-spatial-catalog[data-spatial-catalog-ui] .oc-item[data-oc-selected=false] .oc-item-meta .pure-price-value { font-size:.8rem; }
+  .oc-spatial-nav { gap:10px; padding-top:14px; }
+  .oc-spatial-nav p { max-width:115px; font-size:.73rem; line-height:1.5; }
+  .oc-spatial-nav p span { display:none; }
+  .oc-spatial-position { gap:12px; }
+}
+@media (prefers-reduced-motion:reduce) { .oc-spatial-catalog[data-spatial-catalog-ui] .oc-photo .oc-object { transform:none; } }

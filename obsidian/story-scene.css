@@ -1,0 +1,43 @@
+/* One transparent layer carries the same powder between the existing sections. */
+.ob-story-scene {
+  position:fixed;
+  inset:0;
+  z-index:2;
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  background:transparent;
+  contain:strict;
+}
+.ob-story-scene[data-active="false"] { visibility:hidden; }
+
+/* Keep the canvas above section paint and every label/control above the canvas. */
+#ob-main[data-story-ready="true"] :is(#bulk-orders, #subscribe, #partner) { isolation:auto; }
+#ob-main[data-story-ready="true"] :is(#bulk-orders, #subscribe) > .pg-inner,
+#ob-main[data-story-ready="true"] #partner > .obc-shell,
+#ob-main[data-story-ready="true"] #catalog > .oc-wrap {
+  position:relative;
+  z-index:3;
+}
+#ob-main[data-story-ready="true"] #bulk-orders > .pg-field { visibility:hidden; }
+
+/* The referral object floats in open space; the calculator keeps its surface. */
+#ob-main[data-story-ready="true"] #partner .obc-card {
+  isolation:auto;
+  overflow:visible;
+  background:transparent;
+  border-color:transparent;
+}
+#ob-main[data-story-ready="true"] #partner .obc-card::before,
+#ob-main[data-story-ready="true"] #partner .obc-card::after { display:none; }
+#ob-main[data-story-ready="true"] #partner .obc-card-stage {
+  background:transparent;
+  overflow:visible;
+}
+#ob-main[data-story-ready="true"] #partner .obc-card-object { visibility:hidden; }
+#ob-main[data-story-ready="true"] #partner .obc-card-caption { position:relative; z-index:1; }
+
+@media (prefers-reduced-motion:reduce) {
+  .ob-story-scene { display:none; }
+}

@@ -1,0 +1,25 @@
+.ob-product-scene {
+  position:fixed;
+  inset:0;
+  z-index:6;
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  opacity:0;
+  contain:strict;
+}
+.ob-product-scene[hidden] { display:none; }
+body[data-product-scene-ready="true"] .ob-product-scene { opacity:1; }
+/* Keep the hero's copy above its travelling object while the object crosses
+   between sections. The transparent host no longer traps the text below it. */
+body[data-product-scene-ready="true"] .ob-hero { isolation:auto; background:transparent; z-index:auto; }
+body[data-product-scene-ready="true"] .ob-hero::before { z-index:7; }
+body[data-product-scene-ready="true"] :is(.ob-hero-inner,.ob-hero-foot) { position:relative; z-index:8; }
+body[data-product-scene-ready="true"] .ob-hero-art,
+body[data-product-scene-ready="true"] .ob-hero-prop,
+body[data-product-scene-ready="true"] .ob-vial-flight,
+body[data-product-scene-ready="true"] .ob-showcase .ob-specimen {
+  visibility:hidden !important;
+  opacity:0 !important;
+}
