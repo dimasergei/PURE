@@ -12,6 +12,8 @@ const {buildLocalPresence} = require('./local-presence-build.cjs');
 async function publish(out = path.resolve('public-build')) {
   // Use the same verified facts in public documents and serverless form/search handlers.
   fs.writeFileSync(path.resolve('lib/public-site-facts.json'), JSON.stringify(site) + '\n');
+  const products = fs.readFileSync(path.resolve('products.js'), 'utf8');
+  fs.writeFileSync(path.join(out, 'products.js'), products + '\nconst CATALOG_RESEARCH_AREAS = ' + JSON.stringify(site.catalogGroups) + ';\n');
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
   await buildHeadSEO(out, site);

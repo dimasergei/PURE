@@ -153,7 +153,7 @@ Principal public surfaces are:
 | `/subscribe-and-save`, `/monthly-orders` | Current builder and monthly invoice plans. Historical research-builder routes redirect here. |
 | `/coas` | Supplier report library, with document-specific scope and attribution. |
 | `/track-order`, `/contact`, `/partner-program` | Tracking requests, business inquiries, and partner workflow. |
-| `/gift-cards`, `/spin-and-save` | Implemented program surfaces whose actual availability requires additional configuration. |
+| `/gift-cards` | Gift card availability depends on payment and delivery configuration. |
 
 Consult [vercel.json](vercel.json) before changing URLs. Rewrites and redirects
 determine the published route: the existence of an old HTML file is not proof
@@ -278,12 +278,6 @@ requires a suitable active receiving method, delivery readiness, email
 configuration, and a functioning worker. Check `gift_order=availability`
 before claiming the program is live. Sources:
 [gift orders](lib/gift-orders.js) and [gift-card UI](gift-cards.js).
-
-Spin & Save has campaign/rules validation and account entry handling. It returns
-inactive when no valid `PURE_SPIN_CAMPAIGN` is configured and also depends on
-the database campaign. Existing UI/code does not prove that rules, prizes,
-dates, or current activation are approved. Source:
-[Spin & Save handler](lib/spin-save.js).
 
 ## Orders, fulfillment, shipping, and stock
 

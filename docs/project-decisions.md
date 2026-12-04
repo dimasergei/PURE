@@ -76,7 +76,7 @@ handoff; requests are not evidence that every ChatGPT feature has been replicate
 | Personally held stock | Inventory tracks physically held stock; supplier catalog/availability/ordering is outside that module. Current standalone ledger preserves this separation. |
 | Monthly orders | November 19 accepted a new customer-paid invoice per period, not verified automatic collection. Later current source implements product and builder plan versions; builder plans now have a three-delivery term and eligible edits after first shipment. Do not replace that later contract with an earlier proposal. |
 | Memberships | Current source is prepaid/nonrenewing. Earlier automatic-renewal goals remain distinct from implementation and provider readiness. |
-| Gift cards / Spin & Save | Earlier chats called these pending. Current code now contains implementation, but active receiving/delivery/campaign conditions still govern availability. Do not perpetuate the old “no implementation” claim or infer live activation. |
+| Gift cards | Receiving and delivery conditions govern availability. |
 
 Older screenshots, financial planning workbooks and supplier plans can contain
 useful assumptions, but are not current stock, a committed supplier offer, a

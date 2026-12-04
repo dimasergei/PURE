@@ -10,21 +10,21 @@ const ordered = [...featured.map(id => products.find(p => p.id === id)).filter(B
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
 
 const arrow = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg>';
-const down = '<svg aria-hidden="true" focusable="false" class="oc-arrow" viewBox="0 0 16 16"><path d="M8 2v12m-5-5 5 5 5-5"/></svg>';
 
-function card(p, index, v = p.variants[0]) {
+function card(p, v = p.variants[0]) {
   const img = photoIndex.get(p.id + ':' + v.size);
   const href = '/product/' + encodeURIComponent(p.id) + '?size=' + encodeURIComponent(v.size);
-  return `<article class="oc-item" data-oc-id="${escape(p.id)}"${index >= 4 ? ' hidden' : ''}>
-    <a class="oc-photo" href="${href}" data-oc-view aria-haspopup="dialog" aria-label="View ${escape(p.name)} options">
-      <span class="oc-sku">${escape(p.sku_code)}</span>
+  return `<article class="oc-item" data-oc-id="${escape(p.id)}">
+    <a class="oc-photo" href="${href}" data-oc-product-link aria-label="View ${escape(p.name)} product details">
+      ${p.sku_code ? `<span class="oc-sku">${escape(p.sku_code)}</span>` : ''}
       <span class="oc-object"><img src="${escape(img)}" width="1081" height="1455" loading="lazy" decoding="async" alt="${escape(p.name+' '+v.size+' PURE vial')}"></span>
       <span class="oc-size">${escape(v.size)}</span><span class="oc-expand" aria-hidden="true">${arrow}</span>
     </a>
-    <div class="oc-item-info"><div class="oc-offer" hidden></div>
-      <h3><a data-oc-view aria-haspopup="dialog" href="${href}">${escape(p.name)}</a></h3>
+    <div class="oc-item-info"><div class="oc-offer-slot"><span class="oc-offer" hidden></span></div>
+      <h3><a data-oc-product-link href="${href}">${escape(p.name)}</a></h3>
+      ${p.composition ? `<p class="oc-subtitle">${escape(p.composition)}</p>` : ''}
       <div class="oc-item-meta"><span data-oc-price data-usd-cents="${Math.round(v.price*100)}" data-price-code="true"><span class="pure-price-value">$${v.price.toFixed(2)} USD</span></span>
-      <button type="button" data-oc-view aria-haspopup="dialog">${p.variants.length === 1 ? 'Details' : p.variants.length + ' sizes'}</button></div>
+      <button type="button" data-oc-view aria-label="Quick view ${escape(p.name)}" aria-haspopup="dialog" aria-controls="oc-detail">${p.variants.length === 1 ? 'Details' : p.variants.length + ' sizes'}</button></div>
       <button type="button" data-oc-add class="oc-add" aria-label="Add ${escape(p.name+' '+v.size)} to cart"><span>Add ${escape(v.size)}</span><span aria-hidden="true">+</span></button>
     </div></article>`;
 }
@@ -38,12 +38,11 @@ module.exports = function catalog() {
       <button type="button" data-oc-filter="all" aria-pressed="true">All materials</button><button type="button" data-oc-filter="injectables" aria-pressed="false">Compounds</button><button type="button" data-oc-filter="supplies" aria-pressed="false">Supplies</button>
     </div><label class="oc-search"><span aria-hidden="true"></span><input type="search" placeholder="Search catalog" aria-label="Search catalog by product, size or research area" maxlength="100" data-oc-search></label></div>
     <div class="oc-results-info"><span data-oc-results role="status" aria-live="polite">${products.length} products</span><span data-display-currency="note">Catalog prices in USD.</span></div>
-    <div class="oc-grid">${ordered.map((product, index) => card(product, index)).join('')}</div>
+    <div class="oc-grid">${ordered.map(product => card(product)).join('')}</div>
     <div class="oc-empty" data-oc-empty hidden><p>No products match this search.</p><button type="button" class="oc-quiet" data-oc-reset>Clear filters</button></div>
-    <div class="oc-more"><button type="button" data-oc-more>Show more products ${down}</button></div>
     <noscript><p><a href="/shop/browse">Browse the full catalog</a></p></noscript>
     <dialog class="oc-detail" id="oc-detail" aria-labelledby="oc-detail-title"><div class="oc-detail-inner">
-      <div class="oc-detail-photo"><span class="oc-sku" data-oc-detail-sku></span><span class="oc-object"><img alt="" width="1081" height="1455" data-oc-detail-image></span></div>
+      <div class="oc-detail-photo"><span class="oc-sku" data-oc-detail-sku hidden></span><span class="oc-object"><img alt="" width="1081" height="1455" data-oc-detail-image></span></div>
       <button class="oc-close" type="button" data-oc-close aria-label="Close product details">×</button>
       <div class="oc-detail-body"><p class="oc-area" data-oc-area></p><h3 id="oc-detail-title"></h3><p class="oc-blurb" data-oc-blurb></p>
       <fieldset class="oc-variants"><legend>Size</legend><div data-oc-variants></div></fieldset>
@@ -62,7 +61,7 @@ module.exports.featuredCards = function featuredCards(eligibleVariants) {
   const cards = [];
   for (const product of ordered) {
     const variant = product.variants.find(v => eligible.has(product.id + ':' + v.size));
-    if (variant) cards.push(card(product, cards.length, variant));
+    if (variant) cards.push(card(product, variant));
     if (cards.length === 3) break;
   }
   return cards.join('');

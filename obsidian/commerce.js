@@ -265,7 +265,7 @@
   function insideFrame(event) {
     const link = event.target.closest?.('a[href]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
-        link.hasAttribute('download') || link.getAttribute('href')?.startsWith('#')) return;
+        link.hasAttribute('download') || link.hasAttribute('data-oc-product-link') || link.getAttribute('href')?.startsWith('#')) return;
     const target = route(link.href);
     if (!target) return;
     // Keep disclosures in their own window so the existing quote stays intact.
@@ -428,7 +428,7 @@
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     const control = event.target.closest('a[href],button[data-commerce-open]');
-    if (!control || control.target === '_blank' || control.hasAttribute('download')) return;
+    if (!control || control.target === '_blank' || control.hasAttribute('download') || control.hasAttribute('data-oc-product-link')) return;
     const target = route(control.getAttribute('href'));
     const productLink = target?.path.startsWith('/product/');
     const discoveryLink = control.closest('#ap-search-dialog,#ap-compare-dialog');

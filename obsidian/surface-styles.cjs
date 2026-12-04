@@ -63,7 +63,10 @@ module.exports = function buildSurfaceStyles(output) {
       const page = sheet(new URL('/obsidian/page.css', origin));
       const chrome = /^(body\.ob-(site|shell)\b|:is\(\.ob-site,\.ob-shell\) \.ob-header$|\.ob-(header-inner|wordmark|nav|menu)( |,|$))/;
       css += '\n' + tokens + '\n' + initialRules(page, chrome);
-      if (surface === 'home') css += '\n' + initialRules(page, /^\.ob-hero(?:$| h1(?: |$)|-(?:art|inner|copy)(?: |$))/);
+      if (surface === 'home') {
+        const hero = /^\.ob-hero(?:$| h1\b| a\.ob-primary$|-(?:art|inner|copy|description|foot)(?:,|$)|-art \.ob-scene-poster$)/;
+        css += '\n' + initialRules(page, hero);
+      }
       if (surface === 'product') {
         const product = sheet(new URL('/obsidian/store-pages.css', origin));
         css += '\n' + initialRules(product, /\.ap-product-layout\b|\.ap-detail-image\b/);

@@ -79,9 +79,18 @@ async function publishedReferencePages(){
   assert.ok(d.querySelector('#catalog noscript a[href="/shop/browse"]'));
   const catalogCards=d.querySelectorAll('#catalog [data-oc-id]');
   assert.deepEqual([...catalogCards].map(card=>card.dataset.ocId).sort(),catalog.map(p=>p.id).sort(),'the catalog has one server-rendered card per product');
+  assert.equal(d.querySelector('#catalog [data-oc-id][hidden], #catalog [data-oc-more]'),null);
+  const compositions={'bpc-tb-500':'BPC-157 + TB-500',glow:'GHK-Cu + BPC-157 + TB-500',klow:'GHK-Cu + BPC-157 + TB-500 + KPV'};
   for(const card of catalogCards){
    const p=catalog.find(product=>product.id===card.dataset.ocId),v=p.variants[0];
    assert.equal(card.querySelector('h3').textContent,p.name);
+   assert.equal(card.querySelector('.oc-subtitle')?.textContent,compositions[p.id]);
+   assert.equal(card.querySelector('.oc-sku')?.textContent,p.sku_code);
+   assert.equal(card.querySelector('button[data-oc-view]').getAttribute('aria-label'),'Quick view '+p.name);
+   assert.equal(card.querySelector('.oc-offer-slot').hidden,false);
+   assert.equal(card.querySelector('.oc-offer-slot .oc-offer').hidden,true);
+   assert.equal(card.querySelector('del,s,a[data-oc-view],a[aria-haspopup]'),null);
+   assert.equal(card.querySelectorAll('a[data-oc-product-link]').length,2);
    assert.equal(card.querySelector('[data-oc-price]').dataset.usdCents,String(Math.round(v.price*100)));
    assert.equal(new URL(card.querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),v.size);
   }
@@ -105,7 +114,20 @@ async function publishedReferencePages(){
    const bpc=f.d.querySelector('#catalog [data-oc-id="bpc-157"]');
    assert.equal(bpc.querySelector('.oc-size').textContent,'10mg');
    assert.equal(bpc.querySelector('.oc-offer').textContent,'Buy one, get one free');
-   bpc.querySelector('[data-oc-view]').click();
+   for(const card of [bpc,...featured]){
+    for(const link of card.querySelectorAll('a[data-oc-product-link]')){
+     for(const [type, init] of [['click',{button:0,detail:1}],['click',{ctrlKey:true}],['auxclick',{button:1}],['click',{detail:0}]]){
+      let native=false;
+      // Let document capture and catalog bubbling finish before blocking JSDOM's navigation.
+      f.w.addEventListener(type,event=>{native=!event.defaultPrevented;event.preventDefault();},{once:true});
+      link.dispatchEvent(new f.w.MouseEvent(type,{bubbles:true,cancelable:true,...init}));
+      assert.ok(native,type+' on a product link must reach the browser default');
+      assert.equal(f.d.querySelector('#oc-detail').open,false);
+      assert.equal(f.d.querySelector('#oc-workflow').open,false);
+     }
+    }
+   }
+   bpc.querySelector('button[data-oc-view]').click();
    f.d.querySelector('#oc-detail [data-size="5mg"]').click();
    assert.equal(bpc.querySelector('.oc-offer').hidden,true,'an ineligible strength has no badge');
    const request=f.requests.find(item=>item.url.includes('checkout=cart'));
@@ -120,17 +142,17 @@ async function publishedReferencePages(){
   }finally{invalid.close();}
  }
 
- // Search, category controls, pagination, selected strengths and actual cart data.
+ // All products, search, category controls, selected strengths and actual cart data.
  {
   const f=await open('/'),{w,d}=f;
   try{
    const visible=()=>[...d.querySelectorAll('#catalog [data-oc-id]')].filter(card=>!card.hidden);
-   assert.equal(visible().length,4);
-   d.querySelector('[data-oc-more]').click();assert.equal(visible().length,12);
+   assert.equal(visible().length,catalog.length);
+   assert.equal(d.querySelector('[data-oc-more]'),null);
    const search=d.querySelector('[data-oc-search]');change(w,search,'BPC-157','input');
-   assert.deepEqual(visible().map(card=>card.dataset.ocId),['bpc-157']);
+   assert.deepEqual(visible().map(card=>card.dataset.ocId).sort(),['bpc-157','bpc-tb-500','glow','klow']);
    change(w,search,'not-a-catalog-compound','input');assert.equal(visible().length,0);assert.equal(d.querySelector('[data-oc-empty]').hidden,false);
-   d.querySelector('[data-oc-reset]').click();assert.equal(d.activeElement,search);assert.equal(visible().length,4);
+   d.querySelector('[data-oc-reset]').click();assert.equal(d.activeElement,search);assert.equal(visible().length,catalog.length);
    d.querySelector('[data-oc-filter="supplies"]').click();
    assert.ok(visible().length>0);assert.ok(visible().every(card=>w.AltaStore.product(card.dataset.ocId).category==='supplies'));
    assert.equal(d.querySelector('[data-oc-filter="supplies"]').getAttribute('aria-pressed'),'true');
@@ -287,7 +309,7 @@ async function publishedReferencePages(){
   assert.match(read('public-build/sitemap.xml'),/<loc>https:\/\/getpurelabs\.com\/partner-program<\/loc>/);
   assert.doesNotMatch(read('public-build/robots.txt'),/Disallow: \/(?:partner|$)/m);
  }
- console.log('PASS: published homepage and route fixtures, verified/fallback campaigns, catalog search/categories/pagination, selected-strength prices/documentation/cart, bulk draft tiers/storage/checkout, partner estimates, validated inquiries, COA rows and published metadata.');
+ console.log('PASS: published homepage and route fixtures, verified/fallback campaigns, all catalog cards/search/categories/native product links, selected-strength prices/documentation/cart, bulk draft tiers/storage/checkout, partner estimates, validated inquiries, COA rows and published metadata.');
 }
 (async()=>{
  if(metadataPhase==='published'){await publishedReferencePages();return;}

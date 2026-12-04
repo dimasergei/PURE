@@ -30,6 +30,15 @@
  const write=(key,value)=>{memory.set(key,value);try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
  const product=id=>catalog.find(p=>p.id===id);
  const searchText=p=>[p.name,p.group,...p.variants.map(v=>v.size)].filter(Boolean).join(' ').toLowerCase();
+ const researchAreas=typeof CATALOG_RESEARCH_AREAS==='undefined'?{}:CATALOG_RESEARCH_AREAS;
+ const normalizeSearch=value=>String(value??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const searchIndex=new Map(catalog.map(p=>[p.id,normalizeSearch([
+  p.name,p.composition,p.sku_code,p.group,researchAreas[p.group],...p.variants.map(v=>v.size)
+ ].join(' '))]));
+ function matchesSearch(item,query){
+  const text=searchIndex.get(typeof item==='string'?item:item.id);
+  return text!==undefined && query.trim().split(/\s+/).every(term=>text.includes(normalizeSearch(term)));
+ }
  const image=(p,size)=>{const v=p?.variants.find(v=>v.size===size)||p?.variants[0];const raw=typeof PRODUCT_IMAGES!=='undefined'?PRODUCT_IMAGES[p?.id]?.[v?.size]:null;const fallback=typeof PRODUCT_IMAGE_FALLBACKS!=='undefined'?PRODUCT_IMAGE_FALLBACKS[p?.id]:null;const src=raw||fallback||'/assets/research-vials-pure.webp';return src.startsWith('https://')||src.startsWith('/')?src:'/'+src;};
  function normalizeLines(input){const lines=new Map();if(!Array.isArray(input))return[];for(const x of input.slice(0,100)){const p=product(x?.id),v=p?.variants.find(v=>v.size===x.size);if(!v||!Number.isSafeInteger(x.qty)||x.qty<1||x.qty>100)continue;const key=p.id+':'+v.size;const previous=lines.get(key);lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:v.price,qty:Math.min(100,(previous?.qty||0)+x.qty)});}return [...lines.values()];}
  let cart=normalizeLines(read('pp-cart',[]));
@@ -447,11 +456,37 @@
  }
  function searchResults(value=''){
   const needle=value.trim().toLowerCase(),links=pageSearchLinks(value);
-  const matches=catalog.filter(p=>searchText(p).includes(needle)).slice(0,7);
+  const matches=catalog.filter(p=>matchesSearch(p,needle)).slice(0,7);
   const products=matches.map(p=>`<a class="ap-search-result" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt=""><span><strong>${esc(p.name)}</strong><small>${esc(p.variants.map(v=>v.size).join(' · '))}</small></span><span>${priceMarkup(Math.min(...p.variants.map(v=>v.price)))} ↗</span></a>`).join('');
   $('#ap-search-results').innerHTML=(products?`<p class="ap-fine" style="margin-top:18px">${needle?'MATCHING PRODUCTS':'EXPLORE COMPOUNDS'}</p>${products}`:'')
    +(links?`<p class="ap-fine" style="margin-top:22px">PAGES &amp; HELP</p>${links}`:'')||'<p class="ap-empty">No matches. Try a product, shipping, or help topic.</p>';
  }
+ const searchDialog=$('#ap-search-dialog');
+ let searchOpener;
+ function openSearch(source){
+  const input=$('#ap-global-search');
+  if(!searchDialog||!input||document.querySelector('dialog[open]'))return;
+  searchOpener=source;
+  source?.focus({preventScroll:true});
+  searchDialog.showModal();
+  document.querySelector('[aria-controls="ap-search-dialog"]')?.setAttribute('aria-expanded','true');
+  searchResults(input.value);
+  input.focus();
+ }
+ searchDialog?.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  event.preventDefault();
+  event.stopPropagation();
+  searchDialog.close();
+ });
+ searchDialog?.addEventListener('close',()=>{
+  if(searchDialog.open)return;
+  document.querySelector('[aria-controls="ap-search-dialog"]')?.setAttribute('aria-expanded','false');
+  const target=searchOpener;
+  searchOpener=null;
+  if(target?.isConnected&&!document.querySelector('dialog[open]')&&
+    (document.activeElement===document.body||searchDialog.contains(document.activeElement)))target.focus({preventScroll:true});
+ });
  function validReport(r){if(!r||r.status!=='verified'||r.publication_approved!==true||!product(r.product_id)||!r.lot||!r.report_id||!r.lab_name||!r.reviewer||!r.evidence_reference)return false;try{const u=new URL(r.document_url);return u.origin==='https://getpurelabs.com'&&!u.username&&!u.password;}catch{return false;}}
  let homeSaleVisibility;
  function syncHomeFloatingShop(){
@@ -471,10 +506,10 @@
  function render(){const root=$('#ap-main');if(!root)return;const r=route();if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);syncHomeFloatingShop();}else if(r==='/shop'){root.innerHTML=shop();renderCatalogResults();}else if(r.startsWith('/product/')){let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}root.innerHTML=detail(id);window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));}else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);else root.innerHTML=heading('Research workspace','Loading your workspace…');translateShell();window.dispatchEvent(new CustomEvent('pure:storefront-view'));}
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
- window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
+ window.AltaStore={catalog,groups,matchesSearch,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
-  if(action==='search'){showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();return;}
+  if(action==='search'){openSearch(button);return;}
   if(action==='cart'){openCart();return;}
   if(action==='age-confirm'){
    if(!welcomeReady||welcomeConfirmed)return;
@@ -525,7 +560,7 @@
   if(el.id==='ap-saved-filter'){state.savedOnly=el.checked;state.limit=12;renderCatalogResults();}
  });
  document.addEventListener('input',event=>{const el=event.target;if(el.id==='ap-global-search')searchResults(el.value);if(el.id==='ap-catalog-query'){state.query=el.value;state.limit=12;renderCatalogResults();}if(el.id==='ap-price-filter'){state.maxPrice=Number(el.value);$('#ap-price-label').innerHTML=priceMarkup(state.maxPrice);renderCatalogResults();}});
- document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();}});
+ document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();openSearch($('.ob-header-search')||document.activeElement);}});
  document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!form.matches('.ap-newsletter-form'))return;

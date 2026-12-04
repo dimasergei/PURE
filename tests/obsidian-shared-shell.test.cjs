@@ -12,7 +12,7 @@ const commerce = require('../obsidian/commerce.cjs');
 const read = file => fs.readFileSync(require.resolve('../' + file), 'utf8');
 
 const sectionLinks = [
-  ['Products', '/#catalog'], ['Bulk Orders', '/#bulk-orders'], ['Subscribe & Save', '/#subscribe'],
+  ['Peptides', '/#catalog'], ['Testing', '/coas'], ['Bulk Orders', '/#bulk-orders'], ['Subscribe & Save', '/#subscribe'],
   ['Partner', '/#partner'], ['Contact Us', '/#contact'],
 ];
 const accountLinks = [
@@ -47,7 +47,7 @@ function links(root, selector) {
 
 function fixture({home = false} = {}) {
   const source = home
-    ? header() + '<main id="ob-main">' + sectionLinks.map(([,href]) => `<section id="${href.slice(2)}" tabindex="-1"></section>`).join('') + '</main>' + footer() + commerce() + '<dialog id="ap-cart-dialog"><div id="ap-cart-content"></div></dialog>'
+    ? header() + '<main id="ob-main">' + sectionLinks.filter(([,href]) => href.startsWith('/#')).map(([,href]) => `<section id="${href.slice(2)}" tabindex="-1"></section>`).join('') + '</main>' + footer() + commerce() + '<dialog id="ap-cart-dialog"><div id="ap-cart-content"></div></dialog>'
     : applyShell(legacyPage());
   const errors = [], frames = [], navigations = [], scrolled = [];
   const virtualConsole = new VirtualConsole();
@@ -158,6 +158,89 @@ test('account pages support mobile navigation and keyboard account menus without
     assert.equal(panel.hidden, true);
     assert.equal(menu.getAttribute('aria-expanded'), 'false');
     assert.equal(f.d.activeElement, menu);
+  } finally {f.close();}
+});
+
+test('header search closes the mobile menu and restores its visible trigger after a search', async () => {
+  const f = fixture();
+  try {
+    const {w,d} = f;
+    const search = d.createElement('dialog');
+    search.id = 'ap-search-dialog';
+    search.innerHTML = '<button type="button" data-action="close-dialog">Close</button><input id="ap-global-search"><div id="ap-search-results"></div>';
+    d.body.append(search);
+    w.fetch = async () => ({ok:true, json:async () => []});
+    const areas = require('../config/site.ts').site.catalogGroups;
+    w.eval(read('products.js') + '\nconst CATALOG_RESEARCH_AREAS = ' + JSON.stringify(areas) + ';\n' + read('storefront-v2.js'));
+    f.client('obsidian/page.js');
+    const trigger = d.querySelector('.ob-header-actions [aria-controls="ap-search-dialog"]');
+    const menu = d.querySelector('.ob-menu');
+    const panel = d.getElementById('ob-menu-panel');
+    assert.equal(trigger.getAttribute('aria-label'), 'Search');
+    assert.ok(trigger.nextElementSibling.matches('.ob-account'));
+    menu.focus(); menu.click();
+    panel.querySelector('a').focus();
+    assert.equal(panel.hidden, false);
+    trigger.click();
+    assert.equal(search.open, true);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    assert.equal(panel.hidden, true);
+    const input = d.getElementById('ap-global-search');
+    assert.equal(d.activeElement, input);
+    for (const [query,destination] of [
+      ['PU-1 RT','/product/retatrutide'], ['BPC-157 TB-500','/product/bpc-tb-500'],
+      ['Metabolic signaling','/product/retatrutide'], ['shipping rates','/shipping-policy.html']
+    ]) {
+      input.value = query;
+      input.dispatchEvent(new w.Event('input', {bubbles:true}));
+      assert.ok(search.querySelector('a[href="'+destination+'"]'), query);
+    }
+    search.querySelector('[data-action=close-dialog]').click();
+    assert.equal(search.open, false);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(panel.hidden, true);
+    assert.equal(d.activeElement, trigger);
+    assert.equal(trigger.closest('[hidden]'), null);
+    trigger.dispatchEvent(new w.KeyboardEvent('keydown', {key:'/', bubbles:true, cancelable:true}));
+    assert.equal(search.open, true);
+    const escape = new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true});
+    input.dispatchEvent(escape);
+    assert.equal(escape.defaultPrevented, true, 'The first Escape dismisses search even with a populated search field');
+    assert.equal(search.open, false);
+    assert.equal(input.value, 'shipping rates');
+    assert.equal(d.activeElement, trigger);
+  } finally {
+    await new Promise(resolve => setImmediate(resolve));
+    f.close();
+  }
+});
+
+test('homepage skip reaches main and footer groups default to the current breakpoint', () => {
+  const f = fixture({home:true});
+  try {
+    const {w,d} = f;
+    let onBreakpoint;
+    const desktop = {matches:true, addEventListener:(_,listener) => {onBreakpoint=listener;}};
+    const media = w.matchMedia;
+    w.matchMedia = query => query === '(min-width:768px)' ? desktop : media(query);
+    assert.ok([...d.querySelectorAll('.obc-foot-links > details')].every(group => group.open), 'Server-rendered footer links are accessible without JavaScript');
+    f.client('obsidian/page.js');
+    const skip = d.querySelector('.ob-skip');
+    assert.equal(skip.textContent, 'Skip to content');
+    assert.equal(skip.getAttribute('href'), '#ob-main');
+    skip.click();
+    assert.equal(d.activeElement, d.querySelector('main'));
+    const groups = [...d.querySelectorAll('.obc-foot-links > details')];
+    assert.equal(groups.length, 2);
+    assert.ok(groups.every(group => group.open));
+    groups[0].querySelector('summary').click();
+    w.dispatchEvent(new w.Event('resize'));
+    assert.equal(groups[0].open, false, 'A resize within one breakpoint preserves user control');
+    desktop.matches=false;
+    onBreakpoint();
+    assert.ok(groups.every(group => !group.open));
+    groups[1].querySelector('summary').click();
+    assert.equal(groups[1].open, true);
   } finally {f.close();}
 });
 

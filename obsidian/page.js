@@ -24,7 +24,14 @@
   const accountMenu = header.querySelector('.ob-account');
   accountMenu?.addEventListener('pointerdown', () => closeMenu());
   accountMenu?.addEventListener('focusin', () => closeMenu());
-  window.matchMedia('(min-width:761px)').addEventListener('change',()=>closeMenu());
+  const searchButton = header.querySelector('.ob-header-search');
+  searchButton?.addEventListener('focus', () => closeMenu());
+  searchButton?.addEventListener('click', () => closeMenu());
+  const desktop = window.matchMedia('(min-width:768px)');
+  const footerGroups = document.querySelectorAll('.obc-foot-links > details');
+  function footerDefaults() { for (const group of footerGroups) group.open = desktop.matches; }
+  footerDefaults();
+  desktop.addEventListener('change', () => { closeMenu(); footerDefaults(); });
   document.addEventListener('pointerdown',event=>{ if (!header.contains(event.target)) closeMenu(); });
   header.addEventListener('focusout',e=>{ if(e.relatedTarget && !header.contains(e.relatedTarget)) closeMenu(); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(true); });
@@ -63,30 +70,4 @@
   const main = document.querySelector('#ob-main') || document.querySelector('main');
   if (main) new ResizeObserver(requestNav).observe(main);
   updateNav();
-  const hero = document.querySelector('.ob-hero-art');
-  const featured = document.querySelector('.oc-featured .oc-grid');
-  if (!hero || !featured || motion.matches || !window.IntersectionObserver) return;
-  let entrance;
-  const observer = new IntersectionObserver(entries => {
-    if (!entries.some(entry => entry.isIntersecting)) return;
-    observer.disconnect();
-    if (motion.matches) return;
-    const target = featured.querySelector('.oc-photo');
-    const object = target?.querySelector('.oc-object');
-    const from = hero.getBoundingClientRect();
-    if (from.bottom <= 0 || !object?.animate) return;
-    const to = target.getBoundingClientRect();
-    const dx = from.left + from.width / 2 - to.left - to.width / 2;
-    const dy = from.bottom - to.top - to.height / 2;
-    target.dataset.handoff = '';
-    entrance = object.animate([
-      {transform:`translate(${dx}px, ${dy}px)`, opacity:0},
-      {transform:'translate(0, 0)', opacity:1}
-    ], {duration:320, easing:'ease-out'});
-    entrance.onfinish = entrance.oncancel = () => { delete target.dataset.handoff; };
-  }, {threshold:.1});
-  observer.observe(featured);
-  motion.addEventListener('change', () => {
-    if (motion.matches) { observer.disconnect(); entrance?.cancel(); }
-  });
 })();

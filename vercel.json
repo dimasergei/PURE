@@ -122,16 +122,6 @@
   },
   "redirects": [
     {
-      "source": "/spin-and-save",
-      "destination": "/gift-cards",
-      "permanent": true
-    },
-    {
-      "source": "/spin-and-save.html",
-      "destination": "/gift-cards",
-      "permanent": true
-    },
-    {
       "source": "/shop",
       "destination": "/#catalog",
       "permanent": true

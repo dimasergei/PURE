@@ -33,29 +33,41 @@ function visit(t, {reduced = false, saveData = false} = {}) {
   return {w,d,link,target,scrolls};
 }
 
-test('the static hero serves one high-priority local WebP with reserved dimensions', () => {
-  const fragment = JSDOM.fragment(hero());
-  const images = fragment.querySelectorAll('#hero img');
-  assert.equal(images.length, 1);
-  const image = images[0];
-  const src = image.getAttribute('src');
-  assert.equal(src, '/obsidian/media/hero-keyframe.webp');
-  assert.equal(fs.readFileSync(require.resolve('..' + src)).toString('ascii', 8, 12), 'WEBP');
-  assert.equal(image.getAttribute('width'), '1344');
-  assert.equal(image.getAttribute('height'), '752');
-  assert.equal(image.getAttribute('fetchpriority'), 'high');
-  assert.notEqual(image.getAttribute('loading'), 'lazy');
+test('the picture and its preloads use the matching mobile crop or full-size desktop WebP', () => {
+  const document = new JSDOM('<head>' + hero.preloads + '</head><body>' + hero()).window.document;
+  try {
+    const picture = document.querySelector('#hero picture');
+    const mobile = picture.querySelector('source');
+    const image = picture.querySelector('img');
+    assert.equal(picture.querySelectorAll('img').length, 1);
+    assert.equal(mobile.media, '(width < 768px)');
+    const candidates = [
+      [mobile.srcset, mobile, mobile.media, '752', '752'],
+      [image.getAttribute('src'), image, '(width >= 768px)', '1344', '752'],
+    ];
+    assert.notEqual(candidates[0][0], candidates[1][0]);
+    for (const [src, candidate, media, width, height] of candidates) {
+      const preload = document.querySelector('link[rel="preload"][as="image"][href="' + src + '"]');
+      assert.equal(preload.media, media);
+      assert.equal(preload.type, 'image/webp');
+      assert.equal(preload.getAttribute('fetchpriority'), 'high');
+      assert.equal(fs.readFileSync(require.resolve('..' + src)).toString('ascii', 8, 12), 'WEBP');
+      assert.equal(candidate.getAttribute('width'), width);
+      assert.equal(candidate.getAttribute('height'), height);
+    }
+    assert.equal(image.getAttribute('fetchpriority'), 'high');
+    assert.notEqual(image.getAttribute('loading'), 'lazy');
+  } finally { document.defaultView.close(); }
 });
 
-test('the artwork stays decorative and the two-line heading names its section', () => {
+test('the still has descriptive alternative text and the two-line heading names its section', () => {
   const section = JSDOM.fragment(hero()).querySelector('#hero');
   const heading = section.querySelector('h1');
   assert.equal(section.getAttribute('aria-labelledby'), heading.id);
   assert.deepEqual([...heading.children].map(line => line.textContent), ['Research peptides,', 'documented lot by lot.']);
-  const art = section.querySelector('.ob-hero-art');
-  assert.equal(art.getAttribute('aria-hidden'), 'true');
-  assert.equal(art.querySelector('img').alt, '');
-  assert.equal(art.querySelector('button,a[href],[tabindex]'), null);
+  const image = section.querySelector('picture img');
+  assert.equal(image.closest('[aria-hidden="true"]'), null);
+  assert.match(image.alt, /glass vial.*silver cap.*stone/i);
 });
 
 test('the hero publishes the archive count, shipping origin and research-use caption without JavaScript', () => {

@@ -5,6 +5,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const header = require('./header.cjs');
 const hero = require('./stage.cjs');
+const { site } = require('../config/site.ts');
 const { checkoutCampaign } = require('../lib/campaign-window');
 const catalog = require('./catalog.cjs');
 const programs = require('./programs.cjs');
@@ -12,6 +13,38 @@ const closing = require('./closing.cjs');
 const commerce = require('./commerce.cjs');
 
 const modules = ['page', 'catalog', 'programs', 'closing', 'commerce'];
+
+// Runs as the parser reaches the catalog, before its cards or forms initialize.
+function positionTrustStrip() {
+  const main = document.getElementById('ob-main');
+  const strip = main.querySelector('.ob-trust');
+  const featured = document.getElementById('products');
+  main.querySelector('[data-ob-trust-fallback]').remove();
+  const desktop = window.matchMedia('(min-width: 768px)');
+  function place() {
+    if (desktop.matches ? strip.nextElementSibling === featured : strip.previousElementSibling === featured) return;
+    const focused = strip.contains(document.activeElement) ? document.activeElement : null;
+    if (desktop.matches) featured.before(strip);
+    else featured.after(strip);
+    if (focused && focused !== document.activeElement) focused.focus({preventScroll:true});
+  }
+  place();
+  desktop.addEventListener('change', place);
+}
+
+function addTrustStrip(doc) {
+  const shipping = new Intl.NumberFormat('en-US', {style:'currency', currency:site.currency.base, minimumFractionDigits:0}).format(site.shipping.freeThresholdCents / 100);
+  const trust = `<ul class="ob-trust" role="list" aria-label="Research and shipping information">
+    <li>${site.testing.reportCount} third-party reports</li><li>Fulfilled-lot COAs on request</li>
+    <li><a href="/shipping-policy.html">Free shipping from ${shipping}</a></li><li>${site.minimumAge}+ research use</li></ul>`;
+  const featured = doc.getElementById('products');
+  featured.insertAdjacentHTML('beforebegin', trust);
+  featured.insertAdjacentHTML('afterend', '<noscript data-ob-trust-fallback>' + trust + '</noscript>');
+  const order = doc.createElement('script');
+  order.setAttribute('data-obsidian', '');
+  order.textContent = '(' + positionTrustStrip.toString() + ')()';
+  doc.getElementById('catalog').prepend(order);
+}
 
 function build(outputDir = path.resolve('public-build')) {
   const index = path.join(outputDir, 'index.html');
@@ -24,6 +57,7 @@ function build(outputDir = path.resolve('public-build')) {
   if (retained.length !== 4 || !currency) throw new Error('The production storefront shell changed. Review dialogs and currency before publishing.');
   const scripts = [...doc.body.querySelectorAll('script')].filter(script => !script.hasAttribute('data-obsidian'));
   doc.head.querySelectorAll('[data-obsidian]').forEach(node => node.remove());
+  doc.head.querySelector('meta[name="viewport"]').insertAdjacentHTML('afterend', hero.preloads);
   require('./preview-offer.cjs')(doc);
   doc.body.className = 'ob-site';
   const campaign = checkoutCampaign();
@@ -32,6 +66,7 @@ function build(outputDir = path.resolve('public-build')) {
     <div class="oc-wrap"><div class="oc-head"><h2 id="oc-featured-title">Featured products</h2></div>
     <div class="oc-grid">${cards}</div></div></section>`;
   doc.body.innerHTML = header() + '<main id="ob-main">' + hero() + featured + catalog() + programs() + closing() + '</main>';
+  addTrustStrip(doc);
   doc.querySelector('.obc-to-top').before(currency);
   doc.body.append(...retained);
   doc.body.insertAdjacentHTML('beforeend', commerce());
@@ -54,7 +89,7 @@ function build(outputDir = path.resolve('public-build')) {
     }
   }
   fs.mkdirSync(path.join(target, 'media'), {recursive: true});
-  for (const image of ['hero-keyframe.webp', 'card-keyframe.webp', 'studio.webp']) {
+  for (const image of ['hero-keyframe.webp', 'hero-keyframe-mobile.webp', 'card-keyframe.webp', 'studio.webp']) {
     fs.copyFileSync(path.join(__dirname, 'media', image), path.join(target, 'media', image));
   }
 
@@ -91,4 +126,4 @@ function build(outputDir = path.resolve('public-build')) {
 }
 
 if (require.main === module) build();
-module.exports = {build};
+module.exports = {build, addTrustStrip};

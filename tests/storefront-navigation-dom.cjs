@@ -2,10 +2,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const primary=[['Products','catalog'],['Bulk Orders','bulk-orders'],['Subscribe & Save','subscribe'],['Partner','partner'],['Contact Us','contact']];
+const primary=[['Peptides','/#catalog'],['Testing','/coas'],['Bulk Orders','/#bulk-orders'],['Subscribe & Save','/#subscribe'],['Partner','/#partner'],['Contact Us','/#contact']];
 const accounts=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/account/purchases?view=tracking'],['Profile','/account/profile']];
 const entries=root=>[...root.querySelectorAll('a')].map(a=>[a.textContent.trim(),new URL(a.getAttribute('href'),'https://getpurelabs.com/').href]);
-const expectedPrimary=primary.map(([name,id])=>[name,'https://getpurelabs.com/#'+id]);
+const expectedPrimary=primary.map(([name,href])=>[name,'https://getpurelabs.com'+href]);
 const expectedAccounts=accounts.map(([name,href])=>[name,'https://getpurelabs.com'+href]);
 
 // Exercise generated pages and deployed clients without loading remote resources.
@@ -33,6 +33,12 @@ const pages=['index.html','account.html','shop.html','coas.html','contact.html',
 for(const file of pages){
  const page=new JSDOM(read('public-build/'+file)),d=page.window.document;
  try{
+  if(file==='index.html'){
+   const viewport=d.head.querySelector('meta[name="viewport"]'),preloads=[...d.head.querySelectorAll('link[rel="preload"][as="image"]')];
+   assert.equal(preloads.length,2);
+   assert.equal(viewport.nextElementSibling,preloads[0],'Set the device viewport before evaluating the first hero preload');
+   assert.equal(preloads[0].nextElementSibling,preloads[1],'Keep both responsive hero preloads together');
+  }
   const header=d.querySelector('#ob-header');assert.ok(header,file+' has the current shared header');
   assert.equal(d.querySelectorAll('#ob-header').length,1,file);
   assert.equal(header.querySelectorAll('.ob-nav').length,1,file);
@@ -40,6 +46,10 @@ for(const file of pages){
   assert.deepEqual(entries(header.querySelector('#ob-menu-panel nav')),expectedPrimary,file+' mobile destinations');
   assert.deepEqual(entries(header.querySelector('#ap-account-menu')),expectedAccounts,file+' account destinations');
   assert.equal(d.querySelector('#ap-nav,#ap-more-menu,#ap-mobile-menu'),null,file+' contains no retired menu');
+  const search=header.querySelector('.ob-header-actions > [aria-controls="ap-search-dialog"]');
+  assert.equal(search.getAttribute('aria-label'),'Search',file);
+  assert.ok(search.nextElementSibling.matches('.ob-account'),file+' search precedes account');
+  assert.equal(d.querySelectorAll('#ap-search-dialog').length,1,file+' shares one search dialog');
   assert.equal(header.querySelector('.ob-menu').getAttribute('aria-controls'),'ob-menu-panel',file);
   assert.equal(header.querySelector('.ob-account-trigger').getAttribute('aria-controls'),'ap-account-menu',file);
   assert.equal(header.querySelector('#ob-menu-panel').hidden,true,file);
@@ -89,7 +99,7 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
   toggle.click();d.querySelector('main').dispatchEvent(new w.Event('pointerdown',{bubbles:true}));assert.equal(menu.hidden,true,file+' closes on an outside pointer');
   toggle.click();account.focus();assert.equal(menu.hidden,true,file+' closes when entering account navigation');
   account.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  toggle.click();f.mediaListeners.get('(min-width:761px)')({matches:true});assert.equal(menu.hidden,true,file+' closes at the desktop breakpoint');
+  toggle.click();f.mediaListeners.get('(min-width:768px)')({matches:true});assert.equal(menu.hidden,true,file+' closes at the desktop breakpoint');
   toggle.click();toggle.click();assert.equal(menu.hidden,true,file+' button toggles the disclosure closed');
   if(file==='index.html'){
    toggle.click();menu.querySelector('[data-ob-nav="catalog"]').click();assert.equal(menu.hidden,true);assert.equal(w.location.hash,'#catalog');assert.equal(d.activeElement.id,'catalog');
