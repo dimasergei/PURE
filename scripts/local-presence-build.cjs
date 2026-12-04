@@ -84,13 +84,12 @@ function buildLocalPresence(out, site, config = defaults) {
       <h1 id="pure-local-title">Closer to home.</h1>
       <p class="pure-local-lead">${deliveryConfirmed ? 'Local research orders in ' + escape(serviceAreaNames) + '. Arrange pickup or free local delivery, with timing and availability confirmed before payment.' : 'A direct line to PURE for local research orders. Arrange pickup, ask about delivery, and get the details before you pay.'}</p>
       <div class="pure-local-actions">
-        <a class="pure-local-button" href="/#catalog">Browse catalog</a>
-        <a class="pure-local-button pure-local-button--secondary" href="#local-request" data-local-service="pickup">Arrange pickup</a>
+        <a class="pure-local-button" href="#local-request" data-local-service="pickup">Arrange pickup</a>
         <a class="pure-local-button pure-local-button--secondary" href="#local-request" data-local-service="delivery">${deliveryConfirmed ? 'Arrange free delivery' : 'Ask about delivery'}</a>
       </div>
     </header>
     <section class="pure-local-grid" aria-label="Local order options">
-      <article class="pure-local-card"><h2>Local pickup</h2><p>Choose free pickup at checkout for items in stock here, or use the form below to ask about availability. <a href="/shipping-policy#waterloo-pickup">Pickup hours and policy</a></p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
+      <article class="pure-local-card"><h2>Local pickup</h2><p>Tell us what you need and your preferred time. We’ll confirm availability, the total, and collection details.</p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
       <article class="pure-local-card"><h2>${deliveryConfirmed ? 'Free local delivery' : 'Local delivery'}</h2>${deliveryConfirmed ? '<p>' + escape(config.delivery_area) + '</p><p class="pure-local-note">Discreet packaging. Send your postal code and preferred time so we can confirm your delivery.</p>' : '<p>Send your postal code to ask about free local delivery and discreet packaging. We’ll confirm coverage and timing before payment.</p><p class="pure-local-note">' + escape(config.delivery_area || 'Availability is confirmed for your address with each request.') + '</p>'}</article>
     </section>
     <section class="pure-local-grid" aria-label="Contact and local requests">

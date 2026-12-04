@@ -14,18 +14,18 @@
   if(!group||!input)return;
   const qty=Number(input.value),unit=Number(group.dataset.unitPrice);
   if(!Number.isInteger(qty)||qty<1||qty>100)return;
-  const total=Math.round(unit*100)*qty/100;
+  const cents=Math.round(unit*100),tier=window.PureQuantityPricing,rate=tier?.basisPoints(qty)||0,total=(tier?.totalCents(cents,qty)??cents*qty)/100;
   const format=n=>window.AltaLocale?.price?window.AltaLocale.price(Math.round(n*100),{compact:true}):new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
   const monthly=document.querySelector('.nl-product-saving-card-member');
   if(monthly&&monthlyReady){
    const link=new URL(monthly.href);
    link.pathname='/monthly-orders';link.searchParams.set('qty',String(qty));
    monthly.href=link.pathname+link.search;
-   monthly.querySelector('strong').innerHTML=format(total)+' per month';
+   monthly.querySelector('strong').innerHTML='Save 10% · '+format(Math.round(cents*.9)*qty/100);
    monthly.querySelector('small').textContent='Monthly invoice · Review delivery and total';
   }
   const mobile=document.querySelector('[data-mobile-total]');
-  if(mobile)mobile.innerHTML=format(total);
+  if(mobile)mobile.innerHTML=format(total)+(rate?' · save '+rate/100+'%':'');
  }
  document.addEventListener('click',event=>{
   if(event.target.closest('[data-action="detail-quantity"]'))queueMicrotask(updateQuantity);

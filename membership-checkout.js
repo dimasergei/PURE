@@ -7,8 +7,8 @@
   if(!root)return;
   const plan=config?.plans?.vip;
   const potential=quote?.membership_offer?.plans?.vip;
-  if(document.documentElement.hasAttribute('data-promotions-paused')||quote?.membership||quote?.pricing?.membership_addon||!config?.memberships_enabled||!plan||!potential){
-   root.replaceChildren();root.hidden=true;
+  if(quote?.membership||quote?.pricing?.membership_addon||!config?.memberships_enabled||!plan||!potential){
+   root.hidden=true;
    return;
   }
   const fx=quote.currency==='CAD'&&Number.isSafeInteger(quote.pricing?.fx_ppm)?quote.pricing.fx_ppm:1000000;

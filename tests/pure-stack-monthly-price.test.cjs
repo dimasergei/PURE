@@ -15,11 +15,11 @@ const catalog=[100.01,200.02,300.03,400.04].map((price,index)=>({
 });
 const selections=catalog.slice(0,4).map(({id})=>({id,size:'5 mg',qty:1}));
 
-test('an existing discounted month is priced from exact SKU cents with per-unit rounding and bundled express delivery',()=>{
+test('a month is priced from exact SKU cents with per-unit rounding and bundled express delivery',()=>{
  const amounts=[6001,12001,18002,24002];
  const discounts=[4000,8001,12001,16002];
  for(const country of ['US','CA']){
-  const q=pricedBasket('builder',selections,catalog,country,delivery.defaults,false,false);
+  const q=pricedBasket('builder',selections,catalog,country,delivery.defaults);
   assert.equal(q.currency,'USD');
   assert.equal(q.pricing.subtotal_cents,100010);
   assert.equal(q.pricing.discount_cents,40004);
@@ -35,19 +35,10 @@ test('an existing discounted month is priced from exact SKU cents with per-unit 
   assert.equal(q.pricing.delivery.selection.shipping,'express');
   assert.equal(q.pricing.delivery.shipping_cents,0);
  }
- const q=pricedBasket('builder',selections,catalog,'US',delivery.defaults,true,false);
+ const q=pricedBasket('builder',selections,catalog,'US',delivery.defaults,true);
  assert.equal(q.total_cents,60006+q.pricing.delivery.extras_cents);
  assert.equal(q.pricing.delivery.shipping_cents,0);
  assert.deepEqual(q.pricing.delivery.selection.extras,['protection']);
-});
-
-test('a new monthly delivery uses full catalog prices with the agreed delivery contents',()=>{
- const order=pricedBasket('builder',selections,catalog,'CA',delivery.defaults);
- assert.equal(order.total_cents,100010);
- assert.equal(order.pricing.retail_price_policy,'regular-price-v1');
- assert.ok(order.pricing.lines.every(line=>line.line_total_cents===line.gross_cents&&line.discount_cents===0));
- assert.equal(order.pricing.delivery.shipping_cents,0);
- assert.deepEqual(order.pricing.bundled_items.map(item=>item.id),['gift-bac-3']);
 });
 
 test('invalid monthly orders and retired checkout mode are rejected before invoice creation',async()=>{

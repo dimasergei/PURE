@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json');
 const id='c0000000-0000-4000-8000-000000000001',uid='c0000000-0000-4000-8000-000000000002',mid='c0000000-0000-4000-8000-000000000003';
@@ -11,7 +10,7 @@ const env={POLYGON_USDC_ENABLED:'true',POLYGON_USDC_RECIPIENT:'0x111111111111111
 function response(){return{code:200,setHeader(){},status(n){this.code=n;return this;},json(b){this.body=b;return this;}};}
 function dbMock({balance={points:1000,credit_cents:5000},membership=null,existing=null,partner=null,existingReferral=null,paymentMethods=[method],environment=env,cardTestGrant=null}={}){
  const calls=[];return{calls,auth:{getUser:async()=>({data:{user}})},from(table){const value=table==='commerce_gateway_accounts'?paymentMethods.filter(m=>m.native_provider).map(m=>({method_id:m.id,provider:m.native_provider,rampex_provider:m.rampex_provider,mode:'live',account_tag:require('../lib/gateway-config').configuration(m.native_provider,environment).account_tag,countries:m.countries})):table==='commerce_delivery_options'?require('../config/delivery-options.json'):table==='commerce_partner_codes'?(partner?{partner_id:partner.customer_id}:null):table==='commerce_partners'?partner:table==='commerce_referrals'?existingReferral:table==='commerce_payment_methods'?paymentMethods:table==='commerce_memberships'?(membership?[membership]:[]):table==='commerce_balance_accounts'?balance:table==='commerce_invoices'?existing:table==='commerce_card_test_entitlements'?cardTestGrant:[];
-  const q={select(){return q;},eq(){return q;},in(){return q;},ilike(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:value}).then(resolve,reject);}};return q;},rpc:async(name,args)=>{if(name==='commerce_waterloo_welcome_gift')return{data:false};if(name==='commerce_waterloo_availability')return{data:[]};calls.push({name,args});return{data:{id,status:'accepted'}};}};
+  const q={select(){return q;},eq(){return q;},in(){return q;},ilike(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:value}).then(resolve,reject);}};return q;},rpc:async(name,args)=>{calls.push({name,args});return{data:{id,status:'accepted'}};}};
 }
 const request=(b,headers={})=>({method:'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer fixture-auth-token-long-enough',...headers},body:b});
 async function call(b,{db=dbMock(),cat=catalog,params='',headers={},deps={}}={}){const res=response();await checkout.handle(request(b,headers),res,new URLSearchParams(params),{env,db,catalog:cat,rateLimit:async()=>{},now:Date.parse('2026-11-26T23:59:59.999Z'),...deps});return{res,db};}
@@ -269,7 +268,7 @@ test('completed request replay returns its existing order without a second debit
  const {res}=await call({...body,action:'place',quote:'old'},{db});assert.equal(res.code,200);assert.equal(res.body.replayed,true);assert.equal(db.calls.length,0);
  const {res:conflict}=await call({...body,action:'place',points:100},{db});assert.equal(conflict.code,409);
 });
-test('an exact retry of a legacy bulk coupon invoice returns the original order once',async t=>{
+test('an exact retry of a legacy bulk coupon invoice returns the original order once',async()=>{
  const basket={...body,bulk_order:true,coupon:'BLACKFRIDAY10',items:[{...body.items[0],qty:10}]};
  // Saved by the previous production normalizer for this fixture, before new bulk codes were rejected.
  const priorDigest='d82abc044f159eff0a918b6b6081ac4945a15e3dd1aced4903d484b615d245fa';
@@ -281,9 +280,6 @@ test('an exact retry of a legacy bulk coupon invoice returns the original order 
  assert.equal(changed.code,409);assert.equal(db.calls.length,0);
  const fresh=await call(place);
  assert.equal(fresh.res.code,400);assert.match(fresh.res.body.error,/bulk/i);assert.equal(fresh.db.calls.length,0);
- config.promotions.paused=true;t.after(()=>{config.promotions.paused=false;});
- const {res:pausedReplay}=await call(place,{db});
- assert.equal(pausedReplay.code,200);assert.equal(pausedReplay.body.replayed,true);assert.equal(db.calls.length,0);
 });
 
 test('authentication, origin, malformed cart and credit issuance fail closed',async()=>{
@@ -381,85 +377,4 @@ test('an automatic partner discount respects the post-Crypto threshold and CAD u
  const replayDb=dbMock({existing,paymentMethods:[interac]});
  const {res:replay}=await call({...input,action:'place',quote:q.body.quote},{cat,db:replayDb,deps});
  assert.equal(replay.body.replayed,true);assert.equal(replay.body.total_cents,stored.total_cents);assert.equal(replayDb.calls.length,0);
-});
-
-test('signed retail pickup validates server stock and appointment, keeps pricing canonical and uses the atomic placement',async()=>{
- const db=dbMock(),now=Date.parse('2026-12-02T16:00:00Z');
- const rpc=db.rpc;
- let stock=true,rejectCommit=false,writes=0;
- db.rpc=async(name,args)=>{
-  if(name==='commerce_waterloo_welcome_gift')return{data:true};
-  if(name==='commerce_waterloo_availability')return{data:args.p_items.map(line=>({sku_key:line.sku_key,available:stock}))};
-  if(name==='commerce_place_local_pickup'){
-   writes++;
-   if(rejectCommit)return{error:{code:'40001',message:'Pickup stock changed'}};
-  }
-  return rpc(name,args);
- };
- const run=(b,params)=>call(b,{db,params,deps:{now}});
- const cart=await run({...body,country:'US'},'checkout=cart');
- const slot=cart.res.body.pickup_available.slots[0];
- const delivery={shipping:'pickup',extras:[],pickup_at:slot.start};
- const input={...body,address:undefined,delivery,price:0,total_cents:0};
- const quoted=await run({...input,action:'quote'});
- assert.equal(quoted.res.code,200);
- assert.equal(quoted.res.body.total_cents,10000);
- assert.equal(quoted.res.body.pricing.pickup.scheduled_at,slot.start);
- for(const change of [{delivery:{...delivery,extras:['protection']}},{delivery:{...delivery,extras:['priority']}},
-   {delivery:{...delivery,pickup_at:'2026-02-30T15:00:00Z'}},{bulk_order:true},{kind:'membership'},{research_builder_mode:'member_stack'}]){
-  assert.equal((await run({...input,...change,action:'quote'})).res.code,400);
- }
- assert.equal((await run({...input,action:'quote',delivery:{...delivery,pickup_at:'2020-01-01T18:00:00.000Z'}})).res.code,409);
- const place={...input,action:'place',quote:quoted.res.body.quote};
- rejectCommit=true;
- const conflict=await run(place);
- assert.equal(conflict.res.code,409);assert.match(conflict.res.body.error,/pickup/i);
- assert.equal(writes,1);
- rejectCommit=false;stock=false;
- assert.equal((await run(place)).res.code,409);assert.equal(writes,1);
- stock=true;
- assert.equal((await run(place)).res.code,201);
- const stored=db.calls.find(row=>row.name==='commerce_place_local_pickup').args.p_data;
- assert.equal(stored.request.pickup.location_id,'waterloo');
- assert.deepEqual(stored.request.checkout.delivery,delivery);
- assert.deepEqual(stored.pricing.pickup.items,[{sku_key:'bac-3-3-ml',qty:1},{sku_key:'fixture-product-5mg',qty:2}]);
- assert.equal(stored.pricing.pickup.welcome_bac_reserved,true);
- assert.equal(stored.pricing.bundled_items,undefined);
- assert.equal(stored.shipping_cents,0);
-});
-
-test('pausing offers invalidates unplaced quotes while preserving credits, attribution and exact placed-order replay',async t=>{
- const partner={customer_id:'e0000000-0000-4000-8000-000000000001',code:'AP-PARTNER',status:'active'};
- const db=dbMock({partner});
- const headers={cookie:'ap_ref='+require('../lib/partner-program').cookieToken(partner.code,env.CHECKOUT_RATE_LIMIT_SECRET)};
- const opts={db,headers,deps:{now:Date.parse('2026-12-04T16:00:00Z')}};
- const b={...body,items:[{...body.items[0],qty:2}],credit_cents:99};
- const {res:active}=await call({...b,action:'quote'},opts);
- assert.equal(active.code,200);
- assert.ok(active.body.pricing.bogo_campaign||active.body.discount_cents>0);
- config.promotions.paused=true;t.after(()=>{config.promotions.paused=false;});
- const {res:stale}=await call({...b,action:'place',quote:active.body.quote},opts);
- assert.equal(stale.code,409);assert.equal(db.calls.length,0);
- const {res:quoted}=await call({...b,action:'quote'},opts);
- assert.equal(quoted.code,200,JSON.stringify(quoted.body));
- const p=quoted.body.pricing;
- assert.equal(p.retail_price_policy,'regular-price-v1');
- assert.equal(p.bogo_campaign,undefined);assert.equal(p.affiliate_code,undefined);
- assert.equal(p.referral.partner_id,partner.customer_id);
- assert.equal(quoted.body.discount_cents,0);assert.equal(quoted.body.credit_redeemed_cents,99);
- assert.equal(quoted.body.total_cents,20000+quoted.body.shipping_cents-99);
- const {res:preview}=await call({...b,country:'US'},{...opts,params:'checkout=cart'});
- assert.equal(preview.code,200);assert.equal(preview.body.discount_cents,0);assert.equal(preview.body.pricing.bogo_campaign,undefined);
- const {res:placed}=await call({...b,action:'place',quote:quoted.body.quote},opts);
- assert.equal(placed.code,201);assert.deepEqual(db.calls[0].args.p_data.pricing,p);
- const existing={id,status:'accepted',checkout_version:config.version,request_digest:db.calls[0].args.p_data.digest};
- const replayDb=dbMock({existing});
- const {res:replayed}=await call({...b,action:'place',quote:quoted.body.quote},{db:replayDb});
- assert.equal(replayed.code,200);assert.equal(replayed.body.replayed,true);assert.equal(replayDb.calls.length,0);
- for(const coupon of ['BLACKFRIDAY10','CARDTEST',partner.code]){
-  for(const params of ['checkout=cart','checkout=customer']){
-   const {res}=await call({...b,action:'quote',coupon},{...opts,params});
-   assert.equal(res.code,400);assert.match(res.body.error,/currently unavailable/);
-  }
- }
 });

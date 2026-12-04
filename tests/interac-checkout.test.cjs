@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const checkout=require('../lib/direct-checkout'),policy=require('../lib/pure-payment-policy'),gateway=require('../lib/gateway-config');
 const config=require('../config/checkout.json');
@@ -34,8 +33,6 @@ function database({methods=[interac],balance={points:1000,credit_cents:5000},inv
    return Promise.resolve({data:structuredClone(value)}).then(resolve,reject);
   }};return q;
  },rpc:async(name,args)=>{
-  if(name==='commerce_waterloo_welcome_gift')return{data:false};
-  if(name==='commerce_waterloo_availability')return{data:[]};
   calls.push({name,args:structuredClone(args)});
   assert.equal(name,'commerce_place_interac_checkout','Interac must use its atomic CAD placement, never native checkout or an invoice request');
   const r=args.p_data,existing=state.invoices.find(row=>row.id===r.id);

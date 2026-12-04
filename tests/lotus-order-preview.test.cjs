@@ -96,10 +96,3 @@ test('supplier preview quotes the same doubled blend and single gift before and 
  f.values.commerce_fulfillment_items=f.values.commerce_supplier_mappings.map((row,i)=>({...row,route:'lotus',item:i?{...gift,campaign_gift:true}:{...item,qty:4,bogo_free_qty:2}}));
  await check();
 });
-
-test('local pickup never requests a Lotus estimate, even for a supported billing address',async()=>{
- const f=fixture();f.order.request_data.checkout={delivery:{shipping:'pickup'}};
- const preview=await f.preview();
- assert.equal(preview.ready,false);assert.equal(preview.quote_available,false);
- assert.ok(preview.issues.some(i=>i.code==='local_pickup'));assert.deepEqual(f.requests,[]);
-});

@@ -119,33 +119,6 @@ test('monthly enrollment captures the cookie only after a valid quote, without c
   assert.equal(f.calls[1].args.p_digest, saved.p_digest, 'A cookie change does not cause a plan-reference conflict');
 });
 
-test('monthly builder quotes, enrolls and requotes edits under the accepted price policy',async()=>{
-  const f=fixture();
-  const body={...purchase,kind:'builder',method_id:method.id,plan_terms:'pure-monthly-invoice-v2',items:[{id:'fixture',size:'pack',qty:4}]};
-  const preview={kind:'builder',action:'preview',country:'CA',items:body.items};
-  const denied=await invoke(repeat.handle,f,{...preview,coupon:'BLACKFRIDAY10'});
-  assert.equal(denied.code,400);
-  const current=await invoke(repeat.handle,f,preview);
-  const quote=await invoke(repeat.handle,f,{...body,action:'quote'});
-  assert.equal(current.body.total_cents,40000);
-  assert.equal(quote.body.total_cents,current.body.total_cents);
-  assert.equal(quote.body.pricing.discount_cents,0);
-  const enrolled=await invoke(repeat.handle,f,{...body,action:'enroll',quote:quote.body.quote,terms:quote.body.terms});
-  assert.equal(enrolled.code,200);
-  const saved=f.calls[0].args.p_snapshot;
-  assert.equal(saved.pricing.retail_price_policy,'regular-price-v1');
-  assert.equal(saved.total_cents,40000);
-  const oldRpc=f.deps.db.rpc;
-  f.deps.db.rpc=(name,args)=>name==='pure_repeat_list'?{data:[{id:body.id,version:3,can_edit:true,snapshot:{...saved,pricing:{}}}]}:oldRpc(name,args);
-  const prior=await invoke(repeat.handle,f,{...preview,id:body.id,version:3});
-  assert.equal(prior.body.total_cents,24000);
-  const oldQuote=await invoke(repeat.handle,f,{...body,action:'quote',version:3});
-  assert.equal(oldQuote.body.total_cents,prior.body.total_cents);
-  const change=await invoke(repeat.handle,f,{...body,action:'change',version:3,quote:oldQuote.body.quote,terms:oldQuote.body.terms});
-  assert.equal(change.code,200);
-  assert.equal(f.calls.at(-1).args.p_snapshot.pricing.lines[0].discount_bps,4000);
-});
-
 test('monthly enrollment honors privacy/activation and ignores forged request-body visitors', async t => {
   t.mock.method(globalThis, 'fetch', async () => { assert.fail('Attribution transport must not run'); });
   for (const scenario of privateCases) {

@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

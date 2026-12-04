@@ -81,7 +81,7 @@ test('monthly checkout reopens the selected draft with a static strength and a o
   assert.match(env.find('[data-review]').textContent,/\$280\.00/);
   assert.match(env.find('[data-review]').textContent,/Express shippingFree/);
   assert.match(env.find('aside').textContent,/Three monthly deliveries/);
-  assert.ok(env.find('a[href="/#subscribe"]'));
+  assert.ok(env.find('a[href="/subscribe-and-save"]'));
   assert.deepEqual(env.actions().map(body=>body.action),['preview']);
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
@@ -97,7 +97,7 @@ test('checkout keeps the selected set order while using the aggregated server qu
     assert.deepEqual([...set.querySelectorAll('.monthly-summary-item:not(.monthly-included) div > strong')].map(name=>name.textContent),
       catalog.map(product=>product.name));
     assert.equal(set.querySelectorAll('.monthly-included').length,1);
-    assert.equal(set.querySelector('.monthly-summary-item del'),null);
+    assert.equal(set.querySelector('.monthly-summary-item del').textContent,'$70.00');
   }
   assert.deepEqual(env.actions()[0].items,draft);
 });
@@ -107,7 +107,7 @@ test('an absent or invalid saved draft offers the planner without exposing invoi
     const env=setup(t,{draft});
     env.w.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'subscription',lines:items}));
     await env.render();
-    assert.ok(env.find('a[href="/#subscribe"]'));
+    assert.ok(env.find('a[href="/subscribe-and-save"]'));
     assert.equal(env.find('form'),null);
     assert.deepEqual(env.actions(),[]);
     assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
@@ -156,14 +156,14 @@ test('accepting the three-delivery terms creates one invoice before choosing how
   assert.equal(enroll.research_use,true);
   assert.equal(enroll.consent,true);
   assert.deepEqual(enroll.items,items);
-  assert.deepEqual(payment,{action:'select_payment',id:invoiceId,total_cents:28000+protection,method_id:'card'});
+  assert.deepEqual(payment,{action:'select_payment',id:invoiceId,total_cents:16800+protection,method_id:'card'});
   assert.equal(env.w.location.search,'?invoice='+invoiceId);
   assert.ok(env.find('a[href="/account/purchases?id='+invoiceId+'"]'));
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
 
 test('a stale terms version or changed price stops checkout before creating an invoice',async t=>{
-  for(const changed of [{terms:'pure-monthly-invoice-v1',total_cents:28000+protection},{terms:planTerms,total_cents:1}]){
+  for(const changed of [{terms:'pure-monthly-invoice-v1',total_cents:16800+protection},{terms:planTerms,total_cents:1}]){
     const env=setup(t,{respond:body=>body?.action==='quote'?response({quote:'fixture',...changed}):null});
     await env.render();
     await confirm(env).onsubmit({preventDefault(){}});
@@ -180,7 +180,7 @@ test('destination and optional protection update payment choices and totals whil
   const env=setup(t,{withLocale:true});
   await env.render();
   const {w}=env,form=env.find('form'),review=form.querySelector('[data-review]');
-  const amountWithProtection=(28000+protection)/100;
+  const amountWithProtection=(16800+protection)/100;
   assert.equal(form.querySelector('[name="method"][value="interac"]'),null);
   assert.ok(review.textContent.includes('$'+amountWithProtection.toFixed(2)));
   form.elements.separate.checked=true;
@@ -189,14 +189,14 @@ test('destination and optional protection update payment choices and totals whil
   change(w,form.elements.separate);
   await settle();
   assert.ok(form.querySelector('[name="method"][value="interac"]'));
-  assert.match(review.textContent,/\$280\.00/);
+  assert.match(review.textContent,/\$168\.00/);
   assert.doesNotMatch(review.textContent,/Shipment protection/);
   assert.match(review.textContent,/USD/);
   const latest=env.actions().at(-1);
   assert.deepEqual({country:latest.country,protection:latest.protection},{country:'CA',protection:false});
   const calls=env.actions().length;
   await w.AltaLocale.setCurrency('CAD');
-  assert.match(review.textContent,/\$280\.00/);
+  assert.match(review.textContent,/\$168\.00/);
   assert.match(review.textContent,/USD/);
   assert.equal(env.actions().length,calls);
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);

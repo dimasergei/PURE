@@ -13,10 +13,6 @@ window.ResearchCheckout = (() => {
   }
   async function render(root,user,options = {}) {
     if (!root) return;
-    if (document.documentElement.hasAttribute('data-promotions-paused')) {
-      root.innerHTML = '<section class="ap-container"><h2>Member Stack is currently unavailable</h2><a href="/#subscribe">Build your monthly delivery</a></section>';
-      return;
-    }
     if (root.matches('main#ap-main')) {
       root.innerHTML = '<div class="rc-public-page"><div class="rc-public-shell"></div></div>';
       root = root.querySelector('.rc-public-shell');

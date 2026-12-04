@@ -11,7 +11,7 @@ function buildShippingPolicy(){
   return fs.readFileSync(path.join(temp,'shipping-policy.html'),'utf8');
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
-test('published shipping terms match current standard pricing and the free-shipping threshold at regular prices',()=>{
+test('published shipping terms match current standard pricing and the after-coupon free-shipping threshold',()=>{
  const policy=buildShippingPolicy(),terms=fs.readFileSync('commercial-terms.html','utf8');
  assert.equal(checkout.free_shipping_threshold_cents,25000);
  for(const [name,text]of Object.entries({policy,terms})){
@@ -24,8 +24,7 @@ test('published shipping terms match current standard pricing and the free-shipp
  assert.match(policy,/Economy and standard shipping in the U\.S\. and Canada, plus U\.S\. express/);
  assert.match(policy,/after discounts, before points or store credit/);assert.match(terms,/after applicable discounts, before points or store credit/);
  assert.match(policy,/international rates/i);assert.match(policy,/After dispatch, check your shipment email for tracking details/);
- assert.doesNotMatch(terms,/BLACKFRIDAY10|10% off the merchandise subtotal/);
- assert.match(terms,/catalog price, quantity and payment total/);
+ assert.match(terms,/BLACKFRIDAY10/);assert.match(terms,/10% off the merchandise subtotal/);
  assert.match(terms,/PURE WHITE and PURE BLACK memberships include standard or express shipping to US addresses/);
  for(const key of ['vip','elite'])assert.ok(terms.includes(plans[key].name+' earns '+plans[key].points_per_dollar+' points per US$1'));
  assert.ok(terms.includes('PURE BLACK receives US$'+plans.elite.monthly_credit_cents/100+' store credit'));

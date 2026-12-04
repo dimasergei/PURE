@@ -254,7 +254,6 @@
   "minimum_points_redemption": 100,
   "tax_cents": 0,
   "promotions": {
-    "paused": true,
     "version": "blackfriday10-2026-11-v1",
     "bogo": false,
     "christmas_bogo": {

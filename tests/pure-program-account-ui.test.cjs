@@ -36,7 +36,7 @@ test('the membership summary starts collapsed and keeps its shop action availabl
     assert.equal(toggle.textContent,'MEMBER');
     assert.equal(toggle.getAttribute('aria-expanded'),'false');
     assert.ok(details.hidden);
-    assert.ok(card.querySelector('.cv-member-summary a[href="/#products"]'));
+    assert.ok(card.querySelector('.cv-member-summary a[href="/shop"]'));
     assert.ok(details.querySelector('.cv-member-metrics'));
     assert.ok(details.querySelector('a[href="/account/points"]'));
     toggle.click();
@@ -141,7 +141,7 @@ test('account with no monthly invoices states that no plans exist',async()=>{
     assert.equal(menu.querySelector('[aria-current="page"]').textContent,'Subscription');
     assert.equal(menu.querySelector('.account-nav-toggle').getAttribute('aria-expanded'),'false');
     assert.equal(env.root.querySelector('article'),null);
-    assert.equal(env.root.querySelector('a.button[href="/#subscribe"]').textContent,'Monthly delivery');
+    assert.equal(env.root.querySelector('a.button[href="/subscribe-and-save"]').textContent,'Subscribe & Save');
     assert.equal(env.calls[1].url,'/api/customer-config?repeat_orders=1');
     assert.equal(env.calls[1].options.method,'GET');
     assert.equal(env.calls[1].options.cache,'no-store');
@@ -167,14 +167,14 @@ test('monthly plan history displays verified account state and only permitted ac
     assert.match(plan.textContent,/1 of 3/);
     assert.match(plan.textContent,/Next invoice/);
     assert.ok(plan.querySelector('a[href="/account/purchases?id=active-invoice"]'));
-    assert.ok(plan.querySelector('a[href="/#contact"]'));
+    assert.ok(plan.querySelector('a[href="/contact"]'));
     assert.equal(env.root.querySelector('script'),null);
     assert.deepEqual([...plan.querySelectorAll('button[data-action]')].map(button=>button.dataset.action),['edit']);
-    assert.equal(env.root.querySelector('a[href="/#subscribe"]'),null,'An unfinished plan prevents starting another.');
+    assert.equal(env.root.querySelector('a[href="/subscribe-and-save"]'),null,'An unfinished plan prevents starting another.');
     assert.ok(env.calls.every(call=>!call.options?.body));
     await finished.render();
     assert.match(finished.root.textContent,/3 of 3/);
-    assert.match(finished.root.querySelector('a[href="/#subscribe"]').textContent,/Start another plan/);
+    assert.match(finished.root.querySelector('a[href="/subscribe-and-save"]').textContent,/Start another plan/);
     assert.equal(finished.root.querySelector('button[data-action]'),null);
   }finally{env.w.close();finished.w.close();}
 });
@@ -189,7 +189,7 @@ test('partners can copy the commission disclosure beside their referral link',as
   assert.ok(disclosure);
   assert.equal(disclosure.open,false);
   await disclosure.querySelector('button').onclick();
-  assert.deepEqual(copied,['I earn a commission when you buy through my PURE link.']);
+  assert.deepEqual(copied,['I earn a commission when you buy through my PURE link or code.']);
   assert.equal(disclosure.querySelector('textarea').value.split('\n')[0],copied[0]);
  }finally{env.dom.window.close();}
 });
@@ -209,9 +209,9 @@ test('partner links open the selected catalog variant and record the chosen refe
   const variants = env.w.AltaStore.catalog.flatMap(product => product.variants);
   assert.equal(select.options.length, variants.length + 3);
   assert.equal(link.value, 'https://pure.example/?ref=LABTEAM');
-  select.value = '/#products';
+  select.value = '/shop';
   select.dispatchEvent(new env.w.Event('change'));
-  assert.equal(link.value, 'https://pure.example/?ref=LABTEAM#products');
+  assert.equal(link.value, 'https://pure.example/shop?ref=LABTEAM');
 
   select.value = '/product/bpc-tb-500?size=5mg%2F5mg';
   select.dispatchEvent(new env.w.Event('change'));
@@ -262,23 +262,22 @@ test('bulk referral links open the builder with the selected strength and partne
    element.dispatchEvent(new env.w.Event('change'));
   }
   assert.equal(field.hidden, true);
-  choose(env.root.querySelector('[data-link-destination]'), '/#bulk-orders');
+  choose(env.root.querySelector('[data-link-destination]'), '/bulk-orders');
   assert.equal(field.hidden, false);
-  assert.equal(link.value, 'https://pure.example/?ref=LABTEAM#bulk-orders');
+  assert.equal(link.value, 'https://pure.example/bulk-orders?ref=LABTEAM');
   assert.equal([...variant.options].some(o => o.value.includes('needles')), false);
-  choose(variant, '/?product=bpc-157&size=10mg#bulk-orders');
+  choose(variant, '/bulk-orders?product=bpc-157&size=10mg');
   choose(env.root.querySelector('[data-link-code]'), 'OTHER');
-  assert.equal(link.value, 'https://pure.example/?product=bpc-157&size=10mg&ref=OTHER#bulk-orders');
+  assert.equal(link.value, 'https://pure.example/bulk-orders?product=bpc-157&size=10mg&ref=OTHER');
   assert.match(caption.value, /^I earn a commission/);
-  assert.match(caption.value, /bulk ordering for BPC-157 · 10mg/i);
-  assert.match(caption.value, /Strengths of the same compound can be combined/);
-  assert.doesNotMatch(caption.value, /save|%/i);
+  assert.match(caption.value, /bulk pricing for BPC-157 · 10mg/i);
+  assert.match(caption.value, /50% at 10 units or 60% at 50 units of the same compound/);
   assert.doesNotMatch(caption.value, /BOGO|coupon|code|20%/i);
   assert.ok(caption.value.endsWith(link.value));
 
   const regularCart = [{id:'bpc-157', size:'5mg', qty:2}];
   for (const saved of [false, true]) {
-   const dom = new JSDOM('<main id="ob-main">'+require('../obsidian/programs.cjs')()+'</main><dialog id="ap-age-dialog"></dialog>', {url:link.value,runScripts:'outside-only'});
+   const dom = new JSDOM('<main id="ap-main"></main><dialog id="ap-age-dialog"></dialog>', {url:link.value,runScripts:'outside-only'});
    visitors.push(dom);
    const w = dom.window, visits = [];
    w.HTMLDialogElement.prototype.showModal = function(){this.open = true;};
@@ -295,24 +294,22 @@ test('bulk referral links open the builder with the selected strength and partne
     w.localStorage.setItem('ap-bulk-draft-v2', JSON.stringify(regularCart));
    }
    w.eval(fs.readFileSync('conversion-ui.js','utf8'));
-   w.eval(fs.readFileSync('quantity-pricing.js','utf8'));
    w.eval(storefront);
    w.eval(workspace);
-   w.eval(fs.readFileSync('obsidian/programs.js','utf8'));
    await w.PurePartnerVisit;
    await new Promise(resolve=>setImmediate(resolve));
    assert.deepEqual(visits,['OTHER']);
    assert.equal(w.document.querySelector('#ap-age-dialog').open,true);
-   const bulkForm = w.document.querySelector('#pg-bulk-form');
-   assert.equal(bulkForm.elements.compound.value,'bpc-157');
-   assert.equal(bulkForm.elements.strength.value,'10mg');
+   assert.equal(w.document.querySelector('#ap-bulk-query').value,'BPC-157');
+   const size = w.document.querySelector('[data-bulk-product="bpc-157"] [aria-pressed="true"]');
+   assert.equal(size.dataset.size,saved?'5mg':'10mg');
    assert.deepEqual(JSON.parse(w.localStorage.getItem('pp-cart')).map(({id,size,qty})=>({id,size,qty})),regularCart);
    assert.deepEqual(JSON.parse(w.localStorage.getItem('ap-bulk-draft-v2')),saved?regularCart:null);
    assert.deepEqual(JSON.parse(w.localStorage.getItem('ap-bulk-size-selections-v2')),saved?{'bpc-157':'5mg'}:null);
   }
-  choose(env.root.querySelector('[data-link-destination]'),'/#products');
+  choose(env.root.querySelector('[data-link-destination]'),'/shop');
   assert.equal(field.hidden,true);
-  assert.equal(link.value,'https://pure.example/?ref=OTHER#products');
+  assert.equal(link.value,'https://pure.example/shop?ref=OTHER');
  } finally {
   visitors.forEach(dom=>dom.window.close());
   env.dom.window.close();

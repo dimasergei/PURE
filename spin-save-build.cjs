@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const out = 'public-build';
-const promotionsPaused = require('./config/checkout.json').promotions.paused === true;
 const shell = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
 const main = /<main id="ap-main"[^>]*>[\s\S]*?<\/main>/;
 if (!main.test(shell)) throw new Error('Spin & Save storefront shell is unavailable.');
@@ -53,8 +52,7 @@ const page = shell
   .replace(main, content)
   .replace('</body>', '<script src="/spin-save.js?v=1"></script></body>');
 
-if (!promotionsPaused) fs.writeFileSync(path.join(out, 'spin-and-save.html'), page);
-else fs.rmSync(path.join(out, 'spin-and-save.html'), {force: true});
+fs.writeFileSync(path.join(out, 'spin-and-save.html'), page);
 for (const file of ['spin-save.js', 'spin-save.css']) fs.copyFileSync(file, path.join(out, file));
 
 const shortcut = `<a class="spin-save-shortcut" href="/gift-cards" data-spin-shortcut>
@@ -72,6 +70,6 @@ for (const name of [...storefrontPages, ...productPages]) {
   const target = path.join(out, name);
   const html = fs.readFileSync(target, 'utf8')
     .replace('</head>', '<link rel="stylesheet" href="/spin-save.css?v=2"></head>')
-    .replace('</body>', shortcut + (promotionsPaused ? '' : '<script defer src="/spin-save.js?v=2"></script>') + '</body>');
+    .replace('</body>', shortcut + '<script defer src="/spin-save.js?v=2"></script></body>');
   fs.writeFileSync(target, html);
 }

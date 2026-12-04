@@ -43,8 +43,8 @@ test('SQL label claims enforce paid/stale/cancellation/duplicate guards and priv
       let providerCalls = 0, claimCalls = 0;
       const bridge = {
         from(table) {
-          assert.ok(table === 'admin_shipping_labels' || table === 'commerce_invoices' && source === 'commerce');
-          const q = { select() { return q; }, eq() { return q; }, async maybeSingle() { return { data: table === 'commerce_invoices' ? unpaid : savedPreview }; } };
+          assert.equal(table, 'admin_shipping_labels');
+          const q = { select() { return q; }, eq() { return q; }, async maybeSingle() { return { data: savedPreview }; } };
           return q;
         },
         async rpc(name, args) {

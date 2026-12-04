@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const tiers=require('../quantity-pricing'),membership=require('../lib/membership-benefits');
 const payment=require('../lib/pure-payment-policy'),manual=require('../lib/manual-commerce');

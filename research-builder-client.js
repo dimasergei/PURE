@@ -7,10 +7,6 @@
  const readDraft=()=>{try{const v=JSON.parse(localStorage.getItem(draftKey)||'{}');return Array.isArray(v.lines)?v.lines.slice(0,4).map(x=>({id:x.id,size:x.size,qty:1})):[];}catch{return [];}};
  async function mount(root,options={}){
   if(!root)return;
-    if (document.documentElement.hasAttribute('data-promotions-paused')) {
-      root.innerHTML = '<section class="ap-container"><h2>Member Stack is currently unavailable</h2><a href="/#subscribe">Build your monthly delivery</a></section>';
-      return;
-    }
   let auth=options.auth||null;
   const request=async body=>{
    if(!auth&&window.AltaWorkspace?.authClient)auth=await window.AltaWorkspace.authClient();

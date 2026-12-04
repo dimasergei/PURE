@@ -93,20 +93,9 @@ test('guest payment options include available Crypto and Canadian Interac',async
   for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
   root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
   assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','crypto','interac']:['card','crypto']);
-  assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · USD');
-  assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (USD)');
-  assert.match(root.querySelector('[data-nlx-place]').textContent,/\$72\.00 USD$/);
   if(country==='CA'){
    form.querySelector('[value=interac]').click();await settle();
-   assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · CAD');
-   assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (CAD)');
-   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00 CAD$/);
-  }
-  for(const method of ['crypto','card']){
-   form.querySelector('[value='+method+']').click();await settle();
-   assert.equal(root.querySelector('#nlx-summary-title').textContent,'Order Summary · USD');
-   assert.equal(root.querySelector('.nlx-grand span').textContent,'Total (USD)');
-   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$72\.00 USD$/);
+   assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00/);
   }
  }
 });
@@ -126,7 +115,7 @@ test('guest card return confirms and displays the scoped order without starting 
  assert.deepEqual(requests.map(row=>row.init.method),['GET','POST','GET']);
  assert.equal(w.document.getElementById('native-title').textContent,'Payment confirmed');
  assert.match(w.document.getElementById('native-reference').textContent,/P00001042 · Paid/);
- assert.equal(w.document.getElementById('native-back').getAttribute('href'),'/#products');
+ assert.equal(w.document.getElementById('native-back').getAttribute('href'),'/shop');
  w.document.getElementById('native-refresh').click();await settle();
  assert.equal(requests.at(-1).init.method,'GET');
 });
@@ -157,141 +146,4 @@ test('guest pay page opens the exact saved Base or Ethereum route without reques
   assert.match(w.document.getElementById('native-status').textContent,/ETH for gas/);
   assert.deepEqual(requests,['GET']);
  }
-});
-
-test('one-page guest checkout keeps contact, delivery and payment together through repricing and validation',async t=>{
- const w=fixture(t,'/checkout'),doc=w.document,root=doc.querySelector('main');
- doc.documentElement.dataset.pureFinish='sheet';
- w.matchMedia=()=>({matches:true,addEventListener(){}});
- const item={id:'fixture',size:'5mg',key:'fixture:5mg',name:'Catalog item',price:63,qty:1};
- w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/fixture.svg'};
- const orders=[],estimates=[];
- const interac={id:'interac',kind:'interac',provider_key:'interac',currency:'CAD',countries:['CA']};
- w.fetch=async(url,init)=>{
-  if(url.endsWith('checkout=public'))return response({config,shipping_zones,delivery_options,methods:[card,interac],guest_methods:[card.id,interac.id]});
-  const body=JSON.parse(init.body);
-  if(url.endsWith('checkout=cart')){estimates.push(body);return response(preview);}
-  orders.push(body);
-  return response({error:'Fixture checkout stops before payment'},400);
- };
- w.eval(read('checkout-reference.js'));
- await w.DirectCheckout.checkout(root,null,null);await settle();
- const form=root.querySelector('#nlx-form'),email=form.elements.email;
- const sections=[...form.querySelectorAll(':scope > .nlx-flow-section')];
- assert.equal(sections.length,3);
- assert.equal(form.contains(form.elements.delivery_speed[0]),true);
- assert.equal(form.contains(form.elements.payment_choice),true);
- assert.equal(root.querySelector('[data-nlx-next],.nlx-progress'),null);
- assert.ok(root.querySelector('.nlx-mobile-actions [data-nlx-place]'));
- assert.equal(root.querySelectorAll('[data-nlx-place]').length,1);
- form.elements.email.value='guest@example.test';
- const agreement=form.querySelector('details.nlx-agreement');
- assert.equal(agreement.querySelector('summary').textContent,'Read full agreement');
- assert.equal(agreement.querySelector('p').textContent,'Purchaser Responsibility & Research Use Only. By purchasing, I accept full responsibility for safe, lawful, research-only use and acknowledge that PURE bears no liability for misuse. I agree to indemnify and hold harmless PURE from any claim. I also attest that I am a qualified researcher and will only use these products for their intended use. I also acknowledge and accept the Research Use Only Agreement and Terms & Conditions.');
- assert.equal(agreement.open,false);
- agreement.querySelector('summary').click();
- assert.equal(agreement.open,true);
- assert.equal(form.elements.ruo.checked,false);assert.equal(form.elements.responsibility.checked,false);
- form.elements.ruo.click();
- assert.equal(root.querySelector('[data-nlx-place]').disabled,true);
- form.elements.responsibility.click();
- root.querySelector('[data-nlx-place]').click();await settle();
- assert.equal(orders.length,0,'An incomplete shipping address cannot initiate a final quote');
- form.elements.country.value='CA';form.elements.country.dispatchEvent(new w.Event('change'));
- assert.equal(form.querySelector('.nlx-agreement').open,true);
- assert.equal(form.elements.email,email);
- assert.equal(form.elements.email.value,'guest@example.test');
- assert.ok(form.querySelector('[name=payment_choice][value=interac]'));
- assert.equal(form.elements.ruo.checked,true);
- assert.equal(form.elements.responsibility.checked,true);
- assert.equal(root.querySelectorAll('[data-nlx-place]').length,1);
- form.querySelector('[name=delivery_speed][value=express]').click();
- await new Promise(r=>setTimeout(r,240));
- const last=estimates.at(-1);
- assert.equal(last.country,'CA');assert.equal(last.delivery.shipping,'express');
- for(const [name,value] of Object.entries({first_name:'Test',last_name:'Research',phone:'4165550100',line1:'10 Example Street',city:'Toronto',region:'ON',postal_code:'M5V 1A1',note:'Fixture note'})){
-  form.elements[name].value=value;
- }
- const pay=root.querySelector('[data-nlx-place]');
- const preferences=form.querySelector('.nlx-preferences');
- preferences.open=true;form.elements.billing_same.click();preferences.open=false;
- pay.click();await settle();
- assert.equal(orders.length,0);
- assert.equal(preferences.open,true);
- assert.equal(w.document.activeElement,form.elements.billing_line1);
- form.elements.billing_same.click();
- pay.click();pay.click();await settle();
- assert.equal(orders.length,1);
- assert.equal(orders[0].action,'quote');
- assert.equal(orders[0].address.line1,'10 Example Street');
- assert.equal(orders[0].note,'Fixture note');
- assert.equal(orders[0].email,'guest@example.test');
- assert.equal(orders[0].research_use,true);assert.equal(orders[0].consent,true);
-});
-
-test('empty one-page checkout offers a return to the catalog',async t=>{
- const w=fixture(t,'/checkout'),doc=w.document;
- doc.documentElement.dataset.pureFinish='direct';
- w.AltaStore={cart:[]};
- w.eval(read('checkout-reference.js'));
- const root=doc.querySelector('main');
- await w.DirectCheckout.checkout(root,null,null);
- assert.equal(root.querySelector('h1').textContent,'Your cart is empty.');
- assert.equal(root.querySelector('a').textContent,'Explore catalog');
- assert.equal(root.querySelector('a').pathname,'/');
- assert.equal(root.querySelector('a').hash,'#products');
-});
-
-for(const member of [false,true])test((member?'member':'guest')+' can pick up a US cart in Waterloo without a shipping address',async t=>{
- const w=fixture(t,'/checkout'),doc=w.document,root=doc.querySelector('main');
- doc.documentElement.dataset.pureFinish='sheet';
- const item={id:'fixture',size:'5mg',key:'fixture:5mg',name:'Catalog item',price:63,qty:1};
- w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/fixture.svg'};
- w.localStorage.setItem('ap-shipping-country','US');
- const slot='2027-03-09T14:00:00.000Z',address='145 Columbia St W, Waterloo, ON';
- const available={eligible:true,slots:[{start:slot,end:'2027-03-09T15:00:00.000Z',label:'Tue, Mar 9 · 9–10 a.m. ET'}],address,timezone:'America/Toronto',unavailable:[]};
- let stock=true;
- const estimates=[],orders=[];
- const profile=member?{email:'member@example.test',user_metadata:{full_name:'Morgan Slate'}}:null;
- const auth=member?{auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}}:null;
- w.fetch=async(url,init)=>{
-  if(!init.body)return response({config,shipping_zones,delivery_options,methods:[card],guest_methods:[card.id]});
-  const body=JSON.parse(init.body);
-  if(url.endsWith('checkout=cart')){
-   estimates.push(body);
-   const availability=stock?available:{...available,eligible:false,slots:[],unavailable:[{id:item.id,size:item.size}]};
-   return response(body.delivery.shipping==='pickup'?{...preview,pickup_available:availability,total_cents:6300,pricing:{subtotal_cents:6300,delivery:{shipping_cents:0,extras:[]},pickup:{scheduled_at:slot}}}:{...preview,pickup_available:availability});
-  }
-  orders.push(body);return response({error:'Fixture stops at quote'},400);
- };
- w.eval(read('checkout-reference.js'));await w.DirectCheckout.checkout(root,auth,profile);await settle();
- const form=root.querySelector('form'),mode=value=>form.querySelector('[name=fulfillment][value='+value+']');
- assert.equal(form.elements.country.value,'US');assert.ok(mode('pickup'));
- form.elements.line1.value='123 Previous St';
- mode('pickup').click();await settle();
- assert.ok(form.querySelector('[data-nlx-address]').disabled&&form.querySelector('[data-nlx-address]').hidden);
- assert.equal(form.querySelector('[data-pickup-address]').textContent,address);
- assert.equal(form.elements.pickup_at.value,'');
- assert.equal(root.querySelector('[data-nlx-place]').disabled,true);
- assert.equal(root.querySelector('[data-nlx-extra=protection]'),null);
- form.elements.pickup_at.value=slot;form.elements.pickup_at.dispatchEvent(new w.Event('change'));await settle();
- assert.deepEqual(estimates.at(-1).delivery,{shipping:'pickup',extras:[],pickup_at:slot});assert.equal(estimates.at(-1).country,'CA');
- assert.match(root.querySelector('[data-nlx-totals]').textContent,/Pickup in WaterlooFree/);
- mode('shipping').click();await settle();
- assert.equal(form.elements.country.value,'US');assert.equal(form.elements.line1.value,'123 Previous St');
- assert.equal(form.querySelector('[data-nlx-address]').disabled,false);
- assert.ok(estimates.at(-1).delivery.extras.includes('protection'));
- mode('pickup').click();await settle();
- form.elements.first_name.value='Morgan';form.elements.last_name.value='Slate';form.elements.phone.value='5195550151';
- if(!member)form.elements.email.value='guest@example.test';
- form.elements.ruo.click();form.elements.responsibility.click();
- root.querySelector('[data-nlx-place]').click();await settle();
- assert.equal(orders.length,1);assert.equal(orders[0].action,'quote');
- assert.equal(orders[0].country,'CA');assert.equal(orders[0].address,undefined);
- assert.equal(orders[0].email,profile?.email||'guest@example.test');
- assert.equal(orders[0].delivery.pickup_at,slot);
- stock=false;mode('shipping').click();await settle();mode('pickup').click();await settle();
- assert.equal(form.elements.pickup_at.disabled,true);
- assert.match(form.querySelector('[data-pickup-status]').textContent,/Catalog item 5mg/);
- assert.equal(root.querySelector('[data-nlx-place]').disabled,true);
 });

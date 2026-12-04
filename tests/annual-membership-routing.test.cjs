@@ -9,7 +9,7 @@ test('both checkout layouts dispatch every paid membership term before reading t
   const calls=[],root={},auth={},user={},result={membership:true};
   const window={PureMembershipCheckout:{checkout:async(...args)=>{calls.push(args);return result;}}};
   Object.defineProperty(window,'AltaStore',{get(){throw Error('Membership route must preserve the product cart');}});
-  const context={window,document:{documentElement:{hasAttribute:()=>true}},Intl,URLSearchParams,location:{search:params,replace(){throw Error('No retirement redirect expected');}},fetch(){throw Error('No goods quote or payment request expected');}};
+  const context={window,document:{},Intl,URLSearchParams,location:{search:params,replace(){throw Error('No retirement redirect expected');}},fetch(){throw Error('No goods quote or payment request expected');}};
   vm.createContext(context);vm.runInContext(directSource,context);assert.equal(await window.DirectCheckout.checkout(root,auth,user),result);
   vm.runInContext(referenceSource,context);assert.equal(await window.DirectCheckout.checkout(root,auth,user),result);
   assert.equal(calls.length,2);for(const args of calls)assert.deepEqual(args,[root,auth,user]);

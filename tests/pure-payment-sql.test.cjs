@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{randomUUID}=require('node:crypto');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json'),delivery=require('../lib/delivery-options');
 const {PGlite}=require('@electric-sql/pglite'),fixture=require('./fixtures/commerce-sql-fixture.cjs');

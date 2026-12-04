@@ -72,20 +72,3 @@ test('customer and admin receipts list paid premixed vials and their free matche
   assert.match(rendered.text,/Total: \$150\.00/);
  }
 });
-
-test('pickup receipts preserve the address and window through confirmation and collection', () => {
- const pickup = {location_id:'waterloo', address:'145 Columbia St. W, Waterloo, ON N2L 0K7, Canada', label:'Thu, Dec 3, 9–10 a.m. ET'};
- const detail = {request_data:{pickup, address:{line1:'Private billing street'}}, pricing:{pickup, lines:[]}, shipping_cents:0};
- for (const [event_action, status] of [['checkout_placed','accepted'], ['payment_recorded','paid'], ['status_changed','processing'], ['status_changed','delivered']]) {
-  for (const audience of ['customer','admin']) {
-   const snapshot = {...notification.snapshot, checkout_version:'checkout-2026-11-v8', status, tracking_carrier:'UPS', tracking_number:'unused-tracking'};
-   const out = mail.envelope({...notification, audience, event_action, snapshot, detail}, env);
-   for (const body of [out.text, out.html]) {
-    assert.match(body, /Free Waterloo pickup/);
-    assert.ok(body.includes(pickup.address) && body.includes(pickup.label));
-    assert.doesNotMatch(body, /Private billing street|unused-tracking|prepared for shipment/);
-    if (status === 'delivered') assert.match(body, /picked up/i);
-   }
-  }
- }
-});

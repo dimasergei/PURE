@@ -3,14 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const out = 'public-build';
-const title = 'Monthly delivery | PURE';
-const description = 'Choose four products and their strengths for your monthly delivery.';
+const title = 'Subscribe &amp; Save | PURE';
+const description = 'Choose four products and their strengths for your PURE Subscribe &amp; Save plan.';
 const canonical = 'https://getpurelabs.com/subscribe-and-save';
 const content = `<div data-pss-planner>
   <section class="pss-hero">
     <div class="ap-container">
-      <h1>Build your monthly delivery</h1>
+      <h1>SUBSCRIBE &amp; SAVE.</h1>
       <p>Choose four products and your preferred strengths for three monthly deliveries. Receive a separate invoice each month.</p>
+      <ul class="pss-benefits" aria-label="Subscribe &amp; Save benefits">
+        <li class="pss-benefit-savings"><span>Monthly savings</span><strong>40% off</strong><small>Every product in your plan</small></li>
+        <li><span>Reconstitution solution</span><strong>3 mL bundled</strong><small>One vial per set in every delivery</small></li>
+        <li><span>U.S. &amp; Canada</span><strong>Free express shipping</strong><small>With every monthly delivery</small></li>
+      </ul>
     </div>
   </section>
   <div class="ap-container pss-layout">
@@ -30,7 +35,11 @@ const content = `<div data-pss-planner>
       <progress class="ap-sr" aria-label="Selections in plan" value="0" max="4" data-pss-progress></progress>
       <div data-pss-selection></div>
       <dl class="pss-totals">
-        <div class="pss-total-final"><dt>Monthly subtotal</dt><dd data-pss-subtotal></dd></div>
+        <div><dt>Retail value</dt><dd data-pss-subtotal></dd></div>
+        <div class="pss-savings-line" data-pss-monthly-line hidden><dt>Monthly savings (40%)</dt><dd data-pss-savings></dd></div>
+        <div class="pss-savings-line" data-pss-gift-line hidden><dt>Bundled reconstitution solution</dt><dd data-pss-gift-savings></dd></div>
+        <div class="pss-savings-line" data-pss-monthly-line hidden><dt>Express shipping <small>U.S. &amp; Canada</small></dt><dd>FREE</dd></div>
+        <div class="pss-total-final" data-pss-monthly-line hidden><dt>Monthly total</dt><dd data-pss-monthly-total></dd></div>
       </dl>
       <ol class="pss-delivery-timeline" aria-label="Initial monthly deliveries" data-pss-timeline hidden>
         <li>Month 1</li>
@@ -38,6 +47,8 @@ const content = `<div data-pss-planner>
         <li>Month 3</li>
       </ol>
       <button type="button" class="ap-button pss-continue" data-pss-monthly disabled>Choose four products</button>
+      <button type="button" class="ap-button pss-continue" data-pss-cart hidden disabled>Add plan to cart</button>
+      <p class="pss-plan-note">Change future selections after your first delivery ships. Your plan ends after delivery three and you can start another. Any applicable payment fees are shown before you pay. <a href="/commercial-terms.html#subscribe-and-save-plan">Plan terms</a> · <a href="/refund-policy.html">Refund policy</a></p>
       <p role="status" data-pss-review-status></p>
     </aside>
     <dialog id="pss-plan-drawer" class="pss-plan-drawer" aria-labelledby="pss-plan-title" data-pss-drawer></dialog>
@@ -58,7 +69,7 @@ const html = shell
   .replace('href="#ap-main"', 'href="#subscribe-and-save-main"')
   .replace(layout, `<main id="subscribe-and-save-main">${content}</main>`)
   .replace('</head>', '<link rel="stylesheet" href="/subscribe-and-save.css?v=7"></head>')
-  .replace('</body>', '<script src="/subscribe-and-save.js?v=7"></script></body>');
+  .replace('</body>', '<script src="/subscribe-and-save.js?v=6"></script></body>');
 fs.writeFileSync(path.join(out, 'subscribe-and-save.html'), html);
 for (const asset of ['subscribe-and-save.css', 'subscribe-and-save.js']) fs.copyFileSync(asset, path.join(out, asset));
 const sitemapPath = path.join(out, 'sitemap.xml');

@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const builder=require('../lib/research-builder-pricing'),handler=require('../lib/research-builder-handler');
 

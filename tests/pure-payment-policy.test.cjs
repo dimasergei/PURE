@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json'),gateway=require('../lib/gateway-config');

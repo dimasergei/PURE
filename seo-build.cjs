@@ -31,16 +31,16 @@ const pages = {
     'Visit PURE in Waterloo or arrange free local delivery in Waterloo, Kitchener and Cambridge. Walk-ins and appointments welcome. Confirm availability before payment.'
   ],
   '/bulk-orders': [
-    'Bulk Research Orders',
-    'Select compounds, strengths and quantities for your laboratory’s bulk research order.'
+    'Bulk Research Orders & Volume Pricing',
+    'Review volume pricing and select compounds, strengths and quantities for your laboratory’s bulk research order.'
   ],
   '/subscribe-and-save': [
-    'Monthly Research Delivery',
-    'Review delivery terms and available compounds. Build a monthly research order and manage eligible changes.'
+    'Subscribe & Save on Research Orders',
+    'Review recurring order savings, delivery terms and available compounds. Build a monthly research order and manage eligible changes.'
   ],
   '/memberships': [
     'Membership Benefits & Terms',
-    'Compare PURE membership benefits and prepaid terms. Manage your membership through your account.'
+    'Compare PURE membership benefits, prepaid terms and available savings for research orders. Manage your membership through your account.'
   ],
   '/partner-program': [
     'Partner Program',

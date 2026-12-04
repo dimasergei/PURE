@@ -22,19 +22,15 @@ async function setupRepeatDb(db) {
   await db.exec(read('20261122001200_commerce_order_numbers.sql'));
   await db.exec(read('20261126185640_monthly_invoice_payment_choice.sql'));
   await db.exec(read('20261126192352_subscribe_three_delivery_term.sql'));
-  await db.exec(read('20261204095149_monthly_regular_price.sql'));
   await db.exec('alter table auth.users add column email text, add column email_confirmed_at timestamptz');
 }
 
 test('monthly invoice amount, shipping and included quantity are fixed in USD cents',()=>{
   const builder=pricedBasket('builder',[{id:'example',size:'small',qty:8}],fixture,'CA',delivery.defaults);
-  assert.equal(builder.total_cents,1113*8);
-  assert.equal(builder.pricing.retail_price_policy,'regular-price-v1');
-  assert.equal(builder.pricing.discount_cents,0);
-  assert.equal(pricedBasket('builder',[{id:'example',size:'small',qty:8}],fixture,'CA',delivery.defaults,false,false).total_cents,668*8);
+  assert.equal(builder.total_cents,668*8);
   assert.equal(builder.pricing.bundled_items[0].qty,2);
   const pdp=pricedBasket('product',[{id:'example',size:'small',qty:3}],fixture,'US',delivery.defaults);
-  assert.equal(pdp.total_cents,1113*3+795);
+  assert.equal(pdp.total_cents,1002*3+795);
   assert.throws(()=>pricedBasket('builder',[{id:'example',size:'small',qty:3}],fixture,'CA',delivery.defaults));
 });
 
@@ -61,7 +57,7 @@ test('owner consent, replay, pause/skip/edit, unpaid cycles, email and fulfilmen
     assert.equal((await save(snapshot,hash)).invoice_id,first.invoice_id);
     assert.equal(await scalar('select count(*)::int v from commerce_notifications where invoice_id=$1 and audience=\'customer\' and event_action=\'checkout_placed\'',[first.invoice_id]),1);
     assert.equal(await scalar('select status v from commerce_invoices where id=$1',[first.invoice_id]),'accepted');
-    assert.equal(await scalar('select total_cents v from commerce_invoices where id=$1',[first.invoice_id]),8904);
+    assert.equal(await scalar('select total_cents v from commerce_invoices where id=$1',[first.invoice_id]),5344);
     assert.equal(await scalar('select count(*)::int v from commerce_receipts'),0);
     assert.deepEqual(await scalar('select pure_repeat_list($1) v',[other]),[]);
     await assert.rejects(manage('cancel',other));
@@ -163,8 +159,6 @@ test('three-delivery term is enforced through invoice scheduling, shipping and r
     await status(first, 'shipped');
     assert.equal((await plan(term)).can_edit, true);
     await assert.rejects(save(term, {...snapshot, terms:'pure-monthly-invoice-v1'}, (await plan(term)).version), {code:'40001'});
-    const legacy = pricedBasket('builder', [{id:'example', size:'small', qty:4}], fixture, 'US', delivery.defaults, false, false);
-    await assert.rejects(save(term, {...snapshot, pricing:legacy.pricing, total_cents:legacy.total_cents}, (await plan(term)).version), {code:'40001'});
     const updated = {...snapshot, request:{...snapshot.request, name:'Updated Term Owner'}};
     await save(term, updated, (await plan(term)).version);
     await status(first, 'delivered');

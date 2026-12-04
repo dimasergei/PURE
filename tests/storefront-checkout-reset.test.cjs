@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const {price}=require('../lib/direct-checkout');
@@ -9,9 +8,8 @@ const bank={id:'22222222-2222-4222-8222-222222222222',kind:'bank_transfer',sale_
 const card={id:'11111111-1111-4111-8111-111111111111',kind:'hosted_link',sale_scope:'goods',currency:'USD',label:'Card',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA']};
 const user={email:'researcher@example.test',user_metadata:{full_name:'Fixture Researcher',alta_profile:{shipping:{name:'Fixture Researcher',line1:'123 Research Lane',city:'Miami',region:'FL',postal_code:'33101',country:'US',phone:'3055550157'}}}};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
-function fixture(surface,{paused=false,legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer}={}){
+function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer}={}){
  const dom=new JSDOM('<main id="root"></main>',{url:'https://pure-labs.live/'+(surface==='cart'?'shop':'checkout'),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window,requests=[],orderRequests=[];
- if(paused)w.document.documentElement.setAttribute('data-promotions-paused','');
  let cart=[{id:'fixture',key:'fixture:5mg',name:'Fixture compound',size:'5mg',qty:2,price:80}];
  const products=[{id:'fixture',name:'Fixture compound',variants:[{size:'5mg',price:80}]},{id:'addon',name:'Research add-on',variants:[{size:'10mg',price:30}]}];
  const data={config,delivery_options:delivery,shipping_zones:zones,methods:[card,bank],nmi:null,balances,events:[],terms:{conversion}};
@@ -34,22 +32,6 @@ function fixture(surface,{paused=false,legacyCoupon=false,balances={points:0,cre
  w.eval(fs.readFileSync(surface==='cart'?'cart-reference.js':'checkout-reference.js','utf8'));
  return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,auth,user};
 }
-for(const surface of ['cart','checkout'])test(surface+': paused promotions discard saved codes and quote the regular price without an offer field',async()=>{
- const oldSetting=config.promotions.paused;
- config.promotions.paused=true;
- const f=fixture(surface,{paused:true,membershipOffer:{plans:{vip:{total_savings_cents:2000}}}});
- try{
-  for(const key of ['ap-checkout-coupon','ap-cart-coupon'])f.w.localStorage.setItem(key,'BLACKFRIDAY10');
-  if(surface==='cart')await f.w.AltaCartNmi.offer(f.root);else await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);
-  await tick();
-  assert.equal(f.root.querySelector('[name=nlc_coupon],[name=sidebar_coupon],.nlc-coupon,.nlx-coupon-group,.pm-offer'),null);
-  assert.doesNotMatch(f.root.textContent,/BLACKFRIDAY|coupon code|second-unit|% off|extra 5%/i);
-  for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
-  assert.ok(f.requests.length>0);
-  assert.ok(f.requests.every(body=>body.coupon===''&&body.items[0].qty===2));
-  assert.match(f.root.textContent,/\$172\.95/);
- }finally{config.promotions.paused=oldSetting;f.dom.window.close();}
-});
 for(const surface of ['cart','checkout'])test(surface+': regular purchased quantity, explicit 10% coupon, invalid-code recovery and removal use server totals',async()=>{
  const f=fixture(surface,{legacyCoupon:true});
  try{
@@ -249,7 +231,7 @@ test('opening checkout directly removes an expired saved code only after a succe
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])f.w.localStorage.setItem(key,'BLACKFRIDAY15');
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   assert.deepEqual(f.requests.map(body=>body.coupon),['BLACKFRIDAY15','']);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$172\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total\$172\.95/);
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
@@ -264,9 +246,9 @@ test('an obsolete failed response cannot erase a newer checkout total',async()=>
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   f.root.querySelector('[data-nlx-qty="1"]').click();await tick();
   const totals=f.root.querySelector('[data-nlx-totals]');
-  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
+  assert.match(totals.textContent,/Total\$252\.95/);
   rejectOld(Error('Old quote failed'));await tick();
-  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
+  assert.match(totals.textContent,/Total\$252\.95/);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
 });

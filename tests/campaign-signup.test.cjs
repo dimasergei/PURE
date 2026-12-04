@@ -1,5 +1,4 @@
 'use strict';
-require('./helpers/enabled-offer-fixture.cjs');
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -67,7 +66,7 @@ test('an opted-in subscriber gets the configured code on-screen and in email', a
   assert.equal(message.from, env.ORDER_CONFIRMATION_FROM);
   assert.match(message.subject, /PURE CLUB 10% off code/);
   assert.ok(message.text.includes(promotions.coupon));
-  assert.ok(message.text.includes(site + '/#products'));
+  assert.ok(message.text.includes(site + '/shop'));
   const key = sent.headers['Idempotency-Key'];
   assert.match(key, /^pure-club\/[a-f0-9]{64}$/);
   assert.equal(repeated.headers['Idempotency-Key'], key);
@@ -103,12 +102,4 @@ test('email failure preserves signup and the on-screen code', async () => {
     assert.deepEqual(inserts, [{ email }]);
     assert.equal(sends.length, options.emailError ? 1 : 0);
   }
-});
-
-test('paused campaigns accept newsletter consent without publishing or emailing a code',async t=>{
- promotions.paused=true;t.after(()=>{promotions.paused=false;});
- const {signup,inserts,sends}=fixture();
- assert.deepEqual(await signup(),{status:200,data:{subscribed:true}});
- assert.deepEqual(inserts,[{email}]);
- assert.deepEqual(sends,[]);
 });

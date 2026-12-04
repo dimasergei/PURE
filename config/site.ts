@@ -98,7 +98,7 @@ const site = {
     methods, reportCount: reports.length,
     scope: 'Supplier reports identify the submitted sample and listed strength. A supplier reference does not establish the lot assigned to a PURE order.'
   },
-  promo: checkout.promotions.paused ? { code: null, savingsLabel: null, percent: 0, endsAt: null } : { code: checkout.promotions.coupon, savingsLabel: (checkout.promotions.coupon_discount_bps / 100) + '% off the merchandise subtotal', percent: checkout.promotions.coupon_discount_bps / 100, endsAt: confirmedExpiry ? new Date(endDate).toISOString() : null },
+  promo: { code: checkout.promotions.coupon, savingsLabel: (checkout.promotions.coupon_discount_bps / 100) + '% off the merchandise subtotal', percent: checkout.promotions.coupon_discount_bps / 100, endsAt: confirmedExpiry ? new Date(endDate).toISOString() : null },
   placeholders: {
     supportHours: '[PLACEHOLDER: staffed support hours and time zone]',
     supportResponse: '[PLACEHOLDER: confirmed support response-time commitment]',

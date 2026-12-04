@@ -4,11 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {partner} = require('./config/conversion.json');
+const {affiliateMinimum} = require('./lib/order-thresholds');
 
 const percent = bps => (bps / 100) + '%';
 const dollars = cents => '$' + (cents / 100).toLocaleString('en-US');
 const firstRate = percent(partner.first_order_bps);
 const repeatRate = percent(partner.repeat_order_bps);
+const customerRate = percent(partner.customer_discount_bps);
+const codeMinimum = dollars(affiliateMinimum);
 const payoutMinimum = dollars(partner.minimum_payout_cents);
 const description = `Refer laboratory research organizations to PURE. Earn ${firstRate} on a new customer’s first qualifying merchandise order and ${repeatRate} on later qualifying orders.`;
 const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-container">
@@ -24,7 +27,7 @@ const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-con
 <section class="ap-container nl-partner-steps">
   <div class="nl-partner-section-head"><span class="ap-eyebrow">HOW IT WORKS</span><h2>From referral to payout.</h2></div>
   <div class="nl-partner-step-grid">
-    <article><span>01</span><h3>Join</h3><p>Sign in with a verified PURE account, accept the terms and create your referral link. Enrollment is free.</p></article>
+    <article><span>01</span><h3>Join</h3><p>Sign in with a verified PURE account, accept the terms and choose your referral code. Enrollment is free.</p></article>
     <article><span>02</span><h3>Refer a research team</h3><p>Share your link with laboratory research organizations and disclose that you earn a commission. The first valid referral link is remembered for ${partner.cookie_days} days.</p></article>
     <article><span>03</span><h3>Track orders</h3><p>A new customer’s first qualifying paid order links them to your account. Follow each commission from pending to eligible to paid in your dashboard.</p></article>
     <article><span>04</span><h3>Receive payouts</h3><p>Choose bank transfer or optional native USDC on Polygon in your Wallet. Delivered orders become eligible on the first day of the following month (UTC). PURE processes monthly payouts manually once your eligible balance reaches ${payoutMinimum} USD.</p></article>
@@ -32,6 +35,7 @@ const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-con
 </section>
 <section class="ap-container nl-partner-details">
   <div><span class="ap-eyebrow">COMMISSION BASIS</span><h2>What earns commission?</h2><p>Commission is calculated on paid merchandise after discounts, points and store credit. Shipping, tax, membership fees and self-referrals are excluded. Refunds, voids and recorded chargebacks reverse the associated commission.</p><a class="ap-text-link" href="/partner-terms.html">Review the full partner terms</a></div>
+  <div class="nl-partner-callout"><strong>${customerRate} off</strong><span>Your customer’s first qualifying order</span><p>New customers can follow your link or enter your code. To claim the discount, they need to sign in and have at least ${codeMinimum} USD in merchandise after discounts on their first eligible order. Checkout applies one merchandise offer. Eligible Crypto savings can apply after that offer.</p></div>
 </section>`;
 
 // The same program markup is embedded in the HTML response and installed in
@@ -42,7 +46,7 @@ function publish(directory, terms) {
   const pages = [
     {file: programFile, route: '/partner-program', title: 'Partner Program | PURE', description, main: markup},
     {file: path.join(directory, 'partner-terms.html'), route: '/partner-terms.html', title: 'Partner Terms | PURE',
-      id: 'partner-terms', description: 'Review PURE’s partner enrollment, referral attribution, commission eligibility, reversals and monthly payout terms.', main: terms}
+      id: 'partner-terms', description: 'Review PURE’s partner enrollment, referral attribution, first-order discounts, commission eligibility, reversals and monthly payout terms.', main: terms}
   ];
   for (const page of pages) {
     const dom = new JSDOM(shell);
@@ -65,4 +69,4 @@ function publish(directory, terms) {
   }
 }
 
-module.exports = {firstRate, repeatRate, payoutMinimum, markup, publish};
+module.exports = {firstRate, repeatRate, customerRate, codeMinimum, payoutMinimum, markup, publish};

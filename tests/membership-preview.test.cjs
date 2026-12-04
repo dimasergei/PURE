@@ -59,8 +59,8 @@ test('site generation maintains authenticated membership routing and retires the
   assert.match(account,/window\.AltaWorkspace\.renderAccountPanel\(path,document\.getElementById\('ap-account-panel'\),auth,user\)/);
   const routing=JSON.parse(read('vercel.json'));
   const redirect=source=>routing.redirects.find(entry=>entry.source===source)?.destination;
-  assert.equal(redirect('/research-builder'),'/#subscribe');
-  assert.equal(redirect('/research-subscriptions'),'/#subscribe');
+  assert.equal(redirect('/research-builder'),'/subscribe-and-save');
+  assert.equal(redirect('/research-subscriptions'),'/subscribe-and-save');
   assert.equal(redirect('/research-checkout'),'/memberships');
   assert.equal(routing.rewrites.find(entry=>entry.source==='/subscribe-and-save/checkout')?.destination,'/monthly-orders.html');
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
@@ -84,8 +84,7 @@ test('membership tiers stay prepaid while Subscribe & Save has its own invoice c
   [{id:'fixture',name:'Fixture',category:'injectables',variants:[{size:'S',price:12.50}]}],
   'US',require('../lib/delivery-options').defaults);
  assert.equal(snapshot.pricing.billing_mode,'invoice_per_cycle');
- assert.equal(snapshot.total_cents,5000);
- assert.equal(snapshot.pricing.discount_cents,0);
+ assert.equal(snapshot.total_cents,3000);
  assert.match(read('conversion-ui.js'),/request\('checkout=account',null,auth\)/);
  assert.doesNotMatch(read('conversion-ui.js'),/user_metadata\?\.(points|store_credit|rewards|membership)/);
 });

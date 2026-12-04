@@ -3,7 +3,7 @@
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
- async function request(path,body,auth,signal){const headers={'Content-Type':'application/json'};if(auth){const {data}=await auth.auth.getSession();if(data.session)headers.Authorization='Bearer '+data.session.access_token;}const r=await fetch('/api/customer-config?'+path,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',keepalive:path==='partner=visit',headers,signal,...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'Please try again.'),{status:r.status});return data;}
+ async function request(path,body,auth,signal){const headers={'Content-Type':'application/json'};if(auth){const {data}=await auth.auth.getSession();if(data.session)headers.Authorization='Bearer '+data.session.access_token;}const r=await fetch('/api/customer-config?'+path,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',keepalive:path==='partner=visit',headers,signal,...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Please try again.');return data;}
  async function cart(root){return window.AltaCartNmi?.offer?.(root);}
  function dateLabel(value){const date=new Date(value);return value&&Number.isFinite(date.getTime())?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(date):null;}
  function membershipCards(config,period='monthly',active=null){return window.PureMemberships?.renderCards(config,period,{active,context:'account'})||'';}
@@ -22,12 +22,12 @@
      <div class="cv-member-summary">
       <div class="cv-program-heading"><span class="cv-program-kicker">YOUR MEMBERSHIP</span><span class="cv-program-badge">${active?'ACTIVE':'FREE ACCOUNT'}</span></div>
       <h2><button class="cv-member-toggle" type="button" aria-expanded="false" aria-controls="cv-member-details" aria-label="${esc(name)} membership details">${esc(name)}</button></h2>
-      <a class="cv-program-primary cv-member-shop" href="/#products" aria-label="Shop with your account">Shop</a>
+      <a class="cv-program-primary cv-member-shop" href="/shop" aria-label="Shop with your account">Shop</a>
      </div>
      <div class="cv-member-details" id="cv-member-details" hidden>
-      <p>${active?`Your paid benefits are active${expires?' through '+esc(expires):''}. Sign in to review your membership benefits.`:'Your account brings your orders, tracking, points and store credit together. Choose a paid tier for more benefits.'}</p>
+      <p>${active?`Your paid benefits are active${expires?' through '+esc(expires):''}. Sign in at checkout to use your eligible member savings.`:'Your account brings your orders, tracking, points and store credit together. Choose a paid tier for more benefits.'}</p>
       <div class="cv-member-metrics">
-       ${plan.discount_bps&&!promotionsPaused?`<div><strong>${plan.discount_bps/100}%</strong><span>Eligible merchandise savings</span></div>`:''}
+       <div><strong>${plan.discount_bps?plan.discount_bps/100+'%':'—'}</strong><span>${plan.discount_bps?'Eligible merchandise savings':'Paid tier savings available'}</span></div>
        <div><strong>${plan.points_per_dollar||0}×</strong><span>Points per eligible $1</span></div>
        <div><strong>${active?'Paid':'Free'}</strong><span>${active?'Current membership term':'No membership fee'}</span></div>
       </div>
@@ -35,7 +35,7 @@
       <div class="cv-program-actions"><a class="cv-program-link" href="/account/points">View points & credit</a></div>
      </div>
     </section>
-    ${active?`<section class="cv-program-note"><h3>Your paid term</h3><p>Your benefits are available until ${esc(expires||'the end of your paid term')}. To continue, purchase a new term when this one ends.</p><a href="/membership-terms.html">Membership terms</a></section><details class="cv-tier-options"><summary>Compare membership tiers <span aria-hidden="true">+</span></summary><div data-cv-memberships></div></details>`:'<section class="cv-tier-options"><h2>Choose your membership</h2><p class="cv-program-intro">Choose a monthly or annual term. Benefits start when your payment is confirmed; extend with another invoice at term end.</p><div data-cv-memberships></div></section>'}
+    ${active?`<section class="cv-program-note"><h3>Your paid term</h3><p>Your benefits are available until ${esc(expires||'the end of your paid term')}. To continue, purchase a new term when this one ends.</p><a href="/membership-terms.html">Membership terms ↗</a></section><details class="cv-tier-options"><summary>Compare membership tiers <span aria-hidden="true">+</span></summary><div data-cv-memberships></div></details>`:'<section class="cv-tier-options"><h2>Choose your membership</h2><p class="cv-program-intro">Choose a monthly or annual term. Benefits start when your payment is confirmed; extend with another invoice at term end.</p><div data-cv-memberships></div></section>'}
    </div>`;
    const toggle=root.querySelector('.cv-member-toggle'),details=root.querySelector('#cv-member-details');
    toggle.addEventListener('click',()=>{
@@ -47,13 +47,13 @@
     const pendingName=pending.name||window.PureMemberships.displayName(pending.plan),needsReview=pending.expired===true||pending.requires_review===true;
     const pendingExpiry=dateLabel(pending.expires_at)?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(pending.expires_at)):null;
     const amount=Number.isSafeInteger(pending.total_cents)&&pending.total_cents>0&&['USD','CAD'].includes(pending.currency)?new Intl.NumberFormat('en-US',{style:'currency',currency:pending.currency,currencyDisplay:'code'}).format(pending.total_cents/100):null;
-    root.querySelector('.cv-programs').insertAdjacentHTML('afterbegin',`<section class="cv-pending-membership"><div class="cv-program-heading"><span class="cv-program-kicker">MEMBERSHIP PURCHASE</span><span class="cv-program-badge">${needsReview?'NEEDS ATTENTION':'AWAITING PAYMENT'}</span></div><h2>${esc(pendingName)}</h2><p>${amount?esc(amount)+' · ':''}${pending.billing_period==='annual'?'One prepaid year':'One prepaid month'}.</p>${needsReview?'<p><strong>Unpaid membership needs attention.</strong> Open your saved order to check its status. If you have not sent payment, cancel the unpaid order before starting again. If you sent payment, contact PURE so it can be checked.</p>':'<p>Your benefits begin after this payment is confirmed.</p>'}${pendingExpiry&&!needsReview?'<p class="cv-pending-expiry">Complete this payment before '+esc(pendingExpiry)+'.</p>':''}<a class="cv-program-primary" href="/account/purchases${pending.invoice_id?'?id='+encodeURIComponent(pending.invoice_id):''}">${needsReview?'Review membership order':'Continue payment'}</a></section>`);
+    root.querySelector('.cv-programs').insertAdjacentHTML('afterbegin',`<section class="cv-pending-membership"><div class="cv-program-heading"><span class="cv-program-kicker">MEMBERSHIP PURCHASE</span><span class="cv-program-badge">${needsReview?'NEEDS ATTENTION':'AWAITING PAYMENT'}</span></div><h2>${esc(pendingName)}</h2><p>${amount?esc(amount)+' · ':''}${pending.billing_period==='annual'?'One prepaid year':'One prepaid month'}.</p>${needsReview?'<p><strong>Unpaid membership needs attention.</strong> Open your saved order to check its status. If you have not sent payment, cancel the unpaid order before starting again. If you sent payment, contact PURE so it can be checked.</p>':'<p>Your benefits begin after this payment is confirmed.</p>'}${pendingExpiry&&!needsReview?'<p class="cv-pending-expiry">Complete this payment before '+esc(pendingExpiry)+'.</p>':''}<a class="cv-program-primary" href="/account/purchases${pending.invoice_id?'?id='+encodeURIComponent(pending.invoice_id):''}">${needsReview?'Review membership order':'Continue payment'} <span aria-hidden="true">↗</span></a></section>`);
     const heading=root.querySelector('.cv-tier-options>h2'),intro=root.querySelector('.cv-tier-options>.cv-program-intro');if(heading)heading.textContent='Membership tiers';if(intro)intro.textContent=needsReview?'Review your saved membership order before choosing another tier. Your account benefits have not changed.':'Your membership purchase is awaiting payment. Complete the existing purchase to activate your paid benefits.';
    }
    window.PureMemberships.mount(root.querySelector('[data-cv-memberships]'),config,{active,pending,context:'account',period:active?.period==='annual'||pending?.billing_period==='annual'?'annual':'monthly'});
-  }catch(error){root.innerHTML=`<section class="cv-program-error"><h2>Membership details</h2><p role="alert">${esc(error.message)}</p><a href="/account/membership">Try again</a></section>`;}
+  }catch(error){root.innerHTML=`<section class="cv-program-error"><h2>Membership details</h2><p role="alert">${esc(error.message)}</p><a href="/account/membership">Try again ↗</a></section>`;}
  }
- const partnerDisclosure = 'I earn a commission when you buy through my PURE link.';
+ const partnerDisclosure = 'I earn a commission when you buy through my PURE link or code.';
 
  function referralTools(partner, codes) {
   if (partner.status !== 'active') {
@@ -65,7 +65,7 @@
     const params = new URLSearchParams();
     if (bulk) params.set('product', product.id);
     params.set('size', variant.size);
-    const path = (bulk ? '/' : '/product/' + encodeURIComponent(product.id)) + '?' + params + (bulk ? '#bulk-orders' : '');
+    const path = (bulk ? '/bulk-orders' : '/product/' + encodeURIComponent(product.id)) + '?' + params;
     return `<option value="${esc(path)}">${esc(product.name)} · ${esc(variant.size)}</option>`;
    })).join('');
   }
@@ -76,9 +76,9 @@
    <h2>Your referral link</h2>
    <p>Choose a destination. Copy the link or a caption with your commission disclosure.</p>
    <div class="rd-referral-fields">
-    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/#products">Full catalog</option><option value="/#bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
-    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/#bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
-    ${codes.length > 1 ? `<label>Referral link name<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
+    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/shop">Full catalog</option><option value="/bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
+    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
+    ${codes.length > 1 ? `<label>Referral code<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
    </div>
    <input data-referral-url readonly aria-label="Your referral link">
    <div class="rd-referral-actions">
@@ -106,7 +106,7 @@
   let disclosure = partnerDisclosure;
 
   function update() {
-   const bulk = destination.value === '/#bulk-orders';
+   const bulk = destination.value === '/bulk-orders';
    disclosure = bulk ? 'I earn a commission on qualifying purchases made through this PURE link.' : partnerDisclosure;
    if (bulkField) bulkField.hidden = !bulk;
    const page = bulk && bulkVariant ? bulkVariant.selectedOptions[0] : destination.selectedOptions[0];
@@ -116,7 +116,7 @@
    let intro = 'Browse the PURE research catalog.';
    if (bulk) {
     const subject = url.searchParams.has('product') ? ' for ' + page.textContent : '';
-    intro = 'Explore PURE bulk ordering' + subject + '. Strengths of the same compound can be combined.';
+    intro = 'Explore PURE bulk pricing' + subject + '. Save 50% at 10 units or 60% at 50 units of the same compound. Strengths can be combined.';
    } else if (page.parentElement.tagName === 'OPTGROUP') {
     intro = 'Product information for ' + page.textContent + ' at PURE.';
    }
@@ -154,7 +154,7 @@
     ${partnerMetrics([['New link starts',stats.starts],['Paid orders',stats.paid_orders],['Commissionable sales · USD',money(stats.merchandise_cents)]])}
     <p>${esc(stats.first_orders)} first orders · ${esc(stats.repeat_orders)} repeat · ${esc(stats.delivered_orders)} delivered</p>
     <details><summary>How activity is counted</summary><p>Link counting began on ${esc(stats.tracking_since)} (UTC). A start counts when a referral link issues a fresh cookie. A new device or cleared cookie can count again. Privacy opt-outs and recognized automated visits are excluded.</p>
-    <p>Orders include qualifying referrals, grouped by payment date in UTC. Reversals are excluded. Commissionable sales are the merchandise amount used to calculate commission.</p></details>
+    <p>Orders include link and code referrals, grouped by payment date in UTC. Reversals are excluded. Commissionable sales are the merchandise amount used to calculate commission.</p></details>
    </section>`;
  }
 
@@ -240,7 +240,7 @@
     </details>
    </section>
    ${partnerPayoutHistory(d.payouts)}
-   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum US$100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms</a></section>`;
+   <section class="ae-panel"><h3>Payout schedule</h3><p>Monthly manual payouts, minimum US$100. Delivered orders become eligible on the first day of the following month (UTC). Refunded commissions reverse; refunds after payout offset later earnings.</p><a href="/partner-terms.html">Program terms →</a></section>`;
  }
 
  const partnerTabs=[['overview','Overview'],['commissions','Commissions'],['wallet','Wallet']];
@@ -278,9 +278,9 @@
   root.textContent='Loading your partner dashboard…';
   try{
    const d=await request('partner=dashboard',null,auth);
-   const codeField='<label>Choose your referral link name<input name="code" maxlength="24" minlength="3" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,23}" placeholder="YOURNAME" required autocomplete="off"><small>3–24 letters, numbers, hyphens or underscores.</small></label>';
+   const codeField='<label>Choose your referral code<input name="code" maxlength="24" minlength="3" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,23}" placeholder="YOURNAME" required autocomplete="off"><small>3–24 letters, numbers, hyphens or underscores.</small></label>';
    if(!d.partner){
-    root.innerHTML=`<section class="ae-panel"><h2>Become a PURE partner</h2><p>Join free, create your referral link. No application review.</p><p>Earn 40% on eligible first orders and 10% on future orders.</p><form class="ap-form rd-partner-form">${codeField}<label class="ap-checkbox-label"><input type="checkbox" required> I accept the <a href="/partner-terms.html" target="_blank" rel="noopener">partner terms</a>.</label><button class="ap-button">Get my referral link</button><p role="status"></p></form></section>`;
+    root.innerHTML=`<section class="ae-panel"><h2>Become a PURE partner</h2><p>Join free, choose your code and receive a referral link immediately. No application review.</p><p>Earn 40% on eligible first orders and 10% on future orders.</p><form class="ap-form rd-partner-form">${codeField}<label class="ap-checkbox-label"><input type="checkbox" required> I accept the <a href="/partner-terms.html" target="_blank" rel="noopener">partner terms</a>.</label><button class="ap-button">Join and Get My Code</button><p role="status"></p></form></section>`;
     root.querySelector('form').onsubmit=async event=>{
      event.preventDefault();
      const form=event.target,button=form.querySelector('button');
@@ -299,7 +299,7 @@
    const codes=d.codes?.length?d.codes:[{code:d.partner.code}];
    const summary=d.summary||{},sharing=d.partner.status==='active';
    const panels={
-    overview:`${referralTools(d.partner,codes)}<div class="rd-partner-overview">${document.documentElement.hasAttribute('data-promotions-paused')?'':partnerCodes(codes,d.partner.code,sharing,codeField)}${partnerActivity(d.performance)}</div>`,
+    overview:`${referralTools(d.partner,codes)}<div class="rd-partner-overview">${partnerCodes(codes,d.partner.code,sharing,codeField)}${partnerActivity(d.performance)}</div>`,
     commissions:partnerCommissions(summary,d.events),
     wallet:partnerWallet(d,summary,notice)
    };
@@ -394,7 +394,6 @@
    root.textContent=error.message;
   }
  }
- const promotionsPaused=document.documentElement.hasAttribute('data-promotions-paused');
  let campaignRequest;
  let holidayOffer=null;
  function requestCampaign(path,body){
@@ -509,20 +508,6 @@
  }
  // Midnight at the start of Christmas Day in Toronto (EST).
  const christmas=Date.parse('2026-12-25T00:00:00-05:00');
- function previewConfirmsOffer(campaign,variants) {
-  const previewHost=/^pure-(?:[a-z0-9]+|git-[a-z0-9-]+)-dimasergeis-projects\.vercel\.app$/;
-  if(!previewHost.test(location.hostname)||!document.getElementById('ob-main'))return false;
-  const tag=document.getElementById('ob-preview-offer-proof');
-  if(!tag)return false;
-  try{
-   const proof=JSON.parse(tag.textContent),time=Date.parse(campaign.server_time),verified=Date.parse(proof.verifiedAt);
-   if(proof.source!=='https://getpurelabs.com'||proof.endsAt!==campaign.ends_at||!Number.isFinite(verified)||verified>time||
-      proof.paidVariant!==variants[0]||proof.freeQuantity!==1||proof.coupon!=='BLACKFRIDAY10'||!(proof.couponDiscountCents>0)||
-      !Array.isArray(proof.eligibleVariants)||proof.eligibleVariants.length!==variants.length)return false;
-   const current=[...variants].sort();
-   return current.every((key,index)=>key===proof.eligibleVariants[index]);
-  }catch{return false;}
- }
  async function readChristmasOffer(campaign){
   const end=Date.parse(campaign?.ends_at),serverTime=Date.parse(campaign?.server_time);
   const variants=Array.isArray(campaign?.eligible_variants)?campaign.eligible_variants:[];
@@ -531,22 +516,17 @@
   const offset=serverTime-Date.now();
   const id=key.slice(0,separator),size=key.slice(separator+1);
   // Read the estimate from the same pricing engine used by checkout.
-  let verified=false;
-  try{
-   const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US',coupon:'BLACKFRIDAY10'});
-   const bonus=quote?.pricing?.bogo_campaign;
-   verified=quote?.pricing?.coupon_discount_cents>0&&bonus?.ends_at===campaign.ends_at&&
-    Array.isArray(bonus.free_units)&&bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1);
-  }catch(error){
-   if(error.status===503)verified=previewConfirmsOffer(campaign,variants);
-  }
-  if(!verified||Date.now()+offset>=end)return null;
+  const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US',coupon:'BLACKFRIDAY10'}).catch(()=>null);
+  const bonus=quote?.pricing?.bogo_campaign;
+  if(!(quote?.pricing?.coupon_discount_cents>0)||bonus?.ends_at!==campaign.ends_at||
+     !Array.isArray(bonus.free_units)||!bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1)||
+     Date.now()+offset>=end)return null;
   return {end,offset,campaign:Object.freeze({endsAt:campaign.ends_at,eligibleVariants:Object.freeze([...variants])})};
  }
  function mountChristmasOffer(loop,{end,offset}){
   const slide=document.createElement('a'),countdown=document.createElement('time'),snowflake=document.createElement('span');
   slide.className='pure-offer-trigger pure-christmas-slide';
-  slide.href='/#products';
+  slide.href='/shop';
   slide.innerHTML='<span class="pure-christmas-snowflake" aria-hidden="true">❄</span><span class="pure-offer-buy pure-christmas-title"><i class="pure-christmas-hat" aria-hidden="true"></i>Christmas</span><strong class="pure-offer-free"><span>BOGO Sale</span></strong>';
   countdown.dateTime=new Date(end).toISOString();
   countdown.title='Ends at the end of December 24, Toronto time';
@@ -580,8 +560,7 @@
   const announcement=document.querySelector('.ap-announcement');
   const fallback=announcement?.querySelector('[data-default-offer]');
   const campaign=await readCampaign().catch(()=>null);
-  const inline=document.getElementById('ob-main');
-  const holiday=(fallback||inline)&&await readChristmasOffer(campaign);
+  const holiday=fallback&&await readChristmasOffer(campaign);
   const offer=holiday?null:secondUnitOffer(campaign);
   const percent=offer?offer.discount_bps/100:0;
   const active=fallback?.contains(document.activeElement)?document.activeElement:null;
@@ -589,20 +568,11 @@
   const loop=fallback&&mountPromoLoop(announcement,fallback);
   if(holiday){
    holidayOffer=holiday.campaign;
-   if(loop)mountChristmasOffer(loop,holiday);
-   else {
-    const expire=()=>{
-     const remaining=holiday.end-Date.now()-holiday.offset;
-     if(remaining>0){setTimeout(expire,Math.min(remaining,2147483647));return;}
-     holidayOffer=null;
-     window.dispatchEvent(new Event('pure:campaign'));
-    };
-    expire();
-   }
+   mountChristmasOffer(loop,holiday);
   }
   if(offer&&fallback){
    const trigger=document.createElement('a');
-   trigger.href='/?offer=second-unit#products';
+   trigger.href='/shop?offer=second-unit';
    trigger.className='pure-offer-trigger';
    trigger.textContent=percent+'% off the second unit on eligible pairs';
    announcement.classList.add('pure-offer-active');
@@ -613,7 +583,7 @@
   publishCampaign(campaign?(offer?'active':'inactive'):'unavailable',offer?.eligible_variants,percent);
  }
  async function mountCountdown(root){
-  if(promotionsPaused||!root)return;
+  if(!root)return;
   try{
    const offer=secondUnitOffer(await readCampaign());
    if(!root.isConnected||!offer?.eligible_variants.includes(root.dataset.campaignProduct))return;
@@ -639,17 +609,14 @@
    publishCampaign('unavailable');
   });
  }
- if(promotionsPaused){
-  publishCampaign('inactive');
- }else if(document.querySelector('.ap-announcement [data-default-offer]')){
+ if(document.querySelector('.ap-announcement [data-default-offer]')){
   startCampaignStrip();
  }else if(/^\/(?:$|index(?:\.html)?$|shop(?:\.html)?\/?$|product\/)/.test(location.pathname)){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCampaignStrip,{once:true});
   else startCampaignStrip();
  }
- if(!promotionsPaused&&/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
+ if(/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
   document.addEventListener('mouseout',function exitOffer(event){
-   if(document.getElementById('ob-main'))return;
    if(event.relatedTarget||event.clientY>0||document.querySelector('dialog[open]'))return;
    try{
     if(sessionStorage.getItem('pure-exit-offer-shown'))return;

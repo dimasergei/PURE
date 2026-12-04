@@ -44,8 +44,7 @@ function evaluate(cart, route, offer, commissionBps) {
   const quote = rate => {
     const pricing = { subtotal_cents: subtotal, lines: rows.map(row => ({gross_cents: row.subtotal})) };
     applyPromotions(pricing, 'goods', cart.applyBlackFridayCode ? promotions.coupon : '', rate);
-    // This offline model compares proposed campaigns independently of live checkout.
-    if (cart.payment === 'crypto') applyDiscount(pricing, {native_provider:'polygon_usdc'}, {incentivesEnabled:true});
+    if (cart.payment === 'crypto') applyDiscount(pricing, {native_provider:'polygon_usdc'});
     return subtotal - pricing.discount_cents;
   };
   const tryPartner = cart.referral === 'first' && !cart.applyBlackFridayCode;

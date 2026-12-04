@@ -1,6 +1,5 @@
 (() => {
  'use strict';
- const promotionsPaused=document.documentElement.hasAttribute('data-promotions-paused');
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
  const money=(v,c='USD',currencyDisplay='symbol')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c,currencyDisplay}).format(v/100);
  const checkoutMoney=(v,c)=>money(v,c,c==='CAD'?'narrowSymbol':'symbol');
@@ -14,7 +13,7 @@
   const guest=mode==='guest';
   const s=guest?null:await auth.auth.getSession(),token=s?.data?.session?.access_token;
   if(!guest&&!token)throw Error('Sign in to continue.');
-  const url=mode==='stack-quote'?'/api/customer-config?research_builder=1':mode==='orders'?'/api/customer-config?commerce=customer'+(id?'&id='+encodeURIComponent(id):''):'/api/customer-config?checkout='+(guest?(body?'customer':'public'):mode);
+  const url=mode==='orders'?'/api/customer-config?commerce=customer'+(id?'&id='+encodeURIComponent(id):''):'/api/customer-config?checkout='+(guest?(body?'customer':'public'):mode);
   const r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(guest?{...body,guest:true}:body)}:{})});
   const data=await r.json();if(!r.ok)throw Error(data.error||'The request could not be confirmed.');return data;
  }
@@ -42,9 +41,9 @@
   const network=usdcNetwork(method?.native_provider);
   if(!network)return 'SETUP PENDING — Direct USDC on Polygon becomes available after the receiving address and on-chain confirmation are verified.';
   const destination=count>1?'on your selected network':'on '+network.label;
-  if(bulk&&!promotionsPaused)return 'Pay USDC directly '+destination+'. Your bulk volume savings remain in place; no additional Crypto merchandise discount applies.';
+  if(bulk)return 'Pay USDC directly '+destination+'. Your bulk volume savings remain in place; no additional Crypto merchandise discount applies.';
   const gas=count>1?'the gas token for your selected network':network.gas+' for gas';
-  return 'Pay USDC directly '+destination+' with a compatible browser wallet. You need '+gas+'; verify the exact authorization before signing.'+(promotionsPaused?'':' Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees are excluded.');
+  return 'Pay USDC directly '+destination+' with a compatible browser wallet. You need '+gas+'; verify the exact authorization before signing. Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees are excluded.';
  }
  function directPaymentRows(methods,bulk){
   return ['card','crypto',...(methods.some(item=>paymentKind(item)==='interac')?['interac']:[])].map(kind=>{
@@ -89,7 +88,7 @@
  function summary(q){const box=node('section');box.className='dc-review-summary';box.append(node('span',q.currency==='CAD'?'ORDER TOTAL · CAD':'FINAL TOTAL'));const totals=node('div');totals.className='dc-totals';
   const rows=[['Subtotal',q.subtotal_cents]];
   if(q.pricing?.bulk_unit_count&&q.pricing.quantity_discount_cents>0)rows.push(['Bulk savings',-q.pricing.quantity_discount_cents]);
-  if(q.pricing?.discount_source==='member_stack'&&q.pricing.discount_cents>0)rows.push(['Member Stack savings ('+(q.pricing.lines?.[0]?.discount_bps===2000?'20%':'40%')+')',-q.pricing.discount_cents]);
+  if(q.pricing?.discount_source==='member_stack')rows.push(['Member Stack savings ('+(q.pricing.lines?.[0]?.discount_bps===2000?'20%':'40%')+')',-q.pricing.discount_cents]);
    if(q.pricing?.membership_discount_cents>0)rows.push([(q.pricing.membership_name||'Membership')+' savings',-q.pricing.membership_discount_cents]);
   if(q.pricing?.coupon_discount_cents>0)rows.push(['BLACKFRIDAY10 (10%)',-q.pricing.coupon_discount_cents]);
   if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
@@ -135,14 +134,12 @@
     // Member Stack is a one-time paid member benefit; no separate plan or renewal is created.
     const cart=stack?window.AltaStore.normalizeLines(Array.isArray(stackDraft.lines)?stackDraft.lines:[]):bulk?window.AltaStore.normalizeLines(window.AltaStore.read('ap-bulk-draft-v2',[])):window.AltaStore?.cart||[];
     if(stack&&(cart.length!==4||new Set(cart.map(item=>item.id)).size!==4||cart.some(item=>item.qty!==1)))throw Error('Choose four different compounds in your Member Stack first.');
-   const stackQuote=stack?await api(auth,{action:'quote',mode:'member_stack',items:cart.map(({id,size,qty})=>({id,size,qty}))},'stack-quote'):null;
-   const builder=params.get('source')==='storefront'?'/#subscribe':'/account/membership#member-stack';
-   root.innerHTML='<div class="dc-topline"><a href="'+(stack?builder:bulk?'/#bulk-orders':'/#products')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
-   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/#bulk-orders':'/#products'));return;}
+   root.innerHTML='<div class="dc-topline"><a href="'+(stack?'/account/membership#member-stack':bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
+   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/bulk-orders':'/shop'));return;}
    const methods=data.methods.filter(method=>(method.sale_scope==='both'||method.sale_scope==='goods')&&paymentKind(method)&&(!stack||['card','crypto'].includes(paymentKind(method))));
    const profile=user?.user_metadata?.alta_profile||{},address=profile.shipping||{};
    const form=node('form');form.className='ap-form dc-form';form.dataset.bulkOrder=String(bulk);form.dataset.expressBulk=String(bulk);form.dataset.memberStack=String(stack);
-   form.innerHTML=`<section class="dc-section"><span class="dc-kicker">01 · Delivery details</span><h2>Where should we send your order?</h2><p>Free priority shipping at $250. See the shipping policy for eligibility. <a href="/account/profile">Manage saved details</a></p><div class="dc-fields"><label>Full name<input name="name" autocomplete="shipping name" maxlength="120" required value="${esc(address.name||user?.user_metadata?.full_name||'')}"></label><label>Laboratory / organization (optional)<input name="organization" maxlength="180" autocomplete="shipping organization" value="${esc(address.organization||profile.organization||'')}"></label><label>Street address<input name="line1" autocomplete="shipping address-line1" required minlength="3" maxlength="180" value="${esc(address.line1||'')}"></label><label>Apartment, suite, etc. (optional)<input name="line2" autocomplete="shipping address-line2" maxlength="180" value="${esc(address.line2||'')}"></label><div class="ap-form-row"><label>City<input name="city" required minlength="2" maxlength="80" autocomplete="shipping address-level2" value="${esc(address.city||'')}"></label><label>State<input name="region" required maxlength="80" autocomplete="shipping address-level1" value="${esc(address.region||'')}"></label></div><div class="ap-form-row"><label>ZIP code<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" value="${esc(address.postal_code||'')}"></label><label>Country<select name="country" autocomplete="shipping country"><option value="US">United States</option></select></label></div><p class="dc-note"><a href="/shipping-policy.html">See delivery estimates and shipping details</a></p></div></section><section class="dc-section"><span class="dc-kicker">02 · Payment</span><h2>Choose how to pay</h2><p>Review the total before placing your order.</p>${directPaymentRows(methods,bulk)}</section><section class="dc-section"><span class="dc-kicker">03 · Review</span><h2>Finish your order</h2><div class="dc-coupon"><label>Coupon code (optional)<input name="coupon" maxlength="40" placeholder="BLACKFRIDAY10" autocomplete="off"></label><small>Use BLACKFRIDAY10 for 10% off merchandise.</small><div class="ap-actions"><button type="button" class="ap-button ap-button-secondary" data-dc-apply-coupon>Apply</button><button type="button" class="ap-button ap-button-secondary" data-dc-remove-coupon hidden>Remove</button></div><p data-dc-coupon-status role="status" aria-live="polite"></p></div><details class="dc-rewards"><summary>Use points or store credit</summary><p class="dc-note">Available: ${Math.max(0,data.balances.points)} points · ${money(data.balances.credit_cents)} store credit.</p><div class="ap-form-row"><label>Points to use<input name="points" type="number" min="0" step="1" max="${Math.max(0,data.balances.points)}" value="0"></label><label>Store credit ($)<input name="credit" type="number" min="0" step="0.01" max="${(data.balances.credit_cents/100).toFixed(2)}" value="0"></label></div><p class="dc-note" data-dc-balance-note>100 points = $1; minimum 100 points. Points apply to merchandise; credit can also cover delivery.</p></details><div class="dc-fields"><label>Order note (optional)<textarea name="note" rows="2" maxlength="1000"></textarea></label><label class="ap-checkbox-label"><input name="research_use" type="checkbox" required> I am 21 or older. Products are for controlled laboratory research only, not human or animal use.</label><label class="ap-checkbox-label"><input name="consent" type="checkbox" required><span>I agree to the <a href="/commercial-terms.html" target="_blank" rel="noopener">checkout terms</a>, <a href="/shipping-policy.html" target="_blank" rel="noopener">shipping policy</a> and <a href="/refund-policy.html" target="_blank" rel="noopener">refund policy</a>.</span></label><button type="submit" class="ap-button">Review order total →</button></div></section>`;
+   form.innerHTML=`<section class="dc-section"><span class="dc-kicker">01 · Delivery details</span><h2>Where should we send your order?</h2><p>Free priority shipping at $250 after discounts. See the shipping policy for eligibility. <a href="/account/profile">Manage saved details</a></p><div class="dc-fields"><label>Full name<input name="name" autocomplete="shipping name" maxlength="120" required value="${esc(address.name||user?.user_metadata?.full_name||'')}"></label><label>Laboratory / organization (optional)<input name="organization" maxlength="180" autocomplete="shipping organization" value="${esc(address.organization||profile.organization||'')}"></label><label>Street address<input name="line1" autocomplete="shipping address-line1" required minlength="3" maxlength="180" value="${esc(address.line1||'')}"></label><label>Apartment, suite, etc. (optional)<input name="line2" autocomplete="shipping address-line2" maxlength="180" value="${esc(address.line2||'')}"></label><div class="ap-form-row"><label>City<input name="city" required minlength="2" maxlength="80" autocomplete="shipping address-level2" value="${esc(address.city||'')}"></label><label>State<input name="region" required maxlength="80" autocomplete="shipping address-level1" value="${esc(address.region||'')}"></label></div><div class="ap-form-row"><label>ZIP code<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" value="${esc(address.postal_code||'')}"></label><label>Country<select name="country" autocomplete="shipping country"><option value="US">United States</option></select></label></div><p class="dc-note"><a href="/shipping-policy.html">See delivery estimates and shipping details</a></p></div></section><section class="dc-section"><span class="dc-kicker">02 · Payment</span><h2>Choose how to pay</h2><p>Review the total before placing your order.</p>${directPaymentRows(methods,bulk)}</section><section class="dc-section"><span class="dc-kicker">03 · Review</span><h2>Finish your order</h2><div class="dc-coupon"><label>Coupon code (optional)<input name="coupon" maxlength="40" placeholder="BLACKFRIDAY10" autocomplete="off"></label><small>Use BLACKFRIDAY10 for 10% off merchandise.</small><div class="ap-actions"><button type="button" class="ap-button ap-button-secondary" data-dc-apply-coupon>Apply</button><button type="button" class="ap-button ap-button-secondary" data-dc-remove-coupon hidden>Remove</button></div><p data-dc-coupon-status role="status" aria-live="polite"></p></div><details class="dc-rewards"><summary>Use points or store credit</summary><p class="dc-note">Available: ${Math.max(0,data.balances.points)} points · ${money(data.balances.credit_cents)} store credit.</p><div class="ap-form-row"><label>Points to use<input name="points" type="number" min="0" step="1" max="${Math.max(0,data.balances.points)}" value="0"></label><label>Store credit ($)<input name="credit" type="number" min="0" step="0.01" max="${(data.balances.credit_cents/100).toFixed(2)}" value="0"></label></div><p class="dc-note" data-dc-balance-note>100 points = $1; minimum 100 points. Points apply to merchandise; credit can also cover delivery.</p></details><div class="dc-fields"><label>Order note (optional)<textarea name="note" rows="2" maxlength="1000"></textarea></label><label class="ap-checkbox-label"><input name="research_use" type="checkbox" required> I am 21 or older. Products are for controlled laboratory research only, not human or animal use.</label><label class="ap-checkbox-label"><input name="consent" type="checkbox" required><span>I agree to the <a href="/commercial-terms.html" target="_blank" rel="noopener">checkout terms</a>, <a href="/shipping-policy.html" target="_blank" rel="noopener">shipping policy</a> and <a href="/refund-policy.html" target="_blank" rel="noopener">refund policy</a>.</span></label><button type="submit" class="ap-button">Review order total →</button></div></section>`;
    const countries=data.config.shipping_countries||['US'],countryNames=new Intl.DisplayNames(['en'],{type:'region'});
    form.elements.country.innerHTML=countries.map(code=>({code,label:countryNames.of(code)||code})).sort((a,b)=>a.label.localeCompare(b.label)).map(({code,label})=>'<option value="'+esc(code)+'">'+esc(label)+'</option>').join('');
    const savedCountry=address.country||localStorage.getItem('ap-shipping-country');
@@ -153,7 +150,6 @@
     deliveryCopy.textContent='US bulk orders include two-day express shipping after dispatch. Other destinations show available rates at checkout.';
     form.querySelectorAll('.dc-section')[1].querySelector('p').textContent='Choose a payment method for your order.';
    }
-   if(promotionsPaused)form.querySelector('.dc-coupon')?.remove();
    const preferred=options.method||new URLSearchParams(location.search).get('method');
    const cryptoRadio=form.querySelector('[data-payment-kind=crypto]'),cryptoPicker=form.querySelector('[data-dc-crypto-network]');
    const cryptoMethods=methods.filter(method=>paymentKind(method)==='crypto');
@@ -201,7 +197,7 @@
     const note=node('p','Bulk pricing applies to this order. Your regular cart stays saved for later.');
     root.querySelector('.dc-heading').append(note);
     aside.querySelector('h2').textContent='Bulk order summary';
-    const edit=link('Change quantities','/#bulk-orders');
+    const edit=link('Change quantities','/bulk-orders');
     edit.className='ap-text-link';
     aside.insertBefore(edit,estimate);
    }
@@ -215,27 +211,16 @@
     root.append(form);layout.remove();form.append(left,aside);aside.insertBefore(payment,review);
     button.textContent='Place order';button.classList.add('dc-bulk-place');status.before(button);
    }
-   if(stack){
-      window.ReadinessUI.syncCheckoutPrices(form,aside,cart,data,stackQuote);
-      const rows=[['Subtotal',stackQuote.retail_cents]];
-      if(stackQuote.discount_cents>0)rows.push(['Member Stack savings ('+stackQuote.discount_bps/100+'%)',-stackQuote.discount_cents]);
-      rows.push(['Estimated total',stackQuote.total_cents]);
-      estimate.replaceChildren(...rows.map(([label,amount])=>{
-       const row=node('div');row.className='dc-total-row';row.append(node('span',label),node('strong',money(amount)));return row;
-      }));
-      form.querySelector('.dc-section p').textContent='Your membership includes '+stackShipping+' shipping to a US address.';
-      const includedPrice=form.querySelector('[data-rd-shipping-price="'+stackShipping+'"]');
-      if(includedPrice)includedPrice.textContent='Included';
+   window.ReadinessUI.enhanceCheckout(form,aside,auth,cart,data,bulk?(quote,pending)=>{
+    visibleEstimate=quote;
+    button.disabled=pending;
+   }:undefined);
+    if(stack){
       form.querySelectorAll('[name=shipping_speed]').forEach(input=>{input.checked=input.value===stackShipping;input.disabled=input.value!==stackShipping;input.closest('label')?.toggleAttribute('hidden',input.value!==stackShipping);});
       form.querySelectorAll('[name=delivery_extra]').forEach(input=>{input.checked=false;input.disabled=true;input.closest('label')?.setAttribute('hidden','');});
       form.querySelector('.rd-delivery-extras')?.setAttribute('hidden','');
       form.querySelector('.rd-delivery-grid')?.insertAdjacentHTML('afterend','<p class="dc-note">US '+stackShipping+' shipping and Reconstitution Solution 3mL are included with your Member Stack.</p>');
-   }else{
-    window.ReadinessUI.enhanceCheckout(form,aside,auth,cart,data,bulk?(quote,pending)=>{
-     visibleEstimate=quote;
-     button.disabled=pending;
-    }:undefined);
-   }
+    }
    if(bulk&&!user){
     const signIn=link('Sign in to complete your order','/account/login?returnTo='+encodeURIComponent('/bulk-orders/checkout'));
     button.replaceWith(signIn);
@@ -320,10 +305,7 @@
      placing=true;await placeOrder();
     }catch(err){status.textContent=err.message;}finally{if(!placing)unlock();}
    };
-  }catch(e){
-   root.replaceChildren(node('p',e.message));
-   if(new URLSearchParams(location.search).get('member_stack')==='1')root.append(link('Return to Member Stack','/#subscribe'));
-  }
+  }catch(e){root.replaceChildren(node('p',e.message));}
  }
  function shipmentCertificates(order){
   if(!['shipped','delivered'].includes(order.status)||!order.coas?.length)return null;
@@ -338,7 +320,7 @@
   }
   if(!groups.size)return null;
   const section=node('section');section.className='dc-shipment-certificates';
-  section.append(node('h3',order.pickup?'Certificates for this pickup':'Certificates for this shipment'));
+  section.append(node('h3','Certificates for this shipment'));
   for(const [key,reports] of groups){
    const shipped=order.shipments?.find(item=>item.variant_key===key);
    const requested=order.request_data?.items?.find(item=>item.id+'|'+item.size===key);
@@ -349,7 +331,7 @@
    }
    if(Number.isSafeInteger(shipped?.qty)&&shipped.qty>0){
     const bonus=shipped.bogo_free_qty;
-    const quantity=shipped.qty+(order.pickup?' collected':' shipped')+(Number.isSafeInteger(bonus)&&bonus>0&&bonus<=shipped.qty?' ('+bonus+' free)':'');
+    const quantity=shipped.qty+' shipped'+(Number.isSafeInteger(bonus)&&bonus>0&&bonus<=shipped.qty?' ('+bonus+' free)':'');
     group.append(node('small',quantity));
    }
    const list=node('ul');
@@ -377,9 +359,9 @@
    if(r.currency!=='CAD'||!Number.isSafeInteger(r.total_cents)||r.total_cents<=0){box.append(node('p',r.status==='void'?'This order was canceled. No payment is due.':r.status==='refunded'?'This order was refunded. No payment is due.':'Your order total is unavailable. Contact support before sending payment.'));return box;}
    box.append(node('h3','Order total · CAD'));
    const totals=node('div');totals.className='dc-totals';
-   for(const [label,value] of [['Subtotal',r.subtotal_cents],['Discount',-r.discount_cents],[r.pickup?'Pickup':'Delivery',r.shipping_cents],['Tax',r.tax_cents],['Total (CAD)',r.total_cents]]){
+   for(const [label,value] of [['Subtotal',r.subtotal_cents],['Discount',-r.discount_cents],['Delivery',r.shipping_cents],['Tax',r.tax_cents],['Total (CAD)',r.total_cents]]){
     if(!Number.isSafeInteger(value)||label==='Discount'&&!value)continue;
-    const row=node('div');row.className='dc-total-row'+(label==='Total (CAD)'?' dc-due':'');row.append(node('span',label),node('strong',r.pickup&&label==='Pickup'&&value===0?'Free':money(value,'CAD')));totals.append(row);
+    const row=node('div');row.className='dc-total-row'+(label==='Total (CAD)'?' dc-due':'');row.append(node('span',label),node('strong',money(value,'CAD')));totals.append(row);
    }
    box.append(totals);
    if(Number.isSafeInteger(r.pricing?.fx_ppm))box.append(node('p','Exchange rate: 1 USD = '+(r.pricing.fx_ppm/1000000).toFixed(6).replace(/0+$/,'').replace(/\.$/,'')+' CAD.'));
@@ -390,7 +372,7 @@
     box.append(node('p',tax.label+' '+(tax.rate_ppm/10000)+'%: '+money(tax.amount_cents,'CAD')+' · Registration / authority: '+tax.registration_number));
    }
    const delivery=taxReview?.delivery;
-   if(delivery&&!r.pickup){
+   if(delivery){
     box.append(node('p','Delivery: '+delivery.carrier+' · '+delivery.service+'. Handling: up to '+delivery.handling_max_days+' business days. Estimated transit: '+delivery.transit_min_days+'–'+delivery.transit_max_days+' business days after dispatch.'));
     if(delivery.duties&&delivery.duties!=='domestic')box.append(node('p',(delivery.duties==='seller'?'PURE':'The customer')+' handles import duties, taxes and brokerage.'));
    }
@@ -417,19 +399,14 @@
   }
   try{
    const data=await api(auth,null,'orders',new URLSearchParams(location.search).get('id'));root.replaceChildren();
-   const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.pickup||!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
+   const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
    if(!invoices.length)root.append(node('p',options.view==='tracking'?'Tracking appears here when your order ships.':options.view==='pending'?'No orders are awaiting payment.':'No checkout orders yet.'));
    for(const r of invoices){
     const card=node('article');card.className='ap-panel dc-clean-order';
     const head=node('div');head.className='dc-clean-order-head';
     const left=node('div');left.append(node('h2','Order '+(r.public_order_number||compact(r.id))),node('small',new Date(r.created_at).toLocaleString()));
-    const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'CAD total pending':'CAD total unavailable':money(r.total_cents,r.currency)),node('span',r.pickup&&r.status==='delivered'?'Collected':orderState(r)));
+    const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'CAD total pending':'CAD total unavailable':money(r.total_cents,r.currency)),node('span',orderState(r)));
     head.append(left,right);card.append(head);
-    if(r.pickup){
-     const pickup=node('section');pickup.className='dc-pickup-details';
-     pickup.append(node('h3',r.pickup.name),node('p',r.pickup.label),node('p',r.pickup.address));
-     card.append(pickup);
-    }
     const items=node('div');items.className='dc-clean-items';
     for(const x of r.pricing?.lines||r.request_data?.items||[]){
      const item=node('div');item.append(node('span',(x.name||'Research item')+' · '+(x.size||'')+' × '+(x.qty||1)));
@@ -438,8 +415,8 @@
     }if(items.childElementCount)card.append(items);
     const reports=shipmentCertificates(r);
     if(reports)card.append(reports);
-    const detail=node('div');detail.className='dc-clean-meta';detail.append(node('span','Payment: '+(r.pickup&&['paid','processing','delivered'].includes(r.status)?'Paid':orderState(r))));
-    if(!r.pickup&&r.tracking_number)detail.append(node('span','Tracking: '+r.tracking_carrier+' '+r.tracking_number));
+    const detail=node('div');detail.className='dc-clean-meta';detail.append(node('span','Payment: '+orderState(r)));
+    if(r.tracking_number)detail.append(node('span','Tracking: '+r.tracking_carrier+' '+r.tracking_number));
     if(r.status==='accepted'&&!r.cancellation_status)detail.append(node('span','Payment required before fulfillment'));
     card.append(detail);
     const actions=node('div');actions.className='dc-clean-actions';

@@ -208,7 +208,7 @@ test('header and catalog searches show direct shipping and help destinations',as
   search('ap-global-search','shipping rates');
   assert.ok(d.querySelector('#ap-search-results a[href="/shipping-policy.html"]'));
   search('ap-global-search','help');
-  assert.ok(d.querySelector('#ap-search-results a[href="/faq"]'));
+  assert.ok(d.querySelector('#ap-search-results a[href="/#faq"]'));
   assert.ok(d.querySelector('#ap-search-results a[href="/contact"]'));
   search('ap-catalog-query','shipping');
   assert.ok(d.querySelector('#ap-catalog-grid .ap-catalog-help a[href="/shipping-policy.html"]'));
@@ -217,7 +217,7 @@ test('header and catalog searches show direct shipping and help destinations',as
   assert.equal(d.querySelector('.ap-catalog-help'),null);
  }finally{await f.close();}
 });
-test('product page offers monthly delivery and bulk ordering at regular prices',async()=>{
+test('product page shows only Subscribe & Save and bulk savings paths, with regular quantity pricing',async()=>{
  const f=await fixture('/product/retatrutide');
  try{
   const {d,w}=f,product=w.AltaStore.product('retatrutide');
@@ -227,10 +227,9 @@ test('product page offers monthly delivery and bulk ordering at regular prices',
   const offers=[...d.querySelectorAll('.nl-product-saving-card')];
   assert.equal(offers.length,2);
   assert.match(offers[0].getAttribute('href'),/^\/subscribe-and-save\?product=/);
-  assert.match(offers[0].textContent,/monthly delivery/i);
+  assert.match(offers[0].textContent,/SUBSCRIBE & SAVE/);
   assert.match(offers[1].getAttribute('href'),/^\/bulk-orders\?product=retatrutide/);
-  assert.match(offers[1].textContent,/Build a bulk order/);
-  assert.doesNotMatch(offers.map(offer=>offer.textContent).join(' '),/% off|save up to/i);
+  assert.match(offers[1].textContent,/Save up to 60%/);
   const price=product.variants[0].price;
   const input=d.querySelector('#ap-detail-quantity');
   input.value='10';input.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -296,7 +295,10 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(summaryNode().dataset.empty,'false');assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-line').length,1);
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
-  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(first.price*11));assert.equal(summaryNode().querySelector('.nl-bulk-tier-savings'),null);
+  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(first.price*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
+  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Total');
+  assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
+  assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
   assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Free 2-Day Express Shipping');
   assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
   assert.doesNotMatch(summaryNode().textContent,/Your regular cart stays saved separately|U\.S\. orders after dispatch|Strengths of each product count together/);
@@ -309,7 +311,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(card.nextElementSibling,adjacentCard,'switching strength does not replace other cards');
   assert.equal(d.activeElement,card.querySelector('[data-action="bulk-size"][aria-pressed="true"]'));
   assert.equal(card.querySelector('[data-bulk-id]').value,'0');
-  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] strong').textContent,format(second.price)+' / unit');
+  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] del').textContent,format(second.price));
   card.querySelector('[data-delta="1"]').click();
   assert.equal(draft().length,2);assert.equal(summary(),format(first.price*100+second.price));
   input=card.querySelector('[data-bulk-id]');input.value='101';input.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -343,7 +345,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(JSON.stringify(w.AltaStore.cart),regularCart,'bulk selections never replace the existing regular cart');
   assert.equal(w.localStorage.getItem('pp-cart'),storedCart,'the saved regular cart remains intact');
   const bulkPage=d.querySelector('#ap-main');
-  assert.doesNotMatch(bulkPage.textContent,/coupon|discount|% off/i);
+  assert.match(bulkPage.textContent,/coupon and partner codes, membership discounts and Crypto savings are available on eligible retail orders/i);
   assert.equal(bulkPage.querySelector('input[name="coupon"], [data-pure-membership-offer], .pure-card-sale'),null);
   assert.doesNotMatch(bulkPage.textContent,/research builder|auto-stack/i);
  }finally{await f.close();}
@@ -381,24 +383,25 @@ test('bulk order sheet tracks tier changes across strengths and restores the sam
   const {d,w}=f,bar=d.querySelector('[data-action="bulk-open-summary"]'),sheet=d.getElementById('nl-bulk-sheet');
   const card=[...d.querySelectorAll('[data-bulk-product]')].find(item=>item.querySelectorAll('[data-action="bulk-size"]').length>1);
   const id=card.dataset.bulkProduct,first=card.querySelector('[data-bulk-id]');
-  for(const units of [9,10,49,50,49]){
+  const badge=card.querySelector('[data-bulk-photo-discount]');
+  for(const [units,text] of [[9,''],[10,'50% off'],[49,'50% off'],[50,'60% off'],[49,'50% off']]){
    first.value=String(units);first.dispatchEvent(new w.Event('input',{bubbles:true}));
-   assert.equal(card.querySelector('[data-bulk-photo-discount]'),null);
-   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,units<10);
+   assert.equal(badge.textContent,text);
+   assert.equal(badge.hidden,!text);
   }
   assert.equal(card.querySelector('.nl-bulk-progress,.nl-bulk-tier-key'),null);
   card.querySelectorAll('[data-action="bulk-size"]')[1].click();
   const chosen=d.querySelector('[data-bulk-product="'+id+'"]');
   chosen.querySelector('[data-delta="1"]').click();
-  assert.equal(chosen.querySelector('[data-bulk-photo-discount]'),null);
+  assert.equal(chosen.querySelector('[data-bulk-photo-discount]').hidden,true,'the photo badge follows the selected strength only');
   assert.match(bar.textContent,/50 units/);
   bar.click();
   assert.equal(sheet.open,true);assert.equal(bar.getAttribute('aria-expanded'),'true');
-  assert.equal(sheet.querySelector('.nl-bulk-rate-badge'),null);
+  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'60% off');
   const minus=sheet.querySelector('[data-delta="-1"]');
   minus.focus();minus.click();
   assert.match(bar.textContent,/49 units/);
-  assert.equal(sheet.querySelector('.nl-bulk-rate-badge'),null);
+  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'50% off');
   assert.equal(d.activeElement.dataset.delta,'-1');
   assert.equal(sheet.querySelector('[data-action="bulk-checkout"]').disabled,false);
   sheet.querySelector('[data-action="bulk-close-summary"]').click();

@@ -63,34 +63,6 @@ test('generic manual fulfillment preserves order lifecycle, historical evidence 
     const historicalRows = await allocations(historical), remoteRows = await allocations(historicRemote), remoteJobs = await jobs(historicRemote);
     await db.exec(read('20261118020145_pure_generic_manual_fulfillment.sql'));
 
-    await db.exec(read('20261203024109_local_pickup_handoff.sql'));
-
-    await t.test('collection is service-only, audited and atomic without a carrier or postage',async()=>{
-      const pickup = await makeOrder();
-      await db.query("update commerce_invoices set pricing=$2 where id=$1",[pickup,JSON.stringify({pickup:{location_id:"waterloo"}})]);
-      const collect = async(id,version) => (await db.query("select commerce_complete_local_pickup($1,$2,'Collected by buyer at pickup counter') result",[id,version])).rows[0].result;
-      await assert.rejects(collect(pickup,1), /paid local pickup/i);
-      await pay(pickup);
-      await assert.rejects(collect(pickup,1), /Order changed/);
-      await assert.rejects(fulfill(pickup,update(2,'shipped')), /cannot be marked shipped/);
-      await assert.rejects(db.query("update commerce_invoices set tracking_number='FAKE123' where id=$1",[pickup]), /cannot be marked shipped/);
-      await assert.rejects(db.query(`insert into admin_shipping_labels(source,order_id,status,test_mode,order_snapshot,shipment_id,sender,recipient,parcel,rate_options,expires_at)
-        values('commerce',$1,'quoted',false,'{}','fixture','{}','{}','{}','[]',now())`,[pickup]), /cannot use carrier postage/);
-      await assert.rejects(collect(await paidOrder(),2), /paid local pickup/i);
-      for(const role of ['anon','authenticated']){
-        await db.exec('set role '+role);
-        try {await assert.rejects(collect(pickup,2),/permission denied/);} finally {await db.exec('reset role');}
-      }
-      await db.exec('set role service_role');
-      try {assert.deepEqual(await collect(pickup,2),{id:pickup,status:'delivered',version:3});} finally {await db.exec('reset role');}
-      assert.equal((await load(pickup)).tracking_number,null);
-      assert.ok((await allocations(pickup)).every(row => row.status==='delivered' && !row.tracking_number && !row.tracking_carrier));
-      await assert.rejects(collect(pickup,2), /paid local pickup/i);
-      const events=(await db.query("select details from commerce_events where invoice_id=$1 and actor='admin:local-pickup'",[pickup])).rows;
-      assert.equal(events.length,1);
-      assert.equal(events[0].details.fulfillment,'pickup');
-    });
-
     await t.test('migration and repeated seeding retain all historical allocation and request data', async () => {
       assert.deepEqual(await allocations(historical), historicalRows);
       assert.deepEqual(await allocations(historicRemote), remoteRows);
