@@ -266,8 +266,8 @@
       "enabled": false,
       "discount_bps": 2500
     },
-    "coupon": "BLACKFRIDAY10",
-    "coupon_discount_bps": 1000
+    "coupon": null,
+    "coupon_discount_bps": 0
   },
   "free_shipping_threshold_cents": 25000,
   "payments": {

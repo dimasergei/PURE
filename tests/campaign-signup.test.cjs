@@ -3,7 +3,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { handle } = require('../lib/campaign-signup');
-const { promotions } = require('../config/checkout.json');
 
 const site = 'https://getpurelabs.com';
 const email = 'researcher@example.test';
@@ -32,12 +31,8 @@ function fixture(options = {}) {
       }
     },
     async fetchImpl(url, request) {
-      assert.equal(url, 'https://api.resend.com/emails');
-      assert.equal(inserts.length, sends.length + 1);
-      sends.push(request);
-      return options.emailError
-        ? new Response('{}', { status: 503 })
-        : Response.json({ id: 'fake-mail-id' });
+      sends.push({ url, request });
+      return Response.json({ id: 'fake-mail-id' });
     }
   };
   async function signup(input = email, consent = true, source = 'pure-club') {
@@ -53,23 +48,21 @@ function fixture(options = {}) {
   return { signup, inserts, sends };
 }
 
-test('an opted-in subscriber gets the configured code on-screen and in email', async () => {
-  const { signup, inserts, sends } = fixture();
-  assert.deepEqual(await signup(' RESEARCHER@example.test '), {
-    status: 200, data: { code: promotions.coupon, email_sent: true }
-  });
-  await signup();
-  assert.deepEqual(inserts, [{ email }, { email }]);
-  const [sent, repeated] = sends;
-  const message = JSON.parse(sent.body);
-  assert.deepEqual(message.to, [email]);
-  assert.equal(message.from, env.ORDER_CONFIRMATION_FROM);
-  assert.match(message.subject, /PURE CLUB 10% off code/);
-  assert.ok(message.text.includes(promotions.coupon));
-  assert.ok(message.text.includes(site + '/shop'));
-  const key = sent.headers['Idempotency-Key'];
-  assert.match(key, /^pure-club\/[a-f0-9]{64}$/);
-  assert.equal(repeated.headers['Idempotency-Key'], key);
+test('an opted-in subscriber is enrolled without issuing or emailing a coupon', async () => {
+  for (const source of ['pure-club', null]) {
+    const { signup, inserts, sends } = fixture();
+    assert.deepEqual(await signup(' RESEARCHER@example.test ', true, source), {
+      status: 200, data: { subscribed: true }
+    });
+    assert.deepEqual(inserts, [{ email }]);
+    assert.deepEqual(sends, []);
+  }
+});
+
+test('an existing subscription can be confirmed without sending mail', async () => {
+  const { signup, sends } = fixture({ storageError: { code: '23505' } });
+  assert.deepEqual(await signup(), { status: 200, data: { subscribed: true } });
+  assert.deepEqual(sends, []);
 });
 
 test('consent and a successful signup write are required before sending', async () => {
@@ -80,26 +73,4 @@ test('consent and a successful signup write are required before sending', async 
   const storageFailure = fixture({ storageError: { code: 'P0001' } });
   assert.equal((await storageFailure.signup()).status, 503);
   assert.deepEqual(storageFailure.sends, []);
-});
-
-test('other signup sources keep the existing on-screen code without sending', async () => {
-  const { signup, inserts, sends } = fixture();
-  assert.deepEqual(await signup(email, true, null), {
-    status: 200, data: { code: promotions.coupon }
-  });
-  assert.deepEqual(inserts, [{ email }]);
-  assert.deepEqual(sends, []);
-});
-
-test('email failure preserves signup and the on-screen code', async () => {
-  for (const options of [
-    { emailError: true }, { env: { RESEND_API_KEY: '' } }, { env: { VERCEL_ENV: 'preview' } }
-  ]) {
-    const { signup, inserts, sends } = fixture(options);
-    assert.deepEqual(await signup(), {
-      status: 200, data: { code: promotions.coupon, email_sent: false }
-    });
-    assert.deepEqual(inserts, [{ email }]);
-    assert.equal(sends.length, options.emailError ? 1 : 0);
-  }
 });

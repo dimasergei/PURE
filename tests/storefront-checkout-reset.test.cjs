@@ -15,7 +15,8 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  const data={config,delivery_options:delivery,shipping_zones:zones,methods:[card,bank],nmi:null,balances,events:[],terms:{conversion}};
  w.AltaStore={get cart(){return cart;},catalog:products,product:id=>products.find(p=>p.id===id),image:()=>'/fixture.svg',adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item).filter(item=>item.qty>0);}};
  function quote(body){
-  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:body.coupon||'',points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},bank,null,balances,null,delivery,null,campaign);
+  const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: user.email} : null;
+  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},bank,null,balances,affiliate,delivery,null,campaign);
   return {...q,membership_offer:body.membership_addon?null:membershipOffer,free_shipping_threshold_cents:25000,free_shipping_remaining_cents:Math.max(0,25000-q.subtotal_cents+q.discount_cents)};
  }
  w.fetch=async(url,options={})=>{
@@ -28,11 +29,11 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));
  w.eval(fs.readFileSync('membership-checkout.js','utf8'));
  w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async()=>({paid:true}),api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id};throw Error('Unexpected checkout action');}};
- if(legacyCoupon){w.localStorage.setItem('ap-checkout-coupon','BOGO');w.localStorage.setItem('ap-cart-coupon','BOGO');}
+ if(legacyCoupon){w.localStorage.setItem('ap-checkout-coupon','BLACKFRIDAY10');w.localStorage.setItem('ap-cart-coupon','BOGO');}
  w.eval(fs.readFileSync(surface==='cart'?'cart-reference.js':'checkout-reference.js','utf8'));
  return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,auth,user};
 }
-for(const surface of ['cart','checkout'])test(surface+': regular purchased quantity, explicit 10% coupon, invalid-code recovery and removal use server totals',async()=>{
+for(const surface of ['cart','checkout'])test(surface+': regular purchased quantity, explicit partner discount, invalid-code recovery and removal use server totals',async()=>{
  const f=fixture(surface,{legacyCoupon:true});
  try{
   if(surface==='cart')await f.w.AltaCartNmi.offer(f.root);else await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);
@@ -58,21 +59,21 @@ for(const surface of ['cart','checkout'])test(surface+': regular purchased quant
   const input=f.root.querySelector(surface==='cart'?'[name=nlc_coupon]':'[name=sidebar_coupon]');
   const apply=f.root.querySelector(surface==='cart'?'[data-nlc-apply]':'[data-nlx-coupon]');
   const remove=f.root.querySelector(surface==='cart'?'[data-nlc-remove-coupon]':'[data-nlx-remove-coupon]');
-  input.value=' blackfriday10 ';apply.click();await tick();
-  assert.equal(f.requests.at(-1).coupon,'BLACKFRIDAY10');
+  input.value=' ap-abcdefgh2345 ';apply.click();await tick();
+  assert.equal(f.requests.at(-1).coupon,'AP-ABCDEFGH2345');
   assert.equal(f.requests.at(-1).items[0].qty,2);
-  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'BLACKFRIDAY10');
-  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'BLACKFRIDAY10');
+  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'AP-ABCDEFGH2345');
+  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'AP-ABCDEFGH2345');
   assert.equal(remove.hidden,false);
-  assert.match(f.root.textContent,/BLACKFRIDAY10 applied/);
-  if(surface==='cart')assert.match(f.root.querySelector('.nlc-coupon summary').textContent,/BLACKFRIDAY10/);
-  assert.match(f.root.textContent,/\$16\.00/);
-  assert.match(f.root.textContent,/\$156\.95/);
-  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/\$106\.00/);
-  input.value='BOGO';apply.click();await tick();await tick();
-  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'BLACKFRIDAY10','Rejected code cannot replace the applied coupon');
-  assert.match(f.root.textContent,/\$156\.95/);
-  assert.doesNotMatch(f.root.textContent,/BOGO applied/);
+  assert.match(f.root.textContent,/AP-ABCDEFGH2345 applied/);
+  if(surface==='cart')assert.match(f.root.querySelector('.nlc-coupon summary').textContent,/AP-ABCDEFGH2345/);
+  assert.match(f.root.textContent,/\$32\.00/);
+  assert.match(f.root.textContent,/\$140\.95/);
+  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/\$122\.00/);
+  input.value='BLACKFRIDAY10';apply.click();await tick();await tick();
+  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'AP-ABCDEFGH2345','Rejected code cannot replace the applied coupon');
+  assert.match(f.root.textContent,/\$140\.95/);
+  assert.doesNotMatch(f.root.textContent,/BLACKFRIDAY10 applied/);
   remove.click();await tick();
   assert.equal(f.requests.at(-1).coupon,'');
   assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),null);
@@ -87,14 +88,14 @@ test('checkout Card order quotes and places the same purchased quantity and conf
  const f=fixture('checkout');
  try{
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
-  f.root.querySelector('[name=sidebar_coupon]').value='BLACKFRIDAY10';f.root.querySelector('[data-nlx-coupon]').click();await tick();
+  f.root.querySelector('[name=sidebar_coupon]').value='AP-ABCDEFGH2345';f.root.querySelector('[data-nlx-coupon]').click();await tick();
   f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
   const cardChoice=f.root.querySelector('[name=payment_choice][value=card]');cardChoice.checked=true;cardChoice.dispatchEvent(new f.w.Event('change',{bubbles:true}));await tick();
   for(const name of ['ruo','responsibility']){const input=f.root.querySelector('[name='+name+']');input.checked=true;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
   const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.disabled,false);place.click();await tick();
   assert.equal(f.orderRequests.length,2);
   assert.equal(f.orderRequests[0].action,'quote');assert.equal(f.orderRequests[1].action,'place');
-  for(const body of f.orderRequests){assert.equal(body.items[0].qty,2);assert.equal(body.coupon,'BLACKFRIDAY10');assert.equal(body.kind,'goods');assert.equal(body.method_id,card.id);assert.equal(body.checkout_version,config.version);assert.equal(body.plan,undefined);assert.equal(body.research_builder,undefined);}
+  for(const body of f.orderRequests){assert.equal(body.items[0].qty,2);assert.equal(body.coupon,'AP-ABCDEFGH2345');assert.equal(body.kind,'goods');assert.equal(body.method_id,card.id);assert.equal(body.checkout_version,config.version);assert.equal(body.plan,undefined);assert.equal(body.research_builder,undefined);}
   assert.equal(f.orderRequests[1].quote,'fixture-signed-quote');
  }finally{f.dom.window.close();}
 });
@@ -176,16 +177,16 @@ test('a rejected saved coupon and retired delivery extra cannot block cart total
 test('a temporarily unavailable quote keeps the saved coupon and allows retrying the same cart',async()=>{
  const f=fixture('cart');
  try{
-  f.w.localStorage.setItem('ap-cart-coupon','BLACKFRIDAY10');
+  f.w.localStorage.setItem('ap-cart-coupon','AP-ABCDEFGH2345');
   const fetch=f.w.fetch;
   f.w.fetch=async(url,options)=>String(url).includes('checkout=cart')?{ok:false,status:503,json:async()=>({})}:fetch(url,options);
   await f.w.AltaCartNmi.offer(f.root);
-  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'BLACKFRIDAY10');
+  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'AP-ABCDEFGH2345');
   assert.match(f.root.querySelector('[data-nlc-cart-totals]').textContent,/Items subtotal\$160\.00/);
   assert.doesNotMatch(f.root.querySelector('.nlc-proceed').textContent,/\$/);
   f.w.fetch=fetch;
   f.root.querySelector('[data-nlc-retry]').click();await tick();
-  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$156\.95/);
+  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$140\.95/);
   assert.equal(f.root.querySelector('[data-nlc-retry]'),null);
  }finally{f.dom.window.close();}
 });

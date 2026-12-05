@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const { partner } = require('../config/conversion.json');
-const { promotions, free_shipping_threshold_cents } = require('../config/checkout.json');
+const { free_shipping_threshold_cents } = require('../config/checkout.json');
 const { orderThresholds, bacMinimum } = require('../lib/order-thresholds');
 const { applyPromotions } = require('../lib/checkout-promotions');
 const { applyDiscount } = require('../lib/pure-payment-policy');
@@ -21,7 +21,6 @@ function integer(value, name, min = 0, max = 100000000) {
 }
 
 function evaluate(cart, route, offer, commissionBps) {
-  if (typeof cart.applyBlackFridayCode !== 'boolean') throw new Error('Specify whether BLACKFRIDAY10 is applied');
   if (!['none', 'first', 'repeat'].includes(cart.referral)) throw new Error('Invalid referral type');
   const firstOrder = cart.firstOrder ?? (cart.referral !== 'repeat');
   if (typeof firstOrder !== 'boolean') throw new Error('firstOrder must be true or false');
@@ -43,11 +42,11 @@ function evaluate(cart, route, offer, commissionBps) {
   const subtotal = integer(rows.reduce((sum, row) => sum + row.subtotal, 0), 'Cart subtotal');
   const quote = rate => {
     const pricing = { subtotal_cents: subtotal, lines: rows.map(row => ({gross_cents: row.subtotal})) };
-    applyPromotions(pricing, 'goods', cart.applyBlackFridayCode ? promotions.coupon : '', rate);
+    applyPromotions(pricing, 'goods', '', rate);
     if (cart.payment === 'crypto') applyDiscount(pricing, {native_provider:'polygon_usdc'});
     return subtotal - pricing.discount_cents;
   };
-  const tryPartner = cart.referral === 'first' && !cart.applyBlackFridayCode;
+  const tryPartner = cart.referral === 'first';
   let merchandise = quote(tryPartner ? partner.customer_discount_bps : 0);
   const codeEligible = tryPartner && !orderThresholds(merchandise, {affiliateCodeEntered:true}).affiliateError;
   if (tryPartner && !codeEligible) merchandise = quote(0);

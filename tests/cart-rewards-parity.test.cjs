@@ -105,12 +105,12 @@ test('a late quote cannot replace newer milestones or clear a coupon after the c
   await new Promise(resolve=>setImmediate(resolve));
   const newer=f.w.AltaCartNmi.offer(f.root);
   await new Promise(resolve=>setImmediate(resolve));
-  pending[1](quote(29900,'BLACKFRIDAY10'));
+  pending[1](quote(29900,'FIXTURE'));
   await newer;
   pending[0](quote(12600,''));
   await older;
   assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/unlocked/);
-  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'BLACKFRIDAY10');
+  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'FIXTURE');
 
   const outstanding=f.w.AltaCartNmi.offer(f.root);
   await new Promise(resolve=>setImmediate(resolve));
@@ -118,6 +118,6 @@ test('a late quote cannot replace newer milestones or clear a coupon after the c
   pending[2](quote(20000,''));
   await outstanding;
   assert.equal(f.root.textContent,'Your cart is empty.');
-  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'BLACKFRIDAY10');
+  assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'FIXTURE');
  }finally{f.close();}
 });

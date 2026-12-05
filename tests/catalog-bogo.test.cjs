@@ -47,16 +47,16 @@ test('the dedicated Christmas campaign uses the approved catalog and Toronto cut
 
 test('a selected pair receives one price discount, never a complimentary unit or stacked coupon', () => {
   const promo = { discount_bps: 2500, eligible_variants: ['fixture:5mg'] };
-  const paired = quote({ coupon: 'BLACKFRIDAY10', promo });
+  const paired = quote({ promo });
   assert.equal(paired.pricing.merchandise_offer, 'second_unit');
   assert.equal(paired.discount_cents, 2000);
   assert.equal(paired.pricing.coupon_discount_cents, 0);
   assert.equal(paired.pricing.bogo_campaign, undefined);
   assert.equal(paired.pricing.lines[0].qty, 2);
   assert.equal(paired.pricing.lines[0].second_unit_discounted_qty, 1);
-  const odd = quote({ qty: 3, coupon: 'BLACKFRIDAY10', promo });
-  assert.equal(odd.pricing.merchandise_offer, 'coupon');
-  assert.equal(odd.discount_cents, 2400);
+  const odd = quote({ qty: 3, promo });
+  assert.equal(odd.pricing.merchandise_offer, 'second_unit');
+  assert.equal(odd.discount_cents, 2000);
   const affiliate = quote({ promo, affiliateCode: 'FIXTURE20' });
   assert.equal(affiliate.pricing.merchandise_offer, 'affiliate');
   assert.equal(affiliate.discount_cents, 3200);
@@ -70,7 +70,7 @@ test('shipping eligibility and retained first-order rewards use discounted merch
   const regular = quote({ qty: 4 });
   assert.equal(regular.shipping_cents, 0);
   assert.equal(regular.pricing.campaign_bac, true);
-  const discounted = quote({ qty: 4, coupon: 'BLACKFRIDAY10' });
+  const discounted = quote({ qty: 4, affiliateCode: 'FIXTURE20' });
   assert.equal(discounted.shipping_cents, 0);
   assert.equal(discounted.pricing.campaign_bac, undefined);
   assert.equal(discounted.pricing.bundled_items, undefined);

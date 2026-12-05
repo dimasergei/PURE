@@ -16,6 +16,7 @@ const guestMigration='20261126013508_guest_checkout.sql';
 const guestPaymentsMigration='20261126024818_guest_interac_and_crypto.sql';
 const directUsdcNetworksMigration='20261126032739_direct_usdc_networks.sql';
 const christmasBogoMigration='20261127035820_christmas_bogo_checkout.sql';
+const blackFridayRetirementMigration='20261205180734_retire_black_friday_coupon.sql';
 const tag=gw.configuration({PURE_GATEWAY_URL:'https://pay.example.test'}).account_tag;
 const catalog=[
  {id:'fixture-a',name:'Fixture A',category:'injectables',variants:[{size:'5mg',price:99.99}]},
@@ -493,9 +494,8 @@ test('the pure_gateway card route is registered, priced and settled atomically i
     assert.deepEqual(privileges,{signed_in:false,backend:true,internal:false});
    });
   });
-  await t.test('Christmas BOGO can accompany BLACKFRIDAY10 while preserving checkout and fulfillment validation',async()=>{
+  await t.test('Christmas BOGO pays and fulfills without a code while existing Black Friday invoices keep their quoted price',async()=>{
    const endsAt=new Date(Date.now()+600000).toISOString();
-   const coupon='BLACKFRIDAY10';
    const fixture={...catalog[0],variants:[{...catalog[0].variants[0],price:350}]};
    const award=order=>{
     const {id,size,qty}=order.request.items[0];
@@ -503,33 +503,64 @@ test('the pure_gateway card route is registered, priced and settled atomically i
     return order;
    };
 
-   const discounted=award(await make({products:[fixture],coupon}));
-   await assert.rejects(place(discounted),/Automatic gifts cannot be combined/);
+   // Reconstruct a previously issued single-vial quote to exercise both migrations.
+   const historical=award(await make({products:[fixture]}));
+   historical.request.checkout.coupon='BLACKFRIDAY10';
+   Object.assign(historical,{discount_cents:3500,total_cents:31500});
+   Object.assign(historical.pricing,{discount_cents:3500,coupon_code:'BLACKFRIDAY10',coupon_discount_cents:3500,
+    merchandise_offer:'coupon',discount_source:'coupon',usd_earned_points_basis_cents:31500});
+   Object.assign(historical.pricing.lines[0],{discount_cents:3500,discount_bps:1000,discount_reason:'coupon_blackfriday10',
+    line_total_cents:31500,coupon_discount_cents:3500});
+   delete historical.pricing.bundled_items;
+   delete historical.pricing.campaign_bac;
+   await assert.rejects(place(historical),/Automatic gifts cannot be combined/);
    await db.exec(read(christmasBogoMigration));
-   assert.equal(discounted.subtotal_cents,35000);
-   assert.equal(discounted.pricing.coupon_discount_cents,3500);
-   assert.equal(discounted.total_cents,31500);
-   assert.equal(discounted.shipping_cents,0);
-   assert.equal(discounted.pricing.campaign_bac,undefined);
-   assert.equal((await place(discounted)).status,'accepted');
-   let saved=await load(discounted.id);
-   assert.deepEqual(saved.pricing.bogo_campaign,discounted.pricing.bogo_campaign);
-   assert.equal(saved.request_data.items[0].qty,1);
-   assert.equal(saved.total_cents,31500);
+   assert.equal((await place(historical)).status,'accepted');
+   const prior=await load(historical.id);
+   await db.exec(read(blackFridayRetirementMigration));
+   assert.deepEqual(await load(historical.id),prior);
+   assert.equal((await place(historical)).replayed,true);
+   const stale={...historical,id:randomUUID()};
+   await assert.rejects(place(stale),/coupon|Black Friday/i);
+   assert.equal(await load(stale.id),undefined);
+   const retiredCode=' blackFriday10 ';
+   for(const [request,pricing] of [
+    [{checkout:{coupon:retiredCode}},{}],[{checkout:{affiliate_code:retiredCode}},{}],
+    [{},{coupon_code:retiredCode}],[{},{affiliate_code:retiredCode}]
+   ]){
+    const id=randomUUID();
+    await assert.rejects(db.query(
+     "insert into commerce_invoices(id,customer_id,customer_email,customer_name,kind,request_digest,request_data,pricing) values($1,$2,'fixture@example.test','Fixture','goods',$3,$4,$5)",
+     [id,historical.customer_id,historical.digest,JSON.stringify(request),JSON.stringify(pricing)]
+    ),error=>error.code==='22023' && /coupon code is not available/i.test(error.message));
+    assert.equal(await load(id),undefined);
+   }
 
-   const attempt=await begin(discounted),session='pi_christmasFixture123456';
+   const attempt=await begin(historical),session='pi_christmasFixture123456';
    await rpc('commerce_bind_pure_gateway_session',[attempt.id,session,redirect(session),tag]);
    assert.equal((await finish(attempt.id,'pure-gateway-paid:'+session,'approved','ch_christmasFixture123456',31500,'USD')).state,'paid');
-   saved=await load(discounted.id);
+   const saved=await load(historical.id);
+   assert.equal(saved.total_cents,31500);
+   assert.deepEqual(saved.pricing.bogo_campaign,historical.pricing.bogo_campaign);
    assert.equal(saved.pricing.first_order_bac,undefined);
-   const physical=(await db.query('select item from commerce_fulfillment_items where invoice_id=$1',[discounted.id])).rows.map(row=>row.item);
+   const physical=(await db.query('select item from commerce_fulfillment_items where invoice_id=$1',[historical.id])).rows.map(row=>row.item);
    assert.deepEqual(physical.map(({id,qty,bogo_free_qty})=>({id,qty,bogo_free_qty})),[{id:fixture.id,qty:2,bogo_free_qty:1}]);
 
    const undiscounted=award(await make());
+   assert.equal(undiscounted.pricing.coupon_discount_cents,0);
    assert.equal((await place(undiscounted)).status,'accepted');
-   const cad=award(await makeGuestInterac(coupon));
+   const regularAttempt=await begin(undiscounted),regularSession='pi_christmasRegular123456';
+   await rpc('commerce_bind_pure_gateway_session',[regularAttempt.id,regularSession,redirect(regularSession),tag]);
+   assert.equal((await finish(regularAttempt.id,'pure-gateway-paid:'+regularSession,'approved','ch_christmasRegular123456',undiscounted.total_cents,'USD')).state,'paid');
+   const bogoItem=(await db.query("select item from commerce_fulfillment_items where invoice_id=$1 and item->>'id'=$2",[undiscounted.id,catalog[0].id])).rows[0].item;
+   assert.deepEqual([bogoItem.qty,bogoItem.bogo_free_qty],[2,1]);
+   const cad=award(await makeGuestInterac());
    assert.equal((await rpc('commerce_place_interac_checkout',[cad])).status,'accepted');
    assert.equal((await load(cad.id)).total_cents,cad.total_cents);
+   const cadWithRetiredCode=award(await makeGuestInterac());
+   cadWithRetiredCode.request.checkout.coupon='BLACKFRIDAY10';
+   await assert.rejects(rpc('commerce_place_interac_checkout',[cadWithRetiredCode]));
+   assert.equal(await load(cadWithRetiredCode.id),undefined);
 
    for(const [change,error] of [
     [order=>{order.pricing.bogo_campaign.ends_at='2000-01-01T00:00:00Z';},/BOGO offer changed/],
@@ -537,10 +568,9 @@ test('the pure_gateway card route is registered, priced and settled atomically i
     [order=>{order.pricing.bogo_campaign.free_units[0].size='10mg';},/Invalid complimentary quantity/],
     [order=>{order.pricing.bogo_campaign.free_units.push(order.pricing.bogo_campaign.free_units[0]);},/Invalid complimentary quantity/],
     [order=>{order.pricing.merchandise_offer='second_unit';},/BOGO offer cannot be combined/],
-    [order=>{order.pricing.merchandise_offer='membership';},/BOGO offer cannot be combined/],
-    [order=>{order.pricing.campaign_bac=true;},/Automatic gifts cannot be combined/]
+    [order=>{order.pricing.merchandise_offer='membership';},/BOGO offer cannot be combined/]
    ]){
-    const order=award(await make({products:[fixture],coupon}));
+    const order=award(await make());
     change(order);
     await assert.rejects(place(order),error);
     assert.equal(await load(order.id),undefined);

@@ -91,10 +91,11 @@
   const estimate=aside.querySelector('.dc-totals'),input=form.elements.coupon,apply=form.querySelector('[data-dc-apply-coupon]'),remove=form.querySelector('[data-dc-remove-coupon]'),status=form.querySelector('[data-dc-coupon-status]');let timer,sequence=0;
   const keys=['ap-checkout-coupon','ap-cart-coupon'];
   function storeCoupon(value){
-   form.dataset.appliedCoupon=!bulk&&value==='BLACKFRIDAY10'?value:'';
+   form.dataset.appliedCoupon=!bulk&&value?value:'';
    if(!bulk)keys.forEach(key=>form.dataset.appliedCoupon?localStorage.setItem(key,form.dataset.appliedCoupon):localStorage.removeItem(key));
   }
-  storeCoupon(bulk?'':(localStorage.getItem(keys[0])||localStorage.getItem(keys[1])||'').trim().toUpperCase());
+  const saved=keys.map(key=>(localStorage.getItem(key)||'').trim().toUpperCase());
+  storeCoupon(saved.find(value=>/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(value)&&!['BOGO','BLACKFRIDAY10'].includes(value)));
   if(input)input.value=form.dataset.appliedCoupon;
   async function refresh(candidate=form.dataset.appliedCoupon,action='refresh'){
    const n=++sequence;form.dataset.couponPending='true';if(apply)apply.disabled=true;if(remove)remove.disabled=true;
@@ -107,12 +108,13 @@
     if(n!==sequence)return;if(!r.ok||!Number.isSafeInteger(q.total_cents))throw Error(q.error||'Could not calculate your total.');
     if(q.currency!==(interac?'CAD':'USD')||q.request_only===true||interac&&(!q.fx_quote||!Number.isSafeInteger(q.pricing?.fx_ppm)||q.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
     if(interac)form.dataset.fxQuote=q.fx_quote;else delete form.dataset.fxQuote;
-    storeCoupon(q.pricing?.coupon_code);
+    const winningCode=q.pricing?.affiliate_code||q.pricing?.coupon_code||'';
+    storeCoupon(q.requested_coupon||(q.automatic_partner_offer?'':winningCode));
     if(input)input.value=form.dataset.appliedCoupon;if(remove)remove.hidden=!form.dataset.appliedCoupon;
-    if(status)status.textContent=form.dataset.appliedCoupon?'BLACKFRIDAY10 applied — 10% off merchandise.':action==='remove'?(q.pricing?.crypto_discount_cents>0?'Coupon removed. Your 5% Crypto discount still applies.':'Coupon removed. Regular prices restored.'):'';
+    if(status)status.textContent=form.dataset.appliedCoupon?(winningCode===form.dataset.appliedCoupon?'Coupon applied.':'A better eligible offer was applied. Your code is saved.'):action==='remove'?(q.pricing?.crypto_discount_cents>0?'Coupon removed. Your 5% Crypto discount still applies.':'Coupon removed. Regular prices restored.'):'';
     const rows=[['Subtotal',q.subtotal_cents]];
     if(bulk&&q.pricing?.quantity_discount_cents>0)rows.push(['Bulk savings',-q.pricing.quantity_discount_cents]);
-    if(q.pricing?.coupon_discount_cents>0)rows.push(['BLACKFRIDAY10 (10%)',-q.pricing.coupon_discount_cents]);
+    if(q.pricing?.coupon_discount_cents>0)rows.push([q.pricing.affiliate_code?'Partner savings':'Coupon savings',-q.pricing.coupon_discount_cents]);
     if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
     rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push([interac?'Total (CAD)':'Estimated total',q.total_cents]);
     estimate.innerHTML=rows.map(([label,v])=>`<div class="dc-total-row"><span>${label}</span><strong>${checkoutMoney(v,q.currency)}</strong></div>`).join('')+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Your total is in CAD. Interac receiving details appear after you place the order. USD points and store credit cannot be applied to this payment.</p>':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');

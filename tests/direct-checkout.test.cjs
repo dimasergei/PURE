@@ -54,30 +54,36 @@ test('existing points and store credit remain payment value without changing reg
  const over=await checkout.normalize({},user,{...body,points:10001},catalog);
  assert.throws(()=>checkout.price(over,method,null,{points:20000,credit_cents:0}),/merchandise only/);
 });
-test('BLACKFRIDAY10 is normalized and cart, quote and persisted order have identical canonical prices',async()=>{
+test('cart, quote and persisted order have identical canonical prices',async()=>{
  const cat=[{id:'a',name:'A',variants:[{size:'5mg',price:19.99}]},{id:'b',name:'B',variants:[{size:'10mg',price:30.01}]}];
- const b={...body,coupon:' blackFriday10 ',items:[{id:'a',size:'5mg',qty:2,price:0},{id:'b',size:'10mg',qty:1,price:0}],total_cents:1,pricing:{discount_cents:999999}};
+ const b={...body,items:[{id:'a',size:'5mg',qty:2,price:0},{id:'b',size:'10mg',qty:1,price:0}],total_cents:1,pricing:{discount_cents:999999}};
  const {res:quoted,db}=await call({...b,action:'quote'},{cat});assert.equal(quoted.code,200);
- assert.equal(quoted.body.subtotal_cents,6999);assert.equal(quoted.body.discount_cents,700);assert.equal(quoted.body.total_cents,7094);
- assert.deepEqual(quoted.body.pricing.lines.map(x=>x.coupon_discount_cents),[400,300]);
+ assert.equal(quoted.body.subtotal_cents,6999);assert.equal(quoted.body.discount_cents,0);assert.equal(quoted.body.total_cents,7794);
+ assert.deepEqual(quoted.body.pricing.lines.map(x=>x.coupon_discount_cents),[0,0]);
  const {res:cart}=await call({...b,country:'US'},{db,cat,params:'checkout=cart',headers:{authorization:''}});
  assert.equal(cart.code,200);assert.deepEqual(cart.body.pricing,quoted.body.pricing);assert.equal(db.calls.length,0);
  const {res:placed}=await call({...b,action:'place',quote:quoted.body.quote},{db,cat});assert.equal(placed.code,201);assert.equal(db.calls.length,1);
  const saved=db.calls[0].args.p_data;assert.equal(db.calls[0].name,'commerce_place_checkout');
  assert.deepEqual(saved.pricing,quoted.body.pricing);assert.equal(saved.total_cents,quoted.body.total_cents);
- assert.equal(saved.request.checkout.coupon,'BLACKFRIDAY10');assert.deepEqual(saved.request.items.map(x=>x.qty),[2,1]);
+ assert.equal(saved.request.checkout.coupon,'');assert.deepEqual(saved.request.items.map(x=>x.qty),[2,1]);
  assert.equal(saved.checkout_version,config.version);assert.equal(saved.earned_points,0);
 });
-test('removing the explicit coupon restores regular price and invalidates the prior quote',async()=>{
- const b={...body,coupon:'BLACKFRIDAY10',items:[{...body.items[0],qty:2}]};
- const {res:q,db}=await call({...b,action:'quote'});assert.equal(q.body.discount_cents,2000);assert.equal(q.body.total_cents,18795);
- const {res:r}=await call({...b,coupon:'',action:'quote'},{db});assert.equal(r.body.discount_cents,0);assert.equal(r.body.total_cents,20795);
- const {res:stale}=await call({...b,coupon:'',action:'place',quote:q.body.quote},{db});assert.equal(stale.code,409);assert.equal(db.calls.length,0);
+test('the retired coupon is rejected by cart, quote and place before any writes',async()=>{
+ const db=dbMock(),{res:quoted}=await call({...body,action:'quote'},{db});
+ for(const coupon of ['BLACKFRIDAY10',' blackFriday10 ']){
+  for(const action of ['cart','quote','place']){
+   const options={db,params:action==='cart'?'checkout=cart':''};
+   const {res}=await call({...body,coupon,country:'US',action,quote:quoted.body.quote},options);
+   assert.equal(res.code,400);
+   assert.match(res.body.error,/coupon.*not available/i);
+  }
+ }
+ assert.equal(db.calls.length,0);
 });
-test('Christmas BOGO stacks with BLACKFRIDAY10 across cart, quote and placement through December 24',async()=>{
+test('Christmas BOGO grants matching eligible units across cart, quote and placement through December 24',async()=>{
  const end='2026-12-25T05:00:00.000Z',clock={now:Date.parse(end)-1};
  const cat=[...catalog,{id:'fixture-supply',name:'Fixture supply',category:'supplies',variants:[{size:'1 pack',price:10}]}];
- const purchase={...body,coupon:'BLACKFRIDAY10',items:[{...body.items[0],qty:2},{id:'fixture-supply',size:'1 pack',qty:1}],
+ const purchase={...body,items:[{...body.items[0],qty:2},{id:'fixture-supply',size:'1 pack',qty:1}],
   pricing:{bogo_campaign:{ends_at:'2099-01-01T00:00:00.000Z',free_units:[{id:'fixture-supply',size:'1 pack',qty:100}]}}};
  const award={ends_at:end,free_units:[{id:catalog[0].id,size:'5mg',qty:2}]};
  const {res:cart,db}=await call({...purchase,country:'US'},{cat,params:'checkout=cart',headers:{authorization:''},deps:clock});
@@ -85,14 +91,13 @@ test('Christmas BOGO stacks with BLACKFRIDAY10 across cart, quote and placement 
  assert.equal(cart.code,200);assert.equal(quote.code,200);
  for(const result of [cart.body,quote.body]){
   assert.equal(result.subtotal_cents,21000);
-  assert.equal(result.pricing.coupon_discount_cents,2100);
-  assert.equal(result.pricing.merchandise_offer,'coupon');
+  assert.equal(result.pricing.coupon_discount_cents,0);
+  assert.equal(result.pricing.merchandise_offer,'none');
   assert.deepEqual(result.pricing.bogo_campaign,award);
   assert.deepEqual(result.pricing.lines.map(line=>line.qty),[2,1]);
  }
- const {res:withoutCoupon}=await call({...purchase,coupon:'',action:'quote'},{cat,db,deps:clock});
- assert.equal(withoutCoupon.body.discount_cents,0);
- assert.deepEqual(withoutCoupon.body.pricing.bogo_campaign,award);
+ const {res:retired}=await call({...purchase,coupon:'BLACKFRIDAY10',action:'quote'},{cat,db,deps:clock});
+ assert.equal(retired.code,400);
  const {res:stale}=await call({...purchase,action:'place',quote:quote.body.quote},{cat,db,deps:{now:Date.parse(end)}});
  assert.equal(stale.code,409);assert.equal(db.calls.length,0);
  const {res:placed}=await call({...purchase,action:'place',quote:quote.body.quote},{cat,db,deps:clock});
@@ -140,16 +145,18 @@ test('CARDTEST gives the approved account a one-item live Card quote with a US$1
  assert.equal(opts.db.calls.length,1);
 });
 test('US standard shipping threshold uses discounted merchandise before account balances',async()=>{
- for(const [cents,coupon,shipping] of [[24999,'',795],[25000,'',0],[27777,'BLACKFRIDAY10',795],[27778,'BLACKFRIDAY10',0]]){
+ const referral={customer_id:uid,code:'LAB20',first_order:true};
+ for(const [cents,coupon,shipping] of [[24999,'',795],[25000,'',0],[31249,'LAB20',795],[31250,'LAB20',0]]){
   const cat=[{...catalog[0],variants:[{size:'5mg',price:cents/100}]}];
-  const r=await checkout.normalize({},user,{...body,coupon,points:500,credit_cents:1000},cat),q=checkout.price(r,method,null,{points:1000,credit_cents:2000});
-  assert.equal(q.shipping_cents,shipping,'subtotal '+cents+' '+coupon);assert.equal(q.total_cents,cents-Math.round(cents*(coupon?0.10:0))+shipping-1500);
+  const r=await checkout.normalize({},user,{...body,coupon,points:500,credit_cents:1000},cat);
+  const q=checkout.price(r,method,null,{points:1000,credit_cents:2000},coupon?referral:null);
+  assert.equal(q.shipping_cents,shipping,'subtotal '+cents+' '+coupon);assert.equal(q.total_cents,cents-Math.round(cents*(coupon?0.20:0))+shipping-1500);
  }
 });
-test('coupon does not make express, international shipping, priority or protection free',async()=>{
+test('partner discount does not make express, international shipping, priority or protection free',async()=>{
  for(const [country,shipping,extras,expected] of [['US','standard',['protection'],1695],['US','express',['protection'],3495],['US','next_day',['priority','protection'],7494],['CA','standard',[],2495],['CA','next_day',[],6495],['CA','next_day',['protection'],6995],['GB','express',[],7995]]){
-  const r=await checkout.normalize({},user,{...body,coupon:'BLACKFRIDAY10',items:[{...body.items[0],qty:2}],address:{...body.address,country},delivery:{shipping,extras}},catalog);
-  assert.equal(checkout.price(r,method,null,{points:0,credit_cents:0}).shipping_cents,expected);
+  const r=await checkout.normalize({},user,{...body,coupon:'LAB20',items:[{...body.items[0],qty:2}],address:{...body.address,country},delivery:{shipping,extras}},catalog);
+  assert.equal(checkout.price(r,method,null,{points:0,credit_cents:0},{customer_id:uid,code:'LAB20',first_order:true}).shipping_cents,expected);
  }
  for(const country of ['ZZ','RU','GB']){
   const r=await checkout.normalize({},user,{...body,address:{...body.address,country},delivery:{shipping:'next_day',extras:[]}},catalog);
@@ -255,7 +262,7 @@ test('bulk member earns the promised non-price benefits and retains one recon gi
 
 test('modified totals, quantities, delivery, prices and old version quotes fail before placement',async()=>{
  const {res:q,db}=await call({...body,action:'quote'});
- const changes=[{body:{items:[{...body.items[0],qty:2}]}},{body:{coupon:'BLACKFRIDAY10'}},{body:{delivery:{shipping:'express',extras:[]}}},{body:{quote:'0'.repeat(64)}},{cat:[{...catalog[0],variants:[{size:'5mg',price:101}]}]}];
+ const changes=[{body:{items:[{...body.items[0],qty:2}]}},{body:{points:100}},{body:{delivery:{shipping:'express',extras:[]}}},{body:{quote:'0'.repeat(64)}},{cat:[{...catalog[0],variants:[{size:'5mg',price:101}]}]}];
  for(const change of changes){const {res}=await call({...body,action:'place',quote:q.body.quote,...change.body},{db,cat:change.cat||catalog});assert.equal(res.code,409);}
  for(const version of ['checkout-2026-11-v1','checkout-2026-11-v2','checkout-2026-11-v3','checkout-2026-11-v4','checkout-2026-11-v5','checkout-2026-11-v6']){
   const {res}=await call({...body,action:'place',quote:q.body.quote,checkout_version:version},{db});assert.equal(res.code,400);
@@ -279,7 +286,7 @@ test('an exact retry of a legacy bulk coupon invoice returns the original order 
  const {res:changed}=await call({...place,items:[{...body.items[0],qty:11}]},{db});
  assert.equal(changed.code,409);assert.equal(db.calls.length,0);
  const fresh=await call(place);
- assert.equal(fresh.res.code,400);assert.match(fresh.res.body.error,/bulk/i);assert.equal(fresh.db.calls.length,0);
+ assert.equal(fresh.res.code,400);assert.match(fresh.res.body.error,/bulk|coupon.*not available/i);assert.equal(fresh.db.calls.length,0);
 });
 
 test('authentication, origin, malformed cart and credit issuance fail closed',async()=>{
@@ -298,15 +305,16 @@ test('public preview needs no card processor and public/account terms expose cur
  }
 });
 
-test('partner links below the net minimum retain attribution and respect an explicit coupon',async()=>{
+test('partner links below the net minimum retain attribution and reject an explicit retired coupon',async()=>{
  const partners=require('../lib/partner-program');
  const partner={customer_id:'c0000000-0000-4000-8000-000000000004',code:'AP-ABCDEFGH2345',status:'active'};
  const cookie='ap_ref='+partners.cookieToken(partner.code,env.CHECKOUT_RATE_LIMIT_SECRET);
- for(const extra of [{},{coupon:'BLACKFRIDAY10'}]){
-  const db=dbMock({partner}),{res}=await call({...body,action:'quote',...extra},{db,headers:{cookie}});
-  assert.equal(res.code,200);assert.deepEqual(res.body.pricing.referral,{partner_id:partner.customer_id,code:partner.code,first_order:true});
-  assert.equal(res.body.discount_cents,extra.coupon?1000:0);assert.equal(res.body.total_cents,extra.coupon?9795:10795);
- }
+ const db=dbMock({partner}),attributed=await call({...body,action:'quote'},{db,headers:{cookie}});
+ assert.equal(attributed.res.code,200);
+ assert.deepEqual(attributed.res.body.pricing.referral,{partner_id:partner.customer_id,code:partner.code,first_order:true});
+ assert.equal(attributed.res.body.discount_cents,0);assert.equal(attributed.res.body.total_cents,10795);
+ const retired=await call({...body,action:'quote',coupon:'BLACKFRIDAY10'},{db,headers:{cookie}});
+ assert.equal(retired.res.code,400);assert.equal(db.calls.length,0);
  const {res}=await call({...body,action:'quote'},{db:dbMock({partner}),headers:{cookie:cookie+'forged'}});
  assert.equal(res.code,200);assert.equal(res.body.pricing.referral,undefined);assert.equal(res.body.discount_cents,0);
  assert.equal(require('../config/conversion.json').partner.first_order_bps,4000);assert.equal(require('../config/conversion.json').partner.repeat_order_bps,1000);
@@ -328,10 +336,7 @@ test('signed first touch qualifies only a verified new buyer and reaches the sto
  assert.equal(placed.code,201);assert.equal(db.calls[0].args.p_data.request.checkout.affiliate_code,partner.code);
  assert.equal(db.calls[0].args.p_data.total_cents,q.body.total_cents);
  const explicit=await call({...data,coupon:'BLACKFRIDAY10',action:'quote'},{cat,db,headers:{cookie}});
- assert.equal(explicit.res.body.discount_cents,2500);assert.equal(explicit.res.body.automatic_partner_offer,true);
- assert.equal(explicit.res.body.requested_coupon,'BLACKFRIDAY10');
- assert.equal(explicit.res.body.pricing.merchandise_offer,'affiliate');
- assert.equal(explicit.res.body.pricing.referral.code,partner.code);
+ assert.equal(explicit.res.code,400);assert.match(explicit.res.body.error,/coupon.*not available/i);
  const otherPartner={...partner,customer_id:'c0000000-0000-4000-8000-000000000005',code:'OTHER20'};
  const conflictDb=dbMock({partner});
  const table=conflictDb.from.bind(conflictDb);

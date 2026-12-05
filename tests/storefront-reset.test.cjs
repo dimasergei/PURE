@@ -37,10 +37,10 @@ test('homepage keeps the announcement, five-vial hero and product links with qui
  try{
   const {d,w}=f,hero=d.querySelector('.nl-hero');
   const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
-  assert.equal(offer.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
-  assert.equal(offer.querySelector('.pure-offer-buy').textContent,'10% off');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
-  assert.equal(offer.querySelector('.pure-offer-action').textContent,'Shop now');
+  assert.equal(offer.getAttribute('href'),'/shipping-policy');
+  assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
+  assert.equal(offer.querySelector('.pure-offer-free').textContent,'$250+');
+  assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
   assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
   const heroCopy=hero.querySelector('.nl-hero-copy');

@@ -5,7 +5,12 @@
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const couponKeys=['ap-checkout-coupon','ap-cart-coupon'];
  const saveCoupon=value=>couponKeys.forEach(key=>value?localStorage.setItem(key,value):localStorage.removeItem(key));
- const storedCoupon=()=>{const code=(localStorage.getItem(couponKeys[0])||localStorage.getItem(couponKeys[1])||'').trim().toUpperCase();const valid=/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)&&code!=='BOGO'?code:'';saveCoupon(valid);return valid;};
+ function storedCoupon(){
+  const saved=couponKeys.map(key=>(localStorage.getItem(key)||'').trim().toUpperCase());
+  const code=saved.find(value=>/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(value)&&!['BOGO','BLACKFRIDAY10'].includes(value))||'';
+  saveCoupon(code);
+  return code;
+ }
  let seq=0,config=null;
  const methods=async()=>{
   if(config)return config;

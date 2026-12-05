@@ -21,8 +21,9 @@ function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={
  const requests=[];
  const quote=(body,rate=fx)=>{
   const method=methods.find(m=>m.id===body.method_id)||{kind:'hosted_link',sale_scope:'goods'};
-  const record={kind:'goods',request:{bulk_order:body.bulk_order===true,items:body.items.map(item=>({...item,name:'Compound',unit_price_usd_cents:10000})),address:{country:body.country||body.address?.country||country},checkout:{coupon:body.coupon||'',points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}};
-  const priced=checkout.price(record,method,null,balances,null,delivery,method.id===interacMethod.id?rate:null);
+  const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: 'fixture-partner'} : null;
+  const record={kind:'goods',request:{bulk_order:body.bulk_order===true,items:body.items.map(item=>({...item,name:'Compound',unit_price_usd_cents:10000})),address:{country:body.country||body.address?.country||country},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}};
+  const priced=checkout.price(record,method,null,balances,affiliate,delivery,method.id===interacMethod.id?rate:null);
   const threshold=priced.currency==='CAD'?Math.round(config.free_shipping_threshold_cents*rate.fx_ppm/1000000):config.free_shipping_threshold_cents;
   return {...priced,quote:'fixture-verified-quote',free_shipping_threshold_cents:threshold,free_shipping_remaining_cents:Math.max(0,threshold-priced.subtotal_cents+priced.discount_cents)};
  };
@@ -72,14 +73,14 @@ test('method and coupon changes requote correctly and preserve explicit shipping
   assert.equal(f.root.querySelector('[data-nlx-extra=protection]').checked,false);
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$10\.00.*Shipping\$7\.95.*\$197\.95/);
   assert.deepEqual(f.requests.at(-1).body.delivery.extras,[]);
-  f.root.querySelector('[name=sidebar_coupon]').value='BLACKFRIDAY10';f.root.querySelector('[data-nlx-coupon]').click();await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Coupon savings.*\$20\.00.*Crypto discount \(5%\).*\$9\.00.*\$178\.95/);
-  assert.equal(f.requests.at(-1).body.coupon,'BLACKFRIDAY10');
+  f.root.querySelector('[name=sidebar_coupon]').value='AP-ABCDEFGH2345';f.root.querySelector('[data-nlx-coupon]').click();await tick();
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*Crypto discount \(5%\).*\$8\.00.*\$159\.95/);
+  assert.equal(f.requests.at(-1).body.coupon,'AP-ABCDEFGH2345');
   change(f,f.root.querySelector('[name=payment_choice][value=card]'),true);await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Coupon savings.*\$20\.00.*\$187\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$167\.95/);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
   change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$9\.00.*\$178\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$8\.00.*\$159\.95/);
   f.root.querySelector('[data-nlx-remove-coupon]').click();await tick();
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\)/);
   change(f,f.root.querySelector('[name=payment_choice][value=card]'),true);await tick();
@@ -196,12 +197,12 @@ test('wallet preference uses hosted Card, removes crypto discount and never bypa
   assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO GOOGLE PAY/);
   assert.equal(f.root.querySelector('[data-nlx-place]').disabled,true);
   change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
-  f.root.querySelector('[name=sidebar_coupon]').value='BLACKFRIDAY10';f.root.querySelector('[data-nlx-coupon]').click();await tick();
+  f.root.querySelector('[name=sidebar_coupon]').value='AP-ABCDEFGH2345';f.root.querySelector('[data-nlx-coupon]').click();await tick();
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
   f.root.querySelector('[data-nlx-wallet=apple]').click();await tick();
   assert.equal(f.root.querySelector('[name=payment_choice][value=card]').checked,true);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Coupon savings.*\$20\.00.*\$192\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$172\.95/);
   assert.equal(f.requests.at(-1).body.method_id,card.id);
   assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO APPLE PAY/);
   assert.match(f.root.querySelector('[name=payment_choice][value=card]').closest('.nlx-payment-choice').textContent,/digital wallets depend on your country, device and provider eligibility/);
@@ -220,9 +221,9 @@ test('Canadian Interac checkout shows actual CAD totals, preserves coupons, and 
   await f.open();await f.paymentStep();
   assert.deepEqual([...f.root.querySelectorAll('[name=payment_choice]')].map(input=>input.value),['card','crypto','interac']);
   change(f,f.root.querySelector('[name=payment_choice][value=interac]'),true);await tick();
-  f.root.querySelector('[name=sidebar_coupon]').value='BLACKFRIDAY10';f.root.querySelector('[data-nlx-coupon]').click();await tick();
+  f.root.querySelector('[name=sidebar_coupon]').value='AP-ABCDEFGH2345';f.root.querySelector('[data-nlx-coupon]').click();await tick();
   assert.match(f.root.querySelector('.nlx-summary-head h2').textContent,/CAD/);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Coupon savings.*\$28\.00.*Total \(CAD\)/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$56\.00.*Total \(CAD\)/);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount|USD/);
   assert.equal(f.root.querySelector('.nlx-product-price').textContent,'$280.00');assert.equal(f.root.querySelector('.nlx-protection-price').textContent,'$7.00');
   assert.equal(f.root.querySelector('[data-nlx-confirm-shipping-price]').textContent,'$20.93');
@@ -230,16 +231,16 @@ test('Canadian Interac checkout shows actual CAD totals, preserves coupons, and 
   assert.equal(f.root.querySelector('[data-nlx-points] a'),null);
   assert.match(f.root.querySelector('[name=payment_choice][value=interac]').closest('.nlx-payment-choice').textContent,/final CAD total is shown before you place the order/);
   assert.doesNotMatch(f.root.textContent,/invoice|request a|USD estimate/i);
-  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $279.93');assert.equal(place.disabled,true);
+  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $251.93');assert.equal(place.disabled,true);
   consent(f);place.click();place.click();await tick();await tick();
   const placed=f.requests.find(r=>r.body.action==='place').body;
-  assert.equal(placed.method_id,interacMethod.id);assert.equal(placed.points,0);assert.equal(placed.credit_cents,0);assert.equal(placed.coupon,'BLACKFRIDAY10');
+  assert.equal(placed.method_id,interacMethod.id);assert.equal(placed.points,0);assert.equal(placed.credit_cents,0);assert.equal(placed.coupon,'AP-ABCDEFGH2345');
   assert.equal(placed.fx_quote,f.fx.token);assert.equal(f.requests.find(r=>r.body.action==='quote').body.fx_quote,f.fx.token);
   assert.equal(f.requests.filter(r=>r.body.action==='place').length,1);
   assert.equal(f.requests.filter(r=>r.url.includes('native=customer')||r.body.action==='pay').length,0);
   assert.match(f.root.textContent,/order is saved.*Interac payment details/);
   assert.equal(f.w.localStorage.getItem('pp-cart'),null);
-  await assert.rejects(f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,27993,'CAD',interacMethod),/Interac receiving details in My Orders/);
+  await assert.rejects(f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,25193,'CAD',interacMethod),/Interac receiving details in My Orders/);
   assert.equal(f.requests.filter(r=>r.body.action==='pay').length,0);
  }finally{f.dom.window.close();}
 });

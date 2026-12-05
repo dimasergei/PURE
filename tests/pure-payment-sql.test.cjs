@@ -5,7 +5,7 @@ const {PGlite}=require('@electric-sql/pglite'),fixture=require('./fixtures/comme
 const read=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
 const hosted='1efcda11-7310-4c45-b6bb-3cfdd8873784',payer=randomUUID(),stripe=randomUUID(),bank=randomUUID();
 
-test('isolated PostgreSQL enforces current stacked discounts and cents while preserving saved v6/v7 payments and commissions',{timeout:60000},async()=>{
+test('isolated PostgreSQL enforces Crypto discounts and cents while preserving saved v6/v7 payments and commissions',{timeout:60000},async()=>{
  const db=new PGlite();
  try{
   await fixture.base(db);
@@ -90,11 +90,11 @@ test('isolated PostgreSQL enforces current stacked discounts and cents while pre
   ])await db.exec(read(file));
   assert.deepEqual((await db.query('select pricing,total_cents from commerce_invoices where id=$1',[savedV7.id])).rows[0],v7Before);
   assert.deepEqual((await db.query('select pricing,total_cents from commerce_invoices where id=$1',[savedV6.id])).rows[0],{pricing:savedV6.pricing,total_cents:savedV6.total_cents});
-  for(const method of [hosted,payer])for(const country of ['US','CA'])for(const coupon of ['','BLACKFRIDAY10'])for(const cents of [1,9,19,21,1999,3001,9999]){
-   const payload=await make({method,country,coupon,cents,shipping:country==='CA'?'next_day':'standard'});
+  for(const method of [hosted,payer])for(const country of ['US','CA'])for(const cents of [1,9,19,21,1999,3001,9999]){
+   const payload=await make({method,country,cents,shipping:country==='CA'?'next_day':'standard'});
    await validate(payload);
    assert.equal(payload.discount_cents,payload.pricing.lines.reduce((sum,line)=>sum+line.discount_cents,0));
-   assert.equal(payload.pricing.coupon_discount_cents,coupon?Math.round(payload.subtotal_cents*.10):0);
+   assert.equal(payload.pricing.coupon_discount_cents,0);
    assert.equal(payload.pricing.crypto_discount_cents,method===payer?Math.round((payload.subtotal_cents-payload.pricing.coupon_discount_cents-(payload.pricing.quantity_discount_cents||0))*.05):0);
    assert.equal(payload.discount_cents,payload.pricing.coupon_discount_cents+(payload.pricing.quantity_discount_cents||0)+payload.pricing.crypto_discount_cents);
   }
@@ -107,10 +107,10 @@ test('isolated PostgreSQL enforces current stacked discounts and cents while pre
    tampered.pricing.crypto_discount_cents=1;
    await assert.rejects(validate(tampered));
   }
-  for(const [cents,coupons,crypto] of [[15,[2,1],[0,1]],[100,[10,10],[5,4]]]){
-   const rounded=await make({method:payer,coupon:'BLACKFRIDAY10',qty:1,cents,secondCents:cents});await validate(rounded);
-   assert.deepEqual(rounded.pricing.lines.map(line=>line.coupon_discount_cents),coupons,'Coupon ties follow original line order');
-   assert.deepEqual(rounded.pricing.lines.map(line=>line.crypto_discount_cents),crypto,'Crypto allocation uses post-coupon cents and original line order for ties');
+  for(const [cents,expected] of [[15,[1,1]],[100,[5,5]],[10,[1,0]]]){
+   const rounded=await make({method:payer,qty:1,cents,secondCents:cents});await validate(rounded);
+   assert.deepEqual(rounded.pricing.lines.map(line=>line.coupon_discount_cents),[0,0]);
+   assert.deepEqual(rounded.pricing.lines.map(line=>line.crypto_discount_cents),expected,'Crypto allocation follows original line order for ties');
   }
   const original=await make({method:payer});
   for(const change of [p=>p.discount_cents++,p=>p.pricing.crypto_discount_cents++,p=>p.pricing.coupon_discount_cents=1,
@@ -119,27 +119,17 @@ test('isolated PostgreSQL enforces current stacked discounts and cents while pre
    p=>p.pricing.payment_discount_version='pure-payments-2026-11-v1']){
    const altered=structuredClone(original);change(altered);await assert.rejects(validate(altered));
   }
-  const stacked=await make({method:payer,coupon:'BLACKFRIDAY10'});
-  assert.equal(stacked.pricing.coupon_discount_cents,700);assert.equal(stacked.pricing.crypto_discount_cents,315);
-  for(const change of [p=>p.discount_cents=1400,p=>p.pricing.crypto_discount_cents=350,p=>p.pricing.discount_source='coupon',p=>p.pricing.lines[0].discount_bps=2000,p=>{p.pricing.lines[0].coupon_discount_cents--;p.pricing.lines[1].coupon_discount_cents++;},p=>{p.pricing.lines[0].crypto_discount_cents--;p.pricing.lines[1].crypto_discount_cents++;}]){
-   const altered=structuredClone(stacked);change(altered);await assert.rejects(validate(altered));
-  }
   for(const [credit,discount,total,suppressed] of [[500,350,7844,false],[8344,0,350,true],[8694,0,0,true]]){
    const balanceOrder=await make({method:payer,credit});await validate(balanceOrder);
    assert.equal(balanceOrder.discount_cents,discount);assert.equal(balanceOrder.total_cents,total);
    assert.equal(balanceOrder.pricing.crypto_discount_suppressed_for_balance,suppressed);
    if(suppressed){const altered=structuredClone(balanceOrder);altered.pricing.crypto_discount_suppressed_for_balance=false;await assert.rejects(validate(altered));}
   }
-  for(const [credit,discount,total,suppressed] of [[500,1015,7179,false],[7679,700,315,true],[7994,700,0,true]]){
-   const balanceOrder=await make({method:payer,coupon:'BLACKFRIDAY10',credit});await validate(balanceOrder);
-   assert.equal(balanceOrder.discount_cents,discount);assert.equal(balanceOrder.total_cents,total);
-   assert.equal(balanceOrder.pricing.coupon_discount_cents,700);assert.equal(balanceOrder.pricing.crypto_discount_suppressed_for_balance,suppressed);
-  }
-  const pointsOrder=await make({method:payer,coupon:'BLACKFRIDAY10',cents:10000,points:20650,credit:1000});
+  const pointsOrder=await make({method:payer,cents:10000,points:22950,credit:1000});
   await validate(pointsOrder);assert.equal(pointsOrder.pricing.crypto_discount_suppressed_for_balance,true);
-  assert.equal(pointsOrder.pricing.coupon_discount_cents,2300);assert.equal(pointsOrder.total_cents,746);
+  assert.equal(pointsOrder.pricing.coupon_discount_cents,0);assert.equal(pointsOrder.total_cents,746);
   for(const method of [bank,stripe])await assert.rejects(validate(await make({method})),/Choose the current Card or Crypto checkout route/);
-  const placed=await make({method:payer,country:'CA',coupon:'BLACKFRIDAY10',points:100,credit:500});
+  const placed=await make({method:payer,country:'CA',points:100,credit:500});
   await db.query('insert into commerce_balance_accounts(customer_id,points,credit_cents) values($1,1000,1000)',[placed.customer_id]);
   assert.equal((await place(placed)).rows[0].result.status,'accepted');
   assert.equal((await place(placed)).rows[0].result.replayed,true);

@@ -6,7 +6,8 @@ const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const currencyConfig=require('../config/display-currencies.json');
 const checkoutConfig=require('../config/checkout.json');
-const {coupon,coupon_discount_bps:couponBps}=checkoutConfig.promotions;
+const coupon='LABPARTNER';
+const couponBps=require('../config/conversion.json').partner.customer_discount_bps;
 const views=require('../reference-ui-functions.cjs');
 const read=file=>fs.readFileSync(file,'utf8');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -48,7 +49,7 @@ async function fixture(route,{workspace=false,cart=[]}={}){
    const subtotal=body.items.reduce((sum,line)=>sum+Math.round(w.AltaStore.product(line.id).variants.find(v=>v.size===line.size).price*100)*line.qty,0);
    const appliedCoupon=body.coupon===coupon?coupon:'',discount=appliedCoupon?Math.round(subtotal*couponBps/10000):0;
    return {ok:true,json:async()=>({currency:'USD',subtotal_cents:subtotal,discount_cents:discount,total_cents:subtotal-discount,tax_cents:0,
-    pricing:{coupon_code:appliedCoupon,coupon_discount_cents:discount,delivery:{shipping_cents:0,extras:[]}}})};
+    pricing:{affiliate_code:appliedCoupon,coupon_discount_cents:discount,delivery:{shipping_cents:0,extras:[]}}})};
   }
   return {ok:true,json:async()=>[]};
  };

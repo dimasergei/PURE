@@ -41,8 +41,11 @@ test('invoice pricing uses only the saved valid coupon; client discount fields c
  const current=structuredClone(invoice);delete current.request_data.checkout.request_only;
  await assert.rejects(issueInvoice(database(current),input),e=>e.status===400&&/coupon/i.test(e.message));
  current.request_data.checkout.coupon='BLACKFRIDAY10';
- const currentQuote=await issueInvoice(database(current),input);
- assert.equal(currentQuote.discount_cents,825);assert.equal(currentQuote.pricing.coupon_code,'BLACKFRIDAY10');
+ await assert.rejects(issueInvoice(database(current),input),e=>e.status===400&&/coupon/i.test(e.message));
+ current.request_data.checkout.request_only=true;
+ const savedQuote=await issueInvoice(database(current),input);
+ assert.equal(savedQuote.discount_cents,825);assert.equal(savedQuote.pricing.coupon_code,'BLACKFRIDAY10');
+ assert.equal(savedQuote.pricing.promotion_version,'blackfriday10-2026-11-v1');
 });
 
 test('CAD Interac requires an explicit fixed rate and current invoice/method/total review',async()=>{

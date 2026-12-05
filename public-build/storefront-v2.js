@@ -277,10 +277,10 @@
  }
  function homeEmailUpdates(){
   return `<section class="ap-container pure-home-email" aria-labelledby="pure-home-email-title">
-    <div class="pure-home-email-copy"><span class="pure-home-email-club pure-glow-pill">PURE CLUB</span><h2 id="pure-home-email-title">Get 10% off your first order.</h2><p>New compounds, restocks, and COAs first. One code, straight to your inbox.</p></div>
+    <div class="pure-home-email-copy"><span class="pure-home-email-club pure-glow-pill">PURE CLUB</span><h2 id="pure-home-email-title">Get PURE updates.</h2><p>Get new compound releases, restock alerts, and COAs by email.</p></div>
     <form class="ap-newsletter-form">
       <label class="pure-home-email-label" for="pure-home-email-address">Email address</label>
-      <div class="pure-home-email-fields"><input id="pure-home-email-address" type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required><button class="ap-button ap-button-light" type="submit">Get my 10% off</button></div>
+      <div class="pure-home-email-fields"><input id="pure-home-email-address" type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required><button class="ap-button ap-button-light" type="submit">Subscribe</button></div>
       <label class="pure-home-email-consent"><input type="checkbox" name="consent" required> I agree to receive email updates from PURE.</label>
       <p class="ap-form-status" role="status" aria-live="polite"></p>
     </form>
@@ -315,7 +315,7 @@
    <div class="pure-bogo-hero">
     <div class="ap-container pure-bogo-inner">
      <div class="pure-bogo-copy">
-      <span class="pure-bogo-badge"><span aria-hidden="true"></span>Black Friday Sale</span>
+      <span class="pure-bogo-badge"><span aria-hidden="true"></span>Christmas Sale</span>
       <h1 id="pure-bogo-title"><span class="pure-bogo-lead"><span class="pure-bogo-buy">Buy one,</span> <span class="pure-bogo-get">get one</span></span> <strong>Free</strong></h1>
       <p>Buy one, get one of the same unit <strong class="pure-bogo-inline-free">FREE</strong>, added to your cart automatically. Stack with no limit, through ${esc(closingDate)}.</p>
      </div>
@@ -610,9 +610,8 @@
     body:JSON.stringify({email:data.get('email'),consent:data.get('consent')==='on',source:'pure-club'})
    });
    const result=await response.json();
-   if(!response.ok||!result.code)throw Error(result.error||'Signup is temporarily unavailable.');
-   status.textContent='You’re subscribed. Use '+result.code+' at checkout. '+
-    (result.email_sent?'Check your inbox for a copy of your code.':'Email delivery is temporarily unavailable.');
+   if(!response.ok||result.subscribed!==true)throw Error(result.error||'Signup is temporarily unavailable.');
+   status.textContent='You’re subscribed to PURE updates.';
    form.reset();
   }catch(error){
    status.textContent=error.message;

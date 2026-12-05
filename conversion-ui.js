@@ -426,16 +426,6 @@
   set.className='pure-promo-set';
   fallback.before(viewport);
   set.append(fallback);
-  const threshold=Number(announcement.dataset.freeShippingCents);
-  if(Number.isSafeInteger(threshold)&&threshold>0){
-   const shipping=document.createElement('a');
-   const amount=money(threshold).replace(/\.00$/,'')+'+';
-   shipping.className='pure-offer-trigger pure-shipping-slide';
-   shipping.href='/shipping-policy';
-   shipping.setAttribute('aria-label','Free shipping '+amount+'. See shipping details.');
-   shipping.innerHTML='<span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span>'+esc(amount)+'</span></strong><span class="pure-offer-action">Details</span>';
-   set.append(shipping);
-  }
   track.append(set);
   viewport.append(track);
   pause.type='button';
@@ -466,13 +456,6 @@
     repeat.classList.add('pure-promo-repeat');
     repeat.setAttribute('aria-hidden','true');
     repeat.querySelectorAll('a,button').forEach(control=>control.tabIndex=-1);
-    repeat.querySelectorAll('[role=status]').forEach(status=>status.removeAttribute('role'));
-    const copied=repeat.querySelector('[data-copy-offer].is-copied');
-    if(copied){
-     copied.classList.remove('is-copied');
-     copied.querySelector('span').textContent=copied.dataset.copyOffer;
-     repeat.querySelector('[data-offer-status]').textContent='';
-    }
     copies.push(repeat);
     track.append(repeat);
    }
@@ -516,9 +499,9 @@
   const offset=serverTime-Date.now();
   const id=key.slice(0,separator),size=key.slice(separator+1);
   // Read the estimate from the same pricing engine used by checkout.
-  const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US',coupon:'BLACKFRIDAY10'}).catch(()=>null);
+  const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US'}).catch(()=>null);
   const bonus=quote?.pricing?.bogo_campaign;
-  if(!(quote?.pricing?.coupon_discount_cents>0)||bonus?.ends_at!==campaign.ends_at||
+  if(bonus?.ends_at!==campaign.ends_at||
      !Array.isArray(bonus.free_units)||!bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1)||
      Date.now()+offset>=end)return null;
   return {end,offset,campaign:Object.freeze({endsAt:campaign.ends_at,eligibleVariants:Object.freeze([...variants])})};
@@ -542,7 +525,7 @@
     clearInterval(clock);
     holidayOffer=null;
     const removedWidth=slide.getBoundingClientRect().width+snowflake.getBoundingClientRect().width;
-    if(document.activeElement===slide)loop.set.querySelector('[data-copy-offer]')?.focus();
+    if(document.activeElement===slide)loop.set.querySelector('.pure-shipping-slide')?.focus();
     slide.remove();
     snowflake.remove();
     if(loop.track.isConnected&&loop.track.closest('.pure-promo-loop'))loop.refresh(removedWidth);
@@ -564,7 +547,6 @@
   const offer=holiday?null:secondUnitOffer(campaign);
   const percent=offer?offer.discount_bps/100:0;
   const active=fallback?.contains(document.activeElement)?document.activeElement:null;
-  // Keep the static coupon visible until the complete initial offer set can move together.
   const loop=fallback&&mountPromoLoop(announcement,fallback);
   if(holiday){
    holidayOffer=holiday.campaign;
@@ -576,7 +558,7 @@
    trigger.className='pure-offer-trigger';
    trigger.textContent=percent+'% off the second unit on eligible pairs';
    announcement.classList.add('pure-offer-active');
-   fallback.replaceWith(trigger);
+   loop.set.prepend(trigger);
   }
   loop?.start();
   if(active?.isConnected)active.focus({preventScroll:true});
@@ -614,56 +596,6 @@
  }else if(/^\/(?:$|index(?:\.html)?$|shop(?:\.html)?\/?$|product\/)/.test(location.pathname)){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCampaignStrip,{once:true});
   else startCampaignStrip();
- }
- if(/^\/(?:$|shop(?:\/|$)|product\/)/.test(location.pathname)){
-  document.addEventListener('mouseout',function exitOffer(event){
-   if(event.relatedTarget||event.clientY>0||document.querySelector('dialog[open]'))return;
-   try{
-    if(sessionStorage.getItem('pure-exit-offer-shown'))return;
-    sessionStorage.setItem('pure-exit-offer-shown','1');
-   }catch{}
-   document.removeEventListener('mouseout',exitOffer);
-   const dialog=document.createElement('dialog');dialog.className='ap-dialog cv-discount-dialog';
-   dialog.setAttribute('aria-labelledby','pure-discount-heading');
-   dialog.innerHTML=`
-    <header class="cv-discount-hero">
-     <span class="pure-wordmark" role="img" aria-label="PURE"></span>
-     <button type="button" class="cv-discount-close" data-close aria-label="Close offer">×</button>
-     <h2 id="pure-discount-heading">GET <strong>10% OFF</strong></h2>
-     <p>Save on eligible items at checkout.</p>
-    </header>
-    <div class="cv-discount-body">
-     <form class="ap-form">
-      <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></label>
-      <label class="ap-checkbox-label"><input name="consent" type="checkbox" required> I agree to receive PURE offers by email.</label>
-      <button class="ap-button">Unlock 10% off</button>
-     </form>
-     <p role="status"></p>
-    </div>`;
-   const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]');
-   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-   form.onsubmit=async event=>{
-    event.preventDefault();
-    const button=form.querySelector('button');button.disabled=true;
-    try{
-     const result=await request('campaign=signup',{email:form.elements.email.value,consent:form.elements.consent.checked});
-     form.hidden=true;
-     status.classList.add('cv-discount-code');
-     const code=document.createElement('strong');code.textContent=result.code;
-     status.replaceChildren('Your checkout code',code);
-     try{
-      const keys=['ap-checkout-coupon','ap-cart-coupon'];
-      const existing=keys.map(key=>localStorage.getItem(key)).find(Boolean);
-      if(result.code==='BLACKFRIDAY10'&&(!existing||existing===result.code)){
-       for(const key of keys)localStorage.setItem(key,result.code);
-       status.replaceChildren('10% off saved to your cart',code);
-      }
-     }catch{}
-    }catch(error){status.textContent=error.message;button.disabled=false;}
-   };
-   document.body.append(dialog);dialog.showModal();
-  });
  }
  const ref=new URLSearchParams(location.search).get('ref');if(ref&&/^[A-Z0-9][A-Z0-9_-]{2,23}$/i.test(ref)){
   const countStart=navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1' && window.doNotTrack!=='1' && navigator.webdriver!==true && !document.prerendering;

@@ -17,9 +17,6 @@ const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cents;
 const report = id => reports.find(item => item.id === id)?.document_url;
-const endDate = process.env.PURE_PROMO_ENDS_AT || '';
-// Require an explicit offset, so build servers in different zones agree.
-const confirmedExpiry = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)$/.test(endDate) && Number.isFinite(Date.parse(endDate));
 // Derive eligible services from the same rate calculator used by checkout.
 const freeServices = Object.fromEntries(['US', 'CA'].map(country => [country,
   Object.keys(zones[country]).filter(shipping => deliveryPricing.price(
@@ -98,7 +95,7 @@ const site = {
     methods, reportCount: reports.length,
     scope: 'Supplier reports identify the submitted sample and listed strength. A supplier reference does not establish the lot assigned to a PURE order.'
   },
-  promo: { code: checkout.promotions.coupon, savingsLabel: (checkout.promotions.coupon_discount_bps / 100) + '% off the merchandise subtotal', percent: checkout.promotions.coupon_discount_bps / 100, endsAt: confirmedExpiry ? new Date(endDate).toISOString() : null },
+  promo: null,
   placeholders: {
     supportHours: '[PLACEHOLDER: staffed support hours and time zone]',
     supportResponse: '[PLACEHOLDER: confirmed support response-time commitment]',

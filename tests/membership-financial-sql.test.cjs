@@ -413,14 +413,14 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
    assert.deepEqual((await db.query('select to_jsonb(m) row from commerce_memberships m where invoice_id=$1',[expiredInvoice])).rows[0].row,historyBefore);
   });
 
-  await t.test('best member/coupon savings, additional Crypto savings and delivery match server prices across rounding boundaries',async()=>{
+  await t.test('member savings, additional Crypto savings and delivery match server prices across rounding boundaries',async()=>{
    const white=await enroll({plan:'vip'}),black=await enroll({plan:'elite'});
-   for(const customer of [randomUUID(),white.customer_id,black.customer_id])for(const route of ['card','crypto','interac'])for(const coupon of ['','BLACKFRIDAY10'])for(const cents of [1,9,19,21,1999]){
+   for(const customer of [randomUUID(),white.customer_id,black.customer_id])for(const route of ['card','crypto','interac'])for(const cents of [1,9,19,21,1999]){
     const cat=catalog.slice(0,2).map(x=>({...x,variants:[{...x.variants[0],price:cents/100}]}));
-    const p=await make({customer,route,coupon,cat,shipping:'express',extras:['protection']});
+    const p=await make({customer,route,cat,shipping:'express',extras:['protection']});
     await db.query('select commerce_internal.validate_membership_checkout($1::jsonb)',[JSON.stringify(p)]);
     assert.equal(p.discount_cents,p.pricing.lines.reduce((sum,line)=>sum+line.discount_cents,0));
-    if(coupon)assert.equal(p.pricing.membership_discount_cents,0);
+    assert.equal(p.pricing.coupon_discount_cents,0);
     if(customer!==white.customer_id&&customer!==black.customer_id)assert.equal(p.earned_points,0);
    }
    for(const [country,shipping,expected] of [['US','standard',0],['US','express',0],['US','next_day',5995],['CA','express',4995],['CA','next_day',6495]]){
@@ -651,10 +651,11 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
      ['vip','monthly',1999,500],['vip','annual',19190,500],
      ['elite','monthly',9999,1000],['elite','annual',95990,1000]]){
     const customer=randomUUID(),addon={plan,period};
-    const order=await make({customer,items:[{id:'fixture-a',size:'5mg',qty:1}],coupon:'BLACKFRIDAY10',membershipAddon:addon});
+    const order=await make({customer,items:[{id:'fixture-a',size:'5mg',qty:1}],membershipAddon:addon});
     assert.equal(order.pricing.membership_addon.fee_cents,fee);
     assert.equal(order.pricing.membership_discount_bps,rate);
-    assert.equal(order.pricing.coupon_discount_cents,1000);
+    assert.equal(order.pricing.coupon_discount_cents,0);
+    assert.equal(order.pricing.membership_discount_cents,Math.round(9999*rate/10000));
     assert.equal(order.subtotal_cents,order.pricing.subtotal_cents+fee);
     assert.equal(order.membership_invoice_id,null);
     const forged=structuredClone(order);forged.pricing.membership_addon.fee_cents--;
@@ -718,7 +719,8 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
   });
 
   await t.test('SQL validates one merchandise offer and prevents automatic gifts on discounted checkout',async()=>{
-   const guarded=await make({coupon:'BLACKFRIDAY10'});
+   const existingMember=await enroll({plan:'vip'});
+   const guarded=await make({customer:existingMember.customer_id});
    await db.exec(read('20261123000100_exclusive_merchandise_offers.sql'));
    await place(guarded);await pay(guarded);
    assert.equal((await load(guarded.id)).pricing.first_order_bac,undefined);
@@ -726,7 +728,7 @@ test('PURE memberships execute verified fees and goods benefits atomically in di
    assert.equal((await load(regular.id)).pricing.first_order_bac,true);
 
    const secondUnit={discount_bps:2500,eligible_variants:['fixture-a:5mg']};
-   const options={coupon:'BLACKFRIDAY10',items:[{id:'fixture-a',size:'5mg',qty:2}],secondUnit};
+   const options={items:[{id:'fixture-a',size:'5mg',qty:2}],secondUnit};
    await assert.rejects(place(await make(options)),/offer changed/);
    await db.exec("insert into public.commerce_second_unit_variants values ('fixture-a:5mg')");
    for(const route of ['card','interac','crypto']){

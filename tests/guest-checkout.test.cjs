@@ -20,7 +20,7 @@ const catalog=[{id:'fixture',name:'Fixture',variants:[{size:'5mg',price:100}]}];
 const paymentId='pi_guestFixture123456';
 const orderNumber='P00001234';
 const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:config.version,method_id:method.id,consent:true,research_use:true,
- name:'Guest Customer',email:' Guest@example.test ',items:[{id:'fixture',size:'5mg',qty:1,price:1}],coupon:' blackfriday10 ',
+ name:'Guest Customer',email:' Guest@example.test ',items:[{id:'fixture',size:'5mg',qty:1,price:1}],coupon:'',
  address:{line1:'123 Fixture Street',city:'Fixture City',region:'NY',postal_code:'10001',country:'US'}};
 
 function fixture(){
@@ -95,7 +95,7 @@ test('guest quote, exact-order cookie and provider-verified payment work without
  const preview=await call(checkout.handle,'checkout=cart',f.deps,{...checkoutBody,country:'US'});
  const quote=await run({...checkoutBody,action:'quote'});
  assert.equal(quote.code,200);
- assert.equal(quote.data.total_cents,9795);
+ assert.equal(quote.data.total_cents,10795);
  assert.deepEqual(preview.data.pricing,quote.data.pricing);
  assert.equal(quote.data.earned_points,0);
  assert.equal(quote.headers['Cache-Control'],'no-store');
@@ -147,7 +147,7 @@ test('guest quote, exact-order cookie and provider-verified payment work without
 
 test('guest checkout rejects account-only benefits and never issues a credential for an invalid purchase',async()=>{
  const f=fixture();
- for(const [change,status] of [[{email:'bad'},400],[{method_id:interac.id},409],
+ for(const [change,status] of [[{email:'bad'},400],[{coupon:' blackfriday10 '},400],[{method_id:interac.id},409],
   [{points:100},403],[{credit_cents:200},403],[{bulk_order:true},403],[{coupon:'CARDTEST'},403],
   [{coupon:'AP-ABCDEFGH2345'},403],[{membership_addon:{plan:'vip',period:'monthly'}},403],[{research_builder_mode:'member_stack'},403]]){
   const response=await call(checkout.handle,'checkout=customer',f.deps,{...checkoutBody,action:'quote',...change});
@@ -196,7 +196,7 @@ test('Canadian guest checkout uses its destination-specific shipping quote and c
 });
 
 test('guest receipts include order updates without sending customers to account purchases',()=>{
- const order={snapshot:{id:checkoutBody.id,kind:'goods',public_order_number:orderNumber,checkout_version:config.version,currency:'USD',customer_email:'guest@example.test',total_cents:9795,status:'accepted'},
+ const order={snapshot:{id:checkoutBody.id,kind:'goods',public_order_number:orderNumber,checkout_version:config.version,currency:'USD',customer_email:'guest@example.test',total_cents:10795,status:'accepted'},
   detail:{request_data:{checkout:{guest:true}}},audience:'customer',event_action:'checkout_placed'};
  const emailEnv={ORDER_CONFIRMATION_FROM:'orders@fixture.test'};
  const notice=envelope(order,emailEnv);

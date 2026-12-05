@@ -27,7 +27,7 @@ function assertCurrentView(d,route){
  }
  assert.equal(d.querySelectorAll('#ap-main [data-promo-clock],#ap-main .nl-offer-grid').length,0,route+' has no old sale presentation');
 }
-async function setup(route,campaign=null,quote=null,Observer=null){const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});if(Observer)w.IntersectionObserver=Observer;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async url=>({ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]});w.AltaConversionConfig=require('../config/conversion.json');w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};}
+async function setup(route,campaign=null,quote=null,Observer=null){const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});if(Observer)w.IntersectionObserver=Observer;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async (url,options)=>{if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');return {ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};};w.AltaConversionConfig=require('../config/conversion.json');w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};}
 (async()=>{
  const now=Date.now();
  {
@@ -43,7 +43,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   staticHome.window.close();
   const ends_at='2026-12-25T05:00:00.000Z';
   const campaign={ends_at,server_time:'2026-12-10T16:00:00.000Z',eligible_variants:['bpc-157:10mg','ghk-cu:50mg']};
-  const quote={pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:[{id:'bpc-157',size:'10mg',qty:1}]}}};
+  const quote={pricing:{coupon_discount_cents:0,bogo_campaign:{ends_at,free_units:[{id:'bpc-157',size:'10mg',qty:1}]}}};
   let confirm;
   const verification=new Promise(resolve=>{confirm=resolve;});
   let onIntersection, observedCTA;
@@ -81,21 +81,24 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
    assert.equal(sticky.hasAttribute('inert'),isIntersecting);
   }
   const set=d.querySelector('.pure-promo-set:not(.pure-promo-repeat)');
-  const [christmas,divider,blackFriday,shipping]=set.children;
+  assert.equal(set.children.length,3);
+  const [christmas,divider,shipping]=set.children;
+  assert.match(christmas.textContent,/Christmas.*BOGO Sale/);
   assert.equal(christmas.querySelector('time').dateTime,ends_at);
   const countdown=christmas.querySelector('time span').textContent;
   assert.match(countdown,/^14d \d\d:\d\d:\d\d$/);
   for(const copy of d.querySelectorAll('.pure-promo-repeat time span'))assert.equal(copy.textContent,countdown);
   assert.ok(divider.matches('.pure-promo-divider[aria-hidden="true"]'));
   assert.equal(divider.textContent,'❄');
-  assert.equal(blackFriday.querySelector('[data-copy-offer]').dataset.copyOffer,'BLACKFRIDAY10');
+  assert.equal(d.querySelector('[data-copy-offer]'),null);
+  assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal(shipping.getAttribute('href'),'/shipping-policy');
   assert.equal(shipping.querySelector('.pure-offer-free').textContent,'$250+');
   assert.equal(shipping.querySelector('.pure-offer-buy').textContent,'Free shipping');
   const hero=d.querySelector('.pure-bogo-home');
   assert.equal(hero.querySelector('h1').textContent,'Buy one, get one Free');
   assert.equal(hero.querySelector('.pure-bogo-copy p').textContent,'Buy one, get one of the same unit FREE, added to your cart automatically. Stack with no limit, through Dec 24.');
-  assert.equal(hero.querySelector('.pure-bogo-badge').textContent,'Black Friday Sale');
+  assert.equal(hero.querySelector('.pure-bogo-badge').textContent,'Christmas Sale');
   const photos=hero.querySelectorAll('.pure-bogo-art img');
   assert.equal(photos.length,2);
   assert.equal(photos[0].getAttribute('src'),photos[1].getAttribute('src'));
@@ -114,7 +117,7 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   const otherAge=unverified.d.querySelector('#ap-age-dialog');
   otherAge.querySelector('[data-action="age-confirm"]').click();
   assert.equal(otherAge.open,true);
-  rejectOffer({pricing:{coupon_discount_cents:299,bogo_campaign:{ends_at,free_units:{}}}});
+  rejectOffer({pricing:{coupon_discount_cents:0,bogo_campaign:{ends_at,free_units:{}}}});
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(otherAge.open,false,'a malformed checkout estimate cannot keep the dialog open');
   assert.equal(unverified.d.querySelector('.pure-bogo-home,[data-pure-home-pending]'),null);
@@ -184,14 +187,14 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   const {dom,d}=await setup('/shop?offer=bogo',legacy);
   assert.equal(d.querySelector('.pure-offer-trigger:not([data-default-offer],.pure-shipping-slide),.pure-card-sale'),null);
   assert.ok(d.querySelector('#ap-catalog-grid article'),'legacy links open the regular catalog');
-  assert.match(d.querySelector('.ap-announcement').textContent,/BLACKFRIDAY10/);
+  assert.match(d.querySelector('.ap-announcement').textContent,/Free shipping/);
   dom.window.close();
  }
  {const{dom,d,w}=await setup('/');
   const ribbon=d.querySelector('.ap-announcement .pure-offer-trigger[data-default-offer]');
-  assert.equal(ribbon.querySelector('.pure-offer-action').getAttribute('href'),'/shop');
-  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'BLACKFRIDAY10');
-  assert.ok(ribbon.nextElementSibling.matches('.pure-shipping-slide'));
+  assert.equal(ribbon.getAttribute('href'),'/shipping-policy');
+  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'$250+');
+  assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
   // The Testing route remains discoverable in the footer.
   assert.equal(d.querySelector('#ap-nav a[href="/coas"]'),null);
@@ -299,9 +302,10 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(faq.querySelector('nav'),null);
   const club=d.querySelector('.pure-home-email');
   assert.equal(club.querySelector('.pure-home-email-club.pure-glow-pill').textContent,'PURE CLUB');
-  assert.equal(club.querySelector('h2').textContent,'Get 10% off your first order.');
-  assert.equal(club.querySelector('.pure-home-email-copy p').textContent,'New compounds, restocks, and COAs first. One code, straight to your inbox.');
-  assert.equal(club.querySelector('button[type="submit"]').textContent.trim(),'Get my 10% off');
+  assert.equal(club.querySelector('h2').textContent,'Get PURE updates.');
+  assert.ok(club.querySelector('input[type="email"]'));
+  assert.equal(club.querySelector('button[type="submit"]').textContent.trim(),'Subscribe');
+  assert.doesNotMatch(club.textContent,/10%|coupon|discount code|Black\s*Friday/i);
   dom.window.close();
  }
  {

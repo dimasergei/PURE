@@ -13,7 +13,7 @@ function fixture(authorized=false,country='US'){
   if(String(url).includes('checkout=public'))return{ok:true,json:async()=>({methods:authorized?[{id:'method-1',native_provider:'nmi',kind:'card'}]:[{id:'rampex-1',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA'],kind:'hosted_link'}],delivery_options:[{id:'protection',kind:'extra',enabled:true,price_cents:500}],nmi:authorized?{ready:true,method_id:'method-1',wallets:{apple:true,google:true}}:null})};
   const b=JSON.parse(options.body);
   const protectedFee=b.delivery.extras.includes('protection')?500:0;
-  return{ok:true,json:async()=>({subtotal_cents:10000,discount_cents:b.coupon==='BLACKFRIDAY15'?1500:0,total_cents:11495+protectedFee-(b.coupon==='BLACKFRIDAY15'?1500:0),free_shipping_threshold_cents:15000,free_shipping_remaining_cents:5000+(b.coupon==='BLACKFRIDAY15'?1500:0),pricing:{coupon_code:b.coupon==='BLACKFRIDAY15'?'BLACKFRIDAY15':null,delivery:{shipping_cents:1495,extras:protectedFee?[{id:'protection',label:'Shipping Protection',amount_cents:500}]:[]}}})};
+  return{ok:true,json:async()=>({subtotal_cents:10000,discount_cents:b.coupon==='FIXTURE15'?1500:0,total_cents:11495+protectedFee-(b.coupon==='FIXTURE15'?1500:0),free_shipping_threshold_cents:15000,free_shipping_remaining_cents:5000+(b.coupon==='FIXTURE15'?1500:0),pricing:{coupon_code:b.coupon==='FIXTURE15'?'FIXTURE15':null,delivery:{shipping_cents:1495,extras:protectedFee?[{id:'protection',label:'Shipping Protection',amount_cents:500}]:[]}}})};
  };
  w.eval(source);
  return{dom,w,cart:dom.window.document.getElementById('cart'),requests};
@@ -42,12 +42,12 @@ test('cart has editable rows, coupon, protection and wallet shortcuts to reviewe
   for(const wallet of ['apple','google']){const link=f.cart.querySelector('[data-nlc-wallet='+wallet+']');assert.equal(link.getAttribute('href'),'/checkout?wallet='+wallet);assert.equal(link.getAttribute('aria-disabled'),'false');}
   assert.ok(f.cart.textContent.includes('$119.95'));
   assert.equal(f.requests.find(x=>String(x.url).includes('checkout=cart')).body.method_id,null);
-  f.cart.querySelector('[name=nlc_coupon]').value='BLACKFRIDAY15';
+  f.cart.querySelector('[name=nlc_coupon]').value='FIXTURE15';
   f.cart.querySelector('[data-nlc-apply]').click();await wait();
-  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'BLACKFRIDAY15');
+  assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'FIXTURE15');
   await f.w.AltaCartNmi.offer(f.cart);
   assert.equal(f.cart.querySelector('.nlc-coupon').open,false);
-  assert.match(f.cart.querySelector('.nlc-coupon summary').textContent,/BLACKFRIDAY15/);
+  assert.match(f.cart.querySelector('.nlc-coupon summary').textContent,/FIXTURE15/);
  }finally{f.dom.window.close();}
 });
 test('legacy NMI configuration cannot add a retired payment option to the new cart',async()=>{
@@ -64,7 +64,7 @@ test('an already-open cart follows a checkout protection opt-out on its next quo
   await f.w.AltaCartNmi.offer(f.cart);await wait();
   assert.ok(f.cart.querySelector('.nlc-protection-static'));
   f.w.sessionStorage.setItem('ap-checkout-protection','false');
-  f.cart.querySelector('[name=nlc_coupon]').value='BLACKFRIDAY15';
+  f.cart.querySelector('[name=nlc_coupon]').value='FIXTURE15';
   f.cart.querySelector('[data-nlc-apply]').click();await wait();
   assert.deepEqual(f.requests.at(-1).body.delivery.extras,[]);
   assert.equal(f.cart.querySelector('.nlc-protection-static'),null);

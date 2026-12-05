@@ -10,7 +10,7 @@ const route = {
   refundReserveCents: 420, fulfillmentCents: 120, allocatedOverheadCents: 300,
 };
 function order(priceCents, changes = {}, supplier = route) {
-  return evaluate({applyBlackFridayCode: false, referral: 'first', minimumMarginBps: 1500,
+  return evaluate({referral: 'first', minimumMarginBps: 1500,
     items: [{sku:'sample', paid:1, priceCents, bogoEligible:true}], ...changes}, supplier, offers[1], 4000);
 }
 
@@ -32,7 +32,6 @@ test('link attribution survives a declined automatic first-order discount', () =
   assert.equal(order(12499).codeEligible, false);
   assert.equal(order(12499).commission, 4999);
   assert.equal(order(12500, {payment:'crypto'}).merchandise, 11875);
-  assert.equal(order(15000, {applyBlackFridayCode:true}).merchandise, 13500);
 });
 
 test('thresholds evaluate discounted merchandise and honor destination/service', () => {

@@ -52,7 +52,7 @@ async function checkout(t, matches, { signedIn = false, geoCountry } = {}) {
     const extras = deliveryOptions.filter(option => body.delivery.extras.includes(option.id))
       .map(option => ({ id: option.id, label: option.label, amount_cents: cents(option.price_cents) }));
     const subtotal = cents(4000 * body.items.reduce((count, line) => count + line.qty, 0));
-    const coupon = body.coupon === 'BLACKFRIDAY10' ? body.coupon : '';
+    const coupon = body.coupon === 'FIXTURE10' ? body.coupon : '';
     const discount = coupon ? Math.round(subtotal / 10) : 0;
     return {
       ok: true,
@@ -178,11 +178,11 @@ test('mobile order summary opens above the action, tracks edits and restores foc
   summary.querySelector('[data-nlx-extra="protection"]').click();
   await delay(0);
   assert.equal(toggle.querySelector('[data-nlx-action-amount]').textContent, '$87.95');
-  summary.querySelector('[name=sidebar_coupon]').value = 'BLACKFRIDAY10';
+  summary.querySelector('[name=sidebar_coupon]').value = 'FIXTURE10';
   summary.querySelector('[data-nlx-coupon]').click();
   await delay(0);
   assert.equal(toggle.querySelector('[data-nlx-action-amount]').textContent, '$79.95');
-  assert.equal(requestBodies.at(-1).coupon, 'BLACKFRIDAY10');
+  assert.equal(requestBodies.at(-1).coupon, 'FIXTURE10');
 
   summary.querySelector('[name=sidebar_coupon]').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
@@ -197,7 +197,7 @@ test('mobile order summary opens above the action, tracks edits and restores foc
   resize(true);
   assert.equal(summary.hidden, true);
   toggle.click();
-  assert.equal(summary.querySelector('[name=sidebar_coupon]').value, 'BLACKFRIDAY10');
+  assert.equal(summary.querySelector('[name=sidebar_coupon]').value, 'FIXTURE10');
   assert.equal(summary.querySelector('[data-nlx-extra="protection"]').checked, false);
 });
 

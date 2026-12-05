@@ -48,32 +48,31 @@ test('direct crypto gives 5% of merchandise; card conversion receives no crypto 
   assert.equal(quote.pricing.lines.reduce((total,line)=>total+line.crypto_discount_cents,0),quote.pricing.crypto_discount_cents);
  }
 });
-test('BLACKFRIDAY10 applies first, then Crypto saves 5% of the remaining merchandise; removing the coupon preserves Crypto',async()=>{
- const input={...body(cryptoMethod),coupon:'blackfriday10'},record=await checkout.normalize({},user,input,catalog);
- const quote=checkout.price(record,cryptoMethod,null,{points:0,credit_cents:0});
- assert.equal(quote.discount_cents,1015);assert.equal(quote.pricing.coupon_discount_cents,700);assert.equal(quote.pricing.crypto_discount_cents,315);
- assert.equal(quote.pricing.crypto_discount_eligible,true);assert.equal(quote.pricing.discount_source,'coupon_crypto');
- assert.deepEqual(quote.pricing.lines.map(line=>line.coupon_discount_cents),[400,300]);
+test('BLACK membership applies first, then Crypto saves 5% of the remaining merchandise',async()=>{
+ const input=body(cryptoMethod),record=await checkout.normalize({},user,input,catalog);
+ const quote=checkout.price(record,cryptoMethod,{plan:'elite'},{points:0,credit_cents:0});
+ assert.equal(quote.discount_cents,1015);assert.equal(quote.pricing.membership_discount_cents,700);assert.equal(quote.pricing.crypto_discount_cents,315);
+ assert.equal(quote.pricing.crypto_discount_eligible,true);assert.equal(quote.pricing.discount_source,'membership_crypto');
+ assert.deepEqual(quote.pricing.lines.map(line=>line.membership_discount_cents),[400,300]);
  assert.deepEqual(quote.pricing.lines.map(line=>line.crypto_discount_cents),[180,135]);
  assert.deepEqual(quote.pricing.lines.map(line=>line.discount_cents),[580,435]);
- assert.ok(quote.pricing.lines.every(line=>line.discount_bps===1450&&line.line_total_cents===line.gross_cents-line.coupon_discount_cents-line.crypto_discount_cents));
- record.request.checkout.coupon='';
+ assert.ok(quote.pricing.lines.every(line=>line.discount_bps===1450&&line.line_total_cents===line.gross_cents-line.membership_discount_cents-line.crypto_discount_cents));
  const restored=checkout.price(record,cryptoMethod,null,{points:0,credit_cents:0});
  assert.equal(restored.discount_cents,350);assert.equal(restored.pricing.discount_source,'crypto');
 });
-test('Crypto stacks with the retail coupon at any regular quantity and preserves exclusive bulk tiers',async()=>{
+test('Crypto stacks with membership savings at any regular quantity and preserves exclusive bulk tiers',async()=>{
  const cat=[{id:'a',name:'Compound A',variants:[{size:'5mg',price:100}]}];
  for(const method of [cryptoMethod,card])for(const qty of [1,2,5,10,25,50]){
-  const input={...body(method),coupon:'BLACKFRIDAY10',items:[{id:'a',size:'5mg',qty}]};
-  const record=await checkout.normalize({},user,input,cat),q=checkout.price(record,method,null,{points:0,credit_cents:0});
+  const input={...body(method),items:[{id:'a',size:'5mg',qty}]};
+  const record=await checkout.normalize({},user,input,cat),q=checkout.price(record,method,{plan:'elite'},{points:0,credit_cents:0});
   const gross=10000*qty,base=gross*.10,crypto=method===cryptoMethod?(gross-base)*.05:0;
   assert.equal(q.pricing.quantity_discount_cents||0,0);
-  assert.equal(q.pricing.coupon_discount_cents,base);
+  assert.equal(q.pricing.membership_discount_cents,base);
   assert.equal(q.pricing.crypto_discount_cents,crypto);
   assert.equal(q.discount_cents,base+crypto);
   assert.equal(q.shipping_cents,6995);assert.equal(q.tax_cents,0);
   assert.equal(q.total_cents,gross-q.discount_cents+6995);
-  const bulkCoupon=await checkout.normalize({},user,{...input,bulk_order:true},cat);
+  const bulkCoupon=await checkout.normalize({},user,{...input,bulk_order:true,coupon:'LAB20'},cat);
   assert.throws(()=>checkout.price(bulkCoupon,method,null,{points:0,credit_cents:0}),/cannot be combined/);
   const bulk=await checkout.normalize({},user,{...input,bulk_order:true,coupon:''},cat);
   if(qty<10)assert.throws(()=>checkout.price(bulk,method,null,{points:0,credit_cents:0}),/require 10 units/);
@@ -104,27 +103,30 @@ test('unauthenticated or unselected cart never receives payment discount; authen
  assert.equal(stale.statusCode,409);
 });
 test('stacked Crypto discounts exclude delivery fees and use net merchandise for free shipping',async()=>{
- for(const [cents,coupon,shipping] of [[26315,'',1195],[26316,'',0],[29239,'BLACKFRIDAY10',1195],[29240,'BLACKFRIDAY10',0]]){
+ const partner={code:'LAB20',customer_id:randomUUID(),first_order:true};
+ for(const [cents,coupon,shipping] of [[26315,'',1195],[26316,'',0],[32894,'LAB20',1195],[32895,'LAB20',0]]){
   const localCatalog=[{id:'a',name:'Compound A',variants:[{size:'5mg',price:cents/100}]}];
   const input={...body(cryptoMethod),coupon,items:[{id:'a',size:'5mg',qty:1}],address:{...body().address,country:'US'},delivery:{shipping:'standard',extras:['protection']}};
-  const record=await checkout.normalize({},user,input,localCatalog),quote=checkout.price(record,cryptoMethod,null,{points:0,credit_cents:0});
+  const record=await checkout.normalize({},user,input,localCatalog);
+  const quote=checkout.price(record,cryptoMethod,null,{points:0,credit_cents:0},coupon?partner:null);
   assert.equal(quote.shipping_cents,shipping+500);assert.equal(quote.pricing.delivery.extras_cents,500);
  }
  assert.equal(policy.kind(stripe),null);assert.equal(policy.kind(bank),null);
 });
-test('balance-only or discount-covering redemption suppresses the automatic crypto saving; valid coupon remains usable',async()=>{
+test('balance-only redemption suppresses Crypto while preserving a verified membership discount',async()=>{
  const cat=[{id:'a',name:'Compound A',variants:[{size:'5mg',price:100}]}];
  const input={...body(cryptoMethod),items:[{id:'a',size:'5mg',qty:1}],address:{...body().address,country:'US'},delivery:{shipping:'standard',extras:[]}};
- for(const [credit,coupon,discount,total,suppressed] of [[500,'',500,10195,false],[10695,'',0,500,true],[11195,'',0,0,true],[500,'BLACKFRIDAY10',1450,9245,false],[9745,'BLACKFRIDAY10',1000,450,true],[10195,'BLACKFRIDAY10',1000,0,true]]){
-  const record=await checkout.normalize({},user,{...input,credit_cents:credit,coupon},cat);
-  const q=checkout.price(record,cryptoMethod,null,{points:0,credit_cents:20000});
+ const member={plan:'elite'};
+ for(const [credit,membership,discount,total,suppressed] of [[500,null,500,10195,false],[10695,null,0,500,true],[11195,null,0,0,true],[500,member,1450,8050,false],[8550,member,1000,450,true],[9000,member,1000,0,true]]){
+  const record=await checkout.normalize({},user,{...input,credit_cents:credit},cat);
+  const q=checkout.price(record,cryptoMethod,membership,{points:0,credit_cents:20000});
   assert.equal(q.discount_cents,discount);assert.equal(q.total_cents,total);assert.equal(q.pricing.crypto_discount_suppressed_for_balance,suppressed);
  }
  for(const [points,discount,total,suppressed] of [[500,4350,25150,false],[25650,3000,1350,true],[27000,3000,0,true]]){
-  const record=await checkout.normalize({},user,{...input,coupon:'BLACKFRIDAY10',items:[{id:'a',size:'5mg',qty:3}],points},cat);
-  const q=checkout.price(record,cryptoMethod,null,{points:30000,credit_cents:0});
+  const record=await checkout.normalize({},user,{...input,items:[{id:'a',size:'5mg',qty:3}],points},cat);
+  const q=checkout.price(record,cryptoMethod,member,{points:30000,credit_cents:0});
   assert.equal(q.discount_cents,discount);assert.equal(q.total_cents,total);assert.equal(q.pricing.crypto_discount_suppressed_for_balance,suppressed);
-  assert.equal(q.pricing.coupon_discount_cents,3000);
+  assert.equal(q.pricing.membership_discount_cents,3000);
  }
 });
 module.exports={env,card,cryptoMethod,stripe,bank,user,catalog,body,dbMock};

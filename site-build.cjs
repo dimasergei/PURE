@@ -29,7 +29,7 @@ const mobileNavigation=`<dialog id="ap-mobile-menu" class="ap-mobile-menu" aria-
  </div>
 </dialog>`;
 const header=`<a class="ap-skip" href="#ap-main">Skip to content</a>
-<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}"><div class="pure-offer-trigger" data-default-offer><span class="pure-offer-buy">10% off</span> <button type="button" class="pure-offer-free" data-copy-offer="BLACKFRIDAY10" aria-label="Copy code BLACKFRIDAY10"><span>BLACKFRIDAY10</span></button> <a class="pure-offer-action" href="/shop">Shop now</a><span class="ap-sr" role="status" data-offer-status></span></div></div>
+<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}"><a href="/shipping-policy" class="pure-offer-trigger pure-shipping-slide" data-default-offer aria-label="Free shipping $${freeShippingThreshold / 100}+. See shipping details."><span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span>$${freeShippingThreshold / 100}+</span></strong><span class="pure-offer-action">Details</span></a></div>
 <header class="ap-header ap-header-compact"><div class="ap-header-main ap-container">
  <div class="ap-header-start">
   <button class="ap-icon ap-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="ap-mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20M2 12h20M2 20h20"/></svg></button>
