@@ -109,6 +109,6 @@ test('confirmed local page offers free discreet delivery, real visiting details 
   assert.equal(doc.querySelector('[data-local-service="delivery"]').textContent,'Arrange free delivery');
   assert.equal(doc.querySelector('[name="service"] option[value="delivery"]').textContent,'Free local delivery');
   assert.match(text,/before an order is placed/);
-  assert.equal(doc.querySelector('.pure-local-review'),null);
+  assert.equal(doc.querySelector('.pure-local-review a').href, confirmed.google_review_url);
   assert.doesNotMatch(text,/same.day|guaranteed delivery|5.star/i);
 });

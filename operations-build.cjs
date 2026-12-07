@@ -40,7 +40,7 @@ const routes={
  '/memberships':['PURE Memberships','Explore PURE WHITE and PURE BLACK prepaid memberships, with account benefits and clear terms.'],
  '/research-builder':['PURE Memberships','Member Stack is unlocked in a paid PURE membership account.'],
  '/research-checkout':['PURE Memberships','Member Stack is available in an active membership account.'],
- '/shop':['Research Catalog','Browse all PURE research products and exact product-size variants.'],
+ '/shop':['Research Peptides & Laboratory Supplies','Browse PURE’s catalog of compounds for in-vitro laboratory research. Select a product to see sizes, pricing and documentation.'],
  '/bulk-orders':['Bulk Orders','Choose strengths, combine units of the same compound and check out with volume pricing.'],
  '/rewards':['Rewards and Credit','Find the account workspaces for issued rewards and store credit.'],
  '/coas':['Certificates of Analysis','Browse COA reports by product, strength and reported lot. The original report sheets remain available.'],
@@ -52,6 +52,8 @@ const routes={
 const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home-pending>
  <noscript>
   <div class="ap-container">
+   <h1>PURE research peptides and laboratory supplies</h1>
+   <p>PURE supplies laboratories from Waterloo, Ontario. Browse the catalog and review available supplier certificates of analysis.</p>
    <p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p>
    <a class="pure-bogo-cta" href="/shop">Shop All Products</a>
   </div>
@@ -61,7 +63,7 @@ fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
- const body='<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>';
+ const body='<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+(url==='/shop'?'<a href="/shop/browse">Search the catalog</a>':links)+'</section>';
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});

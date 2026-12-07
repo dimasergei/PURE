@@ -7,19 +7,19 @@ const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 
 const pages = {
   '/': [
-    'Premium Research Peptides | Third-Party Lab Reports',
-    'Explore research-use-only compounds, compare sizes and prices, and review supplier laboratory reports for controlled laboratory research.'
+    'Research Peptides & Laboratory Supplies',
+    'PURE is a research peptide supplier in Waterloo, Ontario. Explore laboratory compounds, compare vial sizes and review supplier certificates of analysis.'
   ],
   '/shop': [
-    'Research Compound Catalog',
-    'Browse research-use-only compounds and supplies by size, category and price. Compare variants and prices, and find available supplier reports.'
+    'Research Peptide & Laboratory Supply Catalog',
+    'Browse PURE’s research peptides, copper peptides and laboratory supplies. Compare sizes and prices, then look up available certificates of analysis.'
   ],
   '/coas': [
     'Lab Testing & Certificates of Analysis',
     'Find supplier certificates of analysis for laboratory research products, match the reported sample and lot, and open available original documents.'
   ],
   '/about': [
-    'About PURE',
+    'About Our Research Peptide Business',
     'Learn about PURE’s research-use-only catalog, supplier documentation and ordering resources for laboratories.'
   ],
   '/contact': [
@@ -27,8 +27,8 @@ const pages = {
     'Contact PURE about a research compound, supplier documentation, an order or delivery.'
   ],
   '/local': [
-    'Waterloo Pickup & Free Local Delivery',
-    'Visit PURE in Waterloo or arrange free local delivery in Waterloo, Kitchener and Cambridge. Walk-ins and appointments welcome. Confirm availability before payment.'
+    'Research Peptides in Waterloo, Ontario',
+    'Contact PURE in Waterloo about research peptides, local pickup and delivery in Waterloo, Kitchener and Cambridge. Confirm availability before visiting.'
   ],
   '/bulk-orders': [
     'Bulk Research Orders & Volume Pricing',
@@ -117,7 +117,6 @@ const pages = {
 const schemaContext = 'https://schema.org';
 const brandArtwork = '/assets/pure-packaging-studio.webp';
 const homeShare = {
-  title: 'PURE - Premium Research Peptides | ≥99% COA-Tested USA',
   image: '/assets/pure-link-preview.jpeg',
   alt: 'White PURE wordmark and three-slash logo on black',
   width: 1024,
@@ -208,16 +207,17 @@ function productSchema(product, canonical, currency, image, brand) {
   });
   return {
     '@type': 'Product', '@id': canonical + '#product', name: product.name, sku: product.sku_code || product.id,
-    brand: {'@type': 'Brand', name: brand}, url: canonical, offers, ...(image ? {image} : {})
+    description: product.blurb, brand: {'@type': 'Brand', name: brand}, url: canonical, offers, ...(image ? {image} : {})
   };
 }
 
 function siteSchema(site, home, searchRoute) {
   const organization = {
     '@type': 'Organization', '@id': home + '#organization', name: site.name, url: home,
-    logo: home + 'brand-logo.png', email: site.support.email
+    description: pages['/'][1],
+    logo: home + 'apple-touch-icon-pure.png', email: site.support.email
   };
-  const website = {'@type': 'WebSite', '@id': home + '#website', name: site.name, url: home, publisher: {'@id': organization['@id']}};
+  const website = {'@type': 'WebSite', '@id': home + '#website', name: site.name, alternateName: new URL(home).hostname, url: home, publisher: {'@id': organization['@id']}};
   if (searchRoute) website.potentialAction = {
     '@type': 'SearchAction', target: {'@type': 'EntryPoint', urlTemplate: home + 'shop/browse?q={search_term_string}'},
     'query-input': 'required name=search_term_string'
@@ -281,7 +281,7 @@ function buildHeadSEO(out, site) {
         : pages[route][0];
       const title = route === '/' ? site.name + ' — ' + label : label + ' | ' + site.name;
       const description = product
-        ? 'View ' + label + ' pricing, catalog sizes and documentation for laboratory research.'
+        ? product.name + ' in PURE’s laboratory research catalog. ' + product.blurb + ' Sizes: ' + product.variants.map(v => v.size).join(', ') + '.'
         : pages[route][1];
       const graph = [];
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
@@ -304,7 +304,7 @@ function buildHeadSEO(out, site) {
       if (route !== '/404') tags.push('<link rel="canonical" href="' + escape(canonical) + '">');
       if (noindex.has(route)) tags.push(meta('name', 'robots', 'noindex, follow'));
       else indexed.add(route);
-      const share = route === '/' ? homeShare : {
+      const share = route === '/' ? {...homeShare, title} : {
         title, image: brandArtwork, alt: 'Black PURE packaging on a white background'
       };
       const imageURL = origin + share.image;
@@ -313,7 +313,7 @@ function buildHeadSEO(out, site) {
         'og:description': description, 'og:site_name': site.name, 'og:image': imageURL,
         'og:image:alt': share.alt
       };
-      if (share === homeShare) Object.assign(openGraph, {
+      if (route === '/') Object.assign(openGraph, {
         'og:image:type': 'image/jpeg', 'og:image:width': share.width, 'og:image:height': share.height
       });
       for (const [key, value] of Object.entries(openGraph)) tags.push(meta('property', key, value));

@@ -81,7 +81,7 @@ function buildLocalPresence(out, site, config = defaults) {
   main.innerHTML = `
     <header class="pure-local-hero">
       <p class="pure-local-eyebrow">PURE · ${escape(config.region_name)}</p>
-      <h1 id="pure-local-title">Closer to home.</h1>
+      <h1 id="pure-local-title">Research peptides in Waterloo</h1>
       <p class="pure-local-lead">${deliveryConfirmed ? 'Local research orders in ' + escape(serviceAreaNames) + '. Arrange pickup or free local delivery, with timing and availability confirmed before payment.' : 'A direct line to PURE for local research orders. Arrange pickup, ask about delivery, and get the details before you pay.'}</p>
       <div class="pure-local-actions">
         <a class="pure-local-button" href="#local-request" data-local-service="pickup">Arrange pickup</a>
