@@ -6,8 +6,9 @@ const {JSDOM} = require('jsdom');
 const source = fs.readFileSync('pure-google-tag.js', 'utf8');
 const origin = 'https://getpurelabs.com';
 const measurementOrigin = 'https://measure.getpurelabs.com';
-function load(path, {referrer, privacy, product = false, embedded = false, host = origin} = {}) {
+function load(path, {referrer, privacy, product = false, home = false, embedded = false, host = origin} = {}) {
   const {window} = new JSDOM('<head></head>', {url: host + path, referrer, runScripts: 'outside-only'});
+  if (home) window.document.head.innerHTML = '<template id="pure-home-google-install"><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P526ZF8Q"></script></template>';
   if (embedded) window._top = {};
   if (privacy) Object.defineProperty(window.navigator, privacy, {value: privacy === 'doNotTrack' ? '1' : true});
   if (product) {
@@ -92,4 +93,16 @@ test('the measurement host can serve only its two static assets', () => {
     assert.equal(blocked.test(path),true,path);
   }
   for (const path of ['/merchant-landing.html','/pure-google-tag.js']) assert.equal(blocked.test(path),false,path);
+});
+
+test('ordinary homepage loads the direct container once with automatic customer data collection disabled', () => {
+  const {scripts, frames, events} = load('/', {home:true, referrer:'https://www.google.com/'});
+  assert.deepEqual(scripts, ['https://www.googletagmanager.com/gtm.js?id=GTM-P526ZF8Q']);
+  assert.deepEqual(frames, []);
+  assert.equal(events.find(e=>e[0]==='consent')[2].ad_user_data, 'denied');
+  assert.ok(events.some(e=>e[0]==='set' && e[1]==='allow_enhanced_conversions' && e[2]===false));
+  for (const [path, options] of [
+    ['/',{privacy:'doNotTrack'}], ['/',{privacy:'globalPrivacyControl'}], ['/',{referrer:origin+'/pay.html?invoice=private'}],
+    ['/?token=private',{}], ['/#auth',{}], ['/account',{}], ['/product/example',{product:true}]
+  ]) assert.deepEqual(load(path,{...options,home:true}).scripts, [], path);
 });

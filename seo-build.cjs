@@ -332,6 +332,10 @@ function buildHeadSEO(out, site) {
       if (route === '/coas' && !document.head.querySelector('style[data-pure-coa-space]')) {
         tags.push('<style data-pure-coa-space>#ap-main{min-block-size:100vh}</style>');
       }
+      if (route === '/' && !document.head.querySelector('#pure-home-google-install')) {
+        // Keep the vendor script inert until the local loader checks privacy preferences and URL eligibility.
+        tags.push('<template id="pure-home-google-install"><script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P526ZF8Q"></script></template>');
+      }
       if ((product || pixelRoutes.has(route)) && !document.head.querySelector('script[src="/pure-google-tag.js"]')) {
         tags.push('<script src="/pure-google-tag.js" defer' + (product ? ' data-product-page' : '') + '></script>');
       }
