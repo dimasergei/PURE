@@ -69,7 +69,7 @@ test('only service_role can reserve: bounded per-peer usage and independent mont
   const db = new PGlite();
   try {
     await db.exec('create role anon; create role authenticated; create role service_role; create schema commerce_internal;');
-    await db.exec(readFileSync('supabase/migrations/20261207224000_pure_checkout_places_quota.sql','utf8'));
+    await db.exec(readFileSync('supabase/migrations/20261207223913_pure_checkout_places_quota.sql','utf8'));
     for (const role of ['anon','authenticated','service_role']) {
       const row=(await db.query("select has_function_privilege($1,'public.pure_reserve_places_request(text,text,integer)','EXECUTE') ok",[role])).rows[0];
       assert.equal(row.ok,role==='service_role');
