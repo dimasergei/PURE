@@ -196,6 +196,9 @@ function breadcrumbs(route, name, origin) {
 }
 
 function productSchema(product, canonical, currency, image, brand) {
+  const sku = product.sku_code && !/\p{White_Space}/u.test(product.sku_code)
+    ? product.sku_code
+    : product.id;
   const offers = product.variants.map(variant => {
     if (!variant.size || !Number.isFinite(variant.price) || variant.price < 0) {
       throw new Error('Invalid catalog variant for ' + product.id);
@@ -206,7 +209,7 @@ function productSchema(product, canonical, currency, image, brand) {
     };
   });
   return {
-    '@type': 'Product', '@id': canonical + '#product', name: product.name, sku: product.sku_code || product.id,
+    '@type': 'Product', '@id': canonical + '#product', name: product.name, sku,
     description: product.blurb, brand: {'@type': 'Brand', name: brand}, url: canonical, offers, ...(image ? {image} : {})
   };
 }
