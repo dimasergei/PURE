@@ -93,10 +93,6 @@
       "destination": "/shop.html"
     },
     {
-      "source": "/skin",
-      "destination": "/skin.html"
-    },
-    {
       "source": "/product/:slug",
       "destination": "/product/:slug.html"
     },
@@ -282,11 +278,6 @@
     {
       "source": "/product/:slug.html",
       "destination": "/product/:slug",
-      "statusCode": 301
-    },
-    {
-      "source": "/skin.html",
-      "destination": "/skin",
       "statusCode": 301
     },
     {
