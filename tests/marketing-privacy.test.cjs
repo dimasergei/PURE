@@ -64,7 +64,7 @@ test('GA4 is opt-in and never runs on account, payment, privacy, embedded or opt
   assert.equal(run('/shop', { ga4: true, window: consented(), embedded: true }).ga4, undefined);
 });
 
-test('consented GA4 emits one clean canonical page view and leaves the merchant layer alone', () => {
+test('consented GA4 configures one clean canonical page view and leaves the merchant layer alone', () => {
   const storage = memoryStorage([[permissionKey, 'yes']]);
   const dataLayer = [{ event: 'merchant' }];
   const result = run('/product/bpc-157.html', {
@@ -79,14 +79,17 @@ test('consented GA4 emits one clean canonical page view and leaves the merchant 
   assert.deepEqual(result.ga4[0], ['consent', 'default', {
     analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
   }]);
-  const config = result.ga4.find(command => command[0] === 'config')[2];
-  assert.equal(config.send_page_view, false);
+  const configs = result.ga4.filter(command => command[0] === 'config');
+  assert.equal(configs.length, 1);
+  const [, destination, config] = configs[0];
+  assert.equal(destination, 'G-TEST123');
+  assert.equal(config.send_page_view, true);
+  assert.equal(config.page_location, 'https://getpurelabs.com/product/bpc-157');
+  assert.equal(config.page_referrer, '');
+  assert.equal(config.page_title, '/product/bpc-157');
   assert.equal(config.allow_google_signals, false);
   assert.equal(config.allow_ad_personalization_signals, false);
-  const events = result.ga4.filter(command => command[0] === 'event');
-  assert.deepEqual(events, [['event', 'page_view', {
-    page_location: 'https://getpurelabs.com/product/bpc-157', page_referrer: '', page_title: '/product/bpc-157', send_to: 'G-TEST123'
-  }]]);
+  assert.equal(result.ga4.some(command => command[0] === 'event' && command[1] === 'page_view'), false);
   assert.doesNotMatch(JSON.stringify(result.ga4), /@example\.com|\bsecret\b/);
   storage.removeItem(permissionKey);
   result.handlers.storage({ key: permissionKey });

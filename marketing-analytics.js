@@ -87,7 +87,7 @@
   gtag('js', new Date());
   gtag('config', googleAnalyticsId, {
     ...page,
-    send_page_view: false,
+    send_page_view: true,
     cookie_prefix: cookiePrefix,
     cookie_domain: 'getpurelabs.com',
     cookie_expires: 0,
@@ -95,7 +95,6 @@
     allow_google_signals: false,
     allow_ad_personalization_signals: false
   });
-  gtag('event', 'page_view', { ...page, send_to: googleAnalyticsId });
   window.addEventListener('storage', event => {
     if ((event.key === preferenceKey || event.key === null) && !analyticsAllowed()) {
       window['ga-disable-' + googleAnalyticsId] = true;
