@@ -574,6 +574,7 @@
       +'<div class="nlx-two"><label>Billing postal code *<input name="billing_postal" maxlength="20"></label><label>Billing country *<select name="billing_country">'+countries+'</select></label></div></div>'
       +'<section data-nlx-inline-delivery hidden></section>'+shippingCrossSell()+'<div class="nlx-next"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-next>Continue</button></div>'+trustMarkup+'</div>';
     form.elements.country.value=state.country;form.elements.billing_country.value=state.billingData?.country||state.country;
+    window.PureCheckoutAddress?.attach(form);
     if(!state.billingSame){
      const b=state.billingData||{};for(const [k,v] of Object.entries({billing_line1:b.line1,billing_city:b.city,billing_region:b.region,billing_postal:b.postal_code})){
       if(form.elements[k])form.elements[k].value=v||'';

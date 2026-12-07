@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const out='public-build';
 function patch(file,fn){const p=path.join(out,file);fs.writeFileSync(p,fn(fs.readFileSync(p,'utf8')));}
-patch('account.html',s=>s.replace('<script src="/account.js">','<script src="/nmi-inline-checkout.js"></script><script src="/direct-checkout-client.js?v=bulk-1"></script><script src="/checkout-reference.js?v=bulk-2"></script><script src="/account.js">'));
+patch('account.html',s=>s.replace('<script src="/account.js">','<script src="/checkout-address.js"></script><script src="/nmi-inline-checkout.js"></script><script src="/direct-checkout-client.js?v=bulk-1"></script><script src="/checkout-reference.js?v=bulk-2"></script><script src="/account.js">'));
 patch('account.js',s=>{
  const continuation=`function safeCheckoutReturn(value){if(typeof value!=='string'||/[\\\\\\r\\n]/.test(value)||!value.startsWith('/')||value.startsWith('//'))return null;try{const u=new URL(value,location.origin);if(u.origin!==location.origin||!/^\\/(?:checkout|bulk-orders\\/checkout|subscribe-and-save\\/checkout|monthly-orders|gift-cards|pay\\.html|account\\/(?:purchases|partner|points|store-credit|membership|subscriptions|orders(?:\\/[A-Za-z0-9_-]+)?))$/.test(u.pathname))return null;if(u.pathname==='/checkout'&&u.searchParams.has('plan')&&!['vip','elite'].includes(u.searchParams.get('plan')))return '/memberships';return u.pathname+u.search;}catch{return null;}}\nfunction consumeCheckoutReturn(value){const next=safeCheckoutReturn(value)||safeCheckoutReturn(sessionStorage.getItem('ap-account-return'));sessionStorage.removeItem('ap-account-return');return next;}\n`;
  s=s.replace('function route(){',continuation+'function route(){');
@@ -60,6 +60,7 @@ for (const file of ['account.html','pay.html','guest-interac-pay.html']) {
 fs.copyFileSync('nmi-inline-checkout.js',path.join(out,'nmi-inline-checkout.js'));
 fs.copyFileSync('polygon-usdc-pay.js',path.join(out,'polygon-usdc-pay.js'));
 patch('pay.html',page=>page.includes('/polygon-usdc-pay.js')?page:page.replace('<script src="/native-pay.js"','<script src="/polygon-usdc-pay.js" defer></script><script src="/native-pay.js"'));
+fs.copyFileSync('checkout-address.js',path.join(out,'checkout-address.js'));
 fs.copyFileSync('checkout-reference.js',path.join(out,'checkout-reference.js'));
 fs.copyFileSync('checkout-reference.css',path.join(out,'checkout-reference.css'));
 fs.copyFileSync('cart-reference.js',path.join(out,'cart-reference.js'));

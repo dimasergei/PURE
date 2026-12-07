@@ -150,6 +150,7 @@
     deliveryCopy.textContent='US bulk orders include two-day express shipping after dispatch. Other destinations show available rates at checkout.';
     form.querySelectorAll('.dc-section')[1].querySelector('p').textContent='Choose a payment method for your order.';
    }
+   window.PureCheckoutAddress?.attach(form);
    const preferred=options.method||new URLSearchParams(location.search).get('method');
    const cryptoRadio=form.querySelector('[data-payment-kind=crypto]'),cryptoPicker=form.querySelector('[data-dc-crypto-network]');
    const cryptoMethods=methods.filter(method=>paymentKind(method)==='crypto');

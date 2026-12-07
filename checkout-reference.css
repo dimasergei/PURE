@@ -460,3 +460,21 @@ body.ap-checkout-page #account-root{box-shadow:none!important;border:0!important
 .nlx-checkout-root .pm-add-to-order{width:100%;text-align:center}
 .nlx-checkout-root .pm-offer-added .pm-offer-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .nlx-checkout-root .pm-offer-added .pm-offer-actions button{max-width:140px}
+
+/* Address suggestions use the same editable fields as manual shipping addresses. */
+.pure-address-field { position:relative; min-width:0; }
+.nlx-step-shipping>.pure-address-field { margin:10px 0; }
+.pure-address-results {
+  position:absolute; z-index:10; inset:100% 0 auto; margin-top:3px; overflow:hidden;
+  border:1px solid #ccc; border-radius:10px; background:#fff; color:#171717;
+  box-shadow:0 4px 14px rgb(0 0 0 / 10%); text-align:left;
+}
+.pure-address-results[hidden] { display:none!important; }
+.pure-address-results ul { list-style:none; padding:0; margin:0; max-height:220px; overflow:auto; }
+.pure-address-results [role=option] {
+  display:flex; align-items:center; min-height:44px; padding:8px 12px; margin:0;
+  font-family:inherit; font-size:14px; font-weight:400; line-height:1.4; cursor:pointer;
+}
+.pure-address-results [role=option]:hover,.pure-address-results [aria-selected=true] { background:#eee; }
+.pure-address-credit { display:flex; justify-content:flex-end; padding:10px 10px 5px; border-top:1px solid #eee; background:#fff; }
+.pure-address-credit img { display:block; width:auto; height:16px; }
