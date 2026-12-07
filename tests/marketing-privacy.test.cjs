@@ -3,12 +3,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/research-documentation']));
+const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/research-documentation', '/privacy-policy']));
 function run(pathname = '/shop', extras = {}) {
   const scripts = [];
-  const ctx = { URL, Set, location: { hostname: 'getpurelabs.com', origin: 'https://getpurelabs.com', pathname, ...extras.location }, navigator: extras.navigator || {}, window: extras.window || {}, document: { createElement: () => ({}), head: { appendChild: s => scripts.push(s) } } };
-  vm.runInNewContext(source, ctx);
-  return { scripts, hook: ctx.window.vaq?.[0]?.[1] };
+  const handlers = {};
+  const window = extras.window || {};
+  window.top = extras.embedded ? {} : window;
+  window.addEventListener = (name, handler) => { handlers[name] = handler; };
+  const document = extras.document || {};
+  document.createElement = () => ({});
+  document.head = { appendChild: s => scripts.push(s) };
+  const ctx = { URL, Set, location: { hostname: 'getpurelabs.com', origin: 'https://getpurelabs.com', pathname, ...extras.location }, navigator: extras.navigator || {}, window, document };
+  vm.runInNewContext(extras.ga4 ? source.replace('/* GA4_MEASUREMENT_ID */ null', '"G-TEST123"') : source, ctx);
+  const ga4 = window.pureGA4Layer && Array.from(window.pureGA4Layer, entry => JSON.parse(JSON.stringify(Array.from(entry))));
+  return { scripts, hook: window.vaq?.[0]?.[1], ga4, window, handlers };
 }
 test('public analytics strips arbitrary secrets, campaign identifiers and fragments', () => {
   const { scripts, hook } = run();
@@ -35,4 +43,83 @@ test('pageview filter rejects private routes and foreign origins even after navi
   const { hook } = run();
   for (const url of ['https://getpurelabs.com/pay.html?invoice=123', 'https://other.example/shop', 'not-a-url']) assert.equal(hook({ type: 'pageview', url }), null);
   assert.equal(hook({ type: 'pageview', url: 'https://getpurelabs.com/research-documentation.html?token=x' }).url, 'https://getpurelabs.com/research-documentation.html');
+});
+
+const permissionKey = 'pure-ga4-analytics-cookies';
+function memoryStorage(initial = []) {
+  const data = new Map(initial);
+  return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) };
+}
+
+test('GA4 is opt-in and never runs on account, payment, privacy, embedded or opt-out requests', () => {
+  const consented = () => ({ localStorage: memoryStorage([[permissionKey, 'yes']]) });
+  assert.equal(run('/shop', { ga4: true, window: { localStorage: memoryStorage() } }).ga4, undefined);
+  assert.equal(run('/shop', { window: consented() }).ga4, undefined);
+  for (const path of ['/checkout', '/checkout-result.html', '/account', '/pay.html', '/track-order', '/privacy-policy.html']) {
+    assert.equal(run(path, { ga4: true, window: consented(), document: { querySelector: () => null } }).ga4, undefined, path);
+  }
+  for (const setting of [{ doNotTrack: '1' }, { globalPrivacyControl: true }]) {
+    assert.equal(run('/shop', { ga4: true, window: consented(), navigator: setting }).ga4, undefined);
+  }
+  assert.equal(run('/shop', { ga4: true, window: consented(), embedded: true }).ga4, undefined);
+});
+
+test('consented GA4 emits one clean canonical page view and leaves the merchant layer alone', () => {
+  const storage = memoryStorage([[permissionKey, 'yes']]);
+  const dataLayer = [{ event: 'merchant' }];
+  const result = run('/product/bpc-157.html', {
+    ga4: true,
+    window: { localStorage: storage, dataLayer },
+    location: { search: '?email=private@example.com&token=secret', hash: '#secret' },
+    document: { referrer: 'https://getpurelabs.com/pay.html?invoice=secret' }
+  });
+  assert.equal(result.scripts[1].src, 'https://www.googletagmanager.com/gtag/js?id=G-TEST123&l=pureGA4Layer');
+  assert.equal(result.scripts[1].referrerPolicy, 'no-referrer');
+  assert.deepEqual(dataLayer, [{ event: 'merchant' }]);
+  assert.deepEqual(result.ga4[0], ['consent', 'default', {
+    analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+  }]);
+  const config = result.ga4.find(command => command[0] === 'config')[2];
+  assert.equal(config.send_page_view, false);
+  assert.equal(config.allow_google_signals, false);
+  assert.equal(config.allow_ad_personalization_signals, false);
+  const events = result.ga4.filter(command => command[0] === 'event');
+  assert.deepEqual(events, [['event', 'page_view', {
+    page_location: 'https://getpurelabs.com/product/bpc-157', page_referrer: '', page_title: '/product/bpc-157', send_to: 'G-TEST123'
+  }]]);
+  assert.doesNotMatch(JSON.stringify(result.ga4), /@example\.com|\bsecret\b/);
+  storage.removeItem(permissionKey);
+  result.handlers.storage({ key: permissionKey });
+  assert.equal(result.window['ga-disable-G-TEST123'], true);
+  assert.equal(result.window.pureGA4Layer.at(-1)[2].analytics_storage, 'denied');
+});
+
+test('the privacy policy saves a choice and removes only this integration’s cookies on revocation', () => {
+  let change;
+  const checkbox = { addEventListener: (name, handler) => { assert.equal(name, 'change'); change = handler; } };
+  const status = {};
+  const settings = { hidden: true, querySelector: selector => selector.startsWith('input') ? checkbox : status };
+  const expired = [];
+  const document = {
+    querySelector: () => settings,
+    get cookie() { return 'pure_ga4_ga=value; _pure_ga4_ga_TEST123=value; session=kept'; },
+    set cookie(value) { expired.push(value); }
+  };
+  const storage = memoryStorage();
+  const result = run('/privacy-policy.html', { ga4: true, window: { localStorage: storage }, document });
+  assert.equal(settings.hidden, false);
+  assert.equal(checkbox.checked, false);
+  assert.equal(result.ga4, undefined);
+  checkbox.checked = true;
+  change();
+  assert.equal(storage.getItem(permissionKey), 'yes');
+  checkbox.checked = false;
+  change();
+  assert.equal(storage.getItem(permissionKey), null);
+  assert.equal(expired.length, 4);
+  assert(expired.every(value => value.includes('Max-Age=0') && !value.includes('session=')));
+  run('/privacy-policy.html', { ga4: true, navigator: { globalPrivacyControl: true }, window: { localStorage: storage }, document });
+  assert.equal(checkbox.disabled, true);
+  assert.equal(checkbox.checked, false);
+  assert.match(status.textContent, /browser privacy/);
 });

@@ -2,21 +2,65 @@
   'use strict';
   // Replaced at build time with public sitemap paths, never account/order URLs.
   const publicPaths = new Set(/* PUBLIC_PATHS */ []);
-  function permittedPath(value) {
+  const googleAnalyticsId = /* GA4_MEASUREMENT_ID */ null;
+  const preferenceKey = 'pure-ga4-analytics-cookies';
+  const cookiePrefix = 'pure_ga4';
+  function canonicalPath(value) {
     const path = value.replace(/\.html$/, '').replace(/\/$/, '') || '/';
-    return publicPaths.has(path === '/index' ? '/' : path);
+    return path === '/index' ? '/' : path;
   }
   function optedOut() {
     return navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   }
-  if (location.origin !== 'https://getpurelabs.com' || !permittedPath(location.pathname) || optedOut()) return;
+  function analyticsAllowed() {
+    try { return !optedOut() && window.localStorage.getItem(preferenceKey) === 'yes'; }
+    catch (_) { return false; }
+  }
+  function clearAnalyticsCookies() {
+    for (const cookie of document.cookie.split(';')) {
+      const name = cookie.split('=')[0].trim();
+      if ((!name.startsWith(cookiePrefix) && !name.startsWith('_' + cookiePrefix)) || !/^\w+$/.test(name)) continue;
+      const expiry = name + '=; Max-Age=0; Path=/; Secure';
+      document.cookie = expiry;
+      document.cookie = expiry + '; Domain=getpurelabs.com';
+    }
+  }
+  function showAnalyticsPreference() {
+    const settings = document.querySelector('[data-ga4-settings]');
+    if (!settings) return;
+    const checkbox = settings.querySelector('input[type="checkbox"]');
+    const status = settings.querySelector('[role="status"]');
+    settings.hidden = false;
+    checkbox.disabled = optedOut();
+    checkbox.checked = analyticsAllowed();
+    if (checkbox.disabled) status.textContent = 'Your browser privacy setting turns off Google Analytics.';
+    checkbox.addEventListener('change', () => {
+      if (optedOut()) { checkbox.checked = false; return; }
+      const allowed = checkbox.checked;
+      try {
+        if (allowed) window.localStorage.setItem(preferenceKey, 'yes');
+        else window.localStorage.removeItem(preferenceKey);
+      } catch (_) {
+        checkbox.checked = analyticsAllowed();
+        status.textContent = 'This browser could not save your choice.';
+        return;
+      }
+      if (!allowed) clearAnalyticsCookies();
+      status.textContent = allowed ? 'Google Analytics is on for future public page visits.' : 'Google Analytics is off.';
+    });
+  }
+  const pagePath = canonicalPath(location.pathname);
+  if (location.origin !== 'https://getpurelabs.com' || !publicPaths.has(pagePath)) return;
+  const isPrivacyPage = pagePath === '/privacy-policy';
+  if (googleAnalyticsId && isPrivacyPage && window.top === window) showAnalyticsPreference();
+  if (optedOut()) return;
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   window.va('beforeSend', function (event) {
     // No custom events, form contents, campaign identifiers or private pages.
     if (optedOut() || event.type !== 'pageview') return null;
     try {
       const url = new URL(event.url);
-      if (url.origin !== location.origin || !permittedPath(url.pathname)) return null;
+      if (url.origin !== location.origin || !publicPaths.has(canonicalPath(url.pathname))) return null;
       url.search = '';
       url.hash = '';
       return { ...event, url: url.toString() };
@@ -26,4 +70,42 @@
   script.defer = true;
   script.src = '/_vercel/insights/script.js';
   document.head.appendChild(script);
+
+  if (!googleAnalyticsId || isPrivacyPage || window.top !== window || window.pureGA4Layer || !analyticsAllowed()) return;
+  // Keep the storefront GA4 stream independent of the Merchant Center data layer.
+  const dataLayer = window.pureGA4Layer = [];
+  function gtag() { dataLayer.push(arguments); }
+  const page = { page_location: location.origin + pagePath, page_referrer: '', page_title: pagePath };
+  gtag('consent', 'default', {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
+  });
+  gtag('set', 'ads_data_redaction', true);
+  gtag('set', page);
+  gtag('js', new Date());
+  gtag('config', googleAnalyticsId, {
+    ...page,
+    send_page_view: false,
+    cookie_prefix: cookiePrefix,
+    cookie_domain: 'getpurelabs.com',
+    cookie_expires: 0,
+    cookie_flags: 'SameSite=Lax;Secure',
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false
+  });
+  gtag('event', 'page_view', { ...page, send_to: googleAnalyticsId });
+  window.addEventListener('storage', event => {
+    if ((event.key === preferenceKey || event.key === null) && !analyticsAllowed()) {
+      window['ga-disable-' + googleAnalyticsId] = true;
+      gtag('consent', 'update', {analytics_storage: 'denied'});
+    }
+  });
+
+  const googleScript = document.createElement('script');
+  googleScript.async = true;
+  googleScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + googleAnalyticsId + '&l=pureGA4Layer';
+  googleScript.referrerPolicy = 'no-referrer';
+  document.head.appendChild(googleScript);
 }());

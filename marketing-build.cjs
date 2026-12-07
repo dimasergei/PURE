@@ -11,7 +11,13 @@ const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]
 const publicPaths = urls.filter(p => !/^\/(?:track-order|account|my-account|admin|api|pay|invoice|checkout)(?:[-/.]|$)/.test(p));
 publicPaths.push('/privacy-policy.html');
 const normalized = publicPaths.map(p => p.replace(/\.html$/, '').replace(/\/$/, '') || '/');
-const loader = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(normalized));
+const googleAnalyticsId = process.env.GOOGLE_ANALYTICS_MEASUREMENT_ID?.trim() || '';
+if (googleAnalyticsId && !/^G-[A-Z0-9]+$/.test(googleAnalyticsId)) {
+  throw Error('GOOGLE_ANALYTICS_MEASUREMENT_ID must be a GA4 web measurement ID (G-…).');
+}
+const loader = fs.readFileSync('marketing-analytics.js', 'utf8')
+  .replace('/* PUBLIC_PATHS */ []', JSON.stringify(normalized))
+  .replace('/* GA4_MEASUREMENT_ID */ null', JSON.stringify(googleAnalyticsId || null));
 fs.writeFileSync(path.join(out, 'marketing-analytics.js'), loader);
 for (const url of publicPaths) {
   const file = url === '/' ? 'index.html' : url.slice(1) + (url.endsWith('.html') ? '' : '.html');
