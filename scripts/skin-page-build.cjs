@@ -27,16 +27,16 @@ const card = ([id, name, size, price, blurb]) => `<article class="skin-card" dat
 const main = `<main id="ap-main">
 <section class="skin-hero">
   <div class="skin-wrap">
-    <span class="skin-eyebrow">PURE SKIN &middot; FOR HUMAN USE</span>
+    <span class="skin-eyebrow">PURE SKIN · FOR HUMAN USE</span>
     <h1>Skincare you can actually use.</h1>
-    <p class="skin-lead">Six products, one routine, no prescription and no lab maths. Everything on this page is a cosmetic made for skin. The vials on the other shelf stay research-use only &mdash; the two never mix.</p>
-    <div class="skin-hero-actions"><a class="skin-btn skin-btn-solid" href="#routine">See the routine</a><a class="skin-btn" href="/shop">Research peptides &rarr;</a></div>
+    <p class="skin-lead">Six products, one routine, no prescription and no lab maths. Everything on this page is a cosmetic made for skin. The vials on the other shelf stay research-use only — the two never mix.</p>
+    <div class="skin-hero-actions"><a class="skin-btn skin-btn-solid" href="#routine">See the routine</a><a class="skin-btn" href="/shop">Research peptides →</a></div>
   </div>
 </section>
 
 <section class="skin-band">
   <div class="skin-wrap skin-split">
-    <div><span class="skin-tag">This page</span><h2>For human use</h2><p>Cosmetics. Patch-test, apply, done. Sold with a bilingual label, an INCI ingredient list, and a cosmetic notification filed with Health Canada.</p></div>
+    <div><span class="skin-tag">This page</span><h2>For human use</h2><p>Cosmetics. Patch-test, apply, done. Sold with an INCI ingredient list, a bilingual label, and a cosmetic notification filed with Health Canada.</p></div>
     <div><span class="skin-tag skin-tag-alt">The other shelf</span><h2>Research use only</h2><p>Lyophilised vials that need reconstitution and a syringe. Same brand, different rules, kept on a separate page and a separate shelf.</p></div>
   </div>
 </section>
@@ -50,7 +50,7 @@ const main = `<main id="ap-main">
   </ol>
 </section>
 
-<section class="skin-wrap skin-section">
+<section class="skin-wrap skin-section" id="shelf">
   <div class="skin-head"><h2 class="skin-h2">The shelf</h2><a href="/cart" class="skin-link">View bag</a></div>
   <div class="skin-grid">${SKIN.map(card).join('')}</div>
   <p class="skin-note">Prices in USD. Free Canadian shipping over $250. Local pickup in Waterloo at checkout.</p>
@@ -60,14 +60,20 @@ const main = `<main id="ap-main">
   <h2 class="skin-h2">Straight answers</h2>
   <details><summary>Is this the same peptide as the vials?</summary><p>Same actives, different format. Vials are powder you reconstitute for research. These are finished cosmetic serums, already at skin-safe percentages, made to be used.</p></details>
   <details><summary>Do I need a prescription?</summary><p>No. These are cosmetics, not drugs. Nothing here needs a pharmacy or a prescriber.</p></details>
-  <details><summary>What if I react?</summary><p>Patch-test the inner arm for 24 hours first. Stop use and email us if a reaction persists &mdash; refunds within 30 days on opened product.</p></details>
+  <details><summary>What if I react?</summary><p>Patch-test the inner arm for 24 hours first. Stop use and email us if a reaction persists — refunds within 30 days on opened product.</p></details>
   <details><summary>Can I buy in store?</summary><p>Yes, Waterloo pickup is offered at checkout. Same products, same price, no shipping.</p></details>
 </section>
 
 <section class="skin-wrap skin-section skin-cta">
   <h2 class="skin-h2">Already know what you want?</h2>
   <p>Start with the Starter Routine. It is the cheapest combination and covers both steps.</p>
-  <button type="button" class="skin-btn skin-btn-solid" data-add="skin-starter-kit" data-name="The Starter Routine" data-size="Serum + cream" data-price="79">Add the Starter Routine &mdash; $79</button>
+  <button type="button" class="skin-btn skin-btn-solid" data-add="skin-starter-kit" data-name="The Starter Routine" data-size="Serum + cream" data-price="79">Add the Starter Routine — $79</button>
+</section>
+
+<section class="skin-wrap skin-section skin-cross">
+  <h2 class="skin-h2">Looking for the lab shelf?</h2>
+  <p>Peptide vials, pen kits and BAC water are research-use only and live on their own page.</p>
+  <a class="skin-btn" href="/shop">Open the research catalog →</a>
 </section>
 </main>`;
 
@@ -96,13 +102,13 @@ const css = `:root{--ink:#12211d;--paper:#f6f3ec;--green:#163832;--line:#d9d3c6;
 .skin-add{margin-top:auto;border:0;background:var(--green);color:#fff;padding:11px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
 .skin-add:active{transform:translateY(1px)}.skin-note{font-size:12px;color:#6b7a73;margin-top:16px}
 .skin-faq details{border-top:1px solid var(--line);padding:14px 0}.skin-faq summary{font-size:15px;font-weight:600;cursor:pointer}.skin-faq p{font-size:14px;line-height:1.6;color:#3d4a45;margin:10px 0 0}
-.skin-cta{padding-bottom:72px}.skin-cta p{font-size:15px;color:#3d4a45;margin:0 0 18px}`;
+.skin-cta{padding-bottom:52px}.skin-cta p{font-size:15px;color:#3d4a45;margin:0 0 18px}
+.skin-cross{padding-bottom:72px}.skin-cross p{font-size:15px;color:#3d4a45;margin:0 0 18px}`;
 
 const js = `(() => {
   const KEY = 'pp-cart';
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
   const write = (lines) => { try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch {} };
-  const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
   function count() {
     const n = read().reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
     document.querySelectorAll('.ap-cart-count').forEach((node) => { node.textContent = String(n); node.hidden = n === 0; });
@@ -130,23 +136,17 @@ const js = `(() => {
     window.dispatchEvent(new CustomEvent('alta:cart', { detail: { count: lines.length } }));
   });
   count();
-  document.querySelectorAll('.skin-card').forEach((card) => {
-    const id = card.dataset.skin;
-    card.id = slug(id);
-  });
 })();`;
 
 html = html
   .replace(/<title>[\s\S]*?<\/title>/, '<title>PURE Skin | Skincare for human use</title>')
   .replace('</head>', '<link rel="stylesheet" href="/skin.css"></head>')
-  .replace(/<main id="ap-main">[\s\S]*?<\/main>/, main)
+  .replace(/<main id="ap-main">[\s\S]*?<\/main>/, () => main)
+  .replace(/\s*<details id="pure-catalog-directory"[\s\S]*?<\/details>/, '')
   .replace('</body>', '<script src="/skin.js"></script></body>');
 
-const canonical = '<link rel="canonical" href="https://getpurelabs.com/skin">';
-if (!html.includes('rel="canonical"')) html = html.replace('</head>', canonical + '</head>');
-
-const meta = '<meta name="description" content="PURE Skin: cosmetic copper peptide serums and barrier cream for human use. No prescription. Separated from the research-use vial catalog.">';
-if (!html.includes('name="description"')) html = html.replace('</head>', meta + '</head>');
+if (!html.includes('rel="canonical"')) html = html.replace('</head>', '<link rel="canonical" href="https://getpurelabs.com/skin"></head>');
+if (!html.includes('name="description"')) html = html.replace('</head>', '<meta name="description" content="PURE Skin: cosmetic copper peptide serums and barrier cream for human use. No prescription. Kept separate from the research-use vial catalog."></head>');
 
 fs.writeFileSync(path.join(out, 'skin.html'), html);
 fs.writeFileSync(path.join(out, 'skin.css'), css);
