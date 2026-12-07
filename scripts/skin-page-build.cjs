@@ -151,4 +151,18 @@ if (!html.includes('name="description"')) html = html.replace('</head>', '<meta 
 fs.writeFileSync(path.join(out, 'skin.html'), html);
 fs.writeFileSync(path.join(out, 'skin.css'), css);
 fs.writeFileSync(path.join(out, 'skin.js'), js);
+
+// Retarget the generated product pages for the six cosmetic SKUs, so they stop saying
+// "research only" and read as human-use products.
+for (const [id] of SKIN) {
+  const file = path.join(out, 'product', id + '.html');
+  if (!fs.existsSync(file)) continue;
+  let page = fs.readFileSync(file, 'utf8');
+  page = page
+    .replace(/For controlled laboratory research only\./g, 'Cosmetic, for human use. Patch-test 24 hours before first use.')
+    .replace(/Laboratory research only\. Not for human or animal use\./g, 'Cosmetic products plus laboratory research materials.')
+    .replace(/Not for human or animal use\./g, 'For human use.');
+  fs.writeFileSync(file, page);
+}
+
 console.log('Built /skin human-use page.');
