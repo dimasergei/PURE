@@ -661,13 +661,14 @@
       const result=await checkoutApi({...body,action:'place',quote:q.quote,...(cohort?{funnel_day:cohort}:{})});
       if(result?.id!==lastPlaced)throw Error('The saved order reference could not be verified.');
       if(state.paymentKind==='interac'&&(result.currency!=='CAD'||result.manual_transfer!==true||result.total_cents!==q.total_cents||result.request_only===true||result.status!=='accepted'&&!(result.replayed===true&&['paid','processing','shipped','delivered','void','refunded'].includes(result.status))))throw Error('The Interac order could not be verified. Check its status before trying again.');
+      window.PurePurchase?.begin(lastPlaced, body.coupon);
       let destination=savedOrderPath(lastPlaced,state.paymentKind);
       if(state.paymentKind==='interac')note('Your order is saved. Opening Interac payment details…');
       else if(q.total_cents>0){
        note(state.paymentKind==='card'?'Opening secure card payment…':'Opening USDC wallet payment…');
        if(typeof window.DirectCheckout.openHostedPayment!=='function')throw Error('Open your saved order to continue payment.');
        const payment=await window.DirectCheckout.openHostedPayment(auth,lastPlaced,q.total_cents,q.currency,method,{country:(state.billingData||state.shippingData||formatAddress()).country},guest);
-       if(!payment.paid)destination=payment.url;
+       destination=payment.paid?'/pay.html?invoice='+encodeURIComponent(lastPlaced)+(guest?'&guest=1':''):payment.url;
       }
       const current=snapshotCart().map(({id,size,qty})=>({id,size,qty}));
       if(!['void','refunded'].includes(result.status)&&JSON.stringify(current)===JSON.stringify(body.items))localStorage.removeItem('pp-cart');

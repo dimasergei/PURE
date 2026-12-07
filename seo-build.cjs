@@ -253,6 +253,9 @@ function applyHead(source, dom, markup) {
 
 function buildHeadSEO(out, site) {
   const origin = new URL(site.origin).origin;
+  for (const name of ['pure-google-tag.js', 'merchant-landing.html']) {
+    fs.copyFileSync(path.join(__dirname, name), path.join(out, name));
+  }
   const currency = site.currency.base.toUpperCase();
   const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'catalog.json'), 'utf8'));
   const products = new Map(catalog.map(product => [product.id, product]));
@@ -328,6 +331,9 @@ function buildHeadSEO(out, site) {
       // Reserve the first viewport while the report browser loads.
       if (route === '/coas' && !document.head.querySelector('style[data-pure-coa-space]')) {
         tags.push('<style data-pure-coa-space>#ap-main{min-block-size:100vh}</style>');
+      }
+      if ((product || pixelRoutes.has(route)) && !document.head.querySelector('script[src="/pure-google-tag.js"]')) {
+        tags.push('<script src="/pure-google-tag.js" defer' + (product ? ' data-product-page' : '') + '></script>');
       }
       if (pixelRoutes.has(route) && !document.head.querySelector('#pure-meta-pixel')) {
         tags.push(pixelPageViewTag);

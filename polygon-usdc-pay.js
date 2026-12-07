@@ -20,7 +20,7 @@
   let v=parseInt(signature.slice(130,132),16);if(v<27)v+=27;if(v!==27&&v!==28)throw Error('Your wallet returned an unsupported signature.');
   return '0xe3ee160e'+address(m.from)+address(m.to)+word(m.value)+word(m.validAfter)+word(m.validBefore)+m.nonce.slice(2)+word(v)+signature.slice(2,66)+signature.slice(66,130);
  }
- async function mount({host,auth,guest=false,invoice,amount,currency,ready,state,paymentProvider='polygon_usdc'}){
+ async function mount({host,auth,guest=false,onPaid,invoice,amount,currency,ready,state,paymentProvider='polygon_usdc'}){
   const network=networkFor(paymentProvider);
   if(!network||currency!=='USD'||!Number.isSafeInteger(amount)||amount<=0)throw Error('This wallet payment route could not be verified.');
   const chain='0x'+network.chainId.toString(16),amountUnits=String(BigInt(amount)*10000n);
@@ -60,7 +60,7 @@
   function schedule(){clearTimeout(poll);if(disposed||!current.intent||['paid','review','expired','canceled'].includes(current.state)||pollCount>=18)return;poll=setTimeout(async()=>{pollCount++;await refresh();schedule();},10000);}
   async function refresh(){
    if(busy||disposed||!current.intent)return;busy=true;draw();
-   try{const saved=marker(),hash=HASH.test(saved||'')?saved:current.intent.tx_hash;const result=await api({action:'confirm_crypto',invoice_id:invoice,attempt_id:current.intent.attempt_id,...(hash?{tx_hash:hash}:{})});current={...current,...result};if(['paid','review','expired','canceled'].includes(current.state))marker(null);draw();}
+   try{const saved=marker(),hash=HASH.test(saved||'')?saved:current.intent.tx_hash;const result=await api({action:'confirm_crypto',invoice_id:invoice,attempt_id:current.intent.attempt_id,...(hash?{tx_hash:hash}:{})});current={...current,...result};if(current.state==='paid')onPaid?.();if(['paid','review','expired','canceled'].includes(current.state))marker(null);draw();}
    catch(e){draw(e.message);}finally{busy=false;draw(status.textContent);}
   }
   async function selected(){

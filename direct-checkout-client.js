@@ -271,12 +271,13 @@
        }
        savedOrder=body.id;const result=await api(auth,{...body,action:'place',quote:q.quote});if(result.id!==savedOrder)throw Error('The saved order reference could not be verified.');
        if(kind==='interac'&&(result.currency!=='CAD'||result.manual_transfer!==true||result.total_cents!==q.total_cents||result.request_only===true||result.status!=='accepted'&&!(result.replayed===true&&['paid','processing','shipped','delivered','void','refunded'].includes(result.status))))throw Error('The Interac order could not be verified. Check its status before trying again.');
+       window.PurePurchase?.begin(result.id, body.coupon);
        let next='/account/purchases?id='+encodeURIComponent(result.id);
        if(kind==='interac')status.textContent='Your order is saved. Opening Interac payment details…';
        else if(q.total_cents>0){
         status.textContent=kind==='card'?'Opening secure card payment…':'Opening USDC wallet payment…';
         const payment=await openHostedPayment(auth,result.id,q.total_cents,q.currency,selected,{country:body.address.country});
-        next=payment.paid?next:payment.url;
+        next=payment.paid?'/pay.html?invoice='+encodeURIComponent(result.id):payment.url;
        }
        sessionStorage.removeItem('ap-checkout-id');sessionStorage.removeItem('ap-checkout-fingerprint');
        if(!['void','refunded'].includes(result.status)){if(stack){}else if(bulk){const current=window.AltaStore.normalizeLines(window.AltaStore.read('ap-bulk-draft-v2',[]));if(JSON.stringify(current.map(({id,size,qty})=>({id,size,qty})))===JSON.stringify(body.items))localStorage.removeItem('ap-bulk-draft-v2');}else{const current=window.AltaStore?.cart||[];if(JSON.stringify(current.map(({id,size,qty})=>({id,size,qty})))===JSON.stringify(body.items)){localStorage.removeItem('pp-cart');}}}
@@ -402,6 +403,7 @@
    const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
    if(!invoices.length)root.append(node('p',options.view==='tracking'?'Tracking appears here when your order ships.':options.view==='pending'?'No orders are awaiting payment.':'No checkout orders yet.'));
    for(const r of invoices){
+    if(isInterac(r)) void window.PurePurchase?.confirmed({id:r.id,status:r.status,cents:r.total_cents,currency:r.currency}, true);
     const card=node('article');card.className='ap-panel dc-clean-order';
     const head=node('div');head.className='dc-clean-order-head';
     const left=node('div');left.append(node('h2','Order '+(r.public_order_number||compact(r.id))),node('small',new Date(r.created_at).toLocaleString()));

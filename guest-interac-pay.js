@@ -35,6 +35,7 @@
       byId('order').textContent = 'Order ' + order.order_number;
       byId('total').textContent = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(order.total_cents / 100);
       summary.hidden = false;
+      void window.PurePurchase?.confirmed({id, status:order.status, cents:order.total_cents, currency:order.currency}, true);
       status.textContent = states[order.status] || 'Order payment details are unavailable. Contact support for assistance.';
       if (order.status === 'accepted' && order.payment) {
         const expires = new Date(order.expires_at);
