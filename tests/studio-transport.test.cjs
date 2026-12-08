@@ -72,6 +72,7 @@ function mcpFixture({ useSse = false, rejectCall = false, wrongId = false, versi
   const calls = [];
   const request = async (url, options) => {
     assert.equal(url, endpoint); calls.push({ url, ...options });
+    assert.equal(options.headers['Mcp-Method'], undefined); assert.equal(options.headers['Mcp-Name'], undefined);
     if (options.method === 'DELETE') return { status: 204, headers: {}, text: '' };
     const body = JSON.parse(options.body); assert.equal(body.jsonrpc, '2.0');
     if (body.method !== 'initialize') { assert.equal(options.headers['Mcp-Session-Id'], 'synthetic-session'); assert.equal(options.headers['MCP-Protocol-Version'], version); }
@@ -101,6 +102,17 @@ test('MCP rejects wrong IDs, unsupported versions and excess tools; business cal
   for (const [options, code] of [[{ wrongId: true }, 'MCP_INVALID_RESPONSE'], [{ version: '1900-01-01' }, 'MCP_VERSION_UNSUPPORTED'], [{ toolCount: 501 }, 'MCP_TOOL_LIMIT']]) await assert.rejects(mcp.listTools({ endpoint }, mcpFixture(options)), { code });
   const fixture = mcpFixture({ rejectCall: true }); await assert.rejects(mcp.callTool({ endpoint }, 'read', { id: 'one' }, fixture), error => error.code === 'MCP_TOOL_ERROR' && !error.message.includes('private raw'));
   assert.equal(fixture.calls.filter(row => row.body && JSON.parse(row.body).method === 'tools/call').length, 1);
+});
+
+test('MCP requires primitive, header-safe tool names before discovery or execution', async () => {
+  for (const name of [['send_message'], { toString: () => 'send_message' }, new String('send_message'), 'send_message\r\nInjected: value']) {
+    assert.equal(mcp.safeTool({ name, inputSchema: { type: 'object' } }), null);
+    for (const url of [endpoint, 'https://gmailmcp.googleapis.com/mcp/v1']) {
+      let requests = 0;
+      await assert.rejects(mcp.callTool({ endpoint: url }, name, {}, { request: async () => { requests++; throw new Error('Unexpected network request'); } }), { code: 'INVALID_TOOL_ARGUMENTS' });
+      assert.equal(requests, 0);
+    }
+  }
 });
 
 test('dynamic tool schemas validate unions, local references, zero bounds and nested untrusted keys', () => {
