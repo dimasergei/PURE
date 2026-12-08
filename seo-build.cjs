@@ -5,6 +5,9 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 const { productTitle } = require('./lib/product-static-content.cjs');
+const { documentationPages } = require('./lib/research-guides.cjs');
+const { documentationSchema } = require('./scripts/research-guides-build.cjs');
+const documentation = new Map(documentationPages.map(page => [page.route, page]));
 
 const pages = {
   '/': [
@@ -59,10 +62,7 @@ const pages = {
     'Frequently Asked Questions',
     'Find answers about research-use-only orders, product documentation, account features, shipping policies and where to contact PURE support.'
   ],
-  '/research-documentation': [
-    'Research Documentation',
-    'Find resources for checking research product identifiers, reviewing supplier-issued reports and requesting documentation from PURE.'
-  ],
+  ...Object.fromEntries(documentationPages.map(page => [page.route, [page.title, page.description]])),
   '/commercial-terms': [
     'Commercial Order Terms',
     'Read the payment, ordering and fulfillment terms that apply to PURE research orders.'
@@ -283,6 +283,7 @@ function buildHeadSEO(out, site) {
       const document = dom.window.document;
       const main = document.querySelector('main');
       const canonical = origin + route;
+      const guide = documentation.get(route);
       const label = product
         ? product.name + (product.variants.length === 1 ? ' ' + product.variants[0].size : '')
         : pages[route][0];
@@ -292,6 +293,7 @@ function buildHeadSEO(out, site) {
         : pages[route][1];
       const graph = [];
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
+      else if (guide) graph.push(...documentationSchema(guide, site));
       else if (!noindex.has(route)) graph.push(breadcrumbs(route, label, origin));
       if (route === '/local') {
         const business = localBusinessSchema(site);
@@ -311,12 +313,12 @@ function buildHeadSEO(out, site) {
       if (route !== '/404') tags.push('<link rel="canonical" href="' + escape(canonical) + '">');
       if (noindex.has(route)) tags.push(meta('name', 'robots', 'noindex, follow'));
       else indexed.add(route);
-      const share = route === '/' ? {...homeShare, title} : {
+      const share = route === '/' || guide ? {...homeShare, title} : {
         title, image: brandArtwork, alt: 'Black PURE packaging on a white background'
       };
       const imageURL = origin + share.image;
       const openGraph = {
-        'og:type': product ? 'product' : 'website', 'og:url': canonical, 'og:title': share.title,
+        'og:type': product ? 'product' : guide?.published ? 'article' : 'website', 'og:url': canonical, 'og:title': share.title,
         'og:description': description, 'og:site_name': site.name, 'og:image': imageURL,
         'og:image:alt': share.alt
       };
@@ -353,7 +355,10 @@ function buildHeadSEO(out, site) {
   }
   const urls = [...indexed].sort();
   const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
-  for (const route of urls) xml.push('  <url><loc>' + escape(origin + route) + '</loc></url>');
+  for (const route of urls) {
+    const modified = documentation.get(route)?.modified;
+    xml.push('  <url><loc>' + escape(origin + route) + '</loc>' + (modified ? '<lastmod>' + escape(modified) + '</lastmod>' : '') + '</url>');
+  }
   fs.writeFileSync(path.join(out, 'sitemap.xml'), [...xml, '</urlset>', ''].join('\n'));
   return urls;
 }

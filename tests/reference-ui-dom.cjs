@@ -476,6 +476,10 @@ async function setup(route,campaign=null,quote=null,Observer=null){const errors=
   assert.equal(title.textContent,title.textContent.toUpperCase());
   assert.equal(title.querySelector('em').textContent,'DOCUMENTATION.');
   assert.ok(page.querySelector('.pure-coa-hero-art'),'PURE identity artwork remains');
+  assert.ok(page.querySelector('.pure-coa-hero-copy a[href="/research-documentation"]'),'COA reader links to neutral documentation');
+  const coaFallback=new JSDOM(read('public-build/coas.html'));
+  assert.ok(coaFallback.window.document.querySelector('#ap-main a[href="/research-documentation"]'),'documentation link is also present without JavaScript');
+  coaFallback.window.close();
   for(const id of ['ap-coa-query','ap-coa-product','ap-coa-size','ap-coa-lab','ap-coa-reset','ap-supplier-references'])
    assert.ok(page.querySelector('#'+id),'COA filter/report function remains: '+id);
   assert.equal(page.querySelector('#ap-coa-reset').type,'button');
