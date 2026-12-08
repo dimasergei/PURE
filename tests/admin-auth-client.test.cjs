@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '../admin-auth.js'), 'utf8')
 const legacy = 'browser-existing-admin-secret-'.repeat(2);
 const passphrase = 'a calm admin passphrase 🪷';
 const adminUsername = 'ownerfixture';
-const adminIdentity = { username: adminUsername, role: 'ADMIN', workspaces: ['orders', 'marketing', 'inventory', 'studio'] };
+const adminIdentity = { username: adminUsername, role: 'ADMIN', workspaces: ['home', 'orders', 'marketing', 'inventory', 'studio'] };
 const setupToken = 'v2.1794916800.' + 'a'.repeat(43) + '.orders.' + 'b'.repeat(43);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function server() {
@@ -65,7 +65,7 @@ function browser(api, page, fragment = '', actualMarkup = false) {
   return dom;
 }
 function bindDashboard(dom, workspace) {
-  const prefix = workspace === 'marketing' ? 'mk-' : workspace === 'inventory' ? 'iv-' : workspace === 'studio' ? 'st-' : '', doc = dom.window.document;
+  const prefix = ['home', 'marketing'].includes(workspace) ? 'mk-' : workspace === 'inventory' ? 'iv-' : workspace === 'studio' ? 'st-' : '', doc = dom.window.document;
   const options = {
     form: doc.getElementById(prefix + 'login-form'), heading: doc.getElementById(prefix + 'login-heading'),
     description: doc.getElementById(prefix + 'login-description'), status: doc.getElementById(prefix + 'login-status'),
@@ -147,8 +147,8 @@ test('legacy, duplicated and invalid fragments never grant access and offer a de
   }
 });
 
-test('all four dashboard forms request setup only after a click and use the correct workspace', async () => {
-  for (const workspace of ['orders', 'marketing', 'inventory', 'studio']) {
+test('all five dashboard forms request setup only after a click and use the correct workspace', async () => {
+  for (const workspace of ['home', 'orders', 'marketing', 'inventory', 'studio']) {
     const api = server(), dom = browser(api, 'admin-' + workspace + '.html', '', true);
     try {
       const form = bindDashboard(dom, workspace);
@@ -170,8 +170,8 @@ test('all four dashboard forms request setup only after a click and use the corr
   }
 });
 
-test('all four dashboard password forms reject mistakes, clear passwords, then sign in without sending email', async () => {
-  for (const workspace of ['orders', 'marketing', 'inventory', 'studio']) {
+test('all five dashboard password forms reject mistakes, clear passwords, then sign in without sending email', async () => {
+  for (const workspace of ['home', 'orders', 'marketing', 'inventory', 'studio']) {
     const api = server(); api.passwordConfigured = true;
     const dom = browser(api, 'admin-' + workspace + '.html', '', true);
     try {
@@ -568,7 +568,7 @@ test('an API 401 fences an already-running status read for that same session', a
   } finally { dom.window.close(); }
 });
 
-test('all four dashboards load shared authentication before their clients without exposing an owner email', () => {
+test('all five dashboards load shared authentication before their clients without exposing an owner email', () => {
   for (const page of ['admin-orders.html', 'admin-marketing.html', 'admin-inventory.html', 'admin-studio.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
     assert.match(html, /type="password" autocomplete="current-password"/);
@@ -644,7 +644,7 @@ test('a TEAM session on Marketing redirects before any workspace unlock or data 
   const location = { pathname: '/admin-marketing.html', search: '', hash: '', href: 'https://getpurelabs.com/admin-marketing.html', origin: 'https://getpurelabs.com', replace(value) { redirects.push(value); } };
   const fetch = async (url, options) => {
     calls.push({ url, options });
-    return { ok: true, status: 200, async json() { return { authenticated: true, csrf_token: 'csrf-team', username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['orders', 'marketing', 'inventory', 'studio'] }; } };
+    return { ok: true, status: 200, async json() { return { authenticated: true, csrf_token: 'csrf-team', username: 'fulfillmentfixture', role: 'TEAM', workspaces: ['home', 'orders', 'marketing', 'inventory', 'studio'] }; } };
   };
   dom.window.addEventListener('pure-admin-auth-change', event => events.push(event.detail.authenticated));
   dom.window.sessionStorage.setItem('altapure_admin_password', legacy);

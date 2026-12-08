@@ -11,10 +11,10 @@ body::before{display:none!important;content:none!important;background:none!impor
 body .admin-page{isolation:auto!important}
 body .admin-page{padding:0!important;min-height:100vh!important;background:radial-gradient(ellipse at 80% -25%,#f5f5f5 0,transparent 50%),var(--ap-admin-bg)!important}
 body .admin-page>.shell{width:100%!important;max-width:none!important;margin:0!important}
-body #orders-view.ap-workspace[hidden],body #mk-app.ap-workspace[hidden],body #iv-app.ap-workspace[hidden],body #login-view.ap-auth-layout[hidden],body #mk-login.ap-auth-layout[hidden],
+body #home-app.ap-workspace[hidden],body #orders-view.ap-workspace[hidden],body #mk-app.ap-workspace[hidden],body #iv-app.ap-workspace[hidden],body #login-view.ap-auth-layout[hidden],body #mk-login.ap-auth-layout[hidden],
 body .ap-workspace .mk-panel[hidden],body .ap-workspace .admin-view-section[hidden]{display:none!important}
 .ap-workspace *{box-sizing:border-box}
-body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{
+body #home-app.ap-workspace,body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{
   display:grid!important;grid-template-columns:244px minmax(0,1fr);align-items:start;
   min-height:100vh;gap:0!important;width:100%;background:transparent!important;
 }
@@ -391,14 +391,14 @@ body .ap-auth-layout .ap-auth-content a{color:#555!important;font-size:12px!impo
 body .ap-auth-layout .ap-auth-content a:hover{text-decoration:underline!important}
 body .ap-auth-layout .ap-auth-content .error{color:#333!important}
 @media(max-width:1150px){
- body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{grid-template-columns:218px minmax(0,1fr)!important}
+ body #home-app.ap-workspace,body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{grid-template-columns:218px minmax(0,1fr)!important}
  body .ap-workspace .ap-workspace-sidebar{width:218px!important;min-width:218px!important;padding-inline:14px!important}
  body .ap-workspace .ap-workspace-body{padding-inline:24px!important}
  body .ap-workspace-marketing .ap-marketing-workarea{grid-template-columns:172px minmax(0,1fr)!important;gap:14px!important}
  body .ap-workspace-marketing .ap-marketing-overview{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 @media(max-width:840px){
- body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{display:block!important;min-height:100vh!important}
+ body #home-app.ap-workspace,body #orders-view.ap-workspace,body #mk-app.ap-workspace,body #iv-app.ap-workspace{display:block!important;min-height:100vh!important}
  body .ap-workspace .ap-workspace-body{padding:0 17px 60px!important}
  body .ap-workspace .ap-workspace-sidebar{
   position:fixed!important;z-index:210!important;left:12px!important;top:12px!important;bottom:12px!important;

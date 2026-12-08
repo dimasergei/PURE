@@ -41,11 +41,13 @@ test('repeatable public build publishes restored program routes and assets while
  ];
  try{
   for(const name of fs.readdirSync(root)){const src=path.join(root,name);if(fs.statSync(src).isFile()&&/\.(js|cjs|html|css|json)$/.test(name))fs.copyFileSync(src,path.join(tmp,name));}
-  fs.mkdirSync(path.join(tmp,'config'),{recursive:true});
-  for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(tmp,'config',file));
-  fs.mkdirSync(path.join(tmp,'data'),{recursive:true});
-  for(const name of ['verified-coas.json','storefront-programs.json','coa-demo-samples.json'])if(fs.existsSync(path.join(root,'data',name)))fs.copyFileSync(path.join(root,'data',name),path.join(tmp,'data',name));
+  // Include the build's real private dependencies in the isolated fixture.
+  // The assertions below still require all private directories to stay out of
+  // the published output.
+  for(const dir of ['lib','config','data'])fs.cpSync(path.join(root,dir),path.join(tmp,dir),{recursive:true});
   fs.cpSync(path.join(root,'assets','fonts'),path.join(tmp,'assets','fonts'),{recursive:true});
+  fs.mkdirSync(path.join(tmp,'assets','products-pure'),{recursive:true});
+  fs.copyFileSync(path.join(root,'assets','products-pure','manifest.json'),path.join(tmp,'assets','products-pure','manifest.json'));
   fs.copyFileSync(path.join(root,'assets','pure-wordmark.svg'),path.join(tmp,'assets','pure-wordmark.svg'));
   for(const name of retiredPages)fs.writeFileSync(path.join(tmp,name),'retired-fixture');
   for(const name of retiredArtwork)assert.equal(fs.existsSync(path.join(root,name)),false,name+' was retired from source');
@@ -55,7 +57,9 @@ test('repeatable public build publishes restored program routes and assets while
   const output=path.join(tmp,'public-build');
   assert.ok(fs.existsSync(path.join(output,'admin-operations.html')));
   const productHtml=fs.readFileSync(path.join(output,'product','bpc-157.html'),'utf8');
-  assert.match(productHtml,/<title>BPC-157 \| PURE<\/title>/);
+  assert.match(productHtml,/<title>BPC-157 Research Peptide \| PURE Canada<\/title>/);
+  assert.match(productHtml,/data-product-static/);
+  assert.match(productHtml,/Catalog prices per unit in USD/);
   assert.match(productHtml,/rel="canonical" href="https:\/\/getpurelabs.com\/product\/bpc-157"/);
   assert.match(productHtml,/application\/ld\+json/);assert.doesNotMatch(productHtml,/AggregateRating/);
   for(const dir of ['lib','api','supabase','tests','config','docs','.github','node_modules'])assert.equal(fs.existsSync(path.join(output,dir)),false,dir+' must not be public');

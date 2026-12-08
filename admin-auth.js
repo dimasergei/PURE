@@ -5,7 +5,7 @@
   const accountIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
   const legacyKey = 'altapure_admin_password';
   const syncKey = 'pure_admin_session_change';
-  const workspaceRoutes = Object.freeze({ orders: '/admin-orders.html', marketing: '/admin-marketing.html', inventory: '/admin-inventory.html', studio: '/admin-studio.html' });
+  const workspaceRoutes = Object.freeze({ home: '/admin-home.html', orders: '/admin-orders.html', marketing: '/admin-marketing.html', inventory: '/admin-inventory.html', studio: '/admin-studio.html' });
   const workspacePaths = new Set(Object.values(workspaceRoutes));
   const currentWorkspace = Object.keys(workspaceRoutes).find(name => workspaceRoutes[name] === location.pathname);
   let authenticated = false, csrf = '', expiresAt = '', readyPromise, pendingProof = '', generation = 0, initializing = false, authenticating = false;
@@ -45,7 +45,7 @@
       viewed.username === username && typeof viewed.admin_username === 'string' && /^[a-z0-9][a-z0-9._-]{2,31}$/.test(viewed.admin_username)
       ? Object.freeze({ account_id: viewed.account_id, username, admin_username: viewed.admin_username }) : null;
     canManageTeam = signedIn && value.can_manage_team === true && (role === 'ADMIN' || Boolean(impersonating));
-    const allowed = role === 'ADMIN' ? ['orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'];
+    const allowed = role === 'ADMIN' ? ['home', 'orders', 'marketing', 'inventory', 'studio'] : ['orders', 'inventory'];
     workspaces = Object.freeze(signedIn && Array.isArray(value.workspaces) ? allowed.filter(name => value.workspaces.includes(name)) : []);
     redirecting = Boolean(signedIn && currentWorkspace && !workspaces.includes(currentWorkspace));
     // Never unlock a disallowed page, even briefly, while navigation is pending.
@@ -161,7 +161,7 @@
     return normalized;
   }
   async function requestSetup(accountUsername, returnTo) {
-    const result = await request({ action: 'request_setup', username: loginUsername(accountUsername), return_to: ['marketing', 'inventory', 'studio'].includes(returnTo) ? returnTo : 'orders' });
+    const result = await request({ action: 'request_setup', username: loginUsername(accountUsername), return_to: ['home', 'marketing', 'inventory', 'studio'].includes(returnTo) ? returnTo : 'orders' });
     pendingProof = ''; linkError = '';
     return result;
   }

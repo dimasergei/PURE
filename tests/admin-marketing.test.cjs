@@ -50,22 +50,33 @@ test('marketing drafting rejects cross-origin POST',async()=>{
 });
 test('marketing drafting returns explicitly review-only text',async()=>{
   let called=0;
-  const fetchImpl=async(url,options)=>{
+  const shared=require('../lib/studio-provider');
+  const model={id:'synthetic-model',provider:'venice',name:'Synthetic',context_length:131072,free:false,
+    architecture:{input_modalities:['text'],output_modalities:['text']},supported_parameters:['max_tokens'],
+    pricing:{prompt:0.000001,completion:0.000002},top_provider:{max_completion_tokens:4096}};
+  const provider={...shared,async catalog(){return [model];},async streamTurn({route,messages}){
     called++;
-    assert.equal(url,'https://api.openai.com/v1/responses');
-    assert.equal(options.method,'POST');
-    const payload=JSON.parse(options.body);
-    assert.equal(payload.store,false);
-    assert.match(payload.instructions,/not send|do not claim you sent/i);
-    assert.equal(JSON.parse(payload.input).name,'Creator A');
-    return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:'Hello Creator A, are you open to a collaboration?'}]}]})};
-  };
+    assert.equal(route.policy.mode,'auto_paid');
+    assert.equal(route.policy.provider_scope,'both');
+    assert.equal(route.model_id,'synthetic-model');
+    assert.match(messages[0].content,/do not claim you sent/i);
+    assert.equal(JSON.parse(messages[1].content).name,'Creator A');
+    return {assistant:{content:JSON.stringify({subject:'PURE partnership',draft:'Hello Creator A, are you open to a collaboration?'})}};
+  }};
   const res=response();
-  await handle(req('POST',{body:{action:'draft',name:'Creator A',type:'intro',context:'recent post'}}),res,{env,fetchImpl});
+  await handle(req('POST',{body:{action:'draft',name:'Creator A',type:'intro',context:'recent post'}}),res,{env,provider});
   assert.equal(res.statusCode,200);
   assert.equal(res.payload.sent,false);
   assert.equal(res.payload.review_required,true);
   assert.equal(called,1);
+  assert.equal(res.payload.provider,'venice');
+  assert.equal(res.payload.subject,'PURE partnership');
+});
+test('marketing workspace preserves source evidence and confirmed email receipts',()=>{
+  const platform=require('../lib/admin-marketing-platform');
+  const payload={leads:[{id:'source-one',name:'Example Labs',source_url:'https://example.org',source_title:'Example Labs',source_excerpt:'Contact our laboratory.',contact_verified:true,draft_subject:'Partnership'}],
+    messages:[{lead_id:'source-one',text:'Reviewed message',channel:'email',confirmed:true,provider_receipt:{id:'gmail-message'}}],style:''};
+  assert.deepEqual(platform.validWorkspace(payload),payload);
 });
 test('marketing drafting has safe unavailable response without API key',async()=>{
   const res=response();

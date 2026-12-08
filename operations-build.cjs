@@ -3,6 +3,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const root=process.cwd(),out=path.join(root,'public-build'),base='https://getpurelabs.com';
 const catalog=JSON.parse(fs.readFileSync('lib/catalog.json','utf8'));
+const {productIntro,productTitle}=require('./lib/product-static-content.cjs');
+const productImageManifest=require('./assets/products-pure/manifest.json');
+const productImages=new Map(productImageManifest.map(item=>[item.product_id+':'+item.size,item.file]));
+const catalogCurrency=require('./config/site.ts').site.currency.base;
 // Build-time integration preserves the existing account authentication and order logic.
 let account=fs.readFileSync('account.js','utf8');
 if(!account.includes('AltaOperationsUI.renderRequests')){
@@ -67,7 +71,11 @@ for(const [url,[title,description]] of Object.entries(routes)){
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});
-for(const p of catalog){const sizes=p.variants.map(v=>esc(v.size)).join(', '),url='/product/'+p.id;const main='<section class="ap-container ap-page-intro"><p>'+esc(p.group)+'</p><h1>'+esc(p.name)+'</h1><p>'+esc(p.blurb)+'</p><p>Listed sizes: '+sizes+'.</p><p>For controlled laboratory research only. Review the product and select your quantity to order.</p><a href="/coas?product='+encodeURIComponent(p.id)+'">Product documentation</a></section>';fs.writeFileSync(path.join(out,'product',p.id+'.html'),page(shell,url,p.name+' | PURE',p.blurb+' Sizes: '+p.variants.map(v=>v.size).join(', ')+'.',main,{'@context':'https://schema.org','@type':'Product',name:p.name,description:p.blurb,sku:p.id,brand:{'@type':'Brand',name:'PURE'},url:base+url}));}
+for(const p of catalog){
+ const url='/product/'+p.id,image=productImages.get(p.id+':'+p.variants[0].size);
+ const main=productIntro(p,{currency:catalogCurrency,image:image&&fs.existsSync(path.join(out,image))?'/'+image:null});
+ fs.writeFileSync(path.join(out,'product',p.id+'.html'),page(shell,url,productTitle(p),p.blurb+' Sizes: '+p.variants.map(v=>v.size).join(', ')+'.',main,{'@context':'https://schema.org','@type':'Product',name:p.name,description:p.blurb,sku:p.id,brand:{'@type':'Brand',name:'PURE'},url:base+url}));
+}
 const urls=['/',...Object.keys(routes).filter(url=>!['/research-checkout','/research-builder'].includes(url)),...catalog.map(p=>'/product/'+p.id)];
 const feed = catalog.flatMap(product => product.variants.map(variant => ({
   variant_id: product.id + ':' + variant.size,

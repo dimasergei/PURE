@@ -362,7 +362,7 @@ test('named TEAM login has independent credentials and server-controlled workspa
   for (const workspace of ['orders', 'inventory']) {
     assert.equal((await auth.assertAdmin(req, { ...ctx.deps, workspace })).role, 'TEAM');
   }
-  for (const workspace of [undefined, 'marketing', 'studio', 'admin', '__proto__']) {
+  for (const workspace of [undefined, 'home', 'marketing', 'studio', 'admin', '__proto__']) {
     await assert.rejects(auth.assertAdmin(req, { ...ctx.deps, workspace }), { status: 403 });
   }
   await assert.rejects(auth.assertAdmin(request({}, { cookie }), { ...ctx.deps, workspace: 'orders' }), { status: 403 });
@@ -370,7 +370,7 @@ test('named TEAM login has independent credentials and server-controlled workspa
   assert.equal(ctx.db.credentials.get(auth.ownerHash(env)), adminHash);
   const admin = await ctx.call({ action: 'password_login', username: 'owner_admin', password: 'correct horse battery staple' });
   assert.equal(admin.body.role, 'ADMIN');
-  assert.deepEqual(admin.body.workspaces, ['orders', 'marketing', 'inventory', 'studio']);
+  assert.deepEqual(admin.body.workspaces, ['home', 'orders', 'marketing', 'inventory', 'studio']);
   assert.equal(ctx.mail.length, 1, 'password login does not email either account');
 });
 

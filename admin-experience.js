@@ -5,11 +5,12 @@
   'use strict';
   const el=(tag,cls,html)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(html!==undefined)node.innerHTML=html;return node;};
   const isOrders=Boolean(document.getElementById('orders-view'));
+  const isHome=Boolean(document.getElementById('home-app'));
   const isMarketing=Boolean(document.getElementById('mk-app'));
   const isInventory=Boolean(document.getElementById('iv-app'));
   const isStudio=Boolean(document.getElementById('st-app'));
   const isMobileMenu=document.body.dataset.mobilePage==='menu';
-  if(!isOrders&&!isMarketing&&!isInventory&&!isStudio&&!isMobileMenu)return;
+  if(!isHome&&!isOrders&&!isMarketing&&!isInventory&&!isStudio&&!isMobileMenu)return;
 
   function authLayout(){
     const login=document.getElementById(isOrders?'login-view':'mk-login');
@@ -261,6 +262,11 @@
       role.textContent=auth?.role||'';
       identity.setAttribute('aria-label',auth?.authenticated?auth.username+' '+auth.role+' account options':'Account options');
       manage.hidden=!auth?.canManageTeam;
+      // Home is an owner workspace. Re-evaluate injected and existing links
+      // after every sign-in, sign-out, and effective-role/account transition.
+      for(const home of sidebar.querySelectorAll('[data-admin-workspace="home"]')){
+        home.hidden=!auth?.authenticated||auth.role!=='ADMIN'||(typeof auth.canAccess==='function'&&!auth.canAccess('home'));
+      }
       for(const label of document.querySelectorAll('.admin-brand-label,.ap-top-admin-label'))label.textContent=auth?.role||'Admin';
       const footer=sidebar.querySelector('.ap-sidebar-footer span:last-child');
       if(footer)footer.textContent=auth?.role==='TEAM'?'PRIVATE TEAM ACCESS':'PRIVATE ADMIN ACCESS';
@@ -271,7 +277,7 @@
       const ticket=generation;
       reset.disabled=true;status.hidden=true;
       try{
-        const result=await auth.requestSetup(auth.username,isStudio?'studio':isInventory?'inventory':isMarketing?'marketing':'orders');
+        const result=await auth.requestSetup(auth.username,isHome?'home':isStudio?'studio':isInventory?'inventory':isMarketing?'marketing':'orders');
         if(ticket!==generation)return;
         status.textContent=result.message||'A password link has been sent to your registered email.';
       }catch(error){if(ticket===generation)status.textContent=error.message;}
@@ -356,12 +362,20 @@
   }
 
   function workspaceLayout(){
-    const root=document.getElementById(isOrders?'orders-view':isMarketing?'mk-app':isStudio?'st-app':'iv-app');
+    const root=document.getElementById(isHome?'home-app':isOrders?'orders-view':isMarketing?'mk-app':isStudio?'st-app':'iv-app');
     if(root.dataset.apEnhanced)return;
     root.dataset.apEnhanced='true';
-    root.classList.add('ap-workspace',isOrders?'ap-workspace-orders':isMarketing?'ap-workspace-marketing':isStudio?'ap-workspace-studio':'ap-workspace-inventory');
+    root.classList.add('ap-workspace',isHome?'ap-workspace-home':isOrders?'ap-workspace-orders':isMarketing?'ap-workspace-marketing':isStudio?'ap-workspace-studio':'ap-workspace-inventory');
     const sidebar=root.querySelector(':scope > .admin-brandbar');
     if(!sidebar)return;
+    const workspaceNav=sidebar.querySelector('.admin-nav');
+    if(workspaceNav&&!workspaceNav.querySelector('[data-admin-workspace="home"]')){
+      const home=el('a','admin-nav-link','Home');
+      home.href='/admin-home.html';home.dataset.adminWorkspace='home';home.dataset.apIcon='home';
+      home.hidden=true;
+      if(isHome)home.setAttribute('aria-current','page');
+      workspaceNav.prepend(home);
+    }
     const prebuilt=isInventory||isStudio;
     const body=prebuilt?root.querySelector('.ap-workspace-body'):el('div','ap-workspace-body');
     if(!prebuilt){
@@ -429,7 +443,7 @@
     accountPanel(sidebar,root,navigation);
     appearanceControls(sidebar);
     teamViewBanner(body,top);
-    const pageHead=body.querySelector(isOrders?'.admin-section-heading':isMarketing?'.mk-title':isStudio?'.st-title':'.iv-title');
+    const pageHead=body.querySelector(isHome?'.home-title':isOrders?'.admin-section-heading':isMarketing?'.mk-title':isStudio?'.st-title':'.iv-title');
     if(pageHead){
       pageHead.classList.add('ap-page-intro');
     }

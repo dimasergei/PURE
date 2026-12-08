@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const defaults = require('../config/local-presence.json');
+const catalog = require('../lib/catalog.json');
 const escape = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
 // URLs are owner-supplied, real destinations. Never substitute a Maps search
@@ -74,6 +75,7 @@ function buildLocalPresence(out, site, config = defaults) {
   const addressText = address ? [address.street, address.city + ', ' + address.region + ' ' + address.postal_code, address.country].join('<br>') : '';
   const phone = String(site.company.phone).replace(/[^\d+]/g, '');
   const email = site.support.email;
+  const featuredProducts=['bpc-157','ghk-cu','tirzepatide'].map(id=>catalog.find(product=>product.id===id)).filter(Boolean);
   const main = doc.createElement('main');
   main.id = 'pure-local-main';
   main.className = 'pure-local';
@@ -117,6 +119,12 @@ function buildLocalPresence(out, site, config = defaults) {
           <noscript><p>To arrange a local order, email <a href="mailto:${escape(email)}">${escape(email)}</a> or call <a href="tel:+1${escape(phone)}">${escape(site.company.phone)}</a>.</p></noscript>
         </form>
       </section>
+    </section>
+    <section class="pure-local-card" aria-labelledby="local-catalog-title">
+      <h2 id="local-catalog-title">Browse research products</h2><p>Compare listed sizes and prices, then request documentation for the product and fulfilled lot.</p>
+      <p><a href="/shop">Browse the research catalog</a></p>
+      <ul>${featuredProducts.map(product=>'<li><a href="/product/'+encodeURIComponent(product.id)+'">'+escape(product.name)+'</a> · '+escape(product.variants.map(variant=>variant.size).join(', '))+'</li>').join('')}</ul>
+      <p class="pure-local-note">Confirm product availability and local arrangements before visiting.</p>
     </section>
     <section class="pure-local-share-card" id="share" aria-labelledby="local-share-title">
       <h2 id="local-share-title">Good experiences travel.</h2><p>Know a research team looking for local ordering? Share PURE’s local page.</p>
