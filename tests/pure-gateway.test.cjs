@@ -88,10 +88,10 @@ test('signed pings need the exact bytes, a fresh time and the shared secret',()=
 test('only an exact, fully matching succeeded payment is approved',()=>{
  assert.deepEqual(gw.result(paid,attempt,env),{outcome:'approved',transaction:'ch_3FixtureCharge01',amount:12995,currency:'USD'});
  for(const delta of [{amount:12994},{currency:'cad'},{metadata:{...paid.metadata,orderId:'91000000-0000-4000-8000-0000000000ff'}},{metadata:{...paid.metadata,orderId:attempt.id}},{metadata:{orderNumber:'P1'}},{metadata:null},
-  {chargeId:'fake'},{chargeId:null},{paidAt:null},{livemode:false},{livemode:undefined},{amountRefunded:100},{amountRefunded:undefined},{status:'requires_capture'},{status:'weird'}])
+  {chargeId:'fake'},{chargeId:null},{paidAt:null},{livemode:false},{livemode:undefined},{amountRefunded:100},{amountRefunded:undefined},{status:'weird'}])
   assert.equal(gw.result({...paid,...delta},attempt,env).outcome,'review',JSON.stringify(delta));
  assert.equal(gw.result(paid,{...attempt,provider_session_id:null},env).outcome,'review');
- for(const status of ['requires_payment_method','requires_confirmation','requires_action','processing'])assert.deepEqual(gw.result({...paid,status,chargeId:null,paidAt:null},attempt,env),{outcome:'unknown',error:'pure_gateway_pending'});
+ for(const status of ['requires_payment_method','requires_confirmation','requires_action','requires_capture','processing'])assert.deepEqual(gw.result({...paid,status,chargeId:null,paidAt:null},attempt,env),{outcome:'unknown',error:'pure_gateway_pending'});
  assert.deepEqual(gw.result({...paid,status:'canceled',chargeId:null,paidAt:null},attempt,env),{outcome:'declined',error:'pure_gateway_canceled'});
 });
 test('a Stripe test-mode payment settles a development database only',()=>{
@@ -170,17 +170,22 @@ test('a refund reported by the provider is flagged for review and never changes 
  await flow.event(db2,viaPage.raw,{headers:{'x-pure-gateway-signature':viaPage.header}},env,async()=>{throw Error('no call back');},{finish:finisher([])});
  assert.equal(db2.calls[0].args.p_error,'pure_gateway_refund_review');
 });
-const invoice={id:attempt.invoice_id,kind:'goods',status:'accepted',currency:'USD',total_cents:12995,expires_at:new Date(Date.now()+3600000).toISOString(),public_order_number:'P00000123'};
+const invoice={id:attempt.invoice_id,kind:'goods',status:'accepted',currency:'USD',total_cents:12995,created_at:'2026-11-25T00:00:00.000Z',expires_at:new Date(Date.now()+3600000).toISOString(),public_order_number:'P00000123'};
 const reversalsEnv={...env,VERCEL_ENV:'production',PURE_GATEWAY_REVERSALS_ENABLED:'true'};
 const reversalOrder={...invoice,customer_id:'92000000-0000-4000-8000-000000000003',version:2,method_id:'stripe-fixture'};
 const reversalPaid={...paid,paymentIntentId:attempt.provider_session_id,amountReceived:paid.amount};
 const reversalCanceled={...reversalPaid,status:'canceled',amountReceived:0,chargeId:null,paidAt:null};
+const lookupFacts=payment=>({found:!!payment,orderId:invoice.id,amountCents:invoice.total_cents,currency:'usd',livemode:true,
+ accountId:'acct_fixture000001',checkedAt:new Date().toISOString(),complete:true,...(payment?{payment}:{})});
 const reversalRefund=(status='succeeded',amount=paid.amount)=>({...reversalPaid,amountRefunded:status==='succeeded'?amount:0,
  refund:{id:'re_fixture000001',status,amount,createdAt:'2026-11-25T01:04:00.000Z'}});
 function reversalDb({attempts=[attempt],order=reversalOrder}={}){
  const db=dbMock({attempts,invoices:[order],methods:[{native_provider:'pure_gateway'}]});
  const rpc=db.rpc;
  db.rpc=async(name,args)=>{
+  if(name==='commerce_cancel_verified_test_order'){
+   db.calls.push({name,args});return {data:{id:order.id,status:'void',payment_state:'test_canceled',test_order:true}};
+  }
   if(!name.startsWith('commerce_apply_pure_gateway_'))return rpc(name,args);
   db.calls.push({name,args});
   const isRefund=name.endsWith('refund');
@@ -200,13 +205,14 @@ test('customer card cancellation requires exact bound proof and works only when 
   await assert.rejects(cancel(db,reversalOrder,{...opts,fetchImpl:reply({...reversalCanceled,...delta})}),e=>e.status===409);
   assert.equal(db.calls.length,0);
  }
- for(const state of ['review','unknown','started']){
-  const db=reversalDb({attempts:[{...attempt,state}]});
-  await assert.rejects(cancel(db,reversalOrder,{...opts,fetchImpl:never}),/Sync the order with Stripe/);
-  assert.equal(db.calls.length,0);
- }
+ const unbound=reversalDb({attempts:[{...attempt,state:'unknown',provider_session_id:null}]});
+ await assert.rejects(cancel(unbound,reversalOrder,{...opts,fetchImpl:async url=>{
+  assert.equal(url,'https://pay.example.test/api/payments/lookup');return reply(lookupFacts(null))();
+ }}),/No matching Stripe payment/);
+ assert.equal(unbound.calls.length,0);
  const db=reversalDb();
  const result=await cancel(db,reversalOrder,{...opts,fetchImpl:async(url,req)=>{
+  if(url.endsWith('/status'))return reply({...reversalCanceled,status:'requires_payment_method'})();
   assert.equal(url,'https://pay.example.test/api/payments/cancel');
   assert.deepEqual(JSON.parse(req.body),{paymentIntentId:attempt.provider_session_id,orderId:invoice.id,
    amountCents:invoice.total_cents,currency:'usd',livemode:true,operationId:attempt.id});
@@ -216,6 +222,106 @@ test('customer card cancellation requires exact bound proof and works only when 
  assert.equal(result.payment_state,'canceled');
  assert.deepEqual(db.calls.map(c=>c.name),['commerce_apply_pure_gateway_cancellation']);
  assert.equal(db.calls[0].args.p_customer,reversalOrder.customer_id);
+});
+
+test('one cancellation automatically verifies bound review and uncertain attempts, including authorized uncaptured cards',async()=>{
+ const cancel=require('../lib/commerce-cancellation').cancelCheckout;
+ for(const state of ['started','unknown','review']){
+  const db=reversalDb({attempts:[{...attempt,state}]}),urls=[];
+  const out=await cancel(db,reversalOrder,{customerId:reversalOrder.customer_id,actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:async url=>{
+   urls.push(url);return reply({...reversalCanceled,status:url.endsWith('/status')?'requires_capture':'canceled'})();
+  }});
+  assert.equal(out.status,'void');
+  assert.deepEqual(urls,['https://pay.example.test/api/payments/status','https://pay.example.test/api/payments/cancel']);
+  assert.equal(db.calls[0].name,'commerce_apply_pure_gateway_cancellation');
+ }
+});
+
+test('retry after a lost cancellation response records terminal proof without canceling Stripe twice',async()=>{
+ const db=reversalDb({attempts:[{...attempt,state:'unknown'}]}),urls=[];
+ const result=await flow.cancelOrder(db,reversalOrder,{...attempt,state:'unknown'},{customerId:reversalOrder.customer_id,env:reversalsEnv,fetchImpl:async url=>{
+  urls.push(url);return reply(reversalCanceled)();
+ }});
+ assert.equal(result.status,'void');assert.deepEqual(urls,['https://pay.example.test/api/payments/status']);
+ assert.equal(db.calls.length,1);
+});
+
+test('an unbound uncertain attempt is found by read-only lookup and canceled in one action without opening another payment',async()=>{
+ const stuck={...attempt,state:'unknown',provider_session_id:null,redirect_url:null},db=reversalDb({attempts:[stuck]}),urls=[];
+ const options={customerId:reversalOrder.customer_id,actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:async(url,req)=>{
+  urls.push(url);
+  if(url.endsWith('/lookup')){
+   assert.deepEqual(JSON.parse(req.body),{orderId:invoice.id,amountCents:invoice.total_cents,currency:'usd',livemode:true,createdAt:invoice.created_at});
+   return reply(lookupFacts({...reversalCanceled,status:'requires_payment_method'}))();
+  }
+  return reply({...reversalCanceled,status:url.endsWith('/cancel')?'canceled':'requires_payment_method'})();
+ }};
+ const out=await flow.cancelOrder(db,reversalOrder,stuck,options);
+ assert.equal(out.status,'void');
+ assert.deepEqual(urls,['https://pay.example.test/api/payments/lookup','https://pay.example.test/api/payments/status','https://pay.example.test/api/payments/cancel']);
+ assert.deepEqual(db.calls.map(c=>c.name),['commerce_bind_pure_gateway_session','commerce_apply_pure_gateway_cancellation']);
+});
+
+test('read-only recovery refuses mismatched provider records and never turns absence into unpaid proof',async()=>{
+ const stuck={...attempt,state:'unknown',provider_session_id:null,redirect_url:null};
+ for(const change of [{orderId:attempt.id},{livemode:false},{complete:false},{accountId:'bad'},
+  {payment:{...reversalPaid,metadata:{orderId:attempt.id}}},{payment:{...reversalPaid,amount:1}}]){
+  const db=reversalDb({attempts:[stuck]});
+  await assert.rejects(flow.reconcileOrder(db,reversalOrder,{env:reversalsEnv,fetchImpl:reply({...lookupFacts(reversalPaid),...change})}),e=>e.status===409);
+  assert.equal(db.calls.length,0);
+ }
+ const missing=reversalDb({attempts:[stuck]});
+ const result=await flow.reconcileOrder(missing,reversalOrder,{env:reversalsEnv,fetchImpl:reply(lookupFacts(null))});
+ assert.equal(result.status,'accepted');assert.equal(result.payment_state,'payment_not_found');assert.equal(missing.calls.length,0);
+});
+
+test('a stored verified test payment closes through the admin-only proof-checking RPC without requiring a deleted sandbox',async()=>{
+ const testAttempt={...attempt,state:'review',error_code:'pure_gateway_test_payment'},db=reversalDb({attempts:[testAttempt]});
+ const never=async()=>assert.fail('a verified test payment must not be queried in the live account');
+ const result=await require('../lib/unified-admin-actions').execute(db,{action:'cancel_order',id:reversalOrder.id,confirm_unpaid:true},
+  {env:reversalsEnv,fetchImpl:never,notificationsDispatch:async()=>({accepted:0})});
+ assert.equal(result.status,200);assert.equal(result.data.payment_state,'test_canceled');
+ assert.deepEqual(db.calls.map(c=>c.name),['commerce_cancel_verified_test_order']);
+ assert.equal(db.calls[0].args.p_actor,'admin:unpaid-cancellation');
+ const sync=await flow.reconcileOrder(db,reversalOrder,{env:reversalsEnv,fetchImpl:never});
+ assert.equal(sync.payment_state,'test_payment');
+ await assert.rejects(flow.cancelOrder(reversalDb(),reversalOrder,testAttempt,{customerId:reversalOrder.customer_id,env:reversalsEnv,fetchImpl:never}),/order management dashboard/);
+});
+
+test('a newly verified paid state blocks unpaid cancellation and updates the order instead of canceling or refunding money',async()=>{
+ const db=reversalDb(),urls=[];
+ await assert.rejects(flow.cancelOrder(db,reversalOrder,attempt,{customerId:reversalOrder.customer_id,env:reversalsEnv,fetchImpl:async url=>{
+  urls.push(url);return reply(reversalPaid)();
+ }}),/paid order requires a refund/);
+ assert.deepEqual(urls,['https://pay.example.test/api/payments/status']);
+ assert.equal(db.calls.filter(c=>c.name==='commerce_finish_gateway_attempt').length,1);
+ assert.equal(db.calls.some(c=>c.name==='commerce_apply_pure_gateway_cancellation'),false);
+});
+
+test('admin cancellation reconciles an already completed full refund without issuing another refund',async()=>{
+ const stale={...attempt,state:'review'},db=reversalDb({attempts:[stale]}),urls=[];
+ const result=await flow.cancelOrder(db,reversalOrder,stale,{customerId:reversalOrder.customer_id,
+  actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:async url=>{urls.push(url);return reply(reversalRefund())();}});
+ assert.equal(result.status,'refunded');assert.equal(result.payment_state,'refunded');
+ assert.deepEqual(urls,['https://pay.example.test/api/payments/status']);
+ assert.deepEqual(db.calls.map(c=>c.name),['commerce_apply_pure_gateway_refund']);
+ assert.equal(db.calls[0].args.p_actor,'admin:card-reconciliation');
+ const raced=reversalDb(),racedUrls=[];
+ const racedResult=await flow.cancelOrder(raced,reversalOrder,attempt,{customerId:reversalOrder.customer_id,
+  actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:async url=>{
+   racedUrls.push(url);return reply(url.endsWith('/status')?{...reversalCanceled,status:'requires_payment_method'}:reversalRefund())();
+  }});
+ assert.equal(racedResult.status,'refunded');
+ assert.deepEqual(racedUrls,['https://pay.example.test/api/payments/status','https://pay.example.test/api/payments/cancel']);
+ assert.deepEqual(raced.calls.map(c=>c.name),['commerce_apply_pure_gateway_refund']);
+ const pending=reversalDb();
+ const waiting=await flow.cancelOrder(pending,reversalOrder,attempt,{customerId:reversalOrder.customer_id,
+  actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:reply(reversalRefund('pending'))});
+ assert.equal(waiting.status,'accepted');assert.equal(waiting.payment_state,'refund_pending');assert.equal(pending.calls.length,0);
+ const partial=reversalDb();
+ await assert.rejects(flow.cancelOrder(partial,reversalOrder,attempt,{customerId:reversalOrder.customer_id,
+  actor:'admin:unpaid-cancellation',env:reversalsEnv,fetchImpl:reply(reversalRefund('succeeded',40))}),/No cancellation was recorded/);
+ assert.equal(partial.calls.length,0);
 });
 
 test('admin refund requires explicit confirmation, refuses new refunds after partial/pending, and records a full provider refund',async()=>{
@@ -311,11 +417,26 @@ test('a repeated submission never opens a second payment and an uncertain result
  const unbound=dbMock({bind:()=>({error:{code:'XX000'}})});
  assert.equal((await flow.start(unbound,invoice,account,config,body,{id:'u1'},env,created,async()=>{})).state,'unknown');
 });
-test('reconciling an unbound attempt re-asks for the same payment instead of opening another path to charge',async()=>{
+test('a verified deterministic Stripe rejection is declined while malformed, mismatched, and uncertain failures stay unresolved',async()=>{
+ const rejected={code:'payment_not_created',orderId:invoice.id,amountCents:invoice.total_cents,currency:'usd',livemode:true,accountId:'acct_fixture000001'};
+ for(const [delta,httpStatus,expected] of [[{},422,'declined'],[{},500,'unknown'],[{orderId:attempt.id},422,'unknown'],
+  [{amountCents:1},422,'unknown'],[{livemode:false},422,'unknown'],[{accountId:'invalid'},422,'unknown'],[{code:'timeout'},422,'unknown']]){
+  const db=dbMock();
+  const out=await flow.start(db,invoice,account,config,body,{id:'u1'},env,
+   async()=>({ok:false,status:httpStatus,json:async()=>({...rejected,...delta})}),async()=>{});
+  assert.equal(out.state,expected);assert.equal(out.redirect_url,null);
+  assert.equal(db.calls.at(-1).args.p_outcome,expected);
+  if(expected==='declined'){
+   assert.match(db.calls.at(-1).args.p_event,/create-rejected:.*:acct_fixture000001$/);
+   assert.equal(db.calls.at(-1).args.p_error,'pure_gateway_not_created');
+  }
+ }
+});
+test('reconciling an unbound attempt reads the original payment instead of reusing an expired create idempotency key',async()=>{
  const stuck={...attempt,state:'unknown',provider_session_id:null,redirect_url:null},db=dbMock({attempts:[stuck]}),seen=[];
- const fetchImpl=async(url,opts)=>{seen.push(url);return url.endsWith('/create')?created():{ok:true,status:200,json:async()=>paid};};
+ const fetchImpl=async(url,opts)=>{seen.push(url);return url.endsWith('/lookup')?reply(lookupFacts(reversalPaid))():reply(reversalPaid)();};
  const out=await flow.settle(db,stuck,env,fetchImpl,{finish:finisher([]),invoice,recover:true});
- assert.deepEqual(seen,['https://pay.example.test/api/payments/create','https://pay.example.test/api/payments/status']);
+ assert.deepEqual(seen,['https://pay.example.test/api/payments/lookup','https://pay.example.test/api/payments/status']);
  assert.equal(out.confirmed,true);assert.equal(db.calls[0].name,'commerce_bind_pure_gateway_session');
  const idle=await flow.settle(dbMock(),stuck,env,never=>{throw Error('no network without recover');},{finish:finisher([])});
  assert.equal(idle.pending,true);

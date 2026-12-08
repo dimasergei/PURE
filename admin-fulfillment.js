@@ -754,19 +754,30 @@ function cardActions(pay,row,data){
  const statusMessages={awaiting_payment:'Stripe reports that payment is still pending.',paid:'Stripe payment verified.',
   canceled:'Stripe payment and PURE order canceled.',refund_pending:'Stripe is processing this refund.',
   refund_review:'Stripe reports a refund that needs review.',refunded:'Full Stripe refund confirmed and recorded in PURE.',
+  test_payment:'This is a verified Stripe test payment. Use Cancel test order to close it.',
+  test_canceled:'Test order canceled. No live payment or refund was recorded.',
+  payment_not_found:'No matching payment was found in Stripe. The original account needs reconciliation before this older order can be closed.',
   review:'The Stripe payment needs review before PURE can update the order.'};
  const run=async body=>{
-  const result=await write(body);
+  let result;
+  try{result=await write(body)}
+  catch(error){
+   // Verification may discover and record a paid order before refusing an unpaid
+   // cancellation. Show its current controls immediately instead of stale ones.
+   await session.refresh().catch(()=>{});
+   throw error;
+  }
   await session.refresh();
   const status=result.payment_state||(result.status==='void'?'canceled':result.status==='refunded'?'refunded':null);
   session.notice(statusMessages[status]||'Payment record refreshed.');
  };
- if(attempt?.error_code==='pure_gateway_test_payment')
-  pay.append(el('p','This payment was created in Stripe test mode. It needs sandbox verification before the order can be closed.','uc-hint'));
+ const testPayment=attempt?.state==='review'&&attempt.error_code==='pure_gateway_test_payment';
+ if(testPayment)
+  pay.append(el('p','Stripe previously verified this as a test payment. You can close the test order here; no live refund is needed.','uc-hint'));
  if(attempt&&['accepted','paid','processing','shipped','delivered'].includes(order.status))
   pay.append(btn('Sync Stripe status',()=>run({action:'reconcile_card_order',id,version})));
- if(order.status==='accepted')pay.append(btn('Cancel unpaid order',async()=>{
-  if(!window.confirm(`Cancel ${ref(row)} and close its unpaid Stripe payment?`))return;
+ if(order.status==='accepted')pay.append(btn(testPayment?'Cancel test order':'Cancel unpaid order',async()=>{
+  if(!window.confirm(testPayment?`Cancel test order ${ref(row)}? No live payment or refund will be recorded.`:`Cancel ${ref(row)}? Stripe will be checked automatically before its unpaid payment is closed.`))return;
   await run({action:'cancel_order',id,confirm_unpaid:true});
  },'uc-danger'));
  if(['paid','processing','shipped','delivered'].includes(order.status)&&order.total_cents>0&&attempt)

@@ -12,6 +12,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../supabase/migrations',na
 const migration='20261125000100_pure_gateway_card_route.sql';
 const cardTestMigration='20261125223346_one_use_card_test_coupon.sql';
 const reversalMigration='20261126011403_verified_pure_gateway_reversals.sql';
+const cancellationRecoveryMigration='20261208200627_verified_card_cancellation_recovery.sql';
 const guestMigration='20261126013508_guest_checkout.sql';
 const guestPaymentsMigration='20261126024818_guest_interac_and_crypto.sql';
 const directUsdcNetworksMigration='20261126032739_direct_usdc_networks.sql';
@@ -253,6 +254,7 @@ test('the pure_gateway card route is registered, priced and settled atomically i
    assert.equal((await place(await make())).status,'accepted');
   });
   await db.exec(read(reversalMigration));
+  await db.exec(read(cancellationRecoveryMigration));
   await db.exec(read(guestMigration));
   await t.test('a guest can place and pay for a Card order without an auth user or account rewards',async()=>{
    const order=await make({products:[catalog[0]]});
@@ -369,6 +371,56 @@ test('the pure_gateway card route is registered, priced and settled atomically i
    const current=await load(order.id);
    await assert.rejects(rpc('commerce_admin_fulfill_order',[order.id,{version:current.version,action:'update_order',status:'processing',note:'Should never resume shipping'}]),/./);
    assert.equal((await db.query("select count(*)::int n from commerce_events where invoice_id=$1 and action='card_gateway_refund_verified'",[order.id])).rows[0].n,1);
+  });
+
+  await t.test('fresh terminal cancellation proof resolves sticky review and unknown states without weakening the ordinary recorder',async()=>{
+   for(const state of ['review','unknown']){
+    const {order,attempt,session,canceled}=await reverseFixture('recovery'+state);
+    await finish(attempt.id,'initial-'+state+':'+session,state,null,null,null,'fixture_'+state);
+    assert.equal((await finish(attempt.id,'stale-decline:'+session,'declined',null,null,null,'stale')).state,state);
+    await assert.rejects(rpc('commerce_apply_pure_gateway_cancellation',
+     [order.id,attempt.id,order.customer,tag,{...canceled,amountReceived:1},'admin:unpaid-cancellation']),/canceled and unpaid/);
+    assert.equal((await attemptRow(attempt.id)).state,state);
+    const result=await rpc('commerce_apply_pure_gateway_cancellation',
+     [order.id,attempt.id,order.customer,tag,canceled,'admin:unpaid-cancellation']);
+    assert.equal(result.status,'void');assert.equal((await attemptRow(attempt.id)).state,'declined');
+    assert.equal((await db.query('select count(*)::int n from commerce_receipts where invoice_id=$1',[order.id])).rows[0].n,0);
+   }
+  });
+
+  await t.test('only a previously verified test-mode event permits admin test cleanup, with no receipt or invented refund',async()=>{
+   const {order,attempt,session}=await reverseFixture('sandboxcleanup');
+   const close=(actor='admin:unpaid-cancellation',account=tag)=>rpc('commerce_cancel_verified_test_order',
+    [order.id,attempt.id,order.customer,account,actor]);
+   await finish(attempt.id,'unrelated-review:'+session,'review',null,null,null,'pure_gateway_test_payment');
+   await assert.rejects(close(),/not verified as a test-only payment/,'an error flag alone is not proof');
+   await finish(attempt.id,'pure-gateway-review:'+session+':pure_gateway_test_payment','review',null,null,null,'pure_gateway_test_payment');
+   await assert.rejects(close('customer:'+order.customer),/Only the administrator/);
+   await assert.rejects(close('admin:unpaid-cancellation','f'.repeat(64)),/not verified/);
+   await db.exec('begin');
+   try{
+    await db.query("insert into commerce_receipts(id,invoice_id,kind,method_id,external_reference,amount_cents,currency,actor) values($1,$2,'payment',$3,'live-receipt-proof',50,'USD','fixture')",
+     [randomUUID(),order.id,route.id]);
+    await assert.rejects(close(),/not verified as a test-only payment/,'any real receipt blocks test cleanup');
+   }finally{await db.exec('rollback');}
+   await db.exec('begin');
+   try{
+    await db.query("insert into commerce_gateway_attempts(id,invoice_id,method_id,provider,mode,account_tag,operation,amount_cents,currency,state) values($1,$2,$3,'pure_gateway','live',$4,'refund',$5,'USD','unknown')",
+     [randomUUID(),order.id,route.id,tag,order.total_cents]);
+    await assert.rejects(close(),/another payment state/,'an unresolved separate attempt blocks cleanup');
+   }finally{await db.exec('rollback');}
+   assert.equal((await load(order.id)).status,'accepted');
+   assert.equal((await close()).payment_state,'test_canceled');
+   assert.equal((await load(order.id)).status,'void');
+   assert.equal((await attemptRow(attempt.id)).error_code,'pure_gateway_test_payment_canceled');
+   assert.equal((await close()).replayed,true);
+   assert.equal((await db.query('select count(*)::int n from commerce_receipts where invoice_id=$1',[order.id])).rows[0].n,0);
+   const audit=(await db.query("select details from commerce_events where invoice_id=$1 and action='card_gateway_test_order_canceled'",[order.id])).rows;
+   assert.equal(audit.length,1);assert.equal(audit[0].details.live_refund_issued,false);
+   const rights=(await db.query(`select has_function_privilege('anon','public.commerce_cancel_verified_test_order(uuid,uuid,uuid,text,text)','execute') as anonymous,
+    has_function_privilege('authenticated','public.commerce_cancel_verified_test_order(uuid,uuid,uuid,text,text)','execute') as signed_in,
+    has_function_privilege('service_role','public.commerce_cancel_verified_test_order(uuid,uuid,uuid,text,text)','execute') as backend`)).rows[0];
+   assert.deepEqual(rights,{anonymous:false,signed_in:false,backend:true});
   });
 
   await t.test('external refunds can reconcile before payment delivery without queueing a paid confirmation',async()=>{

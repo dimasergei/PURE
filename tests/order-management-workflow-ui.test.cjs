@@ -50,6 +50,27 @@ test('paid card orders confirm the exact amount before an actual Stripe refund',
  assert.deepEqual(ctx.writes(),[{action:'refund_card_order',id,version:7,confirm_full_refund:true}]);
  assert.match(ctx.w.document.querySelector('dialog [data-unified-message]').textContent,/Stripe is processing this refund/);
 });
+test('verified test orders can be canceled directly with no sandbox verification loop',async t=>{
+ const ctx=await setup(t,fixture('accepted',{card_gateway:true,card_reversals:true,card_attempt:{state:'review',error_code:'pure_gateway_test_payment'}}),
+  ()=>({status:'void',payment_state:'test_canceled'}));
+ assert.equal(ctx.button('Cancel unpaid order'),undefined);
+ assert.doesNotMatch(ctx.w.document.querySelector('dialog').textContent,/needs sandbox verification/);
+ ctx.w.confirm=message=>{assert.match(message,/Cancel test order.*No live payment or refund/);return true;};
+ await ctx.button('Cancel test order').onclick();
+ assert.deepEqual(ctx.writes(),[{action:'cancel_order',id,confirm_unpaid:true}]);
+ assert.match(ctx.w.document.querySelector('dialog [data-unified-message]').textContent,/Test order canceled.*No live payment or refund/);
+});
+test('a cancellation discovering a paid order refreshes the available actions before displaying the refund requirement',async t=>{
+ const data=fixture('accepted',{card_gateway:true,card_reversals:true,card_attempt:{state:'unknown'}});
+ const ctx=await setup(t,data,()=>{
+  data.detail.order.status='paid';data.detail.card_attempt.state='paid';
+  throw Error('Stripe shows that the card payment was received. A paid order requires a refund.');
+ });
+ await ctx.button('Cancel unpaid order').onclick();
+ assert.equal(ctx.button('Cancel unpaid order'),undefined);
+ assert.ok(ctx.button('Issue full card refund'));
+ assert.match(ctx.w.document.querySelector('dialog [data-unified-message]').textContent,/paid order requires a refund/);
+});
 test('payment action verifies confirmation and retains receipt across a failed retry',async t=>{
  let attempts=0;const ctx=await setup(t,fixture('accepted',{manual_payment_allowed:true}),()=>{attempts++;if(attempts===1)throw Error('Temporary connection failure');return{saved:true}}),f=ctx.form('Confirm received bank payment');field(f,'bank_reference','BANK-EXAMPLE-123');
  await submit(f);assert.equal(ctx.writes().length,0);assert.match(ctx.w.document.querySelector('[data-unified-message]').textContent||ctx.w.document.querySelector('dialog').textContent,/Verify received funds first/);
