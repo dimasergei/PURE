@@ -4,10 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
+const { productTitle } = require('./lib/product-static-content.cjs');
 
 const pages = {
   '/': [
-    'Research Peptides & Laboratory Supplies',
+    'Research Peptides & Lab Supplies in Waterloo',
     'PURE is a research peptide supplier in Waterloo, Ontario. Explore laboratory compounds, compare vial sizes and review supplier certificates of analysis.'
   ],
   '/shop': [
@@ -285,7 +286,7 @@ function buildHeadSEO(out, site) {
       const label = product
         ? product.name + (product.variants.length === 1 ? ' ' + product.variants[0].size : '')
         : pages[route][0];
-      const title = route === '/' ? site.name + ' — ' + label : label + ' | ' + site.name;
+      const title = product ? productTitle(product,site.name) : route === '/' ? site.name + ' — ' + label : label + ' | ' + site.name;
       const description = product
         ? product.name + ' in PURE’s laboratory research catalog. ' + product.blurb + ' Sizes: ' + product.variants.map(v => v.size).join(', ') + '.'
         : pages[route][1];

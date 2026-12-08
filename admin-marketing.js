@@ -16,6 +16,9 @@
   let revision=0,remoteReady=false,syncTimer=null,syncRunning=false,syncQueued=false;
   let workspaceOpening=null,workspaceEpoch=0;
   let instagram={connected:false,credentials_configured:false},igMessages=[];
+  let engine={available:false,search_available:false},mailbox={connected:false,sending_enabled:false};
+  let discoveryResults=[],discovering=false,emailThreads=[],emailThread=null,emailLoading=false,emailOpening=0;
+  let draftSendRequest=null,replySendRequest=null,emailSending=false,pendingMailConfirmation=null;
   let igMedia={};
   let igMediaStatus={};
   const igMediaChecked=new Set();
@@ -52,6 +55,12 @@
     v.platform=['Instagram','TikTok','YouTube','Other'].includes(v.platform)?v.platform:'Other';
     v.url=safeURL(v.url);
     v.draft=clean(input.draft,6000);
+    v.draft_subject=clean(input.draft_subject,200);
+    v.source_url=safeURL(input.source_url);
+    v.source_title=clean(input.source_title,250);
+    v.source_excerpt=clean(input.source_excerpt,1500);
+    v.discovered_at=clean(input.discovered_at,40);
+    v.contact_verified=input.contact_verified===true;
     return v;
   }
   function save(){
@@ -89,6 +98,293 @@
   }
   function notice(message,error=false){const el=$('mk-alert');el.textContent=message||'';el.style.color='#111111';el.style.fontWeight=error?'800':'600';}
   function elem(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
+  function sourceLabel(value){try{return new URL(value).hostname.replace(/^www\./,'');}catch{return 'Source';}}
+  function sourceLink(lead){
+    const url=safeURL(lead.source_url);if(!url)return null;
+    const link=elem('a',lead.source_title||sourceLabel(url),'mk-discovery-source');
+    link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;
+  }
+  function discoveredMatch(candidate){
+    return data.leads.find(lead=>(candidate.email&&lead.email.toLowerCase()===candidate.email.toLowerCase())||(candidate.url&&lead.url===candidate.url)||(candidate.source_url&&lead.source_url===candidate.source_url&&lead.name.toLowerCase()===candidate.name.toLowerCase()));
+  }
+  function addDiscovered(candidate,openDraft=false){
+    let lead=discoveredMatch(candidate);
+    if(!lead){
+      if(!candidate.name||!safeURL(candidate.source_url)){notice('This result needs a public source before it can be saved.',true);return;}
+      if(data.leads.length>=5000){notice('The workspace has reached 5,000 prospects. Export or remove old records before adding more.',true);return;}
+      lead=normalize({...candidate,id:uid(),stage:'New',platform:candidate.platform||'Other'});
+      data.leads.push(lead);
+      if(!save())return;
+      render();notice('Added '+lead.name+' to prospects with its source.');
+    }
+    renderDiscovery();if(openDraft)draft(lead.id);
+  }
+  function renderDiscovery(){
+    const root=$('mk-discovery-results');root.replaceChildren();
+    for(const lead of discoveryResults){
+      const card=elem('article',undefined,'mk-discovery-result');
+      card.append(elem('h3',lead.name||'Business result'));
+      if(lead.niche)card.append(elem('p',lead.niche,'mk-muted'));
+      if(lead.source_excerpt)card.append(elem('p',lead.source_excerpt,'mk-muted'));
+      const evidence=sourceLink(lead);if(evidence)card.append(evidence);
+      const contact=elem('div',undefined,'mk-discovery-meta');
+      contact.append(elem('span',lead.email||'No public email found'));
+      if(lead.email)contact.append(elem('span',lead.contact_verified?'Email found on source':'Contact needs verification'));
+      card.append(contact);
+      const actions=elem('div',undefined,'mk-dialog-actions');
+      const exists=discoveredMatch(lead);
+      const saveButton=elem('button',exists?'Saved':'Save prospect','mk-button mk-outline');saveButton.type='button';saveButton.disabled=Boolean(exists)||!evidence;saveButton.addEventListener('click',()=>addDiscovered(lead));
+      const draftButton=elem('button',exists?'Draft outreach':'Save & draft','mk-button');draftButton.type='button';draftButton.disabled=!evidence;draftButton.addEventListener('click',()=>addDiscovered(lead,true));
+      actions.append(saveButton,draftButton);card.append(actions);root.append(card);
+    }
+  }
+  function renderDraftEvidence(lead){
+    const root=$('mk-draft-evidence');root.replaceChildren();
+    const source=sourceLink(lead);if(source)root.append(source);
+    if(lead.source_excerpt)root.append(elem('p',lead.source_excerpt,'mk-muted'));
+    if(lead.email)root.append(elem('p',lead.contact_verified?'Contact was found in the linked public source.':'Verify the contact and business fit before sending.','mk-muted'));
+  }
+  function applyEngineStatus(status){
+    engine=status.engine||{available:status.ai_enabled===true,search_available:false};
+    mailbox=status.email||{connected:false,sending_enabled:false};
+    aiAvailable=engine.available===true;
+    const configured=Array.isArray(engine.providers)?engine.providers.filter(provider=>provider.configured):[];
+    $('mk-engine-status').textContent=aiAvailable?'Automatic AI':'AI not connected';
+    $('mk-engine-status').title=configured.map(provider=>provider.name||provider.id).join(', ');
+    $('mk-ai-state').textContent=aiAvailable?'Automatic selection from configured Studio providers':(engine.reason||'Not configured — editable templates available');
+    $('mk-find-leads').disabled=discovering||!aiAvailable||engine.search_available!==true;
+    $('mk-discovery-help').textContent=!aiAvailable?(engine.reason||'Connect an AI provider in Studio to find and qualify prospects.'):engine.search_available!==true?'Connect web search in Studio to find sourced prospects.':'Uses your configured Studio providers and '+(engine.search_name||'web search')+'. No message is sent during discovery.';
+    renderMailboxStatus();
+  }
+  function modelLabel(result){return [clean(result.provider,80),clean(result.model,150)].filter(Boolean).join(' · ');}
+  async function discoverLeads(event){
+    event.preventDefault();if(discovering)return;
+    const location=clean($('mk-discovery-location').value,180),business_type=clean($('mk-discovery-business').value,180),query=clean($('mk-discovery-query').value,500);
+    if(!location||!business_type){$('mk-discovery-status').textContent='Enter a location and the type of prospect you want to find.';return;}
+    const epoch=workspaceEpoch;discovering=true;$('mk-find-leads').disabled=true;$('mk-find-leads').textContent='Finding leads…';
+    $('mk-discovery-status').textContent='Searching public sources and checking prospect details…';
+    try{
+      const result=await endpoint({action:'discover',location,business_type,query,limit:8});
+      if(epoch!==workspaceEpoch)return;
+      discoveryResults=(Array.isArray(result.leads)?result.leads:[]).filter(lead=>lead&&clean(lead.name,150)&&safeURL(lead.source_url)).slice(0,30).map(normalize);
+      renderDiscovery();
+      const notes=(Array.isArray(result.notes)?result.notes:[]).map(note=>clean(note,300)).filter(Boolean).join(' ');
+      $('mk-discovery-status').textContent=(discoveryResults.length?discoveryResults.length+' sourced results. Choose which prospects to keep.':'No sourced prospects were returned. Try a broader location or a more specific business type.')+(notes?' '+notes:'');
+      $('mk-engine-status').title=modelLabel(result)||$('mk-engine-status').title;
+    }catch(error){if(epoch===workspaceEpoch)$('mk-discovery-status').textContent=error.message;}
+    finally{discovering=false;if(epoch===workspaceEpoch){$('mk-find-leads').textContent='Find leads';$('mk-find-leads').disabled=!aiAvailable||engine.search_available!==true;}}
+  }
+  function emailAddress(value){
+    const found=String(value||'').match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?\.[A-Z]{2,}/i);
+    return found?found[0].slice(0,254):'';
+  }
+  function renderMailboxStatus(){
+    const connected=mailbox.connected===true;
+    $('mk-email-status').textContent=connected?('Connected'+(mailbox.account?' · '+clean(mailbox.account,254):'')+(mailbox.sending_enabled?'':' · Read access')):(mailbox.reason||'No mailbox connected.');
+    $('mk-mail-settings-status').textContent=connected?(mailbox.sending_enabled?'Connected for reading and reviewed sending':'Connected for reading only'):(mailbox.reason||'Not connected');
+    $('mk-email-connect').hidden=connected;
+    $('mk-email-refresh').disabled=!connected||emailLoading;
+    updateEmailActions();
+  }
+  function updateEmailActions(){
+    const canSend=mailbox.connected===true&&mailbox.sending_enabled===true&&!emailSending&&!pendingMailConfirmation;
+    const draftEmail=emailAddress($('mk-draft-recipient').value);
+    const draftValid=Boolean(draftEmail)&&draftEmail===$('mk-draft-recipient').value.trim()&&Boolean($('mk-draft-subject').value.trim())&&Boolean($('mk-draft-output').value.trim());
+    $('mk-send-email').disabled=!canSend||!draftValid;
+    $('mk-draft-mail-status').textContent=mailbox.connected?(mailbox.sending_enabled?'The recipient, subject, and message above will be sent when you choose Send reviewed email.':(mailbox.reason||'This mailbox has read access only. Enable sending in Studio to send here.')):(mailbox.reason||'Connect a mailbox in Studio to send reviewed email here.');
+    const replyEmail=emailAddress($('mk-email-reply-to').value);
+    const replyValid=Boolean(replyEmail)&&replyEmail===$('mk-email-reply-to').value.trim()&&Boolean($('mk-email-reply-subject').value.trim())&&Boolean($('mk-email-reply').value.trim());
+    $('mk-email-send').disabled=!canSend||!emailThread||!replyValid;
+    $('mk-email-draft').disabled=!aiAvailable||!emailThread||emailSending;
+  }
+  function displayTime(value){const date=new Date(value);return Number.isNaN(date.getTime())?clean(value,100):date.toLocaleString();}
+  async function mailRequest(body,onResult,statusElement){
+    const epoch=workspaceEpoch;
+    const result=await endpoint(body);
+    if(epoch!==workspaceEpoch)return;
+    if(result.pending===true){showMailConfirmation(result,onResult,statusElement,epoch);return;}
+    if(result.cancelled===true){clearCancelledSend(body.request_id);statusElement.textContent='Mailbox request cancelled.';updateEmailActions();return;}
+    await onResult(result);
+  }
+  function clearCancelledSend(requestId){
+    if(draftSendRequest?.payload.request_id===requestId)draftSendRequest=null;
+    if(replySendRequest?.payload.request_id===requestId)replySendRequest=null;
+  }
+  function showMailConfirmation(result,onResult,statusElement,epoch){
+    let dialog=$('mk-mail-confirmation');
+    if(!dialog){dialog=elem('dialog',undefined,'mk-dialog');dialog.id='mk-mail-confirmation';dialog.setAttribute('aria-labelledby','mk-mail-confirmation-title');document.body.append(dialog);}
+    dialog.replaceChildren();
+    const form=elem('form'),head=elem('div',undefined,'mk-dialog-head');
+    const title=elem('h2','Mailbox confirmation');title.id='mk-mail-confirmation-title';head.append(title);form.append(head);
+    const supplied=result.provider_confirmation||{},forms=Array.isArray(supplied.forms)?supplied.forms:[];
+    const provider=clean(supplied.provider,100);
+    form.append(elem('p',(provider?provider+': ':'')+'Your mailbox provider needs a response before this request can continue.','mk-muted'));
+    const selections=[];let supported=forms.length>0;
+    for(const item of forms){
+      const group=elem('section');if(item.message)group.append(elem('p',clean(item.message,6000)));
+      const schema=item.schema||{},required=Array.isArray(schema.required)?schema.required:[],properties=schema.properties||{};
+      if(!item.id||!required.length)supported=false;
+      for(const field of required){
+        const definition=properties[field]||{},choices=Array.isArray(definition.enum)?definition.enum:[];
+        if(!choices.length){supported=false;continue;}
+        const label=elem('label',definition.title||field),select=elem('select');select.required=true;
+        select.append(new Option('Choose a response',''));
+        choices.forEach((choice,index)=>select.append(new Option(String(definition.enumNames?.[index]??choice),String(index))));
+        label.append(select);group.append(label);selections.push({formId:item.id,field,choices,select});
+      }
+      form.append(group);
+    }
+    const expiresAt=result.expires_at||supplied.expires_at;
+    if(expiresAt)form.append(elem('p','Request expires '+displayTime(expiresAt)+'.','mk-muted'));
+    const status=elem('p',supported?'Choose the response supplied by your mailbox provider.':'This page cannot display the requested confirmation. Cancel and check the mailbox connection in Studio.','mk-muted');status.setAttribute('role','status');form.append(status);
+    const actions=elem('div',undefined,'mk-dialog-actions'),cancel=elem('button','Cancel request','mk-button mk-outline'),submit=elem('button','Continue','mk-button');
+    cancel.type='button';submit.type='submit';submit.disabled=!supported;actions.append(cancel,submit);form.append(actions);dialog.append(form);
+    const request={request_id:result.request_id,epoch,forms,onResult,statusElement};pendingMailConfirmation=request;updateEmailActions();
+    const respond=async cancelled=>{
+      if(pendingMailConfirmation!==request||epoch!==workspaceEpoch)return;
+      const responses={};
+      for(const item of forms)responses[item.id]=cancelled?{action:'cancel'}:{action:'accept',content:{}};
+      if(!cancelled){
+        for(const selection of selections){
+          if(selection.select.value===''){selection.select.reportValidity();return;}
+          responses[selection.formId].content[selection.field]=selection.choices[Number(selection.select.value)];
+        }
+      }
+      submit.disabled=true;cancel.disabled=true;status.textContent=cancelled?'Cancelling the mailbox request…':'Submitting your response to the mailbox provider…';
+      try{
+        const reply=await endpoint({action:'email_confirm',request_id:request.request_id,responses});
+        if(epoch!==workspaceEpoch)return;
+        if(cancelled&&reply.cancelled!==true)throw Error('The mailbox did not confirm cancellation. Check the request status before trying again.');
+        pendingMailConfirmation=null;dialog.close();
+        if(reply.cancelled===true){clearCancelledSend(request.request_id);statusElement.textContent='Mailbox request cancelled.';updateEmailActions();return;}
+        if(reply.pending===true){showMailConfirmation(reply,onResult,statusElement,epoch);return;}
+        await onResult(reply);updateEmailActions();
+      }catch(error){if(epoch===workspaceEpoch){status.textContent=error.message;submit.disabled=!supported;cancel.disabled=false;}}
+    };
+    form.addEventListener('submit',event=>{event.preventDefault();void respond(false);});
+    cancel.addEventListener('click',()=>void respond(true));
+    dialog.oncancel=event=>{event.preventDefault();void respond(true);};
+    statusElement.textContent='Your mailbox provider is waiting for a response.';
+    if(!dialog.open)dialog.showModal();
+  }
+  function renderEmailThreads(){
+    const root=$('mk-email-threads');root.replaceChildren();
+    if(!emailThreads.length){root.append(elem('p','No messages returned. Refresh to check for new mail.','mk-muted'));return;}
+    for(const thread of emailThreads){
+      const button=elem('button',undefined,'mk-email-thread');button.type='button';button.setAttribute('aria-pressed',String(thread.id===emailThread?.id));
+      button.append(elem('strong',thread.subject||'No subject'),elem('span',thread.from||''),elem('span',thread.snippet||''));
+      if(thread.date)button.append(elem('small',displayTime(thread.date)));
+      if(thread.unread)button.append(elem('small','Unread'));
+      button.addEventListener('click',()=>void openEmailThread(thread.id));root.append(button);
+    }
+  }
+  async function loadEmailInbox(){
+    if(emailLoading||mailbox.connected!==true)return;
+    const epoch=workspaceEpoch;emailLoading=true;renderMailboxStatus();$('mk-email-status').textContent='Reading the connected mailbox…';
+    try{
+      await mailRequest({action:'email_inbox'},result=>{
+        if(epoch!==workspaceEpoch)return;
+        emailThreads=(Array.isArray(result.threads)?result.threads:[]).filter(thread=>typeof thread.id==='string').slice(0,100);
+        renderEmailThreads();$('mk-email-status').textContent=emailThreads.length+' conversations loaded'+(mailbox.account?' · '+clean(mailbox.account,254):'')+'.'+(result.truncated?' This is a shortened inbox view. Open your mailbox for the complete list.':'');
+      },$('mk-email-status'));
+    }catch(error){if(epoch===workspaceEpoch)$('mk-email-status').textContent=error.message;}
+    finally{emailLoading=false;if(epoch===workspaceEpoch)$('mk-email-refresh').disabled=mailbox.connected!==true;}
+  }
+  async function refreshConnections(){
+    const epoch=workspaceEpoch,button=$('mk-refresh-connections');button.disabled=true;
+    try{
+      const status=await endpoint();if(epoch!==workspaceEpoch)return;
+      applyEngineStatus(status);instagram=status.instagram||{connected:false};igMessages=Array.isArray(status.instagram_messages)?status.instagram_messages:[];renderInstagram();notice('AI, search, email, and Instagram connection status refreshed.');
+    }catch(error){if(epoch===workspaceEpoch)notice(error.message,true);}
+    finally{if(epoch===workspaceEpoch)button.disabled=false;}
+  }
+  async function openEmailThread(id){
+    const epoch=workspaceEpoch,ticket=++emailOpening;emailThread=null;replySendRequest=null;
+    $('mk-email-detail').replaceChildren(elem('p','Loading conversation…','mk-muted'));$('mk-email-compose').hidden=true;updateEmailActions();
+    try{
+      await mailRequest({action:'email_thread',thread_id:id},result=>{
+        if(epoch!==workspaceEpoch||ticket!==emailOpening)return;
+        if(!result.thread||!Array.isArray(result.thread.messages))throw Error('The mailbox did not return this conversation.');
+        emailThread=result.thread;renderEmailThreads();renderEmailThread();
+      },$('mk-email-status'));
+    }catch(error){if(epoch===workspaceEpoch&&ticket===emailOpening)$('mk-email-detail').replaceChildren(elem('p',error.message,'mk-muted'));}
+  }
+  function renderEmailThread(){
+    const root=$('mk-email-detail');root.replaceChildren();if(!emailThread)return;
+    root.append(elem('h3',emailThread.subject||'No subject'));
+    if(emailThread.truncated){
+      const note=elem('p','This conversation is shortened. Review the full conversation in your mailbox before replying.','mk-info');
+      const url=safeURL(emailThread.url);
+      if(url){const link=elem('a','Open original conversation');link.href=url;link.target='_blank';link.rel='noopener noreferrer';note.append(document.createTextNode(' '),link);}
+      root.append(note);
+    }
+    for(const message of emailThread.messages){
+      const article=elem('article',undefined,'mk-entry');article.append(elem('strong',clean(message.from,500)),elem('small','To: '+clean(Array.isArray(message.to)?message.to.join(', '):message.to,500)+(message.date?' · '+displayTime(message.date):'')),elem('p',clean(message.body,50000)));root.append(article);
+    }
+    const account=emailAddress(mailbox.account).toLowerCase();
+    const incoming=[...emailThread.messages].reverse().find(message=>emailAddress(message.from)&&(message.outgoing===false||(message.outgoing!==true&&account&&emailAddress(message.from).toLowerCase()!==account)));
+    $('mk-email-reply-to').value=incoming?emailAddress(incoming.from):'';
+    $('mk-email-reply-subject').value=/^re:/i.test(emailThread.subject||'')?clean(emailThread.subject,200):'Re: '+clean(emailThread.subject||'Your message',196);
+    $('mk-email-reply').value='';$('mk-email-reply-status').textContent='Review the recipient and reply before sending.';
+    $('mk-email-compose').hidden=false;updateEmailActions();
+  }
+  async function draftEmailReply(){
+    if(!emailThread||!aiAvailable)return;
+    const epoch=workspaceEpoch,id=emailThread.id,button=$('mk-email-draft');button.disabled=true;$('mk-email-reply-status').textContent='Drafting a response from this conversation…';
+    const contact=$('mk-email-reply-to').value,lead=data.leads.find(item=>item.email.toLowerCase()===contact.toLowerCase());
+    const context=(emailThread.truncated?'Partial conversation: earlier or longer messages were omitted.\n\n':'')+emailThread.messages.slice(-4).map(message=>clean(message.from,250)+': '+clean(message.body,1500)).join('\n\n').slice(-5800);
+    try{
+      const result=await endpoint({action:'draft',name:lead?.name||contact||'Correspondent',email:contact,type:'reply',context,style:data.style,notes:lead?.notes||'',source_url:lead?.source_url||'',subject:$('mk-email-reply-subject').value});
+      if(epoch!==workspaceEpoch||emailThread?.id!==id)return;
+      $('mk-email-reply').value=result.draft||'';if(result.subject)$('mk-email-reply-subject').value=clean(result.subject,200);
+      replySendRequest=null;$('mk-email-reply-status').textContent='Reply draft ready for your review. It has not been sent.';
+    }catch(error){if(epoch===workspaceEpoch&&emailThread?.id===id)$('mk-email-reply-status').textContent=error.message;}
+    finally{if(epoch===workspaceEpoch)updateEmailActions();}
+  }
+  function sendPayload(to,subject,body,thread_id,previous){
+    const content={to:clean(to,254),subject:clean(subject,200),body:clean(body,6000),...(thread_id?{thread_id}:{}),reviewed:true};
+    const fingerprint=JSON.stringify(content);
+    return previous?.fingerprint===fingerprint?previous:{fingerprint,payload:{action:'email_send',...content,request_id:uid()}};
+  }
+  function recordEmailSend(lead,payload,result){
+    if(!lead)return;
+    const receipt=typeof result.receipt==='string'?result.receipt:result.receipt?.id||result.receipt?.message_id||'';
+    data.messages.push({id:uid(),lead_id:lead.id,type:'outbound',channel:'email',confirmed:true,provider_receipt:clean(receipt,300),text:clean(payload.subject+'\n\n'+payload.body,4000),at:new Date().toISOString()});
+    lead.draft=payload.body;lead.draft_subject=payload.subject;if(lead.email.toLowerCase()!==payload.to.toLowerCase())lead.contact_verified=false;lead.email=payload.to;
+    if(['New','Qualified','Drafted'].includes(lead.stage))lead.stage='Contacted';lead.updated=new Date().toISOString();save();render();
+  }
+  async function sendDraftEmail(){
+    if($('mk-send-email').disabled||emailSending)return;
+    const lead=find(draftId);if(!lead)return;
+    const epoch=workspaceEpoch;
+    draftSendRequest=sendPayload($('mk-draft-recipient').value,$('mk-draft-subject').value,$('mk-draft-output').value,null,draftSendRequest);
+    const request=draftSendRequest;emailSending=true;updateEmailActions();$('mk-draft-status').textContent='Sending your reviewed email…';
+    try{
+      await mailRequest(request.payload,result=>{
+        if(epoch!==workspaceEpoch)return;
+        if(result.sent!==true)throw Error('The mailbox has not confirmed this email was sent.');
+        recordEmailSend(lead,request.payload,result);draftSendRequest=null;$('mk-draft-dialog').close();notice('Mailbox confirmed email sent to '+request.payload.to+'.');
+      },$('mk-draft-status'));
+    }catch(error){if(epoch===workspaceEpoch)$('mk-draft-status').textContent=error.message+' The send request is preserved; do not resend outside this page unless you verify its status.';}
+    finally{emailSending=false;if(epoch===workspaceEpoch)updateEmailActions();}
+  }
+  async function sendEmailReply(){
+    if($('mk-email-send').disabled||emailSending||!emailThread)return;
+    const epoch=workspaceEpoch,id=emailThread.id;
+    replySendRequest=sendPayload($('mk-email-reply-to').value,$('mk-email-reply-subject').value,$('mk-email-reply').value,id,replySendRequest);
+    const request=replySendRequest;emailSending=true;updateEmailActions();$('mk-email-reply-status').textContent='Sending your reviewed reply…';
+    try{
+      await mailRequest(request.payload,result=>{
+        if(epoch!==workspaceEpoch)return;
+        if(result.sent!==true)throw Error('The mailbox has not confirmed this reply was sent.');
+        const lead=data.leads.find(item=>item.email.toLowerCase()===request.payload.to.toLowerCase());recordEmailSend(lead,request.payload,result);
+        replySendRequest=null;
+        if(emailThread?.id===id){$('mk-email-reply').value='';$('mk-email-reply-status').textContent='Mailbox confirmed your reply was sent. Refresh the inbox to read new messages.';}
+        notice('Mailbox confirmed reply sent to '+request.payload.to+'.');
+      },$('mk-email-reply-status'));
+    }catch(error){if(epoch===workspaceEpoch)$('mk-email-reply-status').textContent=error.message+' Retrying here uses the same send request.';}
+    finally{emailSending=false;if(epoch===workspaceEpoch)updateEmailActions();}
+  }
   async function endpoint(body,path='/api/customer-config?marketing=admin'){
     const opt={method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{}};
     if(body)opt.body=JSON.stringify(body);
@@ -99,14 +395,13 @@
     return payload;
   }
   function showApp(){loggedIn=true;$('mk-login').hidden=true;$('mk-app').hidden=false;$('mk-style').value=data.style;render();notice('');}
-  function showLogin(message){loggedIn=false;remoteReady=false;clearTimeout(syncTimer);workspaceEpoch++;workspaceOpening=null;$('mk-app').hidden=true;$('mk-login').hidden=false;if(message){$('mk-login-error').hidden=false;$('mk-login-error').textContent=message;}}
+  function showLogin(message){loggedIn=false;remoteReady=false;clearTimeout(syncTimer);workspaceEpoch++;workspaceOpening=null;emailOpening++;emailThread=null;emailThreads=[];discoveryResults=[];draftSendRequest=null;replySendRequest=null;pendingMailConfirmation=null;emailSending=false;$('mk-discovery-results').replaceChildren();$('mk-email-threads').replaceChildren();$('mk-email-detail').replaceChildren();$('mk-email-compose').hidden=true;$('mk-draft-dialog').close();$('mk-mail-confirmation')?.close();$('mk-app').hidden=true;$('mk-login').hidden=false;if(message){$('mk-login-error').hidden=false;$('mk-login-error').textContent=message;}}
   async function loadWorkspace(){
     const ticket=workspaceEpoch;
     try{
       const status=await endpoint();
       if(ticket!==workspaceEpoch||!window.PureAdminAuth.authenticated)return;
-      aiAvailable=status.ai_enabled===true;
-      $('mk-ai-state').textContent=aiAvailable?'Available — draft review required':'Not configured — editable templates available';
+      applyEngineStatus(status);
       const cached=data;
       const remote=status.workspace;
       if(remote&&Array.isArray(remote.leads)&&Array.isArray(remote.messages)){
@@ -163,7 +458,7 @@
     tbody.replaceChildren();
     if(!leads.length){
       const row=elem('tr');
-      const message=elem('td',data.leads.length?'No matching prospects.':'Add your first prospect or import a CSV.','mk-prospect-empty');
+      const message=elem('td',data.leads.length?'No matching prospects.':'Find leads above, add a prospect, or import a CSV.','mk-prospect-empty');
       message.colSpan=6;
       row.append(message);
       tbody.append(row);
@@ -172,7 +467,7 @@
       const row=elem('tr',undefined,'mk-prospect');
       const name=lead.name||'Unnamed';
       const contact=lead.handle||lead.email;
-      const count=fmt(lead.followers);
+      const count=lead.followers>0?fmt(lead.followers):'—';
 
       const identity=elem('td',undefined,'mk-prospect-identity');
       identity.append(elem('span',name,'mk-name'));
@@ -185,8 +480,12 @@
       const platform=elem('td',lead.platform,'mk-prospect-platform');
       const followers=elem('td',count,'mk-prospect-followers');
       const mobileMeta=elem('span',undefined,'mk-prospect-meta');
-      mobileMeta.append(elem('span',lead.platform),elem('span',count+' followers'));
+      mobileMeta.append(elem('span',lead.platform));if(lead.followers>0)mobileMeta.append(elem('span',count+' followers'));
       identity.append(mobileMeta);
+      if(lead.source_url){
+        const source=elem('a','Source: '+sourceLabel(lead.source_url),'mk-prospect-source');
+        source.href=lead.source_url;source.target='_blank';source.rel='noopener noreferrer';identity.append(source);
+      }
 
       const stageCell=elem('td',undefined,'mk-prospect-stage');
       stageCell.append(elem('span',lead.stage,'mk-stage-label'));
@@ -237,7 +536,7 @@
     if(!records.length){root.append(elem('p','No messages logged for this creator.','mk-muted'));return;}
     for(const m of records){
       const article=elem('article',undefined,'mk-entry');
-      const h=elem('strong',({inbound:'Received',outbound:'Sent manually',note:'Internal note'})[m.type]||'Note');
+      const h=elem('strong',m.channel==='email'&&m.confirmed?'Email sent':({inbound:'Received',outbound:'Sent manually',note:'Internal note'})[m.type]||'Note');
       const time=elem('small',new Date(m.at).toLocaleString());
       const p=elem('p',clean(m.text,4000));article.append(h,time,p);root.append(article);
     }
@@ -264,8 +563,9 @@
   function saveLead(ev){
     ev.preventDefault();
     const id=$('mk-id').value,existing=find(id);
-    const input={id:id||uid(),created:existing?.created||new Date().toISOString(),updated:new Date().toISOString(),draft:existing?.draft||''};
+    const input={...existing,id:id||uid(),created:existing?.created||new Date().toISOString(),updated:new Date().toISOString(),draft:existing?.draft||''};
     for(const f of fields)input[f]=$('mk-'+f).value;
+    if(existing&&existing.email.toLowerCase()!==input.email.toLowerCase())input.contact_verified=false;
     const row=normalize(input);if(!row.name){notice('Creator name is required.',true);return;}
     if(existing){Object.assign(existing,row);}else data.leads.push(row);
     if(save()){render();$('mk-editor').close();notice('Prospect saved.');}
@@ -280,30 +580,36 @@
   }
   function draft(id){
     const lead=find(id);if(!lead)return;
-    draftId=id;
+    draftId=id;draftSendRequest=null;
     $('mk-draft-target').textContent=[lead.name,lead.handle,lead.platform].filter(Boolean).join(' · ');
+    $('mk-draft-recipient').value=lead.email||'';$('mk-draft-subject').value=lead.draft_subject||'PURE partnership inquiry';renderDraftEvidence(lead);
     $('mk-draft-type').value='intro';$('mk-draft-context').value='';$('mk-draft-output').value=lead.draft||'';
     $('mk-generate').disabled=!aiAvailable;
     $('mk-generate').textContent=aiAvailable?'Generate AI draft':'AI draft unavailable';
     $('mk-draft-status').textContent=aiAvailable?'AI drafting available. Review all output before sending.':'AI service not configured. Use the editable template.';
+    updateEmailActions();
     $('mk-draft-dialog').showModal();
   }
-  function manualTemplate(){const lead=find(draftId);if(!lead)return;$('mk-draft-output').value=template(lead,$('mk-draft-type').value,$('mk-draft-context').value);$('mk-draft-status').textContent='Editable template generated locally; no message sent.';}
+  function manualTemplate(){const lead=find(draftId);if(!lead)return;$('mk-draft-output').value=template(lead,$('mk-draft-type').value,$('mk-draft-context').value);$('mk-draft-status').textContent='Editable template generated locally; no message sent.';updateEmailActions();}
   async function generate(e){
     e.preventDefault();
     const lead=find(draftId);if(!lead)return;
     if(!aiAvailable){manualTemplate();return;}
-    const button=$('mk-generate');button.disabled=true;$('mk-draft-status').textContent='Generating…';
+    const button=$('mk-generate'),epoch=workspaceEpoch,id=draftId;button.disabled=true;$('mk-draft-status').textContent='Generating with automatic model selection…';
     try{
-      const response=await endpoint({action:'draft',name:lead.name,handle:lead.handle,niche:lead.niche,notes:lead.notes,platform:lead.platform,type:$('mk-draft-type').value,context:$('mk-draft-context').value,style:data.style});
+      const response=await endpoint({action:'draft',name:lead.name,handle:lead.handle,email:lead.email,niche:lead.niche,notes:lead.notes,platform:lead.platform,type:$('mk-draft-type').value,context:$('mk-draft-context').value,style:data.style,source_url:lead.source_url,source_title:lead.source_title,source_excerpt:lead.source_excerpt,subject:$('mk-draft-subject').value});
+      if(epoch!==workspaceEpoch||id!==draftId)return;
       $('mk-draft-output').value=response.draft||'';
+      if(response.subject)$('mk-draft-subject').value=clean(response.subject,200);
       $('mk-draft-status').textContent='AI draft ready for your review. It has not been sent.';
-    }catch(error){$('mk-draft-status').textContent=error.message+' You can use the template instead.';}
-    finally{button.disabled=false;}
+      $('mk-draft-status').title=modelLabel(response);
+    }catch(error){if(epoch===workspaceEpoch&&id===draftId)$('mk-draft-status').textContent=error.message+' You can use the template instead.';}
+    finally{if(epoch===workspaceEpoch&&id===draftId){button.disabled=!aiAvailable;updateEmailActions();}}
   }
   function saveDraft(){
     const lead=find(draftId);if(!lead)return;
     lead.draft=clean($('mk-draft-output').value,6000);
+    lead.draft_subject=clean($('mk-draft-subject').value,200);
     if(['New','Qualified'].includes(lead.stage))lead.stage='Drafted';
     lead.updated=new Date().toISOString();
     if(save()){render();notice('Draft saved to prospect. Nothing was sent.');$('mk-draft-dialog').close();}
@@ -319,7 +625,7 @@
   }
   function cell(value){let s=String(value??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
   function exportCSV(){
-    const columns=['name','handle','platform','followers','views','stage','email','followup','url','niche','notes'];
+    const columns=['name','handle','platform','followers','views','stage','email','followup','url','niche','notes','source_url','source_title','source_excerpt','discovered_at'];
     const csv=[columns.join(','),...data.leads.map(x=>columns.map(f=>cell(x[f])).join(','))].join('\r\n');
     download('PURE-Marketing-Prospects.csv','\ufeff'+csv,'text/csv;charset=utf-8');
   }
@@ -338,7 +644,7 @@
   function importCSV(raw){
     const rows=parseCSV(raw.replace(/^\ufeff/,''));if(rows.length<2)throw Error('CSV must have a header and at least one creator.');
     const headers=rows.shift().map(s=>s.trim().toLowerCase().replace(/[^a-z0-9]/g,''));
-    const aliases={name:['name','creator','creatorname','full name','account'].map(s=>s.replace(/[^a-z0-9]/g,'')),handle:['handle','username','instagram','ig','instagramhandle'],platform:['platform','primaryplatform','channel'],followers:['followers','followercount','subscribers','audience'],views:['views','averageviews','avgviews','medianviews'],email:['email','businessemail','contactemail'],url:['url','profile','profileurl','contacturl','link'],niche:['niche','category','audienceniche'],notes:['notes','researchnotes','qualificationnotes'],stage:['stage','status'],followup:['followup','nextfollowup']};
+    const aliases={name:['name','creator','creatorname','full name','account'].map(s=>s.replace(/[^a-z0-9]/g,'')),handle:['handle','username','instagram','ig','instagramhandle'],platform:['platform','primaryplatform','channel'],followers:['followers','followercount','subscribers','audience'],views:['views','averageviews','avgviews','medianviews'],email:['email','businessemail','contactemail'],url:['url','profile','profileurl','contacturl','link'],niche:['niche','category','audienceniche'],notes:['notes','researchnotes','qualificationnotes'],stage:['stage','status'],followup:['followup','nextfollowup'],source_url:['sourceurl'],source_title:['sourcetitle'],source_excerpt:['sourceexcerpt'],discovered_at:['discoveredat']};
     const ix=Object.fromEntries(Object.entries(aliases).map(([f,a])=>[f,headers.findIndex(h=>a.includes(h))]));
     if(ix.name===-1&&ix.handle===-1)throw Error('CSV needs a Name/Creator or Handle column.');
     let added=0;
@@ -494,8 +800,9 @@
   function switchPanel(name){
     $('mk-section-select').value=name;
     $('mk-pipeline-overview').hidden=name!=='pipeline';
-    for(const panel of ['pipeline','conversations','instagram','insights','settings'])$('mk-panel-'+panel).hidden=panel!==name;
+    for(const panel of ['pipeline','conversations','email','instagram','insights','settings'])$('mk-panel-'+panel).hidden=panel!==name;
     if(name==='insights')void loadMobileFunnel();
+    if(name==='email'&&!emailThreads.length)void loadEmailInbox();
   }
 
   window.PureAdminAuth.bindForm({
@@ -509,6 +816,14 @@
   });
   window.addEventListener('pure-admin-auth-change',event=>{if(!event.detail.authenticated)showLogin();else if(!loggedIn)login();});
   $('mk-section-select').addEventListener('change',event=>switchPanel(event.currentTarget.value));
+  $('mk-discovery-form').addEventListener('submit',discoverLeads);
+  $('mk-refresh-connections').addEventListener('click',()=>void refreshConnections());
+  $('mk-email-refresh').addEventListener('click',()=>void loadEmailInbox());
+  $('mk-email-draft').addEventListener('click',()=>void draftEmailReply());
+  $('mk-email-send').addEventListener('click',()=>void sendEmailReply());
+  $('mk-send-email').addEventListener('click',()=>void sendDraftEmail());
+  for(const id of ['mk-draft-recipient','mk-draft-subject','mk-draft-output','mk-email-reply-to','mk-email-reply-subject','mk-email-reply'])$(id).addEventListener('input',updateEmailActions);
+  $('mk-draft-recipient').addEventListener('input',()=>{const lead=find(draftId);if(lead)renderDraftEvidence({...lead,email:$('mk-draft-recipient').value,contact_verified:lead.contact_verified&&lead.email.toLowerCase()===$('mk-draft-recipient').value.trim().toLowerCase()});});
   $('mk-add-button').addEventListener('click',()=>edit());
   $('mk-lead-form').addEventListener('submit',saveLead);
   $('mk-editor-close').addEventListener('click',()=>$('mk-editor').close());

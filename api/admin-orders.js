@@ -104,12 +104,23 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
-      const { db } = clients();
-
       const params = new URL(
         req.url,
         'https://admin.internal'
       ).searchParams;
+
+      if (params.get('view') === 'home-analytics') {
+        // Orders is a TEAM workspace; business analytics is owner-only even
+        // when a TEAM session requests this view directly.
+        if (!(await requireAdmin(req, res))) return;
+        const { loadHomeAnalytics } = require('../lib/admin-home-analytics');
+        const { db } = clients();
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        res.setHeader('Vary', 'Cookie');
+        return res.status(200).json(await loadHomeAnalytics(db, params));
+      }
+
+      const { db } = clients();
 
       if (params.get('view') === 'shipping-preferences') {
         const { readPreferences } = require('../lib/admin-shipping-preferences');

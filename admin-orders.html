@@ -2667,6 +2667,11 @@
         ordersView.hidden = false;
         ordersMessage.textContent = 'Loading…';
         await window.AltaFulfillment.mount(api);
+        const linkedOrder = new URLSearchParams(location.search).get('order');
+        if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(linkedOrder || '')) {
+          try { await window.AltaFulfillment.manage(linkedOrder); }
+          catch (error) { ordersMessage.textContent = error.message || 'The linked order is unavailable.'; }
+        }
       })().finally(() => { if (workspaceOpening === task) workspaceOpening = null; });
       workspaceOpening = task;
       return task;

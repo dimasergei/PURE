@@ -17,14 +17,14 @@ function render(filename, mobile=false){
   return dom;
 }
 test('admin routes load complete structural experience after all older styles',()=>{
-  for(const f of ['admin-orders.html','admin-marketing.html','admin-inventory.html','admin-studio.html']){
+  for(const f of ['admin-home.html','admin-orders.html','admin-marketing.html','admin-inventory.html','admin-studio.html']){
     const html=fs.readFileSync(path.join(root,f),'utf8');
     assert.match(html,/admin-experience\.css\?v=[A-Za-z0-9-]+/);
-    assert.match(html,/admin-violet\.css\?v=[A-Za-z0-9-]+/);
+    if(f!=='admin-home.html')assert.match(html,/admin-violet\.css\?v=[A-Za-z0-9-]+/);
     assert.match(html,/admin-experience\.js\?v=[A-Za-z0-9-]+/);
     assert.ok(html.lastIndexOf('/admin-experience.css')>html.lastIndexOf('/admin-ui-polish.css'));
-    assert.ok(html.lastIndexOf('/admin-violet.css')>html.lastIndexOf('/admin-experience.css'));
-    assert.ok(html.lastIndexOf('/admin-workspace-shell.css')>html.lastIndexOf('/admin-violet.css'));
+    if(f!=='admin-home.html')assert.ok(html.lastIndexOf('/admin-violet.css')>html.lastIndexOf('/admin-experience.css'));
+    assert.ok(html.lastIndexOf('/admin-workspace-shell.css')>html.lastIndexOf('/admin-experience.css'));
   }
 });
 test('Orders has Orders, Marketing, Inventory and Studio navigation, sidebar, main workbench and intact operational controls',()=>{
@@ -37,7 +37,7 @@ test('Orders has Orders, Marketing, Inventory and Studio navigation, sidebar, ma
   assert.ok(root.querySelector(':scope > .ap-workspace-sidebar'));
   assert.ok(root.querySelector(':scope > .ap-workspace-body'));
   const links=[...root.querySelectorAll('.ap-primary-nav .admin-nav-link')].map(e=>e.textContent.trim());
-  assert.deepEqual(links,['Orders','Marketing','Inventory','Studio']);
+  assert.deepEqual(links,['Home','Orders','Marketing','Inventory','Studio']);
   assert.equal(root.querySelector('.ap-primary-nav a[href="/admin-inventory.html"]').textContent.trim(),'Inventory');
   assert.ok(d.querySelector('#admin-orders-section .ap-orders-console #fulfillment-hub'));
   for(const id of ['refresh-button','logout-button','admin-batches-section','admin-notifications-section','admin-lotus-section']){
@@ -60,10 +60,10 @@ test('Marketing has a real 2-level workbench and retained interactive prospect a
   const sectionPicker=app.querySelector('.ap-marketing-workarea > .mk-section-picker select');
   assert.equal(sectionPicker.value,'pipeline');
   assert.deepEqual([...sectionPicker.options].map(option=>option.label),[
-    'Prospects','Conversations','Instagram Inbox','Analytics','Settings'
+    'Prospects','Conversations','Email Inbox','Instagram Inbox','Analytics','Settings'
   ]);
   const panels=[...app.querySelectorAll('.ap-marketing-panel-container > .mk-panel')].map(e=>e.id);
-  assert.deepEqual(panels,['mk-panel-pipeline','mk-panel-conversations','mk-panel-instagram','mk-panel-insights','mk-panel-settings']);
+  assert.deepEqual(panels,['mk-panel-pipeline','mk-panel-email','mk-panel-conversations','mk-panel-instagram','mk-panel-insights','mk-panel-settings']);
   assert.ok(d.querySelector('#mk-panel-pipeline .workspace-filters #mk-filter'));
   assert.equal(d.querySelector('#mk-panel-instagram').hidden,true);
   for(const id of ['mk-lead-form','mk-import-button','mk-add-button','mk-ig-connect','mk-ig-send','mk-draft-dialog']){
@@ -72,7 +72,7 @@ test('Marketing has a real 2-level workbench and retained interactive prospect a
   dom.window.close();
 });
 test('all admin routes use the same mobile drawer with focus and dismissal',()=>{
-  for(const filename of ['admin-orders.html','admin-marketing.html','admin-inventory.html','admin-studio.html']){
+  for(const filename of ['admin-home.html','admin-orders.html','admin-marketing.html','admin-inventory.html','admin-studio.html']){
     const dom=render(filename,true),d=dom.window.document;
     const workspace=d.querySelector('.ap-workspace');
     const toggle=workspace.querySelector('.ap-sidebar-toggle');
