@@ -65,6 +65,10 @@
       "destination": "/faq.html"
     },
     {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability)",
+      "destination": "/research-documentation/:guide.html"
+    },
+    {
       "source": "/:policy(commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)",
       "destination": "/:policy.html"
     },
@@ -278,6 +282,21 @@
     {
       "source": "/product/:slug.html",
       "destination": "/product/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/",
+      "destination": "/research-documentation",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability)/",
+      "destination": "/research-documentation/:guide",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability).html",
+      "destination": "/research-documentation/:guide",
       "statusCode": 301
     },
     {

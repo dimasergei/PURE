@@ -1,0 +1,139 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {JSDOM} = require('jsdom');
+const {site} = require('../config/site.ts');
+const {collection, guides, sources, documentationPages} = require('../lib/research-guides.cjs');
+const {buildResearchGuides, renderDocumentationPage} = require('../scripts/research-guides-build.cjs');
+const {buildHeadSEO} = require('../seo-build.cjs');
+const routing = require('../vercel.json');
+
+function fixture(t) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pure-documentation-'));
+  t.after(() => fs.rmSync(out, {recursive: true, force: true}));
+  fs.mkdirSync(path.join(out, 'assets'));
+  for (const name of ['pure-packaging-studio.webp', 'pure-link-preview.jpeg']) {
+    fs.copyFileSync(path.join(__dirname, '../assets', name), path.join(out, 'assets', name));
+  }
+  return out;
+}
+
+test('documentation is useful without JavaScript and keeps all onward paths informational', t => {
+  const out = fixture(t);
+  const unrelated = '<!doctype html><html><body>Existing storefront content</body></html>';
+  fs.writeFileSync(path.join(out, 'shop.html'), unrelated);
+  buildResearchGuides(out, site);
+  assert.equal(fs.readFileSync(path.join(out, 'shop.html'), 'utf8'), unrelated);
+  const routes = new Set(documentationPages.map(page => page.route));
+  const references = new Set(Object.values(sources).map(source => source.url));
+  for (const page of documentationPages) {
+    const dom = new JSDOM(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), {url: site.origin + page.route});
+    t.after(() => dom.window.close());
+    const doc = dom.window.document;
+    assert.equal(doc.querySelectorAll('h1').length, 1);
+    assert.equal(doc.querySelector('h1').textContent, page.title);
+    assert.ok(doc.querySelector('article').textContent.trim().split(/\s+/).length > 280, page.route);
+    assert.equal(doc.querySelectorAll('form, button, iframe, [data-product], [data-action]').length, 0);
+    assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, page.published ? 0 : 1);
+    if (!page.published) assert.equal(doc.querySelector('script').getAttribute('src'), '/marketing-analytics.js', 'existing hub analytics retained');
+    for (const link of doc.querySelectorAll('a[href]')) {
+      const href = new URL(link.href);
+      if (href.protocol === 'mailto:') {
+        assert.equal(href.pathname, site.support.email);
+        assert.equal(href.searchParams.get('subject'), 'Documentation correction');
+      } else if (href.origin === new URL(site.origin).origin) {
+        assert.ok(routes.has(href.pathname), 'no commerce path: ' + href.href);
+        if (href.hash) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists');
+      } else assert.ok(references.has(href.href), 'only primary references leave the documentation section');
+    }
+    for (const id of page.sources) {
+      assert.ok(doc.querySelector('a[href="#source-' + id + '"]'), 'reference is cited in the article');
+      assert.equal(doc.querySelector('#source-' + id + ' a').href, sources[id].url);
+    }
+    assert.doesNotMatch(doc.querySelector('main').textContent, /buy now|shop now|add to cart|free shipping|discount code|clinically proven|FDA approved/i);
+    if (page.published) assert.match(doc.querySelector('.guide-meta').textContent, /Published by PURE/);
+  }
+});
+
+test('published metadata, schema and sitemap match the visible neutral documents', t => {
+  const out = fixture(t);
+  buildResearchGuides(out, site);
+  const bodyBefore = Object.fromEntries(documentationPages.map(page => {
+    const html = fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8');
+    return [page.route, html.slice(html.indexOf('<body'))];
+  }));
+  assert.deepEqual(buildHeadSEO(out, site), documentationPages.map(page => page.route).sort());
+  for (const page of documentationPages) {
+    const html = fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8');
+    assert.equal(html.slice(html.indexOf('<body')), bodyBefore[page.route], 'metadata preserves the body');
+    const dom = new JSDOM(html, {url: site.origin + page.route});
+    t.after(() => dom.window.close());
+    const doc = dom.window.document, canonical = site.origin + page.route;
+    assert.equal(doc.title, page.title + ' | PURE');
+    assert.equal(doc.querySelectorAll('meta[name="description"]').length, 1);
+    assert.equal(doc.querySelector('meta[name="description"]').content, page.description);
+    assert.equal(doc.querySelectorAll('link[rel="canonical"]').length, 1);
+    assert.equal(doc.querySelector('link[rel="canonical"]').href, canonical);
+    assert.equal(doc.querySelector('meta[property="og:url"]').content, canonical);
+    assert.equal(doc.querySelector('meta[property="og:type"]').content, page.published ? 'article' : 'website');
+    assert.equal(doc.querySelector('meta[property="og:image"]').content, site.origin + '/assets/pure-link-preview.jpeg');
+    assert.equal(doc.querySelector('meta[name="robots"]'), null);
+    const graph = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+    const schema = graph.find(node => node['@type'] === (page.published ? 'Article' : 'CollectionPage'));
+    assert.equal(schema.url, canonical);
+    assert.equal(schema.dateModified, page.modified);
+    assert.ok(doc.querySelector('time[datetime="' + schema.dateModified + '"]'));
+    assert.ok(graph.every(node => ['Article', 'CollectionPage', 'BreadcrumbList'].includes(node['@type'])));
+    if (page.published) {
+      assert.equal(schema.headline, doc.querySelector('h1').textContent);
+      assert.equal(schema.datePublished, page.published);
+      assert.deepEqual(schema.citation, page.sources.map(id => sources[id].url));
+      assert.equal(schema.author.name, 'PURE');
+      const crumbs = graph.find(node => node['@type'] === 'BreadcrumbList').itemListElement;
+      assert.deepEqual(crumbs.map(crumb => crumb.item), [site.origin + collection.route, canonical]);
+      assert.deepEqual(crumbs.map(crumb => crumb.name), [...doc.querySelectorAll('.guide-breadcrumb li')].map(node => node.textContent));
+    } else assert.deepEqual(schema.hasPart.map(item => item.url), guides.map(guide => site.origin + guide.route));
+  }
+  const xml = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
+  const sitemap = new JSDOM(xml, {contentType: 'application/xml'});
+  t.after(() => sitemap.window.close());
+  assert.deepEqual([...sitemap.window.document.querySelectorAll('url')].map(node => [node.querySelector('loc').textContent, node.querySelector('lastmod').textContent]), documentationPages.map(page => [site.origin + page.route, page.modified]).sort((a, b) => a[0].localeCompare(b[0])));
+  const before = Object.fromEntries(documentationPages.map(page => [page.route, fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8')]));
+  buildResearchGuides(out, site);
+  buildHeadSEO(out, site);
+  for (const page of documentationPages) assert.equal(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), before[page.route], 'repeated builds keep dates and output stable');
+  assert.equal(fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8'), xml);
+});
+
+test('content dates drive visible dates without inventing a fresh date on each build', () => {
+  const html = renderDocumentationPage({...guides[0], modified: '2026-12-09'}, site);
+  assert.match(html, /datetime="2026-12-09">December 9, 2026<\/time>/);
+  assert.match(html, /Published <time datetime="2026-12-08">December 8, 2026<\/time>/);
+});
+
+test('existing hub canonical aliases survive and only the three known guide routes are published', () => {
+  const hubRewrite = routing.rewrites.find(rule => rule.source.startsWith('/:policy('));
+  assert.ok(hubRewrite.source.includes('research-documentation'));
+  assert.equal(hubRewrite.destination, '/:policy.html');
+  const hubRedirect = routing.redirects.find(rule => rule.source.startsWith('/:page('));
+  assert.ok(hubRedirect.source.includes('research-documentation'));
+  assert.equal(hubRedirect.destination, '/:page');
+  assert.equal(hubRedirect.statusCode, 301);
+  const guideRewrite = routing.rewrites.find(rule => rule.source.startsWith(collection.route + '/:guide('));
+  const guideRedirect = routing.redirects.find(rule => rule.source.startsWith(collection.route + '/:guide(') && rule.source.endsWith('.html'));
+  const known = guides.map(guide => guide.route.slice(collection.route.length + 1));
+  const pattern = guideRewrite.source.match(/:guide\(([^)]+)\)$/)[1];
+  assert.deepEqual(pattern.split('|'), known);
+  assert.equal(new RegExp('^(?:' + pattern + ')$').test('missing-guide'), false);
+  assert.equal(guideRewrite.destination, collection.route + '/:guide.html');
+  assert.equal(guideRedirect.source, guideRewrite.source + '.html');
+  assert.equal(guideRedirect.destination, collection.route + '/:guide');
+  assert.equal(guideRedirect.statusCode, 301);
+  assert.deepEqual(routing.redirects.find(rule => rule.source === collection.route + '/'), {source: collection.route + '/', destination: collection.route, statusCode: 301});
+  assert.deepEqual(routing.redirects.find(rule => rule.source === guideRewrite.source + '/'), {source: guideRewrite.source + '/', destination: collection.route + '/:guide', statusCode: 301});
+  assert.equal(Object.hasOwn(routing, 'trailingSlash'), false, 'unrelated URL behavior is unchanged');
+});

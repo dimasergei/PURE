@@ -8,6 +8,7 @@ const {buildAddedPages} = require('./additive-storefront.cjs');
 const {buildQueries} = require('../restore-query-build.cjs');
 const {buildTrybe} = require('../trybe-build.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
+const {buildResearchGuides} = require('./research-guides-build.cjs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
 
@@ -49,6 +50,7 @@ async function publish(out = path.resolve('public-build')) {
   if (clean !== shop) fs.writeFileSync(shopFile, clean);
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
+  buildResearchGuides(out, site);
   await buildHeadSEO(out, site);
   buildTrybe(out);
   await buildQueries(out, site);
