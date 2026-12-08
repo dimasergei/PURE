@@ -1291,6 +1291,119 @@ test('Stop wins a race after the receipt wake selects a run but before it claims
 });
 test('complex Work cannot end on an unsupported completion claim or loop indefinitely',async()=>{const {run}=await start({p_text:'Implement the fixture.\nTest the fixture behavior.\nVerify the fixture output.'});generation=async()=>stream({content:'All done!'});const result=await slice(run);assert.equal(result.run.status,'waiting');const saved=await store.get(run.id);assert.equal(saved.checkpoint.wait_reason,'OBJECTIVES_UNRESOLVED');assert.equal(saved.checkpoint.objectives.items.length,3);assert.ok(posts.length<=3);assert.ok(!((await store.events(run.id)).events.some(e=>e.type==='run_completed')));});
 
+test('checklist receipt rejection returns bounded safe keys without accepting invented evidence', () => {
+  const objectives = require('../lib/studio-objectives');
+  const board = objectives.extract('Read the fixture. Verify the fixture. Report the result.');
+  board.receipts = Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['tool:' + i + ':0', { summary: 'private-result-text', step_id: 'private-step-id' }]));
+  board.receipts['private-provider-key'] = { summary: 'private-provider-value' };
+  const before = structuredClone(board.items);
+  const rejected = objectives.update(board, { id: 1, state: 'verified', receipt: 'The read succeeded.', note: 'A successful read.' });
+  assert.match(rejected.error, /actual successful step receipt/);
+  assert.deepEqual(rejected.available_receipts, Array.from({ length: 20 }, (_, i) => 'tool:' + (i + 5) + ':0'));
+  assert.doesNotMatch(JSON.stringify(rejected), /private-/); assert.deepEqual(board.items, before);
+  assert.ok(objectives.update(board, { id: 1, state: 'verified', receipt: 'tool:24:0' }).error, 'A real receipt still requires a specific note');
+  assert.equal(objectives.update(board, { id: 1, state: 'verified', receipt: 'tool:24:0', note: 'The fixture read returned the requested record.' }).state, 'verified');
+  assert.deepEqual(objectives.update({ items: [{ id: 1, state: 'pending' }], receipts: {} }, { id: 1, state: 'verified', receipt: 'invented', note: 'A claim.' }).available_receipts, []);
+});
+
+for (const resume of ['steering', 'Retry']) test('checklist-only invalid receipt retries pause across a saved slice and resume through ' + resume + ' without replaying the external read', async () => {
+  const { run } = await start({ p_text: 'Read the supplier fixture. Verify the supplier fixture. Report only the record count.' });
+  generation = async () => {
+    assert.ok(posts.length <= 5, 'The fixture stops an unbounded checklist retry loop');
+    return stream({ calls: [posts.length === 1 ? callTool() : callTool('objective_status', { id: 1, state: 'verified', receipt: 'The read returned 15 records.', note: 'The call succeeded.' }, 'objective_' + posts.length)] });
+  };
+  let updates = 0;
+  const interrupted = { ...store, checkpoint: async args => {
+    if (args.p_events.some(event => event.type === 'objective_update') && ++updates === 2) throw new provider.StudioError(503, 'STORAGE_UNAVAILABLE', 'Synthetic checkpoint interruption.', true);
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: interrupted })).run.status, 'queued');
+  assert.equal((await store.get(run.id)).checkpoint.phase, 'tools');
+  assert.equal((await slice(run)).run.status, 'waiting');
+  const saved = await store.get(run.id);
+  assert.equal(saved.checkpoint.wait_reason, 'OBJECTIVES_UNRESOLVED'); assert.equal(saved.checkpoint.phase, 'model');
+  assert.deepEqual(saved.checkpoint.pending_calls, []); assert.equal(saved.checkpoint.call_index, 0);
+  for (const key of ['pending_tool', 'pending_approval', 'provider_continuation']) assert.equal(saved.checkpoint[key], undefined);
+  assert.equal(posts.length, 4); assert.equal(toolCalls.length, 1);
+  assert.equal((await steps(run.id)).filter(step => step.kind === 'tool').length, 1);
+  assert.ok(saved.checkpoint.objectives.items.every(item => item.state === 'pending'));
+  for (const message of saved.messages.filter(message => message.role === 'assistant')) for (const call of message.tool_calls || []) {
+    assert.equal(saved.messages.filter(reply => reply.role === 'tool' && reply.tool_call_id === call.id).length, 1, 'Each persisted call has one paired result');
+  }
+  const events = (await store.events(run.id)).events;
+  assert.equal(events.filter(event => event.type === 'waiting' && event.payload.reason === 'OBJECTIVES_UNRESOLVED').length, 1);
+  assert.ok(!events.some(event => event.type === 'run_completed'));
+  assert.ok(!(await publicStore.listRuns({ runnable: true })).some(row => row.id === run.id));
+  const workerEnv = { ...env, STUDIO_WORKER_SECRET: 'w'.repeat(43) };
+  const worker = async () => { const res = response(); await require('../lib/studio-scheduler').worker({ method: 'POST', headers: { authorization: 'Bearer ' + workerEnv.STUDIO_WORKER_SECRET } }, res, { ...deps(), env: workerEnv }); return res.body; };
+  assert.equal((await worker()).processed, 0); assert.equal(posts.length, 4); assert.equal(toolCalls.length, 1);
+  const instruction = { run_id: run.id, request_id: randomUUID(), text: 'Verify the retained supplier fixture evidence.' };
+  if (resume === 'steering') assert.equal((await http('run_steer', instruction)).body.run.status, 'queued');
+  generation = async payload => {
+    assert.equal(payload.messages.filter(message => message.content === instruction.text).length, resume === 'steering' ? 1 : 0);
+    return posts.length === 5 ? stream({ calls: (resume === 'steering' ? [1, 2, 3, 4] : [1, 2, 3]).map(id => callTool('objective_status', { id, state: 'verified', receipt: 'tool:0:0', note: 'The retained fixture read establishes the requested result.' }, 'verified_' + id)) }) : stream({ content: 'The fixture read succeeded.' });
+  };
+  if (resume === 'steering') assert.equal((await worker()).processed, 1);
+  else assert.equal((await http('run_continue', { run_id: run.id, request_id: randomUUID() })).statusCode, 200);
+  const completed = await store.get(run.id); assert.equal(completed.run.status, 'completed');
+  assert.equal(posts.length, 6); assert.equal(toolCalls.length, 1);
+  for (const message of completed.messages.filter(message => message.role === 'assistant')) for (const call of message.tool_calls || []) {
+    assert.equal(completed.messages.filter(reply => reply.role === 'tool' && reply.tool_call_id === call.id).length, 1);
+  }
+});
+
+for (const mode of ['inspection', 'note-only changes']) test('checklist-only ' + mode + ' cannot keep a stalled run alive', async () => {
+  const { run } = await start({ p_text: 'Read the fixture. Verify the fixture. Report the result.' });
+  generation = async () => {
+    assert.ok(posts.length <= 4, 'The fixture stops an unbounded checklist loop');
+    return stream({ calls: [callTool('objective_status', mode === 'inspection' ? {} : { id: 1, state: 'implemented', note: 'Reworded note ' + posts.length }, 'objective_' + posts.length)] });
+  };
+  assert.equal((await slice(run)).run.status, 'waiting');
+  assert.equal((await store.get(run.id)).checkpoint.wait_reason, 'OBJECTIVES_UNRESOLVED');
+  assert.equal(posts.length, 3); assert.equal(toolCalls.length, 0);
+});
+
+test('checklist-only progress and new real evidence reset the retry bound and permit verified completion', async () => {
+  const { run } = await start({ p_text: 'Read the supplier fixture. Verify the supplier fixture. Report the result.' });
+  generation = async payload => {
+    const turn = posts.length;
+    if ([1, 6].includes(turn)) return stream({ calls: [callTool('fixture_read', { query: 'record ' + turn }, 'read_' + turn)] });
+    if ([2, 3].includes(turn)) return stream({ calls: [callTool('objective_status', { id: 1, state: 'verified', receipt: 'Invented summary', note: 'The record was read.' }, 'objective_' + turn)] });
+    if (turn < 9) return stream({ calls: [callTool('objective_status', { id: 1, state: 'in_progress', note: 'Progress note ' + turn }, 'objective_' + turn)] });
+    if (turn === 9) {
+      const rejection = payload.messages.filter(message => message.role === 'tool').map(message => { try { return JSON.parse(message.content); } catch { return {}; } }).find(value => value.available_receipts);
+      assert.deepEqual(rejection.available_receipts, ['tool:0:0']);
+      return stream({ calls: [1, 2, 3].map(id => callTool('objective_status', { id, state: 'verified', receipt: rejection.available_receipts[0], note: 'The retained fixture receipt establishes this result.' }, 'verified_' + id)) });
+    }
+    assert.equal(turn, 10); return stream({ content: 'The fixture read succeeded.' });
+  };
+  assert.equal((await slice(run)).run.status, 'completed'); assert.equal(posts.length, 10); assert.equal(toolCalls.length, 2);
+  assert.deepEqual(toolCalls.map(call => call.args.query), ['record 1', 'record 6']);
+  assert.ok((await store.get(run.id)).checkpoint.objectives.items.every(item => item.state === 'verified'));
+  assert.ok(!(await store.events(run.id)).events.some(event => event.type === 'waiting'));
+});
+
+test('steering at a checklist-only pause boundary is consumed before the worker releases the run', async () => {
+  const { run } = await start({ p_text: 'Read the fixture. Verify the fixture. Report the result.' });
+  let steered = false;
+  generation = async () => {
+    assert.ok(posts.length <= 4, 'The fixture stops an unbounded checklist loop');
+    return steered ? stream({ content: 'The requested scope is complete.' }) : stream({ calls: [callTool('objective_status', { id: 1, state: 'verified', receipt: 'Invented summary', note: 'A claim.' }, 'objective_' + posts.length)] });
+  };
+  const boundary = { ...store, checkpoint: async args => {
+    if (!steered && args.p_state === 'waiting' && args.p_checkpoint.wait_reason === 'OBJECTIVES_UNRESOLVED') {
+      steered = true;
+      for (const id of [1, 2, 3]) assert.equal((await http('run_steer', { run_id: run.id, request_id: randomUUID(), text: 'Remove objective ' + id })).statusCode, 200);
+    }
+    return store.checkpoint(args);
+  } };
+  assert.equal((await slice(run, { store: boundary })).run.status, 'completed'); assert.equal(posts.length, 4);
+  const saved = await store.get(run.id); assert.ok(saved.checkpoint.objectives.items.every(item => item.withdrawn));
+  const events = (await store.events(run.id)).events;
+  assert.equal(events.filter(event => event.type === 'steer_applied').length, 1);
+  assert.ok(!events.some(event => event.type === 'waiting'));
+});
+
 test('ordinary steering wakes an objective pause for the worker without replaying prior effects', async () => {
   const { run } = await start({ p_text: 'Read the supplier fixture.\nVerify the supplier fixture.\nCheck the supplier fixture.' });
   generation = async () => posts.length === 1 ? stream({ calls: [callTool()] }) : stream({ content: 'All done!' });
