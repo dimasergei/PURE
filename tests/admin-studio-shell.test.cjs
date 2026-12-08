@@ -94,7 +94,7 @@ test('mobile uses one sidebar for history and administration, with searchable ke
   h.key(h.doc.activeElement, 'k', { ctrlKey: true });
   assert.equal(h.$('history').hidden, false); assert.equal(h.doc.activeElement, h.$('history-search'));
   const account = h.$('history').querySelector('.st-sidebar-account'); assert.ok(account);
-  assert.equal(account.querySelectorAll('.admin-nav-link').length, 4); assert.ok(account.querySelector('.ap-account-manage')); assert.ok(account.querySelector('#st-logout'));
+  assert.equal(account.querySelectorAll('.admin-nav-link').length, 5); assert.ok(account.querySelector('a[href="/admin-home.html"]')); assert.ok(account.querySelector('.ap-account-manage')); assert.ok(account.querySelector('#st-logout'));
   h.key(h.doc.activeElement, 'Escape'); assert.equal(h.$('conversation').inert, false); assert.equal(h.$('app').querySelector('.st-app-header').inert, false); assert.equal(modelCalls(h.api).length, 0);
 });
 
