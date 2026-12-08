@@ -285,8 +285,11 @@ html[data-admin-theme] body .ap-auth-layout .ap-auth-visual { background: var(--
 html[data-admin-theme] body .ap-auth-layout .ap-auth-visual :is(.ap-auth-hero-title,.ap-auth-hero-copy,.ap-auth-overline) { color: var(--ap-sidebar-text) !important; }
 
 /* Preserve semantic status colors with usable contrast in each appearance. */
+html[data-admin-theme] body #orders-view #fulfillment-hub .uc-row-status.uc-status-delivered,
 html[data-admin-theme] body :is(#orders-view,dialog) :is(.uc-row-status.uc-status-delivered,.uc-editor-status.uc-status-delivered,.badge.status-delivered) { color: var(--ap-success) !important; background: var(--ap-success-bg) !important; border-color: var(--ap-success) !important; }
+html[data-admin-theme] body #orders-view #fulfillment-hub .uc-row-status.uc-status-canceled,
 html[data-admin-theme] body :is(#orders-view,dialog) :is(.uc-row-status.uc-status-canceled,.uc-editor-status.uc-status-canceled,.badge.status-canceled,.badge.status-void) { color: var(--ap-danger) !important; background: var(--ap-danger-bg) !important; border-color: var(--ap-danger) !important; }
+html[data-admin-theme] body #orders-view #fulfillment-hub .uc-row-status.uc-status-refunded,
 html[data-admin-theme] body :is(#orders-view,dialog) :is(.uc-row-status.uc-status-refunded,.uc-editor-status.uc-status-refunded,.badge.status-refunded) { color: var(--ap-refund) !important; background: var(--ap-refund-bg) !important; border-color: var(--ap-refund) !important; }
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,dialog) :is(.iv-status-in,.iv-notice:not(.is-error),.uc-status-paid,.uc-status-delivered,.mk-success) { color: var(--ap-success) !important; background: var(--ap-success-bg) !important; border-color: var(--ap-success) !important; }
 html[data-admin-theme] body :is(#orders-view,#iv-app,#mk-app,dialog) :is(.iv-status-low,.uc-status-pending,.uc-status-processing,.uc-warning,.mk-warning) { color: var(--ap-warning) !important; background: var(--ap-warning-bg) !important; border-color: var(--ap-warning) !important; }
