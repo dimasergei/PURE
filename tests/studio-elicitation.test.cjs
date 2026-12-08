@@ -8,26 +8,37 @@ const accepted = { approval_choice: { action: 'accept', content: { approval_choi
 const env = { STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 12).toString('base64url') }, deps = { env, actor: { owner_hash: 'a'.repeat(64) }, run_id: 'fixture-run', step_id: 'fixture-step' };
 const record = { key: 'fixture-connection', value: { endpoint, auth_type: 'oauth', authorization_id: 'fixture-grant', secret: 'credential-envelope' } };
 
-test('Gmail full endpoint uses stateless discovery and per-request capabilities for JSON and SSE', async () => {
+test('Gmail stateless requests preserve routing headers through discovery, pagination and confirmation for JSON and SSE', async () => {
   for (const sse of [false, true]) {
     const requests = [];
     const request = async (url, options) => {
       assert.equal(url, endpoint); assert.equal(options.method, 'POST'); assert.equal(options.headers['MCP-Protocol-Version'], '2026-07-28'); assert.equal(options.headers.Authorization, 'Bearer fixture-token'); assert.equal(options.headers['Mcp-Session-Id'], undefined);
       const body = JSON.parse(options.body); requests.push(body);
+      // Google's stateless endpoint rejects missing or mismatched routing headers before processing the request.
+      if (options.headers['Mcp-Method'] !== body.method || (body.method === 'tools/call' && options.headers['Mcp-Name'] !== body.params.name)) {
+        return { status: 400, headers: { 'content-type': 'application/json' }, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32020, message: 'Header mismatch' } }) };
+      }
+      assert.equal(options.headers['Mcp-Name'], body.method === 'tools/call' ? 'send_message' : undefined);
       assert.deepEqual(body.params._meta['io.modelcontextprotocol/clientCapabilities'], { elicitation: { form: {} } });
-      const result = body.method === 'server/discover' ? { _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'Gmail', version: '1' } } } : body.method === 'tools/list' ? { tools: [{ name: 'send_message', inputSchema: { type: 'object' }, annotations: { readOnlyHint: false } }] } : body.params.inputResponses ? { resultType: 'complete', content: [{ type: 'text', text: 'Fixture complete.' }] } : inputResult();
+      let result;
+      if (body.method === 'server/discover') result = { _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'Gmail', version: '1' } } };
+      else if (body.method === 'tools/list') result = body.params.cursor
+        ? { tools: [{ name: 'read_message', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }] }
+        : { tools: [{ name: 'send_message', inputSchema: { type: 'object' }, annotations: { readOnlyHint: false } }], nextCursor: 'fixture-page-2' };
+      else result = body.params.inputResponses ? { resultType: 'complete', content: [{ type: 'text', text: 'Fixture complete.' }] } : inputResult();
       const text = JSON.stringify({ jsonrpc: '2.0', id: body.id, result });
       return { status: 200, headers: { 'content-type': sse ? 'text/event-stream' : 'application/json' }, text: sse ? 'data: ' + text + '\n\n' : text };
     };
     const config = { endpoint, access_token: 'fixture-token' };
-    const tools = await mcp.listTools(config, { request }); assert.equal(tools.tools[0].name, 'send_message'); assert.equal(tools.server.name, 'Gmail');
+    const tools = await mcp.listTools(config, { request }); assert.deepEqual(tools.tools.map(tool => tool.name), ['send_message', 'read_message']); assert.equal(tools.server.name, 'Gmail');
+    assert.equal(requests[2].params.cursor, 'fixture-page-2');
     const args = { to: 'recipient@example.test', body: 'Synthetic test only.' };
     const pending = await mcp.callTool(config, 'send_message', args, { request }); assert.equal(pending.input_required, true); assert.equal(pending.request_state, requestState);
     assert.equal(requests.filter(row => row.method === 'tools/call').length, 1, 'No automatic confirmation');
     const final = await mcp.callTool(config, 'send_message', args, { request, provider_response: { request_state: requestState, input_responses: accepted } });
     assert.equal(final.content[0].text, 'Fixture complete.');
     const retried = requests.at(-1).params; assert.equal(retried.requestState, requestState); assert.deepEqual(retried.inputResponses, accepted); assert.deepEqual(retried.arguments, args); assert.equal(retried._meta.requestState, undefined);
-    assert.equal(requests.some(row => ['initialize', 'notifications/initialized'].includes(row.method)), false);
+    assert.deepEqual(requests.map(row => row.method), ['server/discover', 'tools/list', 'tools/list', 'server/discover', 'tools/call', 'server/discover', 'tools/call']);
   }
 });
 
