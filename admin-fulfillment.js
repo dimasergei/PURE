@@ -6,6 +6,7 @@ const ref=o=>o.order_number||'AP'+String(o.id).replace(/-/g,'').slice(0,10).toUp
 const type=o=>o.source==='research_subscription'?'Research subscription':o.kind==='membership'?'Membership purchase':o.kind==='bulk'?'Bulk order':o.origin==='research_builder'?'Research Builder product order':o.source==='store'?'Earlier store order':'Product order';
 const state=s=>({queued:'Queued',retry:'Retry scheduled',working:'Processing',submitted:'Submitted',blocked:'Needs attention',ordered:'Fulfillment started',accepted:'Awaiting payment',requested:'Pending review',issued:'Payment pending',paid:'Paid',processing:'Processing',awaiting_supplier:'Awaiting fulfillment',unfulfilled:'Unfulfilled',pending:'Pending payment',pending_payment:'Pending payment',active:'Active',past_due:'Past due',cancel_pending:'Cancellation pending',canceled:'Canceled',shipped:'Shipped',delivered:'Delivered',refunded:'Refunded',void:'Canceled'}[s]||String(s||'Pending'));
 const orderState=(o,fallback)=>o.cancellation_status==='pending'?'Cancellation pending':o.cancellation_status==='review'?'Cancellation needs payment review':state(fallback||o.status);
+const statusBadge=(tag,text,cls)=>el(tag,text,[cls,{Delivered:'uc-status-delivered',Canceled:'uc-status-canceled',Refunded:'uc-status-refunded'}[text]].filter(Boolean).join(' '));
 const interacRequest=o=>(o.status||o.commerce_status)==='requested'&&o.request_data?.preferred_payment?.provider_key==='interac';
 const requestEstimate=o=>o.request_data?.checkout?.usd_estimate;
 const priorityOrder=o=>o.source==='commerce'&&['goods','bulk'].includes(o.kind)&&o.priority_fulfillment===true&&typeof o.membership_invoice_id==='string'
@@ -177,7 +178,7 @@ function rows() {
   const summary = pendingCad && Number.isSafeInteger(estimate?.total_cents)
    ? cash(estimate.total_cents, 'USD') + ' USD estimate'
    : orderState(order, status);
-  sum.append(el('strong', amount), el('small', summary, 'uc-row-status'));
+  sum.append(el('strong', amount), statusBadge('small', summary, 'uc-row-status'));
 
   const slot = el(selectable(order) ? 'label' : 'span', undefined, 'uc-order-select');
   if (selectable(order)) {
@@ -458,7 +459,7 @@ async function detail(record,origin=null){
  dialog.replaceChildren();
  const head=el('header',undefined,'uc-dialog-head'),title=el('div');
  const label=el('div',undefined,'uc-editor-meta');
- label.append(el('span',type(row)),el('span',orderState(o,o.status||row.research_status||row.fulfillment_status),'uc-editor-status'));
+ label.append(el('span',type(row)),statusBadge('span',orderState(o,o.status||row.research_status||row.fulfillment_status),'uc-editor-status'));
  const heading=el('h2',ref(row));heading.id='uc-editor-title';
  title.append(label,heading);
  if(priorityOrder({...row,...o,commerce_status:o.status||row.commerce_status}))title.append(priorityBadge());
