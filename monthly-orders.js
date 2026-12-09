@@ -9,6 +9,8 @@
   if (accountView) page.classList.add('monthly-account-view');
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
+  const displayPrice = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{compact:true}) :
+    '<span class="pure-price" data-usd-cents="'+Number(cents)+'"><span class="pure-price-value">'+esc(window.PureDisplayPricing?.formatUsdCents(cents)||'—')+'</span></span>';
   const when = value => new Date(value).toLocaleDateString(undefined,{dateStyle:'medium'});
   const displayCountry = new Intl.DisplayNames(['en'],{type:'region'});
   const link = (href,label) => '<a class="button" href="'+esc(href)+'">'+esc(label)+'</a>';
@@ -23,23 +25,24 @@
     if (!response.ok) throw Error(data.error || 'Subscription details are temporarily unavailable.');
     return data;
   };
-  const line = (name,value,cls='') => {
+  const line = (name,value,cls='',priceMarkup=false) => {
     const amountTag = cls === 'retail-value' ? 'del' : 'span';
-    return `<div class="line ${cls}"><span>${esc(name)}</span><${amountTag}>${esc(value)}</${amountTag}></div>`;
+    return `<div class="line ${cls}"><span>${esc(name)}</span><${amountTag}>${priceMarkup?value:esc(value)}</${amountTag}></div>`;
   };
   const deliveryTimeline = '<ol class="monthly-deliveries" aria-label="Delivery schedule">'+
     [1,2,3].map(month=>'<li><span aria-hidden="true">'+month+'</span> Month '+month+'</li>').join('')+'</ol>';
-  function orderItem(item, bundled = false) {
+  function orderItem(item, bundled = false, display = false) {
     const store = window.AltaStore;
     const product = store?.product(item.id === 'gift-bac-3' ? 'bac-3' : item.id);
     const image = product ? store.image(product,item.size) : '';
     const retail = bundled ? bundledValue([item]) : item.gross_cents;
-    const crossedPrice = Number.isSafeInteger(retail) && retail > item.line_total_cents ? '<del>'+esc(money(retail))+'</del>' : '';
+    const amount = cents => display ? displayPrice(cents) : esc(money(cents));
+    const crossedPrice = Number.isSafeInteger(retail) && retail > item.line_total_cents ? '<del>'+amount(retail)+'</del>' : '';
     return '<li class="monthly-summary-item'+(bundled?' monthly-included':'')+'">'+
       (image?'<img src="'+esc(image)+'" width="52" height="52" alt="">':'<span class="monthly-item-placeholder" aria-hidden="true"></span>')+
       '<div><strong>'+esc(item.name)+'</strong><small>'+esc(item.size)+' · Qty '+esc(item.qty)+'</small>'+
       (bundled?'<small>With every delivery</small>':'')+'</div>'+
-      '<span class="monthly-price-stack"><strong class="monthly-item-amount">'+esc(bundled?'Bundled':money(item.line_total_cents))+'</strong>'+crossedPrice+'</span></li>';
+      '<span class="monthly-price-stack"><strong class="monthly-item-amount">'+(bundled?'Bundled':amount(item.line_total_cents))+'</strong>'+crossedPrice+'</span></li>';
   }
   function bundledValue(items) {
     const recon = window.AltaStore?.product('bac-3');
@@ -63,13 +66,13 @@
     }
     return ordered;
   }
-  function planSets(lines, bundledItems, draftOrder) {
+  function planSets(lines, bundledItems, draftOrder, display = false) {
     const size = 4;
     const units = orderedPlanUnits(lines, draftOrder);
     const bundles = bundledItems.flatMap(item => Array.from({length: item.qty}, () => ({...item, qty: 1})));
     return Array.from({length: Math.ceil(units.length / size)}, (_, set) => {
-      const rows = units.slice(set * size, (set + 1) * size).map(item => orderItem(item)).join('');
-      const bundled = bundles[set] ? orderItem(bundles[set], true) : '';
+      const rows = units.slice(set * size, (set + 1) * size).map(item => orderItem(item,false,display)).join('');
+      const bundled = bundles[set] ? orderItem(bundles[set], true,display) : '';
       return `<section class="monthly-set" aria-labelledby="monthly-set-${set + 1}"><h3 id="monthly-set-${set + 1}">Set ${set + 1}</h3><ul class="monthly-summary-items">${rows}${bundled}</ul></section>`;
     }).join('');
   }
@@ -139,6 +142,8 @@
     return [{id:params.get('product'),size:params.get('size'),qty:Number(params.get('qty')||1)}];
   }
   async function formView(plan) {
+    const previewMoney = cents => !plan ? displayPrice(cents) : esc(money(cents));
+    const priceLine = (label,cents,cls='',negative=false) => line(label,(negative?'−':'')+previewMoney(cents),cls,true);
     const kind=plan?.snapshot.kind||(builderRoute?'builder':'product');
     const threeDelivery=kind==='builder'&&(!plan||threeDeliveryPlan(plan));
     if (threeDelivery&&!overview.builder_terms) {
@@ -181,7 +186,8 @@
       '<label class="check"><input type="checkbox" name="separate" '+(previous.billing?'checked':'')+'>Ship to a different address</label>'+
       '<fieldset data-shipping><legend>Delivery address</legend><div class="fields">'+fields('ship_',address,previous.name||address.name)+'</div></fieldset></div>'+
       '<aside class="monthly-checkout-summary" aria-labelledby="monthly-summary-title"><div class="monthly-summary-heading"><h2 id="monthly-summary-title">Order summary</h2><span data-item-count></span></div>'+
-      (Number.isSafeInteger(overview.protection_cents)?'<div class="protection"><label class="check"><input name="protection" type="checkbox" '+((plan?plan.snapshot.pricing.delivery.selection.extras.includes('protection'):true)?'checked':'')+'><span>Shipment protection</span><strong>'+esc(money(overview.protection_cents))+'</strong></label><a href="/shipping-protection.html" target="_blank" rel="noopener">Coverage details</a></div>':'')+
+      (Number.isSafeInteger(overview.protection_cents)?'<div class="protection"><label class="check"><input name="protection" type="checkbox" '+((plan?plan.snapshot.pricing.delivery.selection.extras.includes('protection'):true)?'checked':'')+'><span>Shipment protection</span><strong>'+previewMoney(overview.protection_cents)+'</strong></label><a href="/shipping-protection.html" target="_blank" rel="noopener">Coverage details</a></div>':'')+
+      (!plan?'<p class="monthly-display-currency">'+(window.AltaLocale?.estimateNote?.()||'<span data-display-currency="note">Prices in CAD.</span>')+'</p>':'')+
       '<div class="monthly-summary-plan" data-plan aria-label="Products in your monthly delivery"></div>'+
       '<div class="monthly-summary-pricing" data-review role="status"></div><fieldset><legend>Payment</legend><div data-methods></div></fieldset>'+
       (threeDelivery?'<p class="monthly-legal">Three monthly deliveries, paid one invoice at a time. Change future selections after your first delivery ships. The plan ends at delivery three. Any applicable fees are shown before payment. <a href="/commercial-terms.html#subscribe-and-save-plan" target="_blank" rel="noopener">Plan terms</a></p>':'')+
@@ -210,13 +216,14 @@
         const giftValue = bundledValue(p.bundled_items);
         const count = p.lines.reduce((sum,item)=>sum+item.qty,0);
         form.querySelector('[data-item-count]').textContent=count===1?'1 item':count+' items';
-        form.querySelector('[data-plan]').innerHTML=kind==='builder' ? planSets(p.lines,p.bundled_items,draftOrder) :
-          '<ul class="monthly-summary-items">'+p.lines.map(item=>orderItem(item)).join('')+'</ul>';
-        review.innerHTML=line('Retail value',money(p.subtotal_cents+giftValue),'retail-value')+
-          line(kind==='builder'?'Monthly savings (40%)':'Monthly savings','−'+money(p.discount_cents),'monthly-savings')+
-          (giftValue?line('Bundled reconstitution solution','−'+money(giftValue),'monthly-savings'):'')+
-          line(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping',p.delivery.shipping_cents?money(p.delivery.shipping_cents):'Free',p.delivery.shipping_cents?'':'monthly-savings')+
-          (p.delivery.extras_cents?line('Shipment protection',money(p.delivery.extras_cents)):'')+line('Per month (USD)',money(q.total_cents),'total');
+        form.querySelector('[data-plan]').innerHTML=kind==='builder' ? planSets(p.lines,p.bundled_items,draftOrder,!plan) :
+          '<ul class="monthly-summary-items">'+p.lines.map(item=>orderItem(item,false,!plan)).join('')+'</ul>';
+        review.innerHTML=priceLine('Retail value',p.subtotal_cents+giftValue,'retail-value')+
+          priceLine(kind==='builder'?'Monthly savings (40%)':'Monthly savings',p.discount_cents,'monthly-savings',true)+
+          (giftValue?priceLine('Bundled reconstitution solution',giftValue,'monthly-savings',true):'')+
+          (p.delivery.shipping_cents?priceLine(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping',p.delivery.shipping_cents):line(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping','Free','monthly-savings'))+
+          (p.delivery.extras_cents?priceLine('Shipment protection',p.delivery.extras_cents):'')+priceLine(plan?'Per month (USD)':'Per month',q.total_cents,'total')+
+          (!plan?'<p class="monthly-payment-disclosure">Invoice amount: '+esc(money(q.total_cents))+' USD. Your exact payment details are confirmed before you pay.</p>':'');
         displayed=q.total_cents;if(confirm)confirm.disabled=!methods.length;
       }catch(e){if(revision===current)review.textContent=e.message;}
     }

@@ -5,23 +5,28 @@ const {JSDOM}=require('jsdom');
 const {productIntro,productTitle,compoundNotes}=require('../lib/product-static-content.cjs');
 const {buildHeadSEO}=require('../seo-build.cjs');
 const {site}=require('../config/site.ts');
+const pricing=require('../display-pricing.js');
 const {buildResearchGuides}=require('../scripts/research-guides-build.cjs');
 const catalog=require('../lib/catalog.json'),manifest=require('../assets/products-pure/manifest.json');
 const images=new Map(manifest.map(item=>[item.product_id+':'+item.size,item.file]));
 const root=path.join(__dirname,'..');
 
-test('every static product lists exact catalog variants and prices with a real descriptive image',()=>{
+test('every static product starts with converted CAD prices, preserved USD inputs and a real descriptive image',()=>{
   for(const product of catalog){
     const image=images.get(product.id+':'+product.variants[0].size);
     assert.ok(image,product.id+' has a manifest image');assert.ok(fs.existsSync(path.join(root,image)),product.id+' image exists');
-    const dom=new JSDOM(productIntro(product,{currency:site.currency.base,image:'/'+image})),doc=dom.window.document;
+    const dom=new JSDOM(productIntro(product,{image:'/'+image})),doc=dom.window.document;
     const rows=[...doc.querySelectorAll('tbody tr')];assert.equal(rows.length,product.variants.length);
     product.variants.forEach((variant,index)=>{
       assert.equal(rows[index].querySelector('th').textContent,variant.size);
-      assert.equal(rows[index].querySelector('td').textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:site.currency.base,currencyDisplay:'code'}).format(variant.price));
+      const usdCents=Math.round(variant.price*100),cadAmount=Math.round(usdCents*pricing.reference.usdToCad)/100;
+      assert.equal(rows[index].querySelector('td').textContent,new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format(cadAmount));
+      assert.equal(rows[index].querySelector('[data-usd-cents]').dataset.usdCents,String(usdCents));
+      assert.doesNotMatch(rows[index].querySelector('td').textContent,/CA\$|USD/);
       assert.equal(new URL(rows[index].querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),variant.size);
     });
     assert.ok(doc.querySelector('img').alt.includes(product.name));assert.ok(doc.querySelector('img').alt.includes(product.variants[0].size));
+    assert.equal(doc.querySelector('caption').textContent,'Catalog prices per unit in CAD');
     assert.equal(doc.querySelectorAll('h1').length,1);assert.ok(doc.querySelector('a[href="/shop"]'));assert.ok(doc.querySelector('a[href^="/coas?product="]'));
     assert.doesNotMatch(doc.body.textContent,/in stock|ready to ship|treats|cures/i);dom.window.close();
   }
@@ -30,7 +35,7 @@ test('every static product lists exact catalog variants and prices with a real d
 test('compound reference sections add factual depth without commerce or medical claims',()=>{
   for(const product of catalog){
     if(product.category==='supplies')continue;
-    const dom=new JSDOM(productIntro(product,{currency:site.currency.base})),doc=dom.window.document;
+    const dom=new JSDOM(productIntro(product)),doc=dom.window.document;
     const text=doc.body.textContent;
     assert.ok(doc.querySelector('h2#identity-and-characterization, h2'),product.id+' keeps section headings');
     assert.ok(text.split(/\s+/).length>250,product.id+' reference copy exceeds 250 words');
@@ -109,14 +114,16 @@ test('published product metadata matches visible static prices and remains the t
   fs.mkdirSync(path.join(out,'assets'),{recursive:true});fs.mkdirSync(path.join(out,'product'),{recursive:true});
   for(const name of ['pure-packaging-studio.webp','pure-link-preview.jpeg'])fs.copyFileSync(path.join(root,'assets',name),path.join(out,'assets',name));
   const product=catalog.find(item=>item.id==='bpc-157');
-  fs.writeFileSync(path.join(out,'product/bpc-157.html'),'<!doctype html><html><head><title>Initial title</title></head><body><main>'+productIntro(product,{currency:site.currency.base})+'</main></body></html>');
+  fs.writeFileSync(path.join(out,'product/bpc-157.html'),'<!doctype html><html><head><title>Initial title</title></head><body><main>'+productIntro(product)+'</main></body></html>');
   await buildHeadSEO(out,site);
   const dom=new JSDOM(fs.readFileSync(path.join(out,'product/bpc-157.html'),'utf8'),{url:site.origin+'/product/bpc-157?size=10mg'}),doc=dom.window.document;t.after(()=>dom.window.close());
   assert.equal(doc.title,productTitle(product,site.name));assert.equal(doc.querySelector('meta[property="og:title"]').content,doc.title);
   assert.equal(doc.querySelector('link[rel=canonical]').href,site.origin+'/product/bpc-157');
   const graph=JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'],schema=graph.find(item=>item['@type']==='Product');
-  assert.deepEqual(schema.offers.map(item=>Number(item.price)),product.variants.map(item=>item.price));
-  assert.ok(schema.offers.every(item=>item.priceCurrency===site.currency.base));
+  assert.deepEqual(schema.offers.map(item=>Number(item.price)),product.variants.map(item=>Math.round(Math.round(item.price*100)*pricing.reference.usdToCad)/100));
+  assert.ok(schema.offers.every(item=>item.priceCurrency==='CAD'));
+  const visiblePrices=[...doc.querySelectorAll('tbody td')].map(node=>Number(node.textContent.replace(/[^\d.]/g,'')));
+  assert.deepEqual(schema.offers.map(item=>Number(item.price)),visiblePrices);
   const expectedTitle=doc.title,detail=require('../reference-ui-functions.cjs').store.detail;
   const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
   assert.match(rendered,/10mg/);assert.equal(doc.title,expectedTitle);

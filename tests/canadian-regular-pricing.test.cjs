@@ -102,25 +102,33 @@ test('historical invoice pricing uses recorded unit prices instead of a changed 
  assert.notEqual(priced.lines[0].unit_price_cents,cents(variant('bpc-157','10mg').price));
 });
 
-test('the live storefront normalizer and bulk CSV exporter preserve bulk prices without changing retail lines',()=>{
+test('the live storefront exports converted CAD retail and bulk prices without changing their USD sources',()=>{
  const store=fs.readFileSync(require.resolve('../storefront-v2.js'),'utf8');
  const start=store.indexOf(' function normalizeLines('),end=store.indexOf('\n let cart=',start);
- const csvStart=store.indexOf(' function exportLines('),csvEnd=store.indexOf('\n',csvStart+1);
+ const csvStart=store.indexOf(' function exportLines('),csvEnd=store.indexOf('\n function eligibleSizes(',csvStart);
  assert.ok(start>=0&&end>start&&csvStart>=0&&csvEnd>csvStart);
  const dom=new JSDOM('<body></body>',{url:'https://getpurelabs.com/bulk-orders',runScripts:'outside-only'});
  try{
   const w=dom.window;w.eval(source+';globalThis.fixtureCatalog=CATALOG;');
+  w.eval(fs.readFileSync(require.resolve('../display-pricing.js'),'utf8'));
   w.eval('const product=id=>fixtureCatalog.find(p=>p.id===id);'+store.slice(start,end)+store.slice(csvStart,csvEnd)+';globalThis.fixtureNormalize=normalizeLines;globalThis.fixtureExport=exportLines;');
   const selected=[{id:'bpc-157',size:'10mg',qty:10,price:.01}];
-  assert.equal(w.fixtureNormalize(selected)[0].price,34.36);
-  assert.equal(w.fixtureNormalize(selected,{bulk:true})[0].price,67.95);
+  const selectedBefore=structuredClone(selected),catalogBefore=JSON.stringify(w.fixtureCatalog);
+  const rate=require('../display-pricing.js').reference.usdToCad;
+  const cadAmount=usdCents=>(Math.round(usdCents*rate)/100).toFixed(2);
   let blob;
   w.Blob=class{constructor(parts){blob=parts.join('');}};
   w.URL.createObjectURL=()=> 'blob:fixture';w.URL.revokeObjectURL=()=>{};
   w.HTMLAnchorElement.prototype.click=function(){};
-  w.fixtureExport(selected,'fixture.csv',{bulk:true});
-  assert.match(blob,/"67\.95","679\.50"/);
-  w.fixtureExport(selected,'fixture.csv');
-  assert.match(blob,/"34\.36","343\.60"/);
+  for(const [bulk,usdCents]of [[true,6795],[false,3436]]){
+   assert.equal(cents(w.fixtureNormalize(selected,{bulk})[0].price),usdCents);
+   w.fixtureExport(selected,'fixture.csv',{bulk});
+   const rows=blob.replace(/^\ufeff/,'').split('\r\n');
+   assert.equal(rows[0],'Product,Size,Quantity,Unit price CAD,Line total CAD');
+   assert.equal(rows[1],'"BPC-157","10mg","10","'+cadAmount(usdCents)+'","'+cadAmount(usdCents*10)+'"');
+   assert.equal(cents(w.fixtureNormalize(selected,{bulk})[0].price),usdCents,'exports retain canonical USD prices');
+  }
+  assert.deepEqual(selected,selectedBefore,'exports do not mutate the selected lines');
+  assert.equal(JSON.stringify(w.fixtureCatalog),catalogBefore,'retail and bulk catalogue prices remain unchanged');
  }finally{dom.window.close();}
 });

@@ -8,6 +8,7 @@ const builderSource=fs.readFileSync('research-builder-client.js','utf8');
 const localeSource=fs.readFileSync('locale.js','utf8');
 const displayLocaleResponse=require('./display-locale-fixture.cjs');
 const pricing=require('../lib/research-builder-pricing');
+const displayPricing=require('../display-pricing');
 const draftKey='pure-member-stack-v1';
 const token='fixture_verified_member_session_1234';
 const catalog=Array.from({length:5},(_,index)=>({
@@ -36,6 +37,7 @@ function setup(t,{draft,respond,withLocale=false,plan='vip',signedIn=true}={}){
     return {ok:true,json:async()=>body?quote(body.items):{catalog,member_plan:plan,terms:pricing.terms}};
   };
   w.AltaStore={catalog,product:id=>catalog.find(product=>product.id===id),image:()=>'/assets/fixture.webp'};
+  displayLocaleResponse.install(w);
   if(withLocale)w.eval(localeSource);
   w.eval(builderSource);
   const find=selector=>root.querySelector(selector);
@@ -59,7 +61,7 @@ test('member builder accepts four different compounds and gates the dedicated ch
   assert.deepEqual(calls.find(call=>call.body).body,{action:'quote',mode:'member_stack',items});
   assert.equal(find('[data-add="compound-4"]').disabled,true);
   assert.equal(root.querySelectorAll('.nl-builder-slot.is-selected').length,4);
-  assert.match(find('.nl-price-total').textContent,/\$324\.92/);
+  assert.ok(find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(32492)));
   find('[data-checkout]').click();
   assert.deepEqual(navigated,['/checkout?member_stack=1']);
   assert.ok(calls.filter(call=>call.body).every(call=>call.body.action==='quote'));
@@ -72,7 +74,7 @@ test('a BLACK stack presents the verified 40% and included shipping for one purc
   assert.match(find('.nl-builder-benefits').textContent,/ExpressUS shipping included/);
   assert.match(find('.nl-builder-terms').textContent,/individual purchase/);
   assert.doesNotMatch(root.textContent,/minimum delivery|paid month|automatic renewal|cancel anytime/i);
-  assert.match(find('.nl-price-total').textContent,/\$243\.68/);
+  assert.ok(find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(24368)));
   assert.match(find('.nl-price-list').textContent,/Reconstitution Solution 3mLIncluded/);
   find('[data-checkout]').click();
   assert.deepEqual(navigated,['/checkout?member_stack=1']);
@@ -116,10 +118,10 @@ test('a late quote for an earlier strength cannot overwrite current pricing',asy
   for(const item of items)env.find('[data-add="'+item.id+'"]').click();
   env.find('[data-id="compound-0"][data-size="10 mg"]').click();
   await settle();
-  assert.match(env.find('.nl-price-total').textContent,/\$388\.91/);
+  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(38891)));
   resolveFirst({ok:true,json:async()=>env.quote(items)});
   await settle();
-  assert.match(env.find('.nl-price-total').textContent,/\$388\.91/);
+  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(38891)));
   assert.equal(env.find('[data-checkout]').disabled,false);
 });
 
@@ -155,7 +157,7 @@ test('the active session supplies authorization for both the member catalog and 
   assert.equal(env.calls[0].options.method,'GET');
   assert.equal(env.calls[1].options.method,'POST');
   assert.ok(env.calls.every(call=>call.options.headers.Authorization==='Bearer '+token&&call.options.cache==='no-store'));
-  assert.match(env.find('.nl-price-total').textContent,/\$324\.92/);
+  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(32492)));
 });
 
 test('missing and expired sessions do not expose member products or retry without authorization',async t=>{
@@ -196,11 +198,33 @@ test('changing display currency preserves member selections, filter, focus and c
   assert.equal(selected.getAttribute('aria-pressed'),'true');
   assert.equal(find('.nl-price-total [data-usd-cents]'),total);
   assert.equal(total.dataset.usdCents,'38891');
-  assert.match(total.textContent,/525\.03/);
+  assert.equal(total.textContent,displayPricing.formatUsdCents(38891));
   await w.AltaLocale.setCurrency('USD');
   assert.equal(find('.nl-price-total [data-usd-cents]'),total);
   assert.match(total.textContent,/388\.91/);
   assert.equal(w.localStorage.getItem(draftKey),draft);
   assert.equal(calls.filter(call=>call.body).length,quoteCount);
   assert.equal(find('[data-checkout]').disabled,false);
+});
+
+test('standalone research review uses converted CAD or a placeholder when locale is absent',async t=>{
+ for(const helper of [true,false])await t.test(helper?'published reference':'missing reference',async()=>{
+  const {window:w}=new JSDOM('<section id="review"></section>',{url:'https://pure.example/research-checkout',runScripts:'outside-only'});
+  try{
+   if(helper)displayLocaleResponse.install(w);
+   w.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'one_time',lines:items}));
+   const requests=[];
+   w.fetch=async(url,options)=>{
+    requests.push(JSON.parse(options.body));
+    return {ok:true,json:async()=>({currency:'USD',subtotal_cents:4000,discount_cents:0,total_cents:4000,one_time_available:true,
+     lines:items.map((item,index)=>({...item,name:'Compound '+index,unit_price_cents:1000,line_total_cents:1000}))})};
+   };
+   w.eval(fs.readFileSync('research-checkout-client.js','utf8'));
+   const review=w.document.getElementById('review');
+   await w.ResearchCheckout.render(review,null,{store:{addItems(){}}});
+   assert.ok(review.querySelector('.rc-due').textContent.includes(helper?displayPricing.formatUsdCents(4000):'—'));
+   assert.match(review.querySelector('.rc-due').textContent,/CAD/);assert.doesNotMatch(review.textContent,/USD|CA\$|C\$/);
+   assert.equal(requests.length,1);assert.deepEqual(requests[0],{action:'quote',items,mode:'one_time'});
+  }finally{w.close();}
+ });
 });

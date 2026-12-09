@@ -8,6 +8,8 @@ const {JSDOM}=require('jsdom');
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const source=read('locale.js');
+const pricing=require('../display-pricing');
+const displayFixture=require('./display-locale-fixture.cjs');
 const supported=JSON.parse(read('config/display-currencies.json')).supported_currencies;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
@@ -27,7 +29,7 @@ function generatedShells(){
 }
 const shells=generatedShells();
 const defaultHTML='<!doctype html><html><head><title>Fixture product | PURE</title></head><body><main id="main"><h1>Fixture product</h1><input id="quantity" value="7"><div id="prices"></div><output id="checkout-usd">USD 119.99</output><output id="checkout-cad">CAD 168.42</output></main><label for="currency-select" data-currency-control-label>Display currency</label><select id="currency-select" data-currency-select><option value="auto">Automatic</option>'+supported.map(code=>'<option value="'+code+'">'+code+'</option>').join('')+'</select><p id="currency-display-status" data-currency-status role="status" aria-live="polite"></p><span id="currency-status" data-display-currency="note"></span></body></html>';
-function page({html=defaultHTML,stored={},countryData=country(),rateData=rates(),fetcher,navigation=false,clock=false}={}){
+function page({html=defaultHTML,stored={},countryData=country(),rateData=rates(),fetcher,navigation=false,clock=false,published=true}={}){
  const dom=new JSDOM(html,{url:'https://pure.example/shop',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,requests=[],timers=new Map();
  for(const[key,value]of Object.entries(stored))w.localStorage.setItem(key,value);
@@ -43,6 +45,7 @@ function page({html=defaultHTML,stored={},countryData=country(),rateData=rates()
  Object.defineProperty(w.navigator,'geolocation',{get(){throw Error('Currency display must not ask for precise geolocation');}});
  const identities={html:w.document.documentElement,head:w.document.head,body:w.document.body,title:w.document.title,main:w.document.querySelector('main')};
  if(navigation)w.eval(read('storefront-navigation.js'));
+ if(published)displayFixture.install(w);
  w.eval(source);
  return{dom,w,requests,identities,timers,advance:milliseconds=>{now+=milliseconds;}};
 }
@@ -90,26 +93,94 @@ test('new automatic visits begin with CAD and keep the international CAD suggest
  }finally{env.dom.window.close();}
 });
 
+test('published CAD stays identical before and after divergent live rates arrive',async()=>{
+ const pendingCountry=defer(),pendingRates=defer();
+ const env=page({fetcher:url=>url.endsWith('=country')?pendingCountry.promise:pendingRates.promise});
+ try{
+  const host=markup(env),priceNode=host.querySelector('.pure-price');
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(priceNode.textContent,pricing.formatUsdCents(1999));
+  assert.notEqual(priceNode.textContent,'$19.99','the USD number is actually converted');
+  assert.doesNotMatch(host.textContent,/USD|CA\$|C\$/);
+  assert.equal(priceNode.getAttribute('title'),null);assert.equal(priceNode.getAttribute('aria-label'),null);
+  pendingCountry.resolve(response(country()));await env.w.AltaLocale.countryReady;
+  assert.equal(priceNode.textContent,pricing.formatUsdCents(1999));
+  pendingRates.resolve(response(rates({rates:{...rates().rates,CAD:1.5}})));await env.w.AltaLocale.ready;
+  assert.strictEqual(host.querySelector('.pure-price'),priceNode);assert.equal(priceNode.textContent,'$28.46');
+  assert.equal(env.w.AltaLocale.convertUsdCents(1999),2846);assertDocumentIntact(env);
+ }finally{env.dom.window.close();}
+});
+
+test('trusted server country markup starts US query pages in USD without a CAD flash',async()=>{
+ const pending=defer();
+ const env=page({html:defaultHTML.replace('<html>','<html data-pure-display-country="US">'),stored:{'ap-currency':'USD'},fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
+ try{
+  const host=markup(env);assert.equal(env.w.AltaLocale.country,'US');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,'$19.99');assert.equal(env.w.document.documentElement.dataset.displayCurrency,'USD');
+  pending.resolve(response(country({country:'US',suggested_currency:'USD'})));await env.w.AltaLocale.ready;
+  assert.equal(host.querySelector('.pure-price-value').textContent,'$19.99');assert.equal(env.requests.length,1);
+ }finally{env.dom.window.close();}
+});
+
+test('a validated later country response can update a server seed',async()=>{
+ const pending=defer();
+ const env=page({html:defaultHTML.replace('<html>','<html data-pure-display-country="US">'),fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
+ try{
+  const host=markup(env);assert.equal(host.querySelector('.pure-price-value').textContent,'$19.99');
+  pending.resolve(response(country()));await env.w.AltaLocale.ready;
+  assert.equal(env.w.AltaLocale.country,'CA');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,'$28.46');
+ }finally{env.dom.window.close();}
+});
+
+test('live CAD remains available only when a published Canadian reference is absent',async()=>{
+ const env=await initialized({published:false});
+ try{
+  assert.equal(env.w.AltaLocale.formatMoney(19.99),'$27.99');
+  assert.match(env.w.document.getElementById('currency-display-status').textContent,/ECB rates dated/);
+ }finally{env.dom.window.close();}
+});
+
+test('country and rate outages retain numeric CAD from the published reference',async()=>{
+ const env=await initialized({stored:{'ap-currency':'USD'},fetcher:async()=>{throw Error('offline');}});
+ try{
+  const host=markup(env);assert.equal(env.w.AltaLocale.country,null);assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,pricing.formatUsdCents(1999));
+  assert.doesNotMatch(host.textContent,/USD|CA\$|C\$/);
+  assert.match(env.w.document.getElementById('currency-display-status').textContent,/Published Canadian reference dated/);
+ }finally{env.dom.window.close();}
+});
+
+test('missing reference and unavailable rates never relabel USD numbers as CAD',async()=>{
+ const env=await initialized({published:false,fetcher:async()=>{throw Error('offline');}});
+ try{
+  const host=markup(env);assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,'—');assert.equal(env.w.AltaLocale.convertUsdCents(1999),null);
+  assert.doesNotMatch(host.textContent,/19\.99|USD/);assert.match(host.querySelector('.pure-price').getAttribute('aria-label'),/CAD prices are temporarily unavailable/);
+  assert.equal(env.w.AltaLocale.formatCadMoney(149,{trimWhole:true}),'$149','an amount already denominated in CAD needs no rate');
+ }finally{env.dom.window.close();}
+});
+
 test('unknown country or unsupported suggestions retain the CAD display default',async t=>{
  for(const suggestion of [undefined,'XYZ'])await t.test(String(suggestion),async()=>{
   const env=await initialized({countryData:country({country:null,suggested_currency:suggestion})});
   try{
    assert.equal(env.w.AltaLocale.country,null);assert.equal(env.w.AltaLocale.currency,'CAD');
-   assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.AltaLocale.formatMoney(10),'CA$14.00');
+   assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.AltaLocale.formatMoney(10),'$14.24');
    assert.equal(env.w.localStorage.getItem('ap-shipping-country'),null);
   }finally{env.dom.window.close();}
  });
 });
 
-test('Automatic uses the coarse server suggestion and verified rates without changing the page or USD basis',async()=>{
+test('Automatic uses the country policy and published CAD without changing the page or USD basis',async()=>{
  const env=await initialized();
  try{
   const {w,requests}=env,L=w.AltaLocale;const host=markup(env);
   assert.equal(L.preference,'auto');assert.equal(L.country,'CA');assert.equal(L.currency,'CAD');assert.equal(L.effectiveCurrency,'CAD');
   assert.deepEqual([...L.supportedCurrencies],supported);assert.equal(w.document.documentElement.dataset.displayCurrency,'CAD');
-  assert.equal(host.querySelector('.pure-price-value').textContent,'CA$27.99');assert.equal(host.querySelector('.pure-price').dataset.usdCents,'1999');assert.equal(host.querySelector('.pure-price-base'),null);
-  assert.equal(host.querySelector('.pure-price').getAttribute('aria-label'),'CA$27.99 CAD; Base price: $19.99 USD');
-  assert.match(w.document.getElementById('currency-display-status').textContent,/ECB rates dated/);
+  assert.equal(host.querySelector('.pure-price-value').textContent,'$28.46');assert.equal(host.querySelector('.pure-price').dataset.usdCents,'1999');assert.equal(host.querySelector('.pure-price-base'),null);
+  assert.equal(host.querySelector('.pure-price').getAttribute('aria-label'),null);assert.equal(host.querySelector('.pure-price').getAttribute('title'),null);assert.doesNotMatch(host.textContent,/USD|CA\$|C\$/);
+  assert.match(w.document.getElementById('currency-display-status').textContent,/Published Canadian reference dated/);
   assert.equal(w.localStorage.getItem('ap-currency'),null,'automatic detection is not a manual preference');
   assert.deepEqual(requests.map(request=>request.url),['/api/customer-config?display_locale=country','/api/customer-config?display_locale=rates']);
   assert.deepEqual(requests.map(request=>request.options.cache),['no-store','default'],'country stays private while public rates honor the server cache lifetime');
@@ -118,30 +189,51 @@ test('Automatic uses the coarse server suggestion and verified rates without cha
  }finally{env.dom.window.close();}
 });
 
-test('legacy explicit USD and non-USD choices remain manual despite a different country suggestion',async t=>{
- for(const code of ['USD','GBP','JPY'])await t.test(code,async()=>{
+test('legacy non-USD choices remain manual despite a different country suggestion',async t=>{
+ for(const code of ['GBP','JPY'])await t.test(code,async()=>{
   const env=await initialized({stored:{'ap-currency':code}});
   try{assert.equal(env.w.AltaLocale.preference,'manual');assert.equal(env.w.AltaLocale.currency,code);assert.equal(env.w.AltaLocale.effectiveCurrency,code);assert.equal(env.w.localStorage.getItem('ap-currency'),code);assert.equal(env.w.document.getElementById('currency-select').value,code);if(code==='USD')assert.equal(env.requests.length,1);}finally{env.dom.window.close();}
  });
 });
 
-test('explicit USD persists between routes and Automatic can be restored without losing the server suggestion',async()=>{
- const env=await initialized();let next;
- try{
-  await env.w.AltaLocale.setCurrency('USD');assert.equal(env.w.localStorage.getItem('ap-currency-mode'),'manual');assert.equal(env.w.localStorage.getItem('ap-currency'),'USD');
-  next=await initialized({stored:{'ap-currency':'USD','ap-currency-mode':'manual'}});assert.equal(next.w.AltaLocale.effectiveCurrency,'USD');
-  await next.w.AltaLocale.setCurrency('auto');assert.equal(next.w.AltaLocale.currency,'CAD');assert.equal(next.w.AltaLocale.preference,'auto');assert.equal(next.w.localStorage.getItem('ap-currency-mode'),'auto');
-  assertDocumentIntact(env);assertDocumentIntact(next);
- }finally{env.dom.window.close();next?.dom.window.close();}
+test('saved USD is migrated to automatic CAD before detection and only a detected US visit uses USD',async t=>{
+ for(const detected of ['CA','US','GB',null])await t.test(String(detected),async()=>{
+  const pending=defer();
+  const env=page({stored:{'ap-currency':'USD','ap-currency-mode':'manual'},fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
+  try{
+   assert.equal(env.w.AltaLocale.preference,'auto');assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+   assert.equal(env.w.AltaLocale.formatMoney(100),pricing.formatUsdCents(10000));
+   assert.equal(env.w.localStorage.getItem('ap-currency-mode'),'auto');assert.equal(env.w.localStorage.getItem('ap-currency'),'CAD');
+   pending.resolve(response(country({country:detected,suggested_currency:'USD'})));await env.w.AltaLocale.ready;
+   assert.equal(env.w.AltaLocale.effectiveCurrency,detected==='US'?'USD':'CAD');
+   assert.equal(env.w.document.documentElement.dataset.displayCurrency,detected==='US'?'USD':'CAD');
+   if(detected==='US'){assert.equal(env.w.AltaLocale.formatMoney(100),'$100.00');assert.equal(env.requests.length,1);}
+   assertDocumentIntact(env);
+  }finally{env.dom.window.close();}
+ });
 });
 
-test('a late country suggestion cannot override a newer manual choice',async()=>{
+test('manual and cross-tab USD choices cannot override a non-US or unknown country',async()=>{
+ const pending=defer();const env=page({fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
+ try{
+  await env.w.AltaLocale.setCurrency('USD');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  pending.resolve(response(country()));await env.w.AltaLocale.ready;
+  await env.w.AltaLocale.setCurrency('USD');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  env.w.localStorage.setItem('ap-currency','USD');env.w.localStorage.setItem('ap-currency-mode','manual');
+  env.w.dispatchEvent(new env.w.StorageEvent('storage',{key:'ap-currency',newValue:'USD'}));
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.AltaLocale.preference,'auto');
+  assert.equal(env.w.localStorage.getItem('ap-currency'),'CAD');
+  assert.equal(env.w.document.querySelector('option[value="USD"]').disabled,true);assertDocumentIntact(env);
+ }finally{env.dom.window.close();}
+});
+
+test('a late country suggestion cannot override a newer non-USD manual choice',async()=>{
  const pending=defer();
  const env=page({fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
  try{
-  await env.w.AltaLocale.setCurrency('USD');pending.resolve(response(country()));await env.w.AltaLocale.ready;
-  assert.equal(env.w.AltaLocale.preference,'manual');assert.equal(env.w.AltaLocale.currency,'USD');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');assert.equal(env.requests.length,1);
-  await env.w.AltaLocale.setCurrency('auto');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assertDocumentIntact(env);
+  await env.w.AltaLocale.setCurrency('GBP');pending.resolve(response(country({country:'US',suggested_currency:'USD'})));await env.w.AltaLocale.ready;
+  assert.equal(env.w.AltaLocale.preference,'manual');assert.equal(env.w.AltaLocale.currency,'GBP');assert.equal(env.w.AltaLocale.effectiveCurrency,'GBP');
+  await env.w.AltaLocale.setCurrency('auto');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');assertDocumentIntact(env);
  }finally{env.dom.window.close();}
 });
 
@@ -157,7 +249,7 @@ test('late rates are preference-neutral and repeated changes share one request',
  }finally{env.dom.window.close();}
 });
 
-test('invalid or unavailable rates fail to USD while preserving the requested preference',async t=>{
+test('invalid or unavailable rates retain published converted CAD prices',async t=>{
  const now=Date.now();
  const cases={
   'wrong base':{base:'EUR'},'wrong version':{version:'display-fx-v0'},'wrong provider':{provider:'unknown'},'wrong source':{source:'unknown'},
@@ -169,8 +261,8 @@ test('invalid or unavailable rates fail to USD while preserving the requested pr
  for(const[name,overrides]of Object.entries(cases))await t.test(name,async()=>{
   const env=await initialized({stored:{'ap-currency':'CAD'},rateData:rates(overrides)});
   try{
-   const host=markup(env);assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.localStorage.getItem('ap-currency'),'CAD');
-   assert.match(host.textContent,/\$19\.99/);assert.doesNotMatch(host.querySelector('.pure-price').textContent,/≈/);assert.match(env.w.document.getElementById('currency-display-status').textContent,/CAD estimates unavailable · showing USD/);assertDocumentIntact(env);
+   const host=markup(env);assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.localStorage.getItem('ap-currency'),'CAD');
+   assert.equal(host.querySelector('.pure-price-value').textContent,pricing.formatUsdCents(1999));assert.doesNotMatch(host.textContent,/USD|CA\$|C\$|≈/);assert.match(env.w.document.getElementById('currency-display-status').textContent,/Published Canadian reference dated/);assertDocumentIntact(env);
   }finally{env.dom.window.close();}
  });
 });
@@ -184,7 +276,7 @@ test('a failed country request retains the CAD default while still offering the 
  }finally{env.dom.window.close();}
 });
 
-test('verified stale data is labeled and expiry immediately removes local amounts before retrying',async()=>{
+test('published CAD stays unchanged through stale rates and expiry',async()=>{
  const now=Date.now();let rateRequests=0;
  const env=page({stored:{'ap-currency':'CAD'},clock:true,fetcher:url=>{
   if(url.endsWith('=country'))return response(country());
@@ -192,21 +284,21 @@ test('verified stale data is labeled and expiry immediately removes local amount
  }});
  try{
   await env.w.AltaLocale.ready;const host=markup(env);
-  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.match(env.w.document.getElementById('currency-display-status').textContent,/Last verified ECB rates/);
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.match(env.w.document.getElementById('currency-display-status').textContent,/Published Canadian reference dated/);
   const timer=[...env.timers.values()].find(timer=>timer.delay>8000);assert.ok(timer,'accepted estimates schedule an expiry refresh');
   env.advance(61000);timer.callback();await tick();
-  assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');assert.equal(env.w.document.documentElement.dataset.displayCurrency,'USD');assert.match(host.querySelector('.pure-price').textContent,/\$19\.99/);
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.document.documentElement.dataset.displayCurrency,'CAD');assert.equal(host.querySelector('.pure-price').textContent,pricing.formatUsdCents(1999));
   assert.equal(env.w.localStorage.getItem('ap-currency'),'CAD');assert.equal(rateRequests,2);assertDocumentIntact(env);
  }finally{env.dom.window.close();}
 });
 
 test('formatting respects exact USD cents, native currency minor units, optional basis, and escaped markup',async()=>{
- const env=await initialized();
+ const env=await initialized({countryData:country({country:'US',suggested_currency:'USD'})});
  try{
   const L=env.w.AltaLocale,host=markup(env,1999,{className:'" onmouseover="bad'});
-  await L.setCurrency('CAD');assert.equal(L.formatMoney(19.99),'CA$27.99');assert.equal(env.w.document.getElementById('currency-select').value,'CAD');
+  await L.setCurrency('CAD');assert.equal(L.formatMoney(19.99),'$28.46');assert.equal(env.w.document.getElementById('currency-select').value,'CAD');
   assert.equal(host.querySelector('[onmouseover]'),null);assert.equal(host.querySelector('.pure-price-base'),null);
-  assert.match(L.price(1999,{showBase:true}),/pure-price-base/);assert.equal(L.price(1.5),'—');assert.equal(L.price(Infinity),'—');
+  assert.doesNotMatch(L.price(1999,{showBase:true}),/pure-price-base|USD/);assert.equal(L.price(1.5),'—');assert.equal(L.price(Infinity),'—');
   await L.setCurrency('USD');host.innerHTML=L.price(10000,{trimWhole:true})+L.price(10001,{trimWhole:true});
   assert.equal(host.querySelectorAll('.pure-price')[0].textContent,'$100');assert.equal(host.querySelectorAll('.pure-price')[1].textContent,'$100.01');
   assert.match(L.price(10000,{showCode:false,trimWhole:true}),/\$100</);assert.equal(L.formatMoney(19.99),'$19.99');
@@ -220,10 +312,29 @@ test('dynamic marked prices update in place while authoritative unmarked checkou
  const env=await initialized();
  try{
   const {w}=env,host=markup(env);const priceNode=host.querySelector('.pure-price'),codeNode=host.querySelector('.pure-currency-code');
-  priceNode.dataset.usdCents='12345';await tick();assert.equal(priceNode.textContent,'CA$172.83');
-  const dynamic=w.document.createElement('div');dynamic.innerHTML='<span data-usd-cents="10000">USD 100.00</span>';w.document.querySelector('main').append(dynamic);await tick();assert.equal(dynamic.textContent,'CA$140.00');
+  priceNode.dataset.usdCents='12345';await tick();assert.equal(priceNode.textContent,'$175.77');
+  const dynamic=w.document.createElement('div');dynamic.innerHTML='<span data-usd-cents="10000">USD 100.00</span>';w.document.querySelector('main').append(dynamic);await tick();assert.equal(dynamic.textContent,'$142.38');
   await w.AltaLocale.setCurrency('EUR');assert.strictEqual(host.querySelector('.pure-price'),priceNode);assert.strictEqual(host.querySelector('.pure-currency-code'),codeNode);assert.equal(codeNode.textContent,'EUR');assert.match(priceNode.textContent,/€111\.11/);
   assert.equal(w.document.getElementById('checkout-usd').textContent,'USD 119.99');assert.equal(w.document.getElementById('checkout-cad').textContent,'CAD 168.42');assertDocumentIntact(env);
+ }finally{env.dom.window.close();}
+});
+
+test('CAD thresholds and per-milligram prices follow verified USD or CAD display without changing their basis',async()=>{
+ const env=await initialized({countryData:country({country:'US',suggested_currency:'USD'})});
+ try{
+  const {w}=env,L=w.AltaLocale,host=w.document.getElementById('prices');
+  host.innerHTML=L.priceFromCad(14900,{trimWhole:true})+L.price(1999,{divisor:5});
+  const threshold=host.querySelector('[data-cad-cents]'),perMg=host.querySelector('[data-price-divisor]');
+  assert.equal(threshold.textContent,'$104.65');assert.equal(perMg.textContent,'$4.00');
+  await L.setCurrency('CAD');
+  assert.strictEqual(host.querySelector('[data-cad-cents]'),threshold);assert.equal(threshold.textContent,'$149');
+  assert.equal(perMg.textContent,'$5.69');assert.equal(L.formatCadMoney(149,{trimWhole:true}),'$149');
+  assert.equal(L.convertUsdCents(1999),2846);
+  perMg.dataset.priceDivisor='10';await tick();assert.equal(perMg.textContent,'$2.85');
+  threshold.dataset.cadCents='15000';await tick();assert.equal(threshold.textContent,'$150');
+  await L.setCurrency('USD');assert.equal(threshold.textContent,'$105.35');assert.equal(perMg.textContent,'$2.00');
+  assert.equal(L.formatCadMoney(149),'$104.65');assert.equal(L.convertUsdCents(1999),1999);
+  assert.equal(threshold.dataset.cadCents,'15000');assert.equal(perMg.dataset.usdCents,'1999');
  }finally{env.dom.window.close();}
 });
 

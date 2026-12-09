@@ -3,9 +3,22 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {JSDOM}=require('jsdom');
 const {free_shipping_threshold_cents:shipping}=require('../config/checkout.json');
 const {bacMinimum}=require('../lib/order-thresholds');
+const displayLocaleResponse=require('./display-locale-fixture.cjs');
+function installLocale(w,country='US'){
+ const fetch=w.fetch;
+ w.fetch=(url,options)=>{
+  const response=displayLocaleResponse(url);
+  if(!response)return fetch(url,options);
+  if(String(url).includes('display_locale=country'))return Promise.resolve({...response,json:async()=>({...await response.json(),country,suggested_currency:country==='US'?'USD':'CAD'})});
+  return Promise.resolve(response);
+ };
+ displayLocaleResponse.install(w);
+ if(country)w.document.documentElement.dataset.pureDisplayCountry=country;
+ w.eval(fs.readFileSync('locale.js','utf8'));
+}
 const js=fs.readFileSync('cart-reference.js','utf8');
 
-async function fixture(subtotal,discount=0,country='US'){
+async function fixture(subtotal,discount=0,country='US',displayCountry='US'){
  const dom=new JSDOM('<main></main>',{url:'https://example.test/shop',runScripts:'outside-only'});
  const w=dom.window,root=w.document.querySelector('main');
  const item={id:'fixture',size:'5mg',name:'Item',key:'item:5mg',qty:1,price:subtotal/100};
@@ -15,6 +28,7 @@ async function fixture(subtotal,discount=0,country='US'){
    subtotal_cents:subtotal,discount_cents:discount,total_cents:subtotal-discount+500,free_shipping_threshold_cents:shipping,
    recon_solution_threshold_cents:bacMinimum,pricing:{subtotal_cents:subtotal,delivery:{shipping_cents:500}},
  }});
+ installLocale(w,displayCountry);
  w.eval(js);
  await w.AltaCartNmi.offer(root);
  return {w,root,close:()=>w.close()};
@@ -119,5 +133,19 @@ test('a late quote cannot replace newer milestones or clear a coupon after the c
   await outstanding;
   assert.equal(f.root.textContent,'Your cart is empty.');
   assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),'FIXTURE');
+ }finally{f.close();}
+});
+
+test('Canadian reward labels convert display cents while progress and eligibility preserve merchandise amounts',async()=>{
+ const f=await fixture(27970,1000,'CA','CA');
+ try{
+  assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $41.72 for free recon solution.');
+  const meter=f.root.querySelector('[role=progressbar]');
+  assert.equal(meter.getAttribute('aria-valuemax'),'299');
+  assert.equal(Number(meter.getAttribute('aria-valuenow')),269.7);
+  assert.deepEqual(Array.from(f.root.querySelectorAll('.nlc-reward-trigger'),button=>button.dataset.reached),['true','false']);
+  assert.doesNotMatch(f.root.querySelector('.nlc-rewards').textContent,/CA\$|USD/);
+  assert.equal(f.w.AltaStore.cart[0].price,279.7);
  }finally{f.close();}
 });

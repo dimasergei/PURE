@@ -6,14 +6,15 @@ const {JSDOM} = require('jsdom');
 const {site} = require('../config/site.ts');
 const catalog = require('../lib/catalog.json');
 const {appendVialPriceComparison} = require('../scripts/publish-storefront-metadata.cjs');
+const pricing = require('../display-pricing.js');
 
 function assertVialPrices(guide) {
-  const money = new Intl.NumberFormat('en-CA', {style: 'currency', currency: site.currency.base});
+  const money = new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol'});
   const table = guide.querySelector('table.pure-catalog-vial-prices');
   assert.equal(table.closest('details, [hidden]'), null);
   assert.match(table.caption.textContent, /per milligram/);
   const basis = guide.querySelector('#' + table.getAttribute('aria-describedby')).textContent;
-  assert.match(basis, /base retail price in USD for one vial, before discounts and shipping/);
+  assert.match(basis, /retail price in CAD for one vial, before discounts and shipping/);
   assert.match(basis, /mass on the vial label/);
   assert.match(basis, /assay result for the lot/);
   const rows = Array.from(table.tBodies[0].rows);
@@ -26,8 +27,12 @@ function assertVialPrices(guide) {
     const link = row.querySelector('th[scope="row"] a');
     assert.equal(link.getAttribute('href'), '/product/' + id + '?size=' + size);
     assert.equal(link.textContent, product.name + ', ' + mass + ' mg');
-    assert.equal(row.cells[1].textContent, money.format(variant.price));
-    assert.equal(row.cells[2].textContent, money.format(variant.price / mass));
+    const cadPrice = Math.round(Math.round(variant.price * 100) * pricing.reference.usdToCad) / 100;
+    assert.equal(row.cells[1].textContent, money.format(cadPrice));
+    assert.equal(row.cells[2].textContent, money.format(cadPrice / mass));
+    assert.equal(row.cells[2].querySelector('[data-price-divisor]').dataset.priceDivisor, String(mass));
+    assert.equal(row.cells[1].querySelector('[data-usd-cents]').dataset.usdCents, String(Math.round(variant.price * 100)));
+    assert.doesNotMatch(row.textContent, /CA\$/);
   }
 }
 
@@ -45,7 +50,8 @@ function assertVialPriceEligibility(doc) {
   appendVialPriceComparison(guide, [sample, blend]);
   assert.equal(guide.querySelectorAll('tbody tr').length, 1);
   assert.equal(guide.querySelector('tbody a').getAttribute('href'), '/product/bpc-157?size=1.5%20mg');
-  assert.match(guide.querySelector('tbody tr').lastElementChild.textContent, /6\.67$/);
+  const expected = new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol'}).format(Math.round(1000 * pricing.reference.usdToCad) / 100 / 1.5);
+  assert.equal(guide.querySelector('tbody tr').lastElementChild.textContent, expected);
 }
 
 function assertPublishedShop() {

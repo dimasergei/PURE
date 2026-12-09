@@ -3,6 +3,20 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM}=require('jsdom');
+const displayLocaleResponse=require('./display-locale-fixture.cjs');
+function installLocale(w,country='US'){
+ const fetch=w.fetch;
+ w.fetch=(url,options)=>{
+  const response=displayLocaleResponse(url);
+  if(!response)return fetch(url,options);
+  if(String(url).includes('display_locale=country'))return Promise.resolve({...response,json:async()=>({...await response.json(),country,suggested_currency:country==='US'?'USD':'CAD'})});
+  return Promise.resolve(response);
+ };
+ displayLocaleResponse.install(w);
+ if(country)w.document.documentElement.dataset.pureDisplayCountry=country;
+ w.eval(fs.readFileSync('locale.js','utf8'));
+}
+
 
 test('the cart shows confirmed bonus units and gifts beside merchandise, once',async()=>{
  const dom=new JSDOM('<main></main>',{url:'https://example.test/shop',runScripts:'outside-only'});
@@ -19,6 +33,7 @@ test('the cart shows confirmed bonus units and gifts beside merchandise, once',a
     bundled_items:[{id:'gift-bac-3',name:'Recon solution',size:'3 mL',qty:1}]},
   };
   w.fetch=async url=>({ok:true,json:async()=>String(url).endsWith('=public')?{methods:[],delivery_options:[]}:quote});
+  installLocale(w,'US');
   w.eval(fs.readFileSync('cart-reference.js','utf8'));
   const root=w.document.querySelector('main');
   await w.AltaCartNmi.offer(root);
@@ -48,6 +63,7 @@ test('the drawer uses a verified session for partner savings without turning a l
    return {ok:true,json:async()=>({subtotal_cents:12500,discount_cents:2500,total_cents:10000,automatic_partner_offer:true,
     pricing:{affiliate_code:'LAB20',coupon_discount_cents:2500}})};
   };
+  installLocale(w,'US');
   w.eval(fs.readFileSync('cart-reference.js','utf8'));
   const root=w.document.querySelector('main');
   await w.AltaCartNmi.offer(root);

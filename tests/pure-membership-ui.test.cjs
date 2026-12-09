@@ -6,6 +6,7 @@ const {JSDOM} = require('jsdom');
 const source = fs.readFileSync('membership-experience.js','utf8');
 const localeSource = fs.readFileSync('locale.js','utf8');
 const displayLocaleResponse = require('./display-locale-fixture.cjs');
+const displayPricing = require('../display-pricing');
 const config = () => ({
   memberships_enabled:true,
   membership_shipping_label:'Free US 2-Day Express shipping',
@@ -17,6 +18,7 @@ const config = () => ({
 });
 function setup(path='/memberships',data=config(),withLocale=false) {
   const dom = new JSDOM('<main id="ap-main"></main>',{url:'https://pure.example'+path,runScripts:'outside-only'});
+  displayLocaleResponse.install(dom.window);
   if(withLocale){
     dom.window.fetch=async url=>{const response=displayLocaleResponse(url);assert.ok(response,'Only display locale requests are expected');return response;};
     dom.window.eval(localeSource);
@@ -26,15 +28,16 @@ function setup(path='/memberships',data=config(),withLocale=false) {
   dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
   return dom;
 }
-test('PURE tier selection uses exact monthly and annual prices and retains keyboard focus',() => {
-  const dom = setup(),d = dom.window.document;
+test('PURE tier selection converts monthly and annual prices to published CAD and retains keyboard focus',() => {
+  const data = config(),original = JSON.stringify(data),dom = setup('/memberships',data),d = dom.window.document;
   assert.equal(d.querySelectorAll('.mx-card').length,3);
-  assert.match(d.querySelector('.mx-card-white').textContent,/PURE WHITE[\s\S]*\$19\.99/);
-  assert.match(d.querySelector('.mx-card-black').textContent,/PURE BLACK[\s\S]*\$99\.99/);
+  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$28.46/ month');
+  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$142.37/ month');
   assert.equal(d.querySelector('.mx-card-white .mx-choose').getAttribute('href'),'/checkout?plan=vip&period=monthly');
   d.querySelector('[data-mx-period="annual"]').click();
-  assert.match(d.querySelector('.mx-card-white').textContent,/\$191\.90/);
-  assert.match(d.querySelector('.mx-card-black').textContent,/\$959\.90/);
+  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$273.23/ year');
+  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$1,366.71/ year');
+  assert.doesNotMatch(d.querySelector('.mx-card-white .mx-price').textContent,/CA\$|C\$|USD/);
   assert.equal(d.querySelector('.mx-currency-note'),null);
   assert.match(d.querySelector('[data-mx-period="annual"]').textContent,/Save 20%/);
   assert.doesNotMatch(d.querySelector('.mx-comparison').textContent,/≈|CAD \/ year/);
@@ -43,6 +46,7 @@ test('PURE tier selection uses exact monthly and annual prices and retains keybo
   assert.equal(d.activeElement.getAttribute('aria-pressed'),'true');
   assert.equal(d.querySelector('[data-mx-period="monthly"]').getAttribute('aria-pressed'),'false');
   assert.doesNotMatch(d.body.textContent,/GOLD|PLATINUM|BOGO/);
+  assert.equal(JSON.stringify(data),original,'Display conversion never changes the configured USD billing amounts');
   dom.window.close();
 });
 test('benefits are sourced from configuration, with credit qualification disclosed only on BLACK',() => {
@@ -100,6 +104,8 @@ test('configuration labels are escaped before rendering',() => {
 test('currency changes preserve annual selection and keep credit and points benefits in contractual USD',async()=>{
   const data=config(),original=JSON.stringify(data),dom=setup('/memberships',data,true),w=dom.window,d=w.document;
   try{
+    await w.AltaLocale.ready;
+    assert.equal(w.AltaLocale.effectiveCurrency,'USD','Only the validated US fixture starts with USD');
     d.querySelector('[data-mx-period="annual"]').click();
     const annual=d.querySelector('[data-mx-period="annual"]'),white=d.querySelector('.mx-card-white'),black=d.querySelector('.mx-card-black'),footnote=black.querySelector('.mx-benefit-footnote');
     assert.equal(d.activeElement,annual);
@@ -108,7 +114,8 @@ test('currency changes preserve annual selection and keep credit and points bene
     assert.equal(d.querySelector('.mx-card-white'),white);assert.equal(d.querySelector('.mx-card-black'),black);
     assert.equal(white.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'19190');
     assert.equal(black.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'95990');
-    assert.match(white.querySelector('.mx-price').textContent,/259\.07/);assert.match(black.querySelector('.mx-price').textContent,/1,295\.87/);
+    assert.equal(white.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.vip.annual_cents));
+    assert.equal(black.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.elite.annual_cents));
     assert.equal(white.querySelector('.mx-price-period').textContent,'/ year');
     assert.equal(black.querySelector('.mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
     assert.match(white.querySelector('.mx-features').textContent,/5 points per eligible \$1/);

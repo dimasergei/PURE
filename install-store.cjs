@@ -17,6 +17,6 @@ html = html.replace('<h2>Order request</h2>', '<h2>Checkout</h2>');
 html = html.replace('This is a local order summary. No payment is processed.', 'Secure Stripe checkout. Your payment is processed securely by Stripe after you confirm.');
 html = html.replace('Place request <span', 'Continue to secure checkout <span');
 html = html.replace('Continue to test payment <span', 'Continue to secure checkout <span');
-html = html.replaceAll('Shipping billed separately.', 'Free standard shipping from CA$149 after discounts. Prices default to CAD.');
+html = html.replaceAll('Shipping billed separately.', 'Free standard shipping from $149 after discounts. Prices default to CAD.');
 fs.writeFileSync('index.html',html);
 console.log('Generated server catalog and installed Stripe checkout script.');

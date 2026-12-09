@@ -59,14 +59,15 @@ test('repeatable public build publishes restored program routes and assets while
   const productHtml=fs.readFileSync(path.join(output,'product','bpc-157.html'),'utf8');
   assert.match(productHtml,/<title>BPC-157 Research Peptide \| PURE Canada<\/title>/);
   assert.match(productHtml,/data-product-static/);
-  assert.match(productHtml,/Catalog prices per unit in USD/);
+  assert.match(productHtml,/<caption>Catalog prices per unit in <span data-display-currency="code">CAD<\/span><\/caption>/);
+  assert.match(productHtml,/data-usd-cents="2454"[^>]*aria-label="\$34\.94 CAD"><span class="pure-price-value">\$34\.94<\/span>/);
   assert.match(productHtml,/rel="canonical" href="https:\/\/getpurelabs.com\/product\/bpc-157"/);
   assert.match(productHtml,/application\/ld\+json/);assert.doesNotMatch(productHtml,/AggregateRating/);
   for(const dir of ['lib','api','supabase','tests','config','docs','.github','node_modules'])assert.equal(fs.existsSync(path.join(output,dir)),false,dir+' must not be public');
   for(const name of [...retiredPages,...retiredArtwork,'data/storefront-programs.json'])assert.equal(fs.existsSync(path.join(output,name)),false,name+' must not be public');
   for(const name of programPages)assert.ok(fs.existsSync(path.join(output,name)),name+' is published');
   for(const name of programAssets)assert.deepEqual(fs.readFileSync(path.join(output,name)),fs.readFileSync(path.join(root,name)),name+' is copied intact');
-  for(const name of ['assets/fonts/archivo-latin-variable.woff','assets/fonts/OFL.txt','assets/pure-wordmark.svg'])assert.deepEqual(fs.readFileSync(path.join(output,name)),fs.readFileSync(path.join(root,name)),name+' is copied intact');
+  for(const name of ['display-pricing.js','assets/fonts/archivo-latin-variable.woff','assets/fonts/OFL.txt','assets/pure-wordmark.svg'])assert.deepEqual(fs.readFileSync(path.join(output,name)),fs.readFileSync(path.join(root,name)),name+' is copied intact');
   const catalog=JSON.parse(fs.readFileSync(path.join(tmp,'lib','catalog.json'),'utf8'));
   const retained=['/','/shop','/bulk-orders','/rewards','/coas','/about','/contact','/partner-program','/track-order','/memberships'];
   const expected=[...retained,...catalog.map(p=>'/product/'+p.id)].map(url=>'https://getpurelabs.com'+url).sort();

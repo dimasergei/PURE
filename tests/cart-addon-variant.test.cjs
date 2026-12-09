@@ -1,6 +1,19 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom');
+const displayLocaleResponse=require('./display-locale-fixture.cjs');
+function installLocale(w,country='US'){
+ const fetch=w.fetch;
+ w.fetch=(url,options)=>{
+  const response=displayLocaleResponse(url);
+  if(!response)return fetch(url,options);
+  if(String(url).includes('display_locale=country'))return Promise.resolve({...response,json:async()=>({...await response.json(),country,suggested_currency:country==='US'?'USD':'CAD'})});
+  return Promise.resolve(response);
+ };
+ displayLocaleResponse.install(w);
+ if(country)w.document.documentElement.dataset.pureDisplayCountry=country;
+ w.eval(fs.readFileSync('locale.js','utf8'));
+}
 const cartSource=fs.readFileSync('cart-reference.js','utf8');
 const store=fs.readFileSync('storefront-v2.js','utf8');
 const compound={id:'compound',category:'injectables',name:'Research compound',variants:[{size:'5mg',price:50}]};
@@ -8,7 +21,7 @@ const solution={id:'bac-3',category:'supplies',name:'Reconstitution Solution',va
 const largerSolution={...solution,id:'bac-10',variants:[{size:'10 mL',price:21.95}]};
 const line=(product,size=product.variants[0].size)=>({id:product.id,name:product.name,size,price:product.variants[0].price,qty:1,key:product.id+':'+size});
 
-function fixture(t,{items=[line(compound)],products=[compound,solution,largerSolution],bundled=[],unavailable=false,partnerPending=false}={}){
+function fixture(t,{items=[line(compound)],products=[compound,solution,largerSolution],bundled=[],unavailable=false,partnerPending=false,displayCountry='US'}={}){
  const dom=new JSDOM('<div id="cart"></div>',{url:'https://getpurelabs.com/shop',runScripts:'outside-only'});
  t.after(()=>dom.window.close());
  const w=dom.window,root=w.document.getElementById('cart'),requests=[];
@@ -19,6 +32,7 @@ function fixture(t,{items=[line(compound)],products=[compound,solution,largerSol
   if(unavailable)return {ok:false,status:503,json:async()=>({error:'Quote unavailable'})};
   return {ok:true,json:async()=>({subtotal_cents:5000,total_cents:6195,partner_offer_pending:partnerPending,pricing:{bundled_items:bundled,delivery:{shipping_cents:1195}}})};
  };
+ installLocale(w,displayCountry);
  w.eval(cartSource);
  return {root,requests,render:()=>w.AltaCartNmi.offer(root)};
 }
@@ -58,4 +72,16 @@ for(const [description,options] of [
  await f.render();
  assert.equal(f.root.querySelector('[data-nlc-add-on]').hidden,true);
  assert.equal(f.root.querySelector('[data-action="add"]'),null);
+});
+
+test('default Canadian add-on prices convert the catalog USD basis without changing the item sent to checkout',async t=>{
+ const f=fixture(t,{displayCountry:null});
+ await f.render();
+ const panel=f.root.querySelector('[data-nlc-add-on]');
+ assert.match(panel.textContent,/Reconstitution SolutionExtra 3 mL vial \$21\.29/);
+ assert.match(panel.textContent,/Extra 10 mL vial \$31\.25/);
+ assert.doesNotMatch(panel.textContent,/CA\$|USD/);
+ assert.equal(solution.variants[0].price,14.95);assert.equal(largerSolution.variants[0].price,21.95);
+ assert.deepEqual(f.requests[0].items,[{id:'compound',size:'5mg',qty:1}]);
+ assert.equal(f.requests[0].country,'CA');
 });

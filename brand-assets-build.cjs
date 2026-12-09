@@ -9,6 +9,7 @@ fs.copyFileSync(theme,path.join(out,theme));
 fs.copyFileSync('pure-brand.css',path.join(out,'pure-brand.css'));
 fs.copyFileSync('mobile-parity.css',path.join(out,'mobile-parity.css'));
 fs.copyFileSync('unified-palette.css',path.join(out,'unified-palette.css'));
+fs.copyFileSync('display-pricing.js',path.join(out,'display-pricing.js'));
 for(const file of ['pure-layout.css','pure-bulk-layout.css','pure-coa.css','pure-currency.css'])fs.copyFileSync(file,path.join(out,file));
 const iconFiles={
   'pure-mark.svg':['favicon.svg','favicon-pure-mark.svg'],
@@ -133,6 +134,11 @@ for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.ht
   html=html.replace(/href="\/cart-reference\.css(?:\?[^"\n]*)?"/g,'href="/cart-reference.css?v=20261126-quick-add-contrast"');
   // Keep the storefront and its styles on the same cache version.
   html=html.replace(/\b(src|href)="\/(pure-brand\.css|brand-theme\.css|mobile-parity\.css|storefront-v2\.js|conversion-ui\.js|conversion-config\.js)(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261209-purity"');
+  // Publish the Canadian reference before locale initialization on every public
+  // shell, including pages created by later checkout and membership builders.
+  html=html.replace(/<script src="\/display-pricing\.js(?:\?[^"\n]*)?"><\/script>/g,'');
+  html=html.replace(/<script src="\/locale\.js(?:\?[^"\n]*)?"><\/script>/g,'<script src="/display-pricing.js?v=20261209-cad-default"></script><script src="/locale.js?v=20261209-cad-default"></script>');
+  html=html.replace(/src="\/((?:storefront-v2|cart-reference|checkout-reference|direct-checkout-client|readiness-ui|membership-checkout|membership-experience)\.js)(?:\?[^"\n]*)?"/g,'src="/$1?v=20261209-cad-default"');
   fs.writeFileSync(target,html);
   count++;
 }

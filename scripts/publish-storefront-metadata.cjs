@@ -11,11 +11,12 @@ const {buildLocalPresence} = require('./local-presence-build.cjs');
 const {buildResearchGuides} = require('./research-guides-build.cjs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
+const pricing = require('../display-pricing.js');
+const {publicPriceMarkup} = require('../lib/public-price-markup.cjs');
 
 function appendVialPriceComparison(guide, products) {
   const doc = guide.ownerDocument;
-  const currency = site.currency.base;
-  const money = new Intl.NumberFormat('en-CA', {style: 'currency', currency});
+  const currency = site.currency.defaultDisplay || pricing.defaultCurrency;
   const table = doc.createElement('table');
   table.className = 'pure-catalog-vial-prices';
   table.createCaption().textContent = 'Compare vial prices per milligram';
@@ -45,8 +46,8 @@ function appendVialPriceComparison(guide, products) {
       link.textContent = product.name + ', ' + match[1] + ' mg';
       label.append(link);
       row.append(label);
-      row.insertCell().textContent = money.format(variant.price);
-      row.insertCell().textContent = money.format(variant.price / mass);
+      row.insertCell().innerHTML = publicPriceMarkup(Math.round(variant.price * 100), {currency});
+      row.insertCell().innerHTML = publicPriceMarkup(Math.round(variant.price * 100), {currency, divisor: mass});
       count += 1;
       if (count === 2) break;
     }
@@ -54,7 +55,11 @@ function appendVialPriceComparison(guide, products) {
   if (!body.rows.length) return;
   const basis = doc.createElement('p');
   basis.id = 'catalog-vial-price-basis';
-  basis.textContent = `Each row shows the base retail price in ${currency} for one vial, before discounts and shipping. Price per mg divides that price by the mass on the vial label and rounds to the nearest cent. For measured content, check the assay result for the lot.`;
+  basis.append('Each row shows the retail price in ');
+  const currencyLabel = doc.createElement('span');
+  currencyLabel.dataset.displayCurrency = 'code';
+  currencyLabel.textContent = currency;
+  basis.append(currencyLabel, ' for one vial, before discounts and shipping. Price per mg divides that price by the mass on the vial label and rounds to the nearest cent. For measured content, check the assay result for the lot.');
   guide.append(table, basis);
 }
 

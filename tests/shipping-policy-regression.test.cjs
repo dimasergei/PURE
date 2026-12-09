@@ -4,6 +4,8 @@ const os=require('node:os'),path=require('node:path'),{execFileSync}=require('no
 const checkout=require('../config/checkout.json'),plans=require('../config/conversion.json').plans;
 const holiday=require('../config/holiday-sale.json');
 const zones=require('../config/shipping-zones.json');
+const displayPricing=require('../display-pricing.js');
+const {JSDOM}=require('jsdom');
 function buildShippingPolicy(){
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pure-shipping-policy-'));
  try{
@@ -18,13 +20,16 @@ test('published shipping terms match current standard pricing and the after-coup
  assert.equal(checkout.free_shipping_threshold_cad_cents,14900);
  assert.equal(checkout.free_shipping_threshold_currency,'CAD');
  for(const [name,text]of Object.entries({policy,terms})){
-  assert.match(text,/CA\$149/,name);assert.doesNotMatch(text,/US\$250/,name);assert.match(text,/US\$11\.95/,name);
+  assert.match(text,/\$149/,name);assert.doesNotMatch(text,/CA\$|C\$|US\$250/,name);
   assert.doesNotMatch(text,/International checkout is unavailable|US delivery only|annual passes/i,name);
   assert.doesNotMatch(text,/buy.one.get.one|\bBOGO\b|(?:Christmas|Holiday) Sale|(?:15|30|40)% off (?:a merchandise subtotal of )?CA\$/i,name);
  }
- for(const country of ['US','CA'])for(const [service,cents] of Object.entries(zones[country])){
-  assert.ok(policy.includes('<td data-shipping-rate="'+country+'.'+service+'">US$'+(cents/100).toFixed(2)+'</td>'));
- }
+ const dom=new JSDOM(policy);
+ try{for(const country of ['US','CA'])for(const [service,cents] of Object.entries(zones[country])){
+  const cell=dom.window.document.querySelector('[data-shipping-rate="'+country+'.'+service+'"]');
+  assert.equal(cell.textContent,displayPricing.formatUsdCents(cents));
+  assert.equal(cell.querySelector('[data-usd-cents]').dataset.usdCents,String(cents));
+ }}finally{dom.window.close();}
  assert.match(policy,/Economy and standard shipping in the U\.S\. and Canada, plus U\.S\. express/);
  assert.match(policy,/after discounts, before points or store credit/);assert.match(terms,/after applicable discounts, before points or store credit/);
  assert.match(policy,/international rates/i);assert.match(policy,/After dispatch, check your shipment email for tracking details/);

@@ -1,5 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('jsdom');
+const displayLocaleResponse=require('./display-locale-fixture.cjs');
 const source=fs.readFileSync('cart-reference.js','utf8');
 const wait=()=>new Promise(resolve=>setTimeout(resolve,25));
 function fixture(authorized=false,country='US'){
@@ -9,12 +10,17 @@ function fixture(authorized=false,country='US'){
  w.AltaStore={get cart(){return cart},catalog,product:id=>catalog.find(p=>p.id===id),image:()=>'/fixture.webp'};
  w.AltaCartNmi={open(){}};w.localStorage.setItem('ap-shipping-country',country);
  w.fetch=async(url,options={})=>{
+  const localeResponse=displayLocaleResponse(url);if(localeResponse)return localeResponse;
   requests.push({url,body:options.body?JSON.parse(options.body):undefined});
   if(String(url).includes('checkout=public'))return{ok:true,json:async()=>({methods:authorized?[{id:'method-1',native_provider:'nmi',kind:'card'}]:[{id:'rampex-1',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA'],kind:'hosted_link'}],delivery_options:[{id:'protection',kind:'extra',enabled:true,price_cents:500}],nmi:authorized?{ready:true,method_id:'method-1',wallets:{apple:true,google:true}}:null})};
   const b=JSON.parse(options.body);
   const protectedFee=b.delivery.extras.includes('protection')?500:0;
   return{ok:true,json:async()=>({subtotal_cents:10000,discount_cents:b.coupon==='FIXTURE15'?1500:0,total_cents:11495+protectedFee-(b.coupon==='FIXTURE15'?1500:0),free_shipping_threshold_cents:15000,free_shipping_remaining_cents:5000+(b.coupon==='FIXTURE15'?1500:0),pricing:{coupon_code:b.coupon==='FIXTURE15'?'FIXTURE15':null,delivery:{shipping_cents:1495,extras:protectedFee?[{id:'protection',label:'Shipping Protection',amount_cents:500}]:[]}}})};
  };
+ // Layout cases represent a detected US visitor; shipping eligibility remains independent.
+ displayLocaleResponse.install(w);
+ w.document.documentElement.dataset.pureDisplayCountry='US';
+ w.eval(fs.readFileSync('locale.js','utf8'));
  w.eval(source);
  return{dom,w,cart:dom.window.document.getElementById('cart'),requests};
 }
