@@ -37,7 +37,7 @@ test('production build creates the actual unified site and account integration w
   const {JSDOM}=require('jsdom'),policy=new JSDOM(fs.readFileSync(path.join(temp,'shipping-policy.html'),'utf8'));
   try{
    const d=policy.window.document;
-   assert.equal(d.querySelector('.ap-announcement'),null,'policies do not restore the removed announcement strip');
+   assert.equal(d.querySelector('.ap-announcement'),null,'policies keep their existing header without an announcement strip');
    assert.ok(d.querySelector('.ap-header #ap-mobile-menu'));
    assert.ok(d.querySelector('#pure-policy-main h1'));
    assert.equal(d.querySelector('.ap-skip').getAttribute('href'),'#pure-policy-main');
@@ -52,7 +52,7 @@ test('current configuration enables prepaid PURE tiers without fabricated offers
  assert.deepEqual([config.plans.elite.name,config.plans.elite.monthly_cents,config.plans.elite.annual_cents],['PURE BLACK',9999,95990]);
  assert.equal(config.plans.vip.points_per_dollar,5);assert.equal(config.plans.elite.points_per_dollar,10);
  assert.equal(checkout.promotions.bogo,false);assert.ok(!checkout.promotions.coupon);assert.ok(!checkout.promotions.coupon_discount_bps);
- assert.equal(checkout.promotions.christmas_bogo.enabled,false);
+ assert.equal(checkout.promotions.christmas_bogo.enabled,true);
  assert.equal(legacy.subscription_billing_enabled,false);assert.equal(legacy.partner_payouts_enabled,false);assert.deepEqual(legacy.active_offers,[]);assert.equal(legacy.cart_incentive,null);assert.deepEqual(JSON.parse(read('data/verified-coas.json')),[]);
 });
 test('new cart reconstructs retail and bulk prices from catalog and has no payment/session initiation',()=>{

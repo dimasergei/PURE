@@ -62,7 +62,7 @@ function bulkPage() {
    <div class="nl-bulk-faq-list">
     <details><summary>How are prices calculated?</summary><p>At 10 units of a compound, every unit of that compound is 50% off its bulk list price. At 50 units, the 60% discount applies to the bulk list price of every unit of that compound.</p></details>
     <details><summary>Can I combine strengths or compounds?</summary><p>Strengths of the same compound count together. Different compounds can go in one order, and each compound reaches its own tier.</p></details>
-    <details><summary>Can I apply other offers to bulk pricing?</summary><p>The bulk tier is your merchandise discount. Coupon and partner codes, membership discounts and Crypto savings are available on eligible retail orders.</p></details>
+    <details><summary>Can I apply other offers to bulk pricing?</summary><p>The bulk tier is your merchandise discount. Buy-one-get-one offers, coupon and partner codes, membership discounts and Crypto savings are available on eligible retail orders.</p></details>
     <details><summary>How is shipping calculated?</summary><p>US bulk orders include free two-day express shipping after dispatch. Other destinations show available delivery options and rates at checkout.</p></details>
     <details><summary>How do I complete my order?</summary><p>Choose your strengths and quantities, then select Checkout to review the order.</p></details>
    </div>

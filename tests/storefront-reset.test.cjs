@@ -5,7 +5,6 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const root=path.resolve(__dirname,'..');
-const holidaySale=require('../config/holiday-sale.json');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const retired=/additional free|5%.*bank/i;
@@ -23,7 +22,6 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const dom=new JSDOM(shells.get('storefront-v2.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc}),w=dom.window;
  w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});
- w.PureHolidaySale=holidaySale;w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');
  if(cart.length)w.localStorage.setItem('pp-cart',JSON.stringify(cart));
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -61,18 +59,19 @@ test('subscription hero follows featured compounds with the complete offer and p
   assert.doesNotMatch(hero.textContent,/PURE PREMIUM PACKAGING|Shop now/);
  }finally{await f.close();}
 });
-test('homepage shows the holiday tiers on three vials without an announcement strip',async()=>{
+test('homepage keeps the CAD announcement, fallback five-vial hero and product links with quick buy',async()=>{
  const f=await fixture('/');
  try{
   const {d,w}=f,hero=d.querySelector('.nl-hero');
-  assert.equal(d.querySelector('.ap-announcement'),null);
-  assert.equal(hero.querySelector('.pure-holiday-kicker').textContent,'Holiday Sale');
-  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?' ':n.textContent).join(''),'Premium Research Peptides. Up to 40% Off Sitewide!');
-  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Use HOLIDAY or a partner code to activate: 15% off CA$100+, 30% off CA$200+, or 40% off CA$350+. Spend more, get a bigger discount. Ends December 18.');
-  assert.deepEqual([...hero.querySelectorAll('.pure-holiday-vial-badge')].map(node=>node.textContent),['15% OFF','30% OFF','40% OFF']);
-  assert.doesNotMatch(hero.textContent,/free gift|reveal gift|buy one|BOGO/i);
+  const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
+  assert.equal(offer.getAttribute('href'),'/shipping-policy');
+  assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
+  assert.equal(offer.querySelector('.pure-offer-free').textContent,'CA$149+');
+  assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
+  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
+  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
   const heroCopy=hero.querySelector('.nl-hero-copy');
-  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Shop Sale','/shop']]);
+  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['SHOP NOW','/shop']]);
   assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|View Testing/i);
   const packaging=d.querySelector('.pure-home-packaging');
   assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
@@ -81,9 +80,7 @@ test('homepage shows the holiday tiers on three vials without an announcement st
   assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
-  assert.equal(hero.querySelectorAll('.pure-holiday-vial').length,3);
-  assert.deepEqual([...d.querySelectorAll('.pure-card-holiday')].map(node=>node.textContent),Array(d.querySelectorAll('.pure-card-holiday').length).fill('Up to 40% off'));
-  assert.ok(d.querySelectorAll('.pure-card-holiday').length>0);
+  assert.equal(hero.querySelectorAll('.nl-vial').length,5);
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
   assert.equal(featured.length,10);
   for(const card of featured){
@@ -120,19 +117,6 @@ test('homepage shows the holiday tiers on three vials without an announcement st
   ]);
   assert.doesNotMatch(coaCard.textContent,/ILLUSTRATIVE PREVIEW|FULFILLED LOT|Retatrutide\s*60\s*mg/i);
   assert.doesNotMatch(d.body.textContent,retired);
- }finally{await f.close();}
-});
-test('holiday hero and card badges expire at midnight after December 18 in Toronto',async()=>{
- const f=await fixture('/');
- try{
-  const {d,w}=f;
-  assert.ok(d.querySelector('.pure-card-holiday'));
-  w.Date.now=()=>Date.parse(holidaySale.ends_at);
-  w.dispatchEvent(new w.Event('pageshow'));
-  assert.equal(d.querySelector('.pure-card-holiday,.pure-holiday-vial-badge'),null);
-  assert.doesNotMatch(d.querySelector('[data-pure-home-hero]').textContent,/Holiday Sale|Up to 40%|Shop Sale|Ends December/);
-  assert.equal(d.querySelector('[data-pure-sale-cta]').textContent,'Shop Products');
-  assert.ok(d.querySelector('.pure-home-subscribe'),'the separate subscription offer remains available');
  }finally{await f.close();}
 });
 test('homepage adds verified ratings with the incentive disclosure only when at least one review exists',async()=>{

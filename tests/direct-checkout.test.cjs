@@ -2,6 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json');
 const shippingFixture=require('./cad-shipping-fixture.cjs');
+const {enableHistoricalSale}=require('./holiday-sale-fixture.cjs');
+const holidayConfig=require('../config/holiday-sale.json');
 const id='c0000000-0000-4000-8000-000000000001',uid='c0000000-0000-4000-8000-000000000002',mid='c0000000-0000-4000-8000-000000000003';
 const user={id:uid,email:'customer@example.test',email_confirmed_at:'2026-01-01'};
 const method={id:mid,active:true,kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA','GB'],version:1,currency:'USD',sale_scope:'goods',label:'Card'};
@@ -113,7 +115,7 @@ test('the retired coupon is rejected by cart, quote and place before any writes'
  }
  assert.equal(db.calls.length,0);
 });
-test('retired Christmas BOGO never awards free units in cart, quote or placement',async()=>{
+test('restored Christmas BOGO grants one matching free vial per paid vial across cart, quote and placement',async()=>{
  const clock={now:Date.parse('2026-12-18T20:00:00.000Z')};
  const purchase={...body,items:[{...body.items[0],qty:2}],
   pricing:{bogo_campaign:{ends_at:'2099-01-01T00:00:00.000Z',free_units:[{id:'fixture-product',size:'5mg',qty:100}]}}};
@@ -123,20 +125,32 @@ test('retired Christmas BOGO never awards free units in cart, quote or placement
  for(const result of [cart.body,quote.body]){
   assert.equal(result.subtotal_cents,20000);
   assert.equal(result.pricing.coupon_discount_cents,0);
-  assert.equal(result.pricing.bogo_campaign,undefined);
+  assert.deepEqual(result.pricing.bogo_campaign,{ends_at:'2026-12-25T05:00:00.000Z',free_units:[{id:'fixture-product',size:'5mg',qty:2}]});
+  assert.equal(result.pricing.holiday_sale,undefined);
   assert.deepEqual(result.pricing.lines.map(line=>line.qty),[2]);
  }
  const {res:placed}=await call({...purchase,action:'place',quote:quote.body.quote},{db,deps:clock});
  assert.equal(placed.code,201);
- assert.equal(db.calls[0].args.p_data.pricing.bogo_campaign,undefined);
+ assert.deepEqual(db.calls[0].args.p_data.pricing.bogo_campaign,quote.body.pricing.bogo_campaign);
  assert.equal(db.calls[0].args.p_data.total_cents,quote.body.total_cents);
 });
-test('HOLIDAY cart, quote and placement use the same CAD tier, and accepted retries retain historical prices',async()=>{
+test('retired HOLIDAY is rejected in cart, quote and placement without writes',async()=>{
+ assert.equal(holidayConfig.enabled,false);
+ const db=dbMock(),deps={now:Date.parse('2026-12-10T17:00:00.000Z')};
+ for(const action of ['cart','quote','place']){
+  const {res}=await call({...body,country:'CA',coupon:'HOLIDAY',action},{db,deps,params:action==='cart'?'checkout=cart':''});
+  assert.equal(res.code,409);assert.match(res.body.error,/Holiday Sale is not active/);
+ }
+ assert.equal(db.calls.length,0);
+});
+test('historical HOLIDAY quotes remain consistent, and accepted retries retain prices after the offer is disabled',async t=>{
+ enableHistoricalSale(t);
  const clock=Date.parse('2026-12-10T17:00:00.000Z');
  const holidayFx={...shippingFixture.fx,quoted_at:new Date(clock).toISOString(),expires_at:new Date(clock+1800000).toISOString(),rate_date:'2026-12-10'};
  const resolver={async resolve({strict,token}){if(strict&&token!==holidayFx.token)throw Object.assign(Error('Refresh the CAD shipping quote.'),{status:409});return{...holidayFx};}};
  const interac={...method,kind:'interac',provider_key:'interac',native_provider:null,currency:'CAD',countries:['CA']};
  for(const payment of [method,interac]){
+  holidayConfig.enabled=true;
   const db=dbMock({paymentMethods:[payment]});
   const input={...body,coupon:'HOLIDAY',items:[{...body.items[0],qty:2}],country:'CA',address:{...body.address,country:'CA'},fx_quote:holidayFx.token};
   const deps={now:clock,shippingFx:resolver,interacFx:resolver};
@@ -153,6 +167,7 @@ test('HOLIDAY cart, quote and placement use the same CAD tier, and accepted retr
   const existing={...saved,request_data:saved.request,request_digest:saved.digest,status:'accepted'};
   const renamed=[{...catalog[0],name:'New catalog name',variants:[{size:'5mg',price:25,bulk_price:100}]}];
   const replayDb=dbMock({paymentMethods:[payment],existing});
+  holidayConfig.enabled=false;
   const {res:replay}=await call({...input,action:'place',quote:quote.body.quote},{db:replayDb,cat:renamed,deps:{...deps,now:Date.parse('2026-12-21T17:00:00.000Z')}});
   assert.equal(replay.code,200);assert.equal(replay.body.replayed,true);assert.equal(replayDb.calls.length,0);
   for(const change of [{items:[{...input.items[0],qty:3}]},{address:{...input.address,line1:'999 Changed Street'}}]){
@@ -161,7 +176,8 @@ test('HOLIDAY cart, quote and placement use the same CAD tier, and accepted retr
   }
  }
 });
-test('a returning customer can activate holiday tiers with an active alias without changing the commission partner',async()=>{
+test('historical holiday alias activation preserves the commission partner',async t=>{
+ enableHistoricalSale(t);
  const original={customer_id:'c0000000-0000-4000-8000-000000000009',code:'ORIGINAL',status:'active'};
  const db=dbMock({partner:original,existingReferral:{partner_id:original.customer_id}});
  const deps={now:Date.parse('2026-12-10T17:00:00.000Z')};

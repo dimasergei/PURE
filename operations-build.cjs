@@ -53,13 +53,16 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const homeEntry=`<section class="ap-container ap-page-intro" data-pure-home-hero>
- <span class="ap-eyebrow">Holiday Sale</span>
- <h1>Premium Research Peptides. Up to 40% Off Sitewide!</h1>
- <p>Use HOLIDAY or a partner code to activate: 15% off CA$100+, 30% off CA$200+, or 40% off CA$350+. Spend more, get a bigger discount. Ends December 18.</p>
- <a class="ap-button nl-primary" href="/shop">Shop Sale</a>
- <noscript><p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p></noscript>
-</section>`;
+const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home-pending>
+ <noscript>
+  <div class="ap-container">
+   <h1>PURE research peptides and laboratory supplies</h1>
+   <p>PURE supplies laboratories from Waterloo, Ontario. Browse the catalog and review available supplier certificates of analysis.</p>
+   <p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p>
+   <a class="pure-bogo-cta" href="/shop">Shop All Products</a>
+  </div>
+ </noscript>
+</div>`;
 fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':url==='/coas'?'<a href="/research-documentation">Read the laboratory documentation guides</a>':'<a href="/shop">Explore the catalog</a>';

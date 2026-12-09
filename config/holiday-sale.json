@@ -1,6 +1,6 @@
 {
   "version": "holiday-cad-2026-12-v1",
-  "enabled": true,
+  "enabled": false,
   "starts_at": "2026-12-08T05:00:00.000Z",
   "ends_at": "2026-12-19T05:00:00.000Z",
   "timezone": "America/Toronto",

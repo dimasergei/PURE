@@ -394,8 +394,185 @@
    root.textContent=error.message;
   }
  }
- // Retired promotions must stay absent even when a cached API response contains them.
- function mountCountdown(root){if(root){root.textContent='';root.hidden=true;}}
+ let campaignRequest;
+ let holidayOffer=null;
+ function requestCampaign(path,body){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),4500);
+  return request(path,body,null,controller.signal).finally(()=>clearTimeout(timeout));
+ }
+ function readCampaign(){
+  campaignRequest ||= requestCampaign('campaign=window').catch(error=>{campaignRequest=null;throw error;});
+  return campaignRequest;
+ }
+ let eligibleVariants=new Set(),campaignStatus='loading',discountPercent=0;
+ function publishCampaign(status,variants=[],percent=0){
+  eligibleVariants=new Set(variants);
+  campaignStatus=status;
+  discountPercent=percent;
+  window.dispatchEvent(new Event('pure:campaign'));
+ }
+ function secondUnitOffer(campaign){
+  const offer=campaign?.second_unit;
+  if(!offer?.eligible_variants?.length||!Number.isInteger(offer.discount_bps)||
+     offer.discount_bps<=0||offer.discount_bps>=10000)return null;
+  return offer;
+ }
+ function mountPromoLoop(announcement,fallback){
+  const viewport=document.createElement('div'),track=document.createElement('div'),set=document.createElement('div');
+  const pause=document.createElement('button');
+  viewport.className='pure-promo-window';
+  track.className='pure-promo-track';
+  set.className='pure-promo-set';
+  fallback.before(viewport);
+  set.append(fallback);
+  track.append(set);
+  viewport.append(track);
+  pause.type='button';
+  pause.className='pure-promo-pause';
+  pause.setAttribute('aria-label','Pause promotions');
+  pause.textContent='Ⅱ';
+  pause.addEventListener('click',()=>{
+   const paused=announcement.classList.toggle('pure-promo-paused');
+   pause.setAttribute('aria-label',paused?'Play promotions':'Pause promotions');
+   pause.textContent=paused?'▶':'Ⅱ';
+  });
+  viewport.addEventListener('focusout',event=>{
+   if(!viewport.contains(event.relatedTarget))viewport.scrollLeft=0;
+  });
+  announcement.append(pause);
+  let copies=[],width=0,period=0;
+  function sizeLoop(removedWidth=0,rebuild=false){
+   const nextWidth=set.getBoundingClientRect().width;
+   const needed=nextWidth?Math.max(1,Math.ceil((viewport.clientWidth+4)/nextWidth)):1;
+   if(!rebuild&&nextWidth===width&&copies.length===needed)return;
+   const elapsed=set.getAnimations?.()[0]?.currentTime;
+   const cycles=period&&Number.isFinite(elapsed)?Math.floor(elapsed/period):0;
+   const offset=period&&Number.isFinite(elapsed)?(elapsed-cycles*period)/period*width:0;
+   if(rebuild)while(copies.length)copies.pop().remove();
+   while(copies.length>needed)copies.pop().remove();
+   while(copies.length<needed){
+    const repeat=set.cloneNode(true);
+    repeat.classList.add('pure-promo-repeat');
+    repeat.setAttribute('aria-hidden','true');
+    repeat.querySelectorAll('a,button').forEach(control=>control.tabIndex=-1);
+    copies.push(repeat);
+    track.append(repeat);
+   }
+   if(!nextWidth)return;
+   width=nextWidth;
+   period=Math.max(6000,width*1000/64);
+   const sets=[set,...copies];
+   track.style.setProperty('--promo-entry',copies.length*width+'px');
+   track.style.setProperty('--promo-exit',-width+'px');
+   track.style.setProperty('--promo-duration',sets.length*period+'ms');
+   // Each repeat restarts past the clipped edges while the other repeats stay in motion.
+   sets.forEach((group,index)=>group.style.setProperty('--promo-delay',(index-copies.length)*period+'ms'));
+   const phase=cycles*period+Math.max(0,offset-removedWidth)%width/width*period;
+   for(const group of sets){
+    const animation=group.getAnimations?.()[0];
+    if(animation)animation.currentTime=phase;
+   }
+  }
+  function refresh(removedWidth){
+   sizeLoop(removedWidth,true);
+  }
+  function start(){
+   announcement.classList.add('pure-promo-loop');
+   const resize=()=>sizeLoop();
+   if(window.ResizeObserver){
+    const observer=new ResizeObserver(resize);
+    observer.observe(viewport);
+    observer.observe(set);
+   }else window.addEventListener('resize',resize);
+   sizeLoop();
+  }
+  return {set,track,refresh,start};
+ }
+ // Midnight at the start of Christmas Day in Toronto (EST).
+ const christmas=Date.parse('2026-12-25T00:00:00-05:00');
+ async function readChristmasOffer(campaign){
+  const end=Date.parse(campaign?.ends_at),serverTime=Date.parse(campaign?.server_time);
+  const variants=Array.isArray(campaign?.eligible_variants)?campaign.eligible_variants:[];
+  const key=variants[0],separator=typeof key==='string'?key.indexOf(':'):-1;
+  if(!Number.isFinite(serverTime)||end!==christmas||serverTime>=end||separator<=0)return null;
+  const offset=serverTime-Date.now();
+  const id=key.slice(0,separator),size=key.slice(separator+1);
+  // Read the estimate from the same pricing engine used by checkout.
+  const quote=await requestCampaign('checkout=cart',{items:[{id,size,qty:1}],country:'US'}).catch(()=>null);
+  const bonus=quote?.pricing?.bogo_campaign;
+  if(bonus?.ends_at!==campaign.ends_at||
+     !Array.isArray(bonus.free_units)||!bonus.free_units.some(item=>item?.id===id&&item.size===size&&item.qty===1)||
+     Date.now()+offset>=end)return null;
+  return {end,offset,campaign:Object.freeze({endsAt:campaign.ends_at,eligibleVariants:Object.freeze([...variants])})};
+ }
+ function mountChristmasOffer(loop,{end,offset}){
+  const slide=document.createElement('a'),countdown=document.createElement('time'),snowflake=document.createElement('span');
+  slide.className='pure-offer-trigger pure-christmas-slide';
+  slide.href='/shop';
+  slide.innerHTML='<span class="pure-christmas-snowflake" aria-hidden="true">❄</span><span class="pure-offer-buy pure-christmas-title"><i class="pure-christmas-hat" aria-hidden="true"></i>Christmas</span><strong class="pure-offer-free"><span>BOGO Sale</span></strong>';
+  countdown.dateTime=new Date(end).toISOString();
+  countdown.title='Ends at the end of December 24, Toronto time';
+  countdown.append(document.createElement('span'));
+  slide.append(countdown);
+  snowflake.className='pure-christmas-snowflake pure-promo-divider';
+  snowflake.setAttribute('aria-hidden','true');
+  snowflake.textContent='❄';
+  loop.set.prepend(slide,snowflake);
+  function tick(){
+   const remaining=Math.ceil((end-Date.now()-offset)/1000);
+   if(remaining<=0){
+    clearInterval(clock);
+    holidayOffer=null;
+    const removedWidth=slide.getBoundingClientRect().width+snowflake.getBoundingClientRect().width;
+    if(document.activeElement===slide)loop.set.querySelector('.pure-shipping-slide')?.focus();
+    slide.remove();
+    snowflake.remove();
+    if(loop.track.isConnected&&loop.track.closest('.pure-promo-loop'))loop.refresh(removedWidth);
+    window.dispatchEvent(new Event('pure:campaign'));
+    return;
+   }
+   const days=Math.floor(remaining/86400);
+   const time=[Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60].map(value=>String(value).padStart(2,'0')).join(':');
+   for(const display of loop.track.querySelectorAll('.pure-christmas-slide time span'))display.textContent=(days?days+'d ':'')+time;
+  }
+  const clock=setInterval(tick,1000);
+  tick();
+ }
+ async function mountCampaignStrip(){
+  const announcement=document.querySelector('.ap-announcement');
+  const fallback=announcement?.querySelector('[data-default-offer]');
+  const campaign=await readCampaign().catch(()=>null);
+  const holiday=fallback&&await readChristmasOffer(campaign);
+  const offer=holiday?null:secondUnitOffer(campaign);
+  const percent=offer?offer.discount_bps/100:0;
+  const active=fallback?.contains(document.activeElement)?document.activeElement:null;
+  const loop=fallback&&mountPromoLoop(announcement,fallback);
+  if(holiday){
+   holidayOffer=holiday.campaign;
+   mountChristmasOffer(loop,holiday);
+  }
+  if(offer&&fallback){
+   const trigger=document.createElement('a');
+   trigger.href='/shop?offer=second-unit';
+   trigger.className='pure-offer-trigger';
+   trigger.textContent=percent+'% off the second unit on eligible pairs';
+   announcement.classList.add('pure-offer-active');
+   loop.set.prepend(trigger);
+  }
+  loop?.start();
+  if(active?.isConnected)active.focus({preventScroll:true});
+  publishCampaign(campaign?(offer?'active':'inactive'):'unavailable',offer?.eligible_variants,percent);
+ }
+ async function mountCountdown(root){
+  if(!root)return;
+  try{
+   const offer=secondUnitOffer(await readCampaign());
+   if(!root.isConnected||!offer?.eligible_variants.includes(root.dataset.campaignProduct))return;
+   root.textContent='Buy two of this strength and get '+offer.discount_bps/100+'% off the second unit.';
+   root.hidden=false;
+  }catch{root.hidden=true;}
+ }
  let dispatchRequest;
  async function mountDispatch(root){
   if(!root)return;
@@ -407,7 +584,19 @@
    root.hidden=false;
   }catch{}
  }
- window.PureCampaign=Object.freeze({mountCountdown,mountDispatch,eligible:()=>false,status:'inactive',discountPercent:0,holiday:null});
+ window.PureCampaign={mountCountdown,mountDispatch,eligible:(id,size)=>eligibleVariants.has(id+':'+size),get status(){return campaignStatus;},get discountPercent(){return discountPercent;},get holiday(){return holidayOffer;}};
+ function startCampaignStrip(){
+  mountCampaignStrip().catch(()=>{
+   holidayOffer=null;
+   publishCampaign('unavailable');
+  });
+ }
+ if(document.querySelector('.ap-announcement [data-default-offer]')){
+  startCampaignStrip();
+ }else if(/^\/(?:$|index(?:\.html)?$|shop(?:\.html)?\/?$|product\/)/.test(location.pathname)){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCampaignStrip,{once:true});
+  else startCampaignStrip();
+ }
  const ref=new URLSearchParams(location.search).get('ref');if(ref&&/^[A-Z0-9][A-Z0-9_-]{2,23}$/i.test(ref)){
   const countStart=navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1' && window.doNotTrack!=='1' && navigator.webdriver!==true && !document.prerendering;
   window.PurePartnerVisit=request('partner=visit',{action:'visit',code:ref,count_start:countStart}).catch(()=>{});

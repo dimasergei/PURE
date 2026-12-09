@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {PGlite}=require('@electric-sql/pglite');
-const {order,methods,fixedNow}=require('./holiday-sale-fixture.cjs');
+const {order,methods,fixedNow,enableHistoricalSale}=require('./holiday-sale-fixture.cjs');
 const delivery=require('../lib/delivery-options');
 const read=name=>fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8');
 const memberSource=read('20261118180549_pure_membership_checkout.sql');
@@ -16,6 +16,7 @@ const sqlFunction=name=>{
 };
 
 test('PostgreSQL validates CAD holiday tiers and real partner activation against the production checkout contract',{timeout:60000},async t=>{
+ enableHistoricalSale(t);
  const db=new PGlite();
  const validate=data=>db.query('select commerce_internal.validate_membership_checkout($1::jsonb)',[JSON.stringify(data)]);
  const holidayAt=(data,at)=>db.query('select commerce_internal.holiday_sale_rate($1::jsonb,$2,$3::timestamptz) as rate',[JSON.stringify(data),data.pricing.subtotal_cents,at]);
@@ -104,6 +105,19 @@ test('PostgreSQL validates CAD holiday tiers and real partner activation against
    const bulk=await order({coupon:'',bulk:true,qty:10});await validate(bulk);assert.equal(bulk.discount_cents,50000);
    const forged=structuredClone(bulk);forged.pricing.holiday_sale=(await order()).pricing.holiday_sale;
    await assert.rejects(validate(forged),/regular merchandise/);
+  });
+  await t.test('restored BOGO and CA$149 shipping validate together without changing paid units or prices',async()=>{
+   const campaign=require('../lib/campaign-window').checkoutCampaign({},fixedNow,[{id:'holiday-fixture',variants:[{size:'5mg'}]}]);
+   assert.ok(campaign.ends_at);
+   for(const route of ['card','interac'])for(const cents of [14899,14900]){
+    const q=await order({route,cents,coupon:'',campaign});
+    assert.deepEqual(q.pricing.bogo_campaign,{ends_at:campaign.ends_at,free_units:[{id:'holiday-fixture',size:'5mg',qty:1}]});
+    assert.equal(q.pricing.holiday_sale,undefined);
+    assert.equal(q.pricing.lines[0].qty,1);assert.equal(q.subtotal_cents,cents);
+    assert.equal(q.discount_cents,0);assert.equal(q.pricing.shipping_policy.threshold_cents,14900);
+    assert.equal(q.shipping_cents,cents===14900?0:2495);
+    await validate(q);
+   }
   });
   await t.test('private helpers remain inaccessible and HOLIDAY cannot become a partner alias',async()=>{
    for(const role of ['anon','authenticated','service_role']){

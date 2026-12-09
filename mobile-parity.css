@@ -2,6 +2,7 @@
    Loaded only for viewport widths at or below 767px after the shared theme. */
 @media screen and (max-width: 767px) {
   html { scroll-padding-top: 77px; }
+  html:has(.ap-announcement) { scroll-padding-top: 117px; }
   body.ap-site { overflow-x: clip; }
   .ap-site .ap-header.ap-header-compact {
     position: sticky !important;
@@ -13,6 +14,7 @@
     -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 2px 6px #00000012;
   }
+  .ap-site:has(.ap-announcement) .ap-header.ap-header-compact { top: 40px !important; }
   .ap-site .ap-header-compact .ap-header-main {
     box-sizing: border-box;
     width: 100% !important;
@@ -160,7 +162,8 @@
   .ap-site .ap-announcement::after { content: none !important; display: none !important; }
   .ap-site .ap-announcement #ap-announcement-text { position: static; display: block; width: auto; max-width: 100%; margin: 0; padding: 0; font-size: inherit; color: #fff; animation: none !important; }
   .ap-site .nl-hero { --pure-site-chrome-height: 61px; }
-  /* Fill the viewport below the compact header. The
+  .ap-site:has(.ap-announcement) .nl-hero { --pure-site-chrome-height: 101px; }
+  /* Fill the viewport below the compact header and any announcement. The
      flexible middle row gives shorter screens smaller, complete vials. */
   .ap-site .nl-hero .nl-hero-inner {
     width: calc(100% - 32px);
