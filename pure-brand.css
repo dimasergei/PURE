@@ -1,68 +1,92 @@
 /* A shared, self-hosted grotesk pairs with the reference-derived wordmark. */
 html:root body.ap-site .pure-holiday-hero .pure-holiday-kicker { margin-bottom: 20px; border-color: #ffffff50; color: #fff; text-transform: uppercase; }
-html:root body.ap-site .pure-holiday-hero h1 { font-size: clamp(36px, 4.7vw, 66px); line-height: 1.04; letter-spacing: -.055em; text-transform: none; }
-html:root body.ap-site .pure-holiday-hero h1 em { display: inline-block; margin-top: 12px; font-size: .72em; line-height: 1.15; letter-spacing: -.035em; }
-html:root body.ap-site .pure-holiday-hero .nl-hero-description { max-width: 45ch; font-size: 16px; line-height: 1.6; }
+html:root body.ap-site .pure-holiday-hero h1 { font-size: clamp(36px, 4.6vw, 66px); font-weight: 950; line-height: 1.02; letter-spacing: -.055em; text-transform: none; }
+html:root body.ap-site .pure-holiday-hero h1 em { display: inline-block; margin-top: 14px; color: #c2c2c2; font-size: .8em; font-style: normal; font-weight: 850; line-height: 1.14; letter-spacing: -.035em; }
+html:root body.ap-site .pure-holiday-hero .nl-hero-description { max-width: 45ch; font-size: 16px; line-height: 1.7; color: #c7c7c7; }
+html:root body.ap-site .pure-holiday-hero .nl-hero-description :is(b,.pure-holiday-code) { color: #eee; font-weight: 800; }
+/* Reuse the monochrome platinum treatment from PURE's original BOGO headline. */
+html:root body.ap-site .pure-holiday-highlight { display: inline-block; color: #f5f5f5; font-weight: 950; white-space: nowrap; filter: drop-shadow(0 0 .035em #fff8) drop-shadow(0 0 .18em #fff5); }
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  html:root body.ap-site .pure-holiday-highlight {
+    background-image: linear-gradient(105deg, transparent 39%, #fff 49%, transparent 58%), linear-gradient(180deg, #fff 8%, #b8b8b8 43%, #f5f5f5 57%, #c9c9c9 100%);
+    background-size: 225% 100%, 100% 100%; background-repeat: no-repeat;
+    background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+}
 .pure-holiday-art { position: relative; container-type: size; min-width: 0; height: 410px; isolation: isolate; }
 .pure-holiday-backdrop { position: absolute; z-index: -1; inset: 25% 0 auto; color: #ffffff1f; font-size: clamp(70px, 12vw, 190px); font-weight: 950; line-height: 1; letter-spacing: -.09em; text-align: center; }
 .pure-holiday-vial { position: absolute; top: 54%; left: 18%; width: min(58%, 77cqh); transform: translate(-50%, -50%) rotate(-9deg); filter: drop-shadow(0 14px 18px #000b); }
-.pure-holiday-vial-1 { top: 45%; left: 50%; z-index: 1; transform: translate(-50%, -50%) rotate(0deg); }
-.pure-holiday-vial-2 { top: 54%; left: 82%; transform: translate(-50%, -50%) rotate(9deg); }
+.pure-holiday-vial-1 { top: 45%; left: 48%; z-index: 1; transform: translate(-50%, -50%) rotate(0deg); }
+.pure-holiday-vial-2 { top: 54%; left: 76%; transform: translate(-50%, -50%) rotate(9deg); }
 .pure-holiday-vial img { display: block; width: 100%; height: auto; clip-path: url(#ap-vial-outline); }
 .pure-holiday-vial-badge {
-  position: absolute; top: 12%; left: 50%; padding: 6px 10px;
-  border: 1px solid #fff; border-radius: 5px; background: #fff; color: #111;
+  position: absolute; z-index: 3; top: 12%; left: 61%; padding: 7px 11px;
+  border: 1px solid #ffffffc9; border-radius: 5px; color: #101010;
+  background-image: linear-gradient(105deg, transparent 36%, #fff 49%, transparent 62%), linear-gradient(135deg, #979797 0%, #dedede 30%, #fff 50%, #c5c5c5 70%, #a6a6a6 100%);
+  background-size: 225% 100%, 100% 100%; background-repeat: no-repeat;
   font-size: clamp(.65rem, 1.3vw, .9rem); font-weight: 950; letter-spacing: .08em; line-height: 1;
-  white-space: nowrap; text-transform: uppercase; transform: translateX(-50%) rotate(-17deg);
-  box-shadow: 0 0 7px #fff5, 0 0 15px #fff2;
+  white-space: nowrap; text-transform: uppercase; transform: rotate(-12deg); transform-origin: left center;
+  box-shadow: 0 0 8px #fff6, 0 0 22px #fff3, 0 5px 18px #0008;
 }
 .ap-product-card .pure-card-holiday { border-radius: 999px; font-size: .6875rem; font-weight: 900; letter-spacing: .025em; }
 @media(prefers-reduced-motion:no-preference) {
   .pure-holiday-vial { animation: pure-holiday-vial-drift 7s ease-in-out infinite; }
   .pure-holiday-vial-1 { animation-delay: -1.4s; }
   .pure-holiday-vial-2 { animation-delay: -2.8s; }
-  .pure-holiday-vial-badge { background-image: linear-gradient(105deg, transparent 35%, #00000012 43%, #fff 50%, #00000012 57%, transparent 65%); background-size: 225% 100%; animation: pure-holiday-badge-shine 6s ease-in-out infinite; }
+  html:root body.ap-site .pure-holiday-highlight,
+  .pure-holiday-vial-badge { animation: pure-holiday-platinum-shine 4.5s ease-in-out infinite; }
 }
 @keyframes pure-holiday-vial-drift { 0%,100% { translate: 0 0; } 50% { translate: 0 -5px; } }
-@keyframes pure-holiday-badge-shine { 0%,70% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+@keyframes pure-holiday-platinum-shine { 0%,14% { background-position: 100% center, 0 center; } 65%,100% { background-position: -100% center, 0 center; } }
+@media(forced-colors:active) {
+  html:root body.ap-site .pure-holiday-highlight { background: none; color: CanvasText; -webkit-text-fill-color: currentColor; filter: none; }
+  .pure-holiday-vial-badge { background: Canvas; color: CanvasText; border-color: CanvasText; box-shadow: none; }
+}
 @media(max-width:767px) {
   html:root body.ap-site .pure-holiday-hero .pure-holiday-kicker { margin-bottom: 14px; }
   html:root body.ap-site .pure-holiday-hero h1 { font-size: clamp(35px, 9.2vw, 58px); }
   html:root body.ap-site .pure-holiday-hero .nl-hero-description { margin-inline: auto; max-width: 42ch; }
   .pure-holiday-art { height: clamp(230px, 70vw, 340px); }
   .pure-holiday-backdrop { font-size: clamp(70px, 23vw, 170px); }
+  .pure-holiday-vial-2 { left: 74%; }
+  .pure-holiday-vial-badge { padding: 5px 7px; font-size: clamp(.58rem, 2.6vw, .8rem); letter-spacing: .035em; }
 }
-/* The public search stays within a narrow phone viewport and uses native modal focus. */
+/* Search opens over the whole page, with the storefront visible through the glass. */
 html:root body.ap-site .ap-search-dialog {
   box-sizing: border-box;
-  width: min(680px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 48px);
-  margin: max(24px, 10dvh) auto auto;
-  padding: 12px;
-  border: 1px solid #ffffff3d;
-  border-radius: 18px;
-  background: #131313ed;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(88px, 16dvh) max(20px, calc((100vw - 780px) / 2)) max(40px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #fff;
-  box-shadow: 0 24px 80px #0008;
-  backdrop-filter: blur(20px);
+  box-shadow: none;
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
-html:root body.ap-site .ap-search-dialog::backdrop { background: #0008; backdrop-filter: blur(5px); }
-html:root body.ap-site .pure-search-bar { display: flex; align-items: center; min-width: 0; gap: 6px; }
-html:root body.ap-site .pure-search-bar > svg { width: 21px; height: 21px; flex: 0 0 21px; margin-left: 3px; }
+html:root body.ap-site .ap-search-dialog::backdrop { background: #080a0cc4; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html:root body.ap-site:has(.ap-search-dialog[open]) { overflow: hidden; }
+html:root body.ap-site .pure-search-bar { display: flex; align-items: center; min-width: 0; gap: 12px; }
+html:root body.ap-site .pure-search-bar > svg { width: 24px; height: 24px; flex: 0 0 24px; }
 html:root body.ap-site .pure-search-bar input {
-  width: 100%; min-width: 0; min-height: 48px; padding: 9px 0; border: 0;
-  border-radius: 0; outline-offset: 2px; background: transparent; color: #fff; font-size: 16px;
+  width: 100%; min-width: 0; min-height: 60px; padding: 12px 0; border: 0;
+  border-radius: 0; outline: 0; box-shadow: none; background: transparent; color: #fff;
+  font-size: clamp(16px, 2.2vw, 24px); caret-color: #d6eaff;
 }
 html:root body.ap-site .pure-search-bar input::placeholder { color: #c9c9c9; opacity: 1; }
 html:root body.ap-site .pure-search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; }
 html:root body.ap-site .pure-search-bar button {
   display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
-  padding: 10px; border: 0; border-radius: 8px; background: transparent; color: #fff;
+  padding: 10px; border: 0; border-radius: 0; background: transparent; color: #fff;
 }
 html:root body.ap-site .pure-search-bar button svg { width: 22px; height: 22px; }
-html:root body.ap-site .pure-popular-searches { padding: 12px 5px 5px; border-top: 1px solid #ffffff29; }
+html:root body.ap-site .pure-popular-searches { padding: 24px 0 0; border: 0; }
 html:root body.ap-site .pure-popular-searches[hidden] { display: none; }
 html:root body.ap-site .pure-popular-searches h3,
 html:root body.ap-site .pure-search-heading { margin: 5px 0 12px; color: #d1d1d1; font-size: 12px; font-weight: 600; letter-spacing: .025em; }
@@ -72,7 +96,10 @@ html:root body.ap-site .pure-popular-searches button {
   background: #ffffff0a; color: #fff; font-size: 13px; line-height: 1.2;
 }
 html:root body.ap-site .ap-search-dialog :is(a,button):hover { background: #ffffff12; }
-html:root body.ap-site .ap-search-dialog :is(a,button,input):focus-visible { outline: 2px solid #fff!important; outline-offset: 2px; }
+html:root body.ap-site .ap-search-dialog :is(a,button):focus-visible { outline: 2px solid #c2dbef!important; outline-offset: 3px; }
+html:root body.ap-site .pure-search-bar input:is(:focus,:focus-visible) { border: 0!important; outline: none!important; box-shadow: none!important; }
+html:root body.ap-site .pure-search-bar:has(input:focus-visible) > svg { color: #c2dbef; filter: drop-shadow(0 0 5px #c2dbef88); }
+html:root body.ap-site .pure-search-bar button:is(:hover,:focus-visible) { background: transparent; }
 html:root body.ap-site #ap-search-results { min-width: 0; }
 html:root body.ap-site #ap-search-results:not(:empty) { padding: 18px 5px 5px; border-top: 1px solid #ffffff29; }
 html:root body.ap-site .ap-search-result { min-width: 0; gap: 10px; padding: 12px 4px; border-color: #ffffff29; color: #fff; }
@@ -82,6 +109,13 @@ html:root body.ap-site .ap-search-result strong { font-size: 13px; overflow-wrap
 html:root body.ap-site .ap-search-result small { color: #c6c6c6; overflow-wrap: anywhere; }
 html:root body.ap-site .ap-search-result > span:last-child { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
 html:root body.ap-site .pure-search-empty { margin: 4px; font-size: 14px; color: #d1d1d1; }
+html:root body.ap-site .ap-mobile-menu-head [data-mobile-menu-close] {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff;
+  font-size: 32px; font-weight: 400; line-height: 1;
+}
+html:root body.ap-site .ap-mobile-menu-head [data-mobile-menu-close]:is(:focus,:focus-visible) { outline: none!important; }
+html:root body.ap-site .ap-mobile-menu-head [data-mobile-menu-close]:is(:hover,:focus-visible) { color: #c2dbef; text-shadow: 0 0 10px #c2dbef99; }
 html:root body.ap-site .pure-footer-contact { padding-block: 0 28px; text-align: center; }
 html:root body.ap-site .pure-footer-contact .pure-business-contact { margin: 0; font-size: 14px; line-height: 1.9; color: #bfbfbf; overflow-wrap: anywhere; }
 @media(max-width:767px) {
