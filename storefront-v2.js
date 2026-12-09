@@ -272,7 +272,6 @@
     <img class="pure-home-packaging-media" src="/assets/pure-packaging-display-v5.webp" alt="PURE carton and vial beside an open black magnetic case with a white fitted insert holding Retatrutide, Tirzepatide, BPC-157 and GHK-Cu vials" width="1536" height="1024" loading="lazy" decoding="async">
     <div class="pure-home-subscribe-action"><a class="ap-button" href="/subscribe-and-save">Subscribe &amp; Save</a>
       <p class="pure-home-subscribe-terms">Three monthly deliveries, billed monthly.</p>
-      <p class="pure-home-subscribe-delivery">Two-day delivery is estimated after dispatch and subject to carrier coverage.</p>
     </div>
   </section>`;
  }
