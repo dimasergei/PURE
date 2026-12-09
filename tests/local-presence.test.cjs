@@ -112,3 +112,41 @@ test('confirmed local page offers free discreet delivery, real visiting details 
   assert.equal(doc.querySelector('.pure-local-review a').href, confirmed.google_review_url);
   assert.doesNotMatch(text,/same.day|guaranteed delivery|5.star/i);
 });
+
+test('Waterloo catalog, pickup questions and canonical metadata are available without JavaScript', t => {
+  const {out, doc} = fixture(t, confirmed);
+  const catalog = require('../lib/catalog.json');
+  const table = doc.querySelector('table[aria-labelledby="local-catalog-title"]');
+  const ids = ['bpc-157', 'tb-500', 'ghk-cu', 'tirzepatide', 'retatrutide'];
+  const rows = [...table.tBodies[0].rows];
+  assert.deepEqual(rows.map(row => row.querySelector('a').getAttribute('href')), ids.map(id => '/product/' + id));
+  for (const [index, row] of rows.entries()) {
+    const product = catalog.find(item => item.id === ids[index]);
+    assert.equal(row.querySelector('a').textContent, product.name);
+    assert.deepEqual(row.cells[1].textContent.replaceAll(' ', '').split(','), product.variants.map(variant => variant.size));
+  }
+  assert.ok(doc.querySelector('main a[href="/coas"]'));
+  assert.ok(doc.querySelector('main a[href="/research-documentation/reading-a-coa"]'));
+
+  fs.mkdirSync(path.join(out, 'assets'));
+  for (const name of ['pure-packaging-studio.webp', 'pure-link-preview.jpeg']) {
+    fs.copyFileSync(path.join(__dirname, '../assets', name), path.join(out, 'assets', name));
+  }
+  const publicSite = require('../config/site.ts').site;
+  require('../seo-build.cjs').buildHeadSEO(out, publicSite);
+  const dom = new JSDOM(fs.readFileSync(path.join(out, 'local.html'), 'utf8'));
+  t.after(() => dom.window.close());
+  const published = dom.window.document;
+  const canonical = publicSite.origin + '/local';
+  assert.equal(published.querySelector('link[rel="canonical"]').href, canonical);
+  assert.match(published.title, /Research Peptides in Waterloo/);
+  assert.match(published.querySelector('meta[name="description"]').content, /Waterloo, Ontario/);
+  const graph = JSON.parse(published.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+  assert.equal(graph.find(node => node['@type'] === 'LocalBusiness').url, canonical);
+  const questions = [...doc.querySelectorAll('main details summary')].map(summary => summary.textContent);
+  assert.equal(questions.length, 2);
+  assert.deepEqual(graph.find(node => node['@type'] === 'FAQPage').mainEntity.map(item => item.name), questions);
+  const sitemap = new JSDOM(fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8'), {contentType: 'application/xml'});
+  t.after(() => sitemap.window.close());
+  assert.equal([...sitemap.window.document.querySelectorAll('loc')].filter(loc => loc.textContent === canonical).length, 1);
+});

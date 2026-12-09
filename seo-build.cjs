@@ -31,8 +31,8 @@ const pages = {
     'Contact PURE about a research compound, supplier documentation, an order or delivery.'
   ],
   '/local': [
-    'Research Peptides in Waterloo, Ontario',
-    'Contact PURE in Waterloo about research peptides, local pickup and delivery in Waterloo, Kitchener and Cambridge. Confirm availability before visiting.'
+    'Research Peptides in Waterloo – Pickup & Delivery',
+    'Explore research peptides from PURE in Waterloo, Ontario. Check vial sizes, request lot-specific documentation, and arrange pickup or local delivery.'
   ],
   '/bulk-orders': [
     'Bulk Research Orders & Volume Pricing',
