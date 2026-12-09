@@ -1,11 +1,11 @@
 /* PURE mobile-only storefront refinement. Desktop rules are not changed.
    Loaded only for viewport widths at or below 767px after the shared theme. */
 @media screen and (max-width: 767px) {
-  html { scroll-padding-top: 104px; }
+  html { scroll-padding-top: 77px; }
   body.ap-site { overflow-x: clip; }
   .ap-site .ap-header.ap-header-compact {
     position: sticky !important;
-    top: 40px !important;
+    top: 0 !important;
     z-index: 105 !important;
     margin: 0 !important;
     background: #fffffff7 !important;
@@ -159,8 +159,8 @@
   .ap-site .ap-announcement::before,
   .ap-site .ap-announcement::after { content: none !important; display: none !important; }
   .ap-site .ap-announcement #ap-announcement-text { position: static; display: block; width: auto; max-width: 100%; margin: 0; padding: 0; font-size: inherit; color: #fff; animation: none !important; }
-  .ap-site .nl-hero { --pure-site-chrome-height: 101px; }
-  /* Fill the viewport below the announcement and header. The
+  .ap-site .nl-hero { --pure-site-chrome-height: 61px; }
+  /* Fill the viewport below the compact header. The
      flexible middle row gives shorter screens smaller, complete vials. */
   .ap-site .nl-hero .nl-hero-inner {
     width: calc(100% - 32px);

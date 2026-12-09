@@ -4,7 +4,7 @@ html:root body.ap-site .pure-holiday-hero h1 { font-size: clamp(36px, 4.6vw, 66p
 html:root body.ap-site .pure-holiday-hero h1 em { display: inline-block; margin-top: 14px; color: #fff; font-size: .8em; font-style: normal; font-weight: 850; line-height: 1.14; letter-spacing: -.035em; }
 html:root body.ap-site .pure-holiday-primary { color: #fff; }
 @supports (-webkit-text-stroke: 1px white) {
-  html:root body.ap-site .pure-holiday-primary { color: #050505; -webkit-text-fill-color: #050505; -webkit-text-stroke: .012em #e4e4e4; paint-order: stroke fill; text-shadow: 0 0 .055em #ffffff65, 0 0 .16em #ffffff30; }
+  html:root body.ap-site .pure-holiday-primary { color: #050505; -webkit-text-fill-color: #050505; -webkit-text-stroke: .008em #d6d6d680; paint-order: stroke fill; text-shadow: 0 0 .04em #ffffffa6, 0 0 .14em #ffffff42; }
   html:root body.ap-site .pure-holiday-hero h1 .pure-holiday-highlight { -webkit-text-stroke: .014em #242424; paint-order: stroke fill; }
 }
 html:root body.ap-site .pure-holiday-hero .nl-hero-description { max-width: 45ch; font-size: 16px; line-height: 1.7; color: #c7c7c7; }
@@ -21,12 +21,12 @@ html:root body.ap-site .pure-holiday-highlight { display: inline-block; color: #
 }
 .pure-holiday-art { position: relative; container-type: size; min-width: 0; height: 410px; isolation: isolate; }
 .pure-holiday-backdrop { position: absolute; z-index: -1; inset: 25% 0 auto; color: #ffffff1f; font-size: clamp(70px, 12vw, 190px); font-weight: 950; line-height: 1; letter-spacing: -.09em; text-align: center; }
-.pure-holiday-vial { position: absolute; top: 54%; left: 18%; width: min(58%, 77cqh); transform: translate(-50%, -50%) rotate(-9deg); filter: drop-shadow(0 14px 18px #000b); }
-.pure-holiday-vial-1 { top: 45%; left: 48%; z-index: 1; transform: translate(-50%, -50%) rotate(0deg); }
-.pure-holiday-vial-2 { top: 54%; left: 76%; transform: translate(-50%, -50%) rotate(9deg); }
+.pure-holiday-vial { position: absolute; z-index: 3; top: 54%; left: 18%; width: min(58%, 77cqh); transform: translate(-50%, -50%) rotate(-9deg); filter: drop-shadow(0 14px 18px #000b); }
+.pure-holiday-vial-1 { top: 45%; left: 48%; z-index: 2; transform: translate(-50%, -50%) rotate(0deg); }
+.pure-holiday-vial-2 { z-index: 1; top: 54%; left: 76%; transform: translate(-50%, -50%) rotate(9deg); }
 .pure-holiday-vial img { display: block; width: 100%; height: auto; clip-path: url(#ap-vial-outline); }
 .pure-holiday-vial-badge {
-  position: absolute; z-index: 3; top: 12%; left: 61%; padding: 7px 11px;
+  position: absolute; z-index: 3; top: 33%; left: 66%; padding: 7px 11px;
   border: 1px solid #ffffffc9; border-radius: 5px; color: #101010;
   background-image: linear-gradient(105deg, transparent 36%, #fff 49%, transparent 62%), linear-gradient(135deg, #979797 0%, #dedede 30%, #fff 50%, #c5c5c5 70%, #a6a6a6 100%);
   background-size: 225% 100%, 100% 100%; background-repeat: no-repeat;
@@ -45,7 +45,7 @@ html:root body.ap-site .pure-holiday-highlight { display: inline-block; color: #
 @keyframes pure-holiday-vial-drift { 0%,100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 @keyframes pure-holiday-platinum-shine { 0%,14% { background-position: 100% center, 0 center; } 65%,100% { background-position: -100% center, 0 center; } }
 @media(forced-colors:active) {
-  html:root body.ap-site .pure-holiday-primary { color: CanvasText; -webkit-text-fill-color: currentColor; -webkit-text-stroke: 0; }
+  html:root body.ap-site .pure-holiday-primary { color: CanvasText; -webkit-text-fill-color: currentColor; -webkit-text-stroke: 0; text-shadow: none; }
   html:root body.ap-site .pure-holiday-highlight { background: none; color: CanvasText; -webkit-text-fill-color: currentColor; filter: none; }
   .pure-holiday-vial-badge { background: Canvas; color: CanvasText; border-color: CanvasText; box-shadow: none; }
 }
@@ -55,8 +55,11 @@ html:root body.ap-site .pure-holiday-highlight { display: inline-block; color: #
   html:root body.ap-site .pure-holiday-hero .nl-hero-description { margin-inline: auto; max-width: 42ch; }
   .pure-holiday-art { height: clamp(230px, 70vw, 340px); }
   .pure-holiday-backdrop { font-size: clamp(70px, 23vw, 170px); }
-  .pure-holiday-vial-2 { left: 74%; }
+  .pure-holiday-vial-2 { left: 72%; }
   .pure-holiday-vial-badge { padding: 5px 7px; font-size: clamp(.58rem, 2.6vw, .8rem); letter-spacing: .035em; }
+}
+@media(max-width:370px) {
+  .pure-holiday-vial-2 { left: 70%; }
 }
 /* Search opens over the whole page, with the storefront visible through the glass. */
 html:root body.ap-site .ap-search-dialog {

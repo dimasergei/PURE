@@ -55,7 +55,8 @@ test('subscription hero follows featured compounds with the complete offer and p
   assert.equal(hero.querySelector('.pure-home-subscribe-action a').getAttribute('href'),'/subscribe-and-save');
   assert.equal(hero.querySelector('.pure-home-subscribe-action a').textContent,'Subscribe & Save');
   assert.equal(hero.querySelector('.pure-home-subscribe-terms').textContent,'Three monthly deliveries, billed monthly.');
-  assert.match(hero.querySelector('.pure-home-subscribe-delivery').textContent,/after dispatch.*carrier coverage/);
+  assert.equal(hero.querySelector('.pure-home-subscribe-delivery'),null);
+  assert.doesNotMatch(hero.textContent,/Two-day delivery is estimated after dispatch and subject to carrier coverage\./);
   assert.equal(hero.querySelector('img').getAttribute('src'),'/assets/pure-packaging-display-v5.webp');
   assert.doesNotMatch(hero.textContent,/PURE PREMIUM PACKAGING|Shop now/);
  }finally{await f.close();}

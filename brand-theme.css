@@ -287,8 +287,8 @@ body.ap-site {
 .ap-site .ap-announcement::before,
 .ap-site .ap-announcement::after { content: none !important; display: none !important; }
 .ap-site .ap-announcement #ap-announcement-text { display: block; max-width: 100%; }
-.ap-site .ap-header.ap-header-compact { top: 36px; }
-.ap-site .nl-hero { --pure-site-chrome-height: 113px; position: relative; isolation: isolate; overflow: hidden; color: #fff; }
+.ap-site .ap-header.ap-header-compact { top: 0; }
+.ap-site .nl-hero { --pure-site-chrome-height: 65px; position: relative; isolation: isolate; overflow: hidden; color: #fff; }
 .ap-site .nl-hero::before,
 .ap-site .nl-hero::after { content: none !important; display: none !important; background-image: none !important; }
 .ap-site .nl-hero .nl-hero-inner {
@@ -412,9 +412,9 @@ body.ap-site {
 }
 .ap-site .nl-hero .nl-trust .nl-trust-check { display: block; flex: 0 0 23px; width: 23px; height: 23px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes pure-vial-float { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-11px,0); } }
-/* Account for the 36px announcement, header content, and its 1px border. */
-@media (min-width:768px) and (max-width:1050px) {
-  .ap-site .nl-hero { --pure-site-chrome-height: 103px; }
+/* Match the compact header content and its 1px border. */
+@media (min-width:768px) and (max-width:1190px) {
+  .ap-site .nl-hero { --pure-site-chrome-height: 75px; }
 }
 @media (min-width:901px) and (max-height:700px) {
   .ap-site .nl-hero .nl-hero-inner { min-height: 430px; padding-top: 16px; padding-bottom: 18px; row-gap: 10px; }
