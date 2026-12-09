@@ -24,8 +24,7 @@ function googleURL(value, type) {
 
 function localBusinessSchema(site, config = defaults) {
   const address = config.public_address;
-  if (!address) return null;
-  for (const key of ['street', 'city', 'region', 'postal_code', 'country']) {
+  if (address) for (const key of ['street', 'city', 'region', 'postal_code', 'country']) {
     if (typeof address[key] !== 'string' || !address[key].trim()) throw Error('Incomplete confirmed local business address.');
   }
   const maps = googleURL(config.google_maps_url, 'maps');
@@ -49,6 +48,17 @@ function localBusinessSchema(site, config = defaults) {
   }
   const areaNames = areas.map(area => area.trim());
   if (new Set(areaNames.map(area => area.toLowerCase())).size !== areaNames.length) throw Error('Duplicate confirmed local business service area.');
+  const areaServed = areaNames.map(name => ({ '@type': 'City', name }));
+  if (!address) {
+    if (!areaServed.length) return null;
+    return {
+      '@type': 'Service', '@id': site.origin + '/local#service',
+      name: 'Waterloo research supply pickup and local delivery', url: site.origin + '/local',
+      provider: { '@type': 'Organization', '@id': site.origin + '/#organization', name: site.name,
+        url: site.origin + '/', telephone: site.company.phone, email: site.support.email },
+      areaServed, ...(openingHoursSpecification.length ? { hoursAvailable: openingHoursSpecification } : {})
+    };
+  }
   return {
     '@type': 'LocalBusiness', '@id': site.origin + '/local#business', name: site.name,
     url: site.origin + '/local', telephone: site.company.phone, email: site.support.email,
@@ -56,7 +66,7 @@ function localBusinessSchema(site, config = defaults) {
       addressRegion: address.region, postalCode: address.postal_code, addressCountry: address.country },
     ...(maps ? { hasMap: maps } : {}),
     ...(openingHoursSpecification.length ? { openingHoursSpecification } : {}),
-    ...(areaNames.length ? { areaServed: areaNames.map(name => ({ '@type': 'City', name })) } : {})
+    ...(areaServed.length ? { areaServed } : {})
   };
 }
 
@@ -91,7 +101,7 @@ function buildLocalPresence(out, site, config = defaults) {
     <header class="pure-local-hero">
       <p class="pure-local-eyebrow">PURE · ${escape(config.region_name)}</p>
       <h1 id="pure-local-title">Research peptides in Waterloo</h1>
-      <p class="pure-local-lead">${deliveryConfirmed ? 'PURE offers research peptides for pickup in Waterloo and free local delivery in ' + escape(serviceAreaNames) + '.' : 'Contact PURE in Waterloo, Ontario, for research peptide pickup and local delivery enquiries.'} Choose a compound and vial size. We’ll confirm availability, price and timing before you pay.</p>
+      <p class="pure-local-lead">${deliveryConfirmed ? 'PURE offers research peptides for prearranged pickup in Waterloo and free local delivery in ' + escape(serviceAreaNames) + '.' : 'Contact PURE in Waterloo, Ontario, for research peptide pickup and local delivery enquiries.'} Choose a compound and vial size. We’ll confirm availability, price and timing before you pay.</p>
       <div class="pure-local-actions">
         <a class="pure-local-button" href="#local-request" data-local-service="pickup">Arrange pickup</a>
         <a class="pure-local-button pure-local-button--secondary" href="#local-request" data-local-service="delivery">${deliveryConfirmed ? 'Arrange free delivery' : 'Ask about delivery'}</a>
@@ -116,8 +126,8 @@ function buildLocalPresence(out, site, config = defaults) {
     </div>
     <section class="pure-local-grid" aria-label="Contact and local requests">
       <section class="pure-local-card" aria-labelledby="local-contact-title">
-        <h2 id="local-contact-title">Waterloo pickup hours and contact</h2><p>Call or email PURE to check a pickup time or ask about an existing local order.</p>
-        <dl class="pure-local-meta"><div><dt>Phone</dt><dd><a href="tel:${escape(phone.startsWith('+') ? phone : '+1' + phone)}">${escape(site.company.phone)}</a></dd></div><div><dt>Email</dt><dd><a href="mailto:${escape(email)}">${escape(email)}</a></dd></div>${config.customer_hours ? '<div><dt>Pickup hours</dt><dd>' + escape(config.customer_hours) + '</dd></div>' : ''}</dl>
+        <h2 id="local-contact-title">Waterloo pickup and delivery hours</h2><p>Call or email PURE to check a pickup time or ask about an existing local order.</p>
+        <dl class="pure-local-meta"><div><dt>Phone</dt><dd><a href="tel:${escape(phone.startsWith('+') ? phone : '+1' + phone)}">${escape(site.company.phone)}</a></dd></div><div><dt>Email</dt><dd><a href="mailto:${escape(email)}">${escape(email)}</a></dd></div>${config.customer_hours ? '<div><dt>Pickup and delivery</dt><dd>' + escape(config.customer_hours) + '</dd></div>' : ''}</dl>
         ${address ? '<h3 class="pure-local-address-title">Visit PURE</h3><address>' + addressText.split('<br>').map(escape).join('<br>') + '</address>' : '<p class="pure-local-note">Collection location and time are provided with your confirmation.</p>'}
         ${maps ? '<div class="pure-local-actions"><a class="pure-local-button pure-local-button--secondary" href="' + escape(maps) + '" target="_blank" rel="noopener noreferrer">View on Google Maps</a></div>' : ''}
         <p class="pure-local-note pure-local-eligibility">${escape(site.ruo)} Purchasers must be ${site.minimumAge}+ and meet applicable requirements. Local arrangements do not change product eligibility.</p>

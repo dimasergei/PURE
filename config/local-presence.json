@@ -1,28 +1,29 @@
 {
   "region_name": "Waterloo Region",
-  "public_address": {
-    "street": "145 Columbia St. W",
-    "city": "Waterloo",
-    "region": "ON",
-    "postal_code": "N2L 0K7",
-    "country": "CA"
-  },
-  "customer_hours": "Mon–Fri, 9 a.m.–9 p.m.; Sat–Sun, 11 a.m.–6 p.m. (Eastern)",
-  "pickup_instructions": "Walk-ins and appointments are welcome during pickup hours. Contact PURE to confirm item availability before visiting.",
+  "public_address": null,
+  "customer_hours": "Daily, 9 a.m. to 7 p.m. Eastern",
+  "pickup_instructions": "Pickup is by prior arrangement. Wait for PURE to confirm the meeting location and time before travelling.",
   "delivery_area": "Free local delivery in Waterloo, Kitchener and Cambridge. Timing and availability are confirmed before payment.",
   "opening_hours": [
     {
-      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "days": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
       "opens": "09:00",
-      "closes": "21:00"
-    },
-    {
-      "days": ["Saturday", "Sunday"],
-      "opens": "11:00",
-      "closes": "18:00"
+      "closes": "19:00"
     }
   ],
-  "service_areas": ["Waterloo", "Kitchener", "Cambridge"],
+  "service_areas": [
+    "Waterloo",
+    "Kitchener",
+    "Cambridge"
+  ],
   "google_maps_url": null,
   "google_review_url": "https://g.page/r/Cdj74W7jwkFxEBI/review"
 }

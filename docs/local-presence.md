@@ -7,18 +7,17 @@
 - PURE — https://getpurelabs.com
 - 647-792-9074
 - support@getpurelabs.com
-- Public business address: 145 Columbia St. W, Waterloo, ON N2L 0K7, Canada.
-- Customer hours: Monday–Friday, 9 a.m.–9 p.m.; Saturday–Sunday, 11 a.m.–6 p.m., Eastern time.
-- Walk-ins and appointments are welcome during pickup hours. Customers should contact PURE to confirm item availability before visiting.
-- Free local delivery serves Waterloo, Kitchener and Cambridge. Timing and availability are confirmed before payment.
+- PURE arranges pickup in Waterloo and offers free local delivery in Waterloo, Kitchener and Cambridge. Staff confirm the collection location, timing, availability and total directly.
+- Pickup and local delivery hours are 9 a.m. to 7 p.m. Eastern every day.
+- PURE is a service-area business. Only publish a public location after the owner confirms customer-facing premises.
 
-These public business details were explicitly confirmed by the owner on 2026-12-02. No private unit number is published.
+The owner confirmed service-area operations on December 9, 2026. The hours above refer specifically to pickup and delivery.
 
 ## Configuration and Google registration
 
-`config/local-presence.json` contains the owner-confirmed public address, customer-facing hours, pickup instructions, free-delivery area, structured opening hours and service areas. Never use a customer's shipping address or private unit as public business premises. Complete premises generate LocalBusiness structured data; Google links appear only when real validated URLs are supplied. No ratings or review counts are invented. The Google Maps and review URLs remain unset until the real listing links are available.
+`config/local-presence.json` defines the customer-facing hours, pickup instructions and delivery area. The production configuration produces Service structured data with an Organization provider and the three service cities. A future confirmed public storefront can use the address configuration to publish LocalBusiness data. Google links must be real listing or review destinations. The configured review link is available on the local page and on eligible delivered orders.
 
-On 2026-12-02 the owner explicitly authorized acceptance of the Google Business Profile Terms. The PURE profile was then created under the Chemical wholesaler category with the confirmed address, phone and website above; Waterloo, Kitchener and Cambridge delivery areas; Monday–Friday 09:00–21:00 and Saturday–Sunday 11:00–18:00 hours. Google currently says “Your business is not visible to customers” and requires business-video verification; video is the only verification option offered. Creation is complete, but verification and public visibility are pending. Complete the business video with real business evidence and save the actual Maps and review links when available. No real Maps or review URL is available yet, so both configuration values remain null.
+The public Google profile can be found by its branded listing. The owner is working with Google on live-video verification for management access. Keep verification details private.
 
 The shipping checkout currently has only carrier shipping. A future paid local checkout needs coordinated server/database quote validation, postal eligibility, local stock, reviewed taxes and pickup/local delivery fulfillment transitions. This page deliberately uses the existing durable inquiry workflow.
 

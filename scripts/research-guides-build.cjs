@@ -38,6 +38,7 @@ function documentationSchema(page, site) {
   if (!page.published) return [{'@type': 'CollectionPage', ...common, hasPart: guides.map(guide => ({'@type': 'Article', '@id': new URL(guide.route, site.origin).href + '#document', url: new URL(guide.route, site.origin).href, headline: guide.title}))}];
   return [{
     '@type': 'Article', ...common, headline: page.title, mainEntityOfPage: canonical,
+    ...(page.figure ? {image: {'@type': 'ImageObject', url: new URL(page.figure.image, site.origin).href, width: page.figure.width, height: page.figure.height}} : {}),
     datePublished: page.published, author: {'@type': 'Organization', name: site.name},
     publisher: {'@type': 'Organization', name: site.name}, citation: page.sources.map(id => sources[id].url)
   }, {
@@ -68,6 +69,11 @@ function publishProductComparisonLinks(out) {
 
 function buildResearchGuides(out, site) {
   for (const page of documentationPages) {
+    if (page.figure) {
+      const artwork = path.join(out, page.figure.image);
+      fs.mkdirSync(path.dirname(artwork), {recursive: true});
+      fs.copyFileSync(path.join(__dirname, '..', page.figure.image), artwork);
+    }
     const file = path.join(out, page.route.slice(1) + '.html');
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, renderDocumentationPage(page, site));
