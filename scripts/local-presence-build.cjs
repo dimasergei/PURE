@@ -75,7 +75,14 @@ function buildLocalPresence(out, site, config = defaults) {
   const addressText = address ? [address.street, address.city + ', ' + address.region + ' ' + address.postal_code, address.country].join('<br>') : '';
   const phone = String(site.company.phone).replace(/[^\d+]/g, '');
   const email = site.support.email;
-  const featuredProducts=['bpc-157','ghk-cu','tirzepatide'].map(id=>catalog.find(product=>product.id===id)).filter(Boolean);
+  const featuredProducts = ['bpc-157', 'tb-500', 'ghk-cu', 'tirzepatide', 'retatrutide']
+    .map(id => catalog.find(product => product.id === id))
+    .filter(Boolean);
+  const catalogRows = featuredProducts.map(product => {
+    const url = '/product/' + encodeURIComponent(product.id);
+    const sizes = product.variants.map(variant => escape(variant.size.replace(/(\d)(mg|mcg|mL)$/i, '$1 $2')));
+    return `<tr><th scope="row"><a href="${url}">${escape(product.name)}</a></th><td>${sizes.join(', ')}</td></tr>`;
+  }).join('');
   const main = doc.createElement('main');
   main.id = 'pure-local-main';
   main.className = 'pure-local';
@@ -84,26 +91,39 @@ function buildLocalPresence(out, site, config = defaults) {
     <header class="pure-local-hero">
       <p class="pure-local-eyebrow">PURE · ${escape(config.region_name)}</p>
       <h1 id="pure-local-title">Research peptides in Waterloo</h1>
-      <p class="pure-local-lead">${deliveryConfirmed ? 'Local research orders in ' + escape(serviceAreaNames) + '. Arrange pickup or free local delivery, with timing and availability confirmed before payment.' : 'A direct line to PURE for local research orders. Arrange pickup, ask about delivery, and get the details before you pay.'}</p>
+      <p class="pure-local-lead">${deliveryConfirmed ? 'PURE offers research peptides for pickup in Waterloo and free local delivery in ' + escape(serviceAreaNames) + '.' : 'Contact PURE in Waterloo, Ontario, for research peptide pickup and local delivery enquiries.'} Choose a compound and vial size. We’ll confirm availability, price and timing before you pay.</p>
       <div class="pure-local-actions">
         <a class="pure-local-button" href="#local-request" data-local-service="pickup">Arrange pickup</a>
         <a class="pure-local-button pure-local-button--secondary" href="#local-request" data-local-service="delivery">${deliveryConfirmed ? 'Arrange free delivery' : 'Ask about delivery'}</a>
       </div>
     </header>
     <section class="pure-local-grid" aria-label="Local order options">
-      <article class="pure-local-card"><h2>Local pickup</h2><p>Tell us what you need and your preferred time. We’ll confirm availability, the total, and collection details.</p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
+      <article class="pure-local-card"><h2>Waterloo pickup</h2><p>Send the compound name, vial size, quantity and preferred pickup time. We’ll reply with the total and collection details.</p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
       <article class="pure-local-card"><h2>${deliveryConfirmed ? 'Free local delivery' : 'Local delivery'}</h2>${deliveryConfirmed ? '<p>' + escape(config.delivery_area) + '</p><p class="pure-local-note">Discreet packaging. Send your postal code and preferred time so we can confirm your delivery.</p>' : '<p>Send your postal code to ask about free local delivery and discreet packaging. We’ll confirm coverage and timing before payment.</p><p class="pure-local-note">' + escape(config.delivery_area || 'Availability is confirmed for your address with each request.') + '</p>'}</article>
     </section>
+    <div class="pure-local-grid">
+      <section class="pure-local-card" aria-labelledby="local-catalog-title">
+        <h2 id="local-catalog-title">Research peptide catalog</h2>
+        <p>Open a compound to check its listed sizes and prices. For pickup or delivery, ask PURE to confirm which sizes are available locally.</p>
+        <table class="pure-local-catalog" aria-labelledby="local-catalog-title"><thead><tr><th scope="col">Compound</th><th scope="col">Listed vial sizes</th></tr></thead><tbody>${catalogRows}</tbody></table>
+        <p><a href="/shop">Browse the full research catalog</a></p>
+      </section>
+      <section class="pure-local-card" aria-labelledby="local-testing-title">
+        <h2 id="local-testing-title">Testing and lot reports</h2>
+        <p>Our <a href="/coas">testing records</a> identify the supplier’s submitted sample and its listed strength. If your lab needs documentation for the lot it will receive, include the compound and size in your local request. Ask PURE to identify the assigned lot and its matching report.</p>
+        <p>When collecting a vial, compare the batch identifier on its label with the identifier on the document. The <a href="/research-documentation/reading-a-coa">guide to reading a certificate of analysis</a> explains how to check the sample, method and result.</p>
+      </section>
+    </div>
     <section class="pure-local-grid" aria-label="Contact and local requests">
       <section class="pure-local-card" aria-labelledby="local-contact-title">
-        <h2 id="local-contact-title">Talk to PURE.</h2><p>Questions about an order, local arrangements, or documentation? Reach us directly.</p>
+        <h2 id="local-contact-title">Waterloo pickup hours and contact</h2><p>Call or email PURE to check a pickup time or ask about an existing local order.</p>
         <dl class="pure-local-meta"><div><dt>Phone</dt><dd><a href="tel:${escape(phone.startsWith('+') ? phone : '+1' + phone)}">${escape(site.company.phone)}</a></dd></div><div><dt>Email</dt><dd><a href="mailto:${escape(email)}">${escape(email)}</a></dd></div>${config.customer_hours ? '<div><dt>Pickup hours</dt><dd>' + escape(config.customer_hours) + '</dd></div>' : ''}</dl>
         ${address ? '<h3 class="pure-local-address-title">Visit PURE</h3><address>' + addressText.split('<br>').map(escape).join('<br>') + '</address>' : '<p class="pure-local-note">Collection location and time are provided with your confirmation.</p>'}
         ${maps ? '<div class="pure-local-actions"><a class="pure-local-button pure-local-button--secondary" href="' + escape(maps) + '" target="_blank" rel="noopener noreferrer">View on Google Maps</a></div>' : ''}
         <p class="pure-local-note pure-local-eligibility">${escape(site.ruo)} Purchasers must be ${site.minimumAge}+ and meet applicable requirements. Local arrangements do not change product eligibility.</p>
       </section>
       <section class="pure-local-card" aria-labelledby="local-request-title">
-        <h2 id="local-request-title">Arrange a local order.</h2><p>This request goes directly to PURE. Availability and arrangements are confirmed before an order is placed.</p>
+        <h2 id="local-request-title">Request pickup or delivery</h2><p>Your request goes directly to PURE. We confirm the items, total and timing before an order is placed.</p>
         <form id="local-request" class="pure-local-form" method="post" action="/local" data-local-inquiry>
           <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
           <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
@@ -111,7 +131,7 @@ function buildLocalPresence(out, site, config = defaults) {
           <label>How can we help?<select name="service"><option value="pickup">Local pickup</option><option value="delivery">${deliveryConfirmed ? 'Free local delivery' : 'Local delivery'}</option><option value="question">A local service question</option></select></label>
           <label>Postal code<input name="postal_code" autocomplete="postal-code" maxlength="7" autocapitalize="characters" aria-describedby="local-postal-hint"></label>
           <p class="pure-local-note" id="local-postal-hint" data-local-postal-hint>Optional. This helps us check your area.</p>
-          <label>Details<textarea name="message" rows="4" required minlength="10" maxlength="3600" placeholder="What do you need, and when? Add an order number if you already have one."></textarea></label>
+          <label>Details<textarea name="message" rows="4" required minlength="10" maxlength="3600" placeholder="Include the compound, vial size, quantity and preferred time. Add an order number if you have one."></textarea></label>
           <label class="pure-local-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" maxlength="300"></label>
           <label><input name="consent" type="checkbox" required><span>PURE may use these details to respond to this request. <a href="/privacy-policy">Privacy policy</a></span></label>
           <button class="pure-local-button" type="submit" disabled><span data-local-submit-label>Send request</span></button>
@@ -120,11 +140,10 @@ function buildLocalPresence(out, site, config = defaults) {
         </form>
       </section>
     </section>
-    <section class="pure-local-card" aria-labelledby="local-catalog-title">
-      <h2 id="local-catalog-title">Browse research products</h2><p>Compare listed sizes and prices, then request documentation for the product and fulfilled lot.</p>
-      <p><a href="/shop">Browse the research catalog</a></p>
-      <ul>${featuredProducts.map(product=>'<li><a href="/product/'+encodeURIComponent(product.id)+'">'+escape(product.name)+'</a> · '+escape(product.variants.map(variant=>variant.size).join(', '))+'</li>').join('')}</ul>
-      <p class="pure-local-note">Confirm product availability and local arrangements before visiting.</p>
+    <section class="pure-local-questions" aria-labelledby="local-questions-title">
+      <h2 id="local-questions-title">Local ordering questions</h2>
+      <details><summary>Can I pick up a peptide order today?</summary><p>Call PURE or use the <a href="#local-request" data-local-service="pickup">pickup request form</a> with your preferred time. Pickup today depends on local stock and an available collection time. Wait for confirmation before travelling.</p></details>
+      <details><summary>How do I check delivery for my postal code?</summary><p>Select <a href="#local-request" data-local-service="delivery">local delivery</a> and enter your Canadian postal code and preferred time. We’ll confirm coverage for your address before payment. For a shipment by carrier, see the <a href="/shipping-policy">shipping options and timelines</a>.</p></details>
     </section>
     <section class="pure-local-share-card" id="share" aria-labelledby="local-share-title">
       <h2 id="local-share-title">Good experiences travel.</h2><p>Know a research team looking for local ordering? Share PURE’s local page.</p>
@@ -138,7 +157,7 @@ function buildLocalPresence(out, site, config = defaults) {
   doc.body.classList.add('pure-local-page');
   for (const link of doc.querySelectorAll('a[href="#pure-policy-main"],a[href="#ap-main"]')) link.setAttribute('href', '#pure-local-main');
   for (const link of doc.querySelectorAll('link[href^="/pure-policy.css"]')) link.remove();
-  const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = '/local-engagement.css?v=20261202'; doc.head.append(css);
+  const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = '/local-engagement.css?v=20261209'; doc.head.append(css);
   for (const file of ['local-inquiry.js', 'local-engagement.js']) {
     const script = doc.createElement('script'); script.src = '/' + file + '?v=20261202'; script.defer = true; doc.body.append(script);
   }

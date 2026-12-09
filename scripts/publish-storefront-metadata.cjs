@@ -12,8 +12,7 @@ const {buildResearchGuides} = require('./research-guides-build.cjs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
 
-// Keep the full catalog reachable when the interactive grid is paginated.
-// Add this list only to the finished shop page after deriving the query and cart shells.
+// Publish shop links beside the interactive grid, after deriving the query and cart shells.
 function publishCatalogDirectory(out) {
   const file = path.join(out, 'shop.html');
   const source = fs.readFileSync(file, 'utf8');
@@ -35,7 +34,8 @@ function publishCatalogDirectory(out) {
   }
   directory.append(summary, list);
   if (!source.includes('</main>')) throw Error('Shop page is missing its main element.');
-  fs.writeFileSync(file, source.replace('</main>', '</main>' + directory.outerHTML));
+  const local = '<p id="pure-catalog-local" class="ap-container"><a class="nl-document-link" href="/local">Waterloo pickup and local delivery</a></p>';
+  fs.writeFileSync(file, source.replace('</main>', () => '</main>' + local + directory.outerHTML));
   dom.window.close();
 }
 
@@ -46,7 +46,9 @@ async function publish(out = path.resolve('public-build')) {
   // Start with the original shop shell so the directory never leaks into derived pages.
   const shopFile = path.join(out, 'shop.html');
   const shop = fs.readFileSync(shopFile, 'utf8');
-  const clean = shop.replace(/<details id="pure-catalog-directory"[^>]*>[\s\S]*?<\/details>/, '');
+  const clean = shop
+    .replace(/<p id="pure-catalog-local"[^>]*>[\s\S]*?<\/p>/, '')
+    .replace(/<details id="pure-catalog-directory"[^>]*>[\s\S]*?<\/details>/, '');
   if (clean !== shop) fs.writeFileSync(shopFile, clean);
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
