@@ -106,9 +106,8 @@ test('PostgreSQL validates CAD holiday tiers and real partner activation against
    const forged=structuredClone(bulk);forged.pricing.holiday_sale=(await order()).pricing.holiday_sale;
    await assert.rejects(validate(forged),/regular merchandise/);
   });
-  await t.test('restored BOGO and CA$149 shipping validate together without changing paid units or prices',async()=>{
-   const campaign=require('../lib/campaign-window').checkoutCampaign({},fixedNow,[{id:'holiday-fixture',variants:[{size:'5mg'}]}]);
-   assert.ok(campaign.ends_at);
+  await t.test('historic BOGO and CA$149 shipping validate together without changing paid units or prices',async()=>{
+   const campaign={ends_at:'2026-12-25T05:00:00Z',eligible_variants:['holiday-fixture:5mg']};
    for(const route of ['card','interac'])for(const cents of [14899,14900]){
     const q=await order({route,cents,coupon:'',campaign});
     assert.deepEqual(q.pricing.bogo_campaign,{ends_at:campaign.ends_at,free_units:[{id:'holiday-fixture',size:'5mg',qty:1}]});

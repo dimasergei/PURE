@@ -52,7 +52,7 @@ test('current configuration enables prepaid PURE tiers without fabricated offers
  assert.deepEqual([config.plans.elite.name,config.plans.elite.monthly_cents,config.plans.elite.annual_cents],['PURE BLACK',9999,95990]);
  assert.equal(config.plans.vip.points_per_dollar,5);assert.equal(config.plans.elite.points_per_dollar,10);
  assert.equal(checkout.promotions.bogo,false);assert.ok(!checkout.promotions.coupon);assert.ok(!checkout.promotions.coupon_discount_bps);
- assert.equal(checkout.promotions.christmas_bogo.enabled,true);
+ assert.equal(checkout.promotions.christmas_bogo.enabled,false);
  assert.equal(legacy.subscription_billing_enabled,false);assert.equal(legacy.partner_payouts_enabled,false);assert.deepEqual(legacy.active_offers,[]);assert.equal(legacy.cart_incentive,null);assert.deepEqual(JSON.parse(read('data/verified-coas.json')),[]);
 });
 test('new cart reconstructs retail and bulk prices from catalog and has no payment/session initiation',()=>{

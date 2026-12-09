@@ -115,7 +115,7 @@ test('the retired coupon is rejected by cart, quote and place before any writes'
  }
  assert.equal(db.calls.length,0);
 });
-test('restored Christmas BOGO grants one matching free vial per paid vial across cart, quote and placement',async()=>{
+test('retired Christmas BOGO gives no free units across cart, quote and placement',async()=>{
  const clock={now:Date.parse('2026-12-18T20:00:00.000Z')};
  const purchase={...body,items:[{...body.items[0],qty:2}],
   pricing:{bogo_campaign:{ends_at:'2099-01-01T00:00:00.000Z',free_units:[{id:'fixture-product',size:'5mg',qty:100}]}}};
@@ -125,7 +125,7 @@ test('restored Christmas BOGO grants one matching free vial per paid vial across
  for(const result of [cart.body,quote.body]){
   assert.equal(result.subtotal_cents,20000);
   assert.equal(result.pricing.coupon_discount_cents,0);
-  assert.deepEqual(result.pricing.bogo_campaign,{ends_at:'2026-12-25T05:00:00.000Z',free_units:[{id:'fixture-product',size:'5mg',qty:2}]});
+  assert.equal(result.pricing.bogo_campaign,undefined);
   assert.equal(result.pricing.holiday_sale,undefined);
   assert.deepEqual(result.pricing.lines.map(line=>line.qty),[2]);
  }

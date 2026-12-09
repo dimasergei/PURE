@@ -160,7 +160,7 @@ test('guest checkout rejects account-only benefits and never issues a credential
  assert.equal(f.calls.length,0);
 });
 
-test('a signed partner visit reaches guest placement privately without changing BOGO, prices or ownership',async()=>{
+test('a signed partner visit reaches guest placement privately without reviving BOGO or changing prices or ownership',async()=>{
  const partner={customer_id:randomUUID(),code:'CANADALAB',status:'active'};
  const f=fixture(partner);
  f.deps.now=Date.parse('2026-12-08T17:00:00Z');
@@ -171,7 +171,7 @@ test('a signed partner visit reaches guest placement privately without changing 
  assert.equal(quote.code,200);
  assert.deepEqual(quote.data.pricing,baseline.data.pricing);
  assert.equal(quote.data.total_cents,baseline.data.total_cents);
- assert.deepEqual(quote.data.pricing.bogo_campaign.free_units,[{id:'fixture',size:'5mg',qty:1}]);
+ assert.equal(quote.data.pricing.bogo_campaign,undefined);
  assert.equal(quote.data.discount_cents,0);
  assert.equal(quote.data.pricing.referral,undefined);
  assert.equal(quote.data.pricing.guest_referral,undefined);

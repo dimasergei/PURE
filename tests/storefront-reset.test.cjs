@@ -59,7 +59,7 @@ test('subscription hero follows featured compounds with the complete offer and p
   assert.doesNotMatch(hero.textContent,/PURE PREMIUM PACKAGING|Shop now/);
  }finally{await f.close();}
 });
-test('homepage keeps the CAD announcement, fallback five-vial hero and product links with quick buy',async()=>{
+test('homepage keeps the CAD announcement, five-vial hero and product links with quick buy',async()=>{
  const f=await fixture('/');
  try{
   const {d,w}=f,hero=d.querySelector('.nl-hero');
@@ -81,6 +81,12 @@ test('homepage keeps the CAD announcement, fallback five-vial hero and product l
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
   assert.equal(hero.querySelectorAll('.nl-vial').length,5);
+  const theme=read('brand-theme.css');
+  const vialRule=theme.match(/\.nl-hero \.nl-vial\s*\{([^}]+)\}/)?.[1];
+  const animation=vialRule?.match(/animation:\s*([\w-]+)\s+[^;]+\binfinite\b/);
+  assert.ok(animation,'hero vials float continuously');
+  assert.ok(theme.includes('@keyframes '+animation[1]),'vial float has keyframes');
+  assert.match(theme,/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^{}]*\.nl-vial\s*\{[^}]*animation:\s*none/,'reduced motion leaves the vials still');
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
   assert.equal(featured.length,10);
   for(const card of featured){

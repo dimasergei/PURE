@@ -1,6 +1,45 @@
 /* Unified PURE storefront. */
 (() => {
  'use strict';
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function homeVialOutline(){
+  return '<svg class="ap-vial-clip" width="0" height="0" aria-hidden="true"><defs><clipPath id="ap-vial-outline" clipPathUnits="objectBoundingBox"><path d="M .296 .127 C .296 .094 .409 .079 .499 .079 C .592 .079 .705 .095 .705 .128 L .705 .168 Q .705 .179 .691 .186 L .691 .239 Q .691 .259 .648 .267 L .648 .311 C .696 .328 .713 .342 .720 .372 L .725 .379 L .727 .824 Q .727 .879 .681 .880 L .319 .880 Q .273 .879 .272 .827 L .277 .379 L .283 .373 C .289 .343 .307 .327 .355 .312 L .355 .268 Q .310 .260 .310 .238 L .310 .187 Q .296 .180 .296 .168 Z"/></clipPath></defs></svg>';
+ }
+ function homeHighlights(reviewSummary){
+  const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+  const highlights=[
+   '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">Free shipping CA$149+</strong>',
+   '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="99%+ Purity on the linked supplier sample" title="See the purity result for the tested 5-Amino-1MQ sample">99%+<br> Purity</a>',
+   '<a href="/coas">Verified Lab Testing</a>'
+  ];
+  const rating=reviewSummary?'<p class="nl-trust-rating">'+reviewSummary.rating.toFixed(1)+'/5 · '+reviewSummary.count+' '+(reviewSummary.count===1?'review':'reviews')+'<small>Review credit offered</small></p>':'';
+  return '<div class="nl-trust" aria-label="PURE product and delivery highlights">'+highlights.map(label=>'<div>'+check+'<span>'+label+'</span></div>').join('')+rating+'</div>';
+ }
+ // Shared by the build and the storefront so the first paint matches the interactive page.
+ function renderHomeHero(catalog, image, reviewSummary = null) {
+  const ids = ['nad', 'retatrutide', 'bpc-157', 'ghk-cu', 'tirzepatide'];
+  const vials = ids.map((id, index) => {
+   const product = catalog.find(item => item.id === id);
+   const size = product?.variants[0]?.size;
+   if (!size) return '';
+   const priority = index === 2 ? ' fetchpriority="high"' : '';
+   return `<a class="nl-vial nl-vial-${index}" href="/product/${id}"><img src="${esc(image(product, size))}" alt="${esc(product.name + ' ' + size)}" width="1081" height="1455"${priority}></a>`;
+  }).join('');
+  return `<section class="nl-hero" data-pure-home-hero aria-labelledby="pure-home-heading">
+   <div class="ap-container nl-hero-inner">
+    <div class="nl-hero-copy"><h1 id="pure-home-heading">CUTTING EDGE<br><em>PURITY</em></h1>
+     <p class="nl-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>
+     <div class="ap-actions"><a class="ap-button nl-primary" href="/shop">SHOP NOW</a></div>
+    </div>
+    <div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${vials}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>
+    ${homeHighlights(reviewSummary)}
+   </div>
+  </section>`;
+ }
+ if (typeof module === 'object' && module.exports && typeof document === 'undefined') {
+  module.exports = {renderHomeHero};
+  return;
+ }
  const catalog=typeof CATALOG==='undefined'?[]:CATALOG;
  const groups=typeof GROUPS==='undefined'?['All']:GROUPS;
  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -14,9 +53,8 @@
  }
  function closeWelcome(){
   age.close();
-  $('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
+  $('[data-pure-home-hero] .nl-primary')?.focus({preventScroll:true});
  }
- const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const dictionary={
   en:{shop:'Products',categories:'Categories',bulk:'Bulk Orders',coas:'Testing',about:'About',contact:'Contact Us',moreNav:'More',partnerNav:'Partner Program',trackNav:'Track Order',rewardsNav:'Rewards & Credit',searchHint:'Search compounds, sizes, and more',heroA:'CUTTING EDGE',heroB:'PURITY',heroText:'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',explore:'Explore the catalog',collection:'Featured Compounds',catalogTitle:'Find your next compound.',catalogText:'Compare exact sizes and per-unit prices, then add your selections to your cart.',viewAll:'View all compounds',perUnit:'per unit',add:'Add to cart',saved:'Saved',save:'Save product',compare:'Compare',search:'Search compounds',sortName:'Name: A–Z',sortLow:'Price: low to high',sortHigh:'Price: high to low',loadMore:'Show more compounds',noResults:'No matching compounds.',clear:'Clear filters',cart:'Your cart',cartEmpty:'Your cart is waiting for its first compound.',subtotal:'Subtotal',checkoutPaused:'Instant card checkout is not connected. Reviewed invoices are available.',checkoutNote:'Request an invoice for manual fulfillment. Pay only after the final amount and business receiving method are confirmed.',continueShop:'Continue exploring',export:'Export list',remove:'Remove',documentation:'Documentation',delivery:'Shipping & delivery',overview:'Overview',selectedSize:'Selected size',categoryTitle:'Explore by research area.',workspaceTitle:'Built around the way you research.',qualityTitle:'The details matter. Start with the documentation.',faqTitle:'A little clarity goes a long way.',updatesTitle:'Stay in the research loop.',updatesText:'Request product, catalog, and program updates from the PURE team.',updatesButton:'Request updates',requestSent:'Your request was received by our email service.',unavailable:'That information is not available yet.',added:'Added to your cart',compareLimit:'Choose up to four compounds to compare.',bulkCard:'More units. Less busywork.',bulkLead:'Build a quantity matrix across exact product variants and check out in one order.',quote:'Build Order'},
   fr:{shop:'Produits',moreNav:'Plus',partnerNav:'Partenaires',trackNav:'Suivre une commande',rewardsNav:'Points et crédit',categories:'Catégories',bulk:'Commandes en volume',coas:'Testing',about:'À propos',contact:'Contact',searchHint:'Rechercher un composé, un format…',heroA:'Votre recherche.',heroB:'Tout est connecté.',heroText:'Explorez les composés de recherche, préparez votre prochain projet et rassemblez les détails dans votre espace PURE.',explore:'Explorer le catalogue',collection:'Explorer la collection.',catalogTitle:'Trouvez votre prochain composé.',catalogText:'Comparez les formats et les prix unitaires. Enregistrez ou ajoutez vos sélections à une liste de recherche.',viewAll:'Voir tous les composés',perUnit:'par unité',add:'Ajouter au panier',saved:'Enregistré',save:'Enregistrer',compare:'Comparer',search:'Rechercher des composés',sortName:'Nom : A–Z',sortLow:'Prix croissant',sortHigh:'Prix décroissant',loadMore:'Afficher plus de composés',noResults:'Aucun composé correspondant.',clear:'Effacer les filtres',cart:'Votre panier',cartEmpty:'Votre panier attend son premier composé.',subtotal:'Sous-total',checkoutPaused:'Le paiement instantané par carte est indisponible. Demandez une facture.',checkoutNote:'Préparez et enregistrez votre panier. Aucun paiement ne sera effectué.',continueShop:'Continuer à explorer',export:'Exporter la liste',remove:'Retirer',documentation:'Documentation',delivery:'Expédition et livraison',overview:'Présentation',selectedSize:'Format sélectionné',categoryTitle:'Explorer par domaine de recherche.',workspaceTitle:'Conçu pour votre recherche.',qualityTitle:'Les détails comptent. Commencez par la documentation.',faqTitle:'Des réponses à vos questions.',updatesTitle:'Restez informé.',updatesText:'Demandez les nouvelles du catalogue et des programmes PURE.',updatesButton:'Demander les nouvelles',requestSent:'Votre demande a été reçue par notre service de messagerie.',unavailable:'Ces informations ne sont pas encore disponibles.',added:'Ajouté au panier',compareLimit:'Choisissez jusqu’à quatre composés.',bulkCard:'Plus d’unités. Moins de saisie.',bulkLead:'Préparez les quantités par format et envoyez une demande de devis.',quote:'Créer une demande'},
@@ -37,7 +75,6 @@
  let compared=[];
  const selections={};
  const route=()=>location.pathname.replace(/\.html$/,'').replace(/\/$/,'')||'/';
- const homeEntry=$('#ap-main > [data-pure-home-pending]')?.outerHTML;
  const initialParams=new URLSearchParams(location.search);
  const initialCategory=initialParams.get('offer')==='second-unit'?'Offers':initialParams.get('category')||'All';
  const shopCategories=['All','Peptides','Mist Applicators','Supplies'];
@@ -151,9 +188,6 @@
 }
  const heading=(eyebrow,title,description='')=>`<div class="ap-container ap-page-intro"><div class="ap-breadcrumbs"><a href="/">PURE</a><span>/</span><span>${esc(eyebrow)}</span></div><span class="ap-eyebrow">${esc(eyebrow)}</span><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>`;
  const featureLinks=()=>'';
- function homeHeroActions(){
-  return '<div class="ap-actions"><a class="ap-button nl-primary" href="/shop">SHOP NOW</a></div>';
- }
  const homeBulkSizes=new Map();
  let activeHomeBulkProduct,homeBulkQuantity,homeBulkSubmitting=false;
  window.addEventListener('pageshow',event=>{
@@ -299,65 +333,13 @@
     </form>
   </section>`;
  }
- function homeHighlights(){
-  const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-  const highlights=[
-   '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">Free shipping CA$149+</strong>',
-   '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="99%+ Purity on the linked supplier sample" title="See the purity result for the tested 5-Amino-1MQ sample">99%+<br> Purity</a>',
-   '<a href="/coas">Verified Lab Testing</a>'
-  ];
-  const rating=reviewSummary?'<p class="nl-trust-rating">'+reviewSummary.rating.toFixed(1)+'/5 · '+reviewSummary.count+' '+(reviewSummary.count===1?'review':'reviews')+'<small>Review credit offered</small></p>':'';
-  return '<div class="nl-trust" aria-label="PURE product and delivery highlights">'+highlights.map(label=>'<div>'+check+'<span>'+label+'</span></div>').join('')+rating+'</div>';
- }
- function homeVialOutline(){
-  return '<svg class="ap-vial-clip" width="0" height="0" aria-hidden="true"><defs><clipPath id="ap-vial-outline" clipPathUnits="objectBoundingBox"><path d="M .296 .127 C .296 .094 .409 .079 .499 .079 C .592 .079 .705 .095 .705 .128 L .705 .168 Q .705 .179 .691 .186 L .691 .239 Q .691 .259 .648 .267 L .648 .311 C .696 .328 .713 .342 .720 .372 L .725 .379 L .727 .824 Q .727 .879 .681 .880 L .319 .880 Q .273 .879 .272 .827 L .277 .379 L .283 .373 C .289 .343 .307 .327 .355 .312 L .355 .268 Q .310 .260 .310 .238 L .310 .187 Q .296 .180 .296 .168 Z"/></clipPath></defs></svg>';
- }
- function homeSaleHero(holiday){
-  const eligible=new Set(holiday.eligibleVariants);
-  const products=['bpc-157','retatrutide','ghk-cu'].map(product).filter(Boolean);
-  let vial;
-  for(const p of products){
-   const variant=p.variants.find(v=>eligible.has(p.id+':'+v.size));
-   if(variant){vial={product:p,variant};break;}
-  }
-  if(!vial)return '';
-  const source=esc(image(vial.product,vial.variant.size));
-  const closingDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'America/Toronto'})
-   .format(new Date(Date.parse(holiday.endsAt)-1));
-  return `<section class="pure-bogo-home" data-pure-home-hero aria-labelledby="pure-bogo-title">
-   <div class="pure-bogo-hero">
-    <div class="ap-container pure-bogo-inner">
-     <div class="pure-bogo-copy">
-      <span class="pure-bogo-badge"><span aria-hidden="true"></span>Christmas Sale</span>
-      <h1 id="pure-bogo-title"><span class="pure-bogo-lead"><span class="pure-bogo-buy">Buy one,</span> <span class="pure-bogo-get">get one</span></span> <strong>Free</strong></h1>
-      <p>Buy one, get one of the same unit <strong class="pure-bogo-inline-free">FREE</strong>, added to your cart automatically. Stack with no limit, through ${esc(closingDate)}.</p>
-     </div>
-     <div class="pure-bogo-art" role="img" aria-label="Two matching PURE vials, one marked free">
-      ${homeVialOutline()}
-      <span class="pure-bogo-backdrop" aria-hidden="true">BOGO</span>
-      <div class="pure-bogo-vial"><img src="${source}" alt="" width="1081" height="1455" fetchpriority="high"></div>
-      <div class="pure-bogo-vial pure-bogo-vial-free"><img src="${source}" alt="" width="1081" height="1455"><span aria-hidden="true">Free</span></div>
-     </div>
-     <div class="pure-bogo-action">
-      <a class="pure-bogo-cta" href="/shop?category=Peptides" data-pure-sale-cta>Shop the Sale <span aria-hidden="true">→</span></a>
-     </div>
-    </div>
-   </div>
-   <div class="ap-container pure-bogo-highlights">${homeHighlights()}</div>
-  </section>`;
- }
  function homeHero(){
-  const holiday=window.PureCampaign?.holiday;
-  const sale=holiday&&homeSaleHero(holiday);
-  if(sale)return sale;
-  if(homeEntry&&window.PureCampaign?.status==='loading')return homeEntry;
- const hero=['nad','retatrutide','bpc-157','ghk-cu','tirzepatide'].map(product).filter(Boolean);
- return `<section class="nl-hero" data-pure-home-hero><div class="ap-container nl-hero-inner"><div class="nl-hero-copy"><h1>CUTTING EDGE<br><em>PURITY</em></h1><p class="nl-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>${homeHeroActions()}</div><div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${hero.map((p,i)=>`<a class="nl-vial nl-vial-${i}" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt="${esc(p.name+' '+p.variants[0].size)}" ${i===2?'fetchpriority="high"':''}></a>`).join('')}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>${homeHighlights()}</div></section>`;
+  return renderHomeHero(catalog, image, reviewSummary);
  }
  function home() {
  const featured=['retatrutide','bpc-157','ghk-cu','nad'].map(product).filter(Boolean);
  featured.push(...catalog.filter(x=>!featured.includes(x)).slice(0,10-featured.length));
- return `${homeHero()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><span class="ap-eyebrow">BEST SELLERS</span><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View All Products</a></div></section>${homePackaging()}${homeBulkPromo(featured)}<section class="ap-container nl-editorial"><div><span class="nl-capsule pure-glow-pill">PURE DOCUMENTATION</span><h2>KNOW WHAT’S<br>IN YOUR ORDER.</h2><p>Request the certificate for your fulfilled lot when you order.</p></div><div class="nl-doc-art"><span>PURE</span><strong>Certificate<br>of Analysis</strong><div class="nl-doc-purity"><span class="nl-doc-purity-check" aria-hidden="true">✓</span><span><b>Testing reports</b><small>See available product documentation</small></span></div><div><b>Retatrutide</b> / 60mg</div><hr><div><b>Janoshik</b> / Report ID</div><hr><div><b>PURE</b> / Lot</div><a class="ap-button" href="/coas">View COAS</a></div></section>${homeResearchCallout()}${homeFAQ()}${homeEmailUpdates()}<a class="pure-floating-shop" href="/shop" inert>Shop Now</a>`;
+ return `${homeHero()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><span class="ap-eyebrow">BEST SELLERS</span><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View All Products</a></div></section>${homePackaging()}${homeBulkPromo(featured)}<section class="ap-container nl-editorial"><div><span class="nl-capsule pure-glow-pill">PURE DOCUMENTATION</span><h2>KNOW WHAT’S<br>IN YOUR ORDER.</h2><p>Request the certificate for your fulfilled lot when you order.</p></div><div class="nl-doc-art"><span>PURE</span><strong>Certificate<br>of Analysis</strong><div class="nl-doc-purity"><span class="nl-doc-purity-check" aria-hidden="true">✓</span><span><b>Testing reports</b><small>See available product documentation</small></span></div><div><b>Retatrutide</b> / 60mg</div><hr><div><b>Janoshik</b> / Report ID</div><hr><div><b>PURE</b> / Lot</div><a class="ap-button" href="/coas">View COAS</a></div></section>${homeResearchCallout()}${homeFAQ()}${homeEmailUpdates()}<a class="pure-floating-shop" href="/shop">Shop Now</a>`;
 }
  function catalogResults(){
   const lowest=p=>Math.min(...(state.group==='Offers'?eligibleSizes(p):p.variants).map(v=>v.price));
@@ -396,14 +378,6 @@
  }
  window.addEventListener('pure:campaign',()=>{
   if(route()==='/shop'){renderCatalogResults();return;}
-  const hero=$('[data-pure-home-hero]');
-  if(hero&&(hero.hasAttribute('data-pure-home-pending')||hero.classList.contains('pure-bogo-home')!==Boolean(window.PureCampaign?.holiday))){
-   const restoreFocus=hero.contains(document.activeElement);
-   hero.outerHTML=homeHero();
-   if(welcomeConfirmed&&age?.open)closeWelcome();
-   else if(restoreFocus)$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
-   syncHomeFloatingShop();
-  }
   for(const item of $$('#nl-featured .ap-product-card,.ap-related .ap-product-card')){
    const p=product(item.dataset.product);
    if(p)item.outerHTML=card(p,{featured:true,quickAdd:!!item.querySelector('.ap-catalog-actions')});
@@ -476,22 +450,7 @@
  function updateCompare(){const bar=$('#ap-compare-bar');if(!bar)return;bar.hidden=compared.length===0;bar.innerHTML=`${compared.length} selected <button class="ap-button ap-button-small" data-action="compare-open">Compare compounds ↗</button> <button class="ap-text-button" data-action="compare-clear">Clear</button>`;$$('[data-compare]').forEach(x=>x.checked=compared.includes(x.dataset.compare));}
  function renderCompare(){const rows=compared.map(product).filter(Boolean);$('#ap-compare-content').innerHTML=`<div class="ap-compare-grid" style="--cols:${rows.length||1}">${rows.map(p=>`<div><img src="${esc(image(p,selections[p.id]))}" alt="${esc(p.name)}"><h3>${esc(p.name)}</h3><p>${esc(p.group)}</p><p>${esc(p.blurb)}</p><p>${p.variants.map(v=>esc(v.size)+' · '+priceMarkup(v.price)).join('<br>')}</p><a class="ap-button ap-button-small" href="/product/${p.id}">View product ↗</a></div>`).join('')}</div>`;}
  function validReport(r){if(!r||r.status!=='verified'||r.publication_approved!==true||!product(r.product_id)||!r.lot||!r.report_id||!r.lab_name||!r.reviewer||!r.evidence_reference)return false;try{const u=new URL(r.document_url);return u.origin==='https://getpurelabs.com'&&!u.username&&!u.password;}catch{return false;}}
- let homeSaleVisibility;
- function syncHomeFloatingShop(){
-  homeSaleVisibility?.disconnect();
-  const sticky=$('.pure-floating-shop'),sale=$('[data-pure-sale-cta]');
-  if(!sticky)return;
-  if($('[data-pure-home-pending]')){sticky.setAttribute('inert','');return;}
-  if(!sale||!window.IntersectionObserver){sticky.removeAttribute('inert');return;}
-  const hero=sale.closest('[data-pure-home-hero]');
-  homeSaleVisibility=new IntersectionObserver(([entry])=>{
-   if(!sale.isConnected)return;
-   sticky.toggleAttribute('inert',entry.isIntersecting);
-   hero.classList.toggle('pure-sale-cta-visible',entry.isIntersecting);
-  });
-  homeSaleVisibility.observe(sale);
- }
- function render(){const root=$('#ap-main');if(!root)return;const r=route();if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);syncHomeFloatingShop();}else if(r==='/shop'){root.innerHTML=shop();renderCatalogResults();}else if(r.startsWith('/product/')){let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}root.innerHTML=detail(id);window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));}else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);else root.innerHTML=heading('Research workspace','Loading your workspace…');translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));}
+ function render(){const root=$('#ap-main');if(!root)return;const r=route();if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);}else if(r==='/shop'){root.innerHTML=shop();renderCatalogResults();}else if(r.startsWith('/product/')){let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}root.innerHTML=detail(id);window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));}else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);else root.innerHTML=heading('Research workspace','Loading your workspace…');translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));}
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
  window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
@@ -504,10 +463,7 @@
    if(!welcomeReady||welcomeConfirmed)return;
    welcomeConfirmed=true;
    saveWelcome();
-   if($('#ap-main > [data-pure-home-pending]')){
-    for(const option of $$('[data-action]',age))option.setAttribute('aria-disabled','true');
-    updateAgeText('#ap-age-message','welcomeOpening','Opening the homepage…');
-   }else closeWelcome();
+   closeWelcome();
    return;
   }
   if(action==='age-exit'){if(welcomeReady&&!welcomeConfirmed)updateAgeText('#ap-age-message','welcomeBlocked','You must be {age}+ and meet any higher local age requirement to enter.');return;}

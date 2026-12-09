@@ -111,7 +111,7 @@ for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.ht
   html=html.replace(/\b(src|href)="\/((?:storefront-v2|workspace-v2|reference-ui|conversion-ui|subscribe-and-save)\.(?:js|css)|(?:pure-bulk-layout|cart-reference)\.css)(?:\?[^"]*)?"/g,'$1="/$2?v=20261126-holiday-layout"');
   html=html.replace(/\b(src|href)="\/(storefront-v2\.(?:js|css))(?:\?[^"]*)?"/g,'$1="/$2?v=20261126-home-testing-card"');
   html=html.replace(/href="\/storefront-v2\.css(?:\?[^"]*)?"/g,'href="/storefront-v2.css?v=20261126-bulk-controls"');
-  html=html.replace(/\b(src|href)="\/(conversion-ui\.(?:js|css))(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261126-christmas-bogo"');
+  html=html.replace(/\b(src|href)="\/(conversion-ui\.(?:js|css))(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261209-purity"');
   html=html.replace(/\b(src|href)="\/((?:storefront-v2|reference-ui)\.js|(?:reference-ui|brand-theme)\.css)(?:\?[^"]*)?"/g,'$1="/$2?v=20261126-product-price-line"');
   html=html.replace(/src="\/((?:locale|checkout-reference|direct-checkout-client|readiness-ui|membership-checkout)\.js)(?:\?[^"]*)?"/g,'src="/$1?v=20261126-cad-price-symbol"');
   html=html.replace(/\b(src|href)="\/((?:account|readiness-ui|monthly-orders)\.js|readiness-ui\.css)(?:\?[^"]*)?"/g,'$1="/$2?v=20261126-account-subscription"');
@@ -131,8 +131,8 @@ for(const file of fs.readdirSync(out,{recursive:true}).filter(f=>f.endsWith('.ht
   html=html.replace(/\b(src|href)="\/((?:storefront-navigation\.(?:js|css)|mobile-parity\.css|cart-reference\.css))(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261126-header-cart"');
   html=html.replace(/href="\/storefront-navigation\.css(?:\?[^"\n]*)?"/g,'href="/storefront-navigation.css?v=20261127-business-contact"');
   html=html.replace(/href="\/cart-reference\.css(?:\?[^"\n]*)?"/g,'href="/cart-reference.css?v=20261126-quick-add-contrast"');
-  // Keep the restored BOGO campaign and its presentation on the same cache version.
-  html=html.replace(/\b(src|href)="\/(pure-brand\.css|brand-theme\.css|mobile-parity\.css|storefront-v2\.js|conversion-ui\.js|conversion-config\.js)(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261208-bogo-restored"');
+  // Keep the storefront and its styles on the same cache version.
+  html=html.replace(/\b(src|href)="\/(pure-brand\.css|brand-theme\.css|mobile-parity\.css|storefront-v2\.js|conversion-ui\.js|conversion-config\.js)(?:\?[^"\n]*)?"/g,'$1="/$2?v=20261209-purity"');
   fs.writeFileSync(target,html);
   count++;
 }

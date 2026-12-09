@@ -53,16 +53,8 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const homeEntry=`<div class="pure-home-entry" data-pure-home-hero data-pure-home-pending>
- <noscript>
-  <div class="ap-container">
-   <h1>PURE research peptides and laboratory supplies</h1>
-   <p>PURE supplies laboratories from Waterloo, Ontario. Browse the catalog and review available supplier certificates of analysis.</p>
-   <p>Enable JavaScript to filter products and place an order. For assistance, email support@getpurelabs.com.</p>
-   <a class="pure-bogo-cta" href="/shop">Shop All Products</a>
-  </div>
- </noscript>
-</div>`;
+const {renderHomeHero} = require('./storefront-v2.js');
+const homeEntry = renderHomeHero(catalog, (product, size) => '/' + (productImages.get(product.id + ':' + size) || 'assets/research-vials-pure.webp'));
 fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':url==='/coas'?'<a href="/research-documentation">Read the laboratory documentation guides</a>':'<a href="/shop">Explore the catalog</a>';
