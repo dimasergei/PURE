@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const {JSDOM}=require('jsdom');
-const {productIntro,productTitle}=require('../lib/product-static-content.cjs');
+const {productIntro,productTitle,compoundNotes}=require('../lib/product-static-content.cjs');
 const {buildHeadSEO}=require('../seo-build.cjs');
 const {site}=require('../config/site.ts');
 const catalog=require('../lib/catalog.json'),manifest=require('../assets/products-pure/manifest.json');
@@ -23,6 +23,30 @@ test('every static product lists exact catalog variants and prices with a real d
     assert.ok(doc.querySelector('img').alt.includes(product.name));assert.ok(doc.querySelector('img').alt.includes(product.variants[0].size));
     assert.equal(doc.querySelectorAll('h1').length,1);assert.ok(doc.querySelector('a[href="/shop"]'));assert.ok(doc.querySelector('a[href^="/coas?product="]'));
     assert.doesNotMatch(doc.body.textContent,/in stock|ready to ship|treats|cures/i);dom.window.close();
+  }
+});
+
+test('compound reference sections add factual depth without commerce or medical claims',()=>{
+  for(const product of catalog){
+    if(product.category==='supplies')continue;
+    const dom=new JSDOM(productIntro(product,{currency:site.currency.base})),doc=dom.window.document;
+    const text=doc.body.textContent;
+    assert.ok(doc.querySelector('h2#identity-and-characterization, h2'),product.id+' keeps section headings');
+    assert.ok(text.split(/\s+/).length>250,product.id+' reference copy exceeds 250 words');
+    assert.match(doc.querySelector('h2 + p, h1 + p').textContent||'',/./);
+    assert.ok(doc.querySelectorAll('details').length>=3,product.id+' has at least three FAQ details');
+    for(const link of doc.querySelectorAll('a[href^="/research-documentation/"]')){
+      assert.match(link.getAttribute('href'),/^\/research-documentation\/(reading-a-coa|supplier-checklist)$/);
+    }
+    assert.doesNotMatch(text,/treats|cures|heals|clinically proven|FDA approved|weight loss miracle|anti-aging cure/i);
+    dom.window.close();
+  }
+  for(const [id,note] of Object.entries(compoundNotes)){
+    const product=catalog.find(p=>p.id===id);
+    assert.ok(product,'compound note references a catalog product: '+id);
+    for(const related of note.related||[]){
+      assert.ok(catalog.find(p=>p.id===related),'related link target exists: '+related);
+    }
   }
 });
 
