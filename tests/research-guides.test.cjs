@@ -47,7 +47,7 @@ test('documentation is useful without JavaScript and keeps all onward paths info
         assert.equal(href.searchParams.get('subject'), 'Documentation correction');
       } else if (href.origin === new URL(site.origin).origin) {
         assert.ok(routes.has(href.pathname), 'no commerce path: ' + href.href);
-        if (href.hash) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists');
+        if (href.hash) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists: ' + href.href);
       } else assert.ok(references.has(href.href), 'only primary references leave the documentation section');
     }
     for (const id of page.sources) {
@@ -115,7 +115,7 @@ test('content dates drive visible dates without inventing a fresh date on each b
   assert.match(html, /Published <time datetime="2026-12-08">December 8, 2026<\/time>/);
 });
 
-test('existing hub canonical aliases survive and only the three known guide routes are published', () => {
+test('existing hub canonical aliases survive and only the known guide routes are published', () => {
   const hubRewrite = routing.rewrites.find(rule => rule.source.startsWith('/:policy('));
   assert.ok(hubRewrite.source.includes('research-documentation'));
   assert.equal(hubRewrite.destination, '/:policy.html');
