@@ -4,16 +4,18 @@ const {JSDOM,VirtualConsole}=require('jsdom');
 const {price}=require('../lib/direct-checkout');
 const config=require('../config/checkout.json'),delivery=require('../config/delivery-options.json'),zones=require('../config/shipping-zones.json');
 const conversion=require('../config/conversion.json');
+const displayLocaleResponse=require('./display-locale-fixture.cjs');
 const bank={id:'22222222-2222-4222-8222-222222222222',kind:'bank_transfer',sale_scope:'goods',currency:'USD',label:'Same-Day Bank Payment',active:true};
 const card={id:'11111111-1111-4111-8111-111111111111',kind:'hosted_link',sale_scope:'goods',currency:'USD',label:'Card',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA']};
 const user={email:'researcher@example.test',user_metadata:{full_name:'Fixture Researcher',alta_profile:{shipping:{name:'Fixture Researcher',line1:'123 Research Lane',city:'Miami',region:'FL',postal_code:'33101',country:'US',phone:'3055550157'}}}};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
-function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer}={}){
- const dom=new JSDOM('<main id="root"></main>',{url:'https://pure-labs.live/'+(surface==='cart'?'shop':'checkout'),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window,requests=[],orderRequests=[];
+function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer,displayCountry='US',initializeLocale=true}={}){
+ const dom=new JSDOM('<main id="root"></main>',{url:'https://pure-labs.live/'+(surface==='cart'?'shop':'checkout'),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window,requests=[],orderRequests=[],payments=[];
  let cart=[{id:'fixture',key:'fixture:5mg',name:'Fixture compound',size:'5mg',qty:2,price:80}];
  const products=[{id:'fixture',name:'Fixture compound',variants:[{size:'5mg',price:80}]},{id:'addon',name:'Research add-on',variants:[{size:'10mg',price:30}]}];
  const data={config,delivery_options:delivery,shipping_zones:zones,methods:[card,bank],nmi:null,balances,events:[],terms:{conversion}};
- // These server-total fixtures use an explicit US destination; location cases clear it.
+ // Existing USD server-total cases explicitly represent detected US visitors.
+ // Location cases independently control detection and clear the saved destination.
  w.localStorage.setItem('ap-shipping-country','US');
  w.AltaStore={get cart(){return cart;},catalog:products,product:id=>products.find(p=>p.id===id),image:()=>'/fixture.svg',adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item).filter(item=>item.qty>0);}};
  function quote(body){
@@ -22,18 +24,22 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
   return {...q,membership_offer:body.membership_addon?null:membershipOffer,free_shipping_threshold_cents:25000,free_shipping_remaining_cents:Math.max(0,25000-q.subtotal_cents+q.discount_cents)};
  }
  w.fetch=async(url,options={})=>{
+  if(String(url).includes('display_locale=country'))return {ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:displayCountry,suggested_currency:displayCountry==='US'?'USD':'CAD',supported_currencies:['USD','CAD','EUR','GBP','AUD']})};
+  const localeResponse=displayLocaleResponse(url);if(localeResponse)return localeResponse;
   if(String(url).includes('checkout=public'))return {ok:true,json:async()=>data};
   const body=JSON.parse(options.body);requests.push(body);
   try{const result=quote(body);return {ok:true,status:200,json:async()=>result};}
   catch(error){return {ok:false,status:error.status||500,json:async()=>({error:error.message})};}
  };
  const auth={auth:{getSession:async()=>({data:{session:{access_token:'isolated-fixture-token'}}})}};
+ w.eval(fs.readFileSync('display-pricing.js','utf8'));
+ if(initializeLocale){if(displayCountry)w.document.documentElement.dataset.pureDisplayCountry=displayCountry;w.eval(fs.readFileSync('locale.js','utf8'));}
  w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));
  w.eval(fs.readFileSync('membership-checkout.js','utf8'));
- w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async()=>({paid:true}),api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id};throw Error('Unexpected checkout action');}};
+ w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async(...args)=>{payments.push(args);return {paid:true};},api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id};throw Error('Unexpected checkout action');}};
  if(legacyCoupon){w.localStorage.setItem('ap-checkout-coupon','BLACKFRIDAY10');w.localStorage.setItem('ap-cart-coupon','BOGO');}
  w.eval(fs.readFileSync(surface==='cart'?'cart-reference.js':'checkout-reference.js','utf8'));
- return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,auth,user};
+ return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,payments,auth,user};
 }
 for(const surface of ['cart','checkout'])test(surface+': regular purchased quantity, explicit partner discount, invalid-code recovery and removal use server totals',async()=>{
  const f=fixture(surface,{legacyCoupon:true});
@@ -99,6 +105,7 @@ test('checkout Card order quotes and places the same purchased quantity and conf
   assert.equal(f.orderRequests[0].action,'quote');assert.equal(f.orderRequests[1].action,'place');
   for(const body of f.orderRequests){assert.equal(body.items[0].qty,2);assert.equal(body.coupon,'AP-ABCDEFGH2345');assert.equal(body.kind,'goods');assert.equal(body.method_id,card.id);assert.equal(body.checkout_version,config.version);assert.equal(body.plan,undefined);assert.equal(body.research_builder,undefined);}
   assert.equal(f.orderRequests[1].quote,'fixture-signed-quote');
+  assert.equal(f.payments[0][2],14095);assert.equal(f.payments[0][3],'USD');
  }finally{f.dom.window.close();}
 });
 test('checkout exposes existing balances without promising new rewards',async()=>{
@@ -195,13 +202,13 @@ test('a temporarily unavailable quote keeps the saved coupon and allows retrying
 
 for(const example of [
  {country:'US',currency:'USD',rate:1,zone:'Domestic',shipping:'$7.95',total:'$172.95',cents:17295},
- {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'CA$20.93',total:'CA$251.93',cents:17995},
- {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'CA$55.93',total:'CA$286.93',cents:20495}
+ {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'$21.29',total:'$256.21',cents:17995},
+ {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'$56.88',total:'$291.81',cents:20495}
 ])test('cart uses the detected '+example.country+' location without a destination picker',async()=>{
- const f=fixture('cart');
+ const f=fixture('cart',{displayCountry:example.country,initializeLocale:false});
  try{
   const fetch=f.w.fetch;
-  const supported=[...new Set(['USD',example.currency])];
+  const supported=['USD','CAD'];
   const now=new Date(),expires=new Date(now.getTime()+3600000);
   f.w.localStorage.removeItem('ap-shipping-country');
   f.w.fetch=(url,options)=>{
@@ -211,7 +218,7 @@ for(const example of [
    if(String(url).includes('display_locale=rates'))return Promise.resolve({ok:true,json:async()=>({
     version:'display-fx-v1',base:'USD',source:'European Central Bank',provider:'frankfurter-ecb-v2',status:'fresh',
     rate_date:now.toISOString().slice(0,10),fetched_at:now.toISOString(),expires_at:expires.toISOString(),
-    supported_currencies:supported,rates:{USD:1,[example.currency]:example.rate}
+    supported_currencies:supported,rates:{USD:1,CAD:1.4}
    })});
    return fetch(url,options);
   };
@@ -220,6 +227,8 @@ for(const example of [
   const button=f.root.querySelector('.nlc-proceed');
   assert.equal(f.root.querySelector('select'),null);
   assert.equal(f.requests[0].country,example.country);
+  assert.equal(f.w.AltaLocale.effectiveCurrency,example.currency);
+  assert.doesNotMatch(button.textContent,/CA\$/);
   assert.equal(f.requests[0].delivery.shipping,'economy');
   assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+example.shipping));
   assert.equal(button.textContent,'Proceed to Checkout ('+example.total+')');
@@ -281,4 +290,24 @@ test('checkout shows second-unit savings without adding physical items',async()=
   }
   summary.querySelector('[data-nlx-qty="-1"]').click();await tick();check(3,1);
  }finally{f.dom.window.close();}
+});
+
+test('default and non-US checkout displays are CAD while the actual Card payment stays USD',async()=>{
+ for(const displayCountry of [null,'CA','GB']){
+  const f=fixture('checkout',{displayCountry});
+  try{
+   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
+   assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');
+   assert.equal(f.root.querySelector('.nlx-product-price').textContent,'$227.81');
+   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Estimated total \(CAD\)\$246\.25/);
+   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/CA\$|USD/);
+   assert.match(f.root.querySelector('[data-nlx-quote-note]').textContent,/Payment is charged in USD: \$172\.95/);
+   assert.equal(f.root.querySelector('[name=country]').value,'US','Shipping address does not choose display currency');
+   f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
+   for(const name of ['ruo','responsibility']){const input=f.root.querySelector('[name='+name+']');input.checked=true;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
+   f.root.querySelector('[data-nlx-place]').click();await tick();
+   assert.equal(f.orderRequests.filter(body=>body.action==='place').length,1);
+   assert.equal(f.payments[0][2],17295);assert.equal(f.payments[0][3],'USD');
+  }finally{f.dom.window.close();}
+ }
 });

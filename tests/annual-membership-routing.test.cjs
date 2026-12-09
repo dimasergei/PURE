@@ -19,7 +19,7 @@ test('both checkout layouts dispatch every paid membership term before reading t
 test('restored membership routes render the selected PURE tier and monthly or annual fee without quoting or creating a payment',async()=>{
  for(const [query,name,period,cents] of [['?plan=vip','PURE WHITE','monthly',1999],['?plan=vip&period=annual','PURE WHITE','annual',19190],['?plan=elite&period=monthly','PURE BLACK','monthly',9999],['?plan=elite&period=annual','PURE BLACK','annual',95990]]){
   const dom=new JSDOM('<main id="root"></main>',{url:'https://pure.example/checkout'+query,runScripts:'outside-only'}),w=dom.window,root=w.document.querySelector('main'),calls=[];
-  try{w.localStorage.setItem('pp-cart','saved-product-cart');w.eval(directSource);
+  try{w.localStorage.setItem('pp-cart','saved-product-cart');w.AltaLocale={country:'US',effectiveCurrency:'USD',countryReady:Promise.resolve()};w.eval(fs.readFileSync('display-pricing.js','utf8'));w.eval(directSource);
    w.DirectCheckout.api=async(auth,body)=>{calls.push(body);if(body)throw Error('No fee quote before review');return{config:{version:'checkout-2026-11-v8',shipping_countries:['US','CA']},terms:{conversion},methods:[]};};
    w.eval(experienceSource);w.eval(membershipSource);w.eval(referenceSource);await w.DirectCheckout.checkout(root,{}, {email:'member@example.test',user_metadata:{}});
    assert.equal(w.document.title,name+' Checkout | PURE');assert.equal(root.querySelector('[name="period"]:checked').value,period);

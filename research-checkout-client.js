@@ -1,9 +1,9 @@
 /* AUTO-STACK monthly checkout: each invoice is paid explicitly, never automatically. */
 window.ResearchCheckout = (() => {
   'use strict';
-  const money = (cents,options = {}) => window.AltaLocale?.price ? window.AltaLocale.price(cents,{compact:true,...options}) : esc(new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents / 100));
-  const currencyCode = () => window.AltaLocale?.currencyCode?.() || 'USD';
-  const estimateNote = () => window.AltaLocale?.estimateNote?.() || 'Prices shown in USD. Your payment total is confirmed at checkout.';
+  const money = (cents,options = {}) => window.AltaLocale?.price ? window.AltaLocale.price(cents,{compact:true,...options}) : esc(window.PureDisplayPricing?.formatUsdCents(cents)||'—');
+  const currencyCode = () => window.AltaLocale?.currencyCode?.() || 'CAD';
+  const estimateNote = () => window.AltaLocale?.estimateNote?.() || 'Prices in CAD. Your payment total is confirmed at checkout.';
   const esc = value => String(value ?? '').replace(/[&<>"']/g,character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   function selections() {
     try {

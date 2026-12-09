@@ -16,7 +16,7 @@ const dollars = cents => 'US$' + (cents / 100).toLocaleString('en-US', {
 const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cad_cents;
-const thresholdLabel = 'CA$' + threshold / 100;
+const thresholdLabel = '$' + threshold / 100;
 const report = id => reports.find(item => item.id === id)?.document_url;
 // Derive eligible services from the same rate calculator used by checkout.
 const freeServices = Object.fromEntries(['US', 'CA'].map(country => [country,
@@ -70,7 +70,7 @@ const site = {
   currency: {
     base: checkout.currency,
     defaultDisplay: 'CAD',
-    disclosure: 'Prices default to CAD; detected U.S. visitors see USD. You can change the display currency. Converted prices are estimates. Card and direct USDC payments are quoted in USD; Canadian Interac is charged in CAD. Checkout identifies the payment currency and exact amount before payment.'
+    disclosure: 'Prices default to CAD; detected U.S. visitors see USD. Canadian prices use a plain dollar sign. Converted prices are estimates. Card and direct USDC payments are quoted in USD; Canadian Interac is charged in CAD. Checkout identifies the payment currency and exact amount before payment.'
   },
   shipping: {
     countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),

@@ -6,6 +6,7 @@ const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const currencyConfig=require('../config/display-currencies.json');
 const checkoutConfig=require('../config/checkout.json');
+const pricing=require('../display-pricing');
 const coupon='LABPARTNER';
 const couponBps=require('../config/conversion.json').partner.customer_discount_bps;
 const views=require('../reference-ui-functions.cjs');
@@ -14,9 +15,10 @@ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const assertCanadianPrice=price=>{
  const cents=Number(price.dataset.usdCents);
  assert.ok(Number.isSafeInteger(cents)&&cents>0);
- const expected=new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD'}).format(cents*1.4/100);
+ const expected=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format(Math.round(cents*pricing.reference.usdToCad)/100);
  assert.equal(price.textContent,expected);
- assert.ok(price.getAttribute('aria-label').startsWith(expected+' CAD'));
+ assert.doesNotMatch(price.textContent,/CA\$|C\$|USD/);
+ assert.doesNotMatch(price.getAttribute('aria-label')||'',/USD/);
 };
 
 function displayRates(){
@@ -53,7 +55,7 @@ async function fixture(route,{workspace=false,cart=[]}={}){
   }
   return {ok:true,json:async()=>[]};
  };
- const scripts=[read('locale.js'),read('products.js'),read('product-images.js'),referenceSource('storefront-v2.js','store',' window.AltaStore=')];
+ const scripts=[read('display-pricing.js'),read('locale.js'),read('products.js'),read('product-images.js'),referenceSource('storefront-v2.js','store',' window.AltaStore=')];
  if(workspace)scripts.push(referenceSource('workspace-v2.js','workspace',' window.AltaWorkspace='));
  scripts.push(read('reference-ui.js'));
  w.eval(scripts.join('\n'));
@@ -121,16 +123,19 @@ test('cart display currency changes preserve the coupon and exact quote request 
  }finally{await f.close();}
 });
 
-test('homepage keeps the Canadian shipping offer consistent when display currency changes',async()=>{
+test('homepage converts the fixed CAD shipping threshold for detected US visitors',async()=>{
  const f=await fixture('/');
  try{
   const {w,d}=f,trust=d.querySelector('.nl-trust');
-  const cad=checkoutConfig.free_shipping_threshold_cad_cents/100;
-  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
+  const cadCents=checkoutConfig.free_shipping_threshold_cad_cents;
+  const threshold=trust.querySelector('[data-cad-cents]');assert.ok(threshold);
+  assert.equal(threshold.dataset.cadCents,String(cadCents));
+  assert.equal(threshold.textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Math.round(cadCents/pricing.reference.usdToCad)/100));
   await w.AltaLocale.setCurrency('CAD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
-  assert.doesNotMatch(trust.textContent,/≈|US shipping/);
+  assert.equal(threshold.textContent,'$'+cadCents/100);
+  assert.doesNotMatch(trust.textContent,/≈|US shipping|CA\$|C\$/);
   await w.AltaLocale.setCurrency('USD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
+  assert.equal(threshold.textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Math.round(cadCents/pricing.reference.usdToCad)/100));
+  assert.equal(threshold.dataset.cadCents,String(cadCents));
  }finally{await f.close();}
 });

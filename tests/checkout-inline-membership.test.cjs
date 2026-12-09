@@ -2,9 +2,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom');
 const config=require('../config/conversion.json');
-function render(quote,callbacks={}){
+function render(quote,callbacks={},displayCountry='US'){
  const dom=new JSDOM('<main><div id="offer"></div></main>',{url:'https://getpurelabs.com/checkout',runScripts:'outside-only'});
- const w=dom.window;w.eval(fs.readFileSync('membership-checkout.js','utf8'));
+ const w=dom.window;if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCountry==='US'?'USD':'CAD'};
+ w.eval(fs.readFileSync('display-pricing.js','utf8'));w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));w.eval(fs.readFileSync('membership-checkout.js','utf8'));
  const box=w.document.querySelector('#offer');
  w.PureMembershipCheckout.offer(box,quote,config,callbacks);
  return{dom,w,box};
@@ -37,4 +38,20 @@ test('Canadian checkout shows $ for membership fees without US$ prefixes',()=>{
 test('active paid member sees no membership add-on prompt',()=>{
  const env=render({...quote,membership:{plan:'vip',name:'PURE WHITE'}});
  try{assert.equal(env.box.hidden,true);assert.equal(env.box.querySelector('[data-pm-add]'),null);}finally{env.dom.window.close();}
+});
+
+test('membership offers use the signed Canadian estimate unless the visitor is detected in the US',()=>{
+ for(const country of [null,'CA','GB']){
+  const env=render({...quote,pricing:{shipping_policy:{fx:{fx_ppm:1400000}}}},{},country);
+  try{
+   assert.equal(env.box.querySelector('[data-pm-add]').textContent,'Add PURE WHITE · $27.99');
+   assert.equal(env.box.querySelector('h3').textContent,'Save $25.90 on this order');
+   assert.doesNotMatch(env.box.textContent,/CA\$|US\$|USD/);
+  }finally{env.dom.window.close();}
+ }
+});
+test('an offer without a signed quote rate uses the published Canadian reference by default',()=>{
+ const env=render(quote,{},null);
+ try{assert.equal(env.box.querySelector('[data-pm-add]').textContent,'Add PURE WHITE · $28.46');}
+ finally{env.dom.window.close();}
 });

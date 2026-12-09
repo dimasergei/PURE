@@ -6,6 +6,8 @@ const path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const displayPricing=require('../display-pricing');
+const displayCurrencies=require('../config/display-currencies.json').supported_currencies;
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const retired=/additional free|5%.*bank/i;
 const shells=new Map();
@@ -26,14 +28,15 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- w.fetch=async url=>({ok:true,json:async()=>String(url).includes('repeat_orders=status')?{available:monthlyAvailable}:String(url).includes('reviews=summary')?reviews:String(url).includes('/data/supplier-coas.json')?require('../data/supplier-coas.json'):[]});
- const scripts=['products.js','product-images.js','quantity-pricing.js'].map(read);
+ w.fetch=async url=>({ok:true,json:async()=>String(url).includes('display_locale=country')?{version:'display-locale-v1',base:'USD',country:'CA',suggested_currency:'CAD',supported_currencies:displayCurrencies}:String(url).includes('repeat_orders=status')?{available:monthlyAvailable}:String(url).includes('reviews=summary')?reviews:String(url).includes('/data/supplier-coas.json')?require('../data/supplier-coas.json'):[]});
+ const scripts=['display-pricing.js','locale.js','products.js','product-images.js','quantity-pricing.js'].map(read);
  if(catalogFixture)scripts.push('CATALOG.splice(0,CATALOG.length,...'+JSON.stringify(catalogFixture)+');');
  // The production build replaces these views inside the storefront closure.
  scripts.push(referenceSource('storefront-v2.js','store',' window.AltaStore='));
  if(workspace)scripts.push(read('supplier-coas.js'),referenceSource('workspace-v2.js','workspace',' window.AltaWorkspace='));
  scripts.push(read('reference-ui.js'));
  w.eval(scripts.join('\n'));
+ await w.AltaLocale.ready;
  await settle();
  return{w,d:w.document,errors,async close(){await settle();assert.deepEqual(errors,[],route);dom.window.close();}};
 }
@@ -66,7 +69,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
   assert.equal(offer.getAttribute('href'),'/shipping-policy');
   assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'CA$149+');
+  assert.equal(offer.querySelector('.pure-offer-free').textContent,'$149+');
   assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
   assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
@@ -76,7 +79,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const packaging=d.querySelector('.pure-home-packaging');
   assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
   const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CA$149+','99%+ Purity','Verified Lab Testing']);
+  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping $149+','99%+ Purity','Verified Lab Testing']);
   assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
@@ -139,7 +142,7 @@ test('homepage adds verified ratings with the incentive disclosure only when at 
   }finally{await f.close();}
  }
 });
-test('catalog photo cards preserve product navigation, exact USD prices, search, filters, sorting and pagination',async()=>{
+test('catalog photo cards preserve product navigation, converted CAD display, exact USD source prices, search, filters, sorting and pagination',async()=>{
  const f=await fixture('/shop');
  try{
   const {d,w}=f;
@@ -156,7 +159,8 @@ test('catalog photo cards preserve product navigation, exact USD prices, search,
     assert.equal(photo.querySelector('img').getAttribute('src'),w.AltaStore.image(p,variant.size),'photo matches the linked strength');
     assert.equal(name.getAttribute('href'),photo.getAttribute('href'));assert.equal(name.textContent,p.name);
     const price=card.querySelector('.nl-featured-price');assert.ok(price);
-    assert.equal(price.textContent,'$'+variant.price.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(variant.price)?0:2,maximumFractionDigits:2}));
+    assert.equal(price.textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{trimWhole:true}));
+    assert.equal(price.querySelector('[data-usd-cents]').dataset.usdCents,String(Math.round(variant.price*100)),'display conversion preserves the catalog unit price');
     assert.equal(photo.contains(name),false,'name remains separate from the product photo');
     assert.equal(photo.contains(price),false,'price remains separate from the product photo');
     const action=card.querySelector('button.ap-catalog-action');
@@ -333,7 +337,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   const draft=()=>w.AltaStore.read('ap-bulk-draft-v2',[]);
   const regularCart=JSON.stringify(w.AltaStore.cart),storedCart=w.localStorage.getItem('pp-cart');
   const summaryNode=()=>d.querySelector('#ap-bulk-summary');
-  const format=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
+  const format=value=>displayPricing.formatUsdCents(Math.round(value*100));
   const summary=()=>d.querySelector('.nl-bulk-estimate-total strong').textContent;
   const bulkPrice=variant=>variant.bulk_price??variant.price;
   const search=d.querySelector('#ap-bulk-query');let scrollRequests=0;

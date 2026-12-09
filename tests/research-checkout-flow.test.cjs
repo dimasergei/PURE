@@ -7,6 +7,7 @@ const {JSDOM}=require('jsdom');
 const {pricedBasket}=require('../lib/repeat-orders');
 const delivery=require('../lib/delivery-options');
 const displayLocaleResponse=require('./display-locale-fixture.cjs');
+const displayPricing=require('../display-pricing');
 const checkoutSource=fs.readFileSync('monthly-orders.js','utf8');
 const checkoutHTML=fs.readFileSync('monthly-orders.html','utf8');
 const planTerms='pure-monthly-invoice-v2';
@@ -55,6 +56,7 @@ function setup(t,{draft=items,draftOrder,signedIn=true,respond,withLocale=false,
     if(body.action==='select_payment')return response({id:invoiceId,reference:'FIXTURE-1',total_cents:body.total_cents,closed:true});
     throw Error('Unexpected action: '+body.action);
   };
+  displayLocaleResponse.install(w);
   if(withLocale)w.eval(fs.readFileSync('locale.js','utf8'));
   const find=selector=>document.querySelector('#monthly-content '+selector);
   const actions=()=>calls.filter(call=>call.body).map(call=>call.body);
@@ -78,7 +80,7 @@ test('monthly checkout reopens the selected draft with a static strength and a o
   assert.match(summary.textContent,/5 mg/);
   assert.match(summary.textContent,/Reconstitution Solution/);
   assert.equal(summary.querySelector('select,input'),null);
-  assert.match(env.find('[data-review]').textContent,/\$280\.00/);
+  assert.equal(env.find('[data-review] .retail-value del').textContent,displayPricing.formatUsdCents(28000));
   assert.match(env.find('[data-review]').textContent,/Express shippingFree/);
   assert.match(env.find('aside').textContent,/Three monthly deliveries/);
   assert.ok(env.find('a[href="/subscribe-and-save"]'));
@@ -97,7 +99,7 @@ test('checkout keeps the selected set order while using the aggregated server qu
     assert.deepEqual([...set.querySelectorAll('.monthly-summary-item:not(.monthly-included) div > strong')].map(name=>name.textContent),
       catalog.map(product=>product.name));
     assert.equal(set.querySelectorAll('.monthly-included').length,1);
-    assert.equal(set.querySelector('.monthly-summary-item del').textContent,'$70.00');
+    assert.equal(set.querySelector('.monthly-summary-item del').textContent,displayPricing.formatUsdCents(7000));
   }
   assert.deepEqual(env.actions()[0].items,draft);
 });
@@ -159,6 +161,8 @@ test('accepting the three-delivery terms creates one invoice before choosing how
   assert.deepEqual(payment,{action:'select_payment',id:invoiceId,total_cents:16800+protection,method_id:'card'});
   assert.equal(env.w.location.search,'?invoice='+invoiceId);
   assert.ok(env.find('a[href="/account/purchases?id='+invoiceId+'"]'));
+  assert.equal(env.find('.total').textContent,'Invoice total (USD)'+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((16800+protection)/100));
+  assert.equal(env.find('.total [data-usd-cents]'),null,'issued invoice amounts are never selected for display conversion');
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
 
@@ -196,7 +200,8 @@ test('destination and optional protection update payment choices and totals whil
   assert.deepEqual({country:latest.country,protection:latest.protection},{country:'CA',protection:false});
   const calls=env.actions().length;
   await w.AltaLocale.setCurrency('CAD');
-  assert.match(review.textContent,/\$168\.00/);
+  assert.equal(review.querySelector('.total .pure-price').textContent,displayPricing.formatUsdCents(16800));
+  assert.match(review.querySelector('.monthly-payment-disclosure').textContent,/\$168\.00 USD/);
   assert.match(review.textContent,/USD/);
   assert.equal(env.actions().length,calls);
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);

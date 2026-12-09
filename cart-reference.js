@@ -1,23 +1,24 @@
 (()=>{
  'use strict';
  const usdMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((Number(n)||0)/100);
- const cadMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD'}).format((Number(n)||0)/100);
- const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):usdMoney(n);
+ const cadMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format((Number(n)||0)/100);
+ const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):window.PureDisplayPricing?.formatUsdCents(n,{currency:'CAD'})||'—';
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const currencyBindings=new WeakMap();
- function quoteMoney(cents,quote){
+ function quoteMoney(cents,quote,cadCents){
   const rate=quote?.pricing?.shipping_policy?.fx?.fx_ppm;
-  if(!Number.isSafeInteger(rate)||rate<=0)return money(cents);
-  const value=window.AltaLocale?.effectiveCurrency==='CAD'?cadMoney(Math.round(cents*rate/1000000)):money(cents);
-  return '<span data-cart-quote-usd-cents="'+cents+'" data-cart-fx-ppm="'+rate+'">'+value+'</span>';
+  const converted=Number.isSafeInteger(cadCents)?cadCents:Number.isSafeInteger(rate)&&rate>0?Math.round(cents*rate/1000000):null;
+  if(!Number.isSafeInteger(converted))return money(cents);
+  const value=window.AltaLocale?.effectiveCurrency==='USD'?usdMoney(cents):cadMoney(converted);
+  return '<span data-cart-quote-usd-cents="'+cents+'" data-cart-quote-cad-cents="'+converted+'">'+value+'</span>';
  }
  function bindQuoteCurrency(root){
   currencyBindings.get(root)?.();
   const stop=window.AltaLocale?.onChange?.(()=>{
    if(!root.isConnected){stop?.();currencyBindings.delete(root);return;}
    root.querySelectorAll('[data-cart-quote-usd-cents]').forEach(target=>{
-    const cents=Number(target.dataset.cartQuoteUsdCents),rate=Number(target.dataset.cartFxPpm);
-    target.innerHTML=window.AltaLocale.effectiveCurrency==='CAD'?cadMoney(Math.round(cents*rate/1000000)):money(cents);
+    const cents=Number(target.dataset.cartQuoteUsdCents),cadCents=Number(target.dataset.cartQuoteCadCents);
+    target.innerHTML=window.AltaLocale.effectiveCurrency==='USD'?usdMoney(cents):cadMoney(cadCents);
    });
   });
   if(stop)currencyBindings.set(root,stop);
@@ -71,7 +72,7 @@
   const reachedTier=tier=>tier.kind==='shipping'&&Number.isSafeInteger(tier.cadRemaining)?tier.cadRemaining===0:subtotal>=tier.target;
   const next=tiers.find(tier=>!reachedTier(tier));
   const rewards=shipping&&tiers.length===2?shipping+' + recon solution':tiers[tiers.length-1].label;
-  const remaining=next&&(Number.isSafeInteger(next.cadRemaining)?cadMoney(next.cadRemaining):quoteMoney(next.target-subtotal,quote));
+  const remaining=next&&quoteMoney(next.target-subtotal,quote,next.cadRemaining);
   const status=next?'Add <strong>'+remaining+'</strong> for <strong>'+next.label+'</strong>.':'<strong>'+rewards[0].toUpperCase()+rewards.slice(1)+'</strong> unlocked.';
   let earnedTarget=0;
   const markers=tiers.map(tier=>{
@@ -80,7 +81,7 @@
    const label=tier.kind==='recon'&&shipping?shipping+' + recon solution':tier.label;
    const title=label[0].toUpperCase()+label.slice(1);
    const id='nlc-reward-'+tier.kind;
-   return '<span class="nlc-reward-stop" style="left:'+tier.target/finalTarget*100+'%"><button type="button" class="nlc-reward-trigger" data-reached="'+reached+'" aria-label="'+title+'" aria-describedby="'+id+'" aria-expanded="false"><span>'+giftIcon+'</span></button><span id="'+id+'" class="nlc-reward-tip" role="tooltip" hidden>'+(Number.isSafeInteger(tier.cadTarget)?cadMoney(tier.cadTarget):quoteMoney(tier.target,quote))+'+ · '+title+'</span></span>';
+   return '<span class="nlc-reward-stop" style="left:'+tier.target/finalTarget*100+'%"><button type="button" class="nlc-reward-trigger" data-reached="'+reached+'" aria-label="'+title+'" aria-describedby="'+id+'" aria-expanded="false"><span>'+giftIcon+'</span></button><span id="'+id+'" class="nlc-reward-tip" role="tooltip" hidden>'+quoteMoney(tier.target,quote,tier.cadTarget)+'+ · '+title+'</span></span>';
   }).join('');
   panel.hidden=false;
   panel.querySelector('[data-nlc-unlock-copy]').innerHTML=status;

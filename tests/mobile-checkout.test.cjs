@@ -7,6 +7,8 @@ const { JSDOM } = require('jsdom');
 const config = require('../config/checkout.json');
 const deliveryOptions = require('../config/delivery-options.json');
 const shippingZones = require('../config/shipping-zones.json');
+const displayFixture = require('./display-locale-fixture.cjs');
+const displayPricing = require('../display-pricing.js');
 
 const card = { id: 'card-test', native_provider: 'pure_gateway', countries: ['US', 'CA'] };
 const interac = { id: 'interac-test', kind: 'interac', provider_key: 'interac', currency: 'CAD', countries: ['CA'] };
@@ -32,12 +34,16 @@ async function checkout(t, matches, { signedIn = false, geoCountry } = {}) {
   const user = signedIn ? { email: 'account@example.test', user_metadata: { alta_profile: { shipping: { country: 'CA', line1: '100 Canadian Street' } } } } : null;
   t.after(() => w.close());
   w.matchMedia = () => mediaQuery;
-  if (geoCountry) w.AltaLocale = { country: geoCountry, countryReady: Promise.resolve() };
   w.AltaStore = {
     cart: [{ ...item }], catalog: [], product: () => item,
     adjustQuantity: (key, change) => w.AltaStore.cart.find(line => line.key === key).qty += change
   };
   w.fetch = async (url, options) => {
+    if (String(url).includes('display_locale=country')) return {ok:true,json:async()=>({
+      version:'display-locale-v1',base:'USD',country:geoCountry||null,
+      suggested_currency:geoCountry==='US'?'USD':'CAD',supported_currencies:['USD','CAD','EUR','GBP','AUD']
+    })};
+    const displayResponse=displayFixture(url);if(displayResponse)return displayResponse;
     if (url.endsWith(signedIn ? 'checkout=customer' : 'checkout=public')) return {
       ok: true,
       json: async () => ({ config, delivery_options: deliveryOptions, shipping_zones: shippingZones, methods: [card, interac], guest_methods: [card.id] })
@@ -65,6 +71,9 @@ async function checkout(t, matches, { signedIn = false, geoCountry } = {}) {
       })
     };
   };
+  displayFixture.install(w);
+  w.eval(readFileSync('locale.js','utf8'));
+  await w.AltaLocale.ready;
   for (const file of ['direct-checkout-client.js', 'checkout-reference.js']) w.eval(readFileSync(file, 'utf8'));
   await w.DirectCheckout.checkout(root, auth, user);
   await delay(0);
@@ -209,14 +218,14 @@ test('phone payment updates the displayed amount from the signed-in CAD quote', 
   contact(form);
   assert.equal(form.elements.email.readOnly, true);
   root.querySelector('[data-nlx-next]').click();
-  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'USD');
-  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$59.95');
+  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
+  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, displayPricing.formatUsdCents(5995));
   form.querySelector('[name=payment_choice][value=interac]').click();
   assert.equal(root.querySelector('[data-nlx-place]').disabled, true);
   await delay(0);
   assert.equal(requestBodies.at(-1).method_id, interac.id);
   assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
-  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, 'CA$83.93');
+  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$83.93');
   assert.equal(root.querySelector('[data-nlx-place]').textContent, 'PLACE ORDER');
 });
 

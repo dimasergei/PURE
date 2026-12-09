@@ -27,27 +27,28 @@ async function cartFixture(t,subtotal,{savedCountry,detectedCountry=null}={}){
  return {root,w,requests,setCurrency(code){w.AltaLocale.effectiveCurrency=code;for(const listener of listeners)listener();}};
 }
 
-test('cart renders the exact CA$149 goal and the final CAD cent without converting them twice',async t=>{
+test('cart renders the exact Canadian $149 goal and the final CAD cent without converting them twice',async t=>{
  const below=await cartFixture(t,10642);
  assert.equal(below.requests[0].country,'CA');
- assert.equal(below.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add CA$0.01 for free standard shipping.');
- assert.equal(below.root.querySelector('.nlc-reward-tip').textContent,'CA$149.00+ · Free standard shipping');
- assert.equal(below.root.querySelector('.nlc-first-subtotal strong').textContent,'CA$148.99');
+ assert.equal(below.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $0.01 for free standard shipping.');
+ assert.equal(below.root.querySelector('.nlc-reward-tip').textContent,'$149.00+ · Free standard shipping');
+ assert.equal(below.root.querySelector('.nlc-first-subtotal strong').textContent,'$148.99');
  const at=await cartFixture(t,10643);
  assert.equal(at.root.querySelector('[data-nlc-unlock-copy]').textContent,'Free standard shipping unlocked.');
  assert.equal(at.root.querySelector('.nlc-reward-trigger').dataset.reached,'true');
- assert.equal(at.root.querySelector('.nlc-first-subtotal strong').textContent,'CA$149.00');
+ assert.equal(at.root.querySelector('.nlc-first-subtotal strong').textContent,'$149.00');
 });
 
 test('cart currency changes preserve signed-rate CAD totals and do not submit a new financial quote',async t=>{
  const f=await cartFixture(t,10000);
- assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout (CA$140.00)');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00)');
  const calls=f.requests.length;
  f.setCurrency('USD');
  assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($100.00)');
- assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add CA$9.00 for free standard shipping.');
+ assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $6.43 for free standard shipping.');
+ assert.equal(f.root.querySelector('.nlc-reward-tip').textContent,'$106.43+ · Free standard shipping');
  f.setCurrency('CAD');
- assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout (CA$140.00)');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00)');
  assert.equal(f.requests.length,calls);
  assert.equal(f.w.AltaStore.cart[0].price,100);
  assert.equal(f.w.AltaStore.cart[0].qty,1);

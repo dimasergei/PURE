@@ -3,7 +3,7 @@
   'use strict';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   const money = cents => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(cents / 100);
-  const price = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{showCode:false}) : esc(money(cents));
+  const price = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{showCode:false}) : esc(window.PureDisplayPricing?.formatUsdCents(cents) ?? '—');
   const names = {member:'MEMBER', vip:'PURE WHITE', elite:'PURE BLACK'};
   const displayName = id => names[id] || 'MEMBER';
   const billingMode = config => config?.billing_mode === 'automatic_recurring' && config?.recurring_available === true ? 'automatic_recurring' : 'prepaid';

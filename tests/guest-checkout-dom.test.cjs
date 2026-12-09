@@ -44,9 +44,10 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(root.querySelector('h1').textContent,'Guest checkout');
  assert.equal(root.querySelector('.nlx-heading a').pathname,'/account/login');
  assert.equal(root.querySelector('[name=country]').value,'CA');
- assert.equal(root.querySelector('[data-nlx-cad-estimate]').textContent,'Estimated total (CAD)CA$100.80');
- assert.match(root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$72\.00/);
- assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/charged in USD/);
+ assert.equal(root.querySelector('[data-nlx-cad-estimate]').textContent,'Estimated total (CAD)$100.80');
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$88\.20.*Estimated total \(CAD\)\$100\.80/);
+ assert.doesNotMatch(root.querySelector('[data-nlx-totals]').textContent,/USD|CA\$/);
+ assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/charged in USD: \$72\.00/);
  assert.equal(root.querySelector('[data-nlx-points]').hidden,true);
  assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
  assert.match(root.querySelector('[data-nlx-coupon-status]').textContent,/Sign in to use this code/);

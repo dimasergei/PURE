@@ -1,6 +1,8 @@
 'use strict';
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8');
+const displayPricing=require('../display-pricing');
+const displayCurrencies=require('../config/display-currencies.json').supported_currencies;
 // The build runs this fixture before the final SEO publisher; the account DOM
 // gate runs it against published output. Each invocation must name its phase.
 const metadataPhase=process.argv.find(arg=>arg.startsWith('--metadata-phase='))?.slice('--metadata-phase='.length);
@@ -28,7 +30,25 @@ function assertCurrentView(d,route){
  }
  assert.equal(d.querySelectorAll('#ap-main [data-promo-clock],#ap-main .nl-offer-grid').length,0,route+' has no old sale presentation');
 }
-async function setup(route,campaign=null,quote=null,Observer=null,country=null){const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');if(country)w.AltaLocale={country,countryReady:Promise.resolve(),language:'en',formatMoney:value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value),t:(key,fallback)=>fallback,onChange(){}};if(Observer)w.IntersectionObserver=Observer;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.fetch=async (url,options)=>{if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');return {ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};};w.AltaConversionConfig=require('../config/conversion.json');w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};}
+async function setup(route,campaign=null,quote=null,Observer=null,country=null){
+ const errors=[],console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));
+ const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;
+ w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');
+ if(Observer)w.IntersectionObserver=Observer;
+ w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+ w.fetch=async(url,options)=>{
+  if(String(url).includes('display_locale=country'))return{ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country,suggested_currency:country==='US'?'USD':'CAD',supported_currencies:displayCurrencies,welcome:{version:1,minimum_age:21}})};
+  if(String(url).includes('display_locale=rates'))return{ok:false,status:503,json:async()=>({error:'Isolated live-rate outage'})};
+  if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');
+  return{ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};
+ };
+ w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/locale.js'));
+ await w.AltaLocale.ready;
+ assert.equal(w.AltaLocale.effectiveCurrency,country==='US'?'USD':'CAD');
+ w.AltaConversionConfig=require('../config/conversion.json');
+ w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));
+ await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};
+}
 (async()=>{
  const now=Date.parse('2026-12-09T16:00:00Z');
  {
@@ -125,7 +145,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  {const{dom,d,w}=await setup('/');
   const ribbon=d.querySelector('.ap-announcement .pure-offer-trigger[data-default-offer]');
   assert.equal(ribbon.getAttribute('href'),'/shipping-policy');
-  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'CA$149+');
+  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'$149+');
+  assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'14900');
   assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
   // The Testing route remains discoverable in the footer.
@@ -279,7 +300,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
    assert.equal(url.pathname,'/product/'+p.id);
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
    assert.equal(card.querySelector('.nl-featured-meta h3 a').href,photo.href);
-   assert.equal(card.querySelector('.nl-featured-price').textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(variant.price)?0:2,maximumFractionDigits:2}).format(variant.price));
+   assert.equal(card.querySelector('.nl-featured-price').textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{trimWhole:true}));
+   assert.equal(card.querySelector('.nl-featured-price [data-usd-cents]').dataset.usdCents,String(Math.round(variant.price*100)));
    assert.equal(card.querySelector('select,.nl-card-actions,.nl-size-label,.ap-card-body'),null);
    assert.equal(card.querySelector('button.ap-catalog-action')?.dataset.action,p.variants.length>1?'catalog-options':'add');
    assert.equal(card.querySelector('a.ap-catalog-view').href,photo.href);
@@ -339,7 +361,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   const card=qty.closest('article');
   const selectedPrice=()=>card.querySelector('.nl-bulk-sizes [aria-pressed="true"] .nl-bulk-prices strong').textContent;
   const subtotal=()=>d.querySelector('.nl-bulk-estimate-total strong').textContent;
-  const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
+  const money=value=>displayPricing.formatUsdCents(Math.round(value*100));
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true);
   for(const row of card.querySelectorAll('.nl-bulk-sizes button')){
    const rowVariant=product.variants.find(v=>v.size===row.dataset.size),bulkList=rowVariant.bulk_price??rowVariant.price;

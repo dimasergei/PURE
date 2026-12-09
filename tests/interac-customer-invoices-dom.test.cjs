@@ -59,7 +59,9 @@ test('final CAD invoice shows the reviewed seller, tax basis, tax registrations,
  const f=fixture({record:invoice({pricing:{fx_ppm:1400000,delivery_tax:{seller_name:'PURE Fixture Company',tax_basis:'Reviewed taxable supply in Ontario.',taxes:[{label:'HST',rate_ppm:130000,amount_cents:3419,registration_number:'123456789RT0001'}],private_review:{route_review:'PRIVATE ROUTE REVIEW',shipping_quote_reference:'PRIVATE QUOTE REFERENCE'},delivery:{carrier:'Fixture Carrier',service:'Tracked',handling_max_days:2,transit_min_days:3,transit_max_days:5,duties:'customer'}}}})});
  try{
   await f.open();assert.match(f.root.textContent,/Seller: PURE Fixture Company/);assert.match(f.root.textContent,/Tax treatment: Reviewed taxable supply in Ontario/);
-  assert.match(f.root.textContent,/HST 13%: CA\$34\.19 · Registration \/ authority: 123456789RT0001/);
+  assert.match(f.root.textContent,/HST 13%: \$34\.19 · Registration \/ authority: 123456789RT0001/);
+  assert.match(f.root.textContent,/Order total · CAD/);
+  assert.doesNotMatch(f.root.textContent,/CA\$|C\$/);
   assert.match(f.root.textContent,/Fixture Carrier · Tracked/);assert.match(f.root.textContent,/customer handles import duties/);
   assert.doesNotMatch(f.root.textContent,/PRIVATE ROUTE REVIEW|PRIVATE QUOTE REFERENCE/);
  }finally{f.dom.window.close();}
@@ -81,7 +83,9 @@ test('final CAD acceptance uses the exact version and terms, then reveals instru
  // The issued fixture intentionally contains a snapshot to verify the UI still withholds it.
  const f=fixture({record:invoice({payment_snapshot:receiver})});
  try{
-  await f.open();assert.match(f.root.textContent,/Order total · CAD/);assert.match(f.root.textContent,/Total \(CAD\)CA\$297\.19/);
+  await f.open();assert.match(f.root.textContent,/Order total · CAD/);assert.match(f.root.textContent,/Total \(CAD\)\$297\.19/);
+  assert.equal(f.root.querySelector('.dc-interac-invoice [data-usd-cents]'),null,'Issued CAD charges are not display-converted');
+  assert.doesNotMatch(f.root.textContent,/CA\$|C\$/);
   assert.match(f.root.textContent,/1 USD = 1\.4 CAD/);assert.match(f.root.textContent,/Payment deadline/);
   assert.doesNotMatch(f.root.textContent,/PURE Fixture Receiver|fixture-receiver@example\.test|INV-/);
   const button=f.root.querySelector('.dc-interac-invoice button');
@@ -130,8 +134,9 @@ test('account overview omits summary and shortcut tiles while retaining orders, 
   assert.ok(f.root.querySelector('.rd-overview-grid a[href="/account/purchases"]'));
   assert.ok(f.root.querySelector('#rewards-and-credit'));
   assert.ok(f.root.querySelector('a[href="/account/requests"]'));
-  assert.match(f.root.querySelector('tbody').textContent,/\$100\.00/);
-  assert.match(f.root.querySelector('tbody').textContent,/CA\$297\.19/);assert.match(f.root.querySelector('tbody').textContent,/CAD order total pending/);
+  const totals=Array.from(f.root.querySelectorAll('tbody tr'),row=>row.lastElementChild.textContent);
+  assert.deepEqual(totals,['$100.00 USD','$297.19 CAD','CAD order total pending']);
+  assert.equal(f.root.querySelector('tbody [data-usd-cents]'),null,'Historical orders retain their exact financial currency');
  }finally{f.dom.window.close();}
 });
 

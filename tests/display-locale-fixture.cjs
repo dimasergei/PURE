@@ -14,3 +14,7 @@ module.exports=function displayLocaleResponse(value){
  }else return null;
  return{ok:true,status:200,json:async()=>data};
 };
+module.exports.install=function installDisplayPricing(window){
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../display-pricing.js'),'utf8');
+ window.eval(source);
+};

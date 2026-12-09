@@ -9,10 +9,12 @@ function price(body,{total,rate=1390000,version=1}={}){
  const currency=body.method_id==='fixture-interac'?'CAD':'USD',usd=config.plans[body.plan][body.billing_period+'_cents'];
  return {currency,total_cents:total??(currency==='CAD'?Math.round(usd*rate/1000000):usd),quote:'fixture-quote-'+version,pricing:{fx_ppm:currency==='CAD'?rate:1000000},...(currency==='CAD'?{fx_quote:{fixture_version:version}}:{})};
 }
-async function setup({query='?plan=vip&period=monthly',respond,membership=null,pending=null,available=methods,paid=false}={}){
+async function setup({query='?plan=vip&period=monthly',respond,membership=null,pending=null,available=methods,paid=false,displayCountry='US'}={}){
  const dom=new JSDOM('<main id="root"></main>',{url:'https://pure.example/checkout'+query,runScripts:'outside-only'}),w=dom.window,root=w.document.getElementById('root'),calls=[],navigated=[],payments=[];
  const cart=[{id:'kept-compound',size:'5 mg',qty:2}];w.localStorage.setItem('pp-cart',JSON.stringify(cart));
- w.DirectCheckout={api:async(auth,body)=>{calls.push(body?clone(body):null);if(!body)return {config:{version:'fixture-checkout',shipping_countries:['US','CA','GB']},terms:{conversion:config},membership,membership_pending:pending,methods:available};if(respond){const result=await respond(body,calls);if(result)return result;}if(body.action==='quote')return price(body);if(body.action==='place')return {id:body.id,currency:body.method_id==='fixture-interac'?'CAD':'USD',total_cents:price(body).total_cents,manual_transfer:body.method_id==='fixture-interac'};throw Error('Unexpected action');},paymentKind:method=>method.id==='fixture-interac'?'interac':'card',openHostedPayment:async(...args)=>{payments.push(args);return paid?{paid:true}:{url:'https://payment.example.test/fixture',paid:false};}};
+ if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCountry==='US'?'USD':'CAD',countryReady:Promise.resolve()};
+ w.eval(fs.readFileSync('display-pricing.js','utf8'));w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));
+ w.DirectCheckout={...w.DirectCheckout,api:async(auth,body)=>{calls.push(body?clone(body):null);if(!body)return {config:{version:'fixture-checkout',shipping_countries:['US','CA','GB']},terms:{conversion:config},membership,membership_pending:pending,methods:available};if(respond){const result=await respond(body,calls);if(result)return result;}if(body.action==='quote')return price(body);if(body.action==='place')return {id:body.id,currency:body.method_id==='fixture-interac'?'CAD':'USD',total_cents:price(body).total_cents,manual_transfer:body.method_id==='fixture-interac'};throw Error('Unexpected action');},paymentKind:method=>method.id==='fixture-interac'?'interac':'card',openHostedPayment:async(...args)=>{payments.push(args);return paid?{paid:true}:{url:'https://payment.example.test/fixture',paid:false};}};
  w.eval(fs.readFileSync('membership-experience.js','utf8'));w.eval(fs.readFileSync('membership-checkout.js','utf8'));
  await w.PureMembershipCheckout.checkout(root,{},clone(user),{navigate:href=>navigated.push(href)});
  const form=root.querySelector('form');if(form)form.elements.consent.checked=true;
@@ -106,7 +108,7 @@ test('an already active tier never renders or submits another fee checkout',asyn
 test('a pending membership payment reopens its saved order and cannot create another fee checkout',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
  const env=await setup({pending:{invoice_id:id,plan:'elite',name:'PURE BLACK',billing_period:'annual',status:'awaiting_payment',currency:'CAD',total_cents:133426,expires_at:'2099-12-31T00:00:00Z'}});
- assert.equal(env.form,null);assert.match(env.root.textContent,/Awaiting payment/);assert.match(env.root.textContent,/CA\$1,334\.26/);assert.match(env.root.textContent,/One-year membership term/);
+ assert.equal(env.form,null);assert.match(env.root.textContent,/Awaiting payment/);assert.match(env.root.textContent,/\$1,334\.26 CAD/);assert.match(env.root.textContent,/One-year membership term/);
  assert.ok(env.root.querySelector('a[href="/account/purchases?id='+id+'"]'));
  assert.equal(env.calls.filter(Boolean).length,0);assert.equal(env.payments.length,0);
  assert.deepEqual(JSON.parse(env.w.localStorage.getItem('pp-cart')),env.cart);
@@ -120,4 +122,33 @@ test('expired and legacy pending membership purchases require review instead of 
   assert.doesNotMatch(env.root.textContent,/Continue payment/);assert.equal(env.calls.filter(Boolean).length,0);
   env.dom.window.close();
  }
+});
+
+test('membership checkout defaults to plain Canadian prices while the confirmed payment remains USD',async()=>{
+ for(const displayCountry of [null,'CA','GB']){
+  const env=await setup({displayCountry,paid:true});
+  try{
+   assert.match(env.root.querySelector('[data-pm-term-price]').textContent,/\$28\.46/);
+   assert.match(env.root.querySelector('.pm-terms').textContent,/\$28\.46/);
+   assert.doesNotMatch(env.root.querySelector('.pm-terms').textContent,/CA\$|USD/);
+   assert.equal(env.form.elements.country.value,'US','Billing destination does not select display currency');
+   await env.submit();
+   assert.match(env.root.querySelector('.pm-final').textContent,/Estimated total · CAD\$28\.46/);
+   assert.match(env.root.querySelector('.pm-final p').textContent,/Payment is charged in USD: \$19\.99/);
+   assert.equal(env.root.querySelector('[data-pm-place]').textContent,'Purchase PURE WHITE · $19.99 USD');
+   await env.root.querySelector('[data-pm-place]').onclick();
+   assert.equal(env.calls.filter(body=>body?.action==='place').length,1);
+   assert.equal(env.payments[0][2],1999);assert.equal(env.payments[0][3],'USD');
+  }finally{env.dom.window.close();}
+ }
+});
+test('a detected US visitor keeps dollar membership pricing when billing country changes to Canada',async()=>{
+ const env=await setup({displayCountry:'US'});
+ try{
+  env.form.elements.country.value='CA';env.form.elements.country.dispatchEvent(new env.w.Event('change',{bubbles:true}));
+  assert.match(env.root.querySelector('[data-pm-term-price]').textContent,/\$19\.99/);
+  await env.submit();
+  assert.match(env.root.querySelector('.pm-final').textContent,/Total due · USD\$19\.99/);
+  assert.doesNotMatch(env.root.querySelector('.pm-final').textContent,/Estimated total|CA\$/);
+ }finally{env.dom.window.close();}
 });

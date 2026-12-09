@@ -7,6 +7,7 @@ const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 const { productTitle } = require('./lib/product-static-content.cjs');
 const { documentationPages } = require('./lib/research-guides.cjs');
 const { documentationSchema } = require('./scripts/research-guides-build.cjs');
+const pricing = require('./display-pricing.js');
 const documentation = new Map(documentationPages.map(page => [page.route, page]));
 
 const pages = {
@@ -204,8 +205,10 @@ function productSchema(product, canonical, currency, image, brand) {
     if (!variant.size || !Number.isFinite(variant.price) || variant.price < 0) {
       throw new Error('Invalid catalog variant for ' + product.id);
     }
+    const usdCents = Math.round(variant.price * 100);
+    const displayCents = currency === 'CAD' ? pricing.cadCents(usdCents) : usdCents;
     return {
-      '@type': 'Offer', name: product.name + ' ' + variant.size, price: variant.price.toFixed(2),
+      '@type': 'Offer', name: product.name + ' ' + variant.size, price: (displayCents / 100).toFixed(2),
       priceCurrency: currency, url: canonical + '?size=' + encodeURIComponent(variant.size)
     };
   });
@@ -260,7 +263,7 @@ function buildHeadSEO(out, site) {
   for (const name of ['pure-google-tag.js', 'merchant-landing.html']) {
     fs.copyFileSync(path.join(__dirname, name), path.join(out, name));
   }
-  const currency = site.currency.base.toUpperCase();
+  const currency = (site.currency.defaultDisplay || pricing.defaultCurrency).toUpperCase();
   const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'catalog.json'), 'utf8'));
   const products = new Map(catalog.map(product => [product.id, product]));
   const manifest = require('./assets/products-pure/manifest.json');

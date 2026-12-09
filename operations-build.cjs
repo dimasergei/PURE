@@ -6,7 +6,7 @@ const catalog=JSON.parse(fs.readFileSync('lib/catalog.json','utf8'));
 const {productIntro,productTitle}=require('./lib/product-static-content.cjs');
 const productImageManifest=require('./assets/products-pure/manifest.json');
 const productImages=new Map(productImageManifest.map(item=>[item.product_id+':'+item.size,item.file]));
-const catalogCurrency=require('./config/site.ts').site.currency.base;
+const catalogCurrency=require('./config/site.ts').site.currency.defaultDisplay;
 // Build-time integration preserves the existing account authentication and order logic.
 let account=fs.readFileSync('account.js','utf8');
 if(!account.includes('AltaOperationsUI.renderRequests')){

@@ -3,7 +3,7 @@
  'use strict';
  const draftKey='pure-member-stack-v1',endpoint='/api/customer-config?research_builder=1';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const money=c=>window.AltaLocale?.price?window.AltaLocale.price(c,{compact:true,showCode:false}):new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
+ const money=c=>window.AltaLocale?.price?window.AltaLocale.price(c,{compact:true,showCode:false}):esc(window.PureDisplayPricing?.formatUsdCents(c)||'—');
  const readDraft=()=>{try{const v=JSON.parse(localStorage.getItem(draftKey)||'{}');return Array.isArray(v.lines)?v.lines.slice(0,4).map(x=>({id:x.id,size:x.size,qty:1})):[];}catch{return [];}};
  async function mount(root,options={}){
   if(!root)return;
