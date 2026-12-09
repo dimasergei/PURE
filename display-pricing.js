@@ -5,9 +5,9 @@
   else root.PureDisplayPricing = pricing;
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  // Published Canadian reference prices remain available during rate loading or
-  // an outage. Live validated rates can replace this reference in the storefront;
-  // payment quotes retain their separate, exact settlement amounts and currency.
+  // The published Canadian price schedule is shared by static pages, the
+  // storefront and signed checkout quotes. These prices stay consistent
+  // throughout an order instead of changing with a live exchange rate.
   const reference = Object.freeze({
     source: 'European Central Bank',
     provider: 'frankfurter-ecb-v2',

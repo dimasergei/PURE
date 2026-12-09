@@ -21,11 +21,11 @@ function account(provider='rampex',currency='USD'){
  const config=provider==='polygon_usdc'?polygon.configuration(env):rampex.configuration(env);
  return{method_id:mid,provider,mode:'live',account_tag:config.account_tag,rampex_provider:provider==='rampex'?'hosted':undefined,countries:['US','CA'],method:method(currency,provider)};
 }
-function invoice(plan='vip',period='monthly',currency='USD',provider='rampex'){
+function invoice(plan='vip',period='monthly',currency='USD',provider='rampex',rate=fx){
  const record={id,customer_id:user.id,customer_name:'Fixture Researcher',customer_email:user.email,kind:'membership',plan,
   request:{billing_period:period,items:[conversion.membershipItem(plan,period)],address:{line1:'123 Fixture Street',city:'Toronto',region:'ON',postal_code:'M5V 1A1',country:'CA'},
    checkout:{version:membership.USD_VERSION,method_id:mid,points:0,credit_cents:0,coupon:'',delivery:{shipping:'standard',extras:[]}}}};
- const quote=checkout.price(record,method(currency,provider),null,{points:0,credit_cents:0},null,undefined,currency==='CAD'?fx:null);
+ const quote=checkout.price(record,method(currency,provider),null,{points:0,credit_cents:0},null,undefined,currency==='CAD'?rate:null);
  return{...record,...quote,request_data:record.request,checkout_version:currency==='CAD'?membership.CAD_VERSION:membership.USD_VERSION,
   status:'accepted',expires_at:'2099-01-01T00:00:00Z'};
 }
@@ -47,6 +47,19 @@ test('canonical PURE plan, term and currency prices pass the shared payment cont
   assert.equal(out.amount_cents,Math.round(prices[plan][term]*(currency==='CAD'?1.375:1)));
   assert.equal(out.automatic_renewal,false);assert.equal(out.name,plan==='vip'?'PURE WHITE':'PURE BLACK');
   assert.equal(membership.supportsMembershipPayment(i,currency==='CAD'?method('CAD'):account()),true);
+ }
+});
+
+test('published Canadian membership prices remain payable and confirmable with exact immutable schedule metadata',async()=>{
+ const rate=await require('../lib/storefront-fx').resolve({env:{CHECKOUT_RATE_LIMIT_SECRET:'published-membership-fixture-secret-32-characters'}});
+ for(const plan of ['vip','elite'])for(const term of ['monthly','annual']){
+  const i={...invoice(plan,term,'CAD','interac',rate),version:1,payment_snapshot:{kind:'interac'}};
+  assert.equal(membership.membershipDetails(i)?.amount_cents,require('../display-pricing').cadCents(membership.PLANS[plan][term]));
+  assert.equal(membership.supportsMembershipPayment(i,method('CAD')),true);
+  assert.equal(adminActions.manualPaymentAllowed(i,method('CAD')),true);
+  for(const change of [p=>p.fx_ppm++,p=>p.source='Bank of Canada',p=>p.series='FXUSDCAD',p=>p.rate_date='2026-12-08']){
+   const wrong=structuredClone(i);change(wrong.pricing.fx);assert.equal(membership.isMembershipInvoice(wrong),false);
+  }
  }
 });
 

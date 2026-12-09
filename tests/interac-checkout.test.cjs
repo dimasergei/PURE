@@ -44,7 +44,7 @@ function database({methods=[interac],balance={points:1000,credit_cents:5000},inv
 async function call(input,{db=database(),cat=catalog,params='',headers={},method=input?'POST':'GET',exchange=fx}={}){
  let networkCalls=0;const fxCalls=[];
  const res={code:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(value){this.body=value;return this;}};
- await checkout.handle({method,headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer isolated-fixture-token-long-enough',...headers},body:input},res,new URLSearchParams(params),
+ await checkout.handle({method,headers:{origin:env.SITE_URL,'x-vercel-ip-country':'US','content-type':'application/json',authorization:'Bearer isolated-fixture-token-long-enough',...headers},body:input},res,new URLSearchParams(params),
   {db,env,catalog:cat,rateLimit:async()=>{},interacFx:{resolve:async options=>{fxCalls.push(options);if(options.strict&&options.token!==fx.token)throw Object.assign(Error('CAD quote expired or invalid.'),{status:409});return structuredClone(exchange);}},fetchImpl:async()=>{networkCalls++;throw Error('No payment, fulfillment or message network call is allowed in this fixture.');}});
  assert.equal(networkCalls,0);return{res,db,fxCalls};
 }

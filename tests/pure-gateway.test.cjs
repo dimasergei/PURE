@@ -35,7 +35,7 @@ test('configuration needs every setting and never activates from credentials alo
  assert.equal(gw.configuration({}).ready,false);
  assert.equal(config.ready,true);assert.equal(config.mode,'live');assert.equal(config.origin,'https://pay.example.test');assert.match(config.account_tag,/^[a-f0-9]{64}$/);
  for(const delta of [{PURE_GATEWAY_ENABLED:'false'},{PURE_GATEWAY_URL:''},{PURE_GATEWAY_URL:'http://pay.example.test'},{PURE_GATEWAY_URL:'https://pay.example.test/path'},
-  {PURE_GATEWAY_URL:'https://user:pw@pay.example.test'},{PURE_GATEWAY_API_SECRET:'short'},{PURE_GATEWAY_WEBHOOK_SECRET:''},{PURE_GATEWAY_WEBHOOK_SECRET:'a'.repeat(40)},{PURE_GATEWAY_CURRENCIES:'CAD'}])
+  {PURE_GATEWAY_URL:'https://user:pw@pay.example.test'},{PURE_GATEWAY_API_SECRET:'short'},{PURE_GATEWAY_WEBHOOK_SECRET:''},{PURE_GATEWAY_WEBHOOK_SECRET:'a'.repeat(40)},{PURE_GATEWAY_CURRENCIES:'EUR'}])
   assert.equal(gw.configuration({...env,...delta}).ready,false,JSON.stringify(delta));
  assert.equal(JSON.stringify(cfg.publicStatus(env)).includes('a'.repeat(40)),false,'secrets are never reported');
  assert.ok(cfg.publicStatus(env).some(x=>x.provider==='pure_gateway'));
@@ -507,4 +507,34 @@ test('an inactive, unconfigured or unverified payment-page route changes nothing
  for(const [name,rows,e]of [['inactive',[{...page,active:false},...rampexOnly],bothEnv],['gateway switched off',[page,...rampexOnly],{...bothEnv,PURE_GATEWAY_ENABLED:'false'}],
   ['other payment page address',[page,...rampexOnly],{...bothEnv,PURE_GATEWAY_URL:'https://other.example.test'}],['secret missing',[page,...rampexOnly],{...bothEnv,PURE_GATEWAY_API_SECRET:''}]])
   assert.deepEqual((await direct.methods(listDb(rows,accounts),e)).map(m=>[m.id,m.sale_scope]),[['rampex','both']],name);
+});
+
+// Both supported card currencies retain their exact server-priced minor-unit amount.
+test('CAD card payments preserve currency across creation, settlement, recovery and reversals',async()=>{
+ const cadEnv={...reversalsEnv,PURE_GATEWAY_CURRENCIES:'CAD,USD'};
+ const cadAttempt={...attempt,currency:'CAD'};
+ const cadOrder={...reversalOrder,currency:'CAD',created_at:'2026-12-09T15:00:00.000Z'};
+ const cadPaid={...reversalPaid,currency:'cad'};
+ assert.deepEqual(gw.configuration(cadEnv).currencies,['CAD','USD']);
+ let creation;
+ await gw.create(cadAttempt,cadOrder,cadEnv,async(url,opts)=>{creation=JSON.parse(opts.body);return reply({paymentIntentId:attempt.provider_session_id,payUrl:attempt.redirect_url})();});
+ assert.equal(creation.currency,'cad');assert.equal(creation.amountCents,cadOrder.total_cents);
+ assert.deepEqual(gw.result(cadPaid,cadAttempt,cadEnv),{outcome:'approved',transaction:paid.chargeId,amount:attempt.amount_cents,currency:'CAD'});
+ assert.equal(gw.result({...cadPaid,currency:'usd'},cadAttempt,cadEnv).outcome,'review');
+ assert.equal(gw.paymentState(cadPaid,cadAttempt,cadEnv),'paid');
+ assert.throws(()=>gw.paymentState({...cadPaid,currency:'usd'},cadAttempt,cadEnv),/match the original order/);
+ let lookupBody;
+ const recovered=await gw.lookup({...cadAttempt,provider_session_id:null},cadOrder,cadEnv,async(url,opts)=>{
+  lookupBody=JSON.parse(opts.body);return reply({...lookupFacts(cadPaid),currency:'cad'})();
+ });
+ assert.equal(lookupBody.currency,'cad');assert.equal(recovered.id,attempt.provider_session_id);
+ for(const action of ['cancel','refund']){
+  let operation;
+  const evidence=action==='cancel'?{...reversalCanceled,currency:'cad'}:{...reversalRefund(),currency:'cad'};
+  const out=await gw.operate(action,cadAttempt,cadEnv,async(url,opts)=>{operation=JSON.parse(opts.body);return reply(evidence)();});
+  assert.equal(operation.currency,'cad');assert.equal(operation.amountCents,cadAttempt.amount_cents);
+  assert.equal(out.paymentState,action==='cancel'?'canceled':'refunded');
+ }
+ assert.equal(require('../lib/guest-checkout').methodAllowed({sale_scope:'goods',native_provider:'pure_gateway',currency:'CAD'}),true);
+ assert.equal(require('../lib/guest-checkout').methodAllowed({sale_scope:'goods',native_provider:'polygon_usdc',currency:'CAD'}),false);
 });

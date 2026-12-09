@@ -5,7 +5,7 @@ const {randomUUID,createHmac}=require('node:crypto');
 const {handle}=require('../lib/gift-orders');
 const origin='https://getpurelabs.com';
 const buyer={id:randomUUID(),email:'buyer@example.test',email_confirmed_at:'2026-01-01'};
-const headers={origin,authorization:'Bearer '+ 't'.repeat(30),'content-type':'application/json'};
+const headers={origin,'x-vercel-ip-country':'US',authorization:'Bearer '+ 't'.repeat(30),'content-type':'application/json'};
 const env={SITE_URL:origin,ORDER_CONFIRMATION_FROM:'PURE <info@example.test>',RESEND_API_KEY:'test',COMMERCE_NOTIFICATION_JOB_SECRET:'x'.repeat(32)};
 const order={id:randomUUID(),method_id:randomUUID(),purchaser_id:buyer.id,purchaser_email:buyer.email,recipient_email:'friend@example.test',
   amount_cents:2599,send_date:new Date().toISOString().slice(0,10),status:'pending',payment:{version:1,label:'USD wire',payee:'Test',instructions:'For isolated tests'},notification_round:0,notification_status:'waiting'};
@@ -69,4 +69,14 @@ test('gift worker verifies a scoped signature and consumes a nonce before lookin
   const valid=await t.hit('worker','POST',{}, {headers:signed('gift-email-retry')});
   assert.equal(valid.code,200);assert.deepEqual(valid.body,{attempted:0,accepted:0});
   assert.ok(t.calls.find(([fn])=>fn==='commerce_consume_notification_job'));
+});
+
+test('non-US and unknown locations cannot open new USD gift-card payments',async()=>{
+ for(const country of [undefined,'CA','GB']){
+  const t=setup(),requestHeaders={...headers,'x-vercel-ip-country':country};
+  const availability=await t.hit('availability','GET',{}, {headers:requestHeaders});
+  assert.deepEqual(availability.body,{available:false,currency:'CAD',payment_label:null});
+  const result=await t.hit('create','POST',{request_id:order.id,mode:'self',amount_cents:5000,consent:true}, {headers:requestHeaders});
+  assert.equal(result.code,409);assert.equal(t.calls.some(([name])=>name==='pure_gift_create'),false);
+ }
 });

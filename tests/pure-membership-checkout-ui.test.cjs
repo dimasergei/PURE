@@ -62,7 +62,7 @@ test('a changed CAD exchange quote requires a second purchase click and uses the
  await env.submit();assert.match(env.root.querySelector('.pm-final').textContent,/\$27\.79/);
  await env.root.querySelector('[data-pm-place]').onclick();
  assert.equal(env.calls.filter(call=>call?.action==='place').length,0);
- assert.match(env.root.querySelector('[data-pm-status]').textContent,/CAD total changed/);
+ assert.match(env.root.querySelector('[data-pm-status]').textContent,/total changed/);
  assert.match(env.root.querySelector('.pm-final').textContent,/\$28\.00/);
  assert.equal(env.root.querySelector('[data-pm-place]').disabled,false);
  await env.root.querySelector('[data-pm-place]').onclick();
@@ -108,7 +108,7 @@ test('an already active tier never renders or submits another fee checkout',asyn
 test('a pending membership payment reopens its saved order and cannot create another fee checkout',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
  const env=await setup({pending:{invoice_id:id,plan:'elite',name:'PURE BLACK',billing_period:'annual',status:'awaiting_payment',currency:'CAD',total_cents:133426,expires_at:'2099-12-31T00:00:00Z'}});
- assert.equal(env.form,null);assert.match(env.root.textContent,/Awaiting payment/);assert.match(env.root.textContent,/\$1,334\.26 CAD/);assert.match(env.root.textContent,/One-year membership term/);
+ assert.equal(env.form,null);assert.match(env.root.textContent,/Awaiting payment/);assert.match(env.root.textContent,/\$1,334\.26/);assert.match(env.root.textContent,/One-year membership term/);
  assert.ok(env.root.querySelector('a[href="/account/purchases?id='+id+'"]'));
  assert.equal(env.calls.filter(Boolean).length,0);assert.equal(env.payments.length,0);
  assert.deepEqual(JSON.parse(env.w.localStorage.getItem('pp-cart')),env.cart);
@@ -124,23 +124,26 @@ test('expired and legacy pending membership purchases require review instead of 
  }
 });
 
-test('membership checkout defaults to plain Canadian prices while the confirmed payment remains USD',async()=>{
+test('Canadian membership card payment uses the exact native total without currency labels',async()=>{
  for(const displayCountry of [null,'CA','GB']){
-  const env=await setup({displayCountry,paid:true});
+  const available=methods.map(method=>({...method,currency:method.id==='fixture-card'?'CAD':method.currency,native_provider:method.id==='fixture-card'?'pure_gateway':undefined}));
+  const env=await setup({displayCountry,available,paid:true,respond:body=>body.action==='quote'?{currency:'CAD',total_cents:2846,quote:'cad-membership',pricing:{fx_ppm:1423800},fx_quote:'signed-cad'}:body.action==='place'?{id:body.id,currency:'CAD',total_cents:2846}:null});
   try{
    assert.match(env.root.querySelector('[data-pm-term-price]').textContent,/\$28\.46/);
-   assert.match(env.root.querySelector('.pm-terms').textContent,/\$28\.46/);
-   assert.doesNotMatch(env.root.querySelector('.pm-terms').textContent,/CA\$|USD/);
-   assert.equal(env.form.elements.country.value,'US','Billing destination does not select display currency');
+   assert.doesNotMatch(env.root.querySelector('.pm-terms').textContent,/CA\$|USD|CAD/);
    await env.submit();
-   assert.match(env.root.querySelector('.pm-final').textContent,/Estimated total · CAD\$28\.46/);
-   assert.match(env.root.querySelector('.pm-final p').textContent,/Payment is charged in USD: \$19\.99/);
-   assert.equal(env.root.querySelector('[data-pm-place]').textContent,'Purchase PURE WHITE · $19.99 USD');
+   assert.match(env.root.querySelector('.pm-final').textContent,/Total due\$28\.46/);
+   assert.doesNotMatch(env.root.querySelector('.pm-final').textContent,/USD|CAD|estimate|exchange rate/i);
    await env.root.querySelector('[data-pm-place]').onclick();
    assert.equal(env.calls.filter(body=>body?.action==='place').length,1);
-   assert.equal(env.payments[0][2],1999);assert.equal(env.payments[0][3],'USD');
+   assert.equal(env.calls.find(body=>body?.action==='place').fx_quote,'signed-cad');
+   assert.equal(env.payments[0][2],2846);assert.equal(env.payments[0][3],'CAD');
   }finally{env.dom.window.close();}
  }
+});
+test('Canadian membership checkout rejects a stale USD quote',async()=>{
+ const env=await setup({displayCountry:'CA'});
+ try{await env.submit();assert.equal(env.root.querySelector('[data-pm-place]'),null);assert.match(env.root.querySelector('[data-pm-status]').textContent,/could not be verified/);assert.equal(env.payments.length,0);}finally{env.dom.window.close();}
 });
 test('a detected US visitor keeps dollar membership pricing when billing country changes to Canada',async()=>{
  const env=await setup({displayCountry:'US'});

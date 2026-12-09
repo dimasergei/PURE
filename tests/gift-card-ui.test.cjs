@@ -19,7 +19,7 @@ test('verified buyer can order for another email, see USD transfer details, clai
   const data=JSON.parse(options.body);
   if(url.endsWith('=claim')){assert.equal(data.id,gift.id);claimCount++;claimed=true;return reply({status:'claimed',amount_cents:3575});}
   assert.ok(url.endsWith('=create'));assert.equal(data.recipient_email,'recipient@example.test');assert.equal(data.confirm_email,data.recipient_email);
-  assert.equal(data.amount_cents,3575);assert.equal(data.send_date,today);assert.ok(data.request_id);creating++;
+  assert.equal(data.amount_cents,3575);assert.equal(data.currency,'USD');assert.equal(data.send_date,today);assert.ok(data.request_id);creating++;
   order={...gift,status:'pending',payment:{label:'USD transfer',payee:'Example payee',instructions:'Fixture bank instructions'}};
   return reply({order});
  };
@@ -100,4 +100,59 @@ test('purchase history pages distinguish missing instructions and require confir
  assert.equal(cancels,1);assert.match(account.textContent,/Cancelled/);assert.equal(account.querySelector('form'),null);
  assert.equal(d.querySelector('.pgc-faq a').getAttribute('href'),'/account#rewards-and-credit');
  dom.window.close();
+});
+
+test('Canadian gift inquiries preserve the typed native amount without offering a transfer purchase',async()=>{
+ const dom=new JSDOM(read('lib/templates/gift-cards.html'),{runScripts:'outside-only',url:'https://example.test/gift-cards'}),w=dom.window,d=w.document;
+ try{
+  const calls=[];let inquiry;
+  w.AltaLocale={country:'CA'};
+  w.AltaWorkspace={authClient:async()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'demo'}}})}})};
+  w.fetch=async(url,options)=>{
+   calls.push(url);
+   if(url.endsWith('=availability'))return reply({available:false,currency:'CAD',payment_label:null});
+   if(url.endsWith('=account'))return reply({purchases:[],received:[]});
+   assert.equal(url,'/api/customer-config?gift_card=request');
+   inquiry=JSON.parse(options.body);
+   return reply({saved:true,reference:'REQ-CANADIAN-GIFT'});
+  };
+  assert.doesNotMatch(d.body.textContent,/CAD|USD|CA\$/);
+  w.eval(read('gift-cards.js'));await tick();await tick();
+  const form=d.querySelector('form'),fields=form.elements;
+  assert.match(d.querySelector('[data-gift-intro]').textContent,/request availability/);
+  assert.match(d.querySelector('[data-gift-submit]').textContent,/Request availability/);
+  assert.equal(d.querySelector('[data-gift-date-label]').textContent,'Preferred date');
+  assert.doesNotMatch(d.body.textContent,/CAD|USD|CA\$|bank transfer|Continue to payment/);
+  assert.equal(fields.amount.dataset.currency,'CAD');
+  fields.amount.value='35.75';form.querySelector('[value="self"]').click();fields.consent.checked=true;
+  form.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(d.querySelector('[data-gift-preview]').textContent,'$35.75');
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();
+  assert.equal(inquiry.amount_cents,3575);
+  assert.equal(inquiry.currency,'CAD');
+  assert.equal(inquiry.mode,'self');
+  assert.match(d.querySelector('[data-gift-status]').textContent,/REQ-CANADIAN-GIFT/);
+  assert.ok(calls.every(url=>!url.includes('gift_order=create')));
+ }finally{w.close();}
+});
+
+test('Canadian gift pages keep existing dollar-denominated gift claims in their actual currency',async()=>{
+ const dom=new JSDOM(read('lib/templates/gift-cards.html'),{runScripts:'outside-only',url:'https://example.test/gift-cards'}),w=dom.window,d=w.document;
+ try{
+  let claimed=false;
+  w.AltaLocale={country:'CA'};
+  w.AltaWorkspace={authClient:async()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'demo'}}})}})};
+  w.fetch=async(url,options)=>{
+   if(url.endsWith('=availability'))return reply({available:false,currency:'CAD'});
+   if(url.endsWith('=claim')){assert.equal(JSON.parse(options.body).id,gift.id);claimed=true;return reply({status:'claimed',amount_cents:gift.amount_cents});}
+   return reply({purchases:[],received:[{...gift,status:claimed?'claimed':'funded'}]});
+  };
+  w.eval(read('gift-cards.js'));await tick();await tick();
+  assert.doesNotMatch(d.querySelector('form').textContent,/CAD|USD|CA\$/);
+  const history=d.querySelector('[data-gift-account-list]');
+  assert.match(history.textContent,/\$35\.75 USD/);
+  history.querySelector('button').click();await tick();
+  assert.equal(claimed,true);
+  assert.equal(d.querySelector('[data-gift-account-status]').textContent,'Claimed $35.75 USD as store credit.');
+ }finally{w.close();}
 });

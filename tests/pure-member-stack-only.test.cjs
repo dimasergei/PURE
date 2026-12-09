@@ -76,7 +76,7 @@ test('public standalone checkout and separate subscription links are removed',()
 });
 test('member-only builder shows one paid purchase with no standalone billing or renewal',async()=>{
  const dom=new JSDOM('<section id="test"></section>',{url:'https://getpurelabs.com/account/stack',runScripts:'outside-only'});
- const w=dom.window;w.AltaStore={product:id=>catalog.find(p=>p.id===id),image:()=>'/assets/fixture.webp'};
+ const w=dom.window;w.AltaLocale={country:'US'};w.AltaStore={product:id=>catalog.find(p=>p.id===id),image:()=>'/assets/fixture.webp'};
  const auth={auth:{getSession:async()=>({data:{session:{access_token:'fixture_secure_access_token_123456'}}})}};
  const navigated=[],calls=[];
  w.fetch=async(url,opts={})=>{

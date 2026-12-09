@@ -12,7 +12,7 @@
   field.sendDate.min = dateUTC(today);
   field.sendDate.value = dateUTC(today);
   field.sendDate.max = dateUTC(new Date(today.getTime() + 28 * 86400000));
-  let token = '', accountId = '', sale = null, pending = false, completed = false, draft;
+  let token = '', accountId = '', sale = null, currency = 'CAD', pending = false, completed = false, draft;
   let generation = 0, accountRequest = 0, accountOffset = 0;
 
   function el(tag, value, className) {
@@ -32,8 +32,12 @@
     return data;
   }
   function refresh() {
-    const amount = field.amount.valueAsNumber, label = field.amount.validity.valid ? usd.format(amount) : '—';
+    const amount = field.amount.valueAsNumber, label = field.amount.validity.valid
+      ? new Intl.NumberFormat(currency === 'CAD' ? 'en-CA' : 'en-US', {style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2}).format(amount) : '—';
     find('preview').textContent = label;
+    find('preview').dataset.currency = currency;
+    field.amount.dataset.currency = currency;
+    find('currency').textContent = currency === 'USD' ? '(USD)' : '';
     if (Number.isFinite(amount)) field.range.value = String(Math.round(amount));
     for (const button of form.querySelectorAll('[data-value]')) button.setAttribute('aria-pressed', String(Number(button.dataset.value) === amount));
     const gift = field.mode.value === 'gift';
@@ -42,6 +46,10 @@
     field.recipientEmail.required = field.confirmEmail.required = Boolean(gift && sale);
     field.confirmEmail.setCustomValidity(gift && field.recipientEmail.value.trim().toLowerCase() !== field.confirmEmail.value.trim().toLowerCase() ? 'Enter the same email address in both fields.' : '');
     const waiting = sale === null;
+    find('intro').textContent = waiting ? 'Choose an amount for yourself or someone else.' : sale
+      ? 'Choose an amount for yourself or send a gift to someone else.' : 'Choose an amount and request availability. Support will reply before any purchase.';
+    find('consent').textContent = sale ? 'I confirm the amount, recipient and delivery date.' : 'I confirm these details for my availability inquiry.';
+    find('date-label').textContent = sale ? 'Send on' : 'Preferred date';
     find('terms').textContent = waiting ? 'Checking purchase availability…' : sale
       ? 'Pay the full amount by USD bank transfer. Your order includes transfer instructions.' : 'Purchasing is currently unavailable. Support can respond to an availability inquiry.';
     submit.textContent = completed ? (sale ? 'Order created' : 'Request received') : (sale ? 'Continue to payment · ' : 'Request availability · ') + label;
@@ -170,7 +178,7 @@
     if (!token || pending || completed || sale === null || !form.reportValidity()) return;
     const gift = field.mode.value === 'gift';
     const payload = {
-      amount_cents: Math.round(field.amount.valueAsNumber * 100), mode: field.mode.value, send_date: field.sendDate.value,
+      amount_cents: Math.round(field.amount.valueAsNumber * 100), currency, mode: field.mode.value, send_date: field.sendDate.value,
       recipient: gift ? field.recipient.value.trim() : '', recipient_email: gift ? field.recipientEmail.value.trim() : '',
       confirm_email: gift ? field.confirmEmail.value.trim() : '', note: gift ? field.note.value.trim() : '', consent: field.consent.checked
     };
@@ -195,6 +203,9 @@
     finally { if (started === generation) { pending = false; refresh(); } }
   });
   refresh();
-  void request('gift_order=availability', null, false).then(data => {sale = data.available === true && data.currency === 'USD';}, () => {sale = false;}).finally(refresh);
+  void request('gift_order=availability', null, false).then(data => {
+    currency = data.currency === 'USD' ? 'USD' : 'CAD';
+    sale = data.available === true && data.currency === 'USD';
+  }, () => {sale = false;}).finally(refresh);
   void connect();
 })();

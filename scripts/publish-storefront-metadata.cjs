@@ -55,11 +55,7 @@ function appendVialPriceComparison(guide, products) {
   if (!body.rows.length) return;
   const basis = doc.createElement('p');
   basis.id = 'catalog-vial-price-basis';
-  basis.append('Each row shows the retail price in ');
-  const currencyLabel = doc.createElement('span');
-  currencyLabel.dataset.displayCurrency = 'code';
-  currencyLabel.textContent = currency;
-  basis.append(currencyLabel, ' for one vial, before discounts and shipping. Price per mg divides that price by the mass on the vial label and rounds to the nearest cent. For measured content, check the assay result for the lot.');
+  basis.append('Each row shows the retail price for one vial, before discounts and shipping. Price per mg divides that price by the mass on the vial label and rounds to the nearest cent. For measured content, check the assay result for the lot.');
   guide.append(table, basis);
 }
 
@@ -78,14 +74,14 @@ function canadianCatalogGuide(doc) {
       </div>
       <div><h3>Currency at checkout</h3>
         <p data-catalog-currency></p>
-        <p>Canadian Interac e-Transfers are charged in CAD. Card and direct USDC payments are quoted in USD. Checkout shows the currency and final amount before payment.</p>
+        <p>Your order summary and payment page use the same currency and exact total. Available payment methods appear at checkout.</p>
       </div>
       <div><h3>Canadian shipping and pickup</h3>
         <p data-catalog-shipping></p>
         <p>Enter your shipping address at checkout for the available services and rates. See the <a href="/shipping-policy">shipping policy</a> for processing and transit estimates, or arrange <a href="/local">Waterloo pickup and local delivery</a>.</p>
       </div>
     </div>`;
-  guide.querySelector('[data-catalog-currency]').textContent = `Catalog prices default to ${site.currency.defaultDisplay} in Canada. You can change the display currency. Converted prices are estimates based on the ${site.currency.base} catalog price.`;
+  guide.querySelector('[data-catalog-currency]').textContent = 'Prices are selected automatically for your location. The price shown is the price used at checkout.';
   const services = site.shipping.freeServices.CA.map(service => service.replaceAll('_', ' '));
   const shipping = guide.querySelector('[data-catalog-shipping]');
   if (services.length) {

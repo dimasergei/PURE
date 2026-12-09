@@ -82,7 +82,7 @@ function fixture(partner=null){
 }
 
 async function call(handler,params,deps,body,headers={}){
- const req={method:body===undefined?'GET':'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',
+ const req={method:body===undefined?'GET':'POST',headers:{origin:env.SITE_URL,'x-vercel-ip-country':'US','content-type':'application/json',
   'x-forwarded-for':'192.0.2.10',...headers}};
  if(body!==undefined)req.body=handler===native.handle?JSON.stringify(body):body;
  const res={headers:{},setHeader(key,value){this.headers[key]=value;},status(code){this.code=code;return this;},json(data){this.data=data;return this;}};
@@ -242,7 +242,7 @@ test('guest Interac locks its CAD quote and scopes the credential to the transfe
  assert.equal((await run(place,{cookie})).data.replayed,true);
 });
 
-test('Canadian guest checkout uses its destination-specific shipping quote and collects Card in USD',async()=>{
+test('US-origin guest with Canadian delivery uses its destination shipping quote and USD card currency',async()=>{
  const f=fixture();
  const body={...checkoutBody,delivery:{shipping:'standard',extras:[]},address:{line1:'123 Fixture Street',city:'Waterloo',region:'ON',postal_code:'N2L 1A1',country:'CA'}};
  const preview=await call(checkout.handle,'checkout=cart',f.deps,{...body,country:'CA'});

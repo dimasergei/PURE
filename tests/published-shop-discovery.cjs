@@ -14,7 +14,8 @@ function assertVialPrices(guide) {
   assert.equal(table.closest('details, [hidden]'), null);
   assert.match(table.caption.textContent, /per milligram/);
   const basis = guide.querySelector('#' + table.getAttribute('aria-describedby')).textContent;
-  assert.match(basis, /retail price in CAD for one vial, before discounts and shipping/);
+  assert.match(basis, /retail price for one vial, before discounts and shipping/);
+  assert.doesNotMatch(basis, /\b(?:CAD|USD)\b|CA\$/);
   assert.match(basis, /mass on the vial label/);
   assert.match(basis, /assay result for the lot/);
   const rows = Array.from(table.tBodies[0].rows);
@@ -69,9 +70,10 @@ function assertPublishedShop() {
   assertVialPrices(guide);
   assertVialPriceEligibility(doc);
   assert.ok(guide.querySelector('[data-catalog-shipping]').textContent.includes(site.shipping.freeThresholdLabel));
-  assert.ok(guide.querySelector('[data-catalog-currency]').textContent.includes(site.currency.defaultDisplay));
-  assert.match(guide.textContent, /Interac e-Transfers are charged in CAD/);
-  assert.match(guide.textContent, /Card and direct USDC payments are quoted in USD/);
+  assert.match(guide.querySelector('[data-catalog-currency]').textContent,/selected automatically/);
+  assert.doesNotMatch(guide.textContent,/\b(?:USD|CAD)\b|CA\$/);
+  assert.match(guide.textContent, /same currency and exact total/);
+  assert.match(guide.textContent, /Available payment methods appear at checkout/);
   for (const href of ['/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {
     assert.ok(guide.querySelector('a[href="' + href + '"]'), 'National catalog links to ' + href);
   }

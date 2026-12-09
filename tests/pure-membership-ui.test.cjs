@@ -53,12 +53,14 @@ test('benefits are sourced from configuration, with credit qualification disclos
   const dom = setup(),d = dom.window.document;
   const white = d.querySelector('.mx-card-white'),black = d.querySelector('.mx-card-black');
   assert.match(white.textContent,/5% off eligible merchandise/);
-  assert.match(white.textContent,/5 points per eligible \$1 spent/);
+  assert.match(white.textContent,/Points on eligible orders/);
   assert.match(white.textContent,/Free US 2-Day Express shipping/);
   assert.doesNotMatch(white.textContent,/monthly credit|Reconstitution Solution 3mL with each eligible product order/);
   assert.doesNotMatch(white.textContent+black.textContent,/Member Stack/);
   assert.ok(white.querySelector('.mx-feature-groups'));
-  assert.match(black.textContent,/\$50 monthly credit after a qualifying \$150\+ order/);
+  assert.match(black.textContent,/Monthly account credit after a qualifying order/);
+  assert.doesNotMatch(black.textContent,/\$50|\$150|USD|CAD/);
+  assert.doesNotMatch(d.querySelector('[data-mx-credit-faq]').textContent,/\$50|\$150|USD|CAD/);
   assert.doesNotMatch(black.textContent,/Issued once per UTC calendar month|threshold uses eligible merchandise|before points or store credit/);
   const creditTerms=black.querySelector('.mx-benefit-footnote');
   assert.equal(creditTerms.textContent,'†');
@@ -101,7 +103,7 @@ test('configuration labels are escaped before rendering',() => {
   dom.window.close();
 });
 
-test('currency changes preserve annual selection and keep credit and points benefits in contractual USD',async()=>{
+test('manual currency changes cannot override US geolocation or reset annual membership selection',async()=>{
   const data=config(),original=JSON.stringify(data),dom=setup('/memberships',data,true),w=dom.window,d=w.document;
   try{
     await w.AltaLocale.ready;
@@ -114,8 +116,8 @@ test('currency changes preserve annual selection and keep credit and points bene
     assert.equal(d.querySelector('.mx-card-white'),white);assert.equal(d.querySelector('.mx-card-black'),black);
     assert.equal(white.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'19190');
     assert.equal(black.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'95990');
-    assert.equal(white.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.vip.annual_cents));
-    assert.equal(black.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.elite.annual_cents));
+    assert.equal(white.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.vip.annual_cents,{currency:'USD'}));
+    assert.equal(black.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.elite.annual_cents,{currency:'USD'}));
     assert.equal(white.querySelector('.mx-price-period').textContent,'/ year');
     assert.equal(black.querySelector('.mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
     assert.match(white.querySelector('.mx-features').textContent,/5 points per eligible \$1/);

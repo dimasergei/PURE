@@ -5,20 +5,19 @@
  const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):window.PureDisplayPricing?.formatUsdCents(n,{currency:'CAD'})||'—';
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const currencyBindings=new WeakMap();
+ const visitCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
  function quoteMoney(cents,quote,cadCents){
-  const rate=quote?.pricing?.shipping_policy?.fx?.fx_ppm;
-  const converted=Number.isSafeInteger(cadCents)?cadCents:Number.isSafeInteger(rate)&&rate>0?Math.round(cents*rate/1000000):null;
-  if(!Number.isSafeInteger(converted))return money(cents);
-  const value=window.AltaLocale?.effectiveCurrency==='USD'?usdMoney(cents):cadMoney(converted);
-  return '<span data-cart-quote-usd-cents="'+cents+'" data-cart-quote-cad-cents="'+converted+'">'+value+'</span>';
+  if(!Number.isSafeInteger(cents)||quote?.currency!==visitCurrency())return 'Calculating…';
+  const value=quote.currency==='CAD'?cadMoney(Number.isSafeInteger(cadCents)?cadCents:cents):usdMoney(cents);
+  return '<span data-cart-quote-cents="'+cents+'" data-cart-quote-currency="'+quote.currency+'">'+value+'</span>';
  }
  function bindQuoteCurrency(root){
   currencyBindings.get(root)?.();
   const stop=window.AltaLocale?.onChange?.(()=>{
    if(!root.isConnected){stop?.();currencyBindings.delete(root);return;}
-   root.querySelectorAll('[data-cart-quote-usd-cents]').forEach(target=>{
-    const cents=Number(target.dataset.cartQuoteUsdCents),cadCents=Number(target.dataset.cartQuoteCadCents);
-    target.innerHTML=window.AltaLocale.effectiveCurrency==='USD'?usdMoney(cents):cadMoney(cadCents);
+   root.querySelectorAll('[data-cart-quote-cents]').forEach(target=>{
+    const cents=Number(target.dataset.cartQuoteCents),currency=target.dataset.cartQuoteCurrency;
+    target.textContent=currency!==visitCurrency()?'Calculating…':currency==='USD'?usdMoney(cents):cadMoney(cents);
    });
   });
   if(stop)currencyBindings.set(root,stop);
@@ -185,6 +184,7 @@
      if(!response.ok||!Number.isSafeInteger(result?.total_cents)){
       throw Object.assign(Error(result?.error||'Cart totals are temporarily unavailable.'),{status:response.status});
      }
+     if(result.currency!==visitCurrency())throw Error('Your cart currency could not be verified. Refresh your cart before checkout.');
      return result;
     };
     let data,rejectedCode='';
@@ -231,7 +231,8 @@
     track.innerHTML=nodes.map(([label,price],index)=>'<div class="'+(index===0?'nlc-first-subtotal':label==='Shipping Protection'?'nlc-protection-static':'')+'"><span>'+html(label)+'</span><strong>'+(price<0?'−'+quoteMoney(-price,data):label===shippingLabel&&price===0?'FREE':quoteMoney(price,data))+'</strong></div>').join('');
     for(const target of root.querySelectorAll('[data-nlc-line-total]')){
      const item=items.find(line=>line.key===target.dataset.nlcLineTotal);
-     if(item)target.innerHTML=quoteMoney(Math.round(item.price*100)*item.qty,data);
+     const line=item&&data.pricing?.lines?.find(row=>row.id===item.id&&row.size===item.size&&row.qty===item.qty);
+     if(item)target.innerHTML=Number.isSafeInteger(line?.gross_cents)?quoteMoney(line.gross_cents,data):money(Math.round(item.price*100)*item.qty);
     }
     renderRewards(root,data,country);
     proceed.innerHTML='Proceed to Checkout ('+quoteMoney(data.total_cents,data)+')';

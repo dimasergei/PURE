@@ -26,7 +26,7 @@ test('every static product starts with converted CAD prices, preserved USD input
       assert.equal(new URL(rows[index].querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),variant.size);
     });
     assert.ok(doc.querySelector('img').alt.includes(product.name));assert.ok(doc.querySelector('img').alt.includes(product.variants[0].size));
-    assert.equal(doc.querySelector('caption').textContent,'Catalog prices per unit in CAD');
+    assert.equal(doc.querySelector('caption').textContent,'Catalog prices per unit');
     assert.equal(doc.querySelectorAll('h1').length,1);assert.ok(doc.querySelector('a[href="/shop"]'));assert.ok(doc.querySelector('a[href^="/coas?product="]'));
     assert.doesNotMatch(doc.body.textContent,/in stock|ready to ship|treats|cures/i);dom.window.close();
   }

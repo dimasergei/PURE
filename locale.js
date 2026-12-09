@@ -12,8 +12,8 @@
       searchProducts:"Search products", searchPlaceholder:"Search compounds", categories:"Categories", sortProducts:"Sort products", cart:"Cart", checkout:"Review order",
       orderRequest:"Order request", localSummary:"This is a local order summary. No payment is processed.", name:"Name", email:"Email", organization:"Laboratory or organization",
       researchConfirmation:"I confirm this request is for laboratory research only and not for human consumption.", placeRequest:"Place request",
-      pricesUSD:"Catalog prices in USD", estimateNote:"Converted estimate · based on USD prices", rateUnavailable:"Live rates unavailable · showing USD",
-      displayCurrencyNote:"Converted amounts are estimates based on USD catalog prices.", productSingular:"product", productPlural:"products",
+      pricesUSD:"Catalog prices", estimateNote:"", rateUnavailable:"Prices are temporarily unavailable",
+      displayCurrencyNote:"Your final total is confirmed at checkout.", productSingular:"product", productPlural:"products",
       showMore:"Show more products ({count} remaining)", cartEmpty:"Your cart is empty.", openCart:"Open cart", openCartCount:"Open cart, {count} items",
       each:"each", decrease:"Decrease", increase:"Increase", quantity:"Quantity", selectedDosage:"Selected dosage", perUnit:"per unit", add:"Add",
       subtotal:"Subtotal", shippingNotIncluded:"Shipping not included.", All:"All", "GLP-1 & Metabolic":"GLP-1 & Metabolic",
@@ -29,8 +29,8 @@
       searchProducts:"Rechercher des produits", searchPlaceholder:"Rechercher des composés", categories:"Catégories", sortProducts:"Trier les produits", cart:"Panier", checkout:"Vérifier la commande",
       orderRequest:"Demande de commande", localSummary:"Ceci est un récapitulatif local. Aucun paiement n’est traité.", name:"Nom", email:"Courriel", organization:"Laboratoire ou organisme",
       researchConfirmation:"Je confirme que cette demande concerne uniquement la recherche en laboratoire et non la consommation humaine.", placeRequest:"Envoyer la demande",
-      pricesUSD:"Prix du catalogue en USD", estimateNote:"Estimation convertie · prix de base en USD", rateUnavailable:"Taux en direct indisponibles · affichage en USD",
-      displayCurrencyNote:"Les montants convertis sont indicatifs et basés sur les prix du catalogue en USD.", productSingular:"produit", productPlural:"produits",
+      pricesUSD:"Prix du catalogue", estimateNote:"", rateUnavailable:"Les prix sont temporairement indisponibles",
+      displayCurrencyNote:"Votre total final est confirmé au paiement.", productSingular:"produit", productPlural:"produits",
       showMore:"Afficher plus de produits ({count} restants)", cartEmpty:"Votre panier est vide.", openCart:"Ouvrir le panier", openCartCount:"Ouvrir le panier, {count} articles",
       each:"chacun", decrease:"Diminuer", increase:"Augmenter", quantity:"Quantité", selectedDosage:"Format sélectionné", perUnit:"par unité", add:"Ajouter",
       subtotal:"Sous-total", shippingNotIncluded:"Expédition non incluse.", All:"Tout", "GLP-1 & Metabolic":"GLP-1 et métabolisme",
@@ -46,8 +46,8 @@
       searchProducts:"Buscar productos", searchPlaceholder:"Buscar compuestos", categories:"Categorías", sortProducts:"Ordenar productos", cart:"Carrito", checkout:"Revisar pedido",
       orderRequest:"Solicitud de pedido", localSummary:"Este es un resumen local. No se procesa ningún pago.", name:"Nombre", email:"Correo electrónico", organization:"Laboratorio u organización",
       researchConfirmation:"Confirmo que esta solicitud es únicamente para investigación de laboratorio y no para consumo humano.", placeRequest:"Enviar solicitud",
-      pricesUSD:"Precios del catálogo en USD", estimateNote:"Estimación convertida · precios base en USD", rateUnavailable:"Tipos de cambio no disponibles · mostrando USD",
-      displayCurrencyNote:"Los importes convertidos son estimaciones basadas en los precios del catálogo en USD.", productSingular:"producto", productPlural:"productos",
+      pricesUSD:"Precios del catálogo", estimateNote:"", rateUnavailable:"Los precios no están disponibles temporalmente",
+      displayCurrencyNote:"El total final se confirma al pagar.", productSingular:"producto", productPlural:"productos",
       showMore:"Mostrar más productos ({count} restantes)", cartEmpty:"Su carrito está vacío.", openCart:"Abrir carrito", openCartCount:"Abrir carrito, {count} artículos",
       each:"cada uno", decrease:"Disminuir", increase:"Aumentar", quantity:"Cantidad", selectedDosage:"Tamaño seleccionado", perUnit:"por unidad", add:"Añadir",
       subtotal:"Subtotal", shippingNotIncluded:"Envío no incluido.", All:"Todos", "GLP-1 & Metabolic":"GLP-1 y metabolismo",
@@ -268,12 +268,12 @@
   const countrySeed=document.documentElement.getAttribute("data-pure-display-country");
   let detectedCountry=typeof countrySeed==="string"&&/^[A-Z]{2}$/.test(countrySeed)?countrySeed:null;
   let suggestedCurrency=detectedCountry==="US"?"USD":defaultCurrency,welcome=null;
-  const storedCurrency = read("ap-currency", "");
-  // A previous USD selection cannot precede this visit's trusted country hint.
-  // Non-USD preferences remain available through the currency selector.
-  let preference = storedCurrency === "USD" || read("ap-currency-mode", "") === "auto" ? "auto" : currencyPattern.test(storedCurrency) ? "manual" : "auto";
-  if(storedCurrency === "USD"){write("ap-currency-mode","auto");write("ap-currency",suggestedCurrency);}
-  let currency = preference === "manual" ? storedCurrency : suggestedCurrency;
+  // Currency is automatic for every visit. A stale preference, browser language,
+  // shipping address, or cross-tab event cannot override the detected country.
+  let preference = "auto";
+  let currency = suggestedCurrency;
+  write("ap-currency-mode", "auto");
+  write("ap-currency", currency);
   let language = languages.includes(read("ap-language", "en")) ? read("ap-language", "en") : "en";
   let rateData = null, rateRequest = null, loadingRates = false, expiryTimer = 0;
   const listeners = new Set(), boundControls = new WeakSet(), controlOptions = new WeakMap();
@@ -288,14 +288,15 @@
   const published = window.PureDisplayPricing;
   const reference = published?.version === "pure-display-pricing-v1" && published.base === "USD" && published.defaultCurrency === "CAD" ? published.reference : null;
   const publishedCadRate = reference && Number.isFinite(reference.usdToCad) && reference.usdToCad > 0 && reference.usdToCad < 100 && /^\d{4}-\d{2}-\d{2}$/.test(reference.rateDate) && Number.isFinite(Date.parse(reference.rateDate+"T00:00:00Z")) && Date.parse(reference.rateDate+"T00:00:00Z") <= Date.now() ? reference.usdToCad : null;
-  const effectiveCurrency = () => currency === "USD" && detectedCountry !== "US" ? defaultCurrency : currency;
+  const effectiveCurrency = () => detectedCountry === "US" ? "USD" : defaultCurrency;
   // CAD catalog prices share one published reference with static markup,
   // search filters and structured data. Live rates remain available for other
   // selected currencies, or when the published Canadian reference is absent.
   const rateFor = code => code === "USD" ? 1 : code === "CAD" && publishedCadRate ? publishedCadRate : validRates() && Number.isFinite(rateData.rates[code]) && rateData.rates[code] > 0 ? rateData.rates[code] : null;
-  const noteText = () => effectiveCurrency() === "USD" ? copy("usd") : rateFor(effectiveCurrency()) ? copy("estimate",{code:effectiveCurrency()}) : copy(loadingRates?"loading":"unavailable",{code:effectiveCurrency()});
+  const noteText = () => effectiveCurrency() === "USD" ? copy("usd") : "";
   const statusText = () => {
     let text=noteText();
+    if(effectiveCurrency()==="CAD")return text;
     if(effectiveCurrency()!=="USD"&&rateFor(effectiveCurrency())){
       const live=!(effectiveCurrency()==="CAD"&&publishedCadRate)&&validRates()&&Number.isFinite(rateData.rates[effectiveCurrency()]);
       const date=new Intl.DateTimeFormat(locales[language],{dateStyle:"medium",timeZone:"UTC"}).format(new Date((live?rateData.date:reference.rateDate)+"T12:00:00Z"));
@@ -339,7 +340,7 @@
     const code=effectiveCurrency(),value=formatValue(cents,code,options);
     const unavailable=value==="—",local=code!=="USD"&&code!=="CAD";
     const base=formatValue(cents,"USD",options);
-    const title=unavailable?copy("unavailable",{code}):local?copy("base")+": "+base:"";
+    const title=unavailable?(code==="CAD"?copy("unavailable",{code:""}).trim():copy("unavailable",{code})):local?copy("base")+": "+base:"";
     return {base,local,value,title,label:title};
   }
   function markedPrice(cents, options={}, base="USD"){
@@ -352,7 +353,7 @@
   }
   const price=(usdCents,options={})=>markedPrice(usdCents,options,"USD");
   const priceFromCad=(cadCents,options={})=>markedPrice(cadCents,options,"CAD");
-  const currencyCode = () => '<span class="pure-currency-code" data-display-currency="code">'+escape(effectiveCurrency())+'</span>';
+  const currencyCode = () => '<span class="pure-currency-code" data-display-currency="code">'+(effectiveCurrency()==='USD'?'USD':'')+'</span>';
   const estimateNote = () => '<span class="pure-currency-note" data-display-currency="note">'+escape(noteText())+'</span>';
   const priceSelector = '[data-usd-cents],[data-cad-cents],[data-display-currency="code"],[data-display-currency="note"]';
   function updatePrice(node){
@@ -367,28 +368,30 @@
       if(parts.title){if(node.title!==parts.title)node.title=parts.title;if(node.getAttribute("aria-label")!==parts.label)node.setAttribute("aria-label",parts.label);}
       else{node.removeAttribute("title");node.removeAttribute("aria-label");}
     }else{
-      const text=node.dataset.displayCurrency==="code"?effectiveCurrency():noteText();
+      const text=node.dataset.displayCurrency==="code"?(effectiveCurrency()==="USD"?"USD":""):noteText();
       if(node.textContent!==text)node.textContent=text;
     }
   }
   function refreshPrices(root=document){
     if(!document?.documentElement)return;
     document.documentElement.dataset.displayCurrency=effectiveCurrency();
+    const countryOnly='[data-us-only],[data-non-us-only]';
+    const updateVisibility=node=>{node.hidden=node.hasAttribute('data-us-only')?detectedCountry!=="US":detectedCountry==="US";};
+    if(root?.nodeType===1&&root.matches(countryOnly))updateVisibility(root);
+    root?.querySelectorAll?.(countryOnly).forEach(updateVisibility);
     if(root?.nodeType===1&&root.matches(priceSelector))updatePrice(root);
     root?.querySelectorAll?.(priceSelector).forEach(updatePrice);
   }
   function updateControls(){
-    const automatic=copy("automatic")+" ("+suggestedCurrency+")";
-    let names;try{names=new Intl.DisplayNames([locales[language]],{type:"currency"});}catch{}
-    const available=currencies.includes(currency)?currencies:[...currencies,currency];
-    const options='<option value="auto">'+escape(automatic)+'</option>'+available.map(code=>'<option value="'+code+'"'+(!currencies.includes(code)||(code==="USD"&&detectedCountry!=="US")?' disabled':'')+'>'+escape(code+" · "+(names?.of(code)||code)+(!currencies.includes(code)?" ("+copy("saved")+")":""))+'</option>').join("");
+    // Retired controls may remain in an older cached page shell. Keep them from
+    // offering a currency that cannot be used for this visitor's checkout.
     document.querySelectorAll('[data-currency-select],#currency-select').forEach(select=>{
-      if(controlOptions.get(select)!==options){select.innerHTML=options;controlOptions.set(select,options);}
-      select.value=preference==="auto"?"auto":currency;
-      if(!boundControls.has(select)){select.addEventListener("change",event=>setCurrency(event.target.value));boundControls.add(select);}
+      select.disabled=true;
+      const host=select.closest('.ap-mobile-menu-currency,.pure-currency-control');
+      if(host)host.hidden=true;
+      else select.hidden=true;
     });
-    document.querySelectorAll('[data-currency-control-label]').forEach(node=>{const text=copy("label");if(node.textContent!==text)node.textContent=text;});
-    document.querySelectorAll('[data-currency-status],#currency-status:not([data-display-currency])').forEach(node=>{const text=statusText();if(node.textContent!==text)node.textContent=text;});
+    document.querySelectorAll('[data-currency-status],#currency-status:not([data-display-currency])').forEach(node=>{const text=noteText();if(node.textContent!==text)node.textContent=text;});
   }
   const notify = reason => {
     updateControls();refreshPrices();
@@ -434,11 +437,10 @@
     return rateRequest;
   }
   async function setCurrency(next){
-    if(next!=="auto"&&!currencies.includes(next))return;
-    if(next==="USD"&&detectedCountry!=="US")return;
-    preference=next==="auto"?"auto":"manual";
-    currency=preference==="auto"?suggestedCurrency:next;
-    write("ap-currency-mode",preference);write("ap-currency",currency);
+    // Kept for older consumers, but location is the sole currency selector.
+    if(next!=="auto")return;
+    preference="auto";currency=suggestedCurrency;
+    write("ap-currency-mode","auto");write("ap-currency",currency);
     notify("currency");
     if(currency!=="USD")await loadRates();
   }
@@ -454,8 +456,8 @@
       }
       suggestedCurrency=detectedCountry==="US"?"USD":defaultCurrency;
       currencies=supported;
-      if(!currencies.includes(currency)){preference="auto";write("ap-currency-mode","auto");}
-      if(preference==="auto")currency=suggestedCurrency;
+      preference="auto";currency=suggestedCurrency;
+      write("ap-currency-mode","auto");write("ap-currency",currency);
       notify("currency");
     }catch{updateControls();refreshPrices();}
   }
@@ -490,14 +492,13 @@
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currency!=="USD"&&!validRates()){notify("rates");loadRates(true);}});
   window.addEventListener("storage",event=>{
     if(!["ap-currency","ap-currency-mode"].includes(event.key))return;
-    const saved=read("ap-currency","");preference=read("ap-currency-mode","")==="auto"||saved==="USD"&&detectedCountry!=="US"?"auto":currencies.includes(saved)?"manual":"auto";currency=preference==="auto"?suggestedCurrency:saved;
-    if(saved==="USD"&&detectedCountry!=="US"){write("ap-currency-mode","auto");write("ap-currency",defaultCurrency);}
-    notify("currency");if(currency!=="USD")loadRates();
+    preference="auto";currency=suggestedCurrency;
+    write("ap-currency-mode","auto");write("ap-currency",currency);
+    notify("currency");
   });
   const countryReady=loadCountry();
   window.AltaLocale.countryReady=countryReady;
   Object.defineProperty(window.AltaLocale,"welcome",{get:()=>welcome});
-  // Automatic waits for the country hint before fetching rates, so known USD
-  // visitors need no conversion request. Manual non-USD choices can load now.
-  window.AltaLocale.ready=Promise.all([countryReady.then(()=>currency!=="USD"?loadRates():false),preference==="manual"&&currency!=="USD"?loadRates():false]);
+  // Wait for the location hint; US visitors need no conversion request.
+  window.AltaLocale.ready=countryReady.then(()=>currency!=="USD"?loadRates():false);
 })();

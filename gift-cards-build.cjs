@@ -6,7 +6,7 @@ const shell = fs.readFileSync(path.join(out, 'shop.html'), 'utf8');
 const main = /<main id="ap-main"[^>]*>[\s\S]*?<\/main>/;
 if (!main.test(shell)) throw new Error('Gift card page requires the storefront shell.');
 const title = 'Gift Cards | PURE';
-const description = 'Send a digital PURE gift card, choose its delivery date, or claim your gift as account credit.';
+const description = 'Check PURE gift card availability, choose a preferred delivery date, or claim an existing gift as account credit.';
 const canonical = 'https://getpurelabs.com/gift-cards';
 const html = shell
   .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
@@ -16,7 +16,7 @@ const html = shell
   .replace('href="#ap-main"', 'href="#pure-gift-main"')
   .replace(main, () => fs.readFileSync('lib/templates/gift-cards.html', 'utf8'))
   .replace('</head>', '<link rel="stylesheet" href="/gift-cards.css?v=2"></head>')
-  .replace('</body>', '<script src="/gift-cards.js?v=2"></script></body>');
+  .replace('</body>', '<script src="/gift-cards.js?v=20261209-currency"></script></body>');
 fs.writeFileSync(path.join(out, 'gift-cards.html'), html);
 const adminPath = path.join(out, 'admin-orders.html');
 const admin = fs.readFileSync(adminPath, 'utf8');

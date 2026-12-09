@@ -40,9 +40,9 @@ test('active paid member sees no membership add-on prompt',()=>{
  try{assert.equal(env.box.hidden,true);assert.equal(env.box.querySelector('[data-pm-add]'),null);}finally{env.dom.window.close();}
 });
 
-test('membership offers use the signed Canadian estimate unless the visitor is detected in the US',()=>{
+test('membership offers use exact native Canadian quote amounts for non-US visitors',()=>{
  for(const country of [null,'CA','GB']){
-  const env=render({...quote,pricing:{shipping_policy:{fx:{fx_ppm:1400000}}}},{},country);
+  const env=render({...quote,currency:'CAD',membership_offer:{plans:{vip:{total_savings_cents:2590}}},pricing:{fx_ppm:1400000}},{},country);
   try{
    assert.equal(env.box.querySelector('[data-pm-add]').textContent,'Add PURE WHITE · $27.99');
    assert.equal(env.box.querySelector('h3').textContent,'Save $25.90 on this order');
@@ -50,8 +50,8 @@ test('membership offers use the signed Canadian estimate unless the visitor is d
   }finally{env.dom.window.close();}
  }
 });
-test('an offer without a signed quote rate uses the published Canadian reference by default',()=>{
+test('a stale USD offer cannot appear as a payable Canadian price',()=>{
  const env=render(quote,{},null);
- try{assert.equal(env.box.querySelector('[data-pm-add]').textContent,'Add PURE WHITE · $28.46');}
+ try{assert.equal(env.box.querySelector('[data-pm-add]').textContent,'Add PURE WHITE · Calculating…');}
  finally{env.dom.window.close();}
 });

@@ -17,27 +17,34 @@ const catalog=Array.from({length:5},(_,index)=>({
 })).concat({id:'bac-3',name:'Reconstitution Solution',category:'supplies',group:'Supplies',variants:[{size:'3 mL',price:14.95}]});
 const items=catalog.slice(0,4).map(product=>({id:product.id,size:product.variants[0].size,qty:1}));
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+const nativeMoney=(cents,currency='CAD')=>new Intl.NumberFormat(currency==='CAD'?'en-CA':'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(cents/100);
+const fx={source:'PURE published catalog',series:'PURE_CAD_CATALOG_V1',fx_ppm:Math.round(displayPricing.reference.usdToCad*1000000),rate_date:displayPricing.reference.rateDate,token:'fixture-published-price'};
 
-function setup(t,{draft,respond,withLocale=false,plan='vip',signedIn=true}={}){
+function setup(t,{draft,respond,withLocale=false,plan='vip',signedIn=true,country='CA'}={}){
   const dom=new JSDOM('<main id="root"></main>',{url:'https://pure.example/fixture',runScripts:'outside-only'});
   const w=dom.window,root=w.document.getElementById('root'),calls=[],navigated=[];
   t.after(()=>w.close());
   if(draft)w.localStorage.setItem(draftKey,JSON.stringify(draft));
   const membership={plan,invoice_id:'fixture-member-invoice'};
   const auth={auth:{getSession:async()=>({data:{session:signedIn?{access_token:token}:null}})}};
-  const quote=selection=>pricing.quote(selection,catalog,{membership});
+  const currency=country==='US'?'USD':'CAD';
+  const quote=selection=>pricing.quote(selection,catalog,{membership,currency,fx});
   w.fetch=async(url,options)=>{
     const display=displayLocaleResponse(url);
-    if(display)return display;
+    if(display){
+      if(String(url).includes('display_locale=country'))return {ok:true,status:200,json:async()=>({...await display.json(),country,suggested_currency:currency})};
+      return display;
+    }
     const body=options?.body?JSON.parse(options.body):null;
     const call={url,body,options};
     calls.push(call);
     const result=respond&&await respond(call);
     if(result)return result;
-    return {ok:true,json:async()=>body?quote(body.items):{catalog,member_plan:plan,terms:pricing.terms}};
+    return {ok:true,json:async()=>body?quote(body.items):{catalog,member_plan:plan,terms:{...pricing.terms,currency}}};
   };
   w.AltaStore={catalog,product:id=>catalog.find(product=>product.id===id),image:()=>'/assets/fixture.webp'};
   displayLocaleResponse.install(w);
+  w.AltaLocale={country};
   if(withLocale)w.eval(localeSource);
   w.eval(builderSource);
   const find=selector=>root.querySelector(selector);
@@ -61,7 +68,7 @@ test('member builder accepts four different compounds and gates the dedicated ch
   assert.deepEqual(calls.find(call=>call.body).body,{action:'quote',mode:'member_stack',items});
   assert.equal(find('[data-add="compound-4"]').disabled,true);
   assert.equal(root.querySelectorAll('.nl-builder-slot.is-selected').length,4);
-  assert.ok(find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(32492)));
+  assert.equal(find('.nl-price-total strong').textContent,nativeMoney(env.quote(items).total_cents));
   find('[data-checkout]').click();
   assert.deepEqual(navigated,['/checkout?member_stack=1']);
   assert.ok(calls.filter(call=>call.body).every(call=>call.body.action==='quote'));
@@ -74,7 +81,7 @@ test('a BLACK stack presents the verified 40% and included shipping for one purc
   assert.match(find('.nl-builder-benefits').textContent,/ExpressUS shipping included/);
   assert.match(find('.nl-builder-terms').textContent,/individual purchase/);
   assert.doesNotMatch(root.textContent,/minimum delivery|paid month|automatic renewal|cancel anytime/i);
-  assert.ok(find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(24368)));
+  assert.equal(find('.nl-price-total strong').textContent,nativeMoney(env.quote(items).total_cents));
   assert.match(find('.nl-price-list').textContent,/Reconstitution Solution 3mLIncluded/);
   find('[data-checkout]').click();
   assert.deepEqual(navigated,['/checkout?member_stack=1']);
@@ -118,16 +125,17 @@ test('a late quote for an earlier strength cannot overwrite current pricing',asy
   for(const item of items)env.find('[data-add="'+item.id+'"]').click();
   env.find('[data-id="compound-0"][data-size="10 mg"]').click();
   await settle();
-  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(38891)));
+  const updated=items.map((item,index)=>index===0?{...item,size:'10 mg'}:item);
+  assert.equal(env.find('.nl-price-total strong').textContent,nativeMoney(env.quote(updated).total_cents));
   resolveFirst({ok:true,json:async()=>env.quote(items)});
   await settle();
-  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(38891)));
+  assert.equal(env.find('.nl-price-total strong').textContent,nativeMoney(env.quote(updated).total_cents));
   assert.equal(env.find('[data-checkout]').disabled,false);
 });
 
 test('an inconsistent server quote fails closed for mode, price, tier, or delivery',async t=>{
   for(const badQuote of [
-    {mode:'subscription'},{total_cents:0},{member_plan:'elite'},{shipping_speed:'express'}
+    {mode:'subscription'},{total_cents:0},{member_plan:'elite'},{shipping_speed:'express'},{currency:'USD'},{currency:'EUR'},{discount_cents:-1},{subtotal_cents:1}
   ]){
     const env=setup(t,{draft:{lines:items},respond:call=>call.body?{ok:true,json:async()=>({...env.quote(call.body.items),...badQuote})}:null});
     await env.mount();
@@ -157,7 +165,7 @@ test('the active session supplies authorization for both the member catalog and 
   assert.equal(env.calls[0].options.method,'GET');
   assert.equal(env.calls[1].options.method,'POST');
   assert.ok(env.calls.every(call=>call.options.headers.Authorization==='Bearer '+token&&call.options.cache==='no-store'));
-  assert.ok(env.find('.nl-price-total').textContent.includes(displayPricing.formatUsdCents(32492)));
+  assert.equal(env.find('.nl-price-total strong').textContent,nativeMoney(env.quote(items).total_cents));
 });
 
 test('missing and expired sessions do not expose member products or retry without authorization',async t=>{
@@ -174,7 +182,7 @@ test('missing and expired sessions do not expose member products or retry withou
   assert.equal(denied.find('[data-product]'),null);
 });
 
-test('changing display currency preserves member selections, filter, focus and canonical USD quote',async t=>{
+test('saved currency overrides cannot change native Canadian quotes or member selections and focus',async t=>{
   const env=setup(t,{draft:{lines:items},withLocale:true}),{w,find,calls}=env;
   await env.mount();
   find('[data-id="compound-0"][data-size="10 mg"]').click();
@@ -187,8 +195,11 @@ test('changing display currency preserves member selections, filter, focus and c
   const selected=find('[data-id="compound-0"][data-size="10 mg"]');
   const draft=w.localStorage.getItem(draftKey);
   const quoteCount=calls.filter(call=>call.body).length;
-  const total=find('.nl-price-total [data-usd-cents]');
-  assert.equal(total.dataset.usdCents,'38891');
+  const total=find('.nl-price-total strong');
+  const updated=items.map((item,index)=>index===0?{...item,size:'10 mg'}:item);
+  const expected=nativeMoney(env.quote(updated).total_cents);
+  assert.equal(total.textContent,expected);
+  assert.equal(total.querySelector('[data-usd-cents]'),null);
   await w.AltaLocale.setCurrency('CAD');
   assert.equal(find('#pure-member-stack-search'),search);
   assert.equal(w.document.activeElement,search);
@@ -196,35 +207,61 @@ test('changing display currency preserves member selections, filter, focus and c
   assert.equal(find('[data-group="Category A"]').getAttribute('aria-pressed'),'true');
   assert.equal(find('[data-id="compound-0"][data-size="10 mg"]'),selected);
   assert.equal(selected.getAttribute('aria-pressed'),'true');
-  assert.equal(find('.nl-price-total [data-usd-cents]'),total);
-  assert.equal(total.dataset.usdCents,'38891');
-  assert.equal(total.textContent,displayPricing.formatUsdCents(38891));
+  assert.equal(find('.nl-price-total strong'),total);
+  assert.equal(total.textContent,expected);
   await w.AltaLocale.setCurrency('USD');
-  assert.equal(find('.nl-price-total [data-usd-cents]'),total);
-  assert.match(total.textContent,/388\.91/);
+  assert.equal(find('.nl-price-total strong'),total);
+  assert.equal(total.textContent,expected);
+  assert.doesNotMatch(env.root.textContent,/CAD|USD|CA\$|C\$/);
   assert.equal(w.localStorage.getItem(draftKey),draft);
   assert.equal(calls.filter(call=>call.body).length,quoteCount);
   assert.equal(find('[data-checkout]').disabled,false);
 });
 
-test('standalone research review uses converted CAD or a placeholder when locale is absent',async t=>{
- for(const helper of [true,false])await t.test(helper?'published reference':'missing reference',async()=>{
+test('standalone review formats verified native totals once without Canadian currency labels',async t=>{
+ for(const [country,currency] of [['CA','CAD'],['GB','CAD'],['US','USD'],[null,'CAD']])await t.test(country||'missing geo helper',async()=>{
   const {window:w}=new JSDOM('<section id="review"></section>',{url:'https://pure.example/research-checkout',runScripts:'outside-only'});
   try{
-   if(helper)displayLocaleResponse.install(w);
+   if(country)w.AltaLocale={country};
    w.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'one_time',lines:items}));
    const requests=[];
    w.fetch=async(url,options)=>{
     requests.push(JSON.parse(options.body));
-    return {ok:true,json:async()=>({currency:'USD',subtotal_cents:4000,discount_cents:0,total_cents:4000,one_time_available:true,
+    return {ok:true,json:async()=>({currency,subtotal_cents:4000,discount_cents:0,total_cents:4000,one_time_available:true,
      lines:items.map((item,index)=>({...item,name:'Compound '+index,unit_price_cents:1000,line_total_cents:1000}))})};
    };
    w.eval(fs.readFileSync('research-checkout-client.js','utf8'));
    const review=w.document.getElementById('review');
    await w.ResearchCheckout.render(review,null,{store:{addItems(){}}});
-   assert.ok(review.querySelector('.rc-due').textContent.includes(helper?displayPricing.formatUsdCents(4000):'—'));
-   assert.match(review.querySelector('.rc-due').textContent,/CAD/);assert.doesNotMatch(review.textContent,/USD|CA\$|C\$/);
+   assert.ok(review.querySelector('.rc-due').textContent.includes(nativeMoney(4000,currency)));
+   assert.doesNotMatch(review.textContent,/CAD|CA\$|C\$/);
+   if(currency==='CAD')assert.doesNotMatch(review.textContent,/USD/);
+   else assert.match(review.querySelector('.rc-due').textContent,/USD/);
    assert.equal(requests.length,1);assert.deepEqual(requests[0],{action:'quote',items,mode:'one_time'});
   }finally{w.close();}
  });
+});
+
+test('US Member Stack quotes remain native US amounts only for detected US visitors',async t=>{
+ const env=setup(t,{draft:{lines:items},country:'US',withLocale:true});
+ await env.mount();
+ assert.equal(env.find('.nl-price-total strong').textContent,nativeMoney(env.quote(items).total_cents,'USD'));
+ assert.equal(env.find('[data-checkout]').disabled,false);
+ assert.equal(env.w.AltaLocale.country,'US');
+});
+
+test('a stale dollar quote cannot become a payable Canadian research review',async()=>{
+ const {window:w}=new JSDOM('<section id="review"></section>',{url:'https://pure.example/research-checkout',runScripts:'outside-only'});
+ try{
+  w.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'one_time',lines:items}));
+  w.AltaLocale={country:'CA'};
+  w.fetch=async()=>({ok:true,json:async()=>({currency:'USD',subtotal_cents:4000,discount_cents:0,total_cents:4000,one_time_available:true,lines:items})});
+  w.eval(fs.readFileSync('research-checkout-client.js','utf8'));
+  const review=w.document.getElementById('review');
+  await w.ResearchCheckout.render(review,null,{store:{addItems(){throw Error('must not add stale quote');}}});
+  assert.equal(review.querySelector('.rc-due'),null);
+  assert.equal(review.querySelector('[data-rc-checkout]'),null);
+  assert.match(review.querySelector('[role="alert"]').textContent,/review this selection/);
+  assert.doesNotMatch(review.textContent,/CAD|USD|CA\$/);
+ }finally{w.close();}
 });

@@ -60,7 +60,7 @@
   try{[data]=await Promise.all([checkoutApi(),locale?.countryReady]);}catch(err){root.replaceChildren(el('p','nlx-error',err.message));return;}
   const {paymentKind,usdcNetwork,usdcNetworkOptions}=window.DirectCheckout;
   const guestMethodIds=new Set(data.guest_methods||[]);
-  const paymentMethods=(data.methods||[]).filter(m=>paymentKind(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
+  const paymentMethods=(data.methods||[]).filter(m=>window.DirectCheckout.methodForVisit(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
   if(guest&&!paymentMethods.length){const link=el('a','','Sign in to check out');link.href=signIn;root.replaceChildren(el('p','nlx-error','Guest checkout is temporarily unavailable.'),link);return;}
   const preferred=paymentMethods.find(m=>m.id===(options.method||params.get('method')));
   const walletPreference=!guest&&['apple','google'].includes(params.get('wallet'))?params.get('wallet'):null;
@@ -114,7 +114,7 @@
   const summaryToggle=()=>stepActions&&view('[data-nlx-action-total]',stepActions);
   function updateActionTotal(){
    if(!stepActions||!isMobile())return;
-   view('[data-nlx-action-currency]',stepActions).textContent=displayCurrency();
+   view('[data-nlx-action-currency]',stepActions).textContent=window.DirectCheckout.currencyLabel(displayCurrency());
    view('[data-nlx-action-amount]',stepActions).textContent=currentPreview?currentMoney(currentPreview.total_cents,true):loadingPreview?'Calculating…':'—';
   }
   function setSummaryOpen(open,focus=false){
@@ -174,7 +174,7 @@
    return {id,size,qty};
   });
   const shippingCountry=()=>form.elements.country?.value||state.shippingData?.country||state.country;
-  const paymentCurrency=()=>state.paymentKind==='interac'?'CAD':'USD';
+  const paymentCurrency=()=>window.DirectCheckout.expectedCurrency(selectedMethod());
   const displayCurrency=()=>window.DirectCheckout.displayCurrency({currency:paymentCurrency()});
   const currentMoney=(value,total=false)=>Number.isSafeInteger(value)&&currentPreview?.currency===paymentCurrency()?window.DirectCheckout.displayMoney(value,currentPreview,{total}):'Calculating…';
   function usdDisplay(value){
@@ -234,8 +234,8 @@
     note:state.note,method_id:selectedMethod()?.id,
     points:0,credit_cents:0,coupon:state.coupon,
     delivery:selection(),checkout_version:data.config.version,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
-    ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
-    ...(state.paymentKind!=='interac'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})
+    ...(paymentCurrency()==='CAD'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
+    ...(paymentCurrency()==='USD'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})
   });
   async function fetchPreview(coupon,current){
    const addr=shippingCountry();
@@ -247,17 +247,17 @@
      body:JSON.stringify({items:checkoutItems(),
        ...(guest?{guest:true}:{}),
        method_id:selectedMethod()?.id||null,coupon,delivery:selection(),country:addr,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
-       ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
-       ...(state.paymentKind!=='interac'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})})});
+       ...(paymentCurrency()==='CAD'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
+       ...(paymentCurrency()==='USD'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})})});
    const result=await res.json().catch(()=>null);
    if(current!==quoteVersion||onePayment||lastPlaced)return null;
    if(recoverEmptyCart())return null;
    if(!res.ok||!Number.isSafeInteger(result?.total_cents))throw Object.assign(Error(result?.error||'Could not calculate final total.'),{status:res.status});
-   if(result.currency!==paymentCurrency()||result.request_only===true||state.paymentKind==='interac'&&(!result.fx_quote||!Number.isSafeInteger(result.pricing?.fx_ppm)||result.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
+   if(result.currency!==paymentCurrency()||result.request_only===true||paymentCurrency()==='CAD'&&(!result.fx_quote||!Number.isSafeInteger(result.pricing?.fx_ppm)||result.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
    if(result.currency==='USD'&&result.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
-      (typeof result.shipping_fx_quote!=='string'||!result.shipping_fx_quote||!Number.isSafeInteger(result.total_cad_cents)))throw Error('The CAD shipping estimate could not be verified. Refresh your order total.');
-   if(state.paymentKind==='interac')state.fxQuote=result.fx_quote;
-   if(state.paymentKind!=='interac')state.shippingFxQuote=result.shipping_fx_quote||null;
+      (typeof result.shipping_fx_quote!=='string'||!result.shipping_fx_quote||!Number.isSafeInteger(result.total_cad_cents)))throw Error('The shipping amount could not be verified. Refresh your order total.');
+   if(result.currency==='CAD')state.fxQuote=result.fx_quote;else state.fxQuote=null;
+   state.shippingFxQuote=result.currency==='USD'?result.shipping_fx_quote||null:null;
    state.coupon=result.requested_coupon||(result.automatic_partner_offer?'':result.pricing?.affiliate_code||result.pricing?.coupon_code||'');saveCoupon(state.coupon);
    currentPreview=result;return result;
   }
@@ -279,7 +279,7 @@
    for(const x of fees)counts.push([x.label,x.amount_cents]);
    if(!p&&ships&&!fees.length)counts.push(['Shipping and add-ons',ships]);
    if(p?.tax_cents)counts.push(['Tax',p.tax_cents]);
-   counts.push([paymentCurrency()==='USD'&&displayCurrency()==='CAD'?'Estimated total (CAD)':'Total ('+displayCurrency()+')',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
+   counts.push([displayCurrency()==='USD'?'Total (USD)':'Total',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
    return counts;
   }
   function wireDisclosures(scope){
@@ -302,7 +302,7 @@
   }
   function renderSummary(){
    const items=snapshotCart();
-   view('.nlx-summary-head h2',detail).textContent='Order Summary · '+displayCurrency();
+   view('.nlx-summary-head h2',detail).textContent='Order Summary'+(displayCurrency()==='USD'?' · USD':'');
    const bonuses=currentPreview?.pricing?.bogo_campaign?.free_units||[];
    const gifts=currentPreview?.pricing?.bundled_items||[];
    let itemCount=gifts.reduce((sum,gift)=>sum+(gift.qty||1),0);
@@ -324,7 +324,7 @@
      const member=currentPreview.pricing.membership_addon;
      view('[data-nlx-products]',detail).insertAdjacentHTML('beforeend','<div class="nlx-product nlx-membership-line"><button type="button" class="nlx-remove" data-nlx-remove-membership aria-label="Remove membership">×</button><div class="nlx-product-name"><strong>'+esc(member.name)+'</strong><span class="nlx-membership-period">'+esc(member.period==='monthly'?'First month':'Annual')+'</span></div><strong class="nlx-product-price">'+currentMoney(member.fee_cents)+'</strong></div>');
    }
-   const cadEstimate=paymentCurrency()==='USD'&&displayCurrency()==='CAD';
+   const cadEstimate=false;
    view('[data-nlx-totals]',detail).innerHTML=currentPreview?moneyLines().map(([n,v],index,rows)=>{const total=index===rows.length-1;return '<div class="'+(total?'nlx-grand':'')+'"'+(total&&cadEstimate?' data-nlx-cad-estimate':'')+'><span>'+esc(n)+'</span><strong>'+currentMoney(v,total)+'</strong></div>';}).join(''):'<p role="status">Calculating your order total…</p>';
    if(!guest)window.PureMembershipCheckout?.offer(view('[data-pure-membership-offer]',detail),currentPreview,data.terms?.conversion,{
      onAdd:addon=>{
@@ -335,7 +335,7 @@
    });
    const removeMember=view('[data-nlx-remove-membership]',detail);
    if(removeMember)removeMember.onclick=()=>{state.membershipAddon=null;sessionStorage.removeItem('pure-checkout-membership-item-v1');invalidate();renderSummary();void refresh();};
-   const balances=view('[data-nlx-points]',detail),hasBalance=!guest&&((data.balances?.points||0)>0||(data.balances?.credit_cents||0)>0);balances.hidden=!hasBalance;balances.innerHTML=hasBalance?'<span>Available: '+Math.max(0,data.balances.points||0)+' points · '+usd(data.balances.credit_cents||0)+' store credit.</span>'+(state.paymentKind==='interac'?'<span>USD points and store credit cannot be applied to an Interac payment. Choose Card or Crypto to use these balances.</span>':'<a href="/checkout?balance=1">Use existing balance →</a>'):'';
+   const balances=view('[data-nlx-points]',detail),hasBalance=!guest&&((data.balances?.points||0)>0||(data.balances?.credit_cents||0)>0);balances.hidden=!hasBalance;balances.innerHTML=hasBalance?(paymentCurrency()==='CAD'?'<span>Points and store credit are unavailable for this payment.</span>':'<span>Available: '+Math.max(0,data.balances.points||0)+' points · '+usdDisplay(data.balances.credit_cents||0)+' store credit.</span><a href="/checkout?balance=1">Use existing balance →</a>'):'';
    view('[data-nlx-quote-note]',detail).textContent=currentPreview?window.DirectCheckout.paymentDisclosure(currentPreview):'';
    view('[data-nlx-remove-coupon]',detail).hidden=!state.coupon;
    const coupon=view('[name=sidebar_coupon]',detail);if(document.activeElement!==coupon)coupon.value=state.coupon;
@@ -539,19 +539,19 @@
    const amount=view('[data-nlx-wallet-amount]',form);if(amount)amount.textContent=state.paymentKind==='interac'?'Select Card to use a wallet':currentMoney(currentPreview?.total_cents,true);
      }
   function paymentLayout(){
-   const paymentKinds=guest?[...new Set(paymentMethods.filter(method=>method.countries?.includes(shippingCountry())).map(paymentKind))]:['card','crypto',...(paymentMethods.some(m=>paymentKind(m)==='interac')?['interac']:[])];
+   const paymentKinds=guest?[...new Set(paymentMethods.filter(method=>method.countries?.includes(shippingCountry())).map(paymentKind))]:['card',...(window.DirectCheckout.visitorCurrency()==='USD'?['crypto']:[]),...(paymentMethods.some(m=>paymentKind(m)==='interac')?['interac']:[])];
    const rows=paymentKinds.map(key=>{
     const eligible=availableMethods(key),available=eligible.length>0,method=eligible[0]||paymentMethods.find(m=>paymentKind(m)===key);
     const network=key==='crypto'?usdcNetwork(method?.native_provider):null;
     const networkChoice=network&&eligible.length>1?'<label>USDC network<select data-nlx-crypto-network>'+usdcNetworkOptions(eligible,state.cryptoMethodId)+'</select></label>':'';
-    const description=key==='interac'?'Pay in Canadian dollars by Interac e-Transfer. Your final CAD total is shown before you place the order. Receiving details and your payment reference appear immediately afterward.':key==='card'&&method?.native_provider==='pure_gateway'
+    const description=key==='interac'?'Pay by Interac e-Transfer. Your final total is shown before you place the order. Receiving details and your payment reference appear immediately afterward.':key==='card'&&method?.native_provider==='pure_gateway'
      ? 'Pay securely by card on our encrypted payment page. Your order is confirmed once the payment clears.'
      : key==='card'
      ? 'Secure card-to-crypto checkout. The provider displays its fees, conversion rate and final charge before you pay. Available cards and digital wallets depend on your country, device and provider eligibility.'
      : networkChoice?'Pay native USDC from a compatible browser wallet. Use USDC and the gas token for your selected network.'
      : network?'Pay USDC directly on '+network.label+' from a compatible browser wallet. You need USDC and '+network.gas+' for gas. Review the exact amount, recipient and authorization before you sign; payment is confirmed on chain before fulfillment.'
      :'Direct USDC on Polygon is being configured. No wallet transfer is requested until the receiving address and on-chain payment confirmation are verified.';
-    return '<div class="nlx-payment-choice'+(!available?' nlx-payment-pending':'')+'"><label class="nlx-payment-option"><input type="radio" name="payment_choice" value="'+key+'" '+(state.paymentKind===key?'checked ':'')+(!available?'disabled ':'')+'><span>'+(key==='interac'?'Interac e-Transfer (CAD)':key==='card'?(method?.native_provider==='pure_gateway'?'Credit/Debit card':'Card'):'Crypto')+'</span><span class="nlx-payment-state">'+(available?(key==='interac'?'CAD PAYMENT':key==='crypto'?'EXTRA 5% OFF':'SECURE CHECKOUT'):method?'UNAVAILABLE FOR DESTINATION':'SETUP PENDING')+'</span></label><div class="nlx-payment-choice-body" '+(state.paymentKind===key?'':'hidden')+'><p>'+description+'</p>'+networkChoice+(key==='crypto'?'<small>Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees, including protection, are excluded.</small>':'')+'</div></div>';
+    return '<div class="nlx-payment-choice'+(!available?' nlx-payment-pending':'')+'"><label class="nlx-payment-option"><input type="radio" name="payment_choice" value="'+key+'" '+(state.paymentKind===key?'checked ':'')+(!available?'disabled ':'')+'><span>'+(key==='interac'?'Interac e-Transfer':key==='card'?(method?.native_provider==='pure_gateway'?'Credit/Debit card':'Card'):'Crypto')+'</span><span class="nlx-payment-state">'+(available?(key==='interac'?'BANK TRANSFER':key==='crypto'?'EXTRA 5% OFF':'SECURE CHECKOUT'):method?'UNAVAILABLE FOR DESTINATION':'SETUP PENDING')+'</span></label><div class="nlx-payment-choice-body" '+(state.paymentKind===key?'':'hidden')+'><p>'+description+'</p>'+networkChoice+(key==='crypto'?'<small>Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees, including protection, are excluded.</small>':'')+'</div></div>';
    }).join('');
    return '<section class="nlx-payment"><h2>Choose how to pay</h2><div class="nlx-express-label"><strong>DIGITAL WALLET</strong><span data-nlx-wallet-amount>'+(state.paymentKind==='interac'?'Select Card to use a wallet':currentMoney(currentPreview?.total_cents,true))+'</span></div>'
     +'<div class="nlx-wallets" data-nlx-wallets><button type="button" class="nlx-wallet-button nlx-apple-pay" data-nlx-wallet="apple" aria-label="Choose Apple Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-apple-symbol" src="/assets/payment-brands/apple-mark-clean.svg" alt="" aria-hidden="true" width="20" height="24"><span class="nlx-wallet-wordmark">Pay</span></span></button><span class="nlx-or">or</span><button type="button" class="nlx-wallet-button nlx-google-pay" data-nlx-wallet="google" aria-label="Choose Google Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-google-symbol" src="/assets/payment-brands/google-g-clean.svg" alt="" aria-hidden="true" width="22" height="22"><span class="nlx-wallet-wordmark">Pay</span></span></button></div>'
@@ -660,12 +660,12 @@
       const body={...draft(true),method_id:method.id,research_use:true,consent:true};
       note('Verifying your order total…');
       const q=await checkoutApi({...body,action:'quote'});
-      if(!snapshotCart().length||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||state.paymentKind==='interac'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');
+      if(!snapshotCart().length||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||paymentCurrency()==='CAD'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');
       if(q.currency==='USD'&&currentPreview.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
-         (!q.shipping_fx_quote||q.total_cad_cents!==currentPreview.total_cad_cents||q.pricing?.shipping_policy?.fx?.fx_ppm!==currentPreview.pricing.shipping_policy.fx.fx_ppm))throw Error('Your CAD estimate changed. Review the updated order before continuing.');
-      if(state.paymentKind==='interac'&&(q.request_only===true||q.currency!=='CAD'||!q.fx_quote))throw Error('Your CAD total could not be verified. Refresh checkout before placing the order.');
-      if(state.paymentKind==='interac')body.fx_quote=q.fx_quote;
-      if(state.paymentKind!=='interac'&&q.shipping_fx_quote)body.shipping_fx_quote=q.shipping_fx_quote;
+         (!q.shipping_fx_quote||q.total_cad_cents!==currentPreview.total_cad_cents||q.pricing?.shipping_policy?.fx?.fx_ppm!==currentPreview.pricing.shipping_policy.fx.fx_ppm))throw Error('Your shipping amount changed. Review the updated order before continuing.');
+      if(paymentCurrency()==='CAD'&&(q.request_only===true||q.currency!=='CAD'||!q.fx_quote))throw Error('Your total could not be verified. Refresh checkout before placing the order.');
+      if(q.currency==='CAD')body.fx_quote=q.fx_quote;
+      if(q.currency==='USD'&&q.shipping_fx_quote)body.shipping_fx_quote=q.shipping_fx_quote;
       lastPlaced=body.id;note('Saving your order…');
       const cohort=window.PureFunnel?.cohort();
       const result=await checkoutApi({...body,action:'place',quote:q.quote,...(cohort?{funnel_day:cohort}:{})});

@@ -2,7 +2,7 @@
  'use strict';const $=id=>document.getElementById(id);let auth,model,widget,three,guest=false,processing=false,poll=null;
  const query=new URLSearchParams(location.search),invoice=query.get('invoice');
  const refresh=$('native-refresh');refresh.hidden=true;refresh.disabled=true;
- const money=(n,c)=>new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(n/100);
+ const money=(n,c)=>new Intl.NumberFormat(c==='CAD'?'en-CA':'en-US',{style:'currency',currency:c,currencyDisplay:c==='CAD'?'narrowSymbol':'symbol'}).format(n/100);
  // What the customer is told about a payment that is not final. A Stripe test payment never marks an order paid: say so plainly.
  const attemptNote=(a,g)=>a.error_code==='pure_gateway_test_payment'?'This was a test payment (card payments are in test mode), so no money was taken and this order was not marked as paid.':g.provider==='pure_gateway'&&a.state==='review'?'We received your card payment and it is being checked. Do not pay again; we will confirm your order shortly.':'Existing payment attempt: '+a.state+'. Do not start another charge.';
  async function request(body,token){

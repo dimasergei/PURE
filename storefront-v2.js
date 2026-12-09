@@ -124,7 +124,7 @@
    return null;
   };
   const rows=list.map(x=>({item:x,unit:convert(Math.round(x.price*100)),total:convert(Math.round(x.qty*x.price*100))}));
-  if(rows.some(row=>row.unit===null||row.total===null)){toast('Prices in your selected currency are temporarily unavailable. Choose CAD or try again shortly.');return;}
+  if(rows.some(row=>row.unit===null||row.total===null)){toast('Prices are temporarily unavailable. Please try again shortly.');return;}
   const cell=x=>'"'+String(x).replace(/"/g,'""')+'"';
   const csv=['Product,Size,Quantity,Unit price '+currency+',Line total '+currency,...rows.map(({item:x,unit,total})=>[x.name,x.size,x.qty,(unit/100).toFixed(2),(total/100).toFixed(2)].map(cell).join(',')),'','"Planning document only. Shipping, tax, discounts, and payment are not included."'].join('\r\n');
   const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');

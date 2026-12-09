@@ -495,8 +495,10 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(raw.querySelector('meta[property="og:description"]').content,expectedMetadata.partnerDescription,metadataPhase+' partner description');
   assert.equal(raw.querySelector('meta[name="description"]').content,raw.querySelector('meta[property="og:description"]').content);
   assert.equal(raw.querySelector('#ap-main').innerHTML,d.querySelector('#ap-main').innerHTML,'the public landing page is identical before and after JavaScript');
-  assert.match(raw.querySelector('main').textContent,/20% off[\s\S]*at least \$100 USD in merchandise after discounts/);
-  assert.match(raw.querySelector('main').textContent,/first day of the following month.*eligible balance reaches \$100 USD/);
+  const threshold=displayPricing.formatUsdCents(10000,{currency:'CAD'});
+  assert.ok(raw.querySelector('main').textContent.includes('at least '+threshold+' in merchandise after discounts'));
+  assert.ok(raw.querySelector('main').textContent.includes('eligible balance reaches '+threshold));
+  assert.doesNotMatch(raw.querySelector('main').textContent,/\b(?:USD|CAD)\b|CA\$/);
   assert.match(raw.querySelector('main').textContent,/recorded chargebacks reverse/);
   assert.match(raw.querySelector('main').textContent,/first valid referral link is remembered for 30 days/);
   assert.match(read('public-build/sitemap.xml'),/<loc>https:\/\/getpurelabs\.com\/partner-program<\/loc>/);
@@ -505,7 +507,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   const policy=termsPage.window.document;
   assert.equal(policy.querySelector('link[rel="canonical"]').href,expectedMetadata.termsCanonical,metadataPhase+' partner terms canonical');
   assert.equal(policy.querySelector('meta[property="og:url"]').content,policy.querySelector('link[rel="canonical"]').href);
-  assert.match(policy.querySelector('main').textContent,/discounted merchandise subtotal must be at least \$100 USD/i);
+  assert.ok(policy.querySelector('main').textContent.includes('discounted merchandise subtotal must be at least '+threshold));
+  assert.doesNotMatch(policy.querySelector('main').textContent,/\b(?:USD|CAD)\b|CA\$/);
   rawPage.window.close();termsPage.window.close();
   dom.window.close();
  }

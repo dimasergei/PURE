@@ -20,7 +20,7 @@
   const formatMoney = (cents, currency = 'USD') =>
     new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency
+      currency, currencyDisplay: currency === 'CAD' ? 'narrowSymbol' : 'symbol'
     }).format(cents / 100);
 
   const showPaid = (data) => {

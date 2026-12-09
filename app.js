@@ -300,7 +300,7 @@ function renderCheckoutSummary() {
       .join("")}
     <div class="totals"><span>${translate("subtotal", "Subtotal")}</span><strong>${money(total)}</strong></div>
     <p class="fine">${translate("shippingNotIncluded", "Shipping not included.")}</p>
-    <p class="fine">${translate("displayCurrencyNote", "Displayed currency is an estimate. Checkout currency remains USD.")}</p>`;
+    <p class="fine">${translate("displayCurrencyNote", "Your final total is confirmed at checkout.")}</p>`;
 }
 
 function initGate() {

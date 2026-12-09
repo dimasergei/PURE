@@ -53,7 +53,7 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
  assert.deepEqual(labels(menu.querySelector('nav')),primaryLabels,file);
  assert.deepEqual(labels(menu.querySelector('.ap-mobile-menu-account')),accountLabels,file);
  assert.ok(menu.querySelector('.ap-mobile-menu-account a[href="/track-order"]'),file);
- assert.ok(menu.querySelector('.ap-mobile-menu-currency select[data-currency-select]'),file);
+ assert.equal(menu.querySelector('[data-currency-select]'),null,file);
  toggle.click();
  assert.equal(menu.open,true,file);
  assert.equal(toggle.getAttribute('aria-expanded'),'true',file);

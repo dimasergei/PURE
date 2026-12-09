@@ -1,9 +1,7 @@
 /* AUTO-STACK monthly checkout: each invoice is paid explicitly, never automatically. */
 window.ResearchCheckout = (() => {
   'use strict';
-  const money = (cents,options = {}) => window.AltaLocale?.price ? window.AltaLocale.price(cents,{compact:true,...options}) : esc(window.PureDisplayPricing?.formatUsdCents(cents)||'—');
-  const currencyCode = () => window.AltaLocale?.currencyCode?.() || 'CAD';
-  const estimateNote = () => window.AltaLocale?.estimateNote?.() || 'Prices in CAD. Your payment total is confirmed at checkout.';
+  const estimateNote = () => window.AltaLocale?.estimateNote?.() || 'Your final total is confirmed at checkout.';
   const esc = value => String(value ?? '').replace(/[&<>"']/g,character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   function selections() {
     try {
@@ -26,6 +24,7 @@ window.ResearchCheckout = (() => {
       return;
     }
     try {
+      await window.AltaLocale?.countryReady;
       const headers = {'Content-Type':'application/json'};
       try {
         const auth = options.auth || await window.AltaWorkspace?.authClient?.(),session = await auth?.auth?.getSession?.(),token = session?.data?.session?.access_token;
@@ -35,7 +34,9 @@ window.ResearchCheckout = (() => {
       let response = await fetch('/api/customer-config?research_builder=1',request);
       if (response.status === 401 && headers.Authorization) {delete headers.Authorization;response = await fetch('/api/customer-config?research_builder=1',request);}
       const quote = await response.json();
-      if (!response.ok || !Array.isArray(quote.lines) || quote.lines.length !== 4 || !Number.isSafeInteger(quote.total_cents) || !Number.isSafeInteger(quote.subtotal_cents) || !Number.isSafeInteger(quote.discount_cents) || quote.total_cents < 1 || quote.currency !== 'USD') throw Error(quote.error || 'Please review this selection in AUTO-STACK™.');
+      if (!response.ok || !Array.isArray(quote.lines) || quote.lines.length !== 4 || !Number.isSafeInteger(quote.total_cents) || !Number.isSafeInteger(quote.subtotal_cents) || !Number.isSafeInteger(quote.discount_cents) || quote.total_cents < 1 || quote.currency !== (window.AltaLocale?.country === 'US' ? 'USD' : 'CAD')) throw Error(quote.error || 'Please review this selection in AUTO-STACK™.');
+      const money = cents => esc(new Intl.NumberFormat(quote.currency === 'CAD' ? 'en-CA' : 'en-US',{style:'currency',currency:quote.currency,currencyDisplay:quote.currency === 'CAD' ? 'narrowSymbol' : 'symbol'}).format(cents/100));
+      const currencyCode = () => quote.currency === 'USD' ? 'USD' : '';
       const memberSavings = !monthly && Number.isSafeInteger(quote.membership_discount_cents) && quote.membership_discount_cents > 0 ? quote.membership_discount_cents : 0;
       root.querySelector('.rc-loading').remove();
       root.insertAdjacentHTML('beforeend',`<div class="rc-layout"><section class="rc-form"><section class="rc-panel rc-plan"><div class="rc-panel-heading"><span class="rc-kicker">YOUR FOUR COMPOUNDS</span><span class="rc-count">4 / 4</span></div><div class="rc-lines">${quote.lines.map((line,index) => {

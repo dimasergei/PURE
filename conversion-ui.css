@@ -202,7 +202,8 @@ html:root body.ap-site .ap-announcement.pure-offer-active {
   background: #fafafa;
   color: #101010;
 }
-.pure-offer-free span { display: block; transform: skewX(12deg); }
+.pure-offer-free > span { display: inline-flex; align-items: baseline; white-space: nowrap; transform: skewX(12deg); }
+.pure-offer-free > span span { display: inline; white-space: nowrap; transform: none; }
 .pure-offer-action {
   display: inline-flex;
   align-items: center;

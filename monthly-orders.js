@@ -8,9 +8,8 @@
   const page = document.getElementById('monthly-main');
   if (accountView) page.classList.add('monthly-account-view');
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
-  const displayPrice = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{compact:true}) :
-    '<span class="pure-price" data-usd-cents="'+Number(cents)+'"><span class="pure-price-value">'+esc(window.PureDisplayPricing?.formatUsdCents(cents)||'—')+'</span></span>';
+  const money = (cents,currency='CAD') => new Intl.NumberFormat(currency==='CAD'?'en-CA':'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(cents/100);
+  const displayPrice = (cents,currency='CAD') => '<span class="pure-price" data-invoice-currency="'+currency+'"><span class="pure-price-value">'+esc(money(cents,currency))+'</span></span>';
   const when = value => new Date(value).toLocaleDateString(undefined,{dateStyle:'medium'});
   const displayCountry = new Intl.DisplayNames(['en'],{type:'region'});
   const link = (href,label) => '<a class="button" href="'+esc(href)+'">'+esc(label)+'</a>';
@@ -31,12 +30,12 @@
   };
   const deliveryTimeline = '<ol class="monthly-deliveries" aria-label="Delivery schedule">'+
     [1,2,3].map(month=>'<li><span aria-hidden="true">'+month+'</span> Month '+month+'</li>').join('')+'</ol>';
-  function orderItem(item, bundled = false, display = false) {
+  function orderItem(item, bundled = false, currency = 'CAD') {
     const store = window.AltaStore;
     const product = store?.product(item.id === 'gift-bac-3' ? 'bac-3' : item.id);
     const image = product ? store.image(product,item.size) : '';
-    const retail = bundled ? bundledValue([item]) : item.gross_cents;
-    const amount = cents => display ? displayPrice(cents) : esc(money(cents));
+    const retail = bundled ? bundledValue([item],currency) : item.gross_cents;
+    const amount = cents => displayPrice(cents,currency);
     const crossedPrice = Number.isSafeInteger(retail) && retail > item.line_total_cents ? '<del>'+amount(retail)+'</del>' : '';
     return '<li class="monthly-summary-item'+(bundled?' monthly-included':'')+'">'+
       (image?'<img src="'+esc(image)+'" width="52" height="52" alt="">':'<span class="monthly-item-placeholder" aria-hidden="true"></span>')+
@@ -44,11 +43,13 @@
       (bundled?'<small>With every delivery</small>':'')+'</div>'+
       '<span class="monthly-price-stack"><strong class="monthly-item-amount">'+(bundled?'Bundled':amount(item.line_total_cents))+'</strong>'+crossedPrice+'</span></li>';
   }
-  function bundledValue(items) {
+  function bundledValue(items,currency) {
     const recon = window.AltaStore?.product('bac-3');
     return items.reduce((sum,item)=>{
       const variant = item.id === 'gift-bac-3' && recon?.variants.find(entry=>entry.size===item.size);
-      return sum+(variant&&Number.isFinite(variant.price)?Math.round(variant.price*100)*item.qty:0);
+      const usd=variant&&Number.isFinite(variant.price)?Math.round(variant.price*100):0;
+      const amount=currency==='CAD'?window.PureDisplayPricing.cadCents(usd):usd;
+      return sum+amount*item.qty;
     },0);
   }
   function orderedPlanUnits(lines, draftOrder) {
@@ -66,13 +67,13 @@
     }
     return ordered;
   }
-  function planSets(lines, bundledItems, draftOrder, display = false) {
+  function planSets(lines, bundledItems, draftOrder, currency) {
     const size = 4;
     const units = orderedPlanUnits(lines, draftOrder);
     const bundles = bundledItems.flatMap(item => Array.from({length: item.qty}, () => ({...item, qty: 1})));
     return Array.from({length: Math.ceil(units.length / size)}, (_, set) => {
-      const rows = units.slice(set * size, (set + 1) * size).map(item => orderItem(item,false,display)).join('');
-      const bundled = bundles[set] ? orderItem(bundles[set], true,display) : '';
+      const rows = units.slice(set * size, (set + 1) * size).map(item => orderItem(item,false,currency)).join('');
+      const bundled = bundles[set] ? orderItem(bundles[set], true,currency) : '';
       return `<section class="monthly-set" aria-labelledby="monthly-set-${set + 1}"><h3 id="monthly-set-${set + 1}">Set ${set + 1}</h3><ul class="monthly-summary-items">${rows}${bundled}</ul></section>`;
     }).join('');
   }
@@ -86,11 +87,11 @@
   const paymentOptions=(methods,selected)=>methods.map((m,i)=>'<label class="payment-option"><input type="radio" name="method" required value="'+esc(m.id)+'" '+((selected?m.id===selected:i===0)?'checked':'')+'>'+esc(methodLabel(m))+'</label>').join('');
   function renderPayment(data) {
     document.querySelector('main h1').textContent='Monthly invoice';
-    root.innerHTML='<h2>'+esc(data.reference||'Invoice')+'</h2>'+line('Invoice total (USD)',money(data.total_cents),'total');
+    root.innerHTML='<h2>'+esc(data.reference||'Invoice')+'</h2>'+line('Invoice total',money(data.total_cents,data.currency),'total');
     if(data.closed) {root.insertAdjacentHTML('beforeend',link('/account/purchases?id='+encodeURIComponent(data.id),'View order'));return;}
     if(data.transfer){
       const t=data.transfer;
-      root.insertAdjacentHTML('beforeend','<h2>Interac e-Transfer</h2>'+line('Send in CAD',new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'code'}).format(t.amount_cents/100))+line('Payee',t.payee)+line('Reference',t.reference)+'<p class="transfer-instructions">'+esc(t.instructions)+'</p>');return;
+      root.insertAdjacentHTML('beforeend','<h2>Interac e-Transfer</h2>'+line('Amount to send',money(t.amount_cents,t.currency))+line('Payee',t.payee)+line('Reference',t.reference)+'<p class="transfer-instructions">'+esc(t.instructions)+'</p>');return;
     }
     if(data.payment_path){location.assign(data.payment_path);return;}
     const form=document.createElement('form');
@@ -114,7 +115,7 @@
           (plan.status==='completed'&&!hasUnfinishedTerm()?link('/subscribe-and-save','Start another plan'):'')
         : (plan.status==='canceled'?'':action('edit','Change plan')+(active?action('skip','Skip next month')+action('pause','Pause'):action('resume','Resume'))+action('cancel','Cancel plan'));
       return '<article data-id="'+esc(plan.id)+'"><h2>'+esc(s.kind==='builder'?'Subscribe & Save':'Monthly product order')+' · '+esc(plan.status)+'</h2>'+
-        '<p>'+esc(s.request.items.map(x=>x.qty+' × '+x.name+' '+x.size).join(', '))+'</p>'+line('Monthly total (USD)',money(s.total_cents))+
+        '<p>'+esc(s.request.items.map(x=>x.qty+' × '+x.name+' '+x.size).join(', '))+'</p>'+line('Monthly total',money(s.total_cents,s.pricing.currency||'USD'))+
         (threeDelivery?line('Deliveries completed',plan.delivered_count+' of 3'):'')+
         (active&&plan.next_due_at?line('Next invoice',when(plan.next_due_at)):'')+(plan.pause_reason?'<p>'+esc(plan.pause_reason)+'</p>':'')+
         '<div class="actions">'+link('/account/purchases?id='+encodeURIComponent(plan.invoice_id),'Latest order')+
@@ -142,7 +143,8 @@
     return [{id:params.get('product'),size:params.get('size'),qty:Number(params.get('qty')||1)}];
   }
   async function formView(plan) {
-    const previewMoney = cents => !plan ? displayPrice(cents) : esc(money(cents));
+    let invoiceCurrency=plan?.snapshot.pricing.currency||overview.currency||'CAD';
+    const previewMoney = cents => displayPrice(cents,invoiceCurrency);
     const priceLine = (label,cents,cls='',negative=false) => line(label,(negative?'−':'')+previewMoney(cents),cls,true);
     const kind=plan?.snapshot.kind||(builderRoute?'builder':'product');
     const threeDelivery=kind==='builder'&&(!plan||threeDeliveryPlan(plan));
@@ -172,7 +174,8 @@
     document.querySelector('main h1').textContent=title;
     const fields=(prefix,a,name)=>{
       const nameField=(label,n,v,auto,required=true)=>field(label,prefix+n,v,(prefix?'shipping ':'billing ')+auto,required);
-      const country=countries.includes(a.country)?a.country:countries.includes('US')?'US':countries[0];
+      const preferredCountry=invoiceCurrency==='CAD'?'CA':'US';
+      const country=countries.includes(a.country)?a.country:countries.includes(preferredCountry)?preferredCountry:countries[0];
       return nameField('Full name','name',name,'name')+'<label>Country / region<select name="'+prefix+'country">'+countries.map(c=>'<option value="'+esc(c)+'" '+(c===country?'selected':'')+'>'+esc(displayCountry.of(c))+'</option>').join('')+'</select></label>'+
         nameField('Street address','line1',a.line1,'address-line1')+nameField('Apartment / suite (optional)','line2',a.line2,'address-line2',false)+
         nameField('City','city',a.city,'address-level2')+nameField('State / province','region',a.region,'address-level1')+nameField('ZIP / postal code','postal_code',a.postal_code,'postal-code');
@@ -186,8 +189,7 @@
       '<label class="check"><input type="checkbox" name="separate" '+(previous.billing?'checked':'')+'>Ship to a different address</label>'+
       '<fieldset data-shipping><legend>Delivery address</legend><div class="fields">'+fields('ship_',address,previous.name||address.name)+'</div></fieldset></div>'+
       '<aside class="monthly-checkout-summary" aria-labelledby="monthly-summary-title"><div class="monthly-summary-heading"><h2 id="monthly-summary-title">Order summary</h2><span data-item-count></span></div>'+
-      (Number.isSafeInteger(overview.protection_cents)?'<div class="protection"><label class="check"><input name="protection" type="checkbox" '+((plan?plan.snapshot.pricing.delivery.selection.extras.includes('protection'):true)?'checked':'')+'><span>Shipment protection</span><strong>'+previewMoney(overview.protection_cents)+'</strong></label><a href="/shipping-protection.html" target="_blank" rel="noopener">Coverage details</a></div>':'')+
-      (!plan?'<p class="monthly-display-currency">'+(window.AltaLocale?.estimateNote?.()||'<span data-display-currency="note">Prices in CAD.</span>')+'</p>':'')+
+      (Number.isSafeInteger(overview.protection_cents)?'<div class="protection"><label class="check"><input name="protection" type="checkbox" '+((plan?plan.snapshot.pricing.delivery.selection.extras.includes('protection'):true)?'checked':'')+'><span>Shipment protection</span><strong data-protection-price>'+previewMoney(plan?.snapshot.pricing.delivery.extras_cents||overview.protection_cents)+'</strong></label><a href="/shipping-protection.html" target="_blank" rel="noopener">Coverage details</a></div>':'')+
       '<div class="monthly-summary-plan" data-plan aria-label="Products in your monthly delivery"></div>'+
       '<div class="monthly-summary-pricing" data-review role="status"></div><fieldset><legend>Payment</legend><div data-methods></div></fieldset>'+
       (threeDelivery?'<p class="monthly-legal">Three monthly deliveries, paid one invoice at a time. Change future selections after your first delivery ships. The plan ends at delivery three. Any applicable fees are shown before payment. <a href="/commercial-terms.html#subscribe-and-save-plan" target="_blank" rel="noopener">Plan terms</a></p>':'')+
@@ -210,20 +212,21 @@
       if(confirm)confirm.disabled=true;
       review.textContent='Calculating total…';
       try{
-        const q=await api({action:'preview',kind,items,country:destination(),protection:!!form.elements.protection?.checked},true);
+        const q=await api({action:'preview',kind,items,country:destination(),protection:!!form.elements.protection?.checked,...(plan?{plan_id:plan.id}:{})},true);
         if(current!==revision)return;
+        invoiceCurrency=q.currency||q.pricing.currency||invoiceCurrency;
         const p=q.pricing;
-        const giftValue = bundledValue(p.bundled_items);
+        const giftValue = bundledValue(p.bundled_items,invoiceCurrency);
+        if (p.delivery.extras_cents && form.querySelector('[data-protection-price]')) form.querySelector('[data-protection-price]').innerHTML=previewMoney(p.delivery.extras_cents);
         const count = p.lines.reduce((sum,item)=>sum+item.qty,0);
         form.querySelector('[data-item-count]').textContent=count===1?'1 item':count+' items';
-        form.querySelector('[data-plan]').innerHTML=kind==='builder' ? planSets(p.lines,p.bundled_items,draftOrder,!plan) :
-          '<ul class="monthly-summary-items">'+p.lines.map(item=>orderItem(item,false,!plan)).join('')+'</ul>';
+        form.querySelector('[data-plan]').innerHTML=kind==='builder' ? planSets(p.lines,p.bundled_items,draftOrder,invoiceCurrency) :
+          '<ul class="monthly-summary-items">'+p.lines.map(item=>orderItem(item,false,invoiceCurrency)).join('')+'</ul>';
         review.innerHTML=priceLine('Retail value',p.subtotal_cents+giftValue,'retail-value')+
           priceLine(kind==='builder'?'Monthly savings (40%)':'Monthly savings',p.discount_cents,'monthly-savings',true)+
           (giftValue?priceLine('Bundled reconstitution solution',giftValue,'monthly-savings',true):'')+
           (p.delivery.shipping_cents?priceLine(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping',p.delivery.shipping_cents):line(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping','Free','monthly-savings'))+
-          (p.delivery.extras_cents?priceLine('Shipment protection',p.delivery.extras_cents):'')+priceLine(plan?'Per month (USD)':'Per month',q.total_cents,'total')+
-          (!plan?'<p class="monthly-payment-disclosure">Invoice amount: '+esc(money(q.total_cents))+' USD. Your exact payment details are confirmed before you pay.</p>':'');
+          (p.delivery.extras_cents?priceLine('Shipment protection',p.delivery.extras_cents):'')+priceLine('Per month',q.total_cents,'total');
         displayed=q.total_cents;if(confirm)confirm.disabled=!methods.length;
       }catch(e){if(revision===current)review.textContent=e.message;}
     }
@@ -277,13 +280,13 @@
       const data=new FormData(form),sep=form.elements.separate.checked,prefix=sep?'ship_':'';
       const request={id,kind,items,...(plan?{version:plan.version}:{}),...(threeDelivery?{plan_terms:overview.builder_terms}:{}),name:data.get(prefix+'name'),address:supplied(data,prefix),method_id:data.get('method'),protection:!!form.elements.protection?.checked,
         ...(sep?{billing:{name:data.get('name'),address:supplied(data,'')}}:{})};
-      const expected=displayed; saving=true;
+      const expected=displayed,expectedCurrency=invoiceCurrency; saving=true;
       const controls=Array.from(form.elements).filter(el=>!el.disabled); controls.forEach(el=>el.disabled=true);
       status.textContent='Preparing your invoice…';
       try{
         const q=await api({...request,action:'quote'});
         if(threeDelivery&&q.terms!==overview.builder_terms)throw Error('Refresh checkout and review the current plan terms.');
-        if(q.total_cents!==expected){controls.forEach(el=>el.disabled=false);await refresh();throw Error('Your total changed. Review it and submit again.');}
+        if(q.total_cents!==expected||(q.currency&&q.currency!==expectedCurrency)){controls.forEach(el=>el.disabled=false);await refresh();throw Error('Your total changed. Review it and submit again.');}
         const saved=await api({...request,action:plan?'change':'enroll',quote:q.quote,terms:q.terms,consent:true,research_use:true});
         if(!plan) sessionStorage.removeItem(key);
         if(!saved.invoice_id){location.assign('/monthly-orders');return;}

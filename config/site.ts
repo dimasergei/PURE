@@ -10,9 +10,7 @@ const { bacMinimum } = require('../lib/order-thresholds.js');
 const { dispatchCutoff } = require('../lib/dispatch-cutoff.js');
 const reports = require('../data/supplier-coas.json').reports;
 
-const dollars = cents => 'US$' + (cents / 100).toLocaleString('en-US', {
-  minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2
-});
+const dollars = cents => require('../display-pricing.js').formatUsdCents(cents, {trimWhole: true});
 const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cad_cents;
@@ -70,7 +68,7 @@ const site = {
   currency: {
     base: checkout.currency,
     defaultDisplay: 'CAD',
-    disclosure: 'Prices default to CAD; detected U.S. visitors see USD. Canadian prices use a plain dollar sign. Converted prices are estimates. Card and direct USDC payments are quoted in USD; Canadian Interac is charged in CAD. Checkout identifies the payment currency and exact amount before payment.'
+    disclosure: 'Prices are selected automatically for your location and use a plain dollar sign. The order summary and payment page use the same currency and exact total.'
   },
   shipping: {
     countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),
@@ -79,14 +77,14 @@ const site = {
     carriers: [],
     rates: { US: zones.US, CA: zones.CA, OTHER: zones.OTHER },
     freeThresholdCents: threshold, freeThresholdCurrency: 'CAD', freeServices, freeServicesLabel, freeThresholdLabel: thresholdLabel,
-    freeSummary: freeServicesLabel + ' are free from ' + thresholdLabel + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit. USD orders are checked against a verified Canadian-dollar equivalent.',
+    freeSummary: freeServicesLabel + ' are free from ' + thresholdLabel + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit. The same eligible merchandise threshold applies to every order.',
     giftThresholdCents: bacMinimum,
     giftSummary: 'One complimentary 3 mL reconstitution solution is available on the first eligible paid merchandise order placed while signed in or on an eligible merchandise order of ' + dollars(bacMinimum) + ' or more. Both offers require an undiscounted order. Overlapping offers include one vial.',
     processingEstimate: `Typical processing is ${processing.min}–${processing.max} business days after payment is confirmed.`,
     transitEstimate: `Estimated transit is ${transit.min}–${transit.max} business days after dispatch. The destination and carrier can affect timing.`,
     combinedEstimate: `${processing.min + transit.min}–${processing.max + transit.max} business days after payment`,
     deliveryNote: 'Available services and rates depend on the shipping address. Tracking and the carrier are confirmed after dispatch. International duties or local charges may apply.',
-    protectionCents: protectionFee, protectionFeeLabel: 'US$' + (protectionFee / 100).toFixed(2),
+    protectionCents: protectionFee, protectionFeeLabel: dollars(protectionFee),
     protectionSummary: 'Optional seller-backed shipping protection costs ' + dollars(protectionFee) + ' per order. It is selected by default and can be removed before payment.'
   },
   returns: {

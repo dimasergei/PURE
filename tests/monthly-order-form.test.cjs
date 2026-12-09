@@ -8,7 +8,7 @@ const displayPricing=require('../display-pricing');
 const html=fs.readFileSync(path.join(__dirname,'../monthly-orders.html'),'utf8');
 test('one-page monthly checkout displays its total immediately and retries enrollment with the same invoice plan', async()=>{
 const dom=new JSDOM(html,{url:'https://getpurelabs.com/monthly-orders?product=item&size=S&qty=2',runScripts:'outside-only'}),w=dom.window, calls=[];
-const q={quote:'fixturequote',terms:'pure-monthly-invoice-v1',total_cents:2595,pricing:{lines:[{qty:2,name:'Fixture',size:'S',line_total_cents:1800}],bundled_items:[],subtotal_cents:2000,discount_cents:200,delivery:{shipping_cents:795,selection:{shipping:'economy'}}}};
+const q={currency:'CAD',quote:'fixturequote',terms:'pure-monthly-invoice-v1',total_cents:2595,pricing:{lines:[{qty:2,name:'Fixture',size:'S',line_total_cents:1800}],bundled_items:[],subtotal_cents:2000,discount_cents:200,delivery:{shipping_cents:795,selection:{shipping:'economy'}}}};
 w.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'fixture-token',user:{id:'owner',user_metadata:{}}}}})}})};
 w.fetch=async(url,opts)=>{const body=opts?.body&&JSON.parse(opts.body);calls.push(body||url);
  const result=url.endsWith('config')?{supabaseUrl:'https://fixture.supabase.co',anonKey:'test'}:['preview','quote'].includes(body?.action)?q:body?.action==='enroll'?{error:'Simulated interrupted response. Retry safely.'}:{plans:[],methods:[{id:'mid',currency:'USD',countries:['US','CA'],label:'Card'}],catalog:[{id:'item',name:'Fixture',category:'injectables',variants:[{size:'S'},{size:'L'}]}]};
@@ -18,8 +18,9 @@ displayFixture.install(w);
 await w.eval(src);
 const d=w.document,form=d.querySelector('form');assert.ok(form,d.body.textContent);
 for(const [key,value] of Object.entries({name:'Tester',line1:'123 Main Street',city:'Example',region:'NY',postal_code:'10001'}))form.elements[key].value=value;
-assert.equal(d.querySelector('[data-review] .total .pure-price').textContent,displayPricing.formatUsdCents(2595));
-assert.match(d.querySelector('.monthly-payment-disclosure').textContent,/\$25\.95 USD/);
+assert.equal(d.querySelector('[data-review] .total .pure-price').textContent,displayPricing.formatCadCents(2595));
+assert.equal(d.querySelector('.monthly-payment-disclosure'),null);
+assert.doesNotMatch(d.querySelector('.monthly-checkout-summary').textContent,/USD|CAD|CA\$|C\$/);
 await form.onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='enroll').length,0);
 d.querySelector('[data-agree]').checked=true;d.querySelector('[data-use]').checked=true;
 await form.onsubmit({preventDefault(){}});await form.onsubmit({preventDefault(){}});
@@ -33,6 +34,7 @@ test('Subscribe & Save checkout discloses the three-delivery term and displays t
   const dom = new JSDOM(html, {url:'https://getpurelabs.com/subscribe-and-save/checkout',runScripts:'outside-only'});
   const w = dom.window;
   const preview = {
+    currency: 'CAD',
     total_cents: 2900,
     pricing: {
       lines: [{id:'item',qty:4,name:'Fixture',size:'S',gross_cents:4000,line_total_cents:2400}],
@@ -73,8 +75,8 @@ await w.eval(src);
     const selected = plan.querySelector('.monthly-summary-item');
     assert.equal(selected.querySelector('img').getAttribute('src'),'/fixtures/item.webp');
     assert.equal(selected.querySelector('small').textContent,'S · Qty 1');
-    assert.equal(selected.querySelector('.monthly-item-amount').textContent,displayPricing.formatUsdCents(600));
-    assert.equal(selected.querySelector('del').textContent,displayPricing.formatUsdCents(1000));
+    assert.equal(selected.querySelector('.monthly-item-amount').textContent,displayPricing.formatCadCents(600));
+    assert.equal(selected.querySelector('del').textContent,displayPricing.formatCadCents(1000));
     assert.equal(plan.querySelector('.monthly-included img').getAttribute('src'),'/fixtures/bac-3.webp');
     assert.match(plan.querySelector('.monthly-included').textContent,/With every deliveryBundled/);
     assert.equal(plan.querySelector('.monthly-included del').textContent,displayPricing.formatUsdCents(1495));
@@ -84,15 +86,15 @@ await w.eval(src);
     assert.match(checkout.textContent, /Three monthly deliveries, paid one invoice at a time/);
     assert.match(checkout.textContent, /Change future selections after your first delivery ships/);
     const review = checkout.querySelector('[data-review]').textContent;
-    assert.ok(review.includes('Retail value'+displayPricing.formatUsdCents(5495)));
-    assert.equal(checkout.querySelector('.retail-value del').textContent, displayPricing.formatUsdCents(5495));
-    assert.ok(review.includes('Monthly savings (40%)−'+displayPricing.formatUsdCents(1600)));
+    assert.ok(review.includes('Retail value'+displayPricing.formatCadCents(4000+displayPricing.cadCents(1495))));
+    assert.equal(checkout.querySelector('.retail-value del').textContent, displayPricing.formatCadCents(4000+displayPricing.cadCents(1495)));
+    assert.ok(review.includes('Monthly savings (40%)−'+displayPricing.formatCadCents(1600)));
     assert.ok(review.includes('Bundled reconstitution solution−'+displayPricing.formatUsdCents(1495)));
     assert.match(review, /Express shippingFree/);
-    assert.ok(review.includes('Shipment protection'+displayPricing.formatUsdCents(500)));
-    assert.equal(checkout.querySelector('.total .pure-price').textContent,displayPricing.formatUsdCents(2900));
-    assert.match(checkout.querySelector('.monthly-payment-disclosure').textContent,/Invoice amount: \$29\.00 USD/);
-    assert.doesNotMatch(plan.textContent,/USD|CA\$|C\$/);
+    assert.ok(review.includes('Shipment protection'+displayPricing.formatCadCents(500)));
+    assert.equal(checkout.querySelector('.total .pure-price').textContent,displayPricing.formatCadCents(2900));
+    assert.equal(checkout.querySelector('.monthly-payment-disclosure'),null);
+    assert.doesNotMatch(checkout.textContent,/USD|CAD|CA\$|C\$/);
     assert.match(checkout.querySelector('[data-agree]').parentElement.textContent, /three-delivery plan/);
   } finally {
     w.close();

@@ -9,18 +9,20 @@ const bank={id:'22222222-2222-4222-8222-222222222222',kind:'bank_transfer',sale_
 const card={id:'11111111-1111-4111-8111-111111111111',kind:'hosted_link',sale_scope:'goods',currency:'USD',label:'Card',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA']};
 const user={email:'researcher@example.test',user_metadata:{full_name:'Fixture Researcher',alta_profile:{shipping:{name:'Fixture Researcher',line1:'123 Research Lane',city:'Miami',region:'FL',postal_code:'33101',country:'US',phone:'3055550157'}}}};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
-function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer,displayCountry='US',initializeLocale=true}={}){
+function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},campaign,membershipOffer,displayCountry='US',initializeLocale=true,nativeCad=false}={}){
  const dom=new JSDOM('<main id="root"></main>',{url:'https://pure-labs.live/'+(surface==='cart'?'shop':'checkout'),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window,requests=[],orderRequests=[],payments=[];
  let cart=[{id:'fixture',key:'fixture:5mg',name:'Fixture compound',size:'5mg',qty:2,price:80}];
  const products=[{id:'fixture',name:'Fixture compound',variants:[{size:'5mg',price:80}]},{id:'addon',name:'Research add-on',variants:[{size:'10mg',price:30}]}];
- const data={config,delivery_options:delivery,shipping_zones:zones,methods:[card,bank],nmi:null,balances,events:[],terms:{conversion}};
+ const activeCard=nativeCad?{...card,currency:'CAD',native_provider:'pure_gateway',gateway_origin:'https://payments.example.test'}:card;
+ const fx={fx_ppm:1423800,source:'Bank of Canada',series:'FXUSDCAD',rate_date:'2026-12-09',quoted_at:'2026-12-09T20:00:00Z',expires_at:'2026-12-10T20:00:00Z',token:'fixture-cad-quote'};
+ const data={config,delivery_options:delivery,shipping_zones:zones,methods:[activeCard,bank],nmi:null,balances,events:[],terms:{conversion}};
  // Existing USD server-total cases explicitly represent detected US visitors.
  // Location cases independently control detection and clear the saved destination.
  w.localStorage.setItem('ap-shipping-country','US');
  w.AltaStore={get cart(){return cart;},catalog:products,product:id=>products.find(p=>p.id===id),image:()=>'/fixture.svg',adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item).filter(item=>item.qty>0);}};
  function quote(body){
   const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: user.email} : null;
-  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},bank,null,balances,affiliate,delivery,null,campaign);
+  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},nativeCad?activeCard:bank,null,balances,affiliate,delivery,nativeCad?fx:null,campaign,false,null,nativeCad?fx:null);
   return {...q,membership_offer:body.membership_addon?null:membershipOffer,free_shipping_threshold_cents:25000,free_shipping_remaining_cents:Math.max(0,25000-q.subtotal_cents+q.discount_cents)};
  }
  w.fetch=async(url,options={})=>{
@@ -39,7 +41,7 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async(...args)=>{payments.push(args);return {paid:true};},api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id};throw Error('Unexpected checkout action');}};
  if(legacyCoupon){w.localStorage.setItem('ap-checkout-coupon','BLACKFRIDAY10');w.localStorage.setItem('ap-cart-coupon','BOGO');}
  w.eval(fs.readFileSync(surface==='cart'?'cart-reference.js':'checkout-reference.js','utf8'));
- return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,payments,auth,user};
+ return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,payments,auth,user,quote};
 }
 for(const surface of ['cart','checkout'])test(surface+': regular purchased quantity, explicit partner discount, invalid-code recovery and removal use server totals',async()=>{
  const f=fixture(surface,{legacyCoupon:true});
@@ -205,7 +207,7 @@ for(const example of [
  {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'$21.29',total:'$256.21',cents:17995},
  {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'$56.88',total:'$291.81',cents:20495}
 ])test('cart uses the detected '+example.country+' location without a destination picker',async()=>{
- const f=fixture('cart',{displayCountry:example.country,initializeLocale:false});
+ const f=fixture('cart',{displayCountry:example.country,initializeLocale:false,nativeCad:example.currency==='CAD'});
  try{
   const fetch=f.w.fetch;
   const supported=['USD','CAD'];
@@ -230,9 +232,12 @@ for(const example of [
   assert.equal(f.w.AltaLocale.effectiveCurrency,example.currency);
   assert.doesNotMatch(button.textContent,/CA\$/);
   assert.equal(f.requests[0].delivery.shipping,'economy');
-  assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+example.shipping));
-  assert.equal(button.textContent,'Proceed to Checkout ('+example.total+')');
-  assert.equal(button.querySelector('[data-usd-cents]').dataset.usdCents,String(example.cents));
+  const q=f.quote(f.requests.at(-1)),format=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:q.currency,currencyDisplay:'narrowSymbol'}).format(value/100);
+  const shipping=q.pricing.delivery.shipping_cents===0?'FREE':format(q.pricing.delivery.shipping_cents);
+  assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+shipping));
+  assert.equal(button.textContent,'Proceed to Checkout ('+format(q.total_cents)+')');
+  assert.equal(button.querySelector('[data-cart-quote-cents]').dataset.cartQuoteCents,String(q.total_cents));
+  assert.equal(button.querySelector('[data-cart-quote-currency]').dataset.cartQuoteCurrency,example.currency);
  }finally{f.dom.window.close();}
 });
 
@@ -292,22 +297,24 @@ test('checkout shows second-unit savings without adding physical items',async()=
  }finally{f.dom.window.close();}
 });
 
-test('default and non-US checkout displays are CAD while the actual Card payment stays USD',async()=>{
+test('default and non-US checkout shows and confirms the same native Canadian card total',async()=>{
  for(const displayCountry of [null,'CA','GB']){
-  const f=fixture('checkout',{displayCountry});
+  const f=fixture('checkout',{displayCountry,nativeCad:true});
   try{
    await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
-   assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');
-   assert.equal(f.root.querySelector('.nlx-product-price').textContent,'$227.81');
-   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Estimated total \(CAD\)\$246\.25/);
-   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/CA\$|USD/);
-   assert.match(f.root.querySelector('[data-nlx-quote-note]').textContent,/Payment is charged in USD: \$172\.95/);
-   assert.equal(f.root.querySelector('[name=country]').value,'US','Shipping address does not choose display currency');
+   const quote=f.quote(f.requests.at(-1)),money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format(n/100);
+   assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(quote.currency,'CAD');
+   assert.equal(f.root.querySelector('.nlx-product-price').textContent,money(quote.pricing.lines[0].gross_cents));
+   assert.ok(f.root.querySelector('[data-nlx-totals]').textContent.endsWith('Total'+money(quote.total_cents)));
+   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/CA\$|CAD|USD|Estimated/);
+   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
+   assert.equal(f.root.querySelector('[name=country]').value,'US','Shipping address does not choose payment currency');
    f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
    for(const name of ['ruo','responsibility']){const input=f.root.querySelector('[name='+name+']');input.checked=true;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
    f.root.querySelector('[data-nlx-place]').click();await tick();
    assert.equal(f.orderRequests.filter(body=>body.action==='place').length,1);
-   assert.equal(f.payments[0][2],17295);assert.equal(f.payments[0][3],'USD');
+   assert.equal(f.payments[0][2],quote.total_cents);assert.equal(f.payments[0][3],'CAD');
+   assert.equal(f.orderRequests.find(body=>body.action==='place').fx_quote,quote.fx_quote);
   }finally{f.dom.window.close();}
  }
 });

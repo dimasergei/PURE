@@ -23,7 +23,7 @@
   const result = find('result');
   const wheel = find('wheel');
   const signIn = find('sign-in');
-  const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const money = cents => window.AltaLocale?.formatMoney?.(cents / 100) || window.PureDisplayPricing?.formatUsdCents(cents) || '—';
   const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
   const tone = ['#161616', '#4b4b4b', '#7a7a7a', '#b9b9b9'];
 
@@ -51,7 +51,7 @@
     sectors = [];
     for (const prize of campaign.prizes) {
       const item = document.createElement('li');
-      const amount = prize.credit_cents > 0 ? ' · ' + usd.format(prize.credit_cents / 100) + ' USD' : '';
+      const amount = prize.credit_cents > 0 ? ' · ' + money(prize.credit_cents) : '';
       item.textContent = prize.label + amount + ' · ' + prize.remaining + ' of ' + total +
         ' remaining outcomes · ' + prize.quantity + ' initially available';
       find('odds').append(item);
@@ -82,7 +82,7 @@
     if (outcome.status === 'disqualified') {
       result.textContent = 'That answer was incorrect. Your entry has been recorded.';
     } else if (outcome.status === 'credit') {
-      result.textContent = 'You earned ' + usd.format(outcome.credit_cents / 100) + ' USD in PURE store credit.';
+      result.textContent = 'You earned ' + money(outcome.credit_cents) + ' in PURE store credit.';
       find('credit').hidden = false;
     } else {
       result.textContent = 'No prize this time. Your entry has been recorded.';

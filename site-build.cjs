@@ -6,14 +6,7 @@ const context = {};
 vm.runInNewContext(fs.readFileSync('products.js','utf8')+';globalThis.catalog=CATALOG;',context,{timeout:1000});
 const products=context.catalog;
 const variants=products.reduce((n,p)=>n+p.variants.length,0);
-const displayCurrencyConfig=JSON.parse(fs.readFileSync('config/display-currencies.json','utf8'));
-const displayCurrencies=displayCurrencyConfig.supported_currencies;
-const defaultDisplayCurrency=displayCurrencyConfig.default_display_currency;
 const {free_shipping_threshold_cad_cents:freeShippingThreshold}=JSON.parse(fs.readFileSync('config/checkout.json','utf8'));
-function currencyControl(id,statusId){
- const options=displayCurrencies.map(code=>'<option value="'+code+'">'+code+'</option>').join('');
- return `<div class="pure-currency-control"><label class="ap-sr" for="${id}" data-currency-control-label>Display currency</label><span class="pure-currency-picker"><span aria-hidden="true" data-display-currency="code">${defaultDisplayCurrency}</span><select id="${id}" data-currency-select aria-describedby="${statusId}"><option value="auto">Automatic (${defaultDisplayCurrency})</option>${options}</select></span><p id="${statusId}" class="ap-sr" data-currency-status role="status" aria-live="polite">Loading ${defaultDisplayCurrency} prices.</p></div>`;
-}
 const primaryLinks=[['Products','/shop','shop'],['Bulk Orders','/bulk-orders','bulk'],['Contact Us','/contact','contact'],['Partner','/partner-program']];
 const accountLinks=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']];
 function menuLinks(items){
@@ -26,7 +19,6 @@ const mobileNavigation=`<dialog id="ap-mobile-menu" class="ap-mobile-menu" aria-
   <div class="ap-mobile-menu-tools">
    <details class="ap-mobile-menu-account"><summary>Account</summary><div>${menuLinks(accountLinks)}</div></details>
    <button type="button" class="ap-mobile-cart-link" data-mobile-menu-cart>Cart</button>
-   <div class="ap-mobile-menu-currency"><span aria-hidden="true">Display currency</span>${currencyControl('mobile-currency-select','mobile-currency-display-status')}</div>
   </div>
  </div>
 </dialog>`;

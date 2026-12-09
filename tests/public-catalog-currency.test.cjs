@@ -41,8 +41,9 @@ test('catalog search renders CAD before JavaScript and uses USD only for a detec
       assert.equal(card.querySelector('.pure-price').textContent, expected);
       assert.equal(card.querySelector('.pure-price').dataset.usdCents, String(usdCents));
       assert.doesNotMatch(card.querySelector('strong').textContent, /CA\$/);
-      assert.match(result.doc.querySelector('.pc-result-count').textContent, new RegExp('Prices in ' + currency));
-      assert.match(result.doc.querySelector('[name="max"]').closest('label').textContent, new RegExp('Maximum price \\(' + currency + '\\)'));
+      if (currency === 'USD') assert.match(result.doc.querySelector('.pc-result-count').textContent, /Prices in USD/);
+      else assert.doesNotMatch(result.doc.querySelector('main').textContent, /\b(?:CAD|USD)\b|CA\$/);
+      assert.equal(result.doc.querySelector('[name="max"]').closest('label').textContent, currency === 'USD' ? 'Maximum price (USD)' : 'Maximum price');
     } finally { result.dom.window.close(); }
   }
 });

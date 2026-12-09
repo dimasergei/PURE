@@ -21,12 +21,13 @@ const js=fs.readFileSync('cart-reference.js','utf8');
 async function fixture(subtotal,discount=0,country='US',displayCountry='US'){
  const dom=new JSDOM('<main></main>',{url:'https://example.test/shop',runScripts:'outside-only'});
  const w=dom.window,root=w.document.querySelector('main');
+ const converted=value=>displayCountry==='US'?value:Math.round(value*require('../display-pricing.js').reference.usdToCad);
  const item={id:'fixture',size:'5mg',name:'Item',key:'item:5mg',qty:1,price:subtotal/100};
  w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/image.webp'};
  w.localStorage.setItem('ap-shipping-country',country);
  w.fetch=async url=>({ok:true,json:async()=>String(url).includes('checkout=public')?{methods:[],delivery_options:[]}:{
-   subtotal_cents:subtotal,discount_cents:discount,total_cents:subtotal-discount+500,free_shipping_threshold_cents:shipping,
-   recon_solution_threshold_cents:bacMinimum,pricing:{subtotal_cents:subtotal,delivery:{shipping_cents:500}},
+   currency:displayCountry==='US'?'USD':'CAD',subtotal_cents:converted(subtotal),discount_cents:converted(discount),total_cents:converted(subtotal)-converted(discount)+converted(500),free_shipping_threshold_cents:converted(shipping),
+   recon_solution_threshold_cents:converted(bacMinimum),pricing:{subtotal_cents:converted(subtotal),delivery:{shipping_cents:converted(500)}},
  }});
  installLocale(w,displayCountry);
  w.eval(js);
@@ -112,7 +113,7 @@ test('a late quote cannot replace newer milestones or clear a coupon after the c
   const pending=[];
   f.w.fetch=()=>new Promise(resolve=>pending.push(resolve));
   const quote=(subtotal,applied)=>({ok:true,json:async()=>({
-   subtotal_cents:subtotal,discount_cents:0,total_cents:subtotal,free_shipping_threshold_cents:shipping,
+   currency:'USD',subtotal_cents:subtotal,discount_cents:0,total_cents:subtotal,free_shipping_threshold_cents:shipping,
    recon_solution_threshold_cents:bacMinimum,pricing:{coupon_code:applied,delivery:{shipping_cents:0}},
   })});
   const older=f.w.AltaCartNmi.offer(f.root);
@@ -136,14 +137,14 @@ test('a late quote cannot replace newer milestones or clear a coupon after the c
  }finally{f.close();}
 });
 
-test('Canadian reward labels convert display cents while progress and eligibility preserve merchandise amounts',async()=>{
+test('Canadian reward labels and progress use the native Canadian quote exactly once',async()=>{
  const f=await fixture(27970,1000,'CA','CA');
  try{
   assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');
   assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $41.72 for free recon solution.');
   const meter=f.root.querySelector('[role=progressbar]');
-  assert.equal(meter.getAttribute('aria-valuemax'),'299');
-  assert.equal(Number(meter.getAttribute('aria-valuenow')),269.7);
+  assert.equal(meter.getAttribute('aria-valuemax'),'425.72');
+  assert.equal(Number(meter.getAttribute('aria-valuenow')),384);
   assert.deepEqual(Array.from(f.root.querySelectorAll('.nlc-reward-trigger'),button=>button.dataset.reached),['true','false']);
   assert.doesNotMatch(f.root.querySelector('.nlc-rewards').textContent,/CA\$|USD/);
   assert.equal(f.w.AltaStore.cart[0].price,279.7);
