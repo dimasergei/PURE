@@ -30,25 +30,13 @@ test('expired rollout configuration cannot grant free units or enable an unappro
   assert.equal(quote({ promo: offer }).discount_cents, 0);
 });
 
-test('the restored Christmas campaign uses the approved catalog and Toronto cutoff', () => {
-  const start=Date.parse('2026-11-27T00:00:00.000Z'), end=Date.parse('2026-12-25T05:00:00.000Z');
-  const variant={size:'5mg'};
-  const products=[{id:'fixture',variants:[variant]}, {id:'equipment',category:'equipment',variants:[variant]},
-    {id:'supply',form:'supply',variants:[variant]}, {id:'needles',variants:[variant]}];
-  const legacyEnv={...env,BOGO_STARTS_AT:new Date(start).toISOString(),BOGO_ENDS_AT:new Date(end).toISOString(),BOGO_VARIANTS:'catalog'};
-  const promotions=require('../config/checkout.json').promotions;
-  assert.equal(promotions.bogo,false);
-  assert.equal(promotions.christmas_bogo.enabled,true);
-  for(const at of [start,end-1]){
-    const campaign=checkoutCampaign(legacyEnv,at,products);
-    assert.equal(campaign.ends_at,new Date(end).toISOString());
-    assert.equal(campaign.scope,'catalog');
-    assert.deepEqual(campaign.eligible_variants,['fixture:5mg']);
-  }
-  for(const at of [start-1,end]){
-    const campaign=checkoutCampaign(legacyEnv,at,products);
-    assert.equal(campaign.ends_at,null);
-    assert.deepEqual(campaign.eligible_variants,[]);
+test('retired Christmas BOGO stays closed during its original dates and with legacy environment settings', () => {
+  const start = Date.parse('2026-11-27T00:00:00.000Z'), end = Date.parse('2026-12-25T05:00:00.000Z');
+  const legacyEnv = {...env, BOGO_STARTS_AT:new Date(start).toISOString(), BOGO_ENDS_AT:new Date(end).toISOString(), BOGO_VARIANTS:'catalog'};
+  for (const at of [start - 1, start, end - 1, end]) {
+    const campaign = checkoutCampaign(legacyEnv, at);
+    assert.equal(campaign.ends_at, null);
+    assert.deepEqual(campaign.eligible_variants, []);
   }
 });
 

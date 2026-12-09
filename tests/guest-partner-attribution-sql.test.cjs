@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {PGlite}=require('@electric-sql/pglite');
-const {order,methods,fixedNow}=require('./holiday-sale-fixture.cjs');
+const {order,methods}=require('./holiday-sale-fixture.cjs');
 const delivery=require('../lib/delivery-options');
 const read=name=>readFileSync(join(__dirname,'../supabase/migrations',name),'utf8');
 const migration=read('20261209042510_guest_partner_attribution.sql');
@@ -72,10 +72,10 @@ test('guest referrals preserve private ownership and the established commission 
   await db.exec(migration);
   await db.exec(read('20261122001800_partner_performance.sql'));
 
-  await t.test('the installed validator retains every existing rule and validates attribution with BOGO and CAD shipping',async()=>{
+  await t.test('the installed validator retains every existing rule and validates attribution with historical BOGO and CAD shipping',async()=>{
    const after=(await db.query("select pg_get_functiondef('commerce_internal.validate_membership_checkout(jsonb)'::regprocedure) as definition")).rows[0].definition;
    assert.equal(after.replace('  perform commerce_internal.validate_guest_partner_attribution(p_data);\n',''),before);
-   const campaign=require('../lib/campaign-window').checkoutCampaign({},fixedNow,[{id:'holiday-fixture',variants:[{size:'5mg'}]}]);
+   const campaign={ends_at:'2026-12-25T05:00:00Z',eligible_variants:['holiday-fixture:5mg']};
    for(const route of ['card','crypto','interac']){
     const q=await order({route,cents:14900,coupon:'',campaign});q.request.checkout.guest=true;q.pricing.guest_referral=candidate();
     await db.query('select commerce_internal.validate_membership_checkout($1)',[JSON.stringify(q)]);
