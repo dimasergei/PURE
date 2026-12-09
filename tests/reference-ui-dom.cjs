@@ -16,21 +16,7 @@ const metadataByPhase={
 };
 assert.ok(Object.hasOwn(metadataByPhase,metadataPhase),'Pass --metadata-phase=pre-seo during the build or --metadata-phase=published after the SEO publisher.');
 const expectedMetadata=metadataByPhase[metadataPhase];
-if (metadataPhase === 'published') {
- const shop = new JSDOM(read('public-build/shop.html'));
- const doc = shop.window.document;
- assert.equal(doc.querySelectorAll('#pure-catalog-local').length, 1);
- const localLink = doc.querySelector('#ap-main + #pure-catalog-local a');
- assert.equal(localLink.getAttribute('href'), '/local');
- assert.match(localLink.textContent, /Waterloo pickup and local delivery/);
- assert.equal(localLink.closest('details, [hidden]'), null);
- assert.equal(doc.querySelectorAll('#pure-catalog-directory').length, 1);
- assert.ok(doc.querySelector('#pure-catalog-local + details#pure-catalog-directory a[href^="/product/"]'));
- shop.window.close();
- for (const file of ['public-build/cart.html', 'lib/public-catalog-shell.html']) {
-  assert.doesNotMatch(read(file), /id="pure-catalog-(?:local|directory)"/, 'Shop links stay out of ' + file);
- }
-}
+if (metadataPhase === 'published') require('./published-shop-discovery.cjs').assertPublishedShop();
 const retiredCopy=/\bBOGO\b|\b(?:ALTA|PURE)\s+(?:GOLD|PLATINUM)\b|buy\s*1\s*,?\s*get\s*1/i;
 const retiredRoute=/^\/offers(?:[/.?#]|$)/;
 function assertCurrentView(d,route){

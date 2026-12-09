@@ -405,7 +405,10 @@
    return box;
   }
   try{
-   const data=await api(auth,null,'orders',new URLSearchParams(location.search).get('id'));root.replaceChildren();
+   const query=new URLSearchParams(location.search);
+   const data=await api(auth,null,'orders',query.get('id'));root.replaceChildren();
+   // The private order-rating form has its own store credit program.
+   const reviewURL=!query.has('review') && document.querySelector('meta[name="pure-google-review-url"]')?.content;
    const invoices=(data.invoices||[]).filter(r=>options.view==='tracking'?!!r.tracking_number||r.shipments?.some(s=>s.tracking_number):options.view==='pending'?['accepted','issued','requested'].includes(r.status):true);
    if(!invoices.length)root.append(node('p',options.view==='tracking'?'Tracking appears here when your order ships.':options.view==='pending'?'No orders are awaiting payment.':'No checkout orders yet.'));
    for(const r of invoices){
@@ -428,6 +431,12 @@
     if(r.status==='accepted'&&!r.cancellation_status)detail.append(node('span','Payment required before fulfillment'));
     card.append(detail);
     const actions=node('div');actions.className='dc-clean-actions';
+    if(r.status==='delivered' && reviewURL){
+     const review=link('Leave an optional Google review',reviewURL);
+     review.target='_blank';
+     review.rel='noopener noreferrer';
+     actions.append(review);
+    }
     if(r.request_data?.payment_choice==='per_invoice' && r.status==='accepted' && !r.cancellation_status && Date.parse(r.expires_at)>Date.now()){
      actions.append(link('Pay monthly invoice','/monthly-orders?invoice='+encodeURIComponent(r.id)));
     }else if(isInterac(r))actions.append(interacDetails(r));

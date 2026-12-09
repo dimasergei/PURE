@@ -1,8 +1,12 @@
 'use strict';
 const fs=require('node:fs');
+const {googleURL}=require('./scripts/local-presence-build.cjs');
+const {google_review_url}=require('./config/local-presence.json');
+const reviewURL=googleURL(google_review_url,'review');
+const reviewMeta=reviewURL ? '<meta name="pure-google-review-url" content="'+reviewURL.replaceAll('&','&amp;').replaceAll('"','&quot;')+'">' : '';
 const patch=(file,fn)=>{const path='public-build/'+file;fs.writeFileSync(path,fn(fs.readFileSync(path,'utf8')));};
 const replace=(s,from,to)=>{if(!s.includes(from))throw Error('Account integration anchor missing: '+from.slice(0,100));return s.replace(from,to);};
-patch('account.html',s=>replace(s,'<script src="/account.js">','<script src="/account-navigation.js"></script><script src="/account-experience.js"></script><script src="/account.js">').replace('</head>','<link rel="stylesheet" href="/account-experience.css"></head>'));
+patch('account.html',s=>replace(s,'<script src="/account.js">','<script src="/account-navigation.js"></script><script src="/account-experience.js"></script><script src="/account.js">').replace('</head>',reviewMeta+'<link rel="stylesheet" href="/account-experience.css"></head>'));
 patch('account.js',s=>{
  // Keep checkout/program destinations explicit across internal auth links. The
  // existing checkout allowlist also validates any saved session destination.

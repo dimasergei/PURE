@@ -12,6 +12,12 @@ assert.match(account,/account\/purchases\?view=tracking/);assert.match(account,/
 assert.match(read('workspace-v2.js'),/Partner inquiry<\/h2>\$\{inquiryForm\('partner'\)\}/);
 assert.doesNotMatch(read('workspace-v2.js'),/Open partner program ↗/);
 assert.match(read('account.html'),/account-experience\.css/);assert.match(read('account.html'),/account-experience\.js/);
+const {JSDOM}=require('jsdom');
+const accountPage=new JSDOM(read('account.html'));
+const reviewMeta=accountPage.window.document.querySelector('meta[name="pure-google-review-url"]');
+const reviewURL=require('../config/local-presence.json').google_review_url;
+assert.equal(reviewMeta?.content || null,reviewURL || null);
+accountPage.window.close();
 assert.match(read('direct-checkout-client.js'),/className='dc-layout'/);
 assert.match(read('direct-checkout-client.js'),/profile\.shipping/);
 console.log('Built account navigation, inline pages, profile and checkout layout checks passed');

@@ -69,13 +69,13 @@ test('premises schema requires a complete confirmed address and never invents ra
   assert.equal(schema.areaServed,undefined);
 });
 
-test('confirmed premises publish the exact owner-supplied hours and three local service cities',()=>{
+test('service-area schema publishes confirmed availability without a street address',()=>{
   const schema=localBusinessSchema(site,confirmed);
-  assert.equal(schema.address.streetAddress,'145 Columbia St. W');
-  assert.equal(schema.address.postalCode,'N2L 0K7');
-  assert.deepEqual(schema.openingHoursSpecification,[
-    {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday'].map(day=>'https://schema.org/'+day),opens:'09:00',closes:'21:00'},
-    {'@type':'OpeningHoursSpecification',dayOfWeek:['Saturday','Sunday'].map(day=>'https://schema.org/'+day),opens:'11:00',closes:'18:00'}
+  assert.equal(schema['@type'],'Service');
+  assert.equal(schema.provider['@id'],site.origin+'/#organization');
+  assert.equal(schema.address,undefined);
+  assert.deepEqual(schema.hoursAvailable,[
+    {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>'https://schema.org/'+day),opens:'09:00',closes:'19:00'}
   ]);
   assert.deepEqual(schema.areaServed,['Waterloo','Kitchener','Cambridge'].map(name=>({'@type':'City',name})));
   assert.equal(schema.aggregateRating,undefined);
@@ -96,16 +96,16 @@ test('invalid or duplicate confirmed hours and service areas fail instead of pub
     assert.throws(()=>localBusinessSchema(site,{...confirmed,service_areas}),/service area/);
 });
 
-test('confirmed local page offers free discreet delivery, real visiting details and inquiry-before-payment copy',t=>{
+test('confirmed local page offers free discreet delivery, confirmed arrangements and inquiry-before-payment copy',t=>{
   const {doc}=fixture(t,confirmed);
   const text=doc.querySelector('main').textContent;
   assert.match(text,/Free local delivery in Waterloo, Kitchener and Cambridge/);
   assert.match(text,/Timing and availability are confirmed before payment/);
   assert.match(text,/Discreet packaging/);
-  assert.match(text,/Walk-ins and appointments are welcome during pickup hours/);
-  assert.match(text,/Contact PURE to confirm item availability before visiting/);
-  assert.match(text,/Mon–Fri, 9 a\.m\.–9 p\.m\.; Sat–Sun, 11 a\.m\.–6 p\.m\. \(Eastern\)/);
-  assert.match(doc.querySelector('address').textContent,/145 Columbia St\. WWaterloo, ON N2L 0K7/);
+  assert.match(text,/Pickup is by prior arrangement/);
+  assert.match(text,/Daily, 9 a\.m\. to 7 p\.m\. Eastern/);
+  assert.doesNotMatch(text,/walk.ins|street address|visit PURE/i);
+  assert.equal(doc.querySelector('address'),null);
   assert.equal(doc.querySelector('[data-local-service="delivery"]').textContent,'Arrange free delivery');
   assert.equal(doc.querySelector('[name="service"] option[value="delivery"]').textContent,'Free local delivery');
   assert.match(text,/before an order is placed/);
@@ -142,7 +142,7 @@ test('Waterloo catalog, pickup questions and canonical metadata are available wi
   assert.match(published.title, /Research Peptides in Waterloo/);
   assert.match(published.querySelector('meta[name="description"]').content, /Waterloo, Ontario/);
   const graph = JSON.parse(published.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
-  assert.equal(graph.find(node => node['@type'] === 'LocalBusiness').url, canonical);
+  assert.equal(graph.find(node => node['@type'] === 'Service').url, canonical);
   const questions = [...doc.querySelectorAll('main details summary')].map(summary => summary.textContent);
   assert.equal(questions.length, 2);
   assert.deepEqual(graph.find(node => node['@type'] === 'FAQPage').mainEntity.map(item => item.name), questions);

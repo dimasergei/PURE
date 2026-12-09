@@ -80,10 +80,33 @@ test('published metadata, schema and sitemap match the visible neutral documents
     assert.equal(doc.querySelector('link[rel="canonical"]').href, canonical);
     assert.equal(doc.querySelector('meta[property="og:url"]').content, canonical);
     assert.equal(doc.querySelector('meta[property="og:type"]').content, page.published ? 'article' : 'website');
-    assert.equal(doc.querySelector('meta[property="og:image"]').content, site.origin + '/assets/pure-link-preview.jpeg');
-    assert.equal(doc.querySelector('meta[name="robots"]'), null);
+    const hasFigure = page.route === '/research-documentation/what-are-peptides';
+    const image = site.origin + (hasFigure ? '/assets/peptide-sequence-comparison.png' : '/assets/pure-link-preview.jpeg');
+    assert.equal(doc.querySelector('meta[property="og:image"]').content, image);
+    assert.equal(doc.querySelector('meta[name="twitter:image"]').content, image);
+    assert.equal(doc.querySelector('meta[name="robots"]')?.content, hasFigure ? 'max-image-preview:large' : undefined);
     const graph = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
     const schema = graph.find(node => node['@type'] === (page.published ? 'Article' : 'CollectionPage'));
+    if (hasFigure) {
+      const picture = doc.querySelector('article figure img');
+      assert.equal(picture.src, image);
+      assert.equal(picture.width, 1600);
+      assert.equal(picture.height, 900);
+      assert.match(picture.alt, /Gly–Ala.+amino end.+carboxyl end.+Ala–Gly/);
+      assert.ok(doc.querySelector('figure figcaption').textContent);
+      assert.deepEqual(schema.image, {'@type':'ImageObject', url:image, width:1600, height:900});
+      assert.equal(doc.querySelector('meta[property="og:image:type"]').content, 'image/png');
+      assert.equal(doc.querySelector('meta[property="og:image:width"]').content, '1600');
+      assert.equal(doc.querySelector('meta[property="og:image:height"]').content, '900');
+      assert.equal(doc.querySelector('meta[property="og:image:alt"]').content, picture.alt);
+      assert.equal(doc.querySelector('meta[name="twitter:image:alt"]').content, picture.alt);
+      const artwork = fs.readFileSync(path.join(out, new URL(image).pathname));
+      assert.equal(artwork.toString('ascii', 1, 4), 'PNG');
+      assert.equal(artwork.readUInt32BE(16), 1600);
+      assert.equal(artwork.readUInt32BE(20), 900);
+    } else {
+      assert.equal(schema.image, undefined);
+    }
     assert.equal(schema.url, canonical);
     assert.equal(schema.dateModified, page.modified);
     assert.ok(doc.querySelector('time[datetime="' + schema.dateModified + '"]'));

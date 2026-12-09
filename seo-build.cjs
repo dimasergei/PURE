@@ -15,8 +15,8 @@ const pages = {
     'PURE is a research peptide supplier in Waterloo, Ontario. Explore laboratory compounds, compare vial sizes and review supplier certificates of analysis.'
   ],
   '/shop': [
-    'Research Peptide & Laboratory Supply Catalog',
-    'Browse PURE’s research peptides, copper peptides and laboratory supplies. Compare sizes and prices, then look up available certificates of analysis.'
+    'Research Peptides in Canada',
+    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, CAD display pricing, shipping rates and Waterloo pickup.'
   ],
   '/coas': [
     'Lab Testing & Certificates of Analysis',
@@ -295,6 +295,11 @@ function buildHeadSEO(out, site) {
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
       else if (guide) graph.push(...documentationSchema(guide, site));
       else if (!noindex.has(route)) graph.push(breadcrumbs(route, label, origin));
+      if (route === '/shop') graph.push({
+        '@type': 'CollectionPage', '@id': canonical + '#catalog', url: canonical,
+        name: label, description, inLanguage: 'en-CA',
+        isPartOf: {'@id': origin + '/#website'}, breadcrumb: {'@id': canonical + '#breadcrumbs'}
+      });
       if (route === '/about') graph.push({
         '@type': 'AboutPage', '@id': canonical + '#about', url: canonical,
         name: title, description,
@@ -317,8 +322,11 @@ function buildHeadSEO(out, site) {
       }
       if (route !== '/404') tags.push('<link rel="canonical" href="' + escape(canonical) + '">');
       if (noindex.has(route)) tags.push(meta('name', 'robots', 'noindex, follow'));
-      else indexed.add(route);
-      const share = route === '/' || guide ? {...homeShare, title} : {
+      else {
+        indexed.add(route);
+        if (guide?.figure) tags.push(meta('name', 'robots', 'max-image-preview:large'));
+      }
+      const share = route === '/' || guide ? {...(guide?.figure || homeShare), title} : {
         title, image: brandArtwork, alt: 'Black PURE packaging on a white background'
       };
       const imageURL = origin + share.image;
@@ -327,8 +335,8 @@ function buildHeadSEO(out, site) {
         'og:description': description, 'og:site_name': site.name, 'og:image': imageURL,
         'og:image:alt': share.alt
       };
-      if (route === '/') Object.assign(openGraph, {
-        'og:image:type': 'image/jpeg', 'og:image:width': share.width, 'og:image:height': share.height
+      if (route === '/' || guide?.figure) Object.assign(openGraph, {
+        'og:image:type': share.type || 'image/jpeg', 'og:image:width': share.width, 'og:image:height': share.height
       });
       for (const [key, value] of Object.entries(openGraph)) tags.push(meta('property', key, value));
       for (const [key, value] of Object.entries({
