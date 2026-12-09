@@ -64,7 +64,9 @@ test('AES-GCM credentials are bound to the owner and connection and reject tampe
   const env = { STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url') }, secret = { access_token: 'synthetic-access-token', refresh_token: 'synthetic-refresh-token' };
   assert.equal(vault.configured(env), true); const one = vault.seal(secret, 'owner:connection:one', env), two = vault.seal(secret, 'owner:connection:one', env);
   assert.notEqual(one, two); assert.ok(!one.includes(secret.access_token)); assert.deepEqual(vault.open(one, 'owner:connection:one', env), secret);
-  for (const [value, context, key] of [[one, 'other:connection:one', env], [one, 'owner:connection:two', env], [one, 'owner:connection:one', { STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString('base64url') }], [one.slice(0, -2) + 'AA', 'owner:connection:one', env]]) assert.throws(() => vault.open(value, context, key), { code: 'CONNECTION_KEY_CHANGED' });
+  const tamperedParts = one.split('.'), tamperedCiphertext = Buffer.from(tamperedParts[3], 'base64url');
+  tamperedCiphertext[0] ^= 1; tamperedParts[3] = tamperedCiphertext.toString('base64url');
+  for (const [value, context, key] of [[one, 'other:connection:one', env], [one, 'owner:connection:two', env], [one, 'owner:connection:one', { STUDIO_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString('base64url') }], [tamperedParts.join('.'), 'owner:connection:one', env]]) assert.throws(() => vault.open(value, context, key), { code: 'CONNECTION_KEY_CHANGED' });
   assert.equal(vault.configured({ STUDIO_ENCRYPTION_KEY: 'not-a-key' }), false); assert.equal(vault.sameDigest(vault.digest('a'), vault.digest('b')), false);
 });
 

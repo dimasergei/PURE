@@ -4,6 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {JSDOM}=require('jsdom');
 const {createHash}=require('node:crypto');
+const {createRequire}=require('node:module');
 const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8');
 function generatedAccount(){
  const files=new Map(),key=file=>String(file).replaceAll('\\','/');
@@ -13,7 +14,10 @@ function generatedAccount(){
   copyFileSync(from,to){files.set(key(to),fakeFs.readFileSync(from));},
   readdirSync(){return [];}
  };
- const run=file=>vm.runInNewContext(read(file),{require:name=>name==='node:fs'?fakeFs:require(name),console:{log(){}}},{filename:file,timeout:1000});
+ const run=file=>{
+  const filename=path.join(root,file),localRequire=createRequire(filename);
+  return vm.runInNewContext(read(file),{require:name=>name==='node:fs'?fakeFs:localRequire(name),console:{log(){}}},{filename,timeout:1000});
+ };
  run('site-build.cjs');run('manual-commerce-build.cjs');
  fakeFs.copyFileSync('account.js','public-build/account.js');fakeFs.copyFileSync('account.html','public-build/account.html');
  run('direct-checkout-build.cjs');run('account-experience-build.cjs');
