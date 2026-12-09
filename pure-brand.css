@@ -4,7 +4,7 @@ html:root body.ap-site .pure-holiday-hero h1 { font-size: clamp(36px, 4.6vw, 66p
 html:root body.ap-site .pure-holiday-hero h1 em { display: inline-block; margin-top: 14px; color: #fff; font-size: .8em; font-style: normal; font-weight: 850; line-height: 1.14; letter-spacing: -.035em; }
 html:root body.ap-site .pure-holiday-primary { color: #fff; }
 @supports (-webkit-text-stroke: 1px white) {
-  html:root body.ap-site .pure-holiday-primary { color: #050505; -webkit-text-fill-color: #050505; -webkit-text-stroke: .022em #f5f5f5; paint-order: stroke fill; }
+  html:root body.ap-site .pure-holiday-primary { color: #050505; -webkit-text-fill-color: #050505; -webkit-text-stroke: .012em #e4e4e4; paint-order: stroke fill; text-shadow: 0 0 .055em #ffffff65, 0 0 .16em #ffffff30; }
   html:root body.ap-site .pure-holiday-hero h1 .pure-holiday-highlight { -webkit-text-stroke: .014em #242424; paint-order: stroke fill; }
 }
 html:root body.ap-site .pure-holiday-hero .nl-hero-description { max-width: 45ch; font-size: 16px; line-height: 1.7; color: #c7c7c7; }
