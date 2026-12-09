@@ -19,6 +19,9 @@ main{padding-top:48px!important;padding-bottom:64px!important}h1{max-width:850px
 
 function renderDocumentationPage(page, site) {
   const article = Boolean(page.published);
+  const footerNote = page.productIds
+    ? 'Study references and formulation specifications describe the materials named in each source.'
+    : 'General scientific literacy. Examples are hypothetical and do not describe tested materials.';
   const sourceList = page.sources.map(id => `<li id="source-${id}"><a href="${escape(sources[id].url)}">${escape(sources[id].title)}</a></li>`).join('');
   const breadcrumbs = article ? `<nav class="guide-breadcrumb" aria-label="Breadcrumb"><ol><li><a href="${collection.route}">Documentation</a></li><li aria-current="page">${escape(page.title)}</li></ol></nav>` : '';
   const related = article ? `<nav class="guide-related" aria-labelledby="related-guides"><h2 id="related-guides">Related reading</h2><ul>${guides.filter(guide => guide.route !== page.route).map(guide => `<li><a href="${guide.route}">${escape(guide.title)}</a></li>`).join('')}</ul></nav>` : '';
@@ -26,7 +29,7 @@ function renderDocumentationPage(page, site) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(page.title)} | ${escape(site.name)}</title><link rel="icon" href="/favicon-pure.svg"><style>${styles}</style>${article ? '' : '<script defer src="/marketing-analytics.js"></script>'}</head>
 <body class="pure-documentation"><a class="guide-skip" href="#documentation-main">Skip to content</a><header class="guide-header"><div class="guide-shell"><a class="guide-brand" href="${collection.route}" aria-label="PURE documentation">${escape(site.name)}</a><nav aria-label="Documentation navigation"><a href="${collection.route}">Laboratory documentation</a></nav></div></header>
 <main class="guide-shell" id="documentation-main">${breadcrumbs}<article aria-labelledby="guide-title"><span class="guide-kicker">${article ? 'LABORATORY READING GUIDE' : 'PURE / DOCUMENTATION'}</span><h1 id="guide-title">${escape(page.title)}</h1><p class="guide-meta">Published by ${escape(site.name)}${article ? ' · Published <time datetime="' + page.published + '">' + dateLabel(page.published) + '</time>' : ''} · Updated <time datetime="${page.modified}">${dateLabel(page.modified)}</time></p>${page.body}${sourceList ? '<section class="guide-sources" aria-labelledby="source-heading"><h2 id="source-heading">Sources and scope</h2><p>Primary references for the statements above. Their original scope and terminology apply.</p><ul>' + sourceList + '</ul></section>' : ''}</article>${related}</main>
-<footer class="guide-footer"><div class="guide-shell"><nav aria-label="Documentation footer"><a href="${collection.route}">All documentation guides</a><a href="mailto:${escape(site.support.email)}?subject=Documentation%20correction">Suggest a correction</a></nav><p>General scientific literacy. Examples are hypothetical and do not describe tested materials.</p></div></footer></body></html>\n`;
+<footer class="guide-footer"><div class="guide-shell"><nav aria-label="Documentation footer"><a href="${collection.route}">All documentation guides</a><a href="mailto:${escape(site.support.email)}?subject=Documentation%20correction">Suggest a correction</a></nav><p>${footerNote}</p></div></footer></body></html>\n`;
 }
 
 function documentationSchema(page, site) {
@@ -45,12 +48,31 @@ function documentationSchema(page, site) {
   }];
 }
 
+function publishProductComparisonLinks(out) {
+  const directory = path.join(out, 'product');
+  if (!fs.existsSync(directory)) return;
+  for (const file of fs.readdirSync(directory, {withFileTypes: true})) {
+    if (!file.isFile() || !file.name.endsWith('.html')) continue;
+    const productId = path.basename(file.name, '.html');
+    const comparisons = guides.filter(guide => guide.productIds?.includes(productId));
+    const filename = path.join(directory, file.name);
+    const html = fs.readFileSync(filename, 'utf8');
+    const original = html.replace(/<nav id="pure-product-comparisons"[\s\S]*?<\/nav>/, '');
+    const links = comparisons.map(guide => `<p><a class="nl-document-link" href="${escape(guide.route)}">${escape(guide.title)}</a></p>`).join('');
+    // The storefront replaces #ap-main on load and on size changes. Keep these links beside it.
+    if (links && !original.includes('</main>')) throw new Error('Missing product main in ' + filename);
+    const updated = links ? original.replace('</main>', () => `</main><nav id="pure-product-comparisons" class="ap-container" aria-label="Research comparisons">${links}</nav>`) : original;
+    if (updated !== html) fs.writeFileSync(filename, updated);
+  }
+}
+
 function buildResearchGuides(out, site) {
   for (const page of documentationPages) {
     const file = path.join(out, page.route.slice(1) + '.html');
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, renderDocumentationPage(page, site));
   }
+  publishProductComparisonLinks(out);
 }
 
 module.exports = {buildResearchGuides, documentationSchema, renderDocumentationPage};

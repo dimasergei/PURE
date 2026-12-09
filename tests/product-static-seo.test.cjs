@@ -5,6 +5,7 @@ const {JSDOM}=require('jsdom');
 const {productIntro,productTitle,compoundNotes}=require('../lib/product-static-content.cjs');
 const {buildHeadSEO}=require('../seo-build.cjs');
 const {site}=require('../config/site.ts');
+const {buildResearchGuides}=require('../scripts/research-guides-build.cjs');
 const catalog=require('../lib/catalog.json'),manifest=require('../assets/products-pure/manifest.json');
 const images=new Map(manifest.map(item=>[item.product_id+':'+item.size,item.file]));
 const root=path.join(__dirname,'..');
@@ -57,6 +58,50 @@ test('product titles distinguish peptides, nonpeptide compounds and laboratory s
   assert.equal(title('tirzepatide'),'Tirzepatide Research Peptide | PURE Canada');
   for(const id of ['nad','5-amino-1mq','b-12','bac-3','bac-10'])assert.doesNotMatch(title(id),/peptide/i);
   assert.match(title('bac-3'),/3 mL Laboratory Supply/);assert.match(title('bac-10'),/10 mL Laboratory Supply/);
+});
+
+test('comparison links survive product rendering and repeated publication only on the paired products', t => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pure-comparison-links-'));
+  t.after(() => fs.rmSync(out, {recursive: true, force: true}));
+  const directory = path.join(out, 'product');
+  fs.mkdirSync(directory);
+  const pairs = {
+    'bpc-157-vs-tb-500': ['bpc-157', 'tb-500'],
+    'glow-vs-klow': ['glow', 'klow'],
+    'tirzepatide-vs-retatrutide': ['tirzepatide', 'retatrutide']
+  };
+  const expected = new Map(Object.entries(pairs).flatMap(([slug, ids]) => ids.map(id => [id, '/research-documentation/' + slug])));
+  const shell = '<!doctype html><html><body><main id="ap-main">Product detail</main><footer>Footer</footer></body></html>';
+  for (const product of catalog) fs.writeFileSync(path.join(directory, product.id + '.html'), shell);
+  fs.writeFileSync(path.join(out, 'checkout.html'), shell);
+  buildResearchGuides(out, site);
+  const first = catalog.map(product => fs.readFileSync(path.join(directory, product.id + '.html'), 'utf8'));
+  buildResearchGuides(out, site);
+  for (const [index, product] of catalog.entries()) {
+    const html = fs.readFileSync(path.join(directory, product.id + '.html'), 'utf8');
+    assert.equal(html, first[index], 'rebuilding ' + product.id + ' must be idempotent');
+    if (!expected.has(product.id)) {
+      assert.equal(html, shell, 'preserve unrelated product ' + product.id);
+      continue;
+    }
+    const dom = new JSDOM(html);
+    const doc = dom.window.document;
+    const root = doc.getElementById('ap-main');
+    const nav = root.nextElementSibling;
+    assert.equal(nav.getAttribute('aria-label'), 'Research comparisons', product.id);
+    assert.equal(doc.querySelectorAll('a').length, 1);
+    const link = nav.querySelector('a');
+    assert.equal(link.getAttribute('href'), expected.get(product.id));
+    const guide = new JSDOM(fs.readFileSync(path.join(out, expected.get(product.id).slice(1) + '.html'), 'utf8'));
+    assert.equal(link.textContent, guide.window.document.querySelector('h1').textContent);
+    assert.match(guide.window.document.querySelector('footer').textContent, /materials named in each source/);
+    root.innerHTML = '<section>Selected size</section>';
+    assert.ok(link.isConnected, 'replacing product details preserves the guide link');
+    dom.window.close();
+    guide.window.close();
+  }
+  assert.equal(fs.readFileSync(path.join(out, 'checkout.html'), 'utf8'), shell);
+  assert.ok([...expected.keys()].every(id => catalog.some(product => product.id === id)));
 });
 
 test('published product metadata matches visible static prices and remains the title after client rendering',async t=>{
