@@ -257,7 +257,7 @@
     "version": "blackfriday10-2026-11-v1",
     "bogo": false,
     "christmas_bogo": {
-      "enabled": true,
+      "enabled": false,
       "starts_at": "2026-11-27T00:00:00.000Z",
       "ends_at": "2026-12-25T05:00:00.000Z",
       "scope": "catalog"
@@ -270,6 +270,8 @@
     "coupon_discount_bps": 0
   },
   "free_shipping_threshold_cents": 25000,
+  "free_shipping_threshold_cad_cents": 14900,
+  "free_shipping_threshold_currency": "CAD",
   "payments": {
     "version": "pure-payments-2026-11-v2",
     "card_provider": "rampex",

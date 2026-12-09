@@ -1,6 +1,7 @@
 {
   "version": "display-currencies-2026-11-v1",
   "base": "USD",
+  "default_display_currency": "CAD",
   "verified_on": "2026-11-18",
   "rate_source": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
   "country_sources": [

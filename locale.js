@@ -262,12 +262,13 @@
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
   const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
   const currencyPattern = /^[A-Z]{3}$/;
+  const defaultCurrency = "CAD";
   const storedCurrency = read("ap-currency", "");
   // The old implementation did not persist its default USD. A saved value is a
   // prior preference; an explicit Automatic choice is tracked separately now.
   let preference = read("ap-currency-mode", "") === "auto" ? "auto" : currencyPattern.test(storedCurrency) ? "manual" : "auto";
-  let currency = preference === "manual" ? storedCurrency : "USD";
-  let suggestedCurrency = "USD", detectedCountry = null, welcome = null;
+  let currency = preference === "manual" ? storedCurrency : defaultCurrency;
+  let suggestedCurrency = defaultCurrency, detectedCountry = null, welcome = null;
   let language = languages.includes(read("ap-language", "en")) ? read("ap-language", "en") : "en";
   let rateData = null, rateRequest = null, loadingRates = false, expiryTimer = 0;
   const listeners = new Set(), boundControls = new WeakSet(), controlOptions = new WeakMap();
@@ -309,9 +310,11 @@
   }
   function formatValue(usdCents, code, {showCode=true,trimWhole=false}={}){
     const amount=usdCents*(code==="USD"?1:rateData.rates[code])/100;
-    const options={style:"currency",currency:code,currencyDisplay:code==="CAD"?"narrowSymbol":"symbol"};
+    const options={style:"currency",currency:code,currencyDisplay:"symbol"};
     if(code==="USD"&&trimWhole&&usdCents%100===0){options.minimumFractionDigits=0;options.maximumFractionDigits=0;}
-    return new Intl.NumberFormat("en-US",options).format(amount).replace(/[\u00a0\u202f]/g," ");
+    const formatter=new Intl.NumberFormat(code==="CAD"?"en-CA":"en-US",options);
+    const value=code==="CAD"?formatter.formatToParts(amount).map(part=>part.type==="currency"?"CA$":part.value).join(""):formatter.format(amount);
+    return value.replace(/[\u00a0\u202f]/g," ");
   }
   function priceParts(cents, options={}){
     const code=effectiveCurrency(),base=formatValue(cents,"USD"),local=code!=="USD";
@@ -422,9 +425,9 @@
       detectedCountry=typeof data.country==="string"&&/^[A-Z]{2}$/.test(data.country)?data.country:null;
       const policy=data.welcome;
       if(Number.isSafeInteger(policy?.version)&&policy.version>0&&Number.isSafeInteger(policy.minimum_age)&&policy.minimum_age>=18&&policy.minimum_age<=30){
-        welcome={version:policy.version,minimum_age:policy.minimum_age};
+        welcome={version:policy.version,minimum_age:policy.minimum_age,required:detectedCountry==='US'};
       }
-      suggestedCurrency=supported.includes(data.suggested_currency)?data.suggested_currency:"USD";
+      suggestedCurrency=supported.includes(data.suggested_currency)?data.suggested_currency:defaultCurrency;
       currencies=supported;
       if(preference==="auto")currency=suggestedCurrency;
       notify("currency");
@@ -463,5 +466,7 @@
   const countryReady=loadCountry();
   window.AltaLocale.countryReady=countryReady;
   Object.defineProperty(window.AltaLocale,"welcome",{get:()=>welcome});
-  window.AltaLocale.ready=Promise.all([countryReady.then(()=>currency!=="USD"?loadRates():false),currency!=="USD"?loadRates():false]);
+  // Automatic waits for the country hint before fetching rates, so known USD
+  // visitors need no conversion request. Manual non-USD choices can load now.
+  window.AltaLocale.ready=Promise.all([countryReady.then(()=>currency!=="USD"?loadRates():false),preference==="manual"&&currency!=="USD"?loadRates():false]);
 })();

@@ -55,25 +55,50 @@ function assertDocumentIntact(env){
  assert.ok(env.w.document.querySelector('h1'),'page content must survive the html display-currency attribute');
 }
 
-test('generated storefront and account shells expose accessible Automatic/manual selectors in the desktop header and mobile tools',()=>{
+test('storefront and account keep accessible currency preferences inside the navigation drawer',()=>{
  for(const name of ['index.html','account.html']){
   const dom=new JSDOM(shells.get(name));
   try{
-   const d=dom.window.document,select=d.getElementById('currency-select');
-   assert.ok(select.closest('.ap-header-actions .pure-currency-picker'));assert.equal(d.querySelectorAll('#currency-select').length,1);
-   assert.equal(d.querySelector('label[for="currency-select"]').textContent,'Display currency');
+   const d=dom.window.document,select=d.getElementById('mobile-currency-select');
+   assert.equal(d.querySelector('.ap-header-actions [data-currency-select]'),null);
+   assert.equal(d.querySelector('.ap-footer [data-display-currency],.ap-footer [data-currency-select]'),null);
+   assert.equal(d.querySelectorAll('[data-currency-select]').length,1);
+   assert.ok(select.closest('dialog:not([open]) .ap-mobile-menu-currency'));
+   assert.equal(d.querySelector('label[for="mobile-currency-select"]').textContent,'Display currency');
    assert.deepEqual([...select.options].map(option=>option.value),['auto',...supported]);
+   assert.equal(select.options[0].textContent,'Automatic (CAD)');
+   assert.equal(select.closest('.pure-currency-picker').querySelector('[data-display-currency="code"]').textContent,'CAD');
    const status=d.getElementById(select.getAttribute('aria-describedby'));
    assert.equal(status.getAttribute('role'),'status');assert.equal(status.getAttribute('aria-live'),'polite');
-   const mobile=d.getElementById('mobile-currency-select');
-   assert.ok(mobile.closest('dialog:not([open]) .ap-mobile-menu-currency'));
-   assert.deepEqual([...mobile.options].map(option=>option.value),['auto',...supported]);
-   assert.equal(d.querySelectorAll('.ap-header-actions [data-currency-status]').length,1);
-   assert.equal(d.querySelectorAll('#ap-mobile-menu [data-currency-status]').length,1);
-   assert.ok(d.querySelector('link[href="/pure-currency.css"]'));assert.equal(d.getElementById('currency-status').dataset.displayCurrency,'note');
+   assert.ok(d.querySelector('link[href="/pure-currency.css"]'));
    assert.doesNotMatch(select.textContent,/[\u{1F1E6}-\u{1F1FF}]/u,'currencies use readable names, not flag-only labels');
   }finally{dom.window.close();}
  }
+});
+
+test('new automatic visits begin with CAD and keep the international CAD suggestion',async()=>{
+ const pending=defer();
+ const env=page({fetcher:url=>url.endsWith('=country')?pending.promise:response(rates())});
+ try{
+  assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.AltaLocale.preference,'auto');
+  assert.equal(env.w.document.getElementById('currency-select').options[0].textContent,'Automatic (CAD)');
+  assert.equal(env.w.localStorage.getItem('ap-currency'),null);
+  pending.resolve(response(country({country:'GB',suggested_currency:'CAD'})));
+  await env.w.AltaLocale.ready;
+  assert.equal(env.w.AltaLocale.currency,'CAD');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(env.w.localStorage.getItem('ap-shipping-country'),null);
+ }finally{env.dom.window.close();}
+});
+
+test('unknown country or unsupported suggestions retain the CAD display default',async t=>{
+ for(const suggestion of [undefined,'XYZ'])await t.test(String(suggestion),async()=>{
+  const env=await initialized({countryData:country({country:null,suggested_currency:suggestion})});
+  try{
+   assert.equal(env.w.AltaLocale.country,null);assert.equal(env.w.AltaLocale.currency,'CAD');
+   assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(env.w.AltaLocale.formatMoney(10),'CA$14.00');
+   assert.equal(env.w.localStorage.getItem('ap-shipping-country'),null);
+  }finally{env.dom.window.close();}
+ });
 });
 
 test('Automatic uses the coarse server suggestion and verified rates without changing the page or USD basis',async()=>{
@@ -82,8 +107,8 @@ test('Automatic uses the coarse server suggestion and verified rates without cha
   const {w,requests}=env,L=w.AltaLocale;const host=markup(env);
   assert.equal(L.preference,'auto');assert.equal(L.country,'CA');assert.equal(L.currency,'CAD');assert.equal(L.effectiveCurrency,'CAD');
   assert.deepEqual([...L.supportedCurrencies],supported);assert.equal(w.document.documentElement.dataset.displayCurrency,'CAD');
-  assert.equal(host.querySelector('.pure-price-value').textContent,'$27.99');assert.equal(host.querySelector('.pure-price').dataset.usdCents,'1999');assert.equal(host.querySelector('.pure-price-base'),null);
-  assert.equal(host.querySelector('.pure-price').getAttribute('aria-label'),'$27.99 CAD; Base price: $19.99 USD');
+  assert.equal(host.querySelector('.pure-price-value').textContent,'CA$27.99');assert.equal(host.querySelector('.pure-price').dataset.usdCents,'1999');assert.equal(host.querySelector('.pure-price-base'),null);
+  assert.equal(host.querySelector('.pure-price').getAttribute('aria-label'),'CA$27.99 CAD; Base price: $19.99 USD');
   assert.match(w.document.getElementById('currency-display-status').textContent,/ECB rates dated/);
   assert.equal(w.localStorage.getItem('ap-currency'),null,'automatic detection is not a manual preference');
   assert.deepEqual(requests.map(request=>request.url),['/api/customer-config?display_locale=country','/api/customer-config?display_locale=rates']);
@@ -150,10 +175,10 @@ test('invalid or unavailable rates fail to USD while preserving the requested pr
  });
 });
 
-test('a failed country request leaves Automatic in USD while still offering the supported manual choices',async()=>{
+test('a failed country request retains the CAD default while still offering the supported manual choices',async()=>{
  const env=await initialized({fetcher:url=>{if(url.endsWith('=country'))throw Error('offline');return response(rates());}});
  try{
-  assert.equal(env.w.AltaLocale.preference,'auto');assert.equal(env.w.AltaLocale.effectiveCurrency,'USD');
+  assert.equal(env.w.AltaLocale.preference,'auto');assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
   assert.equal(env.w.document.getElementById('currency-select').options.length,31);
   await env.w.AltaLocale.setCurrency('JPY');assert.equal(env.w.AltaLocale.effectiveCurrency,'JPY');assertDocumentIntact(env);
  }finally{env.dom.window.close();}
@@ -179,7 +204,7 @@ test('formatting respects exact USD cents, native currency minor units, optional
  const env=await initialized();
  try{
   const L=env.w.AltaLocale,host=markup(env,1999,{className:'" onmouseover="bad'});
-  await L.setCurrency('CAD');assert.equal(L.formatMoney(19.99),'$27.99');assert.equal(env.w.document.getElementById('currency-select').value,'CAD');
+  await L.setCurrency('CAD');assert.equal(L.formatMoney(19.99),'CA$27.99');assert.equal(env.w.document.getElementById('currency-select').value,'CAD');
   assert.equal(host.querySelector('[onmouseover]'),null);assert.equal(host.querySelector('.pure-price-base'),null);
   assert.match(L.price(1999,{showBase:true}),/pure-price-base/);assert.equal(L.price(1.5),'—');assert.equal(L.price(Infinity),'—');
   await L.setCurrency('USD');host.innerHTML=L.price(10000,{trimWhole:true})+L.price(10001,{trimWhole:true});
@@ -195,8 +220,8 @@ test('dynamic marked prices update in place while authoritative unmarked checkou
  const env=await initialized();
  try{
   const {w}=env,host=markup(env);const priceNode=host.querySelector('.pure-price'),codeNode=host.querySelector('.pure-currency-code');
-  priceNode.dataset.usdCents='12345';await tick();assert.equal(priceNode.textContent,'$172.83');
-  const dynamic=w.document.createElement('div');dynamic.innerHTML='<span data-usd-cents="10000">USD 100.00</span>';w.document.querySelector('main').append(dynamic);await tick();assert.equal(dynamic.textContent,'$140.00');
+  priceNode.dataset.usdCents='12345';await tick();assert.equal(priceNode.textContent,'CA$172.83');
+  const dynamic=w.document.createElement('div');dynamic.innerHTML='<span data-usd-cents="10000">USD 100.00</span>';w.document.querySelector('main').append(dynamic);await tick();assert.equal(dynamic.textContent,'CA$140.00');
   await w.AltaLocale.setCurrency('EUR');assert.strictEqual(host.querySelector('.pure-price'),priceNode);assert.strictEqual(host.querySelector('.pure-currency-code'),codeNode);assert.equal(codeNode.textContent,'EUR');assert.match(priceNode.textContent,/€111\.11/);
   assert.equal(w.document.getElementById('checkout-usd').textContent,'USD 119.99');assert.equal(w.document.getElementById('checkout-cad').textContent,'CAD 168.42');assertDocumentIntact(env);
  }finally{env.dom.window.close();}
@@ -212,12 +237,12 @@ test('currency changes preserve inputs, focus, saved cart state, and full docume
  }finally{env.dom.window.close();}
 });
 
-test('compact native selector updates both price labels and preserves keyboard focus',async()=>{
+test('drawer currency selector updates its label and preserves keyboard focus',async()=>{
  const env=await initialized({html:shells.get('index.html'),navigation:true});
  try{
-  const {w}=env,select=w.document.getElementById('currency-select');select.focus();
-  const controls=[...w.document.querySelectorAll('.pure-currency-picker [data-display-currency]')];assert.deepEqual(controls.map(node=>node.textContent),['CAD','CAD']);
-  select.value='GBP';select.dispatchEvent(new w.Event('change',{bubbles:true}));await tick();assert.equal(w.AltaLocale.currency,'GBP');assert.deepEqual(controls.map(node=>node.textContent),['GBP','GBP']);assert.strictEqual(w.document.activeElement,select);assert.equal(w.localStorage.getItem('ap-currency'),'GBP');
+  const {w}=env,select=w.document.getElementById('mobile-currency-select');select.focus();
+  const controls=[...w.document.querySelectorAll('.pure-currency-picker [data-display-currency]')];assert.deepEqual(controls.map(node=>node.textContent),['CAD']);
+  select.value='GBP';select.dispatchEvent(new w.Event('change',{bubbles:true}));await tick();assert.equal(w.AltaLocale.currency,'GBP');assert.deepEqual(controls.map(node=>node.textContent),['GBP']);assert.strictEqual(w.document.activeElement,select);assert.equal(w.localStorage.getItem('ap-currency'),'GBP');
   const arrow=new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true});select.dispatchEvent(arrow);assert.equal(arrow.defaultPrevented,false,'native select navigation is not hijacked by menu link navigation');assertDocumentIntact(env);
  }finally{env.dom.window.close();}
 });

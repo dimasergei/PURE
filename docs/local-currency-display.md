@@ -2,11 +2,11 @@
 
 ## Customer experience
 
-The storefront starts in **Automatic** mode. A same-origin request uses Vercel's country hint to suggest a supported local currency. Customers can choose Automatic or a specific currency under **More → Display currency**. An explicit choice persists across pages and takes priority over later country responses. Previously saved manual choices, including USD, remain respected.
+The storefront starts in **Automatic (CAD)** mode. CAD is the display default for every country except the United States. A same-origin request uses Vercel's country hint to suggest USD only when the visitor is detected in the US; Canadian, other international, unknown, and unmapped visitors receive CAD. Customers can choose Automatic or any supported currency under **More → Display currency**. An explicit choice persists across pages and takes priority over later country responses. Previously saved manual choices, including USD, remain respected.
 
 Product cards, product details, bulk-order prices, AUTO-STACK™ estimates, membership fees, and cart estimates share the same conversion layer. Changes update price fragments in place without resetting quantities, selected strengths, search filters, coupons, membership intervals, or saved selections.
 
-Converted amounts show an approximation mark and an unambiguous currency code. The selector shows the reference-rate date. The original USD amount remains available in the price's accessible label and tooltip. A short caption explains the USD basis. Currency formatting follows the chosen language and the currency's normal minor units, including zero decimal places for JPY.
+Canadian amounts use Canadian number formatting and an explicit **CA$** prefix. The navigation drawer retains the selected currency and reference-rate date. The original USD amount remains available in the price's accessible label and tooltip. The footer has no currency selector or conversion caption; checkout identifies the actual payment currency. Currency formatting uses en-CA for CAD and en-US for other currencies, with each currency's normal minor units, including zero decimal places for JPY.
 
 ## Price and payment boundaries
 
@@ -25,7 +25,7 @@ This release does not connect recurring payments. Monthly AUTO-STACK™ enrollme
 
 USD, CAD, EUR, GBP, AUD, BRL, CHF, CNY, CZK, DKK, HKD, HUF, IDR, ILS, INR, ISK, JPY, KRW, MXN, MYR, NOK, NZD, PHP, PLN, RON, SEK, SGD, THB, TRY, ZAR.
 
-Unknown countries and countries whose primary local currency is outside this list fall back to USD. Automatic detection is approximate, so a manual selector is always available. No browser location permission, precise location, IP storage, or customer identity is required by this feature.
+All non-US countries and missing or invalid country hints use CAD automatically. The supported-currency list remains available for manual selection, while automatic detection only chooses between CAD and USD. The configured display default is distinct from the canonical USD catalog basis. Automatic detection is approximate, so a manual selector is always available. No browser location permission, precise location, IP storage, or customer identity is required by this feature.
 
 ## API and rate lifecycle
 
@@ -40,7 +40,7 @@ Rates come from the European Central Bank feed through Frankfurter's provider-sp
 
 An instance deduplicates concurrent rate requests and keeps verified rates for one hour. A provider failure may use the last verified snapshot for at most 24 hours from the original fetch, with short expiries and an explicit cached-rate date. Observation dates older than seven days are rejected, including during fallback. A cold failure, invalid payload, or expired snapshot displays USD. The selected preference is preserved so that a later successful refresh can restore the requested currency.
 
-The browser checks rate metadata and expiry independently. An expiry timer removes expired conversions and attempts a refresh; returning to a visible page retries if necessary. Late network responses cannot change a customer's manual choice. The DOM updater matches only explicit price, code, and note markers; it does not replace page roots or checkout totals.
+A new automatic visit waits for the country suggestion before requesting conversion rates; known USD visitors do not need a rate request. A saved manual non-USD choice may fetch rates immediately. The browser checks rate metadata and expiry independently. An expiry timer removes expired conversions and attempts a refresh; returning to a visible page retries if necessary. Late network responses cannot change a customer's manual choice. The DOM updater matches only explicit price, code, and note markers; it does not replace page roots or checkout totals.
 
 ## Implementation and verification
 

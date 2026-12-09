@@ -1,7 +1,7 @@
 (()=>{
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const money=(n,currency='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:currency==='CAD'?'narrowSymbol':'symbol'}).format((Number(n)||0)/100);
+ const money=(n,currency='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:'symbol'}).format((Number(n)||0)/100);
  const usd=n=>money(n,'USD');
  const view=(selector,base=document)=>base.querySelector(selector);
  const all=(selector,base=document)=>Array.from(base.querySelectorAll(selector));
@@ -71,7 +71,7 @@
   };
   const saved=user?.user_metadata?.alta_profile?.shipping||{},names=(saved.name||user?.user_metadata?.full_name||'').trim().split(/\s+/);
   const nameFirst=names.shift()||'',nameLast=names.join(' ');
-  const supported=data.config.shipping_countries||['US'];
+  const supported=data.config.shipping_countries||['CA'];
   const countries=countryOptions(supported);
   const optionsById=Object.fromEntries((data.delivery_options||[]).map(x=>[x.id,x]));
   const isActive=id=>!!optionsById[id]?.enabled&&!(id==='priority'&&data.membership?.benefits?.priority_fulfillment);
@@ -87,12 +87,12 @@
       savedAddon={plan:value.plan,period:value.period};
     else sessionStorage.removeItem('pure-checkout-membership-item-v1');
   }catch{sessionStorage.removeItem('pure-checkout-membership-item-v1');}
-  const country=[saved.country,locale?.country,localStorage.getItem('ap-shipping-country')].find(code=>supported.includes(code))||'US';
+  const country=[saved.country,localStorage.getItem('ap-shipping-country'),locale?.country,'CA'].find(code=>supported.includes(code))||supported[0];
   const savedAddress=saved.country&&saved.country!==country?{}:saved;
   const state={country,email:user?.email||'',
     membershipAddon:savedAddon,
     shipping:'economy',extras:new Set([...(Array.isArray(priorExtras)?priorExtras.filter(x=>x!=='protection'&&isActive(x)):[]),...(isActive('protection')&&wantsProtection(cart)?['protection']:[])]),
-    coupon:initialCoupon(),paymentKind:walletPreference?'card':paymentKind(preferred)||'card',cryptoMethodId:paymentKind(preferred)==='crypto'?preferred.id:null,wallet:walletPreference,fxQuote:null,shippingData:null,billingData:null,billingSame:true,note:'',smsOptIn:false};
+    coupon:initialCoupon(),paymentKind:walletPreference?'card':paymentKind(preferred)||'card',cryptoMethodId:paymentKind(preferred)==='crypto'?preferred.id:null,wallet:walletPreference,fxQuote:null,shippingFxQuote:null,shippingData:null,billingData:null,billingSame:true,note:'',smsOptIn:false};
   if(guest)state.paymentKind=paymentKind(preferred?.countries?.includes(state.country)?preferred:paymentMethods.find(method=>method.countries?.includes(state.country)))||'card';
   else if(state.paymentKind==='interac'&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
   root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
@@ -234,7 +234,8 @@
     note:state.note,method_id:selectedMethod()?.id,
     points:0,credit_cents:0,coupon:state.coupon,
     delivery:selection(),checkout_version:data.config.version,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
-    ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{})
+    ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
+    ...(state.paymentKind!=='interac'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})
   });
   async function fetchPreview(coupon,current){
    const addr=shippingCountry();
@@ -246,13 +247,17 @@
      body:JSON.stringify({items:checkoutItems(),
        ...(guest?{guest:true}:{}),
        method_id:selectedMethod()?.id||null,coupon,delivery:selection(),country:addr,...(state.membershipAddon?{membership_addon:state.membershipAddon}:{}),
-       ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{})})});
+       ...(state.paymentKind==='interac'&&state.fxQuote?{fx_quote:state.fxQuote}:{}),
+       ...(state.paymentKind!=='interac'&&state.shippingFxQuote?{shipping_fx_quote:state.shippingFxQuote}:{})})});
    const result=await res.json().catch(()=>null);
    if(current!==quoteVersion||onePayment||lastPlaced)return null;
    if(recoverEmptyCart())return null;
    if(!res.ok||!Number.isSafeInteger(result?.total_cents))throw Object.assign(Error(result?.error||'Could not calculate final total.'),{status:res.status});
    if(result.currency!==paymentCurrency()||result.request_only===true||state.paymentKind==='interac'&&(!result.fx_quote||!Number.isSafeInteger(result.pricing?.fx_ppm)||result.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
+   if(result.currency==='USD'&&result.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
+      (typeof result.shipping_fx_quote!=='string'||!result.shipping_fx_quote||!Number.isSafeInteger(result.total_cad_cents)))throw Error('The CAD shipping estimate could not be verified. Refresh your order total.');
    if(state.paymentKind==='interac')state.fxQuote=result.fx_quote;
+   if(state.paymentKind!=='interac')state.shippingFxQuote=result.shipping_fx_quote||null;
    state.coupon=result.requested_coupon||(result.automatic_partner_offer?'':result.pricing?.affiliate_code||result.pricing?.coupon_code||'');saveCoupon(state.coupon);
    currentPreview=result;return result;
   }
@@ -274,7 +279,7 @@
    for(const x of fees)counts.push([x.label,x.amount_cents]);
    if(!p&&ships&&!fees.length)counts.push(['Shipping and add-ons',ships]);
    if(p?.tax_cents)counts.push(['Tax',p.tax_cents]);
-   counts.push([state.paymentKind==='interac'?'Total (CAD)':'Total',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
+   counts.push([state.paymentKind==='interac'?'Total (CAD)':'Total (USD)',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
    return counts;
   }
   function wireDisclosures(scope){
@@ -297,7 +302,7 @@
   }
   function renderSummary(){
    const items=snapshotCart();
-   view('.nlx-summary-head h2',detail).textContent=state.paymentKind==='interac'?'Order Summary · CAD':'Order Summary';
+   view('.nlx-summary-head h2',detail).textContent='Order Summary · '+paymentCurrency();
    const bonuses=currentPreview?.pricing?.bogo_campaign?.free_units||[];
    const gifts=currentPreview?.pricing?.bundled_items||[];
    let itemCount=gifts.reduce((sum,gift)=>sum+(gift.qty||1),0);
@@ -319,7 +324,8 @@
      const member=currentPreview.pricing.membership_addon;
      view('[data-nlx-products]',detail).insertAdjacentHTML('beforeend','<div class="nlx-product nlx-membership-line"><button type="button" class="nlx-remove" data-nlx-remove-membership aria-label="Remove membership">×</button><div class="nlx-product-name"><strong>'+esc(member.name)+'</strong><span class="nlx-membership-period">'+esc(member.period==='monthly'?'First month':'Annual')+'</span></div><strong class="nlx-product-price">'+currentMoney(member.fee_cents)+'</strong></div>');
    }
-   view('[data-nlx-totals]',detail).innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+currentMoney(v)+'</strong></div>').join(''):'<p role="status">Calculating your order total…</p>';
+   const cadEstimate=paymentCurrency()==='USD'&&currentPreview?.estimated_cad===true&&Number.isSafeInteger(currentPreview.total_cad_cents);
+   view('[data-nlx-totals]',detail).innerHTML=currentPreview?moneyLines().map(([n,v])=>'<div class="'+(['Total (USD)','Total (CAD)'].includes(n)?'nlx-grand':'')+'"><span>'+esc(n)+'</span><strong>'+currentMoney(v)+'</strong></div>').join('')+(cadEstimate?'<div data-nlx-cad-estimate><span>Estimated total (CAD)</span><strong>'+money(currentPreview.total_cad_cents,'CAD')+'</strong></div>':''):'<p role="status">Calculating your order total…</p>';
    if(!guest)window.PureMembershipCheckout?.offer(view('[data-pure-membership-offer]',detail),currentPreview,data.terms?.conversion,{
      onAdd:addon=>{
       state.membershipAddon=addon;
@@ -330,7 +336,7 @@
    const removeMember=view('[data-nlx-remove-membership]',detail);
    if(removeMember)removeMember.onclick=()=>{state.membershipAddon=null;sessionStorage.removeItem('pure-checkout-membership-item-v1');invalidate();renderSummary();void refresh();};
    const balances=view('[data-nlx-points]',detail),hasBalance=!guest&&((data.balances?.points||0)>0||(data.balances?.credit_cents||0)>0);balances.hidden=!hasBalance;balances.innerHTML=hasBalance?'<span>Available: '+Math.max(0,data.balances.points||0)+' points · '+usd(data.balances.credit_cents||0)+' store credit.</span>'+(state.paymentKind==='interac'?'<span>USD points and store credit cannot be applied to an Interac payment. Choose Card or Crypto to use these balances.</span>':'<a href="/checkout?balance=1">Use existing balance →</a>'):'';
-   view('[data-nlx-quote-note]',detail).textContent='';
+   view('[data-nlx-quote-note]',detail).textContent=cadEstimate?'Payment is charged in USD. The CAD amount is an estimate; your payment provider may use a different exchange rate.':'';
    view('[data-nlx-remove-coupon]',detail).hidden=!state.coupon;
    const coupon=view('[name=sidebar_coupon]',detail);if(document.activeElement!==coupon)coupon.value=state.coupon;
    wireDisclosures(detail);
@@ -655,8 +661,11 @@
       note('Verifying your order total…');
       const q=await checkoutApi({...body,action:'quote'});
       if(!snapshotCart().length||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||state.paymentKind==='interac'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');
+      if(q.currency==='USD'&&currentPreview.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
+         (!q.shipping_fx_quote||q.total_cad_cents!==currentPreview.total_cad_cents||q.pricing?.shipping_policy?.fx?.fx_ppm!==currentPreview.pricing.shipping_policy.fx.fx_ppm))throw Error('Your CAD estimate changed. Review the updated order before continuing.');
       if(state.paymentKind==='interac'&&(q.request_only===true||q.currency!=='CAD'||!q.fx_quote))throw Error('Your CAD total could not be verified. Refresh checkout before placing the order.');
       if(state.paymentKind==='interac')body.fx_quote=q.fx_quote;
+      if(state.paymentKind!=='interac'&&q.shipping_fx_quote)body.shipping_fx_quote=q.shipping_fx_quote;
       lastPlaced=body.id;note('Saving your order…');
       const cohort=window.PureFunnel?.cohort();
       const result=await checkoutApi({...body,action:'place',quote:q.quote,...(cohort?{funnel_day:cohort}:{})});

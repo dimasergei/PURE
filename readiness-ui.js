@@ -3,7 +3,7 @@
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=(n,currency='USD',currencyDisplay='symbol')=>new Intl.NumberFormat('en-US',{style:'currency',currency:currency||'USD',currencyDisplay}).format((n||0)/100);
- const checkoutMoney=(n,currency)=>money(n,currency,currency==='CAD'?'narrowSymbol':'symbol');
+ const checkoutMoney=(n,currency)=>money(n,currency,'symbol');
  const empty=(title,text)=>`<div class="rd-empty"><span aria-hidden="true">◇</span><h3>${title}</h3><p>${text}</p><a class="ap-button" href="/shop">Start Shopping</a></div>`;
  function walletButtons(c={}){return `<div class="rd-wallets" aria-label="Express checkout">${[['apple_pay','Apple Pay'],['google_pay','Google Pay']].map(([key,label])=>c[key]?`<a class="rd-wallet" href="/checkout?method=${encodeURIComponent(c.card_method_id)}&wallet=${key}">${label}</a>`:`<button type="button" class="rd-wallet" disabled data-unavailable="true" aria-label="${label} — awaiting activation">${label}<small>Awaiting activation</small></button>`).join('')}</div>`;}
  const cartKey=items=>'ap-v2-cart-extras:'+JSON.stringify(items.map(({id,size,qty})=>({id,size,qty})));
@@ -22,14 +22,14 @@
  }
  function delivery(data,cart=[],bulk=false){
   const options=data.delivery_options||[];
-  return `<h3>Delivery speed</h3><p>${bulk?'US bulk orders include two-day express shipping after dispatch.':'Free priority shipping on merchandise orders of $250 after discounts.'}</p><div class="rd-delivery-grid">${options.filter(o=>o.kind==='shipping').map(o=>`<label class="rd-delivery ${!o.enabled?'rd-unavailable':''}"><input type="radio" name="shipping_speed" value="${esc(o.id)}" ${o.id==='economy'?'checked':''} ${!o.enabled?'disabled data-unavailable="true"':''}><strong>${esc(o.label)}</strong><span data-rd-shipping-price="${esc(o.id)}">${money(o.price_cents)}</span><small>${esc(o.description)}</small>${!o.enabled?'<em>Not available yet</em>':''}</label>`).join('')}</div><div class="rd-delivery-extras">${options.filter(o=>o.kind==='extra').map(o=>`<label class="rd-extra ${!o.enabled?'rd-unavailable':''}"><input type="checkbox" name="delivery_extra" value="${esc(o.id)}" ${o.id==='protection'&&o.enabled&&wantsProtection(cart)?'checked ':''}${!o.enabled?'disabled data-unavailable="true"':''}><span><strong>${esc(o.label)}</strong><small>${esc(o.description)}</small>${o.id==='protection'?'<a href="/shipping-protection.html">Shipping protection terms</a>':''}${!o.enabled?'<em>Not available yet</em>':''}</span><b data-rd-extra-price="${esc(o.id)}">${money(o.price_cents)}</b></label>`).join('')}</div>`;
+  return `<h3>Delivery speed</h3><p>${bulk?'US bulk orders include two-day express shipping after dispatch.':'Free standard shipping on eligible merchandise orders from CA$149 after discounts.'}</p><div class="rd-delivery-grid">${options.filter(o=>o.kind==='shipping').map(o=>`<label class="rd-delivery ${!o.enabled?'rd-unavailable':''}"><input type="radio" name="shipping_speed" value="${esc(o.id)}" ${o.id==='economy'?'checked':''} ${!o.enabled?'disabled data-unavailable="true"':''}><strong>${esc(o.label)}</strong><span data-rd-shipping-price="${esc(o.id)}">${money(o.price_cents)}</span><small>${esc(o.description)}</small>${!o.enabled?'<em>Not available yet</em>':''}</label>`).join('')}</div><div class="rd-delivery-extras">${options.filter(o=>o.kind==='extra').map(o=>`<label class="rd-extra ${!o.enabled?'rd-unavailable':''}"><input type="checkbox" name="delivery_extra" value="${esc(o.id)}" ${o.id==='protection'&&o.enabled&&wantsProtection(cart)?'checked ':''}${!o.enabled?'disabled data-unavailable="true"':''}><span><strong>${esc(o.label)}</strong><small>${esc(o.description)}</small>${o.id==='protection'?'<a href="/shipping-protection.html">Shipping protection terms</a>':''}${!o.enabled?'<em>Not available yet</em>':''}</span><b data-rd-extra-price="${esc(o.id)}">${money(o.price_cents)}</b></label>`).join('')}</div>`;
  }
  function selection(form){return{shipping:form.elements.shipping_speed?.value||'economy',extras:[...form.querySelectorAll('[name=delivery_extra]:checked')].map(x=>x.value)};}
  function syncCheckoutPrices(form,aside,cart,data,quote){
   const method=(data.methods||[]).find(item=>item.id===form.elements.method_id?.value),currency=window.DirectCheckout.paymentKind(method)==='interac'?'CAD':'USD';
   const current=quote?.currency===currency?quote:null,fx=current?.pricing?.fx_ppm;
   const fromUsd=value=>!Number.isSafeInteger(value)?'Unavailable':currency==='USD'?money(value):Number.isSafeInteger(fx)&&fx>0?checkoutMoney(Math.round(value*fx/1000000),'CAD'):'Calculating…';
-  const country=form.elements.country?.value||'US',rates=data.shipping_zones?.[country]||data.shipping_zones?.OTHER||Object.fromEntries((data.delivery_options||[]).filter(option=>option.kind==='shipping').map(option=>[option.id,option.price_cents]));
+  const country=form.elements.country?.value||'CA',rates=data.shipping_zones?.[country]||data.shipping_zones?.OTHER||Object.fromEntries((data.delivery_options||[]).filter(option=>option.kind==='shipping').map(option=>[option.id,option.price_cents]));
   const delivery=current?.pricing?.delivery;
   for(const target of form.querySelectorAll('[data-rd-shipping-price]')){
    const id=target.dataset.rdShippingPrice,enabled=(data.delivery_options||[]).some(option=>option.id===id&&option.enabled);
@@ -67,7 +67,7 @@
   }
   let previousCountry;
   function syncDelivery(quote){
-   const country=form.elements.country?.value||'US',includedExpress=bulk&&country==='US';
+   const country=form.elements.country?.value||'CA',includedExpress=bulk&&country==='US';
    const leavingIncludedExpress=bulk&&previousCountry==='US'&&!includedExpress;
    previousCountry=country;
    const fallback=Object.fromEntries((data.delivery_options||[]).filter(o=>o.kind==='shipping').map(o=>[o.id,o.price_cents]));
@@ -104,10 +104,13 @@
    try{
     const session=await auth.auth.getSession(),headers={'Content-Type':'application/json'};if(session.data.session)headers.Authorization='Bearer '+session.data.session.access_token;
     const method=(data.methods||[]).find(item=>item.id===form.elements.method_id.value),interac=window.DirectCheckout.paymentKind(method)==='interac';
-    const r=await fetch('/api/customer-config?checkout=cart',{method:'POST',cache:'no-store',headers,body:JSON.stringify({items:cart.map(({id,size,qty})=>({id,size,qty})),bulk_order:bulk,coupon:bulk?'':candidate,method_id:form.elements.method_id.value,country:form.elements.country?.value||'US',delivery:selection(form),...(interac&&form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{})})}),q=await r.json();
+    const r=await fetch('/api/customer-config?checkout=cart',{method:'POST',cache:'no-store',headers,body:JSON.stringify({items:cart.map(({id,size,qty})=>({id,size,qty})),bulk_order:bulk,coupon:bulk?'':candidate,method_id:form.elements.method_id.value,country:form.elements.country?.value||'CA',delivery:selection(form),...(interac&&form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{}),...(!interac&&form.dataset.shippingFxQuote?{shipping_fx_quote:form.dataset.shippingFxQuote}:{})})}),q=await r.json();
     if(n!==sequence)return;if(!r.ok||!Number.isSafeInteger(q.total_cents))throw Error(q.error||'Could not calculate your total.');
     if(q.currency!==(interac?'CAD':'USD')||q.request_only===true||interac&&(!q.fx_quote||!Number.isSafeInteger(q.pricing?.fx_ppm)||q.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
+    if(q.currency==='USD'&&q.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
+      (typeof q.shipping_fx_quote!=='string'||!q.shipping_fx_quote||!Number.isSafeInteger(q.total_cad_cents)))throw Error('The CAD shipping estimate could not be verified. Refresh your order total.');
     if(interac)form.dataset.fxQuote=q.fx_quote;else delete form.dataset.fxQuote;
+    if(!interac&&q.shipping_fx_quote)form.dataset.shippingFxQuote=q.shipping_fx_quote;else delete form.dataset.shippingFxQuote;
     const winningCode=q.pricing?.affiliate_code||q.pricing?.coupon_code||'';
     storeCoupon(q.requested_coupon||(q.automatic_partner_offer?'':winningCode));
     if(input)input.value=form.dataset.appliedCoupon;if(remove)remove.hidden=!form.dataset.appliedCoupon;
@@ -116,8 +119,9 @@
     if(bulk&&q.pricing?.quantity_discount_cents>0)rows.push(['Bulk savings',-q.pricing.quantity_discount_cents]);
     if(q.pricing?.coupon_discount_cents>0)rows.push([q.pricing.affiliate_code?'Partner savings':'Coupon savings',-q.pricing.coupon_discount_cents]);
     if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
-    rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push([interac?'Total (CAD)':'Estimated total',q.total_cents]);
-    estimate.innerHTML=rows.map(([label,v])=>`<div class="dc-total-row"><span>${label}</span><strong>${checkoutMoney(v,q.currency)}</strong></div>`).join('')+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Your total is in CAD. Interac receiving details appear after you place the order. USD points and store credit cannot be applied to this payment.</p>':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');
+    rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push([interac?'Total (CAD)':'Estimated total (USD)',q.total_cents]);
+    const cadEstimate=!interac&&q.estimated_cad===true&&Number.isSafeInteger(q.total_cad_cents)?'<div class="dc-total-row" data-dc-cad-estimate><span>Estimated total (CAD)</span><strong>'+checkoutMoney(q.total_cad_cents,'CAD')+'</strong></div><p class="dc-note">Payment is charged in USD. The CAD amount is an estimate; your payment provider may use a different exchange rate.</p>':'';
+    estimate.innerHTML=rows.map(([label,v])=>`<div class="dc-total-row"><span>${label}</span><strong>${checkoutMoney(v,q.currency)}</strong></div>`).join('')+cadEstimate+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Your total is in CAD. Interac receiving details appear after you place the order. USD points and store credit cannot be applied to this payment.</p>':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');
     syncDelivery(q);
     onEstimate?.(q,false);
    }catch(error){

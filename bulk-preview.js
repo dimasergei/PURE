@@ -15,11 +15,11 @@
   for(const item of worksheet.values()){
    const p=CATALOG.find(x=>x.id===item.id),v=p?.variants.find(x=>x.size===item.size);
    if(!p||!v)continue;
-   const line=v.price*item.qty;sum+=line;
-   lines.append(make('li',p.name+' · '+item.size+' · '+item.qty+' × '+dollars(v.price)+' = '+dollars(line)));
+   const unit=v.bulk_price??v.price,line=unit*item.qty;sum+=line;
+   lines.append(make('li',p.name+' · '+item.size+' · '+item.qty+' × '+dollars(unit)+' bulk list = '+dollars(line)));
   }
   empty.hidden=worksheet.size>0;
-  total.textContent=worksheet.size?'Merchandise subtotal: '+dollars(sum):'';
+  total.textContent=worksheet.size?'Bulk list subtotal: '+dollars(sum):'';
  }
  function render(){
   const q=search.value.trim().toLowerCase(),group=category.value;
@@ -29,7 +29,7 @@
    const card=make('article');card.className='bulk-card';
    card.append(make('p',p.group),make('h2',p.name),make('p',p.blurb));
    const label=make('label','Strength');const select=make('select');
-   for(const v of p.variants){const option=make('option',v.size+' — '+dollars(v.price));option.value=v.size;select.append(option);}
+   for(const v of p.variants){const option=make('option',v.size+' — '+dollars(v.bulk_price??v.price)+' bulk list');option.value=v.size;select.append(option);}
    label.append(select);card.append(label);
    const qtyLabel=make('label','Quantity (units)');const qty=make('input');qty.type='number';qty.min='1';qty.max='100';qty.step='1';qty.value='1';qtyLabel.append(qty);card.append(qtyLabel);
    const button=make('button','Add to worksheet');button.type='button';

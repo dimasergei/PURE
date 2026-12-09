@@ -7,7 +7,7 @@ const config=require('../config/checkout.json');
 const delivery_options=require('../config/delivery-options.json');
 const shipping_zones=require('../config/shipping-zones.json');
 const card={id:'card-1',native_provider:'pure_gateway',gateway_origin:'https://payments.example.test',countries:['US','CA']};
-const preview={currency:'USD',total_cents:7200,pricing:{subtotal_cents:6300,delivery:{shipping_cents:900}}};
+const preview={currency:'USD',total_cents:7200,total_cad_cents:10080,estimated_cad:true,shipping_fx_quote:'signed-shipping-rate',pricing:{subtotal_cents:6300,delivery:{shipping_cents:900},shipping_policy:{version:'cad-shipping-2026-12-v1',currency:'CAD',threshold_cents:14900,merchandise_cents:8820,fx:{fx_ppm:1400000}}}};
 const read=file=>fs.readFileSync(file,'utf8');
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
@@ -44,6 +44,9 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(root.querySelector('h1').textContent,'Guest checkout');
  assert.equal(root.querySelector('.nlx-heading a').pathname,'/account/login');
  assert.equal(root.querySelector('[name=country]').value,'CA');
+ assert.equal(root.querySelector('[data-nlx-cad-estimate]').textContent,'Estimated total (CAD)CA$100.80');
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$72\.00/);
+ assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/charged in USD/);
  assert.equal(root.querySelector('[data-nlx-points]').hidden,true);
  assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
  assert.match(root.querySelector('[data-nlx-coupon-status]').textContent,/Sign in to use this code/);
@@ -64,6 +67,7 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  const [cart,quote,placed,pay]=requests.slice(-4);
  assert.equal(cart.body.guest,true);assert.equal(cart.body.method_id,card.id);assert.equal(cart.body.country,'CA');
  assert.equal(quote.body.guest,true);assert.equal(placed.body.guest,true);assert.equal(placed.body.email,'guest@example.test');
+ assert.equal(quote.body.shipping_fx_quote,'signed-shipping-rate');assert.equal(placed.body.shipping_fx_quote,'signed-shipping-rate');
  assert.equal(quote.body.id,placed.body.id);assert.equal(placed.body.quote,'verified');assert.equal(placed.body.membership_addon,undefined);
  assert.equal(pay.body.invoice_id,placed.body.id);assert.equal(pay.body.confirm_amount_cents,preview.total_cents);
  assert.match(root.querySelector('[data-nlx-status]').textContent,/unexpected payment destination/);

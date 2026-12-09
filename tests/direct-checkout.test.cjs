@@ -1,11 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json');
+const shippingFixture=require('./cad-shipping-fixture.cjs');
 const id='c0000000-0000-4000-8000-000000000001',uid='c0000000-0000-4000-8000-000000000002',mid='c0000000-0000-4000-8000-000000000003';
 const user={id:uid,email:'customer@example.test',email_confirmed_at:'2026-01-01'};
 const method={id:mid,active:true,kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA','GB'],version:1,currency:'USD',sale_scope:'goods',label:'Card'};
 const catalog=[{id:'fixture-product',name:'Fixture product',variants:[{size:'5mg',price:100}]}];
-const body={id,kind:'goods',method_id:mid,consent:true,checkout_version:config.version,items:[{id:'fixture-product',size:'5mg',qty:1,price:0.01}],name:'Customer',organization:'Lab',address:{line1:'123 Fixture Street',city:'Fixture City',region:'FL',postal_code:'34287',country:'US'},research_use:true};
+const body={id,shipping_fx_quote:shippingFixture.fx.token,kind:'goods',method_id:mid,consent:true,checkout_version:config.version,items:[{id:'fixture-product',size:'5mg',qty:1,price:0.01}],name:'Customer',organization:'Lab',address:{line1:'123 Fixture Street',city:'Fixture City',region:'FL',postal_code:'34287',country:'US'},research_use:true};
 const env={POLYGON_USDC_ENABLED:'true',POLYGON_USDC_RECIPIENT:'0x1111111111111111111111111111111111111111',POLYGON_USDC_RPC_URL:'https://primary.fixture.test',POLYGON_USDC_SECONDARY_RPC_URL:'https://secondary.fixture.test',RAMPEX_API_KEY:'isolated-rampex-fixture',RAMPEX_WEBHOOK_SECRET:'isolated-rampex-webhook-secret',RAMPEX_ENABLED:'true',RAMPEX_MODE:'live',SITE_URL:'https://getpurelabs.com',ADMIN_ORDERS_PASSWORD:'x'.repeat(40),CHECKOUT_RATE_LIMIT_SECRET:'fixture-secret-with-at-least-32-characters'};
 function response(){return{code:200,setHeader(){},status(n){this.code=n;return this;},json(b){this.body=b;return this;}};}
 function dbMock({balance={points:1000,credit_cents:5000},membership=null,existing=null,partner=null,existingReferral=null,paymentMethods=[method],environment=env,cardTestGrant=null}={}){
@@ -13,7 +14,39 @@ function dbMock({balance={points:1000,credit_cents:5000},membership=null,existin
   const q={select(){return q;},eq(){return q;},in(){return q;},ilike(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:value}).then(resolve,reject);}};return q;},rpc:async(name,args)=>{calls.push({name,args});return{data:{id,status:'accepted'}};}};
 }
 const request=(b,headers={})=>({method:'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer fixture-auth-token-long-enough',...headers},body:b});
-async function call(b,{db=dbMock(),cat=catalog,params='',headers={},deps={}}={}){const res=response();await checkout.handle(request(b,headers),res,new URLSearchParams(params),{env,db,catalog:cat,rateLimit:async()=>{},now:Date.parse('2026-11-26T23:59:59.999Z'),...deps});return{res,db};}
+async function call(b,{db=dbMock(),cat=catalog,params='',headers={},deps={}}={}){const res=response();await checkout.handle(request(b,headers),res,new URLSearchParams(params),{env,db,catalog:cat,rateLimit:async()=>{},shippingFx:shippingFixture.resolver,now:Date.parse('2026-11-26T23:59:59.999Z'),...deps});return{res,db};}
+
+test('USD cart, quote and place reuse a signed CAD shipping rate without changing payment currency',async()=>{
+ const now=Date.parse('2026-11-26T20:00:00.000Z');
+ let fetched=0;
+ const fetchImpl=async()=>{
+  fetched++;
+  return new Response(JSON.stringify({seriesDetail:{FXUSDCAD:{label:'USD/CAD'}},observations:[{d:'2026-11-26',FXUSDCAD:{v:'1.490000'}}]}));
+ };
+ const deps={shippingFx:require('../lib/interac-fx'),fetchImpl,now};
+ const input={...body,shipping_fx_quote:undefined,address:{...body.address,country:'CA'},delivery:{shipping:'standard',extras:[]}};
+ const db=dbMock(),{res:cart}=await call({...input,country:'CA'},{db,params:'checkout=cart',deps});
+ assert.equal(cart.code,200);assert.equal(cart.body.currency,'USD');
+ assert.equal(cart.body.shipping_cents,0);assert.equal(cart.body.free_shipping_remaining_cad_cents,0);
+ assert.equal(cart.body.pricing.shipping_policy.merchandise_cents,14900);
+ assert.match(cart.body.shipping_fx_quote,/^ifx1\./);assert.equal(fetched,1);
+ const locked={...input,shipping_fx_quote:cart.body.shipping_fx_quote};
+ const {res:quote}=await call({...locked,action:'quote'},{db,deps});
+ assert.equal(quote.code,200);assert.deepEqual(quote.body.pricing,cart.body.pricing);
+ assert.equal(quote.body.total_cents,10000);assert.equal(quote.body.total_cad_cents,14900);
+ for(const token of [undefined,'forged-rate-token']){
+  const {res}=await call({...locked,action:'place',quote:quote.body.quote,shipping_fx_quote:token},{db,deps});
+  assert.equal(res.code,409);assert.equal(db.calls.length,0);
+ }
+ const {res:expired}=await call({...locked,action:'place',quote:quote.body.quote},{db,deps:{...deps,now:now+1800000}});
+ assert.equal(expired.code,409);assert.equal(db.calls.length,0);
+ const {res:placed}=await call({...locked,action:'place',quote:quote.body.quote},{db,deps});
+ assert.equal(placed.code,201);assert.equal(db.calls.length,1);
+ assert.equal(db.calls[0].args.p_data.currency,'USD');
+ assert.equal(db.calls[0].args.p_data.total_cents,10000);
+ assert.deepEqual(db.calls[0].args.p_data.pricing.shipping_policy,quote.body.pricing.shipping_policy);
+ assert.equal(fetched,1,'signed quote and place do not contact the rate provider');
+});
 
 test('deterministic checkout conflicts return one actionable response without retrying the order RPC',async()=>{
  for(const code of ['40001','PT409']){
@@ -27,7 +60,7 @@ test('deterministic checkout conflicts return one actionable response without re
 
 test('checkout quotes require the canonical production origin and never place orders',async()=>{
  for(const configured of ['https://getpurelabs.com','https://altapurelabs.com'])for(const origin of ['https://getpurelabs.com','https://altapurelabs.com']){
-  const db=dbMock(),res=response();await checkout.handle(request({...body,action:'quote'},{origin}),res,new URLSearchParams(),{env:{...env,SITE_URL:configured},db,catalog,rateLimit:async()=>{}});
+  const db=dbMock(),res=response();await checkout.handle(request({...body,action:'quote'},{origin}),res,new URLSearchParams(),{env:{...env,SITE_URL:configured},db,catalog,rateLimit:async()=>{},shippingFx:shippingFixture.resolver});
   assert.equal(res.code,origin==='https://getpurelabs.com'?200:403);assert.equal(db.calls.length,0);
  }
 });
@@ -80,33 +113,71 @@ test('the retired coupon is rejected by cart, quote and place before any writes'
  }
  assert.equal(db.calls.length,0);
 });
-test('Christmas BOGO grants matching eligible units across cart, quote and placement through December 24',async()=>{
- const end='2026-12-25T05:00:00.000Z',clock={now:Date.parse(end)-1};
- const cat=[...catalog,{id:'fixture-supply',name:'Fixture supply',category:'supplies',variants:[{size:'1 pack',price:10}]}];
- const purchase={...body,items:[{...body.items[0],qty:2},{id:'fixture-supply',size:'1 pack',qty:1}],
-  pricing:{bogo_campaign:{ends_at:'2099-01-01T00:00:00.000Z',free_units:[{id:'fixture-supply',size:'1 pack',qty:100}]}}};
- const award={ends_at:end,free_units:[{id:catalog[0].id,size:'5mg',qty:2}]};
- const {res:cart,db}=await call({...purchase,country:'US'},{cat,params:'checkout=cart',headers:{authorization:''},deps:clock});
- const {res:quote}=await call({...purchase,action:'quote'},{cat,db,deps:clock});
+test('retired Christmas BOGO never awards free units in cart, quote or placement',async()=>{
+ const clock={now:Date.parse('2026-12-18T20:00:00.000Z')};
+ const purchase={...body,items:[{...body.items[0],qty:2}],
+  pricing:{bogo_campaign:{ends_at:'2099-01-01T00:00:00.000Z',free_units:[{id:'fixture-product',size:'5mg',qty:100}]}}};
+ const {res:cart,db}=await call({...purchase,country:'US'},{params:'checkout=cart',headers:{authorization:''},deps:clock});
+ const {res:quote}=await call({...purchase,action:'quote'},{db,deps:clock});
  assert.equal(cart.code,200);assert.equal(quote.code,200);
  for(const result of [cart.body,quote.body]){
-  assert.equal(result.subtotal_cents,21000);
+  assert.equal(result.subtotal_cents,20000);
   assert.equal(result.pricing.coupon_discount_cents,0);
-  assert.equal(result.pricing.merchandise_offer,'none');
-  assert.deepEqual(result.pricing.bogo_campaign,award);
-  assert.deepEqual(result.pricing.lines.map(line=>line.qty),[2,1]);
+  assert.equal(result.pricing.bogo_campaign,undefined);
+  assert.deepEqual(result.pricing.lines.map(line=>line.qty),[2]);
  }
- const {res:retired}=await call({...purchase,coupon:'BLACKFRIDAY10',action:'quote'},{cat,db,deps:clock});
- assert.equal(retired.code,400);
- const {res:stale}=await call({...purchase,action:'place',quote:quote.body.quote},{cat,db,deps:{now:Date.parse(end)}});
- assert.equal(stale.code,409);assert.equal(db.calls.length,0);
- const {res:placed}=await call({...purchase,action:'place',quote:quote.body.quote},{cat,db,deps:clock});
+ const {res:placed}=await call({...purchase,action:'place',quote:quote.body.quote},{db,deps:clock});
  assert.equal(placed.code,201);
- assert.deepEqual(db.calls[0].args.p_data.pricing.bogo_campaign,award);
+ assert.equal(db.calls[0].args.p_data.pricing.bogo_campaign,undefined);
  assert.equal(db.calls[0].args.p_data.total_cents,quote.body.total_cents);
- const {res:expired}=await call({...purchase,action:'quote'},{cat,db,deps:{now:Date.parse(end)}});
- assert.equal(expired.code,200);assert.equal(expired.body.pricing.bogo_campaign,undefined);
- assert.equal(expired.body.total_cents,quote.body.total_cents);
+});
+test('HOLIDAY cart, quote and placement use the same CAD tier, and accepted retries retain historical prices',async()=>{
+ const clock=Date.parse('2026-12-10T17:00:00.000Z');
+ const holidayFx={...shippingFixture.fx,quoted_at:new Date(clock).toISOString(),expires_at:new Date(clock+1800000).toISOString(),rate_date:'2026-12-10'};
+ const resolver={async resolve({strict,token}){if(strict&&token!==holidayFx.token)throw Object.assign(Error('Refresh the CAD shipping quote.'),{status:409});return{...holidayFx};}};
+ const interac={...method,kind:'interac',provider_key:'interac',native_provider:null,currency:'CAD',countries:['CA']};
+ for(const payment of [method,interac]){
+  const db=dbMock({paymentMethods:[payment]});
+  const input={...body,coupon:'HOLIDAY',items:[{...body.items[0],qty:2}],country:'CA',address:{...body.address,country:'CA'},fx_quote:holidayFx.token};
+  const deps={now:clock,shippingFx:resolver,interacFx:resolver};
+  const {res:cart}=await call(input,{db,params:'checkout=cart',deps});
+  const {res:quote}=await call({...input,action:'quote'},{db,deps});
+  assert.equal(cart.code,200);assert.equal(quote.code,200);
+  assert.deepEqual(cart.body.pricing,quote.body.pricing);
+  assert.equal(quote.body.pricing.holiday_sale.discount_bps,3000);
+  assert.equal(quote.body.pricing.holiday_sale.subtotal_cents,27500);
+  const {res:placed}=await call({...input,action:'place',quote:quote.body.quote},{db,deps});
+  assert.equal(placed.code,201);assert.equal(db.calls.length,1);
+  const saved=db.calls[0].args.p_data;
+  assert.equal(saved.currency,payment.currency);assert.deepEqual(saved.pricing,quote.body.pricing);
+  const existing={...saved,request_data:saved.request,request_digest:saved.digest,status:'accepted'};
+  const renamed=[{...catalog[0],name:'New catalog name',variants:[{size:'5mg',price:25,bulk_price:100}]}];
+  const replayDb=dbMock({paymentMethods:[payment],existing});
+  const {res:replay}=await call({...input,action:'place',quote:quote.body.quote},{db:replayDb,cat:renamed,deps:{...deps,now:Date.parse('2026-12-21T17:00:00.000Z')}});
+  assert.equal(replay.code,200);assert.equal(replay.body.replayed,true);assert.equal(replayDb.calls.length,0);
+  for(const change of [{items:[{...input.items[0],qty:3}]},{address:{...input.address,line1:'999 Changed Street'}}]){
+   const {res:changed}=await call({...input,...change,action:'place',quote:quote.body.quote},{db:replayDb,cat:renamed,deps});
+   assert.equal(changed.code,409);assert.equal(replayDb.calls.length,0);
+  }
+ }
+});
+test('a returning customer can activate holiday tiers with an active alias without changing the commission partner',async()=>{
+ const original={customer_id:'c0000000-0000-4000-8000-000000000009',code:'ORIGINAL',status:'active'};
+ const db=dbMock({partner:original,existingReferral:{partner_id:original.customer_id}});
+ const deps={now:Date.parse('2026-12-10T17:00:00.000Z')};
+ const input={...body,coupon:'ACTIVEALIAS',items:[{...body.items[0],qty:3}]};
+ const {res:quote}=await call({...input,action:'quote'},{db,deps});
+ assert.equal(quote.code,200);
+ assert.equal(quote.body.pricing.holiday_sale.discount_bps,4000);
+ assert.deepEqual(quote.body.pricing.holiday_sale.activation,{type:'partner',code:'ACTIVEALIAS',partner_id:original.customer_id});
+ assert.deepEqual(quote.body.pricing.referral,{partner_id:original.customer_id,code:'ORIGINAL',first_order:false});
+ assert.equal(quote.body.pricing.affiliate_code,undefined);
+ const {res:placed}=await call({...input,action:'place',quote:quote.body.quote},{db,deps});
+ assert.equal(placed.code,201);
+ assert.equal(db.calls[0].args.p_data.request.checkout.coupon,'HOLIDAY');
+ assert.equal(db.calls[0].args.p_data.request.checkout.holiday_activation.code,'ACTIVEALIAS');
+ const {res:unknown,db:unknownDb}=await call({...input,coupon:'UNKNOWNPARTNER',action:'quote'},{deps});
+ assert.equal(unknown.code,400);assert.equal(unknownDb.calls.length,0);
 });
 test('CARDTEST gives the approved account a one-item live Card quote with a US$1 merchandise floor',async()=>{
  const environment={...env,VERCEL_ENV:'production',PURE_GATEWAY_ENABLED:'true',
@@ -357,7 +428,7 @@ test('signed first touch qualifies only a verified new buyer and reaches the sto
  assert.equal(self.res.body.discount_cents,0);assert.equal(self.res.body.pricing.referral,undefined);
 });
 
-test('an automatic partner discount respects the post-Crypto threshold and CAD uses the USD threshold',async()=>{
+test('automatic partner discounts keep the USD affiliate minimum and the separate CAD shipping threshold',async()=>{
  const partner={customer_id:'c0000000-0000-4000-8000-000000000004',code:'LAB20',status:'active'};
  const cookie='ap_ref='+require('../lib/partner-program').cookieToken(partner.code,env.CHECKOUT_RATE_LIMIT_SECRET);
  const crypto={...method,native_provider:'polygon_usdc',rampex_provider:undefined};
@@ -371,7 +442,7 @@ test('an automatic partner discount respects the post-Crypto threshold and CAD u
  const interac={...method,kind:'interac',currency:'CAD',provider_key:'interac',native_provider:null,label:'Business e-Transfer'};
  const transferDb=dbMock({partner,paymentMethods:[interac]});
  const cat=[{...catalog[0],variants:[{size:'5mg',price:125}]}];
- const fx={fx_ppm:1400000,token:'fixture-fx'};
+ const fx={...shippingFixture.fx,fx_ppm:1400000,token:'fixture-fx'};
  const deps={interacFx:{resolve:async()=>fx}};
  const input={...body,address:{...body.address,country:'CA'}};
  const {res:q}=await call({...input,action:'quote'},{cat,db:transferDb,headers:{cookie},deps});

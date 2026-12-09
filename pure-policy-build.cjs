@@ -42,7 +42,7 @@ function textFragments(root) {
 module.exports = function buildPolicyLayout(outputDirectory) {
   const shellDOM = new JSDOM(fs.readFileSync(path.join(outputDirectory, 'index.html'), 'utf8'));
   const shell = shellDOM.window.document;
-  const headerNodes = ['.ap-skip', '.ap-announcement', '.ap-header'].map(selector => {
+  const headerNodes = ['.ap-skip', '.ap-header'].map(selector => {
     const node = shell.querySelector(selector);
     if (!node) throw Error('Shared PURE policy shell is missing ' + selector);
     return node;

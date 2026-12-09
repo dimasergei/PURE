@@ -17,7 +17,7 @@ test('cart footer cannot scroll and product list can scroll',()=>{
 test('wallet branding, payment amount and delivery estimate appear in cart',()=>{
  assert.match(cart,/nlc-google-mark/);
  assert.match(cart,/nlc-apple-mark/);
- assert.match(cart,/money\(data\.total_cents\)/);
+ assert.match(cart,/quoteMoney\(data\.total_cents,data\)/);
  assert.match(cart,/data-nlc-estimate/);
  assert.match(cart,/4–10 business days after payment/);
  assert.match(cart,/RUO Agreement/);

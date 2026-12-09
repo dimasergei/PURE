@@ -14,7 +14,7 @@
  }
  function closeWelcome(){
   age.close();
-  $('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
+  $('[data-pure-home-hero] .nl-primary')?.focus({preventScroll:true});
  }
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const dictionary={
@@ -31,15 +31,14 @@
  const product=id=>catalog.find(p=>p.id===id);
  const searchText=p=>[p.name,p.group,...p.variants.map(v=>v.size)].filter(Boolean).join(' ').toLowerCase();
  const image=(p,size)=>{const v=p?.variants.find(v=>v.size===size)||p?.variants[0];const raw=typeof PRODUCT_IMAGES!=='undefined'?PRODUCT_IMAGES[p?.id]?.[v?.size]:null;const fallback=typeof PRODUCT_IMAGE_FALLBACKS!=='undefined'?PRODUCT_IMAGE_FALLBACKS[p?.id]:null;const src=raw||fallback||'/assets/research-vials-pure.webp';return src.startsWith('https://')||src.startsWith('/')?src:'/'+src;};
- function normalizeLines(input){const lines=new Map();if(!Array.isArray(input))return[];for(const x of input.slice(0,100)){const p=product(x?.id),v=p?.variants.find(v=>v.size===x.size);if(!v||!Number.isSafeInteger(x.qty)||x.qty<1||x.qty>100)continue;const key=p.id+':'+v.size;const previous=lines.get(key);lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:v.price,qty:Math.min(100,(previous?.qty||0)+x.qty)});}return [...lines.values()];}
+ function normalizeLines(input,{bulk=false}={}){const lines=new Map();if(!Array.isArray(input))return[];for(const x of input.slice(0,100)){const p=product(x?.id),v=p?.variants.find(v=>v.size===x.size);if(!v||!Number.isSafeInteger(x.qty)||x.qty<1||x.qty>100)continue;const key=p.id+':'+v.size;const previous=lines.get(key);lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:bulk?(v.bulk_price??v.price):v.price,qty:Math.min(100,(previous?.qty||0)+x.qty)});}return [...lines.values()];}
  let cart=normalizeLines(read('pp-cart',[]));
  let saved=Array.isArray(read('ap-wishlist',[]))?read('ap-wishlist',[]).filter(id=>product(id)):[];
  let compared=[];
  const selections={};
  const route=()=>location.pathname.replace(/\.html$/,'').replace(/\/$/,'')||'/';
- const homeEntry=$('#ap-main > [data-pure-home-pending]')?.outerHTML;
  const initialParams=new URLSearchParams(location.search);
- const initialCategory=initialParams.get('offer')==='second-unit'?'Offers':initialParams.get('category')||'All';
+ const initialCategory=initialParams.get('category')||'All';
  const shopCategories=['All','Peptides','Mist Applicators','Supplies'];
  const categoryOf=p=>p.category==='supplies'?'Supplies':'Peptides';
  const state={query:'',group:initialCategory==='Reconstitution Solution & Supplies'?'Supplies':groups.includes(initialCategory)&&initialCategory!=='All'?'Peptides':initialCategory,sort:'popular',limit:12,maxPrice:Math.ceil(Math.max(0,...catalog.flatMap(p=>p.variants.map(v=>v.price)))),savedOnly:false};
@@ -77,22 +76,10 @@
  function showDialog(id){const d=$(id);if(d&&!d.open)d.showModal();}
  function openCart(){renderCart();showDialog('#ap-cart-dialog');}
  function closeDialog(button){button.closest('dialog')?.close();}
- function exportLines(lines,name='PURE-research-list.csv'){const list=normalizeLines(lines);const cell=x=>'"'+String(x).replace(/"/g,'""')+'"';const csv=['Product,Size,Quantity,Unit price USD,Line total USD',...list.map(x=>[x.name,x.size,x.qty,x.price.toFixed(2),(x.qty*x.price).toFixed(2)].map(cell).join(',')),'','"Planning document only. Shipping, tax, discounts, and payment are not included."'].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- function eligibleSizes(p){return p.variants.filter(v=>window.PureCampaign?.eligible?.(p.id,v.size));}
- function cardVariant(p){
-  const eligible=eligibleSizes(p);
-  const selected=p.variants.find(v=>v.size===selections[p.id]);
-  if(state.group==='Offers')return eligible.find(v=>v===selected)||eligible[0]||p.variants[0];
-  return selected||eligible[0]||p.variants[0];
- }
- function cardBadge(p,v){
-  const holiday=window.PureCampaign?.holiday;
-  if(holiday?.eligibleVariants.includes(p.id+':'+v.size)&&['/','/index','/shop'].includes(route())){
-   return '<span class="pure-card-sale pure-card-bogo">BOGO</span>';
-  }
-  if(!window.PureCampaign?.eligible?.(p.id,v.size))return '';
-  return '<span class="pure-card-sale">Second unit '+esc(window.PureCampaign.discountPercent)+'% off</span>';
- }
+ function exportLines(lines,name='PURE-research-list.csv',options={}){const list=normalizeLines(lines,options);const cell=x=>'"'+String(x).replace(/"/g,'""')+'"';const csv=['Product,Size,Quantity,Unit price USD,Line total USD',...list.map(x=>[x.name,x.size,x.qty,x.price.toFixed(2),(x.qty*x.price).toFixed(2)].map(cell).join(',')),'','"Planning document only. Shipping, tax, discounts, and payment are not included."'].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function cardVariant(p){return p.variants.find(v=>v.size===selections[p.id])||p.variants[0];}
+ function holidayActive(){const sale=window.PureHolidaySale,now=Date.now();return sale?.enabled===true&&now>=Date.parse(sale.starts_at)&&now<Date.parse(sale.ends_at);}
+ function cardBadge(p){return holidayActive()&&p.category!=='supplies'?'<span class="pure-card-sale pure-card-holiday">Up to 40% off</span>':'';}
  function purchaseLabel(id){
   return cart.some(line=>line.id===id)?t('addMore','Add more'):t('add');
  }
@@ -152,7 +139,7 @@
  const heading=(eyebrow,title,description='')=>`<div class="ap-container ap-page-intro"><div class="ap-breadcrumbs"><a href="/">PURE</a><span>/</span><span>${esc(eyebrow)}</span></div><span class="ap-eyebrow">${esc(eyebrow)}</span><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>`;
  const featureLinks=()=>'';
  function homeHeroActions(){
-  return '<div class="ap-actions"><a class="ap-button nl-primary" href="/shop">SHOP NOW</a></div>';
+  return '<div class="ap-actions"><a class="ap-button nl-primary" href="/shop" data-pure-sale-cta>'+ (holidayActive()?'Shop Sale':'Shop Products') +'</a></div>';
  }
  const homeBulkSizes=new Map();
  let activeHomeBulkProduct,homeBulkQuantity,homeBulkSubmitting=false;
@@ -171,10 +158,10 @@
  }
  function homeBulkEstimate(p,size,qty){
   const variant=p.variants.find(v=>v.size===size)||homeBulkVariants(p)[0];
-  const retail=Math.round(variant.price*100)*qty;
+  const retail=Math.round((variant.bulk_price??variant.price)*100)*qty;
   const net=retail-window.PureQuantityPricing.bulkDiscountCents(retail,qty);
   return `<span>Est. subtotal</span><span class="pure-home-express-prices">
-   <span class="ap-sr">Retail subtotal </span><del>${priceMarkup(retail/100)}</del>
+   <span class="ap-sr">Bulk list subtotal </span><del>${priceMarkup(retail/100)}</del>
    <span class="ap-sr">Bulk subtotal </span><strong>${priceMarkup(net/100)}</strong>
   </span>`;
  }
@@ -196,7 +183,7 @@
       <fieldset class="pure-home-volume-tiers">
         <legend>Quantity</legend>
         <div class="pure-home-volume-options">
-          ${tiers.map(tier=>`<label><input class="ap-sr" type="radio" name="quantity" value="${tier.min}" data-home-bulk-tier${tier.min===quantity?' checked':''}><span><strong>${tier.min} units</strong><small>${tier.bps/100}% off</small></span></label>`).join('')}
+          ${tiers.map(tier=>`<label><input class="ap-sr" type="radio" name="quantity" value="${tier.min}" data-home-bulk-tier${tier.min===quantity?' checked':''}><span><strong>${tier.min} units</strong><small>${tier.bps/100}% off bulk list</small></span></label>`).join('')}
         </div>
       </fieldset>
       <div class="pure-home-express-footer">
@@ -269,14 +256,24 @@
   </section>`;
  }
  function homePackaging(){
-  return `<section class="ap-container pure-home-packaging" aria-labelledby="pure-packaging-title">
+  const check='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+  return `<section class="ap-container pure-home-packaging pure-home-subscribe" aria-labelledby="pure-packaging-title">
     <header class="pure-home-packaging-copy">
-      <span class="nl-capsule pure-glow-pill pure-home-dark-pill">PURE PREMIUM PACKAGING</span>
-      <h2 id="pure-packaging-title">Every order ships in the box.</h2>
-      <p>A rigid magnetic-close case with a fitted insert that holds every vial in place. Sealed and protected from our lab to yours, included free with every order at no extra cost.</p>
+      <span class="nl-capsule pure-glow-pill pure-home-dark-pill">NEW · SUBSCRIBE &amp; SAVE</span>
+      <h2 id="pure-packaging-title">Pick any four. Save 40% every month.</h2>
+      <p>Select four compounds from the catalog. We’ll package and ship them to your lab each month, with 40% off each of your three monthly deliveries.</p>
     </header>
+    <ul class="pure-home-subscribe-benefits" aria-label="Subscribe and Save benefits">
+      <li>${check}<span>Reconstitution solution included at no cost</span></li>
+      <li>${check}<span>Free two-day delivery every month</span></li>
+      <li>${check}<span>Manage your plan from your account</span></li>
+    </ul>
+    <p class="pure-home-subscribe-case"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10M7.5 5l9 4"/></svg><strong>Every order ships in a magnetic-close case.</strong></p>
     <img class="pure-home-packaging-media" src="/assets/pure-packaging-display-v5.webp" alt="PURE carton and vial beside an open black magnetic case with a white fitted insert holding Retatrutide, Tirzepatide, BPC-157 and GHK-Cu vials" width="1536" height="1024" loading="lazy" decoding="async">
-    <a class="ap-button" href="/shop">Shop now</a>
+    <div class="pure-home-subscribe-action"><a class="ap-button" href="/subscribe-and-save">Subscribe &amp; Save</a>
+      <p class="pure-home-subscribe-terms">Three monthly deliveries, billed monthly.</p>
+      <p class="pure-home-subscribe-delivery">Two-day delivery is estimated after dispatch and subject to carrier coverage.</p>
+    </div>
   </section>`;
  }
  function homeEmailUpdates(){
@@ -293,7 +290,7 @@
  function homeHighlights(){
   const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   const highlights=[
-   '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">Free shipping over '+priceMarkup(250,{trimWhole:true})+'</strong>',
+   '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">Free shipping CA$149+</strong>',
    '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="99%+ Purity on the linked supplier sample" title="See the purity result for the tested 5-Amino-1MQ sample">99%+<br> Purity</a>',
    '<a href="/coas">Verified Lab Testing</a>'
   ];
@@ -303,56 +300,34 @@
  function homeVialOutline(){
   return '<svg class="ap-vial-clip" width="0" height="0" aria-hidden="true"><defs><clipPath id="ap-vial-outline" clipPathUnits="objectBoundingBox"><path d="M .296 .127 C .296 .094 .409 .079 .499 .079 C .592 .079 .705 .095 .705 .128 L .705 .168 Q .705 .179 .691 .186 L .691 .239 Q .691 .259 .648 .267 L .648 .311 C .696 .328 .713 .342 .720 .372 L .725 .379 L .727 .824 Q .727 .879 .681 .880 L .319 .880 Q .273 .879 .272 .827 L .277 .379 L .283 .373 C .289 .343 .307 .327 .355 .312 L .355 .268 Q .310 .260 .310 .238 L .310 .187 Q .296 .180 .296 .168 Z"/></clipPath></defs></svg>';
  }
- function homeSaleHero(holiday){
-  const eligible=new Set(holiday.eligibleVariants);
-  const products=['bpc-157','retatrutide','ghk-cu'].map(product).filter(Boolean);
-  let vial;
-  for(const p of products){
-   const variant=p.variants.find(v=>eligible.has(p.id+':'+v.size));
-   if(variant){vial={product:p,variant};break;}
-  }
-  if(!vial)return '';
-  const source=esc(image(vial.product,vial.variant.size));
-  const closingDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'America/Toronto'})
-   .format(new Date(Date.parse(holiday.endsAt)-1));
-  return `<section class="pure-bogo-home" data-pure-home-hero aria-labelledby="pure-bogo-title">
-   <div class="pure-bogo-hero">
-    <div class="ap-container pure-bogo-inner">
-     <div class="pure-bogo-copy">
-      <span class="pure-bogo-badge"><span aria-hidden="true"></span>Christmas Sale</span>
-      <h1 id="pure-bogo-title"><span class="pure-bogo-lead"><span class="pure-bogo-buy">Buy one,</span> <span class="pure-bogo-get">get one</span></span> <strong>Free</strong></h1>
-      <p>Buy one, get one of the same unit <strong class="pure-bogo-inline-free">FREE</strong>, added to your cart automatically. Stack with no limit, through ${esc(closingDate)}.</p>
-     </div>
-     <div class="pure-bogo-art" role="img" aria-label="Two matching PURE vials, one marked free">
-      ${homeVialOutline()}
-      <span class="pure-bogo-backdrop" aria-hidden="true">BOGO</span>
-      <div class="pure-bogo-vial"><img src="${source}" alt="" width="1081" height="1455" fetchpriority="high"></div>
-      <div class="pure-bogo-vial pure-bogo-vial-free"><img src="${source}" alt="" width="1081" height="1455"><span aria-hidden="true">Free</span></div>
-     </div>
-     <div class="pure-bogo-action">
-      <a class="pure-bogo-cta" href="/shop?category=Peptides" data-pure-sale-cta>Shop the Sale <span aria-hidden="true">→</span></a>
-     </div>
-    </div>
-   </div>
-   <div class="ap-container pure-bogo-highlights">${homeHighlights()}</div>
-  </section>`;
- }
  function homeHero(){
-  const holiday=window.PureCampaign?.holiday;
-  const sale=holiday&&homeSaleHero(holiday);
-  if(sale)return sale;
-  if(homeEntry&&window.PureCampaign?.status==='loading')return homeEntry;
- const hero=['nad','retatrutide','bpc-157','ghk-cu','tirzepatide'].map(product).filter(Boolean);
- return `<section class="nl-hero" data-pure-home-hero><div class="ap-container nl-hero-inner"><div class="nl-hero-copy"><h1>CUTTING EDGE<br><em>PURITY</em></h1><p class="nl-hero-description">Research compounds, product documentation, and straightforward ordering for laboratories and research teams.</p>${homeHeroActions()}</div><div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${hero.map((p,i)=>`<a class="nl-vial nl-vial-${i}" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt="${esc(p.name+' '+p.variants[0].size)}" ${i===2?'fetchpriority="high"':''}></a>`).join('')}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>${homeHighlights()}</div></section>`;
+  const active=holidayActive(),hero=['bpc-157','retatrutide','ghk-cu'].map(product).filter(Boolean);
+  const copy=active?'Use HOLIDAY or a partner code to activate: 15% off CA$100+, 30% off CA$200+, or 40% off CA$350+. Spend more, get a bigger discount. Ends December 18.':'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.';
+  return `<section class="nl-hero pure-holiday-hero" data-pure-home-hero><div class="ap-container nl-hero-inner"><div class="nl-hero-copy"><span class="nl-capsule pure-glow-pill pure-holiday-kicker">${active?'Holiday Sale':'PURE Research'}</span><h1>Premium Research<br>Peptides.${active?'<br><em>Up to 40% Off Sitewide!</em>':''}</h1><p class="nl-hero-description">${copy}</p>${homeHeroActions()}</div><div class="pure-holiday-art" aria-label="Featured PURE products${active?' and holiday discount tiers':''}">${homeVialOutline()}<span class="pure-holiday-backdrop" aria-hidden="true">PURE</span>${hero.map((p,i)=>`<a class="pure-holiday-vial pure-holiday-vial-${i}" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt="${esc(p.name+' '+p.variants[0].size)}" width="1081" height="1455" ${i===1?'fetchpriority="high"':''}>${active?'<span class="pure-holiday-vial-badge">'+[15,30,40][i]+'% OFF</span>':''}</a>`).join('')}</div>${homeHighlights()}</div></section>`;
  }
+ let displayedHoliday=holidayActive();
+ function refreshHoliday(){
+  const active=holidayActive();if(active===displayedHoliday)return;displayedHoliday=active;
+  const hero=$('[data-pure-home-hero]');
+  if(hero){const hadFocus=hero.contains(document.activeElement);hero.outerHTML=homeHero();if(hadFocus)$('[data-pure-home-hero] .nl-primary')?.focus({preventScroll:true});syncHomeFloatingShop();}
+  for(const cardNode of $$('.ap-product-card')){
+   const p=product(cardNode.dataset.product),imageNode=cardNode.querySelector('.ap-product-image');
+   imageNode?.querySelector('.pure-card-holiday')?.remove();
+   if(active&&p&&imageNode)imageNode.insertAdjacentHTML('afterbegin',cardBadge(p));
+  }
+ }
+ const holidayEnd=Date.parse(window.PureHolidaySale?.ends_at);
+ if(displayedHoliday&&Number.isFinite(holidayEnd))setTimeout(refreshHoliday,Math.min(2147483647,Math.max(1,holidayEnd-Date.now()+20)));
+ window.addEventListener('pageshow',refreshHoliday);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHoliday();});
  function home() {
  const featured=['retatrutide','bpc-157','ghk-cu','nad'].map(product).filter(Boolean);
  featured.push(...catalog.filter(x=>!featured.includes(x)).slice(0,10-featured.length));
- return `${homeHero()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><span class="ap-eyebrow">THE COLLECTION</span><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View All Products</a></div></section>${homeBulkPromo(featured)}${homePackaging()}<section class="ap-container nl-editorial"><div><span class="nl-capsule pure-glow-pill">PURE DOCUMENTATION</span><h2>KNOW WHAT’S<br>IN YOUR ORDER.</h2><p>Request the certificate for your fulfilled lot when you order.</p></div><div class="nl-doc-art"><span>PURE</span><strong>Certificate<br>of Analysis</strong><div class="nl-doc-purity"><span class="nl-doc-purity-check" aria-hidden="true">✓</span><span><b>Testing reports</b><small>See available product documentation</small></span></div><div><b>Retatrutide</b> / 60mg</div><hr><div><b>Janoshik</b> / Report ID</div><hr><div><b>PURE</b> / Lot</div><a class="ap-button" href="/coas">View COAS</a></div></section>${homeResearchCallout()}${homeFAQ()}${homeEmailUpdates()}<a class="pure-floating-shop" href="/shop" inert>Shop Now</a>`;
+ return `${homeHero()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><span class="ap-eyebrow">BEST SELLERS</span><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View All Products</a></div></section>${homePackaging()}${homeBulkPromo(featured)}<section class="ap-container nl-editorial"><div><span class="nl-capsule pure-glow-pill">PURE DOCUMENTATION</span><h2>KNOW WHAT’S<br>IN YOUR ORDER.</h2><p>Request the certificate for your fulfilled lot when you order.</p></div><div class="nl-doc-art"><span>PURE</span><strong>Certificate<br>of Analysis</strong><div class="nl-doc-purity"><span class="nl-doc-purity-check" aria-hidden="true">✓</span><span><b>Testing reports</b><small>See available product documentation</small></span></div><div><b>Retatrutide</b> / 60mg</div><hr><div><b>Janoshik</b> / Report ID</div><hr><div><b>PURE</b> / Lot</div><a class="ap-button" href="/coas">View COAS</a></div></section>${homeResearchCallout()}${homeFAQ()}${homeEmailUpdates()}<a class="pure-floating-shop" href="/shop" inert>Shop Now</a>`;
 }
  function catalogResults(){
-  const lowest=p=>Math.min(...(state.group==='Offers'?eligibleSizes(p):p.variants).map(v=>v.price));
-  const list=catalog.filter(p=>(state.group==='All'||(state.group==='Offers'?eligibleSizes(p).length>0:categoryOf(p)===state.group))
+  const lowest=p=>Math.min(...p.variants.map(v=>v.price));
+  const list=catalog.filter(p=>(state.group==='All'||categoryOf(p)===state.group)
    &&(!state.savedOnly||saved.includes(p.id))&&lowest(p)<=state.maxPrice&&searchText(p).includes(state.query.toLowerCase()));
   if(state.sort!=='popular')list.sort((a,b)=>state.sort==='low'?lowest(a)-lowest(b):state.sort==='high'?lowest(b)-lowest(a):a.name.localeCompare(b.name));
   return list;
@@ -360,52 +335,19 @@
  function renderCatalogResults(){
   const grid=$('#ap-catalog-grid');
   if(!grid)return;
-  const active=window.PureCampaign?.status==='active',filters=$('.nl-filter-pills');
-  const offerView=active&&state.group==='Offers';
-  for(const [selector,offerCopy] of [['[data-pure-collection-title]','SECOND-UNIT OFFERS'],['[data-pure-collection-intro]','Buy two of the same eligible variant and save on the second unit. One merchandise offer applies per order.']]){
-   const node=$(selector);
-   if(node){node.dataset.defaultText??=node.textContent;node.textContent=offerView?offerCopy:node.dataset.defaultText;}
-  }
-  let offerButton=filters?.querySelector('[data-filter-group="Offers"]');
-  if(active&&filters&&!offerButton){
-   offerButton=document.createElement('button');
-   offerButton.type='button';offerButton.dataset.filterGroup='Offers';offerButton.textContent='Second-unit offers';
-   filters.firstElementChild?.after(offerButton);
-  }else if(!active)offerButton?.remove();
   const list=catalogResults(),more=$('#ap-load-more');
-  if(state.group==='Offers'&&!active){
-   const status=window.PureCampaign?.status;
-   const title=status==='loading'?'Loading offers…':status==='inactive'?'No active second-unit offers':'Offers are temporarily unavailable';
-   grid.innerHTML='<div class="ap-empty" role="status"><h3>'+title+'</h3><a class="ap-button ap-button-secondary" href="/shop">View all products</a></div>';
-  }else{
-   const links=state.query.trim()?pageSearchLinks(state.query):'';
-   const cards=list.slice(0,state.limit).map(p=>card(p,{featured:true,quickAdd:true})).join('');
-   grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
-  }
+  const links=state.query.trim()?pageSearchLinks(state.query):'';
+  const cards=list.slice(0,state.limit).map(p=>card(p,{featured:true,quickAdd:true})).join('');
+  grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
   more.hidden=list.length<=state.limit;
   $$('[data-filter-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filterGroup===state.group)));
  }
- window.addEventListener('pure:campaign',()=>{
-  if(route()==='/shop'){renderCatalogResults();return;}
-  const hero=$('[data-pure-home-hero]');
-  if(hero&&(hero.hasAttribute('data-pure-home-pending')||hero.classList.contains('pure-bogo-home')!==Boolean(window.PureCampaign?.holiday))){
-   const restoreFocus=hero.contains(document.activeElement);
-   hero.outerHTML=homeHero();
-   if(welcomeConfirmed&&age?.open)closeWelcome();
-   else if(restoreFocus)$('[data-pure-home-hero] :is(.pure-bogo-cta,.nl-primary)')?.focus({preventScroll:true});
-   syncHomeFloatingShop();
-  }
-  for(const item of $$('#nl-featured .ap-product-card,.ap-related .ap-product-card')){
-   const p=product(item.dataset.product);
-   if(p)item.outerHTML=card(p,{featured:true,quickAdd:!!item.querySelector('.ap-catalog-actions')});
-  }
- });
  function shop(){const shopGroups=shopCategories;return `<section class="ap-container nl-shop"><header class="nl-shop-header"><h1 data-pure-collection-title>All Products</h1><p data-pure-collection-intro>Exact strengths. Clear prices. One place.</p></header><div class="ap-toolbar nl-shop-controls"><label class="nl-shop-search"><span class="ap-sr">Search products</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7"></circle><path d="m16 16 5 5"></path></svg><input id="ap-catalog-query" type="search" placeholder="Search products" value="${esc(state.query)}" maxlength="120"></label><div class="nl-shop-sort"><label class="nl-shop-sort-label" for="ap-catalog-sort">Sort by:</label><select id="ap-catalog-sort"><option value="popular" ${state.sort==='popular'?'selected':''}>Best Selling</option><option value="low" ${state.sort==='low'?'selected':''}>Price: Low to High</option><option value="high" ${state.sort==='high'?'selected':''}>Price: High to Low</option><option value="name" ${state.sort==='name'?'selected':''}>Name: A–Z</option></select></div></div><div class="nl-filter-pills" role="group" aria-label="Product categories">${shopGroups.map(g=>`<button type="button" data-filter-group="${esc(g)}" aria-pressed="${state.group===g}">${esc(g==='Mist Applicators'?'Sprays':g)}</button>`).join('')}</div><div class="ap-grid" id="ap-catalog-grid"></div><button class="ap-button ap-button-secondary ap-load-more" id="ap-load-more" data-action="more">Load More Products</button></section>`;}
  function detail(id) {
  const p=product(id);if(!p)return heading('Product','Product not found','Browse the current catalog.')+'<a href="/shop">View products</a>';
  const v=p.variants.find(x=>x.size===(selections[p.id]||new URLSearchParams(location.search).get('size')))||p.variants[0];
  selections[p.id]=v.size;
- return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options">${p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('')}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="ap-mobile-purchase"><span>${esc(p.name)} · ${esc(v.size)}<strong data-mobile-total></strong></span><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-mini-benefits"><span>✓ Clear unit pricing</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}">▤ View testing reports for ${esc(v.size)}</a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free priority shipping on merchandise totals of $250 or more after any coupon and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy.html">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section><section class="ap-container ap-section"><div class="ap-section-head"><h2>Related Products</h2></div><div class="ap-grid">${catalog.filter(x=>x.id!==p.id&&(x.group===p.group||p.premixed_blend&&x.premixed_blend)).sort((a,b)=>p.premixed_blend?Number(!!b.premixed_blend)-Number(!!a.premixed_blend):0).slice(0,5).map(x=>card(x)).join('')}</div></section>`;
+ return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options">${p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('')}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="ap-mobile-purchase"><span>${esc(p.name)} · ${esc(v.size)}<strong data-mobile-total></strong></span><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-mini-benefits"><span>✓ Clear unit pricing</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}">▤ View testing reports for ${esc(v.size)}</a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free standard shipping on eligible merchandise totals of CA$149 or more after discounts and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy.html">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section><section class="ap-container ap-section"><div class="ap-section-head"><h2>Related Products</h2></div><div class="ap-grid">${catalog.filter(x=>x.id!==p.id&&(x.group===p.group||p.premixed_blend&&x.premixed_blend)).sort((a,b)=>p.premixed_blend?Number(!!b.premixed_blend)-Number(!!a.premixed_blend):0).slice(0,5).map(x=>card(x)).join('')}</div></section>`;
 }
  function renderEmptyCart(root){
   const cards=['retatrutide','bpc-157','ghk-cu'].map(product).filter(Boolean).map(p=>{
@@ -441,18 +383,29 @@
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],
    ['Testing','/coas','certificate analysis COA lab reports documentation'],
+   ['About PURE','/about','about company research materials Canada'],
+   ['Research-use policy','/research-use-policy.html','policy policies research laboratory intended use'],
+   ['Privacy policy','/privacy-policy.html','policy policies privacy data'],
+   ['Terms and conditions','/terms-and-conditions.html','policy policies terms conditions'],
+   ['Subscribe & Save','/subscribe-and-save','subscription monthly four compounds'],
    ['Bulk orders','/bulk-orders',''],['Partner Program','/partner-program',''],['Rewards & Credit','/rewards','']
   ];
   return pages.filter(([name,,keywords])=>terms.every(term=>(name+' '+keywords).toLowerCase().includes(term)))
    .map(([name,url])=>`<a class="ap-search-result ap-page-search-result" href="${url}"><strong>${esc(name)}</strong><span aria-hidden="true">↗</span></a>`).join('');
  }
  function searchResults(value=''){
-  const needle=value.trim().toLowerCase(),links=pageSearchLinks(value);
-  const matches=catalog.filter(p=>searchText(p).includes(needle)).slice(0,7);
+  const needle=value.trim().toLowerCase(),root=$('#ap-search-results');
+  if(!root)return;
+  const popular=$('.pure-popular-searches');if(popular)popular.hidden=!!needle;
+  if(!needle){root.innerHTML='';return;}
+  const normalize=text=>text.toLowerCase().replace(/nad\s*\+?\s*max\b/g,'nad').replace(/[^a-z0-9]+/g,'');
+  const productNeedle=normalize(needle),links=pageSearchLinks(value);
+  const matches=productNeedle?catalog.filter(p=>normalize(searchText(p)).includes(productNeedle)).slice(0,7):[];
   const products=matches.map(p=>`<a class="ap-search-result" href="/product/${p.id}"><img src="${esc(image(p,p.variants[0].size))}" alt=""><span><strong>${esc(p.name)}</strong><small>${esc(p.variants.map(v=>v.size).join(' · '))}</small></span><span>${priceMarkup(Math.min(...p.variants.map(v=>v.price)))} ↗</span></a>`).join('');
-  $('#ap-search-results').innerHTML=(products?`<p class="ap-fine" style="margin-top:18px">${needle?'MATCHING PRODUCTS':'EXPLORE COMPOUNDS'}</p>${products}`:'')
-   +(links?`<p class="ap-fine" style="margin-top:22px">PAGES &amp; HELP</p>${links}`:'')||'<p class="ap-empty">No matches. Try a product, shipping, or help topic.</p>';
+  root.innerHTML=(products?`<p class="pure-search-heading">Compounds</p>${products}`:'')
+   +(links?`<p class="pure-search-heading">Pages &amp; policies</p>${links}`:'')||'<p class="pure-search-empty">No matches. Try a compound, policy, or page.</p>';
  }
+ function openSearch(){const input=$('#ap-global-search');if(!input)return;input.value='';searchResults();showDialog('#ap-search-dialog');input.focus();}
  function updateCompare(){const bar=$('#ap-compare-bar');if(!bar)return;bar.hidden=compared.length===0;bar.innerHTML=`${compared.length} selected <button class="ap-button ap-button-small" data-action="compare-open">Compare compounds ↗</button> <button class="ap-text-button" data-action="compare-clear">Clear</button>`;$$('[data-compare]').forEach(x=>x.checked=compared.includes(x.dataset.compare));}
  function renderCompare(){const rows=compared.map(product).filter(Boolean);$('#ap-compare-content').innerHTML=`<div class="ap-compare-grid" style="--cols:${rows.length||1}">${rows.map(p=>`<div><img src="${esc(image(p,selections[p.id]))}" alt="${esc(p.name)}"><h3>${esc(p.name)}</h3><p>${esc(p.group)}</p><p>${esc(p.blurb)}</p><p>${p.variants.map(v=>esc(v.size)+' · '+priceMarkup(v.price)).join('<br>')}</p><a class="ap-button ap-button-small" href="/product/${p.id}">View product ↗</a></div>`).join('')}</div>`;}
  function validReport(r){if(!r||r.status!=='verified'||r.publication_approved!==true||!product(r.product_id)||!r.lot||!r.report_id||!r.lab_name||!r.reviewer||!r.evidence_reference)return false;try{const u=new URL(r.document_url);return u.origin==='https://getpurelabs.com'&&!u.username&&!u.password;}catch{return false;}}
@@ -477,7 +430,8 @@
  window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
-  if(action==='search'){showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();return;}
+  if(action==='search'){openSearch();return;}
+  if(action==='popular-search'){const input=$('#ap-global-search');input.value=button.dataset.search||'';searchResults(input.value);input.focus();return;}
   if(action==='cart'){openCart();return;}
   if(action==='age-confirm'){
    if(!welcomeReady||welcomeConfirmed)return;
@@ -519,19 +473,19 @@
   if(action==='cart-remove'){removeItem(button.dataset.key);return;}
   if(action==='cart-quantity'){adjustQuantity(button.dataset.key,Number(button.dataset.step));return;}
   if(action==='cart-export'){exportLines(cart,'PURE-cart.csv');return;}
-  if(action==='clear-filters'){state.query='';state.group=new URLSearchParams(location.search).get('offer')==='second-unit'?'Offers':'All';state.maxPrice=Math.ceil(Math.max(...catalog.flatMap(p=>p.variants.map(v=>v.price))));state.savedOnly=false;state.limit=12;render();return;}
+  if(action==='clear-filters'){state.query='';state.group='All';state.maxPrice=Math.ceil(Math.max(...catalog.flatMap(p=>p.variants.map(v=>v.price))));state.savedOnly=false;state.limit=12;render();return;}
   if(action==='more'){state.limit+=12;renderCatalogResults();return;}
   if(action==='compare-clear'){compared=[];updateCompare();return;}
   if(action==='compare-open'){renderCompare();showDialog('#ap-compare-dialog');return;}
  });
- document.addEventListener('click',event=>{const group=event.target.closest('[data-filter-group]');if(group){state.group=group.dataset.filterGroup;state.limit=12;const url=new URL(location.href);if(state.group==='Offers'){url.searchParams.set('offer','second-unit');url.searchParams.delete('category');}else url.searchParams.delete('offer');history.replaceState(null,'',url);renderCatalogResults();}const mega=$('.ap-mega');if(mega&&!event.target.closest('.ap-mega'))mega.open=false;});
+ document.addEventListener('click',event=>{const group=event.target.closest('[data-filter-group]');if(group){state.group=group.dataset.filterGroup;state.limit=12;const url=new URL(location.href);url.searchParams.delete('offer');history.replaceState(null,'',url);renderCatalogResults();}const mega=$('.ap-mega');if(mega&&!event.target.closest('.ap-mega'))mega.open=false;});
  document.addEventListener('change',event=>{const el=event.target;if(el.matches('[data-card-size]')){const p=product(el.dataset.cardSize);selections[p.id]=el.value;const cardNode=el.closest('.ap-product-card');cardNode.outerHTML=card(p);}
   if(el.matches('[data-compare]')){if(el.checked&&!compared.includes(el.dataset.compare)){if(compared.length>=4){el.checked=false;toast(t('compareLimit'));return;}compared.push(el.dataset.compare);}else compared=compared.filter(id=>id!==el.dataset.compare);updateCompare();}
   if(el.id==='ap-catalog-sort'){state.sort=el.value;renderCatalogResults();}
   if(el.id==='ap-saved-filter'){state.savedOnly=el.checked;state.limit=12;renderCatalogResults();}
  });
  document.addEventListener('input',event=>{const el=event.target;if(el.id==='ap-global-search')searchResults(el.value);if(el.id==='ap-catalog-query'){state.query=el.value;state.limit=12;renderCatalogResults();}if(el.id==='ap-price-filter'){state.maxPrice=Number(el.value);$('#ap-price-label').innerHTML=priceMarkup(state.maxPrice);renderCatalogResults();}});
- document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();showDialog('#ap-search-dialog');searchResults();$('#ap-global-search').focus();}});
+ document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();openSearch();}});
  document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!form.matches('.ap-newsletter-form'))return;
@@ -559,7 +513,7 @@
  $$('#ap-search-dialog,#ap-cart-dialog,#ap-compare-dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
  if($('#year'))$('#year').textContent=String(new Date().getFullYear());
  const mega=$('#ap-mega-content');if(mega)mega.innerHTML=groups.slice(1).map(g=>`<a href="/shop?category=${encodeURIComponent(g)}">${esc(t(g,g))}<small>${catalog.filter(p=>p.group===g).length} products <span aria-hidden="true">↗</span></small></a>`).join('');
- if(state.group!=='Offers'&&!shopCategories.includes(state.group))state.group='All';
+ if(!shopCategories.includes(state.group))state.group='All';
  window.addEventListener('storage',e=>{if(e.key==='pp-cart'){cart=normalizeLines(read('pp-cart',[]));syncCart();}});
  window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
  render();syncCart();translateShell();
@@ -583,7 +537,12 @@
   updateAgeText('[data-age-research-link]','welcomeResearchLink','Research-use policy');
   updateAgeText('[data-age-terms-link]','welcomeTermsLink','Terms and conditions');
  }
- if(age&&!/^\/(?:my-account|account)(?:\/|$)/.test(location.pathname)){
+ async function initializeWelcome(){
+  if(!age||/^\/(?:my-account|account)(?:\/|$)/.test(location.pathname))return;
+  // Country is a display hint only. Show the entry dialog solely to detected
+  // U.S. visitors; Canadian and other visitors never receive a blocking gate.
+  try{await window.AltaLocale?.countryReady;}catch{return;}
+  if(window.AltaLocale?.country!=='US')return;
   const prior=read('ap-age-verified',null);
   // Earlier storefronts recorded the age actually confirmed, including regional
   // thresholds below 21. Migrate only a confirmation meeting the current floor.
@@ -604,4 +563,5 @@
    $('[data-action="age-confirm"]',age)?.focus();
   }
  }
+ initializeWelcome().catch(()=>{});
 })();

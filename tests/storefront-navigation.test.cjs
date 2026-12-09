@@ -22,7 +22,8 @@ test('desktop and mobile share the four primary links while FAQ stays available 
     const {document} = dom.window;
     const header = document.querySelector('.ap-header-main');
     assert.deepEqual([...header.children].map(node => node.className), ['ap-header-start', 'ap-brand', 'ap-header-actions']);
-    assert.equal(header.querySelector('.ap-header-start > [data-action="search"]').getAttribute('aria-label'), 'Search products');
+    assert.equal(header.querySelectorAll('[data-action="search"]').length,1);
+    assert.equal(header.querySelector('.ap-header-actions > [data-action="search"]').getAttribute('aria-label'), 'Search compounds and pages');
     assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
     assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
     assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
@@ -34,6 +35,11 @@ test('desktop and mobile share the four primary links while FAQ stays available 
     }
     assert.equal(document.querySelector('#ap-more-menu'), null);
     assert.equal(document.querySelector('.ap-footer a[href="/#faq"]')?.textContent, 'FAQ');
+    assert.deepEqual([...document.querySelectorAll('.ap-footer-grid > .pure-footer-links summary')].map(node=>node.textContent),['Popular','Useful Links','Connect']);
+    assert.ok(document.querySelector('.ap-footer .pure-footer-links a[href="/about"]'));
+    assert.equal(document.querySelector('.ap-footer').lastElementChild.className,'ap-container pure-footer-contact');
+    assert.match(document.querySelector('.pure-footer-contact').innerHTML,/business-contact/);
+    assert.equal(document.querySelector('.ap-footer-grid .pure-business-contact'),null);
     assert.match(home, /\$\{homeFAQ\(\)\}/);
     assert.match(storefront, /<section [^>]*class="[^"]*pure-faq-section[^"]*" id="faq">/);
   } finally {

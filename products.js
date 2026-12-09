@@ -1,4 +1,5 @@
-// Each variant has an explicit USD list price before discounts and shipping.
+// Regular prices are canonical USD; CAD calibration is recorded in config/canadian-regular-pricing.json.
+// Variant tuples: [size, regular USD price, optional preserved bulk-list USD price].
 const CATALOG = [
   {
     id: "retatrutide",
@@ -8,12 +9,12 @@ const CATALOG = [
     group: "GLP-1 & Metabolic",
     blurb: "Triple-agonist research peptide supplied as a lyophilized vial.",
     variants: [
-      ["10mg", 78.95],
-      ["15mg", 88.95],
-      ["20mg", 129.95],
-      ["30mg", 163.95],
-      ["40mg", 174.95],
-      ["60mg", 184.95],
+      ["10mg", 55.39, 78.95],
+      ["15mg", 69.42, 88.95],
+      ["20mg", 83.44, 129.95],
+      ["30mg", 104.47, 163.95],
+      ["40mg", 125.51, 174.95],
+      ["60mg", 153.55, 184.95],
     ],
   },
   {
@@ -24,11 +25,11 @@ const CATALOG = [
     group: "GLP-1 & Metabolic",
     blurb: "Dual incretin-receptor research peptide in lyophilized vials.",
     variants: [
-      ["10mg", 74.95],
-      ["20mg", 79.95],
-      ["30mg", 84.95],
-      ["40mg", 149.95],
-      ["60mg", 159.95],
+      ["10mg", 41.37, 74.95],
+      ["20mg", 62.40, 79.95],
+      ["30mg", 76.43, 84.95],
+      ["40mg", 90.45, 149.95],
+      ["60mg", 125.51, 159.95],
     ],
   },
   {
@@ -39,9 +40,9 @@ const CATALOG = [
     group: "GLP-1 & Metabolic",
     blurb: "GLP-1 receptor agonist analog for laboratory research.",
     variants: [
-      ["10mg", 62.95],
-      ["20mg", 68.95],
-      ["30mg", 77.95],
+      ["10mg", 41.37, 62.95],
+      ["20mg", 62.40, 68.95],
+      ["30mg", 76.43, 77.95],
     ],
   },
   {
@@ -88,8 +89,8 @@ const CATALOG = [
     group: "Healing & Recovery",
     blurb: "Synthetic gastric pentadecapeptide fragment for tissue research.",
     variants: [
-      ["5mg", 29.95],
-      ["10mg", 67.95],
+      ["5mg", 24.54, 29.95],
+      ["10mg", 34.36, 67.95],
     ],
   },
   {
@@ -100,8 +101,8 @@ const CATALOG = [
     group: "Healing & Recovery",
     blurb: "Thymosin beta-4 fragment supplied as a lyophilized research vial.",
     variants: [
-      ["5mg", 41.95],
-      ["10mg", 53.95],
+      ["5mg", 27.35, 41.95],
+      ["10mg", 41.37, 53.95],
     ],
   },
   {
@@ -113,8 +114,8 @@ const CATALOG = [
     group: "Healing & Recovery",
     blurb: "Premixed BPC-157 and TB-500 research blend. Mass is listed per component.",
     variants: [
-      ["5mg/5mg", 79.95],
-      ["10mg/10mg", 84.95],
+      ["5mg/5mg", 48.38, 79.95],
+      ["10mg/10mg", 62.40, 84.95],
       ["15mg/15mg", 89.95],
     ],
   },
@@ -168,8 +169,8 @@ const CATALOG = [
     group: "Cosmetic & Skin",
     blurb: "Copper-binding tripeptide for extracellular-matrix research.",
     variants: [
-      ["50mg", 44.95],
-      ["100mg", 50.95],
+      ["50mg", 27.35, 44.95],
+      ["100mg", 41.37, 50.95],
     ],
   },
   {
@@ -254,8 +255,8 @@ const CATALOG = [
     group: "Growth Hormone",
     blurb: "Selective ghrelin-receptor agonist for secretagogue research.",
     variants: [
-      ["5mg", 50.95],
-      ["10mg", 73.95],
+      ["5mg", 31.55, 50.95],
+      ["10mg", 48.38, 73.95],
     ],
   },
   {
@@ -278,7 +279,7 @@ const CATALOG = [
     group: "Growth Hormone",
     blurb: "Stabilized GHRH analog supplied as a lyophilized vial.",
     variants: [
-      ["10mg", 106.95],
+      ["10mg", 69.42, 106.95],
       ["20mg", 135.95],
     ],
   },
@@ -299,8 +300,8 @@ const CATALOG = [
     group: "Cognitive & Nootropic",
     blurb: "ACTH(4–10) analog for neuropeptide research.",
     variants: [
-      ["5mg", 45.95],
-      ["10mg", 50.95],
+      ["5mg", 27.35, 45.95],
+      ["10mg", 41.37, 50.95],
     ],
   },
   {
@@ -374,7 +375,7 @@ const CATALOG = [
     group: "Longevity",
     blurb: "Synthetic tetrapeptide studied in telomerase research.",
     variants: [
-      ["10mg", 62.95],
+      ["10mg", 34.36, 62.95],
       ["50mg", 98.95],
     ],
   },
@@ -410,7 +411,7 @@ const CATALOG = [
     group: "Longevity",
     blurb: "Mitochondrial open-reading-frame peptide for metabolic research.",
     variants: [
-      ["10mg", 50.95],
+      ["10mg", 41.37, 50.95],
       ["20mg", 77.95],
       ["40mg", 202.95],
     ],
@@ -494,7 +495,7 @@ const CATALOG = [
     group: "Reconstitution Solution & Supplies",
     form: "supply",
     blurb: "Reconstitution Solution for laboratory reconstitution. Shipping is not included.",
-    variants: [["3 mL", 14.95]],
+    variants: [["3 mL", 9.08, 14.95]],
   },
   {
     id: "bac-10",
@@ -503,11 +504,13 @@ const CATALOG = [
     group: "Reconstitution Solution & Supplies",
     form: "supply",
     blurb: "Reconstitution Solution for laboratory reconstitution. Shipping is not included.",
-    variants: [["10 mL", 21.95]],
+    variants: [["10 mL", 13.99, 21.95]],
   },
 ].map((product) => ({
   ...product,
-  variants: product.variants.map(([size, price]) => ({ size, price })),
+  variants: product.variants.map(([size, price, bulk_price]) => ({
+    size, price, ...(bulk_price === undefined ? {} : { bulk_price }),
+  })),
 }));
 
 const GROUPS = [

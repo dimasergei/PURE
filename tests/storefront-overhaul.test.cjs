@@ -32,6 +32,17 @@ test('production build creates the actual unified site and account integration w
   const repeatedAccount=fs.readFileSync(path.join(temp,'account.html'),'utf8');
   assert.equal((repeatedAccount.match(/src="\/cart-reference\.js"/g)||[]).length,1);
   assert.equal((repeatedAccount.match(/href="\/cart-reference\.css"/g)||[]).length,1);
+  fs.copyFileSync(path.join(root,'shipping-policy.html'),path.join(temp,'shipping-policy.html'));
+  require('../pure-policy-build.cjs')(temp);
+  const {JSDOM}=require('jsdom'),policy=new JSDOM(fs.readFileSync(path.join(temp,'shipping-policy.html'),'utf8'));
+  try{
+   const d=policy.window.document;
+   assert.equal(d.querySelector('.ap-announcement'),null,'policies do not restore the removed announcement strip');
+   assert.ok(d.querySelector('.ap-header #ap-mobile-menu'));
+   assert.ok(d.querySelector('#pure-policy-main h1'));
+   assert.equal(d.querySelector('.ap-skip').getAttribute('href'),'#pure-policy-main');
+   assert.equal(d.querySelector('.ap-footer').lastElementChild.className,'ap-container pure-footer-contact');
+  }finally{policy.window.close();}
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
 test('current configuration enables prepaid PURE tiers without fabricated offers, recurring billing or COA records',()=>{
@@ -41,8 +52,17 @@ test('current configuration enables prepaid PURE tiers without fabricated offers
  assert.deepEqual([config.plans.elite.name,config.plans.elite.monthly_cents,config.plans.elite.annual_cents],['PURE BLACK',9999,95990]);
  assert.equal(config.plans.vip.points_per_dollar,5);assert.equal(config.plans.elite.points_per_dollar,10);
  assert.equal(checkout.promotions.bogo,false);assert.ok(!checkout.promotions.coupon);assert.ok(!checkout.promotions.coupon_discount_bps);
- assert.equal(checkout.promotions.christmas_bogo.enabled,true);
+ assert.equal(checkout.promotions.christmas_bogo.enabled,false);
  assert.equal(legacy.subscription_billing_enabled,false);assert.equal(legacy.partner_payouts_enabled,false);assert.deepEqual(legacy.active_offers,[]);assert.equal(legacy.cart_incentive,null);assert.deepEqual(JSON.parse(read('data/verified-coas.json')),[]);
 });
-test('new cart reconstructs product names/prices from catalog and has no payment/session initiation',()=>{const client=read('storefront-v2.js');assert.match(client,/function normalizeLines/);assert.match(client,/name:p.name,size:v.size,price:v.price/);assert.match(client,/Number.isSafeInteger\(x.qty\)/);assert.doesNotMatch(client,/fetch\(['"]\/api\/checkout['"]/);assert.match(client,/window\.AltaCartNmi\?\.offer\(root\)/);});
+test('new cart reconstructs retail and bulk prices from catalog and has no payment/session initiation',()=>{
+ const client=read('storefront-v2.js'),start=client.indexOf(' function normalizeLines('),end=client.indexOf(' let cart=',start);
+ assert.ok(start>=0&&end>start);
+ const normalize=vm.runInNewContext('(function(){const product=id=>id===\'fixture\'?{id,name:\'Catalog name\',variants:[{size:\'5mg\',price:42,bulk_price:65}]}:null;'+client.slice(start,end)+';return normalizeLines;})()');
+ const supplied=[{id:'fixture',size:'5mg',qty:2,name:'Untrusted name',price:0.01}];
+ assert.deepEqual(JSON.parse(JSON.stringify(normalize(supplied))),[{key:'fixture:5mg',id:'fixture',name:'Catalog name',size:'5mg',price:42,qty:2}]);
+ assert.equal(normalize(supplied,{bulk:true})[0].price,65);
+ assert.equal(normalize([{...supplied[0],qty:2.5}]).length,0);
+ assert.doesNotMatch(client,/fetch\(['"]\/api\/checkout['"]/);assert.match(client,/window\.AltaCartNmi\?\.offer\(root\)/);
+});
 test('program panels are server-backed and financial records are not trusted from user metadata',()=>{for(const file of ['workspace-v2.js','conversion-ui.js','research-builder-client.js'])assert.doesNotMatch(read(file),/user_metadata\?\.(points|store_credit|rewards|membership)/,file);const conversion=read('conversion-build.cjs');assert.match(conversion,/ConversionUI\.mountMembership\(root,auth\)/);assert.doesNotMatch(conversion,/ConversionUI\.subscriptions\(root,auth\)/);assert.match(read('lib/repeat-orders.js'),/pure_repeat_list[\s\S]*?user\.id/);assert.match(read('monthly-orders.js'),/action:'quote'/);});

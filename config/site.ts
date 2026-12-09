@@ -15,7 +15,8 @@ const dollars = cents => 'US$' + (cents / 100).toLocaleString('en-US', {
 });
 const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
-const threshold = checkout.free_shipping_threshold_cents;
+const threshold = checkout.free_shipping_threshold_cad_cents;
+const thresholdLabel = 'CA$' + threshold / 100;
 const report = id => reports.find(item => item.id === id)?.document_url;
 // Derive eligible services from the same rate calculator used by checkout.
 const freeServices = Object.fromEntries(['US', 'CA'].map(country => [country,
@@ -68,7 +69,8 @@ const site = {
   support: { email: 'support@getpurelabs.com', hours: null, responseTime: null, bulkResponseTime: null },
   currency: {
     base: checkout.currency,
-    disclosure: 'Catalog prices are in USD. Converted catalog prices are display estimates. Card and direct USDC orders are quoted in USD. Canadian Interac is charged in CAD. Review the final currency and amount before payment.'
+    defaultDisplay: 'CAD',
+    disclosure: 'Prices default to CAD; detected U.S. visitors see USD. You can change the display currency. Converted prices are estimates. Card and direct USDC payments are quoted in USD; Canadian Interac is charged in CAD. Checkout identifies the payment currency and exact amount before payment.'
   },
   shipping: {
     countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),
@@ -76,8 +78,8 @@ const site = {
     cutoff: dispatch?.time || null, timeZone: dispatch?.time_zone || null,
     carriers: [],
     rates: { US: zones.US, CA: zones.CA, OTHER: zones.OTHER },
-    freeThresholdCents: threshold, freeServices, freeServicesLabel, freeThresholdLabel: dollars(threshold),
-    freeSummary: freeServicesLabel + ' are free from ' + dollars(threshold) + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit.',
+    freeThresholdCents: threshold, freeThresholdCurrency: 'CAD', freeServices, freeServicesLabel, freeThresholdLabel: thresholdLabel,
+    freeSummary: freeServicesLabel + ' are free from ' + thresholdLabel + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit. USD orders are checked against a verified Canadian-dollar equivalent.',
     giftThresholdCents: bacMinimum,
     giftSummary: 'One complimentary 3 mL reconstitution solution is available on the first eligible paid merchandise order placed while signed in or on an eligible merchandise order of ' + dollars(bacMinimum) + ' or more. Both offers require an undiscounted order. Overlapping offers include one vial.',
     processingEstimate: `Typical processing is ${processing.min}–${processing.max} business days after payment is confirmed.`,

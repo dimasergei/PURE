@@ -276,11 +276,16 @@ test('bulk referral links open the builder with the selected strength and partne
   assert.ok(caption.value.endsWith(link.value));
 
   const regularCart = [{id:'bpc-157', size:'5mg', qty:2}];
-  for (const saved of [false, true]) {
+  for (const saved of [false, true]) for (const country of ['CA', 'US']) {
    const dom = new JSDOM('<main id="ap-main"></main><dialog id="ap-age-dialog"></dialog>', {url:link.value,runScripts:'outside-only'});
    visitors.push(dom);
    const w = dom.window, visits = [];
    w.HTMLDialogElement.prototype.showModal = function(){this.open = true;};
+   w.AltaLocale = {
+    country, countryReady: Promise.resolve(), onChange() {},
+    t(_key, fallback) { return fallback; },
+    formatMoney(value) { return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(value); }
+   };
    w.fetch = async (url, options) => {
     if (url.includes('partner=visit')) {
      assert.equal(options.keepalive,true);
@@ -299,7 +304,7 @@ test('bulk referral links open the builder with the selected strength and partne
    await w.PurePartnerVisit;
    await new Promise(resolve=>setImmediate(resolve));
    assert.deepEqual(visits,['OTHER']);
-   assert.equal(w.document.querySelector('#ap-age-dialog').open,true);
+   assert.equal(w.document.querySelector('#ap-age-dialog').open,country==='US','only a detected US referral visitor receives the age gate');
    assert.equal(w.document.querySelector('#ap-bulk-query').value,'BPC-157');
    const size = w.document.querySelector('[data-bulk-product="bpc-157"] [aria-pressed="true"]');
    assert.equal(size.dataset.size,saved?'5mg':'10mg');

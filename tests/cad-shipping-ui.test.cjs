@@ -1,0 +1,60 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {JSDOM}=require('jsdom');
+
+async function cartFixture(t,subtotal,{savedCountry,detectedCountry=null}={}){
+ const dom=new JSDOM('<main></main>',{url:'https://example.test/shop',runScripts:'outside-only'}),w=dom.window;
+ t.after(()=>w.close());
+ const root=w.document.querySelector('main'),listeners=new Set(),requests=[];
+ const item={id:'fixture',size:'5 mg',name:'Fixture',key:'fixture:5mg',qty:1,price:subtotal/100};
+ w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/image.svg'};
+ w.AltaLocale={effectiveCurrency:'CAD',country:detectedCountry,price:cents=>'$'+(cents/100).toFixed(2),
+  onChange:callback=>{listeners.add(callback);return()=>listeners.delete(callback);}};
+ if(savedCountry)w.localStorage.setItem('ap-shipping-country',savedCountry);
+ const netCad=Math.round(subtotal*1.4);
+ const quote={currency:'USD',subtotal_cents:subtotal,discount_cents:0,total_cents:subtotal,
+  free_shipping_threshold_cents:10643,free_shipping_threshold_currency:'CAD',free_shipping_threshold_cad_cents:14900,
+  free_shipping_remaining_cad_cents:Math.max(0,14900-netCad),recon_solution_threshold_cents:null,
+  pricing:{subtotal_cents:subtotal,shipping_policy:{version:'cad-shipping-2026-12-v1',currency:'CAD',threshold_cents:14900,merchandise_cents:netCad,fx:{fx_ppm:1400000}},delivery:{shipping_cents:0}}};
+ w.fetch=async(url,options)=>{
+  if(options?.body)requests.push(JSON.parse(options.body));
+  return{ok:true,json:async()=>url.includes('checkout=public')?{methods:[],delivery_options:[]}:quote};
+ };
+ w.eval(fs.readFileSync('cart-reference.js','utf8'));
+ await w.AltaCartNmi.offer(root);
+ return {root,w,requests,setCurrency(code){w.AltaLocale.effectiveCurrency=code;for(const listener of listeners)listener();}};
+}
+
+test('cart renders the exact CA$149 goal and the final CAD cent without converting them twice',async t=>{
+ const below=await cartFixture(t,10642);
+ assert.equal(below.requests[0].country,'CA');
+ assert.equal(below.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add CA$0.01 for free standard shipping.');
+ assert.equal(below.root.querySelector('.nlc-reward-tip').textContent,'CA$149.00+ · Free standard shipping');
+ assert.equal(below.root.querySelector('.nlc-first-subtotal strong').textContent,'CA$148.99');
+ const at=await cartFixture(t,10643);
+ assert.equal(at.root.querySelector('[data-nlc-unlock-copy]').textContent,'Free standard shipping unlocked.');
+ assert.equal(at.root.querySelector('.nlc-reward-trigger').dataset.reached,'true');
+ assert.equal(at.root.querySelector('.nlc-first-subtotal strong').textContent,'CA$149.00');
+});
+
+test('cart currency changes preserve signed-rate CAD totals and do not submit a new financial quote',async t=>{
+ const f=await cartFixture(t,10000);
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout (CA$140.00)');
+ const calls=f.requests.length;
+ f.setCurrency('USD');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($100.00)');
+ assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add CA$9.00 for free standard shipping.');
+ f.setCurrency('CAD');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout (CA$140.00)');
+ assert.equal(f.requests.length,calls);
+ assert.equal(f.w.AltaStore.cart[0].price,100);
+ assert.equal(f.w.AltaStore.cart[0].qty,1);
+});
+
+test('an explicit shipping destination takes priority over the location hint',async t=>{
+ const f=await cartFixture(t,10000,{savedCountry:'GB',detectedCountry:'CA'});
+ assert.equal(f.requests[0].country,'GB');
+ assert.equal(f.root.querySelector('.nlc-rewards').hidden,true);
+});

@@ -1,0 +1,14 @@
+{
+  "version": "holiday-cad-2026-12-v1",
+  "enabled": true,
+  "starts_at": "2026-12-08T05:00:00.000Z",
+  "ends_at": "2026-12-19T05:00:00.000Z",
+  "timezone": "America/Toronto",
+  "currency": "CAD",
+  "promo_code": "HOLIDAY",
+  "tiers": [
+    {"minimum_cents": 10000, "discount_bps": 1500},
+    {"minimum_cents": 20000, "discount_bps": 3000},
+    {"minimum_cents": 35000, "discount_bps": 4000}
+  ]
+}

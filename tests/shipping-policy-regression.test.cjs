@@ -13,9 +13,11 @@ function buildShippingPolicy(){
 }
 test('published shipping terms match current standard pricing and the after-coupon free-shipping threshold',()=>{
  const policy=buildShippingPolicy(),terms=fs.readFileSync('commercial-terms.html','utf8');
- assert.equal(checkout.free_shipping_threshold_cents,25000);
+ assert.equal(checkout.free_shipping_threshold_cents,25000,'legacy invoices retain their USD shipping contract');
+ assert.equal(checkout.free_shipping_threshold_cad_cents,14900);
+ assert.equal(checkout.free_shipping_threshold_currency,'CAD');
  for(const [name,text]of Object.entries({policy,terms})){
-  assert.match(text,/US\$250/,name);assert.match(text,/US\$11\.95/,name);
+  assert.match(text,/CA\$149/,name);assert.doesNotMatch(text,/US\$250/,name);assert.match(text,/US\$11\.95/,name);
   assert.doesNotMatch(text,/International checkout is unavailable|US delivery only|annual passes/i,name);
  }
  for(const country of ['US','CA'])for(const [service,cents] of Object.entries(zones[country])){
@@ -25,6 +27,10 @@ test('published shipping terms match current standard pricing and the after-coup
  assert.match(policy,/after discounts, before points or store credit/);assert.match(terms,/after applicable discounts, before points or store credit/);
  assert.match(policy,/international rates/i);assert.match(policy,/After dispatch, check your shipment email for tracking details/);
  assert.doesNotMatch(terms,/black\s*friday|10% off the merchandise subtotal/i);
+ assert.doesNotMatch(terms,/buy.one.get.one|\bBOGO\b/i);
+ assert.match(terms,/15% off a merchandise subtotal of CA\$100/);
+ assert.match(terms,/30% off CA\$200/);assert.match(terms,/40% off CA\$350/);
+ assert.match(terms,/Thresholds use merchandise before discounts/);
  assert.match(terms,/PURE WHITE and PURE BLACK memberships include standard or express shipping to US addresses/);
  for(const key of ['vip','elite'])assert.ok(terms.includes(plans[key].name+' earns '+plans[key].points_per_dollar+' points per US$1'));
  assert.ok(terms.includes('PURE BLACK receives US$'+plans.elite.monthly_credit_cents/100+' store credit'));

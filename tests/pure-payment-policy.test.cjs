@@ -3,6 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const checkout=require('../lib/direct-checkout'),config=require('../config/checkout.json'),gateway=require('../lib/gateway-config');
 const policy=require('../lib/pure-payment-policy');
+const shippingFixture=require('./cad-shipping-fixture.cjs');
 const env={SITE_URL:'https://getpurelabs.com',CHECKOUT_RATE_LIMIT_SECRET:'isolated-checkout-test-secret',
  RAMPEX_ENABLED:'true',RAMPEX_MODE:'live',RAMPEX_API_KEY:'isolated-rampex-key',RAMPEX_WEBHOOK_SECRET:'isolated-rampex-webhook-secret',
  POLYGON_USDC_ENABLED:'true',POLYGON_USDC_RECIPIENT:'0x1111111111111111111111111111111111111111',POLYGON_USDC_RPC_URL:'https://polygon-rpc.test',POLYGON_USDC_SECONDARY_RPC_URL:'https://polygon-second.test'};
@@ -12,7 +13,7 @@ const stripe={...card,id:randomUUID(),rampex_provider:'stripe',countries:['US']}
 const bank={...card,id:randomUUID(),kind:'bank_transfer',native_provider:null};
 const user={id:randomUUID(),email:'fixture@example.test',email_confirmed_at:'2026-11-17'};
 const catalog=[{id:'a',name:'Compound A',variants:[{size:'5mg',price:19.99}]},{id:'b',name:'Compound B',variants:[{size:'10mg',price:30.01}]}];
-const body=(method=card)=>({id:randomUUID(),kind:'goods',method_id:method.id,consent:true,research_use:true,checkout_version:config.version,
+const body=(method=card)=>({id:randomUUID(),kind:'goods',method_id:method.id,consent:true,research_use:true,checkout_version:config.version,shipping_fx_quote:shippingFixture.fx.token,
  name:'Fixture Researcher',items:[{id:'a',size:'5mg',qty:2},{id:'b',size:'10mg',qty:1}],
  address:{line1:'123 Test Street',city:'Test City',region:'ON',postal_code:'N2L 1A1',country:'CA'},delivery:{shipping:'next_day',extras:['protection']}});
 function dbMock(methods=[card,cryptoMethod,stripe,bank]){
@@ -25,7 +26,7 @@ function dbMock(methods=[card,cryptoMethod,stripe,bank]){
 }
 async function request(body,params='',signed=true,db=dbMock(),overrides={}){
  const response={statusCode:200,setHeader(){},status(value){this.statusCode=value;return this;},json(value){this.body=value;return this;}};
- await checkout.handle({method:body?'POST':'GET',headers:{origin:env.SITE_URL,'content-type':'application/json',...(signed?{authorization:'Bearer fixture-auth-token-long-enough'}:{})},body},response,new URLSearchParams(params),{env:{...env,...overrides},db,catalog,rateLimit:async()=>{}});
+ await checkout.handle({method:body?'POST':'GET',headers:{origin:env.SITE_URL,'content-type':'application/json',...(signed?{authorization:'Bearer fixture-auth-token-long-enough'}:{})},body},response,new URLSearchParams(params),{env:{...env,...overrides},db,catalog,shippingFx:shippingFixture.resolver,rateLimit:async()=>{}});
  return {response,db};
 }
 test('only ready hosted Card and configured Crypto are offered; historical Stripe/bank stay out of new checkout',async()=>{

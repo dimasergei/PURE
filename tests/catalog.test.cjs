@@ -10,12 +10,12 @@ vm.createContext(sandbox);
 vm.runInContext(`${source}; globalThis.catalog = CATALOG; globalThis.groups = GROUPS;`, sandbox);
 const { catalog, groups } = sandbox;
 
-test("USD list prices end in .95 and rise with strength within each product", () => {
+test("USD regular prices use exact cents and rise with strength within each product", () => {
   for (const product of catalog) {
     let previousPrice = 0;
     for (const variant of product.variants) {
       const label = `${product.name} ${variant.size}`;
-      assert.equal(Math.round(variant.price * 100) % 100, 95, label);
+      assert.equal(Math.round(variant.price * 100) / 100, variant.price, label);
       assert.ok(variant.price > previousPrice, label);
       previousPrice = variant.price;
     }
@@ -39,7 +39,7 @@ test("current products and variants remain unique and valid", () => {
 });
 
 test("featured and spotlight entries show the configured minimum prices", () => {
-  for (const [id, expected] of [["retatrutide", 78.95], ["tirzepatide", 74.95], ["semaglutide", 62.95], ["bpc-157", 29.95]]) {
+  for (const [id, expected] of [["retatrutide", 55.39], ["tirzepatide", 41.37], ["semaglutide", 41.37], ["bpc-157", 24.54]]) {
     const product = catalog.find((item) => item.id === id);
     assert.equal(Math.min(...product.variants.map((variant) => variant.price)), expected);
   }

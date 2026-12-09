@@ -77,7 +77,9 @@ function contact(form) {
 }
 
 test('phone checkout keeps contact, delivery and the current USD total in a two-stage flow', async t => {
-  const { root, w, form, requestBodies } = await checkout(t, true);
+  const { root, w, form, requestBodies } = await checkout(t, true, { geoCountry: 'US' });
+  assert.equal(form.elements.country.value, 'US');
+  assert.equal(requestBodies[0].country, 'US');
   const inlineDelivery = root.querySelector('[data-nlx-inline-delivery]');
   const actions = root.querySelector('.nlx-mobile-actions');
   assert.equal(inlineDelivery.hidden, false);
@@ -161,7 +163,8 @@ test('desktop checkout retains its Delivery step and a resize preserves the addr
 });
 
 test('mobile order summary opens above the action, tracks edits and restores focus when closed', async t => {
-  const { root, w, form, resize, requestBodies } = await checkout(t, true);
+  const { root, w, form, resize, requestBodies } = await checkout(t, true, { geoCountry: 'US' });
+  assert.equal(requestBodies[0].country, 'US');
   const toggle = root.querySelector('[data-nlx-action-total]');
   const summary = w.document.getElementById(toggle.getAttribute('aria-controls'));
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
@@ -213,11 +216,14 @@ test('phone payment updates the displayed amount from the signed-in CAD quote', 
   await delay(0);
   assert.equal(requestBodies.at(-1).method_id, interac.id);
   assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
-  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$83.93');
+  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, 'CA$83.93');
   assert.equal(root.querySelector('[data-nlx-place]').textContent, 'PLACE ORDER');
 });
 
 test('checkout defaults to the detected country and preserves an available saved address', async t => {
+  const unknown = await checkout(t, true);
+  assert.equal(unknown.form.elements.country.value, 'CA');
+  assert.equal(unknown.requestBodies[0].country, 'CA');
   const guest = await checkout(t, true, { geoCountry: 'CA' });
   assert.equal(guest.form.elements.country.value, 'CA');
   assert.equal(guest.requestBodies[0].country, 'CA');

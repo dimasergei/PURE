@@ -23,8 +23,8 @@ const pages = {
     'Find supplier certificates of analysis for laboratory research products, match the reported sample and lot, and open available original documents.'
   ],
   '/about': [
-    'About Our Research Peptide Business',
-    'Learn about PURE’s research-use-only catalog, supplier documentation and ordering resources for laboratories.'
+    'About PURE — Research Materials in Canada',
+    'Meet PURE in Waterloo, Ontario. Explore our research-material catalog, documentation approach, Canadian pricing and customer support.'
   ],
   '/contact': [
     'Contact Support',
@@ -295,6 +295,11 @@ function buildHeadSEO(out, site) {
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
       else if (guide) graph.push(...documentationSchema(guide, site));
       else if (!noindex.has(route)) graph.push(breadcrumbs(route, label, origin));
+      if (route === '/about') graph.push({
+        '@type': 'AboutPage', '@id': canonical + '#about', url: canonical,
+        name: title, description,
+        about: {'@type': 'Organization', '@id': origin + '/#organization', name: site.name, url: origin + '/'}
+      });
       if (route === '/local') {
         const business = localBusinessSchema(site);
         if (business) graph.push(business);

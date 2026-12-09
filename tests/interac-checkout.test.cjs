@@ -167,5 +167,5 @@ test('CAD cart preview reuses or refreshes signed FX, while placing needs the va
  const {res:q}=await call({...body,action:'quote',fx_quote:cart.body.fx_quote},{db});assert.equal(q.body.total_cents,cart.body.total_cents);assert.deepEqual(q.body.pricing,cart.body.pricing);
  for(const token of [undefined,'forged-token','expired-token']){const {res}=await call({...body,action:'place',quote:q.body.quote,fx_quote:token},{db});assert.equal(res.code,409);assert.equal(db.calls.length,0);}
  const {res:changed}=await call({...body,action:'place',quote:q.body.quote,fx_quote:fx.token},{db,exchange:{...fx,fx_ppm:1400000}});assert.equal(changed.code,409);assert.equal(db.calls.length,0);
- const {res:anonymous,fxCalls:anonymousFx}=await call({...body,country:'CA'},{db,params:'checkout=cart',headers:{authorization:''}});assert.equal(anonymous.body.currency,'USD');assert.equal(anonymousFx.length,0);
+ const {res:anonymous,fxCalls:anonymousFx}=await call({...body,country:'CA'},{db,params:'checkout=cart',headers:{authorization:''}});assert.equal(anonymous.body.currency,'USD');assert.equal(anonymousFx.length,1);assert.equal(anonymous.body.free_shipping_threshold_cad_cents,14900);assert.equal(anonymous.body.shipping_fx_quote,fx.token);
 });

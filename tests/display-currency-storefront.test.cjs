@@ -14,7 +14,7 @@ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const assertCanadianPrice=price=>{
  const cents=Number(price.dataset.usdCents);
  assert.ok(Number.isSafeInteger(cents)&&cents>0);
- const expected=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents*1.4/100);
+ const expected=new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD'}).format(cents*1.4/100);
  assert.equal(price.textContent,expected);
  assert.ok(price.getAttribute('aria-label').startsWith(expected+' CAD'));
 };
@@ -121,16 +121,16 @@ test('cart display currency changes preserve the coupon and exact quote request 
  }finally{await f.close();}
 });
 
-test('homepage free-shipping threshold follows display FX without changing the USD eligibility amount',async()=>{
+test('homepage keeps the Canadian shipping offer consistent when display currency changes',async()=>{
  const f=await fixture('/');
  try{
   const {w,d}=f,trust=d.querySelector('.nl-trust');
-  const usd=checkoutConfig.free_shipping_threshold_cents/100;
-  assert.ok(trust.textContent.includes('Free shipping over $'+usd));
+  const cad=checkoutConfig.free_shipping_threshold_cad_cents/100;
+  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
   await w.AltaLocale.setCurrency('CAD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping over $'+(usd*1.4).toFixed(2)));
+  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
   assert.doesNotMatch(trust.textContent,/≈|US shipping/);
   await w.AltaLocale.setCurrency('USD');await settle();
-  assert.ok(trust.textContent.includes('Free shipping over $'+usd));
+  assert.ok(trust.textContent.includes('Free shipping CA$'+cad+'+'));
  }finally{await f.close();}
 });

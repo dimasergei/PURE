@@ -5,9 +5,15 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const root=path.resolve(__dirname,'..');
+const holidaySale=require('../config/holiday-sale.json');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const retired=/additional free|5%.*bank/i;
+const shells=new Map();
+require('node:vm').runInNewContext(read('site-build.cjs'),{
+ require:name=>name==='node:fs'?{readFileSync:file=>shells.get(file)??read(file),writeFileSync:(file,value)=>shells.set(file,value)}:require(name),
+ console:{log(){}}
+},{filename:'site-build.cjs',timeout:1000});
 function referenceSource(file,scope,anchor){
  const source=read(file),views=require('../reference-ui-functions.cjs')[scope];
  assert.ok(source.includes(anchor),file+' exposes the reference view insertion point');
@@ -15,8 +21,9 @@ function referenceSource(file,scope,anchor){
 }
 async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixture=null,monthlyAvailable=false}={}){
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
- const dom=new JSDOM(read('storefront-v2.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc}),w=dom.window;
+ const dom=new JSDOM(shells.get('storefront-v2.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:vc}),w=dom.window;
  w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});
+ w.PureHolidaySale=holidaySale;w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');
  if(cart.length)w.localStorage.setItem('pp-cart',JSON.stringify(cart));
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -32,28 +39,50 @@ async function fixture(route,{workspace=false,cart=[],reviews=null,catalogFixtur
  await settle();
  return{w,d:w.document,errors,async close(){await settle();assert.deepEqual(errors,[],route);dom.window.close();}};
 }
-test('homepage keeps the announcement, five-vial hero and product links with quick buy',async()=>{
+test('subscription hero follows featured compounds with the complete offer and plan terms',async()=>{
+ const f=await fixture('/');
+ try{
+  const hero=f.d.querySelector('.pure-home-subscribe');
+  assert.equal(f.d.querySelector('.nl-featured').nextElementSibling,hero);
+  assert.equal(hero.nextElementSibling,f.d.querySelector('.pure-home-volume-section'));
+  assert.equal(hero.querySelector('.pure-home-dark-pill.pure-glow-pill').textContent,'NEW · SUBSCRIBE & SAVE');
+  assert.equal(hero.querySelector('h2').textContent,'Pick any four. Save 40% every month.');
+  assert.deepEqual([...hero.querySelectorAll('.pure-home-subscribe-benefits li span')].map(item=>item.textContent),[
+   'Reconstitution solution included at no cost','Free two-day delivery every month','Manage your plan from your account']);
+  assert.equal(hero.querySelectorAll('.pure-home-subscribe-benefits li svg[aria-hidden=true]').length,3);
+  assert.equal(hero.querySelector('.pure-home-subscribe-case strong').textContent,'Every order ships in a magnetic-close case.');
+  assert.ok(hero.querySelector('.pure-home-subscribe-case svg'));
+  assert.equal(hero.querySelector('.pure-home-subscribe-action a').getAttribute('href'),'/subscribe-and-save');
+  assert.equal(hero.querySelector('.pure-home-subscribe-action a').textContent,'Subscribe & Save');
+  assert.equal(hero.querySelector('.pure-home-subscribe-terms').textContent,'Three monthly deliveries, billed monthly.');
+  assert.match(hero.querySelector('.pure-home-subscribe-delivery').textContent,/after dispatch.*carrier coverage/);
+  assert.equal(hero.querySelector('img').getAttribute('src'),'/assets/pure-packaging-display-v5.webp');
+  assert.doesNotMatch(hero.textContent,/PURE PREMIUM PACKAGING|Shop now/);
+ }finally{await f.close();}
+});
+test('homepage shows the holiday tiers on three vials without an announcement strip',async()=>{
  const f=await fixture('/');
  try{
   const {d,w}=f,hero=d.querySelector('.nl-hero');
-  const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
-  assert.equal(offer.getAttribute('href'),'/shipping-policy');
-  assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'$250+');
-  assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
-  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
-  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
+  assert.equal(d.querySelector('.ap-announcement'),null);
+  assert.equal(hero.querySelector('.pure-holiday-kicker').textContent,'Holiday Sale');
+  assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?' ':n.textContent).join(''),'Premium Research Peptides. Up to 40% Off Sitewide!');
+  assert.equal(hero.querySelector('.nl-hero-description').textContent,'Use HOLIDAY or a partner code to activate: 15% off CA$100+, 30% off CA$200+, or 40% off CA$350+. Spend more, get a bigger discount. Ends December 18.');
+  assert.deepEqual([...hero.querySelectorAll('.pure-holiday-vial-badge')].map(node=>node.textContent),['15% OFF','30% OFF','40% OFF']);
+  assert.doesNotMatch(hero.textContent,/free gift|reveal gift|buy one|BOGO/i);
   const heroCopy=hero.querySelector('.nl-hero-copy');
-  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['SHOP NOW','/shop']]);
+  assert.deepEqual([...heroCopy.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Shop Sale','/shop']]);
   assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|View Testing/i);
   const packaging=d.querySelector('.pure-home-packaging');
-  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Shop now','/shop']]);
+  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
   const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping over $250','99%+ Purity','Verified Lab Testing']);
+  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CA$149+','99%+ Purity','Verified Lab Testing']);
   assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
-  assert.equal(hero.querySelectorAll('.nl-vial').length,5);
+  assert.equal(hero.querySelectorAll('.pure-holiday-vial').length,3);
+  assert.deepEqual([...d.querySelectorAll('.pure-card-holiday')].map(node=>node.textContent),Array(d.querySelectorAll('.pure-card-holiday').length).fill('Up to 40% off'));
+  assert.ok(d.querySelectorAll('.pure-card-holiday').length>0);
   const featured=[...d.querySelectorAll('#nl-featured .ap-product-card')];
   assert.equal(featured.length,10);
   for(const card of featured){
@@ -90,6 +119,19 @@ test('homepage keeps the announcement, five-vial hero and product links with qui
   ]);
   assert.doesNotMatch(coaCard.textContent,/ILLUSTRATIVE PREVIEW|FULFILLED LOT|Retatrutide\s*60\s*mg/i);
   assert.doesNotMatch(d.body.textContent,retired);
+ }finally{await f.close();}
+});
+test('holiday hero and card badges expire at midnight after December 18 in Toronto',async()=>{
+ const f=await fixture('/');
+ try{
+  const {d,w}=f;
+  assert.ok(d.querySelector('.pure-card-holiday'));
+  w.Date.now=()=>Date.parse(holidaySale.ends_at);
+  w.dispatchEvent(new w.Event('pageshow'));
+  assert.equal(d.querySelector('.pure-card-holiday,.pure-holiday-vial-badge'),null);
+  assert.doesNotMatch(d.querySelector('[data-pure-home-hero]').textContent,/Holiday Sale|Up to 40%|Shop Sale|Ends December/);
+  assert.equal(d.querySelector('[data-pure-sale-cta]').textContent,'Shop Products');
+  assert.ok(d.querySelector('.pure-home-subscribe'),'the separate subscription offer remains available');
  }finally{await f.close();}
 });
 test('homepage adds verified ratings with the incentive disclosure only when at least one review exists',async()=>{
@@ -217,6 +259,35 @@ test('header and catalog searches show direct shipping and help destinations',as
   assert.equal(d.querySelector('.ap-catalog-help'),null);
  }finally{await f.close();}
 });
+test('search opens with popular topics and resolves each topic to a real destination',async()=>{
+ const f=await fixture('/shop');
+ try{
+  const {d,w}=f,trigger=d.querySelector('.ap-header-actions [data-action="search"]');
+  trigger.click();
+  const dialog=d.getElementById('ap-search-dialog'),input=d.getElementById('ap-global-search');
+  assert.equal(dialog.open,true);
+  assert.equal(d.activeElement,input);
+  assert.equal(input.placeholder,'Search compounds, policies, pages...');
+  assert.equal(d.querySelector('#ap-search-results').children.length,0);
+  assert.deepEqual([...dialog.querySelectorAll('[data-action="popular-search"]')].map(button=>button.textContent),['BPC-157','NAD+ Max','Reconstitution','Shipping','COA']);
+  for(const [term,href] of [['BPC-157','/product/bpc-157'],['NAD+ Max','/product/nad'],['Reconstitution','/product/reconstitution-solution'],['Shipping','/shipping-policy.html'],['COA','/coas']]){
+   trigger.click();
+   const topic=[...dialog.querySelectorAll('[data-search]')].find(button=>button.dataset.search===term);
+   assert.ok(topic,term+' topic remains available');topic.click();
+   assert.equal(input.value,term);
+   assert.equal(d.activeElement,input);
+   assert.equal(dialog.querySelector('.pure-popular-searches').hidden,true);
+   if(term==='Reconstitution')assert.ok(dialog.querySelector('#ap-search-results a[href^="/product/"]'));
+   else assert.ok(dialog.querySelector('#ap-search-results a[href="'+href+'"]'),term);
+  }
+  input.value='about';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.ok(dialog.querySelector('a[href="/about"]'));
+  input.value='';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(dialog.querySelector('.pure-popular-searches').hidden,false);
+  dialog.querySelector('[data-action="close-dialog"]').click();
+  assert.equal(dialog.open,false);
+ }finally{await f.close();}
+});
 test('product page shows only Subscribe & Save and bulk savings paths, with regular quantity pricing',async()=>{
  const f=await fixture('/product/retatrutide');
  try{
@@ -273,6 +344,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   const summaryNode=()=>d.querySelector('#ap-bulk-summary');
   const format=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
   const summary=()=>d.querySelector('.nl-bulk-estimate-total strong').textContent;
+  const bulkPrice=variant=>variant.bulk_price??variant.price;
   const search=d.querySelector('#ap-bulk-query');let scrollRequests=0;
   search.scrollIntoView=()=>{scrollRequests++;};
   assert.equal(summaryNode().dataset.empty,'true');assert.equal(draft().length,0);
@@ -291,11 +363,11 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   let card=d.querySelector('[data-bulk-product]');assert.ok(card);
   const id=card.dataset.bulkProduct,p=w.AltaStore.product(id),first=p.variants[0],second=p.variants[1];assert.ok(second);
   card.querySelector('[data-action="bulk-qty"][data-delta="1"]').click();
-  assert.equal(draft()[0].qty,1);assert.equal(summary(),format(first.price));
+  assert.equal(draft()[0].qty,1);assert.equal(summary(),format(bulkPrice(first)));
   assert.equal(summaryNode().dataset.empty,'false');assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-line').length,1);
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
-  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(first.price*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
+  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(bulkPrice(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
   assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Total');
   assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
   assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
@@ -303,7 +375,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
   assert.doesNotMatch(summaryNode().textContent,/Your regular cart stays saved separately|U\.S\. orders after dispatch|Strengths of each product count together/);
   let input=card.querySelector('[data-bulk-id]');input.value='100';input.dispatchEvent(new w.Event('input',{bubbles:true}));
-  assert.equal(draft()[0].qty,100);assert.equal(summary(),format(first.price*100));
+  assert.equal(draft()[0].qty,100);assert.equal(summary(),format(bulkPrice(first)*100));
   assert.equal(card.querySelector('[data-delta="1"]').disabled,true);
   const adjacentCard=card.nextElementSibling;
   card.querySelector('[data-action="bulk-size"][data-size="'+second.size+'"]').click();
@@ -311,9 +383,9 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(card.nextElementSibling,adjacentCard,'switching strength does not replace other cards');
   assert.equal(d.activeElement,card.querySelector('[data-action="bulk-size"][aria-pressed="true"]'));
   assert.equal(card.querySelector('[data-bulk-id]').value,'0');
-  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] del').textContent,format(second.price));
+  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] del').textContent,format(bulkPrice(second)));
   card.querySelector('[data-delta="1"]').click();
-  assert.equal(draft().length,2);assert.equal(summary(),format(first.price*100+second.price));
+  assert.equal(draft().length,2);assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)));
   input=card.querySelector('[data-bulk-id]');input.value='101';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(input.checkValidity(),false);assert.equal(draft().find(x=>x.size===second.size).qty,1);
   input.value='1';input.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -321,7 +393,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   otherCard.querySelector('[data-action="bulk-qty"][data-delta="1"]').click();
   assert.equal(draft().length,3);assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product').length,2);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-line').length,3);
-  assert.equal(summary(),format(first.price*100+second.price+otherVariant.price));
+  assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)+bulkPrice(otherVariant)));
   search.value='definitely-no-matching-product';search.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.match(d.querySelector('#ap-bulk-rows').textContent,/No matching products/);assert.equal(draft().length,3);
   search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -334,9 +406,9 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   };
   remove(other.id,otherVariant.size);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product').length,1);
-  assert.equal(draft().length,2);assert.equal(summary(),format(first.price*100+second.price));
+  assert.equal(draft().length,2);assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)));
   remove(id,second.size);
-  assert.equal(summaryNode().dataset.empty,'false');assert.equal(draft().length,1);assert.equal(summary(),format(first.price*100));
+  assert.equal(summaryNode().dataset.empty,'false');assert.equal(draft().length,1);assert.equal(summary(),format(bulkPrice(first)*100));
   remove(id,first.size);
   assert.equal(summaryNode().dataset.empty,'true');assert.equal(draft().length,0);assert.equal(summary(),format(0));assert.equal(summaryNode().querySelector('.nl-bulk-tier-savings'),null);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product,.nl-bulk-menu-line').length,0);
@@ -384,7 +456,7 @@ test('bulk order sheet tracks tier changes across strengths and restores the sam
   const card=[...d.querySelectorAll('[data-bulk-product]')].find(item=>item.querySelectorAll('[data-action="bulk-size"]').length>1);
   const id=card.dataset.bulkProduct,first=card.querySelector('[data-bulk-id]');
   const badge=card.querySelector('[data-bulk-photo-discount]');
-  for(const [units,text] of [[9,''],[10,'50% off'],[49,'50% off'],[50,'60% off'],[49,'50% off']]){
+  for(const [units,text] of [[9,''],[10,'50% off bulk list'],[49,'50% off bulk list'],[50,'60% off bulk list'],[49,'50% off bulk list']]){
    first.value=String(units);first.dispatchEvent(new w.Event('input',{bubbles:true}));
    assert.equal(badge.textContent,text);
    assert.equal(badge.hidden,!text);
@@ -397,11 +469,11 @@ test('bulk order sheet tracks tier changes across strengths and restores the sam
   assert.match(bar.textContent,/50 units/);
   bar.click();
   assert.equal(sheet.open,true);assert.equal(bar.getAttribute('aria-expanded'),'true');
-  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'60% off');
+  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'60% off bulk list');
   const minus=sheet.querySelector('[data-delta="-1"]');
   minus.focus();minus.click();
   assert.match(bar.textContent,/49 units/);
-  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'50% off');
+  assert.equal(sheet.querySelector('.nl-bulk-rate-badge').textContent,'50% off bulk list');
   assert.equal(d.activeElement.dataset.delta,'-1');
   assert.equal(sheet.querySelector('[data-action="bulk-checkout"]').disabled,false);
   sheet.querySelector('[data-action="bulk-close-summary"]').click();

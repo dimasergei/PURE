@@ -1,8 +1,27 @@
 (()=>{
  'use strict';
  const usdMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((Number(n)||0)/100);
+ const cadMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD'}).format((Number(n)||0)/100);
  const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):usdMoney(n);
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const currencyBindings=new WeakMap();
+ function quoteMoney(cents,quote){
+  const rate=quote?.pricing?.shipping_policy?.fx?.fx_ppm;
+  if(!Number.isSafeInteger(rate)||rate<=0)return money(cents);
+  const value=window.AltaLocale?.effectiveCurrency==='CAD'?cadMoney(Math.round(cents*rate/1000000)):money(cents);
+  return '<span data-cart-quote-usd-cents="'+cents+'" data-cart-fx-ppm="'+rate+'">'+value+'</span>';
+ }
+ function bindQuoteCurrency(root){
+  currencyBindings.get(root)?.();
+  const stop=window.AltaLocale?.onChange?.(()=>{
+   if(!root.isConnected){stop?.();currencyBindings.delete(root);return;}
+   root.querySelectorAll('[data-cart-quote-usd-cents]').forEach(target=>{
+    const cents=Number(target.dataset.cartQuoteUsdCents),rate=Number(target.dataset.cartFxPpm);
+    target.innerHTML=window.AltaLocale.effectiveCurrency==='CAD'?cadMoney(Math.round(cents*rate/1000000)):money(cents);
+   });
+  });
+  if(stop)currencyBindings.set(root,stop);
+ }
  const couponKeys=['ap-checkout-coupon','ap-cart-coupon'];
  const saveCoupon=value=>couponKeys.forEach(key=>value?localStorage.setItem(key,value):localStorage.removeItem(key));
  function storedCoupon(){
@@ -40,24 +59,28 @@
   const panel=root.querySelector('.nlc-rewards');
   const shipping=country==='US'?'free priority shipping':country==='CA'?'free standard shipping':'';
   const tiers=[
-   {kind:'shipping',target:quote.free_shipping_threshold_cents,label:shipping},
+   {kind:'shipping',target:quote.free_shipping_threshold_cents,label:shipping,
+    cadTarget:quote.free_shipping_threshold_currency==='CAD'?quote.free_shipping_threshold_cad_cents:null,
+    cadRemaining:quote.free_shipping_threshold_currency==='CAD'?quote.free_shipping_remaining_cad_cents:null},
    {kind:'recon',target:quote.recon_solution_threshold_cents,label:'free recon solution'},
   ].filter(tier=>tier.label&&Number.isSafeInteger(tier.target)&&tier.target>0).sort((a,b)=>a.target-b.target);
   if(!tiers.length){panel.hidden=true;return;}
   const subtotal=Math.max(0,(quote.pricing?.subtotal_cents??quote.subtotal_cents)-(quote.discount_cents||0));
   const finalTarget=tiers[tiers.length-1].target;
   const progress=Math.min(subtotal,finalTarget);
-  const next=tiers.find(tier=>subtotal<tier.target);
+  const reachedTier=tier=>tier.kind==='shipping'&&Number.isSafeInteger(tier.cadRemaining)?tier.cadRemaining===0:subtotal>=tier.target;
+  const next=tiers.find(tier=>!reachedTier(tier));
   const rewards=shipping&&tiers.length===2?shipping+' + recon solution':tiers[tiers.length-1].label;
-  const status=next?'Add <strong>'+money(next.target-subtotal)+'</strong> for <strong>'+next.label+'</strong>.':'<strong>'+rewards[0].toUpperCase()+rewards.slice(1)+'</strong> unlocked.';
+  const remaining=next&&(Number.isSafeInteger(next.cadRemaining)?cadMoney(next.cadRemaining):quoteMoney(next.target-subtotal,quote));
+  const status=next?'Add <strong>'+remaining+'</strong> for <strong>'+next.label+'</strong>.':'<strong>'+rewards[0].toUpperCase()+rewards.slice(1)+'</strong> unlocked.';
   let earnedTarget=0;
   const markers=tiers.map(tier=>{
-   const reached=subtotal>=tier.target;
+   const reached=reachedTier(tier);
    if(reached)earnedTarget=tier.target;
    const label=tier.kind==='recon'&&shipping?shipping+' + recon solution':tier.label;
    const title=label[0].toUpperCase()+label.slice(1);
    const id='nlc-reward-'+tier.kind;
-   return '<span class="nlc-reward-stop" style="left:'+tier.target/finalTarget*100+'%"><button type="button" class="nlc-reward-trigger" data-reached="'+reached+'" aria-label="'+title+'" aria-describedby="'+id+'" aria-expanded="false"><span>'+giftIcon+'</span></button><span id="'+id+'" class="nlc-reward-tip" role="tooltip" hidden>'+money(tier.target)+'+ · '+title+'</span></span>';
+   return '<span class="nlc-reward-stop" style="left:'+tier.target/finalTarget*100+'%"><button type="button" class="nlc-reward-trigger" data-reached="'+reached+'" aria-label="'+title+'" aria-describedby="'+id+'" aria-expanded="false"><span>'+giftIcon+'</span></button><span id="'+id+'" class="nlc-reward-tip" role="tooltip" hidden>'+(Number.isSafeInteger(tier.cadTarget)?cadMoney(tier.cadTarget):quoteMoney(tier.target,quote))+'+ · '+title+'</span></span>';
   }).join('');
   panel.hidden=false;
   panel.querySelector('[data-nlc-unlock-copy]').innerHTML=status;
@@ -117,7 +140,7 @@
     +'<div class="nlc-product-actions"><div class="nlc-quantity-row"><div class="ap-quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="-1" aria-label="Decrease '+html(x.name)+' quantity">−</button>'
     +'<input value="'+x.qty+'" readonly aria-label="Quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="1" aria-label="Increase '+html(x.name)+' quantity">+</button></div></div>'
     +'<span class="nlc-unit-bonus" data-bonus-product="'+html(x.id)+'" data-bonus-size="'+html(x.size)+'" hidden></span>'
-    +'</div></div><div class="nlc-price"><strong>'+money(Math.round(x.price*100)*x.qty)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
+    +'</div></div><div class="nlc-price"><strong data-nlc-line-total="'+html(x.key)+'">'+money(Math.round(x.price*100)*x.qty)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
    ).join('')+'<div data-nlc-gifts></div></section>'
    +'<section class="nlc-recs" data-nlc-add-on hidden></section>'
    +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
@@ -134,6 +157,7 @@
    +'</div><p>21+ · Research use only · <a href="/research-use-policy.html">RUO Agreement</a> · <a href="/commercial-terms.html">Terms</a></p></div></div>';
   const track=root.querySelector('[data-nlc-cart-totals]'),input=root.querySelector('[name=nlc_coupon]'),apply=root.querySelector('[data-nlc-apply]'),remove=root.querySelector('[data-nlc-remove-coupon]'),couponStatus=root.querySelector('[data-nlc-coupon-status]');
   const proceed=root.querySelector('.nlc-proceed');
+  bindQuoteCurrency(root);
   const redraw=async(candidate=appliedCoupon,action='refresh')=>{
    const id=++seq;
    apply.disabled=true;remove.disabled=true;
@@ -147,7 +171,7 @@
     const [settings,account]=await Promise.all([methods(),session(),window.PurePartnerVisit,locale?.countryReady]);
     if(!input.isConnected||id!==seq)return;
     const savedCountry=account?.user?.user_metadata?.alta_profile?.shipping?.country;
-    const country=[savedCountry,locale?.country,localStorage.getItem('ap-shipping-country')].find(code=>/^[A-Z]{2}$/.test(code||''))||'US';
+    const country=[savedCountry,localStorage.getItem('ap-shipping-country'),locale?.country].find(code=>/^[A-Z]{2}$/.test(code||''))||'CA';
     const availableExtras=(settings.delivery_options||[]).filter(option=>option.kind==='extra'&&option.enabled===true);
     const selectedExtras=extras(items).filter(option=>availableExtras.some(extra=>extra.id===option));
     try{sessionStorage.setItem(cartKey(items),JSON.stringify(selectedExtras));}catch{}
@@ -203,9 +227,13 @@
     nodes.push([shippingLabel,shipping]);
     for(const feature of features)nodes.push([feature.label,feature.amount_cents]);
     if(data.tax_cents>0)nodes.push(['Tax',data.tax_cents]);
-    track.innerHTML=nodes.map(([label,price],index)=>'<div class="'+(index===0?'nlc-first-subtotal':label==='Shipping Protection'?'nlc-protection-static':'')+'"><span>'+html(label)+'</span><strong>'+(price<0?'−'+money(-price):label===shippingLabel&&price===0?'FREE':money(price))+'</strong></div>').join('');
+    track.innerHTML=nodes.map(([label,price],index)=>'<div class="'+(index===0?'nlc-first-subtotal':label==='Shipping Protection'?'nlc-protection-static':'')+'"><span>'+html(label)+'</span><strong>'+(price<0?'−'+quoteMoney(-price,data):label===shippingLabel&&price===0?'FREE':quoteMoney(price,data))+'</strong></div>').join('');
+    for(const target of root.querySelectorAll('[data-nlc-line-total]')){
+     const item=items.find(line=>line.key===target.dataset.nlcLineTotal);
+     if(item)target.innerHTML=quoteMoney(Math.round(item.price*100)*item.qty,data);
+    }
     renderRewards(root,data,country);
-    proceed.innerHTML='Proceed to Checkout ('+money(data.total_cents)+')';
+    proceed.innerHTML='Proceed to Checkout ('+quoteMoney(data.total_cents,data)+')';
     const hostedCard=(settings.methods||[]).find(method=>method.native_provider==='rampex'&&method.rampex_provider==='hosted'&&method.active!==false&&method.countries?.includes(country));
     root.querySelector('.nlc-express').hidden=!hostedCard;
     root.querySelectorAll('[data-nlc-wallet]').forEach(link=>{

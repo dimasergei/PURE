@@ -13,6 +13,8 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  let cart=[{id:'fixture',key:'fixture:5mg',name:'Fixture compound',size:'5mg',qty:2,price:80}];
  const products=[{id:'fixture',name:'Fixture compound',variants:[{size:'5mg',price:80}]},{id:'addon',name:'Research add-on',variants:[{size:'10mg',price:30}]}];
  const data={config,delivery_options:delivery,shipping_zones:zones,methods:[card,bank],nmi:null,balances,events:[],terms:{conversion}};
+ // These server-total fixtures use an explicit US destination; location cases clear it.
+ w.localStorage.setItem('ap-shipping-country','US');
  w.AltaStore={get cart(){return cart;},catalog:products,product:id=>products.find(p=>p.id===id),image:()=>'/fixture.svg',adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item).filter(item=>item.qty>0);}};
  function quote(body){
   const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: user.email} : null;
@@ -193,15 +195,15 @@ test('a temporarily unavailable quote keeps the saved coupon and allows retrying
 
 for(const example of [
  {country:'US',currency:'USD',rate:1,zone:'Domestic',shipping:'$7.95',total:'$172.95',cents:17295},
- {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'$20.93',total:'$251.93',cents:17995},
- {country:'GB',currency:'GBP',rate:.8,zone:'International',shipping:'£31.96',total:'£163.96',cents:20495}
+ {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'CA$20.93',total:'CA$251.93',cents:17995},
+ {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'CA$55.93',total:'CA$286.93',cents:20495}
 ])test('cart uses the detected '+example.country+' location without a destination picker',async()=>{
  const f=fixture('cart');
  try{
   const fetch=f.w.fetch;
   const supported=[...new Set(['USD',example.currency])];
   const now=new Date(),expires=new Date(now.getTime()+3600000);
-  f.w.localStorage.setItem('ap-shipping-country','US');
+  f.w.localStorage.removeItem('ap-shipping-country');
   f.w.fetch=(url,options)=>{
    if(String(url).includes('display_locale=country'))return Promise.resolve({ok:true,json:async()=>({
     version:'display-locale-v1',base:'USD',country:example.country,suggested_currency:example.currency,supported_currencies:supported
@@ -232,7 +234,7 @@ test('opening checkout directly removes an expired saved code only after a succe
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])f.w.localStorage.setItem(key,'BLACKFRIDAY15');
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   assert.deepEqual(f.requests.map(body=>body.coupon),['BLACKFRIDAY15','']);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total\$172\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$172\.95/);
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
@@ -247,9 +249,9 @@ test('an obsolete failed response cannot erase a newer checkout total',async()=>
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   f.root.querySelector('[data-nlx-qty="1"]').click();await tick();
   const totals=f.root.querySelector('[data-nlx-totals]');
-  assert.match(totals.textContent,/Total\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
   rejectOld(Error('Old quote failed'));await tick();
-  assert.match(totals.textContent,/Total\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
 });

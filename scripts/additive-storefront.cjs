@@ -68,6 +68,29 @@ function buildAddedPages(out, site) {
     dom.window.close();
   }
 
+  writePolicy('about','About PURE',
+    'Meet PURE, a research-material supplier in Waterloo, Ontario. Explore our catalog, documentation approach, Canadian pricing and customer support.',
+    'RESEARCH, RECONSIDERED.',
+    `<p class="pure-policy-lead">Research materials. Clear details. A direct line to the people behind your order.</p>
+    <p>PURE is a research-material supplier based in Waterloo, Ontario. We bring research compounds, product documentation and ordering tools together for laboratories and research teams. Our catalog includes peptides, related compounds and laboratory supplies, with the available strengths and per-unit prices shown on each product page.</p>
+    <h2>Built around the order details</h2>
+    <p>Start with the compound and strength your laboratory requires. Compare the available options, review the listing and check the documentation before ordering. For larger requirements, our <a href="/bulk-orders">bulk-order builder</a> groups quantities across strengths of the same compound and shows the applicable volume pricing. For repeated orders, <a href="/subscribe-and-save">Subscribe &amp; Save</a> lets you build a monthly selection.</p>
+    <p>Prices default to Canadian dollars, with a currency selector for other preferences. Checkout identifies the actual payment currency and total before you pay. Shipping options depend on the delivery address; the <a href="/shipping-policy">shipping policy</a> explains the current offer, available services and delivery estimates.</p>
+    <h2>Documentation you can review</h2>
+    <p>Our <a href="/coas">Testing page</a> links available supplier reports by compound and strength. Each report applies to the sample identified in that document. A supplier report does not, by itself, establish the lot assigned to a particular PURE order.</p>
+    <p>If your laboratory requires documentation for its assigned lot, contact us before ordering or include your order number when requesting the report. We distinguish the product listing, supplier documentation and fulfillment-lot information so you can assess the evidence relevant to your work.</p>
+    <p>Our <a href="/research-documentation">research-documentation guides</a> explain how to read a certificate of analysis, compare identity and purity measurements, and check report traceability. To report a possible error, see our <a href="/corrections-policy">corrections policy</a>.</p>
+    <h2>Support from Waterloo</h2>
+    <p>Have a question about a strength, documentation, an existing order or delivery? Email <a href="mailto:${escapeHtml(site.support.email)}">${escapeHtml(site.support.email)}</a> or use <a href="/contact">Contact PURE</a>. For local arrangements in Waterloo, Kitchener or Cambridge, see <a href="/local">local ordering</a> and confirm availability before visiting.</p>
+    <p>After an order ships, use the tracking details in your shipment email or <a href="/track-order">Track Order</a>. Your account keeps your order history and available plan-management options together. Our <a href="/faq">frequently asked questions</a> cover common ordering questions, and the <a href="/shipping-protection">shipping-protection terms</a> explain that optional checkout service.</p>
+    <h2>Our research-use boundary</h2>
+    <p>${escapeHtml(site.ruo)} PURE’s research compounds are not offered for personal treatment, ingestion, injection or other human or veterinary use. Review the <a href="/research-use-policy">research-use policy</a>, <a href="/medical-disclaimer">medical disclaimer</a> and product-specific information before purchase.</p>
+    <p>For the commercial details, see our <a href="/commercial-terms">checkout terms</a>, <a href="/refund-policy">return and refund policy</a> and <a href="/privacy-policy">privacy policy</a>.</p>
+    <p><a class="ap-button" href="/shop">Explore the catalog</a></p>`,
+    {'@context':'https://schema.org','@type':'AboutPage','@id':site.origin+'/about#webpage',
+      url:site.origin+'/about',name:'About PURE',inLanguage:'en-CA',
+      about:{'@id':site.origin+'/#organization'},isPartOf:{'@id':site.origin+'/#website'}});
+
   const faq = homeFaq(site);
   writePolicy('faq','Frequently asked questions',
     'Answers about research materials, lab reports, shipping, order tracking, returns and PURE account features.',

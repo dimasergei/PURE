@@ -8,6 +8,7 @@ const native=require('../lib/native-gateway');
 const {configuration}=require('../lib/pure-gateway');
 const {envelope}=require('../lib/invoice-notifications');
 const config=require('../config/checkout.json');
+const shippingFixture=require('./cad-shipping-fixture.cjs');
 
 const env={SITE_URL:'https://getpurelabs.com',VERCEL:'1',CHECKOUT_RATE_LIMIT_SECRET:'s'.repeat(40),
  PURE_GATEWAY_ENABLED:'true',PURE_GATEWAY_URL:'https://pay.example.test',PURE_GATEWAY_API_SECRET:'a'.repeat(40),
@@ -19,7 +20,7 @@ const customer={id:randomUUID(),email:'guest@example.test',email_confirmed_at:'2
 const catalog=[{id:'fixture',name:'Fixture',variants:[{size:'5mg',price:100}]}];
 const paymentId='pi_guestFixture123456';
 const orderNumber='P00001234';
-const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:config.version,method_id:method.id,consent:true,research_use:true,
+const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:config.version,method_id:method.id,consent:true,research_use:true,shipping_fx_quote:shippingFixture.fx.token,
  name:'Guest Customer',email:' Guest@example.test ',items:[{id:'fixture',size:'5mg',qty:1,price:1}],coupon:'',
  address:{line1:'123 Fixture Street',city:'Fixture City',region:'NY',postal_code:'10001',country:'US'}};
 
@@ -67,7 +68,7 @@ function fixture(){
    }
    throw Error('Unexpected RPC '+name);
   }};
- const deps={env,db,catalog,rateLimit:async(_db,key)=>rates.push(key),fetchImpl:async(url,opts)=>{
+ const deps={env,db,catalog,shippingFx:shippingFixture.resolver,rateLimit:async(_db,key)=>rates.push(key),fetchImpl:async(url,opts)=>{
   requests.push({url,body:JSON.parse(opts.body)});
   const invoice=invoices[0];
   const value=url.endsWith('/create')?{paymentIntentId:paymentId,payUrl:env.PURE_GATEWAY_URL+'/pay?pi='+paymentId}:
