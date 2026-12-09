@@ -33,7 +33,8 @@ for (const file of fs.readdirSync(out, { recursive: true }).filter(name => name.
   const html = fs.readFileSync(filename, 'utf8');
   const cartScript = /<script src="\/cart-reference\.js(?:\?[^"\s]*)?">/;
   if (cartScript.test(html)) {
-    fs.writeFileSync(filename, html.replace(cartScript, '<script src="/mobile-funnel.js?v=1"></script>$&'));
+    const withoutFunnel = html.replace(/<script src="\/mobile-funnel\.js(?:\?[^"\s]*)?"><\/script>/g, '');
+    fs.writeFileSync(filename, withoutFunnel.replace(cartScript, '<script src="/mobile-funnel.js?v=20261208-browser-coverage"></script>$&'));
   }
 }
 console.log('Public-page analytics and research documentation guide built; private/payment pages excluded.');

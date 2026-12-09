@@ -5,9 +5,11 @@
   const utcDay = () => new Date().toISOString().slice(0, 10);
   const optedOut = () => navigator.globalPrivacyControl === true ||
     navigator.doNotTrack === '1' || window.doNotTrack === '1';
+  const suppressed = () => optedOut() || navigator.webdriver === true ||
+    (typeof document !== 'undefined' && (document.prerendering === true || document.visibilityState === 'prerender'));
 
   function mark(stage) {
-    if (!['cart', 'checkout'].includes(stage) || location.origin !== 'https://getpurelabs.com' || optedOut()) return;
+    if (!['cart', 'checkout'].includes(stage) || location.origin !== 'https://getpurelabs.com' || suppressed()) return;
     try {
       const day = utcDay();
       const previous = sessionStorage.getItem(key(stage));
@@ -20,7 +22,7 @@
       }).then(response => {
         if (!response.ok) throw Error('Measurement unavailable');
         // The same per-tab marker also suppresses repeated posts from browsers
-        // that the endpoint excludes.
+        // that the endpoint cannot classify.
         if (sessionStorage.getItem(key(stage)) === 'pending:' + day) sessionStorage.setItem(key(stage), day);
       }).catch(() => {
         try {
@@ -31,7 +33,7 @@
   }
 
   function cohort() {
-    if (optedOut()) return;
+    if (suppressed()) return;
     try {
       const start = sessionStorage.getItem(key('checkout'));
       if (start === utcDay()) return start;

@@ -171,12 +171,13 @@
       <section id="mk-panel-insights" class="mk-panel" hidden>
         <div class="mk-card"><h2>Outreach pipeline</h2><p class="mk-muted">Counts reflect manually recorded stages, not platform analytics or verified purchases.</p><div id="mk-stage-bars" class="mk-stage-bars"></div></div>
         <div class="mk-card">
-          <h2>Mobile checkout</h2>
-          <p class="mk-muted">Last 30 UTC days. Cart and checkout counts are per tab per day. Paid orders use verified payment records. These ratios compare totals across the period.</p>
+          <h2>Checkout activity by browser</h2>
+          <p class="mk-muted">All countries · last 30 UTC days. A per-tab marker limits repeated cart-open and checkout-start events each day; separate tabs can count again. Paid orders are gross verified paid-order records, including orders later refunded, attributed to the checkout-start day. These are event and order counts, not unique people, sessions or session conversion rates.</p>
+          <p class="mk-muted">iPhone Safari and Android Chrome retain their earlier data. In-app, other mobile and desktop groups begin with expanded coverage; earlier activity was not recorded. Recognized bots, prefetches and privacy opt-outs are excluded. In-app labels describe the browser context, not the traffic source.</p>
           <p id="mk-mobile-status" class="mk-muted" role="status"></p>
           <div class="mk-mobile-table-wrap" id="mk-mobile-results" hidden>
-            <table class="mk-mobile-table" aria-label="Mobile checkout counts and conversion ratios">
-              <thead><tr><th scope="col">Browser</th><th scope="col">Carts</th><th scope="col">Checkouts</th><th scope="col">Paid</th><th scope="col">Cart to checkout</th><th scope="col">Checkout to paid</th></tr></thead>
+            <table class="mk-mobile-table" aria-label="Checkout stage events and gross paid-order counts">
+              <thead><tr><th scope="col">Browser context</th><th scope="col">Cart-open events</th><th scope="col">Checkout-start events</th><th scope="col">Paid orders (gross)</th></tr></thead>
               <tbody id="mk-mobile-rows"></tbody>
             </table>
           </div>
@@ -235,7 +236,7 @@
   </form>
 </dialog>
 <script src="/admin-auth.js?v=20261128-account-menu" defer></script>
-<script src="/admin-marketing.js?v=20261208-discovery" defer></script>
+<script src="/admin-marketing.js?v=20261208-browser-coverage" defer></script>
   <script src="/admin-experience.js?v=20261129-dashboard-theme" defer></script>
 </body>
 </html>

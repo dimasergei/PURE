@@ -11,9 +11,9 @@ const catalog=[{id:'fixture-product',name:'Fixture product',variants:[{size:'5mg
 const body={id,shipping_fx_quote:shippingFixture.fx.token,kind:'goods',method_id:mid,consent:true,checkout_version:config.version,items:[{id:'fixture-product',size:'5mg',qty:1,price:0.01}],name:'Customer',organization:'Lab',address:{line1:'123 Fixture Street',city:'Fixture City',region:'FL',postal_code:'34287',country:'US'},research_use:true};
 const env={POLYGON_USDC_ENABLED:'true',POLYGON_USDC_RECIPIENT:'0x1111111111111111111111111111111111111111',POLYGON_USDC_RPC_URL:'https://primary.fixture.test',POLYGON_USDC_SECONDARY_RPC_URL:'https://secondary.fixture.test',RAMPEX_API_KEY:'isolated-rampex-fixture',RAMPEX_WEBHOOK_SECRET:'isolated-rampex-webhook-secret',RAMPEX_ENABLED:'true',RAMPEX_MODE:'live',SITE_URL:'https://getpurelabs.com',ADMIN_ORDERS_PASSWORD:'x'.repeat(40),CHECKOUT_RATE_LIMIT_SECRET:'fixture-secret-with-at-least-32-characters'};
 function response(){return{code:200,setHeader(){},status(n){this.code=n;return this;},json(b){this.body=b;return this;}};}
-function dbMock({balance={points:1000,credit_cents:5000},membership=null,existing=null,partner=null,existingReferral=null,paymentMethods=[method],environment=env,cardTestGrant=null}={}){
+function dbMock({balance={points:1000,credit_cents:5000},membership=null,existing=null,partner=null,existingReferral=null,emailContext={has_paid_history:false,partner:null},paymentMethods=[method],environment=env,cardTestGrant=null}={}){
  const calls=[];return{calls,auth:{getUser:async()=>({data:{user}})},from(table){const value=table==='commerce_gateway_accounts'?paymentMethods.filter(m=>m.native_provider).map(m=>({method_id:m.id,provider:m.native_provider,rampex_provider:m.rampex_provider,mode:'live',account_tag:require('../lib/gateway-config').configuration(m.native_provider,environment).account_tag,countries:m.countries})):table==='commerce_delivery_options'?require('../config/delivery-options.json'):table==='commerce_partner_codes'?(partner?{partner_id:partner.customer_id}:null):table==='commerce_partners'?partner:table==='commerce_referrals'?existingReferral:table==='commerce_payment_methods'?paymentMethods:table==='commerce_memberships'?(membership?[membership]:[]):table==='commerce_balance_accounts'?balance:table==='commerce_invoices'?existing:table==='commerce_card_test_entitlements'?cardTestGrant:[];
-  const q={select(){return q;},eq(){return q;},in(){return q;},ilike(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:value}).then(resolve,reject);}};return q;},rpc:async(name,args)=>{calls.push({name,args});return{data:{id,status:'accepted'}};}};
+  const q={select(){return q;},eq(){return q;},in(){return q;},ilike(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:value}).then(resolve,reject);}};return q;},rpc:async(name,args)=>{if(name==='commerce_referral_email_context')return {data:emailContext};calls.push({name,args});return{data:{id,status:'accepted'}};}};
 }
 const request=(b,headers={})=>({method:'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer fixture-auth-token-long-enough',...headers},body:b});
 async function call(b,{db=dbMock(),cat=catalog,params='',headers={},deps={}}={}){const res=response();await checkout.handle(request(b,headers),res,new URLSearchParams(params),{env,db,catalog:cat,rateLimit:async()=>{},shippingFx:shippingFixture.resolver,now:Date.parse('2026-11-26T23:59:59.999Z'),...deps});return{res,db};}
@@ -469,4 +469,22 @@ test('automatic partner discounts keep the USD affiliate minimum and the separat
  const replayDb=dbMock({existing,paymentMethods:[interac]});
  const {res:replay}=await call({...input,action:'place',quote:q.body.quote},{cat,db:replayDb,deps});
  assert.equal(replay.body.replayed,true);assert.equal(replay.body.total_cents,stored.total_cents);assert.equal(replayDb.calls.length,0);
+});
+
+test('verified signup after guest purchase retains the original partner and cannot reset the first-order offer',async()=>{
+ const original={customer_id:'c0000000-0000-4000-8000-000000000004',code:'ORIGINAL',status:'active'};
+ const newer={customer_id:'c0000000-0000-4000-8000-000000000005',code:'NEWCODE',status:'active'};
+ const cookie='ap_ref='+require('../lib/partner-program').cookieToken(newer.code,env.CHECKOUT_RATE_LIMIT_SECRET);
+ const db=dbMock({partner:newer,emailContext:{has_paid_history:true,partner:original}});
+ const {res}=await call({...body,action:'quote'},{db,headers:{cookie}});
+ assert.equal(res.code,200);
+ assert.deepEqual(res.body.pricing.referral,{partner_id:original.customer_id,code:original.code,first_order:false});
+ assert.equal(res.body.discount_cents,0);assert.equal(res.body.automatic_partner_offer,undefined);
+ const explicit=await call({...body,action:'quote',coupon:newer.code},{db,headers:{cookie}});
+ assert.equal(explicit.res.code,400);
+ for(const context of [{has_paid_history:true,partner:null},null]){
+  const history=await call({...body,action:'quote'},{db:dbMock({partner:newer,emailContext:context}),headers:{cookie}});
+  if(context){assert.equal(history.res.code,200);assert.equal(history.res.body.pricing.referral,undefined);}
+  else assert.equal(history.res.code,503);
+ }
 });

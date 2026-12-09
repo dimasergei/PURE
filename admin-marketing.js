@@ -780,20 +780,25 @@
     const status=$('mk-mobile-status'), table=$('mk-mobile-results'), rows=$('mk-mobile-rows');
     if(!status||!table||!rows)return;
     const epoch=workspaceEpoch;
-    status.textContent='Loading mobile checkout figures…';table.hidden=true;rows.replaceChildren();
-    const ratio=(count,total)=>total>0?new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1}).format(count/total):'—';
+    status.textContent='Loading checkout activity…';table.hidden=true;rows.replaceChildren();
+    const groups=[['iphone_safari','iPhone Safari'],['android_chrome','Android Chrome'],
+      ['instagram_in_app','Instagram in-app'],['facebook_in_app','Facebook in-app'],
+      ['other_in_app','Other in-app / webview'],['other_mobile','Other mobile / tablet'],['desktop_browser','Desktop browser']];
     try{
       const result=await endpoint(undefined,'/api/customer-config?mobile_funnel=report');
       if(epoch!==workspaceEpoch)return;
-      for(const [browser,label] of [['iphone_safari','iPhone Safari'],['android_chrome','Android Chrome']]){
+      if(!Array.isArray(result.rows))throw Error('Checkout activity report unavailable.');
+      let incomplete=false,hasCounts=false;
+      for(const [browser,label] of groups){
         const count=result.rows.find(row=>row.browser===browser);
-        if(!count)continue;
+        if(!count)incomplete=true;
+        else if(Number(count.carts)||Number(count.checkouts)||Number(count.paid))hasCounts=true;
         const row=elem('tr'), name=elem('th',label);
         name.scope='row';row.append(name);
-        for(const cell of [fmt(count.carts),fmt(count.checkouts),fmt(count.paid),ratio(count.checkouts,count.carts),ratio(count.paid,count.checkouts)])row.append(elem('td',cell));
+        for(const field of ['carts','checkouts','paid'])row.append(elem('td',count?fmt(count[field]):'—'));
         rows.append(row);
       }
-      table.hidden=false;status.textContent=result.rows.some(row=>Number(row.carts)||Number(row.checkouts))?'':'No mobile checkout data yet.';
+      table.hidden=false;status.textContent=incomplete?'Some browser groups are not available yet; their counts show —.':hasCounts?'':'No recorded checkout activity in this period.';
     }catch(err){if(epoch===workspaceEpoch)status.textContent=err.message;}
   }
 

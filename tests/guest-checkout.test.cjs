@@ -4,6 +4,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createHmac,randomUUID}=require('node:crypto');
 const checkout=require('../lib/direct-checkout');
+const partners=require('../lib/partner-program');
 const native=require('../lib/native-gateway');
 const {configuration}=require('../lib/pure-gateway');
 const {envelope}=require('../lib/invoice-notifications');
@@ -24,12 +25,13 @@ const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:con
  name:'Guest Customer',email:' Guest@example.test ',items:[{id:'fixture',size:'5mg',qty:1,price:1}],coupon:'',
  address:{line1:'123 Fixture Street',city:'Fixture City',region:'NY',postal_code:'10001',country:'US'}};
 
-function fixture(){
+function fixture(partner=null){
  const invoices=[],attempts=[],calls=[],requests=[],rates=[];
  const db={auth:{getUser:async token=>token==='account-token-fixture-01234'?{data:{user:customer}}:{error:true}},
   from(table){
    const available={commerce_invoices:invoices,commerce_gateway_attempts:attempts,commerce_payment_methods:[method,interac],
-    commerce_gateway_accounts:[account],commerce_delivery_options:require('../config/delivery-options.json'),commerce_second_unit_variants:[]};
+    commerce_gateway_accounts:[account],commerce_delivery_options:require('../config/delivery-options.json'),commerce_second_unit_variants:[],
+    commerce_partner_codes:partner?[{code:partner.code,partner_id:partner.customer_id}]:[],commerce_partners:partner?[partner]:[]};
    assert.ok(Object.hasOwn(available,table),'Unexpected table '+table);
    const constraints=[];
    const select=()=>available[table].filter(row=>constraints.every(([key,value])=>row[key]===value));
@@ -158,8 +160,63 @@ test('guest checkout rejects account-only benefits and never issues a credential
  assert.equal(f.calls.length,0);
 });
 
+test('a signed partner visit reaches guest placement privately without changing BOGO, prices or ownership',async()=>{
+ const partner={customer_id:randomUUID(),code:'CANADALAB',status:'active'};
+ const f=fixture(partner);
+ f.deps.now=Date.parse('2026-12-08T17:00:00Z');
+ const input={...checkoutBody,id:randomUUID(),action:'quote'};
+ const referralCookie='ap_ref='+partners.cookieToken(partner.code,env.CHECKOUT_RATE_LIMIT_SECRET);
+ const baseline=await call(checkout.handle,'checkout=customer',f.deps,input);
+ const quote=await call(checkout.handle,'checkout=customer',f.deps,input,{cookie:referralCookie});
+ assert.equal(quote.code,200);
+ assert.deepEqual(quote.data.pricing,baseline.data.pricing);
+ assert.equal(quote.data.total_cents,baseline.data.total_cents);
+ assert.deepEqual(quote.data.pricing.bogo_campaign.free_units,[{id:'fixture',size:'5mg',qty:1}]);
+ assert.equal(quote.data.discount_cents,0);
+ assert.equal(quote.data.pricing.referral,undefined);
+ assert.equal(quote.data.pricing.guest_referral,undefined);
+ assert.equal(quote.data.automatic_partner_offer,undefined);
+ assert.doesNotMatch(JSON.stringify(quote.data),new RegExp(partner.customer_id+'|CANADALAB|first_order'));
+ const orderCookie=quote.headers['Set-Cookie'].split(';')[0];
+ const place={...input,action:'place',quote:quote.data.quote};
+ assert.equal((await call(checkout.handle,'checkout=customer',f.deps,place,{cookie:orderCookie})).code,409);
+ assert.equal(f.invoices.length,0);
+ const placed=await call(checkout.handle,'checkout=customer',f.deps,place,{cookie:orderCookie+'; '+referralCookie});
+ assert.equal(placed.code,201);
+ const invoice=f.invoices[0];
+ assert.deepEqual(invoice.pricing.guest_referral,{version:'guest-referral-2026-12-v1',partner_id:partner.customer_id,code:partner.code});
+ assert.equal(invoice.request_data.checkout.affiliate_code,undefined);
+ assert.equal(invoice.customer_id,orderCookie.split('=')[1].split('.')[0]);
+ assert.notEqual(invoice.customer_id,customer.id);
+ assert.equal(invoice.total_cents,baseline.data.total_cents);
+ partner.status='suspended';
+ const replay=await call(checkout.handle,'checkout=customer',f.deps,place,{cookie:orderCookie});
+ assert.equal(replay.code,200);assert.equal(replay.data.replayed,true);
+ assert.equal(f.invoices.length,1);
+});
+
+test('guest attribution ignores forged, expired, unknown and suspended codes and never reads email history',async()=>{
+ const partner={customer_id:randomUUID(),code:'CANADALAB',status:'active'};
+ for(const [code,age,tamper,status] of [
+  [partner.code,0,true,'active'],[partner.code,31*86400000,false,'active'],
+  ['UNKNOWN',0,false,'active'],[partner.code,0,false,'suspended']]){
+  const f=fixture({...partner,status});
+  const token=partners.cookieToken(code,env.CHECKOUT_RATE_LIMIT_SECRET,Date.now()-age)+(tamper?'x':'');
+  const input={...checkoutBody,id:randomUUID(),action:'quote',guest_referral:{partner_id:partner.customer_id,code:partner.code}};
+  const quote=await call(checkout.handle,'checkout=customer',f.deps,input,{cookie:'ap_ref='+token});
+  assert.equal(quote.code,200);
+  const cookie=quote.headers['Set-Cookie'].split(';')[0]+'; ap_ref='+token;
+  const placed=await call(checkout.handle,'checkout=customer',f.deps,{...input,action:'place',quote:quote.data.quote},{cookie});
+  assert.equal(placed.code,201);
+  assert.equal(f.invoices[0].pricing.guest_referral,undefined);
+  assert.equal(f.calls.some(call=>call.name==='commerce_referral_email_context'),false);
+ }
+});
+
 test('guest Interac locks its CAD quote and scopes the credential to the transfer window',async()=>{
- const f=fixture();
+ const partner={customer_id:randomUUID(),code:'CANADAINTERAC',status:'active'};
+ const f=fixture(partner);
+ const referralCookie='ap_ref='+partners.cookieToken(partner.code,env.CHECKOUT_RATE_LIMIT_SECRET);
  const token='fixture-signed-rate-token';
  f.deps.interacFx={resolve:async({strict,token:submitted})=>{
   if(strict&&submitted!==token)throw Object.assign(Error('Quote expired.'),{status:409});
@@ -167,12 +224,12 @@ test('guest Interac locks its CAD quote and scopes the credential to the transfe
  }};
  const body={...checkoutBody,id:randomUUID(),method_id:interac.id,address:{line1:'123 Fixture Street',city:'Waterloo',region:'ON',postal_code:'N2L 1A1',country:'CA'}};
  const run=(fields,headers)=>call(checkout.handle,'checkout=customer',f.deps,{...body,...fields},headers);
- const quote=await run({action:'quote'});
+ const quote=await run({action:'quote'},{cookie:referralCookie});
  assert.equal(quote.code,200);
  assert.equal(quote.data.currency,'CAD');
  assert.equal(quote.data.manual_transfer,true);
  assert.match(quote.headers['Set-Cookie'],/Max-Age=86400/);
- const cookie=quote.headers['Set-Cookie'].split(';')[0];
+ const cookie=quote.headers['Set-Cookie'].split(';')[0]+'; '+referralCookie;
  const place={action:'place',quote:quote.data.quote,fx_quote:token};
  assert.equal((await run(place)).code,401);
  const result=await run(place,{cookie});
@@ -180,6 +237,8 @@ test('guest Interac locks its CAD quote and scopes the credential to the transfe
  assert.equal(result.data.currency,'CAD');
  assert.equal(result.data.total_cents,quote.data.total_cents);
  assert.equal(f.invoices[0].request_data.checkout.guest,true);
+ assert.deepEqual(f.invoices[0].pricing.guest_referral,{version:'guest-referral-2026-12-v1',partner_id:partner.customer_id,code:partner.code});
+ assert.equal(quote.data.pricing.guest_referral,undefined);
  assert.equal((await run(place,{cookie})).data.replayed,true);
 });
 

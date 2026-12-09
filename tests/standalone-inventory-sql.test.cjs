@@ -146,3 +146,90 @@ test('standalone stock stores only independent rows and atomically preserves cou
       'the hosted verification script leaves no fixture rows or audit events');
   } finally { await db.close(); }
 });
+
+test('Waterloo pickup accepts both GHK aliases while preserving exact labels, stock checks and BOGO reservations', { timeout: 60000 }, async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon;create role authenticated;create role service_role;
+      create schema commerce_internal;create schema cron;
+      create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
+      create table public.commerce_invoices(id uuid primary key,customer_id uuid,kind text,request_data jsonb,pricing jsonb,
+        discount_cents integer,shipping_cents integer,status text default 'accepted',paid_at timestamptz);
+      create table public.commerce_events(invoice_id uuid,action text,actor text,details jsonb);
+      create function commerce_internal.regular_delivery_quote(jsonb,text,integer) returns jsonb language sql as $$select '{}'::jsonb$$;
+      create function public.commerce_waterloo_welcome_gift(uuid) returns boolean language sql as $$select false$$;`);
+    await db.exec(fs.readFileSync(migration, 'utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261203024105_waterloo_local_pickup.sql', 'utf8'));
+
+    const key = async item => (await db.query(
+      'select commerce_internal.waterloo_stock_key(jsonb_populate_record(null::public.pure_stock_items,$1::jsonb)) as key',
+      [JSON.stringify({unit:'vial',...item})]
+    )).rows[0].key;
+    const unaffected = [
+      [{sku:'GC-50-V',product_name:'GHK-Cu',strength:'50mg'},'ghk-cu-50mg'],
+      [{sku:'RT-20-V',product_name:'Retatrutide',strength:'20 mg'},'retatrutide-20mg'],
+      [{sku:'RT-30-V',product_name:'Retatrutide',strength:'30mg'},'retatrutide-30mg'],
+      [{sku:'TZ-10-V',product_name:'Tirzepatide',strength:'10mg'},'tirzepatide-10mg'],
+      [{sku:'TZ-30-V',product_name:'Tirzepatide',strength:'30mg'},'tirzepatide-30mg'],
+      [{sku:'WL-1010-V',product_name:'Wolverine',strength:'10mg + 10mg'},'bpc-tb-500-10mg-10mg'],
+      [{sku:'GHK-CU-50MG',product_name:'GHK-Cu',strength:'50mg'},'ghk-cu-50mg'],
+      [{sku:'UNLISTED-50-V',product_name:'GHK-Cu',strength:'50mg'},null]
+    ];
+    for (const [item,expected] of unaffected) assert.equal(await key(item),expected);
+    assert.equal(await key({sku:'GK-50-V',product_name:'GHK-Cu',strength:'50mg'}),null,'the existing mapping reproduces the active-label defect');
+    for (const sku of ['GC-50-V','GK-50-V']) await db.query(
+      "insert into public.pure_stock_items(sku,product_name,strength,unit,quantity,unit_cost,currency,location) values($1,'GHK-Cu','50mg','vial',2,1.23,'CAD','Waterloo, ON')",[sku]);
+    const stock = async () => (await db.query('select sku,quantity,unit_cost,currency,archived from public.pure_stock_items order by sku')).rows;
+    const beforeStock = await stock();
+    const privileges = async () => (await db.query(`select
+      has_function_privilege('anon','commerce_internal.waterloo_stock_key(public.pure_stock_items)','EXECUTE') as anon_execute,
+      has_function_privilege('authenticated','commerce_internal.waterloo_stock_key(public.pure_stock_items)','EXECUTE') as customer_execute,
+      has_function_privilege('service_role','commerce_internal.waterloo_stock_key(public.pure_stock_items)','EXECUTE') as service_execute,
+      p.provolatile,p.prosecdef,p.proconfig from pg_proc p where p.oid='commerce_internal.waterloo_stock_key(public.pure_stock_items)'::regprocedure`)).rows[0];
+    const beforePrivileges = await privileges();
+    await db.exec(fs.readFileSync('supabase/migrations/20261209042553_ghk_pickup_sku_alias.sql', 'utf8'));
+    assert.deepEqual(await stock(),beforeStock,'the migration changes no stock, cost, currency or archive values');
+    assert.deepEqual(await privileges(),beforePrivileges,'existing function privileges, immutability and search path are retained');
+    for (const [item,expected] of unaffected) assert.equal(await key(item),expected);
+    for (const sku of ['GC-50-V','GK-50-V']) {
+      assert.equal(await key({sku,product_name:'GHK-Cu',strength:'50 mg'}),'ghk-cu-50mg');
+      for (const wrong of [{product_name:'GHK-Cu Blend'},{strength:'100mg'},{unit:'pack'}]) {
+        assert.equal(await key({sku,product_name:'GHK-Cu',strength:'50mg',...wrong}),null,'wrong product, strength and unit remain rejected');
+      }
+    }
+    const available = async qty => (await db.query('select public.commerce_waterloo_availability($1::jsonb) as result',
+      [JSON.stringify([{sku_key:'ghk-cu-50mg',qty}])])).rows[0].result[0].available;
+    assert.equal(await available(1),false,'two active aliases for the same variant remain ambiguous');
+    const scheduledAt = (await db.query(`select to_char((((statement_timestamp() at time zone 'America/Toronto')::date+1+time '12:00')
+      at time zone 'America/Toronto') at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS".000Z"') as slot`)).rows[0].slot;
+    const delivery = {shipping:'pickup',extras:[],pickup_at:scheduledAt};
+    const pickup = {location_id:'waterloo',scheduled_at:scheduledAt,start:scheduledAt,
+      end:new Date(Date.parse(scheduledAt)+3600000).toISOString(),timezone:'America/Toronto',
+      address:'145 Columbia St. W, Waterloo, ON N2L 0K7, Canada',label:'Isolated pickup fixture',
+      items:[{sku_key:'ghk-cu-50mg',qty:2}],welcome_bac_reserved:false};
+    const request = {checkout:{guest:true,delivery},address:{country:'CA'},pickup,
+      items:[{id:'ghk-cu',size:'50mg',qty:1}]};
+    const pricing = {pickup,delivery:{selection:delivery},bogo_campaign:{free_units:[{id:'ghk-cu',size:'50mg',qty:1}]}};
+    const place = async id => db.query(`insert into public.commerce_invoices(id,customer_id,kind,request_data,pricing,discount_cents,shipping_cents)
+      values($1,$2,'goods',$3::jsonb,$4::jsonb,0,0)`,[id,randomUUID(),JSON.stringify(request),JSON.stringify(pricing)]);
+    for (const sku of ['GC-50-V','GK-50-V']) {
+      await db.query('update public.pure_stock_items set archived=(sku<>$1)',[sku]);
+      assert.equal(await available(2),true,sku+' exposes exactly two available physical units');
+      assert.equal(await available(3),false,'availability does not exceed recorded stock');
+      const invoiceId = randomUUID();
+      await place(invoiceId);
+      assert.equal((await stock()).find(row=>row.sku===sku).quantity,0,'one paid and one free vial reserve two units');
+      assert.equal(await available(1),false,'reserved units are no longer available');
+      const reservation = (await db.query('select qty,released_qty,review_qty from commerce_internal.waterloo_reservations where invoice_id=$1',[invoiceId])).rows[0];
+      assert.deepEqual(reservation,{qty:2,released_qty:0,review_qty:0});
+      await assert.rejects(place(randomUUID()),error=>error.message==='Pickup stock unavailable');
+      assert.equal((await stock()).find(row=>row.sku===sku).quantity,0,'a rejected second order cannot reduce stock');
+      await db.query("update public.commerce_invoices set status='void' where id=$1",[invoiceId]);
+      assert.equal((await stock()).find(row=>row.sku===sku).quantity,2,'cancellation releases the same two units');
+      assert.equal(await available(2),true);
+    }
+    for (const row of await stock()) {
+      assert.equal(row.unit_cost,'1.23');assert.equal(row.currency,'CAD');assert.equal(row.quantity,2);
+    }
+  } finally { await db.close(); }
+});
