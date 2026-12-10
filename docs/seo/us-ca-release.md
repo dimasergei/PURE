@@ -31,3 +31,13 @@ The 46 new canonicals are the US buying guide and 45 Canadian product pages. The
 After an independently approved production release, inspect the sitemap against all 336 canonicals within the available crawl quota. Compare the declared and Google-selected canonical and last crawl for the three priority guides, a collection, each market version of a product and the three buying guides. Collect complete 28-day market/device windows and available field vitals. Item-level Merchant diagnostics require an authorized private item-by-market export. The two flagged referring pages require manual contextual review. [30/60/90-day owner checklist](search-review.md) · [Consent and aggregate funnel](aggregate-measurement.md)
 
 For source review, the entire feature branch can be set aside while main continues to serve the earlier release. If the change is merged later, revert its merge commit on a new branch, rebuild with the locked dependencies and compare the 290 reference canonicals, carrier estimates, signed totals, private routes and report links. Run the complete checkout and database suites before promoting a rollback. The feature introduces no database migration or gateway configuration change.
+
+## Mobile market pages
+
+Screenshots were captured from the compiled storefront in Chromium at 390 CSS pixels. The Canadian product capture shows the selected size, CAD offer and direct counterpart link.
+
+| Market | Page capture |
+| --- | --- |
+| United States · English | [US buying guide](market-screenshots/chromium-us-buying-guide-390.png) |
+| Canada · English | [BPC-157 regional offer](market-screenshots/chromium-cad-bpc-product-390.png) · [Canadian buying guide](market-screenshots/chromium-ca-buying-guide-390.png) |
+| Canada · French | [Guide d’achat canadien](market-screenshots/chromium-fr-canada-buying-guide-390.png) |
