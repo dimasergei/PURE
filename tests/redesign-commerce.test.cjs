@@ -590,33 +590,37 @@ test('an unavailable chosen variant disables detail and card purchase across cur
 
 test.after(() => { for (const document of nativeDocuments.values()) document.defaultView.close(); });
 
-test('catalog search handles compound punctuation and exact sizes, then restores the filtered selection on return', () => {
-  const dom = page('/shop');
-  const {document, window} = enhance(dom);
-  try {
-    change(dom, '#catalog-search', 'BPC.157 5 mg', 'input');
-    const card = document.querySelector('[data-shop-card="bpc-157"]');
-    assert.equal(card.hidden, false);
-    assert.equal(document.querySelector('[data-shop-card="retatrutide"]').hidden, true);
-    const select = card.querySelector('[data-pure-card-size]');
-    select.value = '10mg';
-    select.dispatchEvent(new window.Event('change', {bubbles:true}));
-    change(dom, '#catalog-sort', 'price');
-    const saved = JSON.parse(JSON.stringify(window.history.state));
-    assert.equal(saved.pureCatalog.sizes['bpc-157'], '10mg');
-    assert.equal(saved.pureCatalog.query, 'BPC.157 5 mg');
-    change(dom, '#catalog-search', 'unknown laboratory item', 'input');
-    assert.equal(document.getElementById('catalog-empty').hidden, false);
-    window.history.replaceState(saved, '');
-    window.dispatchEvent(new window.PageTransitionEvent('pageshow', {persisted:true}));
-    assert.equal(document.getElementById('catalog-search').value, saved.pureCatalog.query);
-    assert.equal(document.getElementById('catalog-sort').value, 'price');
-    assert.equal(card.hidden, false);
-    assert.equal(card.querySelector('.product-image').getAttribute('href'), '/product/bpc-157?size=10mg');
-    document.querySelector('[data-reset-catalog]').click();
-    assert.equal(document.querySelectorAll('[data-shop-card]:not([hidden])').length, 45);
-  } finally { dom.window.close(); }
-});
+for (const [currency, marketProduct] of [['USD', '/product/bpc-157'], ['CAD', '/ca/product/bpc-157']]) {
+  test(currency + ' catalog search handles punctuation and exact sizes, then restores the matching market link on return', () => {
+    const dom = page('/shop');
+    const {document, window} = enhance(dom, {currency});
+    try {
+      change(dom, '#catalog-search', 'BPC.157 5 mg', 'input');
+      const card = document.querySelector('[data-shop-card="bpc-157"]');
+      assert.equal(card.hidden, false);
+      assert.equal(document.querySelector('[data-shop-card="retatrutide"]').hidden, true);
+      const select = card.querySelector('[data-pure-card-size]');
+      select.value = '10mg';
+      select.dispatchEvent(new window.Event('change', {bubbles:true}));
+      change(dom, '#catalog-sort', 'price');
+      const saved = JSON.parse(JSON.stringify(window.history.state));
+      assert.equal(saved.pureCatalog.sizes['bpc-157'], '10mg');
+      assert.equal(saved.pureCatalog.query, 'BPC.157 5 mg');
+      change(dom, '#catalog-search', 'unknown laboratory item', 'input');
+      assert.equal(document.getElementById('catalog-empty').hidden, false);
+      window.history.replaceState(saved, '');
+      window.dispatchEvent(new window.PageTransitionEvent('pageshow', {persisted:true}));
+      assert.equal(document.getElementById('catalog-search').value, saved.pureCatalog.query);
+      assert.equal(document.getElementById('catalog-sort').value, 'price');
+      assert.equal(card.hidden, false);
+      const href = marketProduct + '?size=10mg';
+      assert.equal(card.querySelector('.product-image').getAttribute('href'), href);
+      assert.equal(card.querySelector('[data-product-rating]').getAttribute('href'), href + '#reviews');
+      document.querySelector('[data-reset-catalog]').click();
+      assert.equal(document.querySelectorAll('[data-shop-card]:not([hidden])').length, 45);
+    } finally { dom.window.close(); }
+  });
+}
 
 test('an unchanged market notification preserves the focused strength control and rendered price', () => {
   const dom = page('/shop');
