@@ -6,6 +6,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const displayLocaleResponse = require('./display-locale-fixture.cjs');
+const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
 const planner = fs.readFileSync('subscribe-and-save.js', 'utf8');
 const publicPage = fs.readFileSync('public-build/subscribe-and-save.html', 'utf8');
 const planKey = 'pure-subscribe-plan-v1';
@@ -212,12 +213,14 @@ test('the published planner keeps its native router and opens the actual persist
     window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     window.HTMLDialogElement.prototype.close = function () { this.open = false; };
     const runtime = ['products.js', 'product-images.js', 'display-pricing.js', 'locale.js', 'quantity-pricing.js', 'storefront-v2.js', 'subscribe-and-save.js'];
-    const emitted = [...window.document.querySelectorAll('script[src]')]
-      .map(script => new URL(script.src).pathname.slice(1))
-      .filter(script => runtime.includes(script));
-    assert.deepEqual(emitted, runtime, 'the emitted planner loads the native catalogue and store before its client');
-    for (const script of emitted) {
-      vm.runInContext(fs.readFileSync('public-build/' + script, 'utf8'), dom.getInternalVMContext(), { filename: script });
+    const {deliveryAssets} = JSON.parse(fs.readFileSync('redesign/release-manifest.json'));
+    const emitted = [...window.document.querySelectorAll('script[src]')].map(node => ({
+      filename: new URL(node.src).pathname.slice(1),
+      sources: deliveryInputs(node, deliveryAssets).map(src => src.split('?')[0].slice(1)).filter(src => runtime.includes(src))
+    })).filter(entry => entry.sources.length);
+    assert.deepEqual(emitted.flatMap(entry => entry.sources), runtime, 'the emitted planner loads the native catalogue and store before its client');
+    for (const {filename} of emitted) {
+      vm.runInContext(fs.readFileSync('public-build/' + filename, 'utf8'), dom.getInternalVMContext(), {filename});
     }
     for (let n = 0; n < 3; n++) await new Promise(resolve => setImmediate(resolve));
     window.AltaStore.render();

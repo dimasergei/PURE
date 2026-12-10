@@ -55,6 +55,12 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
+// The browser audit checks these no-script intros against their hydrated views.
+const staticIntros = {
+ '/contact': ['PURE / CONTACT',"LET'S TALK. <br><em>MAKE IT PURE.</em>"],
+ '/bulk-orders': ['VOLUME PRICING','BUY IN BULK. SAVE UP TO <strong>60%</strong>.'],
+ '/memberships': ['PURE MEMBERSHIPS',require('./membership-experience.js').heading]
+};
 const {renderHomeHero,renderShopCatalog} = require('./storefront-v2.js');
 const shopEntry = renderShopCatalog(catalog,
  (product,size) => '/' + (productImages.get(product.id + ':' + size) || 'assets/research-vials-pure.webp'),
@@ -67,7 +73,9 @@ fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':url==='/coas'?'<a href="/research-documentation">Read the laboratory documentation guides</a>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
- const body=url==='/shop'?shopEntry:url==='/coas'?coaEntry:'<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>'+(url==='/bulk-orders'?bulkReference:'');
+ const intro=staticIntros[url];
+ const heading=intro?'<span class="ap-eyebrow">'+esc(intro[0])+'</span><h1>'+intro[1]+'</h1>':'<h1>'+esc(title)+'</h1>';
+ const body=url==='/shop'?shopEntry:url==='/coas'?coaEntry:'<section class="ap-container ap-page-intro">'+heading+'<p>'+esc(description)+'</p>'+contact+links+'</section>'+(url==='/bulk-orders'?bulkReference:'');
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});
@@ -89,7 +97,7 @@ const feed = catalog.flatMap(product => product.variants.map(variant => ({
 fs.mkdirSync(path.join(out, 'feeds'), {recursive: true});
 fs.writeFileSync(path.join(out, 'feeds', 'catalog.json'), JSON.stringify(feed, null, 2) + '\n');
 fs.writeFileSync(path.join(out,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(url=>'<url><loc>'+base+url+'</loc></url>').join('')+'</urlset>');
-fs.writeFileSync(path.join(out,'robots.txt'),'User-agent: *\nDisallow: /admin-\nDisallow: /account\nDisallow: /my-account\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n');
+fs.writeFileSync(path.join(out,'robots.txt'),'User-agent: *\nDisallow: /admin-\nDisallow: /account\nDisallow: /my-account\nDisallow: /track-order\nDisallow: /cart$\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n');
 fs.writeFileSync(path.join(out,'404.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Page not found | PURE</title><link rel="stylesheet" href="/storefront-v2.css"></head><body class="ap-site"><main class="ap-container ap-page-intro"><h1>That page is not here.</h1><p>Browse the current catalog or contact our team.</p><a class="ap-button" href="/shop">Open the catalog</a> <a href="/contact">Contact support</a></main></body></html>');
 for(const file of fs.readdirSync(out).filter(f=>f.startsWith('admin-')&&f.endsWith('.html'))){const p=path.join(out,file);let h=fs.readFileSync(p,'utf8');if(!h.includes('name="robots"'))h=h.replace('</head>','<meta name="robots" content="noindex,nofollow"></head>');fs.writeFileSync(p,h);}
 console.log('Public-only build ready: '+urls.length+' canonical URLs; backend, migrations, tests and private operational requirements excluded.');

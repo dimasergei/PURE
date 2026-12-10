@@ -66,7 +66,7 @@ test('the complete hub covers all saved guide records, new guides, tools and dow
   const saved = manifest.filter(record => (record.clean || record.route).startsWith('/research-documentation/'));
   assert.equal(saved.length, 159);
   const links = [...doc.querySelectorAll('[data-pr-entry-link]')].map(a => a.getAttribute('href'));
-  assert.equal(links.length, 168);
+  assert.equal(links.length, 169);
   assert.equal(new Set(links).size, links.length);
   for (const record of saved) {
     const href = record.clean === '/research-documentation/unit-converter' ? '/research-tools/unit-conversion' : record.clean || record.route;
@@ -74,9 +74,9 @@ test('the complete hub covers all saved guide records, new guides, tools and dow
   }
   for (const page of [...guides, ...tools, glossary]) assert.ok(links.includes(page.route), page.route);
   for (const sheet of worksheets) for (const format of ['html', 'csv']) assert.ok(doc.querySelector('a[href="' + sheet[format] + '"]'));
-  assert.equal(doc.querySelectorAll('[data-pr-curated] [data-resource-card]').length, 20);
+  assert.equal(doc.querySelectorAll('[data-pr-curated] [data-resource-card]').length, 21);
   assert.equal(doc.querySelectorAll('[data-pr-kind="guide"]').length, 160);
-  assert.equal(doc.querySelectorAll('[data-pr-kind="calculator"]').length, 4);
+  assert.equal(doc.querySelectorAll('[data-pr-kind="calculator"]').length, tools.length);
   assert.equal(doc.querySelector('[data-pr-controls]').hidden, true, 'no-JavaScript controls stay out of the way');
   assert.ok([...doc.querySelectorAll('[data-pr-entry]')].every(card => !card.hidden));
   assert.match(text(doc.getElementById('editorial-approach').parentNode), /prepared with AI assistance/);
@@ -101,8 +101,8 @@ test('hub search and category controls filter the full library, reset correctly 
   assert.equal(form.hidden, false);
   assert.equal(form.dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true})), false);
   doc.querySelector('[data-pr-category="tools"]').click();
-  assert.equal(doc.querySelectorAll('[data-pr-entry]:not([hidden])').length, 4);
-  assert.equal(doc.querySelector('[data-pr-status]').textContent, '4 resources shown');
+  assert.equal(doc.querySelectorAll('[data-pr-entry]:not([hidden])').length, tools.length);
+  assert.equal(doc.querySelector('[data-pr-status]').textContent, tools.length + ' resources shown');
   assert.equal(doc.querySelector('[data-pr-curated]').hidden, true);
   query.value = 'molar concentration'; query.dispatchEvent(new w.Event('input', {bubbles: true}));
   assert.equal(doc.querySelectorAll('[data-pr-entry]:not([hidden])').length, 1);
@@ -110,7 +110,7 @@ test('hub search and category controls filter the full library, reset correctly 
   query.value = 'a resource that does not exist'; query.dispatchEvent(new w.Event('input', {bubbles: true}));
   assert.equal(doc.querySelector('[data-pr-empty]').hidden, false);
   form.reset(); await tick();
-  assert.equal(doc.querySelectorAll('[data-pr-entry]:not([hidden])').length, 168);
+  assert.equal(doc.querySelectorAll('[data-pr-entry]:not([hidden])').length, 169);
   assert.equal(doc.querySelector('[data-pr-curated]').hidden, false);
   assert.equal(doc.activeElement, query);
   assert.equal(query.value, '');
@@ -118,16 +118,17 @@ test('hub search and category controls filter the full library, reset correctly 
   assert.equal(w.location.href, site.origin + collection.route);
 });
 
-test('all four tools and both legacy calculator addresses keep the verified client, validation and assumptions', async t => {
+test('all five tools and both legacy calculator addresses keep the verified client, validation and assumptions', async t => {
   const sources = new Map(tools.map(tool => [tool.route, native(t, tool)]));
   const routes = [...tools.map(tool => [tool.route, tool.route]), ['/research-documentation/unit-converter', '/research-tools/unit-conversion'], ['/tools/mass-concentration', '/research-tools/mass-concentration']];
   const examples = {
+    'peptide-molecular-weight': {sequence: 'GA'},
     'unit-converter': {value: '2.5', fromUnit: 'mg', toUnit: 'ug'},
     'mass-concentration': {mass: '12', massUnit: 'mg', volume: '6', volumeUnit: 'mL', outputUnit: 'mg/mL'},
     'molar-concentration': {mass: '10', massUnit: 'mg', molarMass: '200', volume: '100', volumeUnit: 'mL', outputUnit: 'mM'},
     dilution: {stockConcentration: '10', targetConcentration: '1', concentrationUnit: 'mM', finalVolume: '10', volumeUnit: 'mL'}
   };
-  const expected = {'unit-converter': /2500 µg/, 'mass-concentration': /2 mg\/mL/, 'molar-concentration': /0\.5 mmol\/L/, dilution: /Stock solution: 1 mL/};
+  const expected = {'peptide-molecular-weight': /146\.1445 g\/mol/, 'unit-converter': /2500 µg/, 'mass-concentration': /2 mg\/mL/, 'molar-concentration': /0\.5 mmol\/L/, dilution: /Stock solution: 1 mL/};
   for (const [route, canonical] of routes) {
     const {page, doc} = integrate(t, route, sources.get(route), {nativeDocuments: sources});
     const form = doc.querySelector('form[data-lab-tool]');
@@ -140,7 +141,7 @@ test('all four tools and both legacy calculator addresses keep the verified clie
     for (const [name, value] of Object.entries(examples[form.dataset.labTool])) form.elements.namedItem(name).value = value;
     form.querySelector('[type="submit"]').click();
     assert.match(form.querySelector('[data-lab-result]').textContent, expected[form.dataset.labTool]);
-    assert.match(form.querySelector('[data-lab-result]').textContent, /12 significant digits/);
+    assert.match(form.querySelector('[data-lab-result]').textContent, form.dataset.labTool === 'peptide-molecular-weight' ? /four decimal places/ : /12 significant digits/);
     const bad = form.querySelector('input'); bad.value = '-1';
     form.querySelector('[type="submit"]').click();
     assert.equal(form.querySelector('[data-lab-error]').hidden, false);
@@ -149,7 +150,7 @@ test('all four tools and both legacy calculator addresses keep the verified clie
   }
 });
 
-test('the glossary and calculator collection retain every term and all four current tool destinations', t => {
+test('the glossary and calculator collection retain every term and all five current tool destinations', t => {
   const glossaryPage = integrate(t, glossary.route, native(t, glossary)).doc;
   for (const term of terms) assert.ok(glossaryPage.getElementById(term.slug), term.slug);
   assert.equal(terms.length, 27);

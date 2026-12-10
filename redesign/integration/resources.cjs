@@ -83,6 +83,8 @@ function emptyState(document) {
   return node;
 }
 
+const { editions } = require('./scientific-editions.cjs');
+
 function directoryEntries(content, manifest, topics) {
   const entries = new Map();
   const pages = Array.isArray(manifest) ? manifest : manifest?.pages || [];
@@ -90,9 +92,10 @@ function directoryEntries(content, manifest, topics) {
     const route = canonicalPath(record.clean || record.route);
     if (!route?.startsWith('/research-documentation/')) continue;
     const href = ALIASES[route] || route;
+    const edition = editions[route.split('/').at(-1)];
     entries.set(href, {
       href, title: record.heading || String(record.title || '').replace(/\s*\|\s*PURE\s*$/, ''),
-      description: record.description || '',
+      description: edition?.description || record.description || '',
       category: ALIASES[route] ? 'tools' : SAVED_CATEGORY[topics.get(route)] || 'materials',
       kind: ALIASES[route] ? 'calculator' : 'guide', label: ALIASES[route] ? 'Calculator' : 'Guide'
     });

@@ -177,7 +177,7 @@
       "destination": "/research-glossary.html"
     },
     {
-      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)",
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution|peptide-molecular-weight)",
       "destination": "/research-tools/:tool.html"
     }
   ],
@@ -366,12 +366,12 @@
       "statusCode": 301
     },
     {
-      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)/",
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution|peptide-molecular-weight)/",
       "destination": "/research-tools/:tool",
       "statusCode": 301
     },
     {
-      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution).html",
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution|peptide-molecular-weight).html",
       "destination": "/research-tools/:tool",
       "statusCode": 301
     }

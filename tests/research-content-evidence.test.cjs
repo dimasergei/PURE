@@ -12,7 +12,7 @@ const {researchFaqs, researchFaqSources} = require('../lib/research-faq.cjs');
 const root = path.join(__dirname, '..');
 const originalSlugs = ['reading-a-coa', 'purity-identity-and-assay', 'report-traceability', 'batch-numbers-and-lot-labels', 'supplier-checklist', 'research-use-only-and-who-can-order', 'what-are-peptides', 'bpc-157-vs-tb-500', 'glow-vs-klow', 'tirzepatide-vs-retatrutide'];
 const pages = new Map([...guides, glossary].map(page => [page.route, page]));
-const toolRoutes = new Set(['unit-conversion', 'mass-concentration', 'molar-concentration', 'dilution'].map(slug => '/research-tools/' + slug));
+const toolRoutes = new Set(['peptide-molecular-weight', 'unit-conversion', 'mass-concentration', 'molar-concentration', 'dilution'].map(slug => '/research-tools/' + slug));
 
 function assertDestination(href) {
   const url = new URL(href, 'https://getpurelabs.com');

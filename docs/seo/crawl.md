@@ -1,0 +1,56 @@
+# Full-site crawl and release checks
+
+The December 10, 2026 production baseline used the public custom domain at commit `f1a2710`. The preserved Semrush project reported site health of 97 on a 100-page sample. The figures here come from anonymous HTTP GET requests against the live storefront and a separate rendered browser pass.
+
+| Production baseline measurement | Observed |
+| --- | ---: |
+| Sitemap canonicals returning 200, allowed in robots, with a self-canonical and one H1 | 289 / 289 |
+| Distinct first-party HTTP URLs checked | 879 |
+| Page, query, private-shell and canonical redirect probe URLs checked | 611 |
+| First-party assets checked, including CSS dependencies, downloadable worksheets and feeds | 265 |
+| Additional account/API paths withheld from recursive traversal | 50 |
+| Broken first-party page or asset responses | 0 |
+| Distinct page-to-internal-destination links | 16,545 |
+| Distinct fragment destinations inventoried | 1,066 |
+| Missing fragments in available HTML, orphan canonical pages, multiple-hop redirects | 0 |
+| Internal destinations that redirect once | 3 |
+| Canonical pages by homepage click depth 0 / 1 / 2 / 3 / 4 | 1 / 95 / 188 / 4 / 1 |
+| Duplicate title / description / H1 / normalized main-content groups | 0 / 0 / 1 / 0 |
+| Pages with JSON-LD / Article nodes with an invalid breadcrumb property | 289 / 150 |
+| HTML / sitemap entries with localized equivalents | 8 / 0 |
+| Main-text bytes / total decoded HTML bytes on shop | 8,031 / 119,966 (6.69%) |
+| Original supplier report images linked as pages / distinct images | 48 / 24 |
+| External destinations and assets checked / accessible / temporarily unverified / confirmed missing | 355 / 324 / 30 / 1 |
+| Mobile Chromium pages rendered / stable after hydration | 289 / 286 |
+
+The duplicate H1 belonged to the 3 mL and 10 mL reconstitution supplies. The three internal redirects originated on the partner and subscription landing pages. The one confirmed missing external URL was the encoded ChEBI accession on the oxidized NAD reference. Both HEAD and GET returned 404. EMBL-EBI identifies the oxidized molecule under [CHEBI:15846](https://www.ebi.ac.uk/chebi/CHEBI:15846).
+
+Eight Canadian buying and Quebec shipping pages already linked four reciprocal English/French pairs. Every indexable page supplied a title, description and JSON-LD. JSON syntax passed on the dispatch guide, while the schema property attached to its Article had the wrong domain. The same defect appeared on 149 other canonical pages. The size-specific CJC-1295 DAC URL returned 200 with an HTTP noindex directive and the base product canonical. Account, checkout, cart and order tracking supplied noindex. The former cosmetics collection returned 404; `/llms.txt` returned 404.
+
+The shop ratio divides the byte length of normalized UTF-8 main text by the decoded HTML size after excluding scripts, styles, navigation, templates and noscript. It measures markup efficiency and has no presumed ranking threshold. Duplicate content uses a normalized main-text fingerprint. Click depth follows actual links outward from the homepage. It excludes sitemap-only discovery. External host limits and automated-access refusals remain separate from confirmed 404/410 responses.
+
+All 289 canonical documents also rendered in Chromium at mobile width without missing H1/main, visible broken images or horizontal overflow. Account and checkout were excluded from that sitemap pass and have separate transaction regression tests. The contact page and Volume Pricing changed headings after hydration. Memberships changed title and H1. Catalog filters, product quantity and variant controls, research filters and calculators were exercised.
+
+## Reproduce the checks
+
+Install the repository dependencies and use Python 3.10+ with `lxml`, plus Python Playwright and a matching Chromium binary for the separate rendered check. The HTTP tool reads sitemaps, recursively follows public links, and probes the four anonymous private shells without submitting a form. It records each response’s MIME type, cache controls, content encoding, redirects, body size and transferred size. The external reference verifier probes HEAD and retries failures with a bounded GET. Use an output directory outside the checkout for crawl JSON.
+
+```sh
+python scripts/crawl-seo.py https://getpurelabs.com --report /tmp/pure-http.json --strict
+python scripts/check-crawl-references.py /tmp/pure-http.json --report /tmp/pure-references.json
+python scripts/crawl-rendered-storefront.py https://getpurelabs.com --report /tmp/pure-rendered.json
+node scripts/check-asset-negotiation.cjs https://getpurelabs.com
+```
+
+For a local server pass its origin in place of the public domain. Keep the explicit production canonical origin for both crawlers. Run the CDN negotiation check against the deployed origin. If the runtime uses a system HTTPS proxy, Node 24 accepts `--use-env-proxy` before the script name. The check requests identity, gzip and Brotli for one fingerprinted CSS and one JavaScript resource. Baseline returned the requested representation in all six cases, equal decoded SHA-256 digests matching the filename, correct MIME types and immutable cache control. The public edge omitted Vary on those responses.
+
+### Profile CSS and JavaScript from built releases
+
+Run the offline profiler against one or two complete checkouts after `npm run build`. Each argument may also point directly to its `public-build` directory with the matching `redesign/release-manifest.json` in the checkout. The command reads the native or integrated page actually served for each indexable manifest entry.
+
+```sh
+node scripts/profile-public-assets.cjs . > /tmp/pure-asset-profile.json
+node scripts/profile-public-assets.cjs /path/to/baseline/public-build /path/to/candidate/public-build > /tmp/pure-asset-comparison.json
+```
+
+The JSON array follows the input order. Each profile includes per-page and aggregate first-party tag counts, distinct cold requests per page, fingerprint counts and byte sizes. The median is calculated across indexable pages. URLs with different query strings count as separate requests. Gzip level 6 and Brotli quality 5 are local transfer-size estimates, verified by decoding each representation. The separate CDN negotiation check above measures actual edge responses. Inline code, third-party responses and resources fetched by running scripts are outside this file-size measurement.

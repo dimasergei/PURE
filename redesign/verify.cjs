@@ -1,10 +1,13 @@
 'use strict';
 
 const fs = require('node:fs');
+const {digest} = require('../lib/storefront-asset-versions.cjs');
+const {readCatalogAsset} = require('./integration/responsive-media.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
 const {JSDOM} = require('jsdom');
+const {canOptimize, deliveryInputs, prefix: deliveryPrefix} = require('./integration/public-assets.cjs');
 
 const ORIGIN = 'https://getpurelabs.com';
 const BASELINE = 'e23b64b444261c567ba161ddb8c20c52dc2d8161';
@@ -13,7 +16,7 @@ const RESOURCE_ROUTES = [
   '/research-documentation/measurement-uncertainty-and-detection-limits',
   '/research-documentation/reading-research-studies',
   '/research-glossary', '/research-tools', '/research-tools/unit-conversion',
-  '/research-tools/mass-concentration', '/research-tools/molar-concentration', '/research-tools/dilution'
+  '/research-tools/peptide-molecular-weight', '/research-tools/mass-concentration', '/research-tools/molar-concentration', '/research-tools/dilution'
 ];
 const plain = value => String(value || '').replace(/\s+/g, ' ').trim();
 const htmlText = html => plain(JSDOM.fragment(html || '').textContent);
@@ -153,6 +156,25 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   for (const [index, rule] of (config.redirects || []).entries()) {
     if (typeof rule.source !== 'string' || rule.source.length > 4096) add('redirect-pattern-limit', null, 'Redirect ' + index + ' must have a source pattern no longer than 4096 characters.');
   }
+  for (const url of Object.keys(manifest.deliveryAssets || {})) {
+    const fingerprint = url.match(/\.([a-f0-9]{16})\.(?:js|css)$/)?.[1];
+    const file = path.join(out, url);
+    if (!url.startsWith(deliveryPrefix) || !fingerprint || !fs.existsSync(file) ||
+        crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16) !== fingerprint) {
+      add('asset-digest', null, 'Invalid content fingerprint: ' + url);
+    }
+  }
+  // These legacy slash and HTML entry points are validated against the deployed configuration.
+  const slugs = require('../lib/research-tools.cjs').tools.map(tool => tool.route.split('/').at(-1));
+  const toolPattern = '/research-tools/:tool(' + slugs.join('|') + ')';
+  if (!config.rewrites?.some(rule => rule.source === toolPattern && rule.destination === '/research-tools/:tool.html')) {
+    add('calculator-routing', '/research-tools', 'Native calculator rewrite must publish every registered tool.');
+  }
+  for (const suffix of ['/', '.html']) {
+    if (!config.redirects?.some(rule => rule.source === toolPattern + suffix && rule.destination === '/research-tools/:tool' && rule.statusCode === 301)) {
+      add('calculator-routing', '/research-tools', 'Missing permanent redirect for calculator aliases ending in ' + suffix);
+    }
+  }
   const rows = manifest.pages;
   verifyHomepagePublication(out, add);
   const routes = new Map(rows.map(row => [row.url, row]));
@@ -222,13 +244,22 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     try { dom = new JSDOM(fs.readFileSync(file, 'utf8')); }
     catch (error) { add('page-parse', row.url, error.message); continue; }
     const document = dom.window.document;
+    if (row.indexable) {
+      for (const node of document.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
+        const url = node.getAttribute(node.tagName === 'SCRIPT' ? 'src' : 'href');
+        if (canOptimize(node) && !manifest.deliveryAssets?.[url]?.length) {
+          add('asset-delivery', row.url, 'Missing published CSS/JS asset mapping: ' + url);
+        }
+      }
+    }
     totals.routes += 1;
     const inspection = inspectPage(document, row, add);
     if (row.url === '/volume-pricing') {
       const route = config.rewrites.find(rule => rule.source === row.url);
       if (row.owner !== 'native' || route?.destination !== '/volume-pricing.html'
           || !document.querySelector('#ap-main [data-workspace-reference]')
-          || !document.querySelector('script[src^="/workspace-v2.js"]')) {
+          || ![...document.querySelectorAll('script[src]')].some(node =>
+            deliveryInputs(node, manifest.deliveryAssets).some(url => url.split('?')[0] === '/workspace-v2.js'))) {
         add('volume-builder',row.url,'Volume Pricing must serve the native bulk builder with its catalog runtime and tier reference.');
       }
       const alias = config.redirects.find(rule => rule.source === '/bulk-orders');
@@ -299,7 +330,15 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
         const card = document.getElementById('report-' + report.id);
         if (!card) { add('supplier-report-missing', row.url, 'Missing current supplier reference: ' + report.id); continue; }
         if (!/Fulfilled-lot match\s*Not confirmed/.test(card.textContent)) add('supplier-lot-claim', row.url, 'The fulfilled-lot limitation is missing for ' + report.id + '.');
-        if (![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.document_url)) add('supplier-original', row.url, 'Original supplier document missing for ' + report.id + '.');
+        if (report.document_type === 'images') {
+          const sheets = [...card.querySelectorAll('.coa-image-sheets img')].map(img => img.getAttribute('src'));
+          if (JSON.stringify(sheets) !== JSON.stringify(report.document_pages) ||
+              ![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.source_library_url)) {
+            add('supplier-original', row.url, 'Supplier record or original report sheet missing for ' + report.id + '.');
+          }
+        } else if (![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.document_url)) {
+          add('supplier-original', row.url, 'Original supplier document missing for ' + report.id + '.');
+        }
         if (!card.textContent.includes(report.supplier) || !card.textContent.includes(report.report_client)) add('supplier-provenance', row.url, 'Supplier or report client missing for ' + report.id + '.');
       }
     }
@@ -323,7 +362,18 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     const payload = document.getElementById('pure-commerce-data');
     if (payload) {
       try {
-        for (const product of JSON.parse(payload.textContent).products || []) for (const variant of product.variants || []) if (variant.image) asset(variant.image, row.url, row.url);
+        let data = JSON.parse(payload.textContent);
+        if (data.source) {
+          const match = /^\/assets\/pure-design\/catalog-data\.([a-f0-9]{16})\.js$/.exec(data.source);
+          if (!match) throw Error('Invalid catalog location');
+          const source = fs.readFileSync(path.join(out, data.source), 'utf8');
+          if (digest(source) !== match[1]) throw Error('Catalog content differs from its fingerprint');
+          data = readCatalogAsset(source);
+        }
+        for (const product of data.products || []) for (const variant of product.variants || []) {
+          if (variant.image) asset(variant.image, row.url, row.url);
+          for (const candidate of (variant.srcset || '').split(', ').filter(Boolean)) asset(candidate.split(' ')[0], row.url, row.url);
+        }
       } catch { add('commerce-payload', row.url, 'The commerce JSON payload is invalid.'); }
     }
     dom.window.close();

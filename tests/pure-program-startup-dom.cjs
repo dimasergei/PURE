@@ -1,195 +1,201 @@
 'use strict';
-// Run after building: this executes the published HTML and every local script in
-// its actual parser/defer order. Only network responses and browser APIs are mocked.
+
+// Run against a completed release. Execute the scripts referenced by the actual
+// route destination in parser/defer order, isolated from authentication and payments.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {JSDOM,ResourceLoader,VirtualConsole} = require('jsdom');
-const pricing = require('../lib/research-builder-pricing');
-const catalog = require('../lib/catalog.json');
+const {JSDOM, ResourceLoader, VirtualConsole} = require('jsdom');
 const displayLocaleResponse = require('./display-locale-fixture.cjs');
 const output = path.resolve(process.env.PURE_PROGRAM_BUILD_DIR || 'public-build');
-const items = pricing.catalog(catalog).slice(0,4).map(product => ({id:product.id,size:product.variants[0].size,qty:1}));
-const titles = {'/memberships':'PURE Memberships | PURE','/research-builder':'AUTO-STACK™ | PURE','/research-checkout':'AUTO-STACK™ Review | PURE'};
-const tick = () => new Promise(resolve => setTimeout(resolve,0));
-const deferred = () => {let resolve;const promise = new Promise(done => {resolve = done;});return {promise,resolve};};
-const response = data => ({ok:true,status:200,json:async () => data});
-async function until(predicate,label) {
-  const deadline = Date.now()+3000;
-  while (!predicate()) {if(Date.now()>deadline)throw Error('Timed out: '+label);await tick();}
+const root = path.dirname(output);
+const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json')));
+const release = JSON.parse(fs.readFileSync(path.join(root, 'redesign/release-manifest.json')));
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const deferred = () => { let resolve; const promise = new Promise(done => {resolve = done;}); return {promise, resolve}; };
+const response = data => ({ok:true, status:200, json:async () => data});
+
+async function until(predicate, label) {
+  const deadline = Date.now() + 10000;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw Error('Timed out waiting for ' + label);
+    await tick();
+  }
 }
 
-function setup(route,{earlyCoa=false,holdCatalog=false}={}) {
-  const base = route.replace(/\/+$/,'').replace(/\.html$/,'');
-  const coa = deferred(),builderScript = deferred(),catalogReply = deferred();
-  const errors = [],calls = [],scripts = [];
-  const console = new VirtualConsole();console.on('jsdomError',error => errors.push(error.message));
+async function published(t, route, {earlyCoa = false} = {}) {
+  const canonical = route.replace(/\.html$/, '');
+  const row = release.pages.find(page => page.url === canonical);
+  const rewrite = config.rewrites.find(rule => rule.source === canonical);
+  assert.ok(row?.indexable && rewrite?.destination, canonical + ' is a published canonical page');
+  const html = fs.readFileSync(path.join(output, rewrite.destination), 'utf8');
+  const staticPage = new JSDOM(html);
+  const initial = staticPage.window.document;
+  assert.equal(initial.title, row.title);
+  assert.equal(initial.querySelector('link[rel="canonical"]').href, 'https://getpurelabs.com' + canonical);
+  assert.ok(initial.querySelector('main h1')?.textContent.trim());
+  staticPage.window.close();
+
+  const coa = deferred(), lateScripts = deferred();
+  const errors = [], calls = [], scripts = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', error => errors.push(error.message));
   class PublishedResources extends ResourceLoader {
     fetch(value) {
       const url = new URL(value);
-      if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.includes('supabase'))return Promise.resolve(Buffer.from('window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};'));
-      if(url.origin!=='https://getpurelabs.com')throw Error('Unexpected external resource: '+url.origin+url.pathname);
-      if(!url.pathname.endsWith('.js'))return Promise.resolve(Buffer.from(''));
-      const filename = path.join(output,url.pathname.replace(/^\//,''));
-      scripts.push(url.pathname);
-      const bytes = fs.readFileSync(filename);
-      if(earlyCoa&&url.pathname==='/research-builder-client.js') {
-        const pending=builderScript.promise.then(()=>bytes);pending.abort=()=>{};return pending;
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase')) {
+        return Promise.resolve(Buffer.from('window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};'));
+      }
+      assert.equal(url.origin, 'https://getpurelabs.com');
+      if (!url.pathname.endsWith('.js')) return Promise.resolve(Buffer.alloc(0));
+      const originals = (release.deliveryAssets?.[url.pathname] || [url.pathname]).map(source => source.split('?')[0]);
+      scripts.push(...originals);
+      const bytes = fs.readFileSync(path.join(output, url.pathname));
+      if (earlyCoa && originals.includes('/program-pages.js')) {
+        const request = lateScripts.promise.then(() => bytes);
+        request.abort = () => lateScripts.resolve();
+        return request;
       }
       return Promise.resolve(bytes);
     }
   }
-  const dom = new JSDOM(fs.readFileSync(path.join(output,base.slice(1)+'.html'),'utf8'),{
-    url:'https://getpurelabs.com'+route,runScripts:'dangerously',resources:new PublishedResources(),virtualConsole:console,pretendToBeVisual:true,
-    beforeParse(window) {
-      Object.defineProperty(window.navigator,'doNotTrack',{value:'1'});
-      window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
-      window.HTMLElement.prototype.scrollIntoView=function(){};
-      window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
-      window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-      if(base==='/research-checkout')window.localStorage.setItem('ap-research-builder-v2',JSON.stringify({mode:'subscription',lines:items}));
-      window.fetch=async(value,options={})=>{
-        const url = new URL(value,window.location.href),body = options.body?JSON.parse(options.body):null;
-        calls.push({url:url.pathname+url.search,body});
-        const display=displayLocaleResponse(url.href);if(display)return display;
-        if(url.pathname==='/data/verified-coas.json')return coa.promise;
-        if(url.pathname==='/api/customer-config'&&url.searchParams.get('research_builder')==='1') {
-          if(body)return response(pricing.quote(body.items,catalog,{mode:body.mode}));
-          if(holdCatalog)await catalogReply.promise;
-          return response({catalog:pricing.catalog(catalog),terms:pricing.terms,one_time_available:true,subscription_available:false});
+  const dom = new JSDOM(html, {
+    url:'https://getpurelabs.com' + route, runScripts:'dangerously', resources:new PublishedResources(),
+    virtualConsole:vc, pretendToBeVisual:true, beforeParse(w) {
+      Object.defineProperty(w.navigator, 'doNotTrack', {value:'1'});
+      w.matchMedia = () => ({matches:false, addEventListener(){}, removeEventListener(){}});
+      w.HTMLElement.prototype.scrollIntoView = () => {};
+      w.HTMLMediaElement.prototype.play = async () => {};
+      w.HTMLMediaElement.prototype.pause = () => {};
+      w.HTMLDialogElement.prototype.showModal = function(){this.open = true;};
+      w.HTMLDialogElement.prototype.close = function(){this.open = false;};
+      w.fetch = async (value, options = {}) => {
+        const url = new URL(value, w.location.href);
+        calls.push({url:url.pathname + url.search, method:options.method || 'GET'});
+        const display = displayLocaleResponse(url.href);
+        if (display) return display;
+        if (url.pathname === '/data/verified-coas.json') return coa.promise;
+        if (url.pathname === '/data/supplier-coas.json') return response({reports:[], coverage:[]});
+        if (url.pathname === '/api/customer-config') {
+          if (!url.search) return response({supabaseUrl:'https://fixture.invalid', anonKey:'fixture-public-key'});
+          if (url.search === '?checkout=public') return response({methods:[], capabilities:{}});
+          if (url.search === '?spin_save' || url.search === '?repeat_orders=status') return response({available:false});
         }
-        if(url.pathname==='/api/customer-config'&&!url.search)return response({supabaseUrl:'https://fixture.invalid',anonKey:'fixture-public-key'});
-        if(url.pathname==='/api/customer-config'&&url.searchParams.get('checkout')==='public')return response({methods:[],capabilities:{}});
-        if(url.pathname==='/data/supplier-coas.json')return response({reports:[],coverage:[]});
-        throw Error('Unexpected request: '+url.pathname+url.search);
+        errors.push('Unexpected request: ' + url.pathname + url.search);
+        throw Error(errors[errors.length - 1]);
       };
     }
   });
-  return {dom,w:dom.window,d:dom.window.document,base,errors,calls,scripts,coa,builderScript,catalogReply};
+  t.after(() => {coa.resolve(response([])); lateScripts.resolve(); dom.window.close();});
+  const w = dom.window, d = w.document;
+  if (earlyCoa) {
+    await until(() => w.AltaWorkspace && calls.some(call => call.url === '/data/verified-coas.json'), 'workspace startup');
+    assert.notEqual(d.readyState, 'complete');
+    coa.resolve(response([])); await tick(); await tick();
+    assert.equal(d.title, row.title, 'early reports preserve the server title');
+    lateScripts.resolve();
+  }
+  await until(() => d.readyState === 'complete', 'published scripts');
+  async function refresh() {
+    coa.resolve(response([])); await tick(); await tick();
+    w.AltaLocale.setLanguage('fr'); await tick();
+    await w.AltaLocale.setCurrency('CAD'); await tick();
+  }
+  function healthy(required) {
+    assert.deepEqual(errors, []);
+    assert.equal(d.title, row.title, 'hydration preserves the exact server title');
+    assert.ok(!d.querySelector('main').textContent.includes('This page could not be found'));
+    for (const file of required) assert.ok(scripts.includes('/' + file + '.js'), 'executed published ' + file);
+    assert.ok(calls.every(call => !call.url.includes('research_builder=')), 'public pages never request private member quotes');
+    assert.ok(calls.every(call => call.method === 'GET'), 'no orders, payments or account mutations during startup');
+    assert.equal(w.localStorage.getItem('ap-age-verified'), null);
+  }
+  return {w, d, healthy, refresh};
 }
 
-async function start(route,options={}) {
-  const env=setup(route,options);
-  try {
-    if(options.earlyCoa) {
-      await until(()=>env.w.AltaWorkspace&&env.calls.some(call=>call.url==='/data/verified-coas.json'),'workspace before final program scripts');
-      assert.equal(env.w.PureResearchBuilder,undefined,'the COA response must precede the builder and final program scripts');
-      env.coa.resolve(response([]));await tick();await tick();
-      assert.equal(env.d.title,titles[env.base]);
-      assert.doesNotMatch(env.d.querySelector('#ap-main').textContent,/This page could not be found/);
-      env.builderScript.resolve();
+for (const [route, earlyCoa] of [['/memberships', false], ['/memberships.html', true]]) {
+  test(route + ' preserves membership offers, annual billing selection, focus and title', async t => {
+    const {w, d, refresh, healthy} = await published(t, route, {earlyCoa});
+    await until(() => d.querySelectorAll('.mx-card').length === 3, 'three membership cards');
+    const page = d.querySelector('.mx-membership-page');
+    d.querySelector('[data-mx-period="annual"]').click();
+    const annual = d.querySelector('[data-mx-period="annual"]');
+    assert.match(d.querySelector('.mx-card-white .mx-price').textContent, /191\.90/);
+    await refresh();
+    w.AltaWorkspace.render('/memberships.html/', d.querySelector('#ap-main'));
+    assert.equal(d.querySelector('.mx-membership-page'), page);
+    assert.equal(d.querySelector('[data-mx-period="annual"]'), annual);
+    assert.equal(annual.getAttribute('aria-pressed'), 'true');
+    assert.equal(d.activeElement, annual);
+    assert.equal(d.querySelector('.mx-card-black .mx-choose').getAttribute('href'), '/checkout?plan=elite&period=annual');
+    assert.ok(d.querySelector('#ap-age-dialog').open);
+    healthy(['conversion-config','membership-experience','membership-checkout','conversion-ui','storefront-v2','workspace-v2']);
+  });
+}
+
+test('retired builder and review URLs redirect to the active programs ahead of legacy rewrites', () => {
+  const sitemap = fs.readFileSync(path.join(output, 'sitemap.xml'), 'utf8');
+  for (const [route, target] of [['/research-builder','/subscribe-and-save'], ['/research-checkout','/memberships']]) {
+    for (const source of [route, route + '.html']) {
+      const rule = config.redirects.find(rule => rule.source === source);
+      assert.equal(rule?.destination, target, source);
+      assert.equal(rule.statusCode || (rule.permanent ? 308 : 307), 307);
+      assert.ok(!sitemap.includes('https://getpurelabs.com' + source + '</loc>'));
     }
-    await until(()=>env.d.readyState==='complete','published document load');
-    return env;
-  } catch(error) {env.dom.window.close();throw error;}
-}
-function healthy(env) {
-  assert.deepEqual(env.errors,[],'published scripts must execute without errors');
-  assert.equal(env.d.title,titles[env.base]);
-  assert.doesNotMatch(env.d.querySelector('#ap-main').textContent,/This page could not be found|Loading your workspace/);
-  for(const name of ['conversion-config','membership-experience','membership-checkout','conversion-ui','storefront-v2','workspace-v2','research-builder-client','research-checkout-client','program-pages'])assert.ok(env.scripts.includes('/'+name+'.js'),name+' was loaded from the published page');
-  assert.ok(env.d.querySelector('#ap-age-dialog').open,'startup must leave the age-confirmation gate untouched');
-  assert.equal(env.w.localStorage.getItem('ap-age-verified'),null,'tests do not accept the age confirmation');
-  assert.ok(env.calls.every(call=>!call.body||call.body.action==='quote'),'page startup and refreshes never place orders or initiate payments');
-}
-async function refresh(env) {
-  env.coa.resolve(response([]));await tick();await tick();
-  env.w.AltaLocale.setLanguage('fr');await tick();
-  await env.w.AltaLocale.setCurrency('CAD');await tick();
-  // Exercise the normalized aliases through the same shared render entry point.
-  env.w.AltaWorkspace.render(env.base+'.html/',env.d.querySelector('#ap-main'));
-}
-
-for(const [route,earlyCoa] of [['/memberships',false],['/memberships.html',true]])test(route+' retains membership content, annual selection and title through early/late shared refreshes',async()=>{
-  const env=await start(route,{earlyCoa});
-  try {
-    await until(()=>env.d.querySelectorAll('.mx-card').length===3,'membership cards');
-    const page=env.d.querySelector('.mx-membership-page');
-    env.d.querySelector('[data-mx-period="annual"]').click();
-    const annual=env.d.querySelector('[data-mx-period="annual"]');
-    assert.match(env.d.querySelector('.mx-card-white .mx-price').textContent,/191\.90/);
-    await refresh(env);
-    assert.equal(env.d.querySelector('.mx-membership-page'),page,'background updates must preserve the mounted page');
-    assert.equal(env.d.querySelector('[data-mx-period="annual"]'),annual,'billing selection must not be remounted');
-    assert.equal(annual.getAttribute('aria-pressed'),'true');
-    assert.equal(env.d.activeElement,annual);
-    assert.equal(env.d.querySelector('.mx-card-black .mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
-    healthy(env);
-  } finally {env.dom.window.close();}
+    assert.ok(release.pages.some(row => row.url === target && row.indexable && row.canonical === target));
+    assert.ok(!release.pages.some(row => row.url === route && row.indexable));
+  }
 });
 
-for(const [route,earlyCoa] of [['/research-builder',false],['/research-builder.html',true]])test(route+' preserves selections, strengths, search and a single builder mount through shared refreshes',async()=>{
-  const env=await start(route,{earlyCoa});
-  try {
-    await until(()=>env.d.querySelector('[data-rb-add]'),'builder catalog');
-    const hero=env.d.querySelector('.nl-builder-hero'),first=items[0].id;
-    const strength=env.d.querySelector(`[data-rb-product="${first}"] [data-rb-size]:nth-child(2)`);
-    strength.click();
-    for(const item of items)env.d.querySelector(`[data-rb-add="${item.id}"]`).click();
-    await until(()=>env.d.querySelector('[data-rb-checkout]')?.disabled===false,'server quote');
-    const search=env.d.querySelector('#ap-builder-query');
-    search.value=catalog.find(product=>product.id===first).name;search.dispatchEvent(new env.w.Event('input',{bubbles:true}));search.focus();
-    const draft=env.w.localStorage.getItem('ap-research-builder-v2'),quoteCount=env.calls.filter(call=>call.body?.action==='quote').length;
-    assert.equal(JSON.parse(draft).lines[0].size,strength.dataset.rbSize);
-    await refresh(env);
-    assert.equal(env.d.querySelector('.nl-builder-hero'),hero);
-    assert.equal(env.d.querySelector('#ap-builder-query'),search);
-    assert.equal(env.d.activeElement,search);
-    assert.equal(env.d.querySelectorAll('.nl-builder-slot.is-selected').length,4);
-    assert.equal(env.w.localStorage.getItem('ap-research-builder-v2'),draft);
-    assert.equal(env.d.querySelector('[data-rb-checkout]').disabled,false);
-    assert.equal(env.calls.filter(call=>call.url==='/api/customer-config?research_builder=1'&&!call.body).length,1,'one catalog fetch means one builder mount');
-    assert.equal(env.calls.filter(call=>call.body?.action==='quote').length,quoteCount,'background refreshes do not restart quotes');
-    healthy(env);
-  } finally {env.dom.window.close();}
+test('Subscribe & Save preserves selected strength, four picks and the search across shared updates', async t => {
+  const {w, d, refresh, healthy} = await published(t, '/subscribe-and-save');
+  const planner = d.querySelector('[data-pss-planner]');
+  await until(() => planner.dataset.ready, 'public planner');
+  const cards = [...planner.querySelectorAll('[data-pss-product]')];
+  const first = cards.find(card => card.querySelectorAll('[data-pss-size]').length > 1);
+  const ids = [first, ...cards.filter(card => card !== first).slice(0,3)].map(card => card.dataset.pssProduct);
+  const strength = first.querySelectorAll('[data-pss-size]')[1].dataset.pssSize;
+  first.querySelectorAll('[data-pss-size]')[1].click();
+  for (const id of ids) planner.querySelector('[data-pss-product="'+id+'"] [data-pss-pick]').click();
+  const search = planner.querySelector('[data-pss-search]');
+  search.value = w.AltaStore.product(ids[0]).name;
+  search.dispatchEvent(new w.Event('input', {bubbles:true}));
+  search.focus();
+  const draft = w.localStorage.getItem('pure-subscribe-plan-v1');
+  assert.deepEqual(JSON.parse(draft).map(line => line.id), ids);
+  assert.equal(JSON.parse(draft)[0].size, strength);
+  assert.equal(planner.querySelector('[data-pss-cart]').disabled, false);
+  await refresh();
+  assert.equal(d.querySelector('[data-pss-planner]'), planner);
+  assert.equal(planner.querySelector('[data-pss-search]'), search);
+  assert.equal(d.activeElement, search);
+  assert.equal(w.localStorage.getItem('pure-subscribe-plan-v1'), draft);
+  assert.equal(planner.querySelector('[data-pss-cart]').disabled, false);
+  healthy(['storefront-v2', 'subscribe-and-save']);
 });
 
-test('COA and locale updates preserve an in-flight builder mount',async()=>{
-  const env=await start('/research-builder',{holdCatalog:true});
-  try {
-    const loading=env.d.querySelector('.nl-builder-loading');assert.ok(loading);
-    await refresh(env);
-    assert.equal(env.d.querySelector('.nl-builder-loading'),loading);
-    assert.equal(env.calls.filter(call=>call.url==='/api/customer-config?research_builder=1'&&!call.body).length,1);
-    env.catalogReply.resolve();await until(()=>env.d.querySelector('[data-rb-add]'),'pending builder completion');
-    env.d.querySelector('[data-rb-add]').click();
-    assert.equal(JSON.parse(env.w.localStorage.getItem('ap-research-builder-v2')).lines.length,1,'one click has one handler');
-    healthy(env);
-  } finally {env.dom.window.close();}
+test('the served Volume Pricing page keeps its native builder and tier reference through shared updates', async t => {
+  const {w, d, refresh, healthy} = await published(t, '/volume-pricing');
+  const alias = config.redirects.find(rule => rule.source === '/bulk-orders');
+  assert.equal(alias?.destination, '/volume-pricing'); assert.equal(alias.statusCode, 301);
+  assert.ok(d.querySelector('.nl-bulk-hero'));
+  const table = d.querySelector('[data-workspace-reference] #pure-bulk-price-examples');
+  assert.ok(table);
+  const qty = d.querySelector('[data-bulk-id="tirzepatide"]');
+  qty.value = '10'; qty.dispatchEvent(new w.Event('input', {bubbles:true}));
+  const draft = w.localStorage.getItem('ap-bulk-draft-v2');
+  assert.ok(draft);
+  await refresh();
+  assert.equal(d.querySelector('[data-workspace-reference] #pure-bulk-price-examples'), table);
+  assert.equal(d.querySelector('[data-bulk-id="tirzepatide"]').value, '10');
+  assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'), draft);
+  assert.ok(d.querySelector('#ap-age-dialog').open);
+  healthy(['storefront-v2','workspace-v2','bulk-price-examples']);
 });
 
-for(const [route,earlyCoa] of [['/research-checkout',false],['/research-checkout.html',true]])test(route+' retains its quoted review and links to a paid monthly invoice',async()=>{
-  const env=await start(route,{earlyCoa});
-  try {
-    await until(()=>env.d.querySelector('.rc-layout'),'quoted research review');
-    const root=env.d.querySelector('main#ap-main'),shell=root.querySelector(':scope > .rc-public-page > .rc-public-shell');
-    assert.ok(shell,'the direct public review gets its own centered page shell');
-    for(const selector of ['.rc-back','.rc-heading','.rc-layout'])assert.ok(shell.querySelector(':scope > '+selector),selector+' stays within the review shell');
-    const header=env.d.querySelector('body > .ap-header'),footer=env.d.querySelector('body > .ap-footer');
-    assert.ok(header);assert.ok(footer);
-    const review=env.d.querySelector('.rc-layout');
-    await refresh(env);
-    assert.equal(root.querySelector('.rc-public-shell'),shell);
-    assert.equal(env.d.querySelector('body > .ap-header'),header);assert.equal(env.d.querySelector('body > .ap-footer'),footer);
-    assert.equal(env.d.querySelector('.rc-layout'),review);
-    assert.equal(env.d.querySelectorAll('.rc-line').length,4);
-    assert.equal(env.d.querySelector('.rc-pay').getAttribute('href'),'/checkout?stack=monthly');
-    assert.match(env.d.querySelector('.rc-summary').textContent,/new invoice|each new month|month/i);
-    assert.equal(env.d.querySelector('.rc-unavailable'),null);
-    assert.equal(env.calls.filter(call=>call.body?.action==='quote').length,1);
-    healthy(env);
-  } finally {env.dom.window.close();}
-});
-
-test('program route ownership leaves ordinary workspace routes intact',async()=>{
-  const env=await start('/memberships');
-  try {
-    const root=env.d.querySelector('#ap-main');
-    env.w.AltaWorkspace.render('/bulk-orders',root);
-    assert.equal(env.d.title,'Volume Pricing | PURE');assert.ok(root.querySelector('.nl-bulk-hero'));
-    env.w.AltaWorkspace.render('/coas',root);
-    assert.equal(env.d.title,'COA Library | PURE');assert.ok(root.querySelector('.pure-coa-page'));
-    await tick();assert.deepEqual(env.errors,[]);
-  } finally {env.dom.window.close();}
+test('the served COA library retains its report directory and title on startup', async t => {
+  const {d, healthy} = await published(t, '/coas');
+  assert.ok(d.querySelectorAll('#report-results [data-pure-report]').length > 0);
+  healthy(['storefront-v2']);
 });

@@ -564,7 +564,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(rates.length,2);
   assert.deepEqual(rates.map(x=>x.querySelector('strong').textContent),['40%','10%']);
   assert.ok(d.querySelector('.nl-partner-actions a[href="/account/partner"]'));
-  assert.ok(d.querySelector('.nl-partner-actions a[href="/partner-terms.html"]'));
+  assert.ok(d.querySelector('.nl-partner-actions a[href="/partner-terms"]'));
   assert.equal(d.querySelectorAll('.nl-partner-step-grid article').length,4);
   const rawPage=new JSDOM(read('public-build/partner-program.html'));
   const raw=rawPage.window.document;

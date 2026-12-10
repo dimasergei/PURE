@@ -237,7 +237,7 @@ test('all 312 package routes preserve headings and primary links while receiving
     integrationDependencies: {
       root: 'Actual native policy, about, local, account and gift-card content replace saved preview bodies; root handles shell, metadata, sitemap and client injection.',
       commerce: 'Current prices, currency labels, product specifications, all catalogue cards, COA records and product purchase controls are merged by commerce.cjs.',
-      laboratoryResources: 'The current twelve guides, four tools, glossary, FAQ and worksheets are retained by the resource integration; legacy calculator routes use the current engine.'
+      laboratoryResources: 'The current guides, calculators, glossary, FAQ and worksheets are retained by the resource integration; legacy calculator routes use the current engine.'
     },
     scientificScope: 'The five source clinical-keyword hits concern regulatory records, official labels and nonclinical specifications. No human dosing, administration or treatment instructions were added. Fulfilled-stock-to-tested-lot matching is not claimed.',
     rankingScope: 'Content usefulness and accurate indexing signals are implementation outcomes. No ranking, traffic, backlinks, revenue or indexation gain is asserted.',
@@ -246,4 +246,58 @@ test('all 312 package routes preserve headings and primary links while receiving
   };
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+});
+
+test('material scientific editions retain original records, named authorship, primary citations and correction access', () => {
+  const {editions} = require('../redesign/integration/scientific-editions.cjs');
+  for (const [slug, edition] of Object.entries(editions)) {
+    const route = '/research-documentation/' + slug, dom = page(route), d = dom.window.document;
+    const h1 = d.querySelector('main h1').textContent;
+    const original = [...d.querySelectorAll('.ed-article section')].map(section => section.textContent);
+    apply(dom, route);
+    apply(dom, route);
+    assert.equal(d.title, edition.title);
+    assert.equal(d.querySelector('meta[name="description"]').content, edition.description);
+    assert.equal(d.querySelector('main h1').textContent, h1);
+    for (const text of original) assert.ok(d.querySelector('main').textContent.includes(text));
+    const study = d.querySelector('[data-editorial-section="scientific-case-study"]');
+    assert.equal(d.querySelectorAll('[data-editorial-section="scientific-case-study"]').length, 1);
+    const article = JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent)['@graph'].find(node => node['@type'] === 'Article');
+    assert.equal(study.querySelector('time').dateTime, article.dateModified);
+    assert.ok(study.querySelector('a[href="/corrections-policy"]'));
+    assert.equal(article.author.name, 'PURE');
+    assert.match(d.querySelector('[data-editorial-author]').textContent, /automated editorial assistance/);
+    for (const url of edition.citations) {
+      assert.ok(study.querySelector('a[href="' + url + '"]'));
+      assert.ok(article.citation.includes(url));
+    }
+    assert.ok(study.querySelector('a[href="/coas"]'));
+    assert.match(study.textContent, slug.startsWith('reference') ? /99\.9% ± 0\.1%/ : /M-41/);
+    dom.window.close();
+  }
+});
+
+test('collection and order guidance compare eligible destinations and preserve dynamic currency labels', () => {
+  const {country} = require('../lib/display-locale');
+  const config = require('../config/checkout.json');
+  for (const [code, expected] of [['CA', 'CAD'], ['US', 'USD'], [undefined, 'CAD']]) {
+    assert.equal(country({headers: {'x-vercel-ip-country': code}}).suggested_currency, expected);
+    if (code) assert.ok(config.shipping_countries.includes(code));
+  }
+  const route = '/research-documentation/currency-and-order-totals';
+  const currency = page(route); apply(currency, route);
+  const note = currency.window.document.querySelector('[data-editorial-section="practical-review"]');
+  assert.match(note.textContent, /Canadian visits normally display CAD.*United States display USD/);
+  assert.match(note.textContent, /payment method’s currency/);
+  assert.ok(note.querySelector('a[href="/shipping-policy"]'));
+  currency.window.close();
+  for (const slug of ['supplies', 'research-peptides']) {
+    const route = '/shop/' + slug, dom = page(route); apply(dom, route); apply(dom, route);
+    const intro = dom.window.document.querySelector('.shop-intro');
+    assert.ok(intro.querySelector('a[href="/research-documentation/currency-and-order-totals"]'));
+    assert.equal(intro.querySelectorAll('[data-pure-currency-label]').length, 1);
+    const links = slug === 'supplies' ? ['/product/bac-3', '/product/bac-10', '/research-documentation/reference-material-certificate-values'] : ['/research-documentation/reading-a-coa'];
+    for (const href of links) assert.ok(intro.querySelector('a[href="' + href + '"]'));
+    dom.window.close();
+  }
 });

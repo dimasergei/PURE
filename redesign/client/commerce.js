@@ -36,7 +36,11 @@
   }
   function updateImage(image, product, variant) {
     if (!image) return;
-    if (variant.image) image.setAttribute('src', variant.image);
+    if (variant.image && image.getAttribute('src') !== variant.image) {
+      if (variant.srcset) image.srcset = variant.srcset;
+      else image.removeAttribute('srcset');
+      image.src = variant.image;
+    }
     image.alt = product.name + ' ' + variant.size + ' packaging';
   }
   function updateCard(card) {
@@ -292,6 +296,13 @@
   }
   const catalogGrid = $('#catalog-results');
   const catalogCards = catalogGrid ? $$('[data-shop-card]', catalogGrid) : [];
+  // Build the filter index once from visible copy and the shared variant data.
+  const catalogOrder = new Map(data.products.map((product, index) => [product.id, index]));
+  const searchTerms = new Map(catalogCards.map(card => {
+    const product = products.get(card.dataset.shopCard);
+    return [card, normalize([product?.name, card.dataset.shopCard, product?.group, card.dataset.pureGroup,
+      $('.card-desc', card)?.textContent, ...(product?.variants || []).map(variant => variant.size)].join(' '))];
+  }));
   // Keep the three static collections intact for browsing and filtering.
   // Explicit sorting compares the entire catalog, so it uses one flat grid.
   const sections = catalogGrid ? $$('[data-catalog-section]', catalogGrid).map(section => ({
@@ -309,8 +320,8 @@
     const sorted = catalogCards.slice().sort((a, b) => {
       const pa = products.get(a.dataset.shopCard), pb = products.get(b.dataset.shopCard);
       if (sort === 'name') return pa.name.localeCompare(pb.name);
-      if (sort === 'price' || sort === 'price-desc') return (Number(a.dataset.purePrice) - Number(b.dataset.purePrice)) * (sort === 'price' ? 1 : -1) || Number(a.dataset.pureOrder) - Number(b.dataset.pureOrder);
-      return Number(a.dataset.pureOrder) - Number(b.dataset.pureOrder);
+      if (sort === 'price' || sort === 'price-desc') return (Number(a.dataset.purePrice) - Number(b.dataset.purePrice)) * (sort === 'price' ? 1 : -1) || catalogOrder.get(pa.id) - catalogOrder.get(pb.id);
+      return catalogOrder.get(pa.id) - catalogOrder.get(pb.id);
     });
     const grouped = sections.length && sort === 'default';
     if (sections.length && !grouped && !sortedGrid) {
@@ -320,7 +331,7 @@
     }
     const active = document.activeElement;
     for (const card of sorted) {
-      card.hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(card.dataset.pureSearch, query);
+      card.hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(searchTerms.get(card), query);
       if (!card.hidden) shown += 1;
       const grid = grouped ? homes.get(card) : sortedGrid || catalogGrid;
       // A size change should not detach the focused control while browsing.

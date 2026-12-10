@@ -176,15 +176,6 @@
     if (!analyticsAllowed() || window['ga-disable-' + googleAnalyticsId]) return;
     gtag('event', name, { ...page, ...values });
   }
-  if (pagePath === '/local') {
-    window.addEventListener('pure:local-inquiry-success', event => {
-      const service = event.detail?.service;
-      if (!['pickup', 'delivery', 'question'].includes(service)) return;
-      // This event is emitted only after the contact endpoint confirms a saved
-      // request. Do not attach its identifier or any form fields.
-      recordPublicEvent('generate_lead', { lead_source: 'local_inquiry', service });
-    });
-  }
   if (pagePath === '/research-documentation' || pagePath.startsWith('/research-documentation/')) {
     window.addEventListener('click', event => {
       if (event.button && event.button !== 0) return;

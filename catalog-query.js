@@ -3,16 +3,18 @@
   const main = document.getElementById('pure-query-main');
   if (!main) return;
 
-  // Each preview opens the original URL supplied by the server-rendered row.
-  // A plain link to every sheet remains available alongside the preview.
+  // The server-rendered document and supplier link also work without scripting.
   main.addEventListener('click', event => {
     const button = event.target.closest('[data-preview-report]');
     if (!button) return;
-    const links = [...button.closest('td').querySelectorAll('a[href]')];
-    if (!links.length) return;
+    const cell = button.closest('td');
+    const source = cell.querySelector('a[href]');
+    const sheets = cell.querySelectorAll('.coa-image-sheets img');
+    if (!source && !sheets.length) return;
     const dialog = document.createElement('dialog');
     if (typeof dialog.showModal !== 'function') {
-      location.assign(links[0].href);
+      if (sheets.length) cell.querySelector('.coa-image-sheets').open = true;
+      else location.assign(source.href);
       return;
     }
     dialog.className = 'ap-coa-dialog';
@@ -21,7 +23,8 @@
     bar.className = 'ap-coa-viewer-bar';
     const heading = document.createElement('h2');
     heading.id = 'query-document-title';
-    heading.textContent = 'Report for ' + button.closest('tr').querySelector('th').innerText.replace(/\s+/g, ' ');
+    const labelCells = button.closest('tr').querySelectorAll('th a, th small');
+    heading.textContent = 'Report for ' + [...labelCells].map(label => label.textContent.trim()).join(' · ');
     const close = document.createElement('button');
     close.className = 'ap-button ap-button-small';
     close.type = 'button';
@@ -29,23 +32,19 @@
     close.addEventListener('click', () => dialog.close());
     bar.append(heading, close);
     dialog.append(bar);
-    const fallback = links[0].cloneNode(true);
-    fallback.className = 'ap-coa-viewer-context';
-    dialog.append(fallback);
-    if (links[0].textContent.startsWith('Report sheet')) {
+    if (source) {
+      const fallback = source.cloneNode(true);
+      fallback.className = 'ap-coa-viewer-context';
+      dialog.append(fallback);
+    }
+    if (sheets.length) {
       const pages = document.createElement('div');
       pages.className = 'ap-coa-image-pages';
-      for (const [i, link] of links.entries()) {
-        const image = document.createElement('img');
-        image.src = link.href;
-        image.alt = heading.textContent + ', sheet ' + (i + 1);
-        image.referrerPolicy = 'no-referrer';
-        pages.append(image);
-      }
+      for (const sheet of sheets) pages.append(sheet.cloneNode());
       dialog.append(pages);
     } else {
       const viewer = document.createElement('iframe');
-      viewer.src = links[0].href;
+      viewer.src = source.href;
       viewer.title = heading.textContent;
       viewer.referrerPolicy = 'no-referrer';
       dialog.append(viewer);

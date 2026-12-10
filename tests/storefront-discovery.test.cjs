@@ -29,7 +29,7 @@ test('the live storefront search finds carrier shipping, blends and every publis
     ['Tirzepatide vs Retatrutide','/research-documentation/tirzepatide-vs-retatrutide'],
     ['measurement uncertainty','/research-documentation/measurement-uncertainty-and-detection-limits'],['research studies','/research-documentation/reading-research-studies'],
     ['laboratory calculators','/research-tools'],['unit converter','/research-tools/unit-conversion'],['mass concentration','/research-tools/mass-concentration'],
-    ['molar concentration','/research-tools/molar-concentration'],['dilution calculator','/research-tools/dilution'],['scientific glossary','/research-glossary'],
+    ['peptide molecular weight','/research-tools/peptide-molecular-weight'],['molar concentration','/research-tools/molar-concentration'],['dilution calculator','/research-tools/dilution'],['scientific glossary','/research-glossary'],
     ['learning questions','/faq#learning-questions'],['COA worksheet','/downloads/research/coa-review-worksheet.html'],['supplier worksheet','/downloads/research/supplier-comparison-worksheet.html']
   ]);
   for(const [query,route] of queries){

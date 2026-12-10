@@ -16,7 +16,7 @@ const {buildResearchTools} = require('../scripts/research-tools-build.cjs');
 const {buildAddedPages} = require('../scripts/additive-storefront.cjs');
 const {publishPublicAnalytics} = require('../scripts/publish-storefront-metadata.cjs');
 const {buildHeadSEO} = require('../seo-build.cjs');
-const routing = require('../vercel.json');
+const routing = require('../redesign/native-vercel.json');
 const root = path.join(__dirname, '..');
 const pages = [...documentationPages, glossary, ...toolPages];
 
@@ -44,10 +44,10 @@ test('resource library is crawlable first and filters progressively without hidi
   dom.window.eval(fs.readFileSync(path.join(root,'resource-browser.js'),'utf8'));
   assert.equal(doc.querySelector('[data-resource-controls]').hidden,false);
   doc.querySelector('[data-resource-category="tools"]').click();
-  assert.equal(cards.filter(card => !card.hidden).length,4);
+  assert.equal(cards.filter(card => !card.hidden).length,tools.length);
   assert.equal(doc.querySelector('[data-resource-category="tools"]').getAttribute('aria-pressed'),'true');
   const input=doc.querySelector('[data-resource-query]');
-  input.value='molar'; input.dispatchEvent(new dom.window.Event('input'));
+  input.value='molar concentration'; input.dispatchEvent(new dom.window.Event('input'));
   assert.equal(cards.filter(card => !card.hidden).length,1);
   assert.ok(cards.find(card => !card.hidden).querySelector('a[href="/research-tools/molar-concentration"]'));
   input.value='no such material phrase'; input.dispatchEvent(new dom.window.Event('input'));
@@ -60,6 +60,7 @@ test('resource library is crawlable first and filters progressively without hidi
 
 test('tool pages publish equations, examples, assumptions and safely disabled accessible forms', t => {
   const expected = {
+    'peptide-molecular-weight':['sequence'],
     'unit-converter':['dimension','value','fromUnit','toUnit'],
     'mass-concentration':['mass','massUnit','volume','volumeUnit','outputUnit'],
     'molar-concentration':['mass','massUnit','molarMass','volume','volumeUnit','outputUnit'],

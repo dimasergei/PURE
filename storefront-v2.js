@@ -534,6 +534,7 @@
    ['Carrier shipping in Waterloo Region','/local','Waterloo Kitchener Cambridge shipping carrier postal code rates'],
    ['Research resources and guides','/research-documentation','research documentation guides learning comparisons laboratory blog articles education'],
    ['Laboratory calculators','/research-tools','laboratory calculators tools mass volume concentration molar dilution units'],
+   ['Peptide molecular weight calculator','/research-tools/peptide-molecular-weight','peptide sequence molecular weight average residue mass calculator'],
    ['Mass and volume unit converter','/research-tools/unit-conversion','convert conversion grams milligrams micrograms nanograms litres millilitres microlitres mg ug mL uL'],
    ['Mass concentration calculator','/research-tools/mass-concentration','mass concentration calculator mg/mL g/L micrograms final volume'],
    ['Molar concentration calculator','/research-tools/molar-concentration','molar molarity concentration calculator molar mass mol/L mM uM'],

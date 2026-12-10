@@ -4,6 +4,7 @@
 // The package remains an immutable input; current commerce and native policy
 // content are merged by their respective integration modules.
 const path = require('node:path');
+const { editions } = require('./scientific-editions.cjs');
 
 const canonicalOverrides = Object.freeze({
   '/collections/metabolic-signalling': '/shop/metabolic-research',
@@ -46,7 +47,7 @@ const resourceLinks = list => `<nav class="ed-links" aria-label="Related practic
 const guideEnhancements = Object.freeze({
   'currency-and-order-totals': {
     heading: 'Keep a dated comparison record',
-    body: () => `<p>Record the date, currency, exact labelled size, vial count, merchandise subtotal, discount basis, shipping and any optional charges. Compare the delivered totals for the same destination and quantity. A currency conversion does not make different vial sizes or price bases equivalent.</p>${resourceLinks([[resources.supplierWorksheet, 'Supplier comparison worksheet'], ['/commercial-terms', 'Current checkout terms']])}`
+    body: () => `<p>Canadian visits normally display CAD and visits identified in the United States display USD. CAD is the fallback when the visitor’s location is unknown. A dollar sign alone leaves the currency ambiguous. Record the currency code, exact labelled size, quantity, merchandise subtotal after discounts, shipping and any optional charges. The destination determines which carrier services can be quoted. Check the selected payment method’s currency and final payable amount before payment.</p><p>PURE ships from Waterloo, Ontario. When comparing an order delivered in Canada with one delivered to the United States, keep each destination, quote date and currency beside its total. A conversion cannot make different package sizes or shipping services equivalent. The <a href="/shipping-policy">shipping policy</a> explains current terms for carrier delivery.</p>${resourceLinks([[resources.supplierWorksheet, 'Supplier comparison worksheet'], ['/commercial-terms', 'Current checkout terms']])}`
   },
   'compare-price-per-milligram': {
     heading: 'Keep the numerator and denominator visible',
@@ -70,7 +71,7 @@ const guideEnhancements = Object.freeze({
   },
   'how-manufacturing-origin-appears-in-peptide-records': {
     heading: 'Keep fulfillment origin separate from manufacture',
-    body: () => `<p>PURE prepares and fulfills orders from Waterloo, Ontario. A dispatch location identifies where an order is fulfilled; it does not establish where a material was synthesized, filled, tested or released. Record each named organization and activity separately and request the corresponding source document when manufacturing origin is a purchasing requirement.</p>${resourceLinks([['/about', 'PURE business and fulfillment information'], [resources.supplierWorksheet, 'Record supplier observations']])}`
+    body: () => `<p>PURE ships orders from Waterloo, Ontario. A dispatch location identifies where an order is fulfilled; it does not establish where a material was synthesized, filled, tested or released. Record each named organization and activity separately and request the corresponding source document when manufacturing origin is a purchasing requirement.</p>${resourceLinks([['/about', 'PURE business and fulfillment information'], [resources.supplierWorksheet, 'Record supplier observations']])}`
   }
 });
 
@@ -93,6 +94,55 @@ function appendSection(document, main, id, title, body, className = 'ed-box') {
   const article = main.querySelector('.ed-article');
   if (article) article.append(section);
   else (main.querySelector('.ed-page,.svc,.merch-page') || main).append(section);
+  return true;
+}
+
+function applyScientificEdition(document, main, edition) {
+  if (!appendSection(document, main, 'scientific-case-study', edition.heading, edition.body)) return false;
+  document.title = edition.title;
+  document.head.querySelector('meta[name="description"]').content = edition.description;
+  const credit = document.createElement('p');
+  credit.className = 'ed-topic';
+  credit.dataset.editorialReview = '';
+  credit.innerHTML = `Materially reviewed <time datetime="${edition.reviewed}">${edition.reviewed}</time> by PURE editorial. <a href="/corrections-policy">Corrections and source updates</a>.`;
+  main.querySelector('[data-editorial-section="scientific-case-study"]').append(credit);
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    const data = JSON.parse(script.textContent);
+    const nodes = Array.isArray(data) ? data : data['@graph'] || [data];
+    for (const node of nodes.filter(item => [item['@type']].flat().includes('Article'))) {
+      node.dateModified = edition.reviewed;
+      node.description = edition.description;
+      node.citation = [...new Set([...(node.citation || []), ...edition.citations])];
+      node.author = { '@type': 'Organization', name: 'PURE', url: 'https://getpurelabs.com/about' };
+    }
+    script.textContent = JSON.stringify(data);
+  }
+  return true;
+}
+
+const collectionCopy = {
+  '/shop/research-peptides': {
+    title: 'Research Peptides by Compound and Vial Size | PURE',
+    description: 'Compare research peptides by named compound and labelled vial size. Follow available supplier reports and check the sample identifiers before matching a lot.',
+    intro: 'Compare each compound by its name and labelled vial size. In the supplier report, check which sample was tested and which property was measured.',
+    detail: 'For a label-to-report comparison, use the <a href="/research-documentation/reading-a-coa">peptide certificate of analysis guide</a>. A posted supplier report applies to the sample identified by its issuer.'
+  },
+  '/shop/supplies': {
+    title: 'Laboratory Supplies and Reconstitution Solution Sizes | PURE',
+    description: 'Compare 3 mL and 10 mL laboratory reconstitution solutions by labelled volume. Check each listing for its current availability, item details and shipping options.',
+    intro: 'Compare reconstitution solutions by labelled volume. Open the 3 mL or 10 mL listing to check the item details and current availability.',
+    detail: 'The <a href="/product/bac-3">3 mL solution</a> and <a href="/product/bac-10">10 mL solution</a> have separate catalog entries. For an assigned reference value or measurement uncertainty, see <a href="/research-documentation/reference-material-certificate-values">how to read a reference-material certificate</a>.'
+  }
+};
+
+function applyCollectionCopy(document, main, copy) {
+  const intro = main.querySelector('.shop-intro');
+  if (!intro || intro.hasAttribute('data-editorial-collection')) return false;
+  intro.dataset.editorialCollection = '';
+  document.title = copy.title;
+  document.head.querySelector('meta[name="description"]').content = copy.description;
+  intro.querySelector('h1 + p').textContent = copy.intro;
+  intro.querySelector('details p').innerHTML = copy.detail + ' Prices are shown in <span data-pure-currency-label>CAD</span> for your location. See <a href="/research-documentation/currency-and-order-totals">Canadian and US currency and shipping comparisons</a>.';
   return true;
 }
 
@@ -176,6 +226,8 @@ function transformEditorial({ document, route, root, manifest }) {
   }
 
   const slug = route.startsWith('/research-documentation/') ? route.slice('/research-documentation/'.length) : '';
+  if (collectionCopy[route] && applyCollectionCopy(document, main, collectionCopy[route])) changes.push('collection-context');
+  if (editions[slug] && main.querySelector('.ed-article') && applyScientificEdition(document, main, editions[slug])) changes.push('material-scientific-review');
   if (guideEnhancements[slug] && main.querySelector('.ed-article')) {
     const addition = guideEnhancements[slug];
     if (appendSection(document, main, 'practical-review', addition.heading, addition.body())) changes.push('specific-evidence-review-addition');

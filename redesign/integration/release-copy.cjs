@@ -3,6 +3,8 @@
 // The portable demo keeps its own explanatory copy. Only the integrated
 // storefront uses these phrases, where the native PURE cart is available.
 const releaseText = new Map([
+  // ChEBI publishes oxidized NAD under its primary accession, with a literal colon.
+  ['https://www.ebi.ac.uk/chebi/CHEBI%3A7422', 'https://www.ebi.ac.uk/chebi/CHEBI:15846'],
   ['© 2026 PURE · Private preview', '© 2026 PURE'],
   ['Which currency does the catalogue show?', 'How do I see the price for a vial size?'],
   ['Catalogue prices in this preview are in US dollars. Each vial size displays its own price.', 'Select a size to see its price and currency. Your cart shows the subtotal for the quantity selected.'],

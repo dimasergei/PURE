@@ -169,15 +169,18 @@
     }
     frame = requestAnimationFrame(tick);
   }
+  const loops = document.querySelectorAll('.pure-site-announcement,.pure-ticker,.process-band,.location-slab,.close-cta');
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (entry.target === hero) heroVisible = entry.isIntersecting;
-      if (entry.target === result) resultVisible = entry.isIntersecting;
+      else if (entry.target === result) resultVisible = entry.isIntersecting;
+      else entry.target.toggleAttribute('data-pure-loop-offscreen', !entry.isIntersecting);
     }
     sync();
   });
   observer.observe(hero);
   observer.observe(result);
+  for (const loop of loops) observer.observe(loop);
   document.addEventListener('visibilitychange', sync);
   preference?.addEventListener?.('change', sync);
   window.addEventListener('pagehide', finish);

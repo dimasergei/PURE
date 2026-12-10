@@ -15,7 +15,10 @@ const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cad_cents;
 const thresholdLabel = '$' + threshold / 100;
-const report = id => reports.find(item => item.id === id)?.document_url;
+const report = id => {
+  const row = reports.find(item => item.id === id);
+  return row?.document_type === 'images' ? row.source_library_url : row?.document_url;
+};
 // Derive eligible services from the same rate calculator used by checkout.
 const freeServices = Object.fromEntries(['US', 'CA'].map(country => [country,
   Object.keys(zones[country]).filter(shipping => deliveryPricing.price(

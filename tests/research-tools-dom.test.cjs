@@ -13,6 +13,7 @@ const mass = () => input('mass', 'Mass') + select('massUnit', 'Mass unit', ['g',
 const volume = () => input('volume', 'Final solution volume') + select('volumeUnit', 'Volume unit', ['L', 'mL', 'uL'], 'mL');
 const form = (kind, controls) => `<form data-lab-tool="${kind}">${controls}<button type="submit" disabled>Calculate</button><button type="reset">Clear</button><div data-lab-error role="alert" hidden></div><div data-lab-result role="status" aria-live="polite" aria-atomic="true" hidden></div></form>`;
 const forms = {
+  'peptide-molecular-weight': form('peptide-molecular-weight', '<label>One-letter sequence<input name="sequence"></label>'),
   'unit-converter': form('unit-converter', select('dimension', 'Dimension', ['mass', 'volume'], 'mass') + input('value', 'Value') + select('fromUnit', 'From unit', ['g', 'mg', 'ug', 'ng'], 'mg') + select('toUnit', 'To unit', ['g', 'mg', 'ug', 'ng'], 'ug')),
   'mass-concentration': form('mass-concentration', mass() + volume() + select('outputUnit', 'Output unit', ['g/L', 'mg/mL', 'ug/mL', 'mg/L'], 'mg/mL')),
   'molar-concentration': form('molar-concentration', mass() + volume() + input('molarMass', 'Molar mass in g/mol') + select('outputUnit', 'Output unit', ['M', 'mM', 'uM', 'nM'], 'mM')),
@@ -132,6 +133,17 @@ test('calculator interaction does not use networking, storage, cookies or analyt
   assert.equal(result.hidden, false);
   fire(fields.namedItem('volume'), 'input');
   set({ volume: 0 }); submit();
+  assert.deepEqual(calls, []);
+});
+
+test('molecular weight calculations and validation keep the input local', async t => {
+  const {calls, set, submit, result, fields, fire, error} = await fixture(t, 'peptide-molecular-weight', {guardPrivacy: true});
+  set({sequence: 'GA'}); submit();
+  assert.match(result.textContent, /146\.1445 g\/mol/);
+  fire(fields.namedItem('sequence'), 'input');
+  set({sequence: 'B'}); submit();
+  assert.equal(result.hidden, true);
+  assert.match(error.textContent, /Ambiguous residues/);
   assert.deepEqual(calls, []);
 });
 

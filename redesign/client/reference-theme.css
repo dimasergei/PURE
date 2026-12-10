@@ -1,7 +1,7 @@
 /* Measured public design system. Current PURE content and commerce remain authoritative. */
 @font-face{font-family:Geist;src:url('/assets/pure-design/geist-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
 @font-face{font-family:'Geist Mono';src:url('/assets/pure-design/geist-mono-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
-@font-face{font-family:'Instrument Serif';src:url('/assets/pure-design/InstrumentSerif-Italic.ttf') format('truetype');font-style:italic;font-weight:400;font-display:swap}
+@font-face{font-family:'Instrument Serif';src:url('/assets/pure-design/fonts/instrument-serif-italic.4f7aacc18d491dea.woff2') format('woff2');font-style:italic;font-weight:400;font-display:swap}
 :root{
   --pure-site-font:Geist,Arial,sans-serif;--pure-site-heading-font:Geist,Arial,sans-serif;
   --pure-site-mono:'Geist Mono',ui-monospace,monospace;--pure-site-serif:'Instrument Serif',Georgia,serif;
@@ -371,6 +371,9 @@ html:not(.pure-motion-ready) .pure-ticker-group[aria-hidden=true]{display:none}
   .pure-motion-ready .pure-integrated-design .vial-light{animation:pure-vial-light 8.042s ease-in-out infinite}
   .pure-motion-ready .pure-integrated-design :is(.process-band,.location-slab,.close-cta):before{animation:pure-ambient-drift 24s ease-in-out infinite alternate}
   .pure-integrated-design .pure-motion-paused :is(.hero-vial,.hero-vial-reflection,.vial-light){animation-play-state:paused}
+  .pure-motion-ready [data-pure-loop-offscreen] .pure-ticker-track,
+  .pure-motion-ready [data-pure-loop-offscreen] .pure-notice-track,
+  .pure-motion-ready .pure-integrated-design :is(.process-band,.location-slab,.close-cta)[data-pure-loop-offscreen]::before{animation-play-state:paused!important}
   .pure-motion-ready .pure-ticker-track{animation:pure-ticker-move 50s linear infinite}
   .pure-integrated-design .collection-tile .collection-art img{scale:1;transition:transform 1.4s cubic-bezier(.16,1,.3,1)}
   .pure-integrated-design .collection-tile:hover .collection-art img{scale:1;transform:scale(1.04)}
