@@ -6,9 +6,10 @@ const path = require('node:path');
 const sharp = require('sharp');
 
 const mediaRoot = '/assets/pure-design';
-const catalogSizes = '(max-width: 560px) 44vw, (max-width: 920px) 30vw, (max-width: 1240px) 23vw, 280px';
-const detailSizes = '(max-width: 767px) calc(100vw - 32px), (max-width: 1199px) 44vw, 540px';
-const heroSizes = '(max-width: 480px) 46vw, (max-width: 850px) 60vw, 570px';
+// The labelled image occupies only part of the card or detail photograph frame.
+const catalogSizes = '(max-width: 959px) calc(28vw - 10px), (max-width: 1240px) 18vw, 180px';
+const detailSizes = '(max-width: 767px) clamp(194px, calc(59.5vw - 29px), 328px), (max-width: 1099px) 290px, 328px';
+const heroSizes = '(max-width: 360px) 100px, (max-width: 767px) min(170px, calc(23vw + 18px)), (max-width: 1099px) 385px, 520px';
 const catalogWidths = [96, 240, 480, 800];
 const heroWidths = [240, 480];
 const webp = {quality: 86, alphaQuality: 100, effort: 4};
@@ -61,7 +62,9 @@ function optimizeImages(document, candidates) {
   }
   const roots = [document, ...Array.from(document.querySelectorAll('template#search-product-cards'), node => node.content)];
   for (const root of roots) {
-    for (const image of root.querySelectorAll('.product-image img')) setImage(image, catalogSizes);
+    for (const image of root.querySelectorAll('.product-image img')) {
+      setImage(image, image.getAttribute('loading') === 'lazy' ? 'auto, ' + catalogSizes : catalogSizes);
+    }
     for (const image of root.querySelectorAll('.size-gallery img')) setImage(image, '48px');
     for (const image of root.querySelectorAll('.detail-image img')) {
       setImage(image, detailSizes);
