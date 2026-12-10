@@ -147,9 +147,10 @@ async def run_case(pw, engine, origin, output, baseline):
             assert await page.locator("[data-shop-card]:visible").count() == 45
             assert await page.locator("#catalog-count").get_attribute("aria-live") == "polite"
             await expect(search).to_be_focused()
+        await search.fill("BPC.157 5 mg")
         await page.keyboard.press("Tab")
         await search.focus()
-        await search.scroll_into_view_if_needed()
+        await search.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
         await page.screenshot(path=output / (engine + "-catalog-focus.png"), animations="disabled")
         result["search_focus_visible"] = await search.evaluate(
             "e=>e===document.activeElement && e.matches(':focus-visible')"
