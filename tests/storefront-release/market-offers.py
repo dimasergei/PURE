@@ -11,7 +11,7 @@ import json
 import os
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from playwright.async_api import async_playwright
 
@@ -54,6 +54,7 @@ async def measure(ctx, base, market, product, variant, sem):
         try:
             response = await page.goto(base + location, wait_until="load", timeout=45000)
             assert response.status == 200, response.status
+            assert "noindex" in (response.headers.get("x-robots-tag") or "").lower(), location
             original = await page.evaluate(READ, await response.text())
             await page.evaluate("async () => { await window.AltaLocale?.ready; }")
             hydrated = await page.evaluate(READ, None)
@@ -63,7 +64,9 @@ async def measure(ctx, base, market, product, variant, sem):
             assert s["size"] == size and s["market"] == currency and s["label"] == currency, s
             assert s["currency"] == currency and s["availability"] == "https://schema.org/InStock" and s["controls"], s
             assert s["canonical"] == "https://getpurelabs.com" + path, s
-            assert urlparse(s["url"]).path == path, s["url"]
+            offer_url = urlparse(s["url"])
+            assert offer_url.netloc == "getpurelabs.com" and offer_url.path == path, s["url"]
+            assert parse_qs(offer_url.query).get("size") == [size], s["url"]
             displayed = cents(s["textPrice"].replace(",", "").replace("$", "").strip())
             assert displayed == cents(s["price"]), s
             quote = await ctx.request.post(base + "/api/customer-config?checkout=cart", data={
