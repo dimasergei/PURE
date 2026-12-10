@@ -12,10 +12,10 @@ const logoSource = require('node:fs').readFileSync(require('node:path').join(__d
 const logoBars = logoSource.match(/<g\s[^>]+>[\s\S]+?<\/g>/)?.[0];
 if (!logoBars || (logoBars.match(/<rect /g)||[]).length !== 3) throw Error('PURE master mark must contain three bars.');
 const mark = '<svg class="pure-site-mark" viewBox="6 7 20 18" width="20" height="18" aria-hidden="true" focusable="false">'+logoBars.replace('fill="#fff"','fill="currentColor"')+'</svg>';
-const cosmeticPaths = new Set(require('../../data/pure-cosmetics.json').map(item=>'/assortment/'+item.id));
+const {categories, shopSheet} = require('../../shop-navigation.cjs');
 const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home">${mark}<img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
 const groups = [
-  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/collections/finished-cosmetics','Cosmetic Peptides'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale'],['/payment-options','Payment options']]],
+  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/volume-pricing','Volume Pricing'],['/gift-cards','Gift Cards'],['/subscribe-and-save','Subscribe & Save'],['/memberships','Memberships'],['/partner-program','Partner Program'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
   ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
   ['Help', [['/about','About PURE'],['/contact','Contact'],['/locations','Canadian delivery'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
@@ -25,24 +25,11 @@ function megaColumn(title, links) {
   return `<div><p class="pure-site-mega-heading">${esc(title)}</p>${links.map(([href,label,note,image])=>`<a href="${href}"${image?' class="pure-site-mega-category"':''}>${image?`<img src="${assetRoot}/${image}" alt="" width="56" height="56" loading="lazy"><span>`:''}${esc(label)}${note?`<small>${esc(note)}</small>`:''}${image?'</span>':''}</a>`).join('')}</div>`;
 }
 function shopMenu() {
-  return `<div class="pure-site-mega-grid">${megaColumn('Research Peptides',[
-    ['/shop/tissue-research','Recovery','BPC-157, TB-500 and blends','area-1.webp'],
-    ['/shop/metabolic-research','Metabolic & Endocrine','Metabolic signalling research','area-2.webp'],
-    ['/collections/cellular-ageing-research','Longevity','Cellular ageing research','area-3.webp'],
-    ['/shop/cellular-research','Cellular Repair','NAD+, MOTS-C and SS-31','area-4.webp'],
-    ['/shop/neuroscience-research','Neurobiology','Selank, Semax and DSIP','area-5.webp']
-  ])}${megaColumn('Collections',[
-    ['/shop/research-peptides','All research peptides'],['/shop/blends','Research blends'],
-    ['/shop/growth-hormone-research','Growth hormone research'],['/shop/endocrine-research','Endocrine research'],
-    ['/skin-research','Skin research'],['/shop/supplies','Laboratory supplies'],['/collection-directory','Collection directory'],
-    ['/bulk-orders','Wholesale'],['/partner-program','Partner program']
-  ])}<div class="pure-mega-care">${megaColumn('Cosmetic Peptides',[
-    ['/collections/face-care','Face','Serums and moisturizer','7368e610a91ccbe0.webp'],
-    ['/collections/body-care','Body','Lotion, balm and cream','9ebcdbcb821234fb.webp'],
-    ['/collections/hair-care','Hair & scalp','Shampoo, conditioner and serum','d5f42c9260aee701.webp']
-  ])}<div class="pure-mega-care-links">
-    <a href="/collections/finished-cosmetics">All cosmetic peptides</a><a href="/volume-pricing">Volume pricing</a><a href="/subscribe-and-save">Subscription</a><a href="/coas">Lab results</a>
-  </div></div><a class="pure-site-mega-feature" href="/research-documentation"><img src="${brandedVial}" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
+  const rows = categories.map(([href,label,file]) => `<a class="pure-site-mega-category" href="${href}"><img src="/assets/products-pure/${file}" alt="" width="56" height="56" loading="lazy"><span>${esc(label)}</span></a>`);
+  const column = (label, links) => `<div><p class="pure-site-mega-heading">${label}</p>${links.join('')}</div>`;
+  return `<div class="pure-site-mega-grid">${column('Research Peptides', rows.slice(0,4))}${column('Browse the catalog', rows.slice(4))}${megaColumn('Ordering',[
+    ['/shop/research-peptides','All research peptides'],['/shop/supplies','Laboratory supplies'],['/volume-pricing','Volume Pricing'],['/gift-cards','Gift Cards'],['/subscribe-and-save','Subscribe & Save'],['/partner-program','Partner Program'],['/collection-directory','Collection directory']
+  ])}<a class="pure-site-mega-feature" href="/research-documentation"><img src="${brandedVial}" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
   <div class="pure-shop-menu-foot"><a href="/shop">Shop all products</a><a href="/shipping-policy">Shipping</a><a href="/contact">Contact</a></div>`;
 }
 function resourceMenu() {
@@ -55,9 +42,8 @@ function resourceMenu() {
 
 function header(route, mainId = 'view') {
   let section=route;
-  if (cosmeticPaths.has(route) || /^\/collections\/(?:face-care|body-care|hair-care|skincare-assortment|cosmetic-appearance|scalp-care|skin-care-formats)$/.test(route)) section='/collections/finished-cosmetics';
-  else if (/^\/shop\/(?:.*-research|research-peptides)$/.test(route) || route==='/skin-research') section='/shop/research-peptides';
-  else if (/^\/(?:product|shop|assortment|collections)\//.test(route) && route!=='/collections/finished-cosmetics') section='/shop';
+  if (/^\/shop\/(?:.*-research|research-peptides)$/.test(route) || route==='/skin-research') section='/shop/research-peptides';
+  else if (/^\/(?:product|shop|collections)\//.test(route)) section='/shop';
   else if (/^\/research-(?:documentation|tools|glossary)/.test(route)) section='/research-documentation';
   const current = value => route === value ? ' aria-current="page"' : section===value ? ' aria-current="location"' : '';
   return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
@@ -71,20 +57,19 @@ function header(route, mainId = 'view') {
   </div>
   <header class="pure-site-header" data-pure-site-header lang="en-CA">
     <div class="pure-site-container pure-site-header-row">${brand}
-      <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-nav" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-mobile-menu" aria-haspopup="dialog" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
         <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
           <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
         <a href="/shop/research-peptides"${current('/shop/research-peptides')}>Research Peptides</a>
-        <a href="/collections/finished-cosmetics"${current('/collections/finished-cosmetics')}>Cosmetic Peptides</a>
         <a class="pure-pricing-link" data-saving="60%" aria-label="Volume Pricing, up to 60% off the bulk list" href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
         <a href="/coas"${current('/coas')}>Lab Results</a>
-        <a href="/bulk-orders"${current('/bulk-orders')}>Wholesale</a>
         <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
           <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${resourceMenu()}</div></div>
         <a href="/faq"${current('/faq')}>FAQ</a>
         <a href="/contact"${current('/contact')}>Contact</a>
       </nav>
+      ${shopSheet('pure-site-mobile-menu')}
       <div class="pure-site-actions">
         <a class="pure-site-shop-all" href="/shop">Shop all</a>
         <button type="button" class="pure-site-icon" data-pure-search-toggle aria-label="Search PURE" aria-controls="pure-site-search" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
@@ -108,7 +93,7 @@ function footer(showProfiles) {
       <div><h2>Research updates</h2><p>Follow new guides and revisions in your feed reader.</p><a href="/research-guides.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a></div>
       <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
     </div>
-    <div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
+    <div class="pure-site-footer-intro">${brand}<p>Research peptides and laboratory supplies.</p></div>
     <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><a href="/research-guides.xml">Research RSS feed</a>${social}</section></div>
     <div class="pure-site-footer-legal"><p>Research peptides and laboratory supplies are for laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
   </div></footer>`;
@@ -124,9 +109,16 @@ function installShell(document, route, {native = false} = {}) {
     for (const dialog of previous.querySelectorAll('dialog')) document.body.append(dialog);
     previous.remove();
   }
+  document.querySelectorAll('#ap-mobile-menu,dialog.pure-shop-sheet').forEach(sheet=>sheet.remove());
   for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
   main.insertAdjacentHTML('afterend',footer(!native));
+  for (const [selector, markup] of [
+    ['link[href^="/storefront-navigation.css"]', '<link rel="stylesheet" href="/storefront-navigation.css">'],
+    ['script[src^="/storefront-navigation.js"]', '<script defer src="/storefront-navigation.js"></script>']
+  ]) {
+    if (!document.querySelector(selector)) document.head.insertAdjacentHTML('beforeend', markup);
+  }
   // The retained planner opens the native drawer through this header selector.
   // Keep its contract on that route without restoring the legacy header layout.
   if (native && route === '/subscribe-and-save') document.querySelector('.pure-site-header').classList.add('ap-header');
@@ -142,9 +134,11 @@ function installShell(document, route, {native = false} = {}) {
     link.replaceWith(button);
   }
   document.body.classList.add(native ? 'pure-integrated-native' : 'pure-integrated-design');
-  if (!document.querySelector('link[data-pure-font-preload]')) {
+  const existingFontPreload=document.querySelector('link[data-pure-font-preload]');
+  if (existingFontPreload) existingFontPreload.setAttribute('as','font');
+  else {
     const preload = document.createElement('link');
-    preload.rel = 'preload'; preload.as = 'font'; preload.type = 'font/woff2';
+    preload.rel = 'preload'; preload.setAttribute('as','font'); preload.type = 'font/woff2';
     preload.href = assetRoot + '/geist-latin.woff2'; preload.crossOrigin = 'anonymous';
     preload.setAttribute('data-pure-font-preload',''); document.head.append(preload);
   }

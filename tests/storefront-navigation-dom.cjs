@@ -3,18 +3,33 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {JSDOM}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const checkedIntegratedPages=new Set();
+const {assetVersions,navigationFiles}=require('../lib/storefront-asset-versions.cjs');
+const expectedAssets=assetVersions(path.join(__dirname,'../public-build'),navigationFiles);
+function assertNavigationAssets(document,file){
+ for(const [url,hash] of expectedAssets){
+  const attribute=url.endsWith('.css')?'href':'src';
+  const tags=document.querySelectorAll('['+attribute+'^="'+url+'"]');
+  assert.equal(tags.length,1,file+' emits one '+url);
+  assert.equal(tags[0].getAttribute(attribute),url+'?v='+hash,file+' fingerprints actual published '+url);
+ }
+}
+for(const file of ['public-build/storefront-v2.html','lib/public-catalog-shell.html']){
+ const dom=new JSDOM(read(file));
+ try{assertNavigationAssets(dom.window.document,file);}finally{dom.window.close();}
+}
 function assertIntegratedNavigation(page,file){
  const w=page.window,d=w.document,header=d.querySelector('[data-pure-site-header]');
  assert.ok(header,file+' emits the integrated shared header');
+ assertNavigationAssets(d,file);
  if(checkedIntegratedPages.has(file))return;
  assert.equal(d.querySelectorAll('[data-pure-site-header]').length,1,file);
  const nav=header.querySelector('#pure-site-nav');
  assert.ok(nav,file+' has its primary navigation');
  assert.deepEqual([...nav.querySelectorAll(':scope > a,:scope > .pure-site-nav-group > a')].map(a=>[a.textContent,a.getAttribute('href')]),[
-  ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Cosmetic Peptides','/collections/finished-cosmetics'],['Volume Pricing','/volume-pricing'],
-  ['Lab Results','/coas'],['Wholesale','/bulk-orders'],['Resources','/research-documentation'],['FAQ','/faq'],['Contact','/contact']
+  ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Volume Pricing','/volume-pricing'],
+  ['Lab Results','/coas'],['Resources','/research-documentation'],['FAQ','/faq'],['Contact','/contact']
  ],file);
- for(const href of ['/testing-process','/shipping-policy','/bulk-orders'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);
+ for(const href of ['/testing-process','/shipping-policy','/volume-pricing'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);
  assert.ok(nav.querySelector('a[href="/research-documentation"]'),file+' links to Resources');
  for(const href of ['/research-tools','/research-glossary','/research-documentation#worksheets','/faq'])assert.ok(header.querySelector('#pure-site-resource-menu a[href="'+href+'"]'),file+' links to '+href);
  assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account',file+' retains the native account destination');
@@ -39,24 +54,28 @@ function assertIntegratedNavigation(page,file){
  const searchToggle=header.querySelector('[data-pure-search-toggle]');
  const query=d.getElementById('pure-site-query');
  const escape=()=>d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
- assert.equal(menuToggle.getAttribute('aria-controls'),nav.id,file);
+ const sheet=d.getElementById(menuToggle.getAttribute('aria-controls'));
+ assert.equal(sheet.tagName,'DIALOG',file);
  assert.equal(menuToggle.getAttribute('aria-expanded'),'false',file);
- assert.equal(nav.classList.contains('is-open'),false,file);
+ assert.equal(sheet.open,false,file);
  assert.equal(resourceMenu.hidden,true,file);
  assert.equal(shopMenu.hidden,true,file);
  assert.equal(search.hidden,true,file);
  menuToggle.click();
- assert.equal(nav.classList.contains('is-open'),true,file+' opens the mobile navigation');
+ assert.equal(sheet.open,true,file+' opens the mobile navigation');
  assert.equal(menuToggle.getAttribute('aria-label'),'Close navigation',file);
  assert.equal(menuToggle.getAttribute('aria-expanded'),'true',file);
- resourceToggle.click();
- assert.equal(resourceMenu.hidden,false,file+' expands learning resources');
- assert.equal(resourceToggle.getAttribute('aria-expanded'),'true',file);
- shopToggle.click();
- assert.equal(shopMenu.hidden,false,file);
- assert.equal(resourceMenu.hidden,true,file+' allows one submenu at a time');
- shopMenu.querySelector('a').focus();escape();
- assert.equal(nav.classList.contains('is-open'),false,file+' Escape closes mobile navigation');
+ assert.equal(d.activeElement,sheet.querySelector('[data-mobile-menu-close]'),file+' focuses close');
+ assert.ok(d.documentElement.classList.contains('pure-sheet-open'),file+' locks the page');
+ const focusables=sheet.querySelectorAll('a[href],button');
+ const last=focusables[focusables.length-1];
+ last.focus(); last.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
+ assert.equal(d.activeElement,focusables[0]);
+ d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));
+ assert.equal(d.activeElement,last);
+ escape();
+ assert.equal(sheet.open,false,file+' Escape closes the sheet');
+ assert.equal(d.documentElement.classList.contains('pure-sheet-open'),false,file+' unlocks the page');
  assert.equal(menuToggle.getAttribute('aria-label'),'Open navigation',file);
  assert.equal(menuToggle.getAttribute('aria-expanded'),'false',file);
  assert.equal(shopMenu.hidden,true,file);
@@ -67,11 +86,11 @@ function assertIntegratedNavigation(page,file){
  assert.equal(resourceMenu.hidden,true,file);
  assert.equal(resourceToggle.getAttribute('aria-expanded'),'false',file);
  assert.equal(d.activeElement,resourceToggle,file+' Escape restores submenu focus');
- menuToggle.click();resourceToggle.click();searchToggle.click();
+ resourceToggle.click();searchToggle.click();
  assert.equal(search.hidden,false,file+' opens search');
  assert.equal(searchToggle.getAttribute('aria-expanded'),'true',file);
  assert.equal(d.activeElement,query,file+' search receives focus');
- assert.equal(nav.classList.contains('is-open'),false,file+' search closes mobile navigation');
+ assert.equal(sheet.open,false,file+' search closes mobile navigation');
  assert.equal(resourceMenu.hidden,true,file+' search closes other disclosures');
  assert.equal(search.querySelector('form').getAttribute('action'),'/search',file);
  assert.equal(search.querySelector('form').method,'get',file);
@@ -82,8 +101,8 @@ function assertIntegratedNavigation(page,file){
  searchToggle.click();header.querySelector('[data-pure-search-close]').click();
  assert.equal(search.hidden,true,file+' close button dismisses search');
  assert.equal(d.activeElement,searchToggle,file+' close button restores focus');
- menuToggle.click();resourceToggle.click();d.body.click();
- assert.equal(nav.classList.contains('is-open'),false,file+' outside click dismisses navigation');
+ menuToggle.click();sheet.dispatchEvent(new w.MouseEvent('click',{clientX:500,bubbles:true}));
+ assert.equal(sheet.open,false,file+' outside click dismisses navigation');
  assert.equal(resourceMenu.hidden,true,file+' outside click dismisses the submenu');
  assert.deepEqual(requests,[{url:'/assets/pure-design/search-index.json',credentials:'same-origin'}],file+' search uses only its isolated public index');
  assert.deepEqual(errors,[],file+' navigation has no DOM errors');
@@ -93,8 +112,8 @@ function assertIntegratedNavigation(page,file){
 // The actual published homepage is checked with the integrated contract below.
 const dom=new JSDOM(read('storefront-v2.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
 w.matchMedia=()=>({matches:true});w.eval(read('storefront-navigation.js'));
-const primaryLabels=['Products','Testing','Resources','Local','Bulk Orders'];
-const mobileLabels=[...primaryLabels,'Contact Us','Partner'];
+const primaryLabels=['Products','Testing','Resources','Shipping','Volume Pricing'];
+const categoryLabels=['Recovery','Metabolic & Endocrine','Longevity','Cellular Repair','Neurobiology','Reconstitution Solution','Best Sellers','Research Blends'];
 const accountLabels=['Overview','Orders','Track','Profile'];
 const labels=(root,selector='a')=>[...root.querySelectorAll(selector)].map(node=>node.textContent);
 const nav=d.querySelector('#ap-nav'),panel=d.querySelector('#ap-account-menu');
@@ -143,9 +162,9 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
  const menu=d.getElementById('ap-mobile-menu'),toggle=d.querySelector('[aria-controls="ap-mobile-menu"]');
  assert.equal(menu.open,false,file);
  assert.equal(toggle.getAttribute('aria-expanded'),'false',file);
- assert.deepEqual(labels(menu.querySelector('nav')),mobileLabels,file);
- assert.deepEqual(labels(menu.querySelector('.ap-mobile-menu-account')),accountLabels,file);
- assert.ok(menu.querySelector('.ap-mobile-menu-account a[href="/track-order"]'),file);
+ assert.deepEqual(labels(menu.querySelector('.pure-shop-sheet-grid')),categoryLabels,file);
+ assert.ok(menu.querySelector('a[href="/my-account"]'),file);
+ assert.ok(menu.querySelector('a[href="/track-order"]'),file);
  assert.equal(menu.querySelector('[data-currency-select]'),null,file);
  toggle.click();
  assert.equal(menu.open,true,file);

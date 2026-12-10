@@ -12,7 +12,7 @@ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const retired=/additional free|5%.*bank/i;
 const shells=new Map();
 require('node:vm').runInNewContext(read('site-build.cjs'),{
- require:name=>name==='node:fs'?{readFileSync:file=>shells.get(file)??read(file),writeFileSync:(file,value)=>shells.set(file,value)}:require(name),
+ require:name=>name==='node:fs'?{readFileSync:file=>shells.get(file)??read(file),writeFileSync:(file,value)=>shells.set(file,value)}:require('node:module').createRequire(require.resolve('../site-build.cjs'))(name),
  console:{log(){}}
 },{filename:'site-build.cjs',timeout:1000});
 function referenceSource(file,scope,anchor){
@@ -136,7 +136,7 @@ test('homepage adds verified ratings with the incentive disclosure only when at 
    assert.equal(row.querySelectorAll('.nl-trust-check').length,3);
    const rating=row.querySelector('.nl-trust-rating');
    if(expected){
-    assert.ok(rating.textContent.includes(expected));
+    assert.ok(rating.textContent.includes('Storewide · '+expected));
     assert.equal(rating.querySelector('small').textContent,'Review credit offered');
    }else assert.equal(rating,null);
   }finally{await f.close();}
@@ -294,7 +294,7 @@ test('product page shows only Subscribe & Save and bulk savings paths, with regu
   assert.equal(offers.length,2);
   assert.match(offers[0].getAttribute('href'),/^\/subscribe-and-save\?product=/);
   assert.match(offers[0].textContent,/SUBSCRIBE & SAVE/);
-  assert.match(offers[1].getAttribute('href'),/^\/bulk-orders\?product=retatrutide/);
+  assert.match(offers[1].getAttribute('href'),/^\/volume-pricing\?product=retatrutide/);
   assert.match(offers[1].textContent,/Save up to 60%/);
   const price=product.variants[0].price;
   const input=d.querySelector('#ap-detail-quantity');
@@ -364,11 +364,11 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
   assert.equal(draft()[0].qty,11);assert.equal(summary(),format(unit(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
-  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Total');
+  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Merchandise total');
   assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
   assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
-  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Free 2-Day Express Shipping');
-  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
+  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Carrier shipping');
+  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'Calculated at checkout');
   assert.doesNotMatch(summaryNode().textContent,/Your regular cart stays saved separately|U\.S\. orders after dispatch|Strengths of each product count together/);
   let input=card.querySelector('[data-bulk-id]');input.value='100';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(draft()[0].qty,100);assert.equal(summary(),format(unit(first)*100));
@@ -461,7 +461,7 @@ test('bulk order sheet tracks tier changes across strengths and restores the sam
   card.querySelectorAll('[data-action="bulk-size"]')[1].click();
   const chosen=d.querySelector('[data-bulk-product="'+id+'"]');
   chosen.querySelector('[data-delta="1"]').click();
-  assert.equal(chosen.querySelector('[data-bulk-photo-discount]').hidden,true,'the photo badge follows the selected strength only');
+  assert.equal(chosen.querySelector('[data-bulk-photo-discount]').textContent,'60% off bulk list','the badge and displayed prices use the combined compound tier');
   assert.match(bar.textContent,/50 units/);
   bar.click();
   assert.equal(sheet.open,true);assert.equal(bar.getAttribute('aria-expanded'),'true');

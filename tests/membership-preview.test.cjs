@@ -48,7 +48,7 @@ test('account navigation separates prepaid Membership from Subscription and mark
 test('site generation maintains authenticated membership routing and retires the old research pages',()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pure-membership-routing-'));
  try{
-  for(const file of ['site-build.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
+  for(const file of ['site-build.cjs','shop-navigation.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
   fs.mkdirSync(path.join(temp,'config'),{recursive:true});
   for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(temp,'config',file));
   const run=spawnSync(process.execPath,['site-build.cjs'],{cwd:temp,encoding:'utf8'});

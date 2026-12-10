@@ -189,8 +189,8 @@
     // Member Stack is a one-time paid member benefit; no separate plan or renewal is created.
     const cart=stack?window.AltaStore.normalizeLines(Array.isArray(stackDraft.lines)?stackDraft.lines:[]):bulk?window.AltaStore.normalizeLines(window.AltaStore.read('ap-bulk-draft-v2',[]),{bulk:true}):window.AltaStore?.cart||[];
     if(stack&&(cart.length!==4||new Set(cart.map(item=>item.id)).size!==4||cart.some(item=>item.qty!==1)))throw Error('Choose four different compounds in your Member Stack first.');
-   root.innerHTML='<div class="dc-topline"><a href="'+(stack?'/account/membership#member-stack':bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
-   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/bulk-orders':'/shop'));return;}
+   root.innerHTML='<div class="dc-topline"><a href="'+(stack?'/account/membership#member-stack':bulk?'/volume-pricing':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to Volume Pricing':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
+   if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Volume Pricing':'Shop products',bulk?'/volume-pricing':'/shop'));return;}
    await window.AltaLocale?.countryReady;
    const cosmetic=item=>!!window.PureCosmetics?.product(item.id);
    const cosmetics=!bulk&&!stack&&cart.some(cosmetic),research=!cosmetics||cart.some(item=>!cosmetic(item));
@@ -265,7 +265,7 @@
     const note=node('p','Bulk pricing applies to this order. Your regular cart stays saved for later.');
     root.querySelector('.dc-heading').append(note);
     aside.querySelector('h2').textContent='Bulk order summary';
-    const edit=link('Change quantities','/bulk-orders');
+    const edit=link('Change quantities','/volume-pricing');
     edit.className='ap-text-link';
     aside.insertBefore(edit,estimate);
    }
@@ -492,9 +492,14 @@
     const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'Total pending':'Total unavailable':recordMoney(r.total_cents,r.currency)),node('span',orderState(r)));
     head.append(left,right);card.append(head);
     const items=node('div');items.className='dc-clean-items';
+    const reviewable=new Set();
     for(const x of r.pricing?.lines||r.request_data?.items||[]){
      const item=node('div');item.append(node('span',(x.name||'Research item')+' · '+(x.size||'')+' × '+(x.qty||1)));
      if(Number.isSafeInteger(x.line_total_cents))item.append(node('strong',recordMoney(x.line_total_cents,r.currency)));
+     if(r.status==='delivered' && window.AltaStore?.product?.(x.id) && !reviewable.has(x.id)){
+      reviewable.add(x.id);
+      item.append(link('Review '+(x.name||'product'),'/account/purchases?product_review='+encodeURIComponent(x.id)));
+     }
      items.append(item);
     }if(items.childElementCount)card.append(items);
     const reports=shipmentCertificates(r);

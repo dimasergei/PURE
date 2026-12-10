@@ -135,38 +135,50 @@
   syncAll();
 })();
 
+// Pause the hero as soon as its pixels are off screen. Animate the sample only
+// on first entry and retain the verified static number for assistive technology.
 (() => {
-  const grid = document.getElementById('cosmetic-grid');
-  const toggle = document.querySelector('[data-care-expand]');
-  if (!grid || !toggle) return;
-  const buttons = Array.from(document.querySelectorAll('[data-care-group]'));
-  const cards = Array.from(grid.querySelectorAll('[data-cosmetic-product]'));
-  let group = '', expanded = false;
-  function update() {
-    let count = 0;
-    for (const card of cards) {
-      const match = !group || card.dataset.pureGroup === group;
-      if (match) count++;
-      card.hidden = !match || (!expanded && count > 4);
+  const hero = document.querySelector('.hero:has(#hero-plate)');
+  const result = document.querySelector('[data-sample-result]');
+  if (!hero || !result || typeof IntersectionObserver !== 'function') return;
+  const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const finalText = result.textContent;
+  const value = Number.parseFloat(finalText);
+  let heroVisible = true, resultVisible = false, shown = false, frame = 0;
+  function finish() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    result.textContent = finalText;
+    result.classList.remove('sample-enter');
+  }
+  function sync() {
+    hero.classList.toggle('hero-resting', !heroVisible || document.hidden || Boolean(preference?.matches));
+    if (!resultVisible || document.hidden || preference?.matches) {
+      finish();
+      return;
     }
-    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.careGroup===group)));
-    toggle.hidden = count <= 4;
-    toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent = expanded ? 'Show less' : 'Show all ' + count;
+    if (shown || !Number.isFinite(value) || typeof requestAnimationFrame !== 'function') return;
+    shown = true;
+    const start = performance.now();
+    result.classList.add('sample-enter');
+    function tick(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 850));
+      if (progress === 1) return finish();
+      result.textContent = (value * (1 - (1 - progress) ** 3)).toFixed(2) + '%';
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
   }
-  for(const button of buttons) {
-    button.parentElement.hidden = false;
-    button.addEventListener('click', () => {
-      group = button.dataset.careGroup;
-      expanded = false;
-      update();
-    });
-  }
-  toggle.addEventListener('click', () => {
-    expanded = !expanded;
-    update();
-    if (expanded) cards[4]?.querySelector('.product-body a')?.focus({preventScroll:true});
-    else grid.scrollIntoView({block:'start'});
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target === hero) heroVisible = entry.isIntersecting;
+      if (entry.target === result) resultVisible = entry.isIntersecting;
+    }
+    sync();
   });
-  update();
+  observer.observe(hero);
+  observer.observe(result);
+  document.addEventListener('visibilitychange', sync);
+  preference?.addEventListener?.('change', sync);
+  window.addEventListener('pagehide', finish);
 })();

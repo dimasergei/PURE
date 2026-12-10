@@ -35,6 +35,7 @@ function searchPage(t, desktop = false) {
     requests.push(url);
     return {ok: true, json: async () => index};
   };
+  w.eval(fs.readFileSync(require.resolve('../storefront-navigation.js'),'utf8'));
   w.eval(navigation);
   return {w, d, resize, requests};
 }
@@ -50,7 +51,7 @@ test('both search surfaces put the compound first for compact, spaced and hyphen
   for (const [term, expected] of [
     ['bpc157', '/product/bpc-157'], ['BPC‑157', '/product/bpc-157'], ['bpc 157', '/product/bpc-157'],
     ['GHKCu', '/product/ghk-cu'], ['GHK–Cu', '/product/ghk-cu'], ['tb500', '/product/tb-500'],
-    ['5amino1mq', '/product/5-amino-1mq'], ['nad+', '/product/nad'], ['nad+ serum', '/assortment/nad-face-serum'],
+    ['5amino1mq', '/product/5-amino-1mq'], ['nad+', '/product/nad'], ['nad+ serum', undefined],
     ['mass concentration', '/research-tools/mass-concentration']
   ]) {
     query.value = term;

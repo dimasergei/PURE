@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {JSDOM} = require('jsdom');
+const {renderProductCard} = require('../../storefront-v2.js');
+const {storefrontStock, stockText} = require('../../lib/product-availability.cjs');
+const {restoreBlendComparison} = require('./detail-refinement.cjs');
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
 const normalize = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-‐‑‒–—]/g, '').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g, '$1').replace(/[^a-z0-9.+/]+/g, ' ').trim();
@@ -56,7 +59,8 @@ function price(context, variant) {
   return context.publicPriceMarkup(cents(variant.price));
 }
 
-function bulkMarkup(context, variant) {
+function bulkMarkup(context, product, variant) {
+  const href = '/volume-pricing?product=' + encodeURIComponent(product.id) + '&amp;size=' + encodeURIComponent(variant.size);
   const usdCents = cents(variant.bulk_price ?? variant.price);
   const rows = [10, 50].map(units => {
     const gross = context.pricing.cadCents(usdCents) * units;
@@ -64,7 +68,7 @@ function bulkMarkup(context, variant) {
     const unit = context.pricing.formatCadCents(net / units);
     return '<tr><th scope="row">' + (units === 10 ? '10–49' : '50+') + '</th><td>' + (context.quantity.bulkRate(units) / 100) + '% off</td><td data-pure-bulk-estimate data-bulk-usd-cents="' + usdCents + '" data-bulk-units="' + units + '">' + escape(unit) + '</td></tr>';
   }).join('');
-  return '<details class="bulk-table"><summary>Volume pricing <span>10+ units</span></summary><p>Bulk rates apply to the bulk list price in <a href="/bulk-orders">Bulk Orders</a>. Sizes of one compound count together. Regular cart purchases use the displayed retail unit price.</p><table class="shop-specs"><caption>Bulk order estimates per unit</caption><thead><tr><th scope="col">Units per compound</th><th scope="col">Bulk rate</th><th scope="col">Unit estimate</th></tr></thead><tbody>' + rows + '</tbody></table><p>Shipping, applicable taxes and final totals are confirmed at checkout.</p><a href="/bulk-orders">Open bulk ordering →</a></details>';
+  return '<details class="bulk-table"><summary>Volume pricing <span>10+ units</span></summary><p>Bulk rates apply to the bulk list price in <a data-volume-link href="' + href + '">Volume Pricing</a>. Sizes of one compound count together. Regular cart purchases use the displayed retail unit price.</p><table class="shop-specs"><caption>Bulk order estimates per unit</caption><thead><tr><th scope="col">Units per compound</th><th scope="col">Bulk rate</th><th scope="col">Unit estimate</th></tr></thead><tbody>' + rows + '</tbody></table><p>Shipping, applicable taxes and final totals are confirmed at checkout.</p><a data-volume-link href="' + href + '">Open Volume Pricing →</a></details>';
 }
 
 function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}) {
@@ -87,39 +91,41 @@ function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}
     + '<a class="product-link" href="/product/' + encodeURIComponent(report.product_id) + '?size=' + encodeURIComponent(report.size) + '">View catalog item</a></div></article>';
 }
 
+function variantImage(context, product, variant) {
+  const src = context.images.get(JSON.stringify([product.id, variant.size]));
+  if (!src) throw Error('Missing approved artwork for ' + product.id + ' ' + variant.size);
+  return src;
+}
+
 function updateCard(card, context, used) {
   const product = context.byId.get(card.dataset.shopCard);
   if (!product) throw new Error('Unknown product card: ' + card.dataset.shopCard);
   used.add(product.id);
   const first = product.variants[0];
-  card.dataset.pureGroup = context.groupById.get(product.id) || product.group;
-  card.dataset.pureSearch = normalize([product.name, product.id, product.group, card.dataset.pureGroup, product.blurb, ...product.variants.map(variant => variant.size)].join(' '));
-  card.dataset.pureOrder = String(context.catalog.indexOf(product));
-  card.dataset.pureSize = first.size;
-  card.dataset.purePrice = String(cents(first.price));
-  const name = card.querySelector('.product-body h2 a, .product-body h3 a');
-  if (name) name.textContent = product.name;
-  const description = card.querySelector('.card-desc');
-  if (description) description.textContent = product.blurb;
-  const size = card.querySelector('.card-size');
-  if (size) size.innerHTML = '<span class="commerce-sr">Size for ' + escape(product.name) + '</span>' + (product.variants.length > 1
-    ? '<select data-pure-card-size>' + product.variants.map(variant => '<option value="' + escape(variant.size) + '">' + escape(variant.size) + '</option>').join('') + '</select>'
-    : '<span>' + escape(first.size) + '</span>');
-  const amount = card.querySelector('.card-money');
-  if (!amount) throw new Error('Product card price missing for ' + product.id);
-  amount.innerHTML = price(context, first);
-  for (const link of card.querySelectorAll('.product-image, .product-body h2 a, .product-body h3 a')) link.setAttribute('href', '/product/' + encodeURIComponent(product.id));
-  const image = card.querySelector('.product-image img');
-  if (image) {
-    image.dataset.pureDefaultImage = image.getAttribute('src');
-    image.alt = product.name + ' ' + first.size + ' packaging';
-  }
-  const button = card.querySelector('[data-quick-add]');
-  if (button) {
-    button.disabled = true;
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Add ' + product.name + ' ' + first.size + ' to cart');
-  }
+  const document = card.ownerDocument;
+  const group = context.groupById.get(product.id) || product.group;
+  const groupUrl = card.querySelector('.product-type')?.getAttribute('href');
+  const heading = card.querySelector('.product-body h3') ? 'h3' : 'h2';
+  const href = '/product/' + encodeURIComponent(product.id);
+  const sizes = product.variants.length > 1
+    ? '<select data-pure-card-size>' + product.variants.map(v => '<option>' + escape(v.size) + '</option>').join('') + '</select>'
+    : '<span>' + escape(first.size) + '</span>';
+  const controls = '<label class="card-size"><span class="commerce-sr">Size for ' + escape(product.name) + '</span>' + sizes + '</label>'
+    + '<button class="card-add" type="button" data-quick-add disabled aria-label="Add ' + escape(product.name + ' ' + first.size) + ' to cart"><span aria-hidden="true">+</span></button>';
+  const wrapper = document.createElement('template');
+  wrapper.innerHTML = renderProductCard(product, first, {integrated:true, group, groupUrl, heading, href, controls,
+    image:variantImage(context, product, first), price:price(context, first)});
+  const rendered = wrapper.content.firstElementChild;
+  Object.assign(rendered.dataset, {
+    pureGroup:group, pureOrder:String(context.catalog.indexOf(product)), purePrice:String(cents(first.price)),
+    pureSize:first.size, pureSearch:normalize([product.name, product.id, product.group, group, product.blurb,
+      ...product.variants.map(variant => variant.size)].join(' '))
+  });
+  rendered.querySelector('.card-size').after(Object.assign(document.createElement('span'), {className:'card-stock', textContent:stockText(storefrontStock(product.id, first).stock)}));
+  rendered.querySelector('.card-controls').after(Object.assign(document.createElement('p'), {className:'card-feedback', hidden:true}));
+  rendered.querySelector('.card-feedback').setAttribute('role','status');
+  card.replaceWith(rendered);
+  return rendered;
 }
 
 function updateDetail(document, route, nativeDocument, context, used) {
@@ -133,10 +139,18 @@ function updateDetail(document, route, nativeDocument, context, used) {
   if (!reference) throw new Error('Product scientific notes are missing for ' + product.id);
   document.querySelector('#page-title').textContent = product.name;
   document.querySelector('.detail-blurb').textContent = product.blurb;
+  document.querySelector('#page-title').insertAdjacentHTML('afterend', '<a class="pure-review-summary" data-product-rating="' + escape(product.id) + '" href="#reviews">Product reviews</a>');
+  document.querySelector('.detail-blurb').insertAdjacentHTML('afterend', '<p class="product-availability" data-variant-availability>' + escape(stockText(storefrontStock(product.id, first).stock)) + '</p>');
   document.querySelector('#detail-price').innerHTML = price(context, first) + ' <small>per unit</small>';
   const selector = document.querySelector('#detail-size');
   selector.innerHTML = product.variants.map(variant => '<option value="' + escape(variant.size) + '">' + escape(variant.size) + '</option>').join('');
   selector.dataset.pureDetailSize = product.id;
+  const sizeField = selector.closest('label');
+  const buttons = product.variants.map((v, i) => '<button type="button" data-size-choice="' + escape(v.size) + '" aria-pressed="' + (i === 0) + '">' + escape(v.size) + '</button>').join('');
+  sizeField.insertAdjacentHTML('afterend', '<div class="size-picker" role="group" aria-label="Select size" hidden><span>Size</span>' + buttons + '</div>');
+  const unitPrice = document.querySelector('#detail-price');
+  sizeField.nextElementSibling.after(unitPrice);
+  unitPrice.insertAdjacentHTML('afterend', '<p class="retail-currency">Retail unit price · <span data-pure-currency-label>CAD</span></p>');
   const quantity = document.querySelector('#detail-quantity');
   quantity.setAttribute('min', '1'); quantity.setAttribute('max', '100'); quantity.setAttribute('step', '1');
   const add = document.querySelector('[data-add-product]');
@@ -144,27 +158,55 @@ function updateDetail(document, route, nativeDocument, context, used) {
   add.setAttribute('aria-describedby', 'pure-purchase-help');
   const feedback = document.querySelector('[data-cart-feedback]');
   feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite'); feedback.setAttribute('aria-atomic', 'true');
-  document.querySelector('[data-detail-bulk]').innerHTML = bulkMarkup(context, first);
+  document.querySelector('[data-detail-bulk]').innerHTML = bulkMarkup(context, product, first);
   const note = document.createElement('p');
   note.id = 'pure-purchase-help'; note.className = 'pure-purchase-note';
   note.innerHTML = 'Listed prices exclude shipping and applicable taxes. Final totals are shown at checkout. <a href="/shipping-policy">Shipping information</a>.';
   detail.querySelector('.intended-use').before(note);
+  const facts = detail.querySelector('.purchase-facts');
+  facts.append(Object.assign(document.createElement('a'), {href:'/payment-options', textContent:'Payment options →'}));
+  if (product.category === 'injectables') {
+    const plan = document.createElement('a');
+    plan.textContent = 'Subscribe & Save →';
+    plan.dataset.monthlySelection = '';
+    plan.href = '/subscribe-and-save?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(first.size);
+    facts.append(plan);
+  }
+  note.after(facts);
+  detail.querySelector('.detail-wholesale')?.remove();
+  const sticky = document.createElement('aside');
+  sticky.className = 'sticky-purchase';
+  sticky.hidden = true;
+  sticky.setAttribute('aria-label','Selected product');
+  sticky.innerHTML = '<span><strong>' + escape(product.name) + '</strong><small data-sticky-selection></small></span><button type="button" class="button" data-add-product="' + escape(product.id) + '" aria-describedby="pure-purchase-help" disabled>Add to cart</button>';
+  document.querySelector('main').append(sticky);
   const overview = document.querySelector('#panel-overview');
   overview.replaceChildren(document.importNode(reference, true));
   overview.firstElementChild.classList.add('pure-product-reference');
   const specs = document.querySelector('#panel-specs');
   specs.innerHTML = '<h2>Catalog specifications</h2><table class="shop-specs"><tbody><tr><th scope="row">Material</th><td>' + escape(product.name) + '</td></tr><tr><th scope="row">Research group</th><td>' + escape(context.groupById.get(product.id) || product.group) + '</td></tr><tr><th scope="row">Selected size</th><td data-selected-size>' + escape(first.size) + '</td></tr><tr><th scope="row">Available sizes</th><td>' + product.variants.map(variant => escape(variant.size)).join(' · ') + '</td></tr><tr><th scope="row">Display currency</th><td data-pure-currency-label>CAD</td></tr></tbody></table>';
+  document.querySelector('#panel-shipping').innerHTML = '<h2>Shipping</h2><p>Enter your delivery address at checkout to see available carrier services, rates and applicable taxes. Review our <a href="/shipping-policy">shipping policy</a> for destination and order requirements.</p>';
   const relatedReports = context.reports.filter(report => report.product_id === product.id);
   const documents = document.querySelector('#panel-documents');
   documents.innerHTML = '<h2>Supplier documentation</h2><p>These references match the named compound and nominal strength. Each report describes the supplier-submitted sample; a match to the lot fulfilled with your order is not confirmed. <a href="/contact">Request the report for your fulfilled lot</a>.</p>'
     + (relatedReports.length ? '<div class="report-grid product-report-grid">' + relatedReports.map(report => renderReport(report, context, {prefix: 'product-report-', heading: 'h3'})).join('') + '</div>' : '<p>No matching supplier reference is currently published for this product.</p>')
     + '<p><a href="/coas?product=' + encodeURIComponent(product.id) + '">Browse the report archive for ' + escape(product.name) + '</a>.</p>';
+  const tabsRoot = document.querySelector('.detail-tabs');
+  tabsRoot.insertAdjacentHTML('beforeend','<button role="tab" type="button" data-product-tab="reviews" id="tab-reviews" aria-selected="false" aria-controls="reviews" tabindex="-1">Reviews</button>');
+  document.querySelector('#panel-documents').insertAdjacentHTML('afterend','<section id="reviews" role="tabpanel" aria-labelledby="tab-reviews"><h2>Product reviews</h2><div data-product-reviews="' + escape(product.id) + '"><p>Product ratings and feedback load here.</p><noscript><p>Enable JavaScript to view published reviews or <a href="/account/purchases?product_review=' + encodeURIComponent(product.id) + '">open your purchases</a> to check review eligibility.</p></noscript></div></section>');
   // Tabs enhance a complete document. No-JavaScript visitors can read every panel.
   for (const panel of document.querySelectorAll('[role="tabpanel"]')) { panel.hidden = false; panel.tabIndex = 0; }
   const tabs = document.querySelector('.detail-tabs');
   if (tabs) tabs.hidden = true;
   const image = detail.querySelector('.detail-image img');
-  if (image) { image.dataset.pureDefaultImage = image.getAttribute('src'); image.alt = product.name + ' ' + first.size + ' packaging'; }
+  if (image) {
+    image.src = variantImage(context, product, first);
+    image.alt = product.name + ' ' + first.size + ' packaging';
+    if (product.variants.length > 1) {
+      const thumbs = product.variants.map((v, index) => '<button type="button" data-gallery-choice="' + escape(v.size) + '" aria-pressed="' + (index === 0) + '" aria-label="View ' + escape(product.name + ' ' + v.size) + '"><img src="' + escape(variantImage(context, product, v)) + '" alt="" width="40" height="48" loading="lazy"><span>' + escape(v.size) + '</span></button>').join('');
+      image.closest('.detail-visual').insertAdjacentHTML('beforeend','<div class="size-gallery" role="group" aria-label="Product images by size" hidden>' + thumbs + '</div>');
+    }
+  }
   const noScript = document.createElement('noscript');
   noScript.innerHTML = '<p class="pure-purchase-note">Enable JavaScript to select a size and quantity for your cart, or <a href="/contact">contact PURE</a> for ordering assistance. Every current size and price is listed below.</p>';
   detail.querySelector('.shop-add-row').after(noScript);
@@ -201,7 +243,39 @@ function transformCommerce({document, route, nativeDocument, context}) {
     }
     featured.insertAdjacentHTML('afterend', '<p class="commerce-sr" data-feature-count role="status" aria-live="polite"></p>');
   }
-  for (const card of document.querySelectorAll('[data-shop-card]')) updateCard(card, context, used);
+  if (route === '/collections/peptide-blends') {
+    const main = document.querySelector('main');
+    restoreBlendComparison(document, main, nativeDocument);
+    const grid = main.querySelector('.pure-blend-grid');
+    grid.className = 'product-grid shop-grid blend-comparison-grid';
+    for (const item of grid.querySelectorAll('[data-collection-product]')) {
+      const id = item.dataset.collectionProduct;
+      const comparison = document.createElement('details');
+      comparison.className = 'blend-strengths';
+      comparison.innerHTML = '<summary>Compare strengths</summary>';
+      comparison.append(item.querySelector('table'), item.querySelector('.pure-blend-links'));
+      const card = document.createElement('article');
+      card.dataset.shopCard = id;
+      item.replaceWith(card);
+      const rendered = updateCard(card, context, used);
+      rendered.dataset.collectionProduct = id;
+      rendered.append(comparison);
+    }
+  } else {
+    for (const card of document.querySelectorAll('[data-shop-card]')) updateCard(card, context, used);
+  }
+  // Search uses the identical rendered controls, including their native cart bridge.
+  if (route === '/search') {
+    const templates = document.createElement('template');
+    for (const source of context.cardTemplates.values()) {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = source;
+      const card = updateCard(wrapper.firstElementChild, context, used);
+      templates.content.append(card);
+    }
+    templates.id = 'search-product-cards';
+    document.body.append(templates);
+  }
   updateDetail(document, route, nativeDocument, context, used);
   updateReports(document, context);
   const catalog = document.querySelector('#catalog-results');
@@ -230,7 +304,7 @@ function transformCommerce({document, route, nativeDocument, context}) {
   for (const button of document.querySelectorAll('[data-quick-add]')) button.setAttribute('aria-label', button.getAttribute('aria-label').replace('demo cart', 'cart'));
   const products = [...used].map(id => {
     const product = context.byId.get(id);
-    return {id, name: product.name, group: context.groupById.get(id) || product.group, variants: product.variants.map(variant => ({size: variant.size, usdCents: cents(variant.price), bulkUsdCents: cents(variant.bulk_price ?? variant.price), image: context.images.get(JSON.stringify([id, variant.size])) || null}))};
+    return {id, name: product.name, group: context.groupById.get(id) || product.group, variants: product.variants.map(variant => ({size: variant.size, usdCents: cents(variant.price), bulkUsdCents: cents(variant.bulk_price ?? variant.price), image: variantImage(context, product, variant), ...storefrontStock(id, variant)}))};
   });
   const payload = document.createElement('script');
   payload.id = 'pure-commerce-data'; payload.type = 'application/json';

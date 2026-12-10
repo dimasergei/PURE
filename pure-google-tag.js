@@ -22,7 +22,7 @@
     // The Merchant Center container enables automatic event and user-data detection.
     // Isolate it from storefront forms, product details, and customer/account information.
     const page = url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
-    const publicPages = new Set(['/', '/shop', '/bulk-orders', '/coas', '/about']);
+    const publicPages = new Set(['/', '/shop', '/bulk-orders', '/volume-pricing', '/coas', '/about']);
     const product = document.currentScript?.hasAttribute('data-product-page') &&
       /^\/product\/[a-z0-9-]+(?:\.html)?$/.test(url.pathname);
     if (window.top !== window || (!product && !publicPages.has(page))) return;

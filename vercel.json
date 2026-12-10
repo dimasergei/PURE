@@ -480,20 +480,12 @@
       "destination": "/__pure_design/pages/shop/blends/index.html"
     },
     {
-      "source": "/volume-pricing",
-      "destination": "/__pure_design/pages/volume-pricing/index.html"
-    },
-    {
       "source": "/local",
       "destination": "/__pure_design/pages/local/index.html"
     },
     {
       "source": "/skin-research",
       "destination": "/__pure_design/pages/skin-research/index.html"
-    },
-    {
-      "source": "/collections/finished-cosmetics",
-      "destination": "/__pure_design/pages/collections/finished-cosmetics/index.html"
     },
     {
       "source": "/collection-directory",
@@ -514,18 +506,6 @@
     {
       "source": "/research-documentation/batch-numbers-and-lot-labels",
       "destination": "/__pure_design/pages/research-documentation/batch-numbers-and-lot-labels/index.html"
-    },
-    {
-      "source": "/collections/face-care",
-      "destination": "/__pure_design/pages/collections/face-care/index.html"
-    },
-    {
-      "source": "/collections/body-care",
-      "destination": "/__pure_design/pages/collections/body-care/index.html"
-    },
-    {
-      "source": "/collections/hair-care",
-      "destination": "/__pure_design/pages/collections/hair-care/index.html"
     },
     {
       "source": "/research-documentation/reading-a-coa",
@@ -1208,54 +1188,6 @@
       "destination": "/__pure_design/pages/locations/ontario/cambridge/index.html"
     },
     {
-      "source": "/assortment/copper-peptide-shampoo",
-      "destination": "/__pure_design/pages/assortment/copper-peptide-shampoo/index.html"
-    },
-    {
-      "source": "/assortment/peptide-conditioner",
-      "destination": "/__pure_design/pages/assortment/peptide-conditioner/index.html"
-    },
-    {
-      "source": "/assortment/peptide-body-lotion",
-      "destination": "/__pure_design/pages/assortment/peptide-body-lotion/index.html"
-    },
-    {
-      "source": "/assortment/copper-peptide-body-cream",
-      "destination": "/__pure_design/pages/assortment/copper-peptide-body-cream/index.html"
-    },
-    {
-      "source": "/assortment/copper-peptide-balm",
-      "destination": "/__pure_design/pages/assortment/copper-peptide-balm/index.html"
-    },
-    {
-      "source": "/assortment/body-care-set",
-      "destination": "/__pure_design/pages/assortment/body-care-set/index.html"
-    },
-    {
-      "source": "/assortment/face-care-pair",
-      "destination": "/__pure_design/pages/assortment/face-care-pair/index.html"
-    },
-    {
-      "source": "/assortment/hair-care-set",
-      "destination": "/__pure_design/pages/assortment/hair-care-set/index.html"
-    },
-    {
-      "source": "/assortment/peptide-night-moisturizer",
-      "destination": "/__pure_design/pages/assortment/peptide-night-moisturizer/index.html"
-    },
-    {
-      "source": "/assortment/nad-face-serum",
-      "destination": "/__pure_design/pages/assortment/nad-face-serum/index.html"
-    },
-    {
-      "source": "/assortment/copper-peptide-scalp-serum",
-      "destination": "/__pure_design/pages/assortment/copper-peptide-scalp-serum/index.html"
-    },
-    {
-      "source": "/assortment/copper-peptide-face-serum",
-      "destination": "/__pure_design/pages/assortment/copper-peptide-face-serum/index.html"
-    },
-    {
       "source": "/collections/multi-item-research-sets",
       "destination": "/__pure_design/pages/collections/multi-item-research-sets/index.html"
     },
@@ -1290,22 +1222,6 @@
     {
       "source": "/collections/tb500-identity",
       "destination": "/__pure_design/pages/collections/tb500-identity/index.html"
-    },
-    {
-      "source": "/collections/skincare-assortment",
-      "destination": "/__pure_design/pages/collections/skincare-assortment/index.html"
-    },
-    {
-      "source": "/collections/cosmetic-appearance",
-      "destination": "/__pure_design/pages/collections/cosmetic-appearance/index.html"
-    },
-    {
-      "source": "/collections/scalp-care",
-      "destination": "/__pure_design/pages/collections/scalp-care/index.html"
-    },
-    {
-      "source": "/collections/skin-care-formats",
-      "destination": "/__pure_design/pages/collections/skin-care-formats/index.html"
     },
     {
       "source": "/collections/assortment-requests",
@@ -1592,8 +1508,8 @@
       "destination": "/monthly-orders.html"
     },
     {
-      "source": "/bulk-orders",
-      "destination": "/bulk-orders.html"
+      "source": "/volume-pricing",
+      "destination": "/volume-pricing.html"
     },
     {
       "source": "/coas",
@@ -1665,7 +1581,12 @@
   },
   "redirects": [
     {
-      "source": "/:publicPage(about|bulk-orders|coas|contact|faq|gift-cards|local|memberships|partner-program|shop|subscribe-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)/",
+      "source": "/bulk-orders",
+      "destination": "/volume-pricing",
+      "statusCode": 301
+    },
+    {
+      "source": "/:publicPage(about|volume-pricing|bulk-orders|coas|contact|faq|gift-cards|local|memberships|partner-program|shop|subscribe-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)/",
       "destination": "/:publicPage",
       "statusCode": 301
     },
@@ -1815,7 +1736,7 @@
       "statusCode": 301
     },
     {
-      "source": "/:page(about|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
+      "source": "/:page(about|volume-pricing|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
       "destination": "/:page",
       "statusCode": 301
     },
@@ -1850,12 +1771,12 @@
       "statusCode": 301
     },
     {
-      "source": "/:page(shop|coas|research-documentation|about|volume-pricing|local|skin-research|collection-directory|locations|service-directory|testing-process|faq|research-use-policy|support|shipping-policy|refund-policy|privacy-policy|terms-and-conditions|buying-in-canada|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|research-glossary|research-tools|shipping-protection|search)/",
+      "source": "/:page(shop|coas|research-documentation|about|local|skin-research|collection-directory|locations|service-directory|testing-process|faq|research-use-policy|support|shipping-policy|refund-policy|privacy-policy|terms-and-conditions|buying-in-canada|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|research-glossary|research-tools|shipping-protection|search)/",
       "destination": "/:page",
       "statusCode": 301
     },
     {
-      "source": "/:page(shop|coas|research-documentation|about|volume-pricing|local|skin-research|collection-directory|locations|service-directory|testing-process|faq|research-use-policy|support|shipping-policy|refund-policy|privacy-policy|terms-and-conditions|buying-in-canada|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|research-glossary|research-tools|shipping-protection|search).html",
+      "source": "/:page(shop|coas|research-documentation|about|local|skin-research|collection-directory|locations|service-directory|testing-process|faq|research-use-policy|support|shipping-policy|refund-policy|privacy-policy|terms-and-conditions|buying-in-canada|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|research-glossary|research-tools|shipping-protection|search).html",
       "destination": "/:page",
       "statusCode": 301
     },
@@ -1877,16 +1798,6 @@
     {
       "source": "/shop/:page(metabolic-research|tissue-research|skin-research|growth-hormone-research|neuroscience-research|cellular-research|endocrine-research|supplies|research-peptides|blends).html",
       "destination": "/shop/:page",
-      "statusCode": 301
-    },
-    {
-      "source": "/collections/:page(finished-cosmetics|face-care|body-care|hair-care|multi-item-research-sets|featured-compounds|cellular-ageing-research|metabolic-signalling|metabolic-reference|laboratory-support|tissue-reference|solution-formats|tb500-identity|skincare-assortment|cosmetic-appearance|scalp-care|skin-care-formats|assortment-requests|launch-enquiries|digital-gifts|peptide-blends)/",
-      "destination": "/collections/:page",
-      "statusCode": 301
-    },
-    {
-      "source": "/collections/:page(finished-cosmetics|face-care|body-care|hair-care|multi-item-research-sets|featured-compounds|cellular-ageing-research|metabolic-signalling|metabolic-reference|laboratory-support|tissue-reference|solution-formats|tb500-identity|skincare-assortment|cosmetic-appearance|scalp-care|skin-care-formats|assortment-requests|launch-enquiries|digital-gifts|peptide-blends).html",
-      "destination": "/collections/:page",
       "statusCode": 301
     },
     {
@@ -1940,13 +1851,13 @@
       "statusCode": 301
     },
     {
-      "source": "/assortment/:page(copper-peptide-shampoo|peptide-conditioner|peptide-body-lotion|copper-peptide-body-cream|copper-peptide-balm|body-care-set|face-care-pair|hair-care-set|peptide-night-moisturizer|nad-face-serum|copper-peptide-scalp-serum|copper-peptide-face-serum|metabolic-research-pair|extended-metabolic-assortment|cellular-research-pair|klow-assortment|glow-assortment|tissue-research-multi-vial|tissue-research-pair|slu-pp-332|dihexa)/",
-      "destination": "/assortment/:page",
+      "source": "/collections/:page(multi-item-research-sets|featured-compounds|cellular-ageing-research|metabolic-signalling|metabolic-reference|laboratory-support|tissue-reference|solution-formats|tb500-identity|assortment-requests|launch-enquiries|digital-gifts|peptide-blends)/",
+      "destination": "/collections/:page",
       "statusCode": 301
     },
     {
-      "source": "/assortment/:page(copper-peptide-shampoo|peptide-conditioner|peptide-body-lotion|copper-peptide-body-cream|copper-peptide-balm|body-care-set|face-care-pair|hair-care-set|peptide-night-moisturizer|nad-face-serum|copper-peptide-scalp-serum|copper-peptide-face-serum|metabolic-research-pair|extended-metabolic-assortment|cellular-research-pair|klow-assortment|glow-assortment|tissue-research-multi-vial|tissue-research-pair|slu-pp-332|dihexa).html",
-      "destination": "/assortment/:page",
+      "source": "/collections/:page(multi-item-research-sets|featured-compounds|cellular-ageing-research|metabolic-signalling|metabolic-reference|laboratory-support|tissue-reference|solution-formats|tb500-identity|assortment-requests|launch-enquiries|digital-gifts|peptide-blends).html",
+      "destination": "/collections/:page",
       "statusCode": 301
     },
     {
@@ -2050,6 +1961,16 @@
       "statusCode": 301
     },
     {
+      "source": "/assortment/:page(metabolic-research-pair|extended-metabolic-assortment|cellular-research-pair|klow-assortment|glow-assortment|tissue-research-multi-vial|tissue-research-pair|slu-pp-332|dihexa)/",
+      "destination": "/assortment/:page",
+      "statusCode": 301
+    },
+    {
+      "source": "/assortment/:page(metabolic-research-pair|extended-metabolic-assortment|cellular-research-pair|klow-assortment|glow-assortment|tissue-research-multi-vial|tissue-research-pair|slu-pp-332|dihexa).html",
+      "destination": "/assortment/:page",
+      "statusCode": 301
+    },
+    {
       "source": "/research-tools/:page(dilution|mass-concentration|molar-concentration|unit-conversion)/",
       "destination": "/research-tools/:page",
       "statusCode": 301
@@ -2126,7 +2047,7 @@
     },
     {
       "source": "/wholesale-bulk-orders",
-      "destination": "/bulk-orders",
+      "destination": "/volume-pricing",
       "statusCode": 301
     },
     {
@@ -2137,11 +2058,6 @@
     {
       "source": "/gift-card",
       "destination": "/gift-cards",
-      "statusCode": 301
-    },
-    {
-      "source": "/cosmetic-peptides",
-      "destination": "/skin-research",
       "statusCode": 301
     },
     {
@@ -2251,7 +2167,7 @@
     },
     {
       "source": "/wholesale",
-      "destination": "/bulk-orders",
+      "destination": "/volume-pricing",
       "statusCode": 301
     },
     {

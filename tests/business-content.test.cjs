@@ -39,7 +39,7 @@ test('homepage offers useful Canadian ordering paths while preserving the approv
     assert.equal(d.querySelectorAll('h1').length,1);assert.equal(d.querySelector('h1').textContent,'CUTTING EDGEPURITY');
     assert.equal(d.querySelectorAll('.nl-vial').length,5);
     const intro=d.querySelector('.pure-home-canada');
-    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/bulk-orders','/shipping-policy','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
+    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/volume-pricing','/shipping-policy','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
     assert.match(intro.textContent,/carrier services/);assert.doesNotMatch(intro.textContent,/guaranteed|same.day|BOGO|pick[ -]?up|local delivery/i);
   }finally{dom.window.close();}
 });

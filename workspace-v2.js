@@ -12,6 +12,7 @@
  const {$,$$,esc,t,money,product,image,heading,bulkAmounts,bulkMoney}=A;
  const priceMarkup=(value,options={})=>A.priceMarkup?A.priceMarkup(value,options):esc(money(value));
  const bulkCatalog=A.catalog.filter(p=>!/\bneedles?\b/i.test(p.name));
+ const isVolumeRoute = path => path === '/volume-pricing' || path === '/bulk-orders';
  const bulkKey='ap-bulk-draft-v2';
  let bulk=A.normalizeLines(A.read(bulkKey,[]),{bulk:true}).filter(x=>bulkCatalog.some(p=>p.id===x.id));
  let bulkQuery='',bulkGroup='All',initialized=false,linkedVariant;
@@ -38,8 +39,8 @@
   const {unitCents,netCents,discountCents}=bulkAmounts(price,count,Math.max(units,minimum));
   return `<strong>${bulkMoney(netCents,{divisor:count})}<small> / unit</small></strong>${discountCents?`<del aria-label="Bulk list price">${bulkMoney(unitCents)}</del>`:''}`;
  }
- function bulkImageBadge(qty){
-  const rate=window.PureQuantityPricing?.bulkRate(qty)||0;
+ function bulkImageBadge(units){
+  const rate=window.PureQuantityPricing?.bulkRate(units)||0;
   return rate?rate/100+'% off bulk list':'';
  }
  function tierProgress(units){
@@ -58,7 +59,7 @@
    row.querySelector('.nl-bulk-prices').innerHTML=bulkPriceInfo(variant.bulk_price??variant.price,units,quantity);
   }
   const badge=card.querySelector('[data-bulk-photo-discount]');
-  badge.textContent=bulkImageBadge(qty);
+  badge.textContent=bulkImageBadge(units);
   badge.hidden=!badge.textContent;
   card.dataset.selected=String(qty>0);
   input.value=qty;
@@ -76,7 +77,7 @@
    const size=(p.variants.some(x=>x.size===saved)?saved:existing[0]?.size)||hint;
    const v=p.variants.find(x=>x.size===size)||p.variants[0],qty=existing.find(x=>x.size===v.size)?.qty||0,units=bulkUnits(p.id);
    const variants=p.variants.slice().sort((a,b)=>(parseFloat(a.size)-parseFloat(b.size))||a.size.localeCompare(b.size));
-   const badge=bulkImageBadge(qty);
+   const badge=bulkImageBadge(units);
    return `<article class="nl-bulk-product" data-bulk-product="${esc(p.id)}" data-selected="${qty>0}">
     <a class="nl-bulk-image" href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size)}" loading="lazy"><span class="nl-bulk-photo-discount" data-bulk-photo-discount ${badge?'':'hidden'}>${badge}</span></a>
     <div class="nl-bulk-product-body"><h3><a href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}">${esc(p.name)}</a></h3><span class="ap-eyebrow">${esc(p.group)}</span>
@@ -109,7 +110,7 @@
   root.dataset.empty=String(units===0);
   const bulkList=bulkMoney(subtotal);
   const savings=tierSavingsCents>0?`<div class="nl-bulk-tier-savings"><span>Bulk savings</span><strong>−${bulkMoney(tierSavingsCents)}</strong></div>`:'';
-  const shipping=canCheckout?'<div class="nl-bulk-included-shipping"><span>Free 2-Day Express Shipping</span><strong>FREE</strong></div>':'';
+  const shipping=canCheckout?'<div class="nl-bulk-included-shipping"><span>Carrier shipping</span><strong>Calculated at checkout</strong></div>':'';
   const selection=ids.length?ids.map(id=>{
    const p=product(id),lines=priced.filter(x=>x.id===id),count=bulkUnits(id);
    const rate=window.PureQuantityPricing?.bulkRate(count)||0;
@@ -131,7 +132,7 @@
   root.innerHTML=`<div class="nl-bulk-summary-heading"><h2>Your bulk order</h2><span class="nl-bulk-total-units">${units} units</span></div>
    ${units?'':'<button type="button" class="ap-button nl-bulk-add-products" data-action="bulk-add-products">ADD PRODUCTS</button>'}
    <div class="nl-bulk-summary-scroll" aria-label="Selected products">${selection}</div>
-   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Total</span><strong>${bulkMoney(tierNet)}</strong></div>`:''}</div>
+   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Merchandise total</span><strong>${bulkMoney(tierNet)}</strong></div>`:''}</div>
    ${units?`<div class="nl-bulk-tier-key"><span data-tier-active="${rates.has(5000)}">10+ units · 50%</span><span data-tier-active="${rates.has(6000)}">50+ units · 60%</span><p class="nl-bulk-tier-help">Discounts apply to the bulk list price per compound. Combine strengths of the same compound to meet the minimum for either tier.</p></div>`:''}
    <button class="ap-button" data-action="bulk-checkout" ${canCheckout?'':'disabled'}>Checkout · ${bulkMoney(tierNet)}</button>`;
   const scroll=root.querySelector('.nl-bulk-summary-scroll');
@@ -192,14 +193,14 @@
   if(!root)return;
   const pageFallback=(title,copy,href,label)=>()=>'<div class="pure-simple-page">'+heading('PURE',title,copy)+'<section class="ap-container ap-section"><a class="ap-button ap-button-secondary" href="'+href+'">'+label+' →</a></section></div>';
   const routes={
-   '/bulk-orders':bulkPage,
+   '/bulk-orders':bulkPage,'/volume-pricing':bulkPage,
    '/rewards':pageFallback('Points & Credit','Sign in to view your issued points and store credit.','/account#rewards-and-credit','View your balance'),
    '/coas':coaPage,
    '/contact':contactPage,'/partner-program':partnerPage,
    '/about':pageFallback('About PURE','Research compounds and product documentation for laboratory teams.','/shop','Explore the catalog'),
    '/track-order':trackOrder
   };
-  if(path==='/bulk-orders'&&!initialized){
+  if(isVolumeRoute(path)&&!initialized){
    initialized=true;
    const params=new URLSearchParams(location.search),p=bulkCatalog.find(item=>item.id===params.get('product'));
    if(p){
@@ -219,7 +220,7 @@
    const sizeSelect=$('#ap-coa-size');if(sizeSelect)sizeSelect.dataset.initialSize=params.get('size')||'';
    const query=$('#ap-coa-query');if(query)query.value=params.get('q')||'';
   }
-  if(path==='/bulk-orders'){
+  if(isVolumeRoute(path)){
    bulkResults();bulkSummary();
    const sheet=$('#nl-bulk-sheet'),bar=$('[data-action="bulk-open-summary"]'),layout=$('#ap-bulk-catalog');
    if(sheet&&bar&&layout){
@@ -231,7 +232,7 @@
    }
   }
   if(path==='/coas')supplierReferences();
-  if(!document.querySelector('link[rel=canonical]'))document.title=({'/bulk-orders':'Bulk Orders','/rewards':'Points & Credit','/coas':'COA Library','/contact':'Contact','/about':'About','/partner-program':'Partner Program','/track-order':'Track Your Order'}[path]||'PURE')+' | PURE';
+  if(!document.querySelector('link[rel=canonical]'))document.title=({'/bulk-orders':'Volume Pricing','/volume-pricing':'Volume Pricing','/rewards':'Points & Credit','/coas':'COA Library','/contact':'Contact','/about':'About','/partner-program':'Partner Program','/track-order':'Track Your Order'}[path]||'PURE')+' | PURE';
  }
  async function renderAccountPanel(path,root,auth,user){await window.AltaLocale?.countryReady;root.innerHTML='<p class="ap-muted">Loading your workspace…</p>';let fresh=user;try{const result=await auth.auth.getUser();if(result.data?.user)fresh=result.data.user;}catch{}const commerce=fresh.app_metadata?.alta_commerce;const data=commerce&&typeof commerce==='object'?commerce:{};
   if(path==='/account/points'||path==='/account/store-credit'){const isPoints=path.endsWith('points'),record=isPoints?data.rewards:data.store_credit;const value=isPoints?record?.points:record?.balance_cents;const valid=Number.isSafeInteger(value)&&value>=0;root.innerHTML=`<div class="ap-panel"><span class="ap-eyebrow">${isPoints?'REWARD POINTS':'ISSUED STORE CREDIT'}</span><div class="ap-plan-price">${valid?(isPoints?String(value):new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value/100)+' USD'):'—'}</div><p>${valid?(window.AltaLocale?.country==='US'?'Your existing balance can be applied at eligible checkouts.':'Your existing balance stays on your account. It is currently unavailable for checkout in your location.'):'No issued '+(isPoints?'rewards':'store-credit')+' record is available for your account. A missing record is not displayed as an earned balance.'}</p></div><div class="ap-panel" style="margin-top:20px"><h3>Activity</h3>${Array.isArray(record?.events)&&record.events.length?record.events.slice(0,50).map(e=>`<p>${esc(typeof e.description==='string'?e.description:'Account adjustment')} · ${esc(typeof e.date==='string'?e.date:'')}</p>`).join(''):'<p>No issued activity to display.</p>'}</div>`;return;}
@@ -268,7 +269,9 @@
     await Promise.race([window.PurePartnerVisit,grace]).catch(()=>{});
     clearTimeout(timer);
    }
-   A.write(bulkKey,simpleLines(bulk));
+   if(!A.write(bulkKey,simpleLines(bulk))){
+    button.disabled=false;A.toast('Unable to save your selection. Allow browser storage and try again.');return;
+   }
    location.assign('/bulk-orders/checkout');
   }
   if(action==='bulk-inquiry'){const panel=$('#ap-bulk-inquiry');panel.hidden=false;panel.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});$('input[name="name"]',panel).focus({preventScroll:true});}
@@ -280,8 +283,14 @@
  });
  document.addEventListener('change',event=>{const el=event.target;if(el.id==='ap-bulk-group'){bulkGroup=el.value;bulkResults();}});
  document.addEventListener('submit',async event=>{const form=event.target;if(form.id==='ap-track-order-form'){event.preventDefault();await requestTracking(form);return;}if(!form.matches('.ap-inquiry-form'))return;event.preventDefault();if(!form.reportValidity())return;const data=new FormData(form),type=form.dataset.inquiryType,button=$('button[type="submit"]',form),out=$('.ap-form-status',form);if(type==='bulk'&&!bulk.length){out.textContent='Choose products and quantities first.';return;}button.disabled=true;out.textContent='Sending your request…';if(!form.dataset.requestId)form.dataset.requestId=crypto.randomUUID();try{const result=await A.inquiry({type,request_id:form.dataset.requestId,name:data.get('name'),email:data.get('email'),organization:data.get('organization'),country:data.get('country'),topic:data.get('topic'),message:data.get('message'),website:data.get('website'),consent:data.get('consent')==='on',items:type==='bulk'?simpleLines(bulk):[]});out.textContent='Request saved. Reference: '+result.reference+'. Team notification: '+(result.notification||'queued')+'. View account responses under My account → Requests. No order was placed.';form.reset();delete form.dataset.requestId;}catch(e){out.textContent=e.message;}finally{button.disabled=false;}});
+ window.addEventListener('pageshow',event=>{
+  if(event.persisted&&isVolumeRoute(A.route())){
+   bulk=A.normalizeLines(A.read(bulkKey,[]),{bulk:true}).filter(line=>bulkCatalog.some(p=>p.id===line.id));
+   bulkResults();bulkSummary();
+  }
+ });
  window.AltaLocale?.onChange?.(()=>{
-  if(A.route()!=='/bulk-orders')return;
+  if(!isVolumeRoute(A.route()))return;
   for(const p of bulkCatalog)bulkUpdateCard(p.id);
   bulkSummary();
  });

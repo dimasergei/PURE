@@ -266,13 +266,13 @@ test('bulk referral links open the builder with the selected strength and partne
    element.dispatchEvent(new env.w.Event('change'));
   }
   assert.equal(field.hidden, true);
-  choose(env.root.querySelector('[data-link-destination]'), '/bulk-orders');
+  choose(env.root.querySelector('[data-link-destination]'), '/volume-pricing');
   assert.equal(field.hidden, false);
-  assert.equal(link.value, 'https://pure.example/bulk-orders?ref=LABTEAM');
+  assert.equal(link.value, 'https://pure.example/volume-pricing?ref=LABTEAM');
   assert.equal([...variant.options].some(o => o.value.includes('needles')), false);
-  choose(variant, '/bulk-orders?product=bpc-157&size=10mg');
+  choose(variant, '/volume-pricing?product=bpc-157&size=10mg');
   choose(env.root.querySelector('[data-link-code]'), 'OTHER');
-  assert.equal(link.value, 'https://pure.example/bulk-orders?product=bpc-157&size=10mg&ref=OTHER');
+  assert.equal(link.value, 'https://pure.example/volume-pricing?product=bpc-157&size=10mg&ref=OTHER');
   assert.match(caption.value, /^I earn a commission/);
   assert.match(caption.value, /bulk pricing for BPC-157 · 10mg/i);
   assert.match(caption.value, /50% at 10 units or 60% at 50 units of the same compound/);

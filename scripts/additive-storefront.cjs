@@ -13,7 +13,7 @@ function homeFaq(site) {
     ['Which destinations qualify for free shipping?', site.shipping.freeSummary],
     ['When should I expect my order?', site.shipping.processingEstimate+' '+site.shipping.transitEstimate],
     ['Is shipping protection optional?',site.shipping.protectionSummary],
-    ['Where can I review quantity pricing?', 'Bulk Orders lets you select quantities by compound and strength and review the applicable merchandise tier before checkout.'],
+    ['Where can I review quantity pricing?', 'Volume Pricing lets you select quantities by compound and strength and review the applicable merchandise tier before checkout.'],
     ['Can I see my subscription or order history?', 'Sign in to Account with the email used for your order. Open Subscription to manage recurring orders or Orders to review purchases.'],
     ['What is the returns window?', site.returns.summary]
   ].map(([question,answer])=>({question,answer}));
@@ -75,7 +75,7 @@ function buildAddedPages(out, site) {
     `<p class="pure-policy-lead">Research materials. Clear details. A direct line to the people behind your order.</p>
     <p>PURE is a research-material supplier based in Waterloo, Ontario. We bring research compounds, product documentation and ordering tools together for laboratories and research teams. Our catalog includes peptides, related compounds and laboratory supplies, with the available strengths and per-unit prices shown on each product page.</p>
     <h2>Built around the order details</h2>
-    <p>Start with the compound and strength your laboratory requires. Compare the available options, review the listing and check the documentation before ordering. For larger requirements, our <a href="/bulk-orders">bulk-order builder</a> groups quantities across strengths of the same compound and shows the applicable volume pricing. For repeated orders, <a href="/subscribe-and-save">Subscribe &amp; Save</a> lets you build a monthly selection.</p>
+    <p>Start with the compound and strength your laboratory requires. Compare the available options, review the listing and check the documentation before ordering. For larger requirements, <a href="/volume-pricing">Volume Pricing</a> groups quantities across strengths of the same compound and shows the applicable volume pricing. For repeated orders, <a href="/subscribe-and-save">Subscribe &amp; Save</a> lets you build a monthly selection.</p>
     <p>Prices default to Canadian dollars, with a currency selector for other preferences. Checkout identifies the actual payment currency and total before you pay. Shipping options depend on the delivery address; the <a href="/shipping-policy">shipping policy</a> explains the current offer, available services and delivery estimates.</p>
     <h2>Documentation you can review</h2>
     <p>Our <a href="/coas">Testing page</a> links available supplier reports by compound and strength. Each report applies to the sample identified in that document. A supplier report does not, by itself, establish the lot assigned to a particular PURE order.</p>

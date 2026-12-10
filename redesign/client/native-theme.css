@@ -885,6 +885,18 @@ html:root body.pure-integrated-native.ap-site .nlc-proceed:focus-visible {
     gap: 10px;
   }
 }
+@media (max-width: 479px) {
+  html:root body.pure-integrated-native.ap-site .nl-bulk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html:root body.pure-integrated-native.ap-site .nl-bulk-product .nl-bulk-image {
+    aspect-ratio: 2 / 1;
+  }
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-sizes button > span:first-child {
+  flex: none;
+  white-space: nowrap;
+}
 @media (max-width: 850px) {
   html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-main {
     grid-template-columns: minmax(0, 1fr);

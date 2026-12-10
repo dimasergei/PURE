@@ -102,7 +102,9 @@ function noMutation(fixture) {
 }
 
 test('assembled shop keeps its static content while native cart/locale and new commerce co-load', async t => {
-  const page = await assembled(t, '/shop');
+  const retired = require('../data/pure-cosmetics.json')[0];
+  const stale = {id:retired.id, size:retired.variants[0].size, qty:1};
+  const page = await assembled(t, '/shop', {cart:[stale]});
   const {w, d} = page;
   assert.deepEqual(page.errors, []);
   assert.ok(w.AltaStore?.addItems && w.AltaLocale?.countryReady);
@@ -111,9 +113,12 @@ test('assembled shop keeps its static content while native cart/locale and new c
   const grid = d.getElementById('catalog-results');
   assert.ok(grid);
   const cards = [...grid.querySelectorAll('[data-shop-card]')];
-  const products = [...w.AltaStore.catalog,...w.PureCosmetics.products];
+  const products = [...w.AltaStore.catalog];
+  assert.equal(w.AltaStore.cart.length, 0);
+  assert.equal(w.AltaStore.product(stale.id), undefined);
+  assert.throws(() => w.AltaStore.addItems([stale]), /Invalid product selection/);
   assert.equal(cards.length, products.length);
-  assert.equal(w.PureCosmetics.products.length, 12);
+  assert.equal(w.PureCosmetics, undefined);
   assert.deepEqual(cards.map(card=>card.dataset.shopCard).sort(), products.map(item=>item.id).sort());
   const chosen = cards.find(item => item.dataset.shopCard === 'bpc-157') || cards[0];
   const button = chosen.querySelector('[data-quick-add]');
@@ -227,9 +232,9 @@ test('assembled account sign-in preserves safe checkout return and header contro
   assert.equal(w.sessionStorage.getItem('ap-account-return'), '/checkout');
   assert.equal(d.querySelector('.pure-site-cart').getAttribute('href'), '/cart');
   const menu = d.querySelector('.pure-site-menu-toggle'); menu.click();
-  assert.equal(d.getElementById('pure-site-nav').classList.contains('is-open'), true);
+  assert.equal(d.getElementById('pure-site-mobile-menu').open, true);
   d.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-  assert.equal(d.getElementById('pure-site-nav').classList.contains('is-open'), false);
+  assert.equal(d.getElementById('pure-site-mobile-menu').open, false);
   assert.equal(d.activeElement, menu);
   noMutation(page);
 });
@@ -275,13 +280,14 @@ test('published homepage ties exactly two hero checks to the named sample and om
  try {
   const d=dom.window.document;
   assert.equal(d.querySelector('.hero .pure-motion-toggle,.hero [data-pure-motion-toggle]'),null);
-  assert.deepEqual(Array.from(d.querySelectorAll('.hero-checks li'),li=>li.textContent),['Third-Party Tested','Verified ≥99% Purity']);
+  assert.deepEqual(Array.from(d.querySelectorAll('.hero-checks li'),li=>li.textContent),['Supplier report','Lot KIZN072426']);
   const checks=d.querySelector('.hero .actions + .pure-sample-result .hero-checks');
   const report=d.getElementById(checks.getAttribute('aria-labelledby'));
   assert.match(report.textContent,/BPC-157 supplier sample.*99[.]23%/);
   assert.match(report.href,/KIZN072426[.]pdf$/);
   assert.equal(d.querySelectorAll('.hero [data-hero-id]').length,3);
-  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/bulk-orders','/faq','/contact'])
-   assert.ok(d.querySelector('#pure-site-nav > a[href="'+href+'"]'));
+  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/faq','/contact'])
+   assert.ok(d.querySelector('.pure-site-header a[href="'+href+'"]'),href);
+  assert.equal(d.querySelector('.pure-site-header a[href="/bulk-orders"]'),null);
  } finally {dom.window.close();}
 });

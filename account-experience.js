@@ -22,41 +22,86 @@
   const emailForm=root.querySelector('#ae-email');emailForm.onsubmit=async e=>{e.preventDefault();const email=emailForm.elements.email.value.trim(),button=emailForm.querySelector('button'),out=emailForm.querySelector('[role="status"]');if(email.toLowerCase()===String(user.email).toLowerCase())return notice(out,'This is already your sign-in email.');button.disabled=true;try{const result=await auth.auth.updateUser({email},{emailRedirectTo:callbackUrl('/account')});if(result.error)throw result.error;notice(out,'Email change requested. Follow the confirmation instructions sent to your email addresses before using the new sign-in address.');}catch(e){notice(out,e.message||'Email change could not be requested.',true);}finally{button.disabled=false;}};
   root.querySelector('#ae-password').onclick=async e=>{const button=e.currentTarget,out=root.querySelector('#ae-password-status');button.disabled=true;try{const result=await auth.auth.resetPasswordForEmail(user.email,{redirectTo:callbackUrl('/account/reset-password')});if(result.error)throw result.error;notice(out,'Check your account email for the secure password change link.');}catch(e){notice(out,e.message||'The email could not be sent. Please try again.',true);}finally{button.disabled=false;}};
  }
+ async function reviewRequest(auth, body) {
+  const {data}=await auth.auth.getSession();
+  if(!data.session)throw Error('Sign in to continue.');
+  const response=await fetch('/api/customer-config?reviews=credit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(body)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error || 'Reviews are temporarily unavailable.');
+  return result;
+ }
+
+ async function productReview(root,auth,productId) {
+  const panel=document.createElement('section');
+  panel.className='ae-panel';
+  const title=document.createElement('h2');
+  title.textContent='Review your product';
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent='Checking your purchase…';
+  panel.append(title,status);root.prepend(panel);
+  const messages={
+   pending:'Your product review is awaiting moderation.',
+   approved:'Your review has been published.',
+   rejected:'Your review was not published.',
+   ineligible:'Product reviews open seven days after a verified order has been marked delivered.'
+  };
+  try {
+   const result=await reviewRequest(auth,{action:'product_eligibility',product_id:productId});
+   title.textContent='Review '+result.name;
+   const link=document.createElement('a');
+   link.href='/product/'+encodeURIComponent(productId)+'#reviews';
+   link.textContent='View product reviews';
+   panel.append(link);
+   if(result.status!=='eligible'){
+    status.textContent=messages[result.status] || 'Review eligibility is unavailable.';
+    return;
+   }
+   status.textContent='Share your experience with the product, packaging or documentation. Product feedback is voluntary. The separate order review has its own reward terms.';
+   const form=document.createElement('form');
+   form.className='ae-form';
+   form.innerHTML='<label>Rating<select name="rating" required><option value="">Select a rating</option><option value="5">5 out of 5</option><option value="4">4 out of 5</option><option value="3">3 out of 5</option><option value="2">2 out of 5</option><option value="1">1 out of 5</option></select></label><label>Public feedback<textarea name="feedback" rows="4" maxlength="1500" required></textarea></label><p>Leave out contact details and order numbers. Approved feedback appears with a verified purchase label.</p><button class="ap-button" type="submit">Submit for review</button>';
+   panel.insertBefore(form,link);
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button');
+    button.disabled=true;
+    try{
+     await reviewRequest(auth,{action:'submit_product',product_id:productId,rating:Number(form.elements.rating.value),feedback:form.elements.feedback.value});
+     form.remove();status.textContent=messages.pending;
+    }catch(error){status.textContent=error.message;button.disabled=false;}
+   };
+  }catch(error){status.textContent=error.message || 'Reviews are temporarily unavailable.';}
+ }
  async function orders(root,auth,user,legacyApi,legacyCard){
   await window.AltaLocale?.countryReady;
   const usMarket=window.AltaLocale?.country==='US';
   const query=new URLSearchParams(location.search),view=['history','tracking','pending'].includes(query.get('view'))?query.get('view'):'all';
   root.innerHTML=`<nav class="ae-subnav ae-order-views" aria-label="Order views">${[['all','All orders'],['tracking','Tracking'],['pending','Awaiting payment'],['history','Earlier orders']].map(([id,label])=>`<a href="/account/purchases${id==='all'?'':'?view='+id}" ${id===view?'aria-current="page"':''}>${label}</a>`).join('')}</nav><div class="ae-order-tools"><label>Search orders<input id="ae-order-search" type="search" placeholder="Order number, product or carrier"></label><a class="ap-button ap-button-secondary" href="/shop">Continue shopping</a></div><p id="ae-search-count" role="status"></p><section id="ae-current-orders"></section><section id="ae-earlier-orders"></section>`;
+  const productId=query.get('product_review');
   const review=query.get('review');
   if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(review||'')){
    const panel=document.createElement('section');panel.className='ae-panel';
    panel.innerHTML='<h2>Review your order</h2><p>Share an honest rating. '+(usMarket?'Eligible customers receive US$50 store credit regardless of rating, once every 90 days.':'Eligible customers can receive account credit regardless of rating, once every 90 days. <a href="/rewards">Read reward eligibility and redemption terms.</a>')+'</p><form class="ae-form"><label>Rating <select name="rating" required><option value="">Select a rating</option><option value="5">5 out of 5</option><option value="4">4 out of 5</option><option value="3">3 out of 5</option><option value="2">2 out of 5</option><option value="1">1 out of 5</option></select></label><button class="ap-button">Submit review</button></form><p role="status"></p>';
    root.prepend(panel);
    const form=panel.querySelector('form'),status=panel.querySelector('[role=status]');
-   async function reviewRequest(body){
-    const {data}=await auth.auth.getSession();
-    if(!data.session)throw Error('Sign in to continue.');
-    const response=await fetch('/api/customer-config?reviews=credit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(body)});
-    const result=await response.json();
-    if(!response.ok)throw Error(result.error);
-    return result;
-   }
    form.onsubmit=async event=>{
     event.preventDefault();
     const submit=form.querySelector('button');submit.disabled=true;
     try{
-     const result=await reviewRequest({action:'submit',invoice_id:review,rating:Number(form.elements.rating.value)});
+     const result=await reviewRequest(auth,{action:'submit',invoice_id:review,rating:Number(form.elements.rating.value)});
      form.hidden=true;status.textContent='Review submitted.';
      if(result.code&&!result.redeemed){
       const redeem=document.createElement('button');redeem.className='ap-button';redeem.type='button';redeem.textContent=usMarket?'Redeem US$50 store credit':'Claim account credit';
       panel.append(redeem);
-      redeem.onclick=async()=>{redeem.disabled=true;try{await reviewRequest({action:'redeem',code:result.code});status.textContent=usMarket?'US$50 store credit added to your account.':'Account credit added. It is currently unavailable for checkout in your location.';redeem.remove();}catch(error){status.textContent=error.message;redeem.disabled=false;}};
+      redeem.onclick=async()=>{redeem.disabled=true;try{await reviewRequest(auth,{action:'redeem',code:result.code});status.textContent=usMarket?'US$50 store credit added to your account.':'Account credit added. It is currently unavailable for checkout in your location.';redeem.remove();}catch(error){status.textContent=error.message;redeem.disabled=false;}};
      }
     }catch(error){status.textContent=error.message;submit.disabled=false;}
    };
   }
   const current=root.querySelector('#ae-current-orders'),earlier=root.querySelector('#ae-earlier-orders');
   const tasks=[];
+  if(/^[a-z0-9][a-z0-9-]{0,79}$/.test(productId||''))tasks.push(productReview(root,auth,productId));
   if(view!=='history')tasks.push(window.DirectCheckout.orders(current,auth,user,{view}));
   if(view!=='pending'&&!query.get('id'))tasks.push((async()=>{try{const result=await legacyApi(),rows=(result.orders||[]).filter(o=>view!=='tracking'||o.tracking_number||o.tracking_url);earlier.innerHTML='<h2>Earlier orders</h2>'+(rows.length?rows.map(legacyCard).join(''):'<p class="account-muted">'+(view==='tracking'?'No earlier orders have tracking yet.':'No earlier orders are linked to this email.')+'</p>');}catch(e){earlier.innerHTML='<p role="alert">Earlier orders could not be loaded. Please refresh to try again.</p>';}})());
   await Promise.all(tasks);

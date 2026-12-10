@@ -30,6 +30,7 @@ module.exports=async(req,res)=>{
     second_unit:await require('../lib/second-unit-offer').available()});
   } catch {return res.status(503).json({error:'Offers are temporarily unavailable.'});}
  }
+ if(['product','products'].includes(url.searchParams.get('reviews')))return require('../lib/product-reviews').read(req,res,url.searchParams);
  if(url.searchParams.has('reviews')){
   if(req.method==='POST')return require('../lib/review-credit').handle(req,res);
   if(req.method!=='GET')return res.status(405).json({error:'Method not allowed.'});

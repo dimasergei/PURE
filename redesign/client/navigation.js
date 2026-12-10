@@ -47,15 +47,14 @@
       document.getElementById(button.getAttribute('aria-controls')).hidden = true;
     });
   }
-  function setMenu(open) {
-    menuToggle.setAttribute('aria-expanded',String(open));
-    menuToggle.setAttribute('aria-label',open ? 'Close navigation' : 'Open navigation');
-    nav.classList.toggle('is-open',open);
-    if (!open) closeSubmenus();
+  function closeMenu() {
+    closeSubmenus();
+    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
+    if (sheet?.open) sheet.querySelector('[data-mobile-menu-close]').click();
   }
-  function closeMenu() { setMenu(false); }
   function resetNavigation(event) {
-    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement);
+    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
+    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement) || sheet?.contains(document.activeElement);
     clearTimeout(menuCloseTimer);
     closeMenu();
     // Keep focus on a visible control if the old layout just hid its menu.
@@ -74,8 +73,7 @@
     else { searchRevision += 1; if (focusBack) searchToggle.focus(); }
   }
   menuToggle.addEventListener('click',()=>{
-    const open = menuToggle.getAttribute('aria-expanded') !== 'true';
-    setSearch(false); setMenu(open);
+    setSearch(false); closeSubmenus();
   });
   header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
     clearTimeout(menuCloseTimer);
@@ -121,7 +119,6 @@
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Escape') return;
     if (!search.hidden) { event.preventDefault();setSearch(false,true); }
-    else if (nav.classList.contains('is-open')) { event.preventDefault();closeMenu();menuToggle.focus(); }
     else { const button=header.querySelector('.pure-site-sub-toggle[aria-expanded="true"]'); if(button){event.preventDefault();closeSubmenus();button.focus();} }
   });
   // Treat compound identifiers with and without a hyphen alike. Keep '+' in NAD+
@@ -183,7 +180,35 @@
     const input=fullSearch.querySelector('input[name="q"]');input.value=new URLSearchParams(location.search).get('q')||'';
     const list=document.querySelector('[data-pure-full-results]');const count=document.querySelector('[data-pure-full-count]');
     let revision=0;
-    async function searchPage(){const current=++revision;count.textContent='Searching…';try{const rows=rank(await loadIndex(),input.value);if(current!==revision)return;count.textContent=rows.length+(rows.length===1?' result':' results');list.replaceChildren(...rows.map(row=>{const item=document.createElement('li');item.append(resultItem(row));const p=document.createElement('p');p.textContent=row.description;item.append(p);return item;}));if(!rows.length)count.textContent='No results. Try fewer words or a compound name.';}catch{count.textContent='Search is temporarily unavailable. Browse the catalogue or resource library below.';}}
+    function fullResult(row) {
+      const item = document.createElement('li');
+      const id = /^\/product\/([a-z0-9-]+)$/.exec(row.url)?.[1];
+      const card = id && document.getElementById('search-product-cards')?.content.querySelector('[data-shop-card="' + id + '"]');
+      if (card) {
+        item.className = 'full-search-product';
+        item.append(card.cloneNode(true));
+      } else {
+        item.append(resultItem(row));
+        const description = document.createElement('p');
+        description.textContent = row.description;
+        item.append(description);
+      }
+      return item;
+    }
+    async function searchPage() {
+      const current = ++revision;
+      count.textContent = 'Searching…';
+      try {
+        const rows = rank(await loadIndex(), input.value);
+        if (current !== revision) return;
+        count.textContent = rows.length + (rows.length === 1 ? ' result' : ' results');
+        list.replaceChildren(...rows.map(fullResult));
+        list.dispatchEvent(new CustomEvent('pure:products-rendered', {bubbles:true}));
+        if (!rows.length) count.textContent = 'No results. Try fewer words or a compound name.';
+      } catch {
+        if (current === revision) count.textContent = 'Search is temporarily unavailable. Browse the catalogue or resource library below.';
+      }
+    }
     fullSearch.addEventListener('submit',event=>{event.preventDefault();const next='/search'+(input.value.trim()?'?q='+encodeURIComponent(input.value.trim()):'');history.replaceState(null,'',next);searchPage();});
     searchPage();
   }

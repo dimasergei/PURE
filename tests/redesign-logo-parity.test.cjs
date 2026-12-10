@@ -11,7 +11,7 @@ test('shared logo uses the original transformation and all three bars on storefr
     return [svg.querySelector('g').getAttribute('transform'),...[...svg.querySelectorAll('rect')].map(rect=>
       ['x','y','width','height'].map(name=>rect.getAttribute(name)))];
   }
-  for (const [route,section] of [['/',null],['/product/bpc-157','/shop'],['/shop/neuroscience-research','/shop/research-peptides'],['/assortment/copper-peptide-scalp-serum','/collections/finished-cosmetics'],['/my-account',null]]) {
+  for (const [route,section] of [['/',null],['/product/bpc-157','/shop'],['/shop/neuroscience-research','/shop/research-peptides'],['/collections/solution-formats','/shop'],['/my-account',null]]) {
     const dom = new JSDOM('<!doctype html><main id="view"></main>');
     const document = dom.window.document;
     installShell(document,route,{native:route==='/my-account'});
@@ -49,6 +49,7 @@ test('released homepage includes the full filterable range and distinct inline, 
     films.add(video.dataset.film);
   }
   assert.equal(films.size,5);
-  assert.equal(doc.querySelectorAll('#cosmetic-grid [data-cosmetic-product]').length,require('../data/pure-cosmetics.json').length);
+  assert.equal(doc.querySelector('#cosmetic-grid, [data-cosmetic-product]'),null);
+  assert.ok(doc.querySelector('.collection-tile a[href="/shop/supplies"]'));
   dom.window.close();
 });

@@ -7,14 +7,14 @@ const read = file => readFileSync(file, 'utf8');
 const home = require('../reference-ui-functions.cjs').store.home.toString();
 const storefront = read('storefront-v2.js');
 
-test('primary navigation exposes testing and local ordering while mobile preserves every secondary destination', () => {
+test('primary navigation and mobile catalog tiles use shipping-only routes and direct volume pricing', () => {
   const files = new Map();
   const fs = {
     readFileSync: file => files.get(file) ?? read(file),
     writeFileSync: (file, value) => files.set(file, value)
   };
   require('node:vm').runInNewContext(read('site-build.cjs'), {
-    require: name => name === 'node:fs' ? fs : require(name),
+    require: name => name === 'node:fs' ? fs : require('node:module').createRequire(require.resolve('../site-build.cjs'))(name),
     console: {log() {}}
   }, {filename: 'site-build.cjs', timeout: 1000});
   const dom = new JSDOM(files.get('index.html'));
@@ -27,12 +27,13 @@ test('primary navigation exposes testing and local ordering while mobile preserv
     assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
     assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
     assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
-    const labels = ['Products', 'Testing', 'Resources', 'Local', 'Bulk Orders'];
-    for (const menu of ['#ap-nav','#ap-mobile-menu nav']) {
-      const nav = document.querySelector(menu);
-      assert.ok(nav, menu);
-      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), menu==='#ap-nav'?labels:[...labels,'Contact Us','Partner']);
-    }
+    assert.deepEqual([...document.querySelectorAll('#ap-nav a')].map(a=>a.textContent), ['Products','Testing','Resources','Shipping','Volume Pricing']);
+    const sheet=document.getElementById('ap-mobile-menu');
+    assert.deepEqual([...sheet.querySelectorAll('.pure-shop-sheet-grid a')].map(a=>a.textContent),
+      ['Recovery','Metabolic & Endocrine','Longevity','Cellular Repair','Neurobiology','Reconstitution Solution','Best Sellers','Research Blends']);
+    for (const image of sheet.querySelectorAll('img')) assert.ok(require('node:fs').existsSync('.'+image.getAttribute('src')));
+    for (const url of ['/shop','/coas','/volume-pricing','/gift-cards','/shipping-policy','/my-account','/research-documentation','/subscribe-and-save']) assert.ok(sheet.querySelector('a[href="'+url+'"]'),url);
+    assert.equal(sheet.querySelector('[target="_blank"],[href^="/collections/finished-cosmetics"],[href^="/bulk-orders"]'),null);
     assert.equal(document.querySelector('#ap-more-menu'), null);
     assert.equal(document.querySelector('.ap-footer a[href="/faq"]')?.textContent, 'FAQ');
     assert.deepEqual([...document.querySelectorAll('.ap-footer-grid > .pure-footer-links summary')].map(node=>node.textContent),['Popular','Useful Links','Connect']);

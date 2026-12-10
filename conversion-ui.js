@@ -65,7 +65,7 @@
     const params = new URLSearchParams();
     if (bulk) params.set('product', product.id);
     params.set('size', variant.size);
-    const path = (bulk ? '/bulk-orders' : '/product/' + encodeURIComponent(product.id)) + '?' + params;
+    const path = (bulk ? '/volume-pricing' : '/product/' + encodeURIComponent(product.id)) + '?' + params;
     return `<option value="${esc(path)}">${esc(product.name)} · ${esc(variant.size)}</option>`;
    })).join('');
   }
@@ -76,8 +76,8 @@
    <h2>Your referral link</h2>
    <p>Choose a destination. Copy the link or a caption with your commission disclosure.</p>
    <div class="rd-referral-fields">
-    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/shop">Full catalog</option><option value="/bulk-orders">Bulk order builder</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
-    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/bulk-orders">All bulk products</option>${bulkOptions}</select></label>` : ''}
+    <label>Destination<select data-link-destination><option value="/">PURE homepage</option><option value="/shop">Full catalog</option><option value="/volume-pricing">Volume Pricing</option>${productOptions ? '<optgroup label="Products">'+productOptions+'</optgroup>' : ''}</select></label>
+    ${bulkOptions ? `<label data-bulk-link-field hidden>Product and strength<select data-bulk-link-variant><option value="/volume-pricing">All bulk products</option>${bulkOptions}</select></label>` : ''}
     ${codes.length > 1 ? `<label>Referral code<select data-link-code>${codes.map(c => `<option${c.code === partner.code ? ' selected' : ''}>${esc(c.code)}</option>`).join('')}</select></label>` : ''}
    </div>
    <input data-referral-url readonly aria-label="Your referral link">
@@ -106,7 +106,7 @@
   let disclosure = partnerDisclosure;
 
   function update() {
-   const bulk = destination.value === '/bulk-orders';
+   const bulk = destination.value === '/volume-pricing';
    disclosure = bulk ? 'I earn a commission on qualifying purchases made through this PURE link.' : partnerDisclosure;
    if (bulkField) bulkField.hidden = !bulk;
    const page = bulk && bulkVariant ? bulkVariant.selectedOptions[0] : destination.selectedOptions[0];

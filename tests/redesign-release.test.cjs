@@ -101,6 +101,7 @@ test('repeated operational integration replaces old shell clients without duplic
     assert.deepEqual([...document.querySelectorAll('script[src^="/assets/pure-design/"]')].map(node => node.getAttribute('src')), scripts.map(name => `/assets/pure-design/${name}.${version}.js`));
     assert.deepEqual([...document.querySelectorAll('link[rel="stylesheet"][href^="/assets/pure-design/"]')].map(node => node.getAttribute('href')), styles.map(name => `/assets/pure-design/${name}.${version}.css`));
     assert.equal(document.querySelectorAll('[data-pure-site-header]').length, 1);
+    assert.equal(document.querySelector('link[data-pure-font-preload]').getAttribute('as'),'font');
     assert.equal(document.querySelectorAll('script[src="/account.js?v=20261210"]').length, 1);
     assert.equal(document.querySelectorAll('link[href="/account-experience.css?v=20261210"]').length, 1);
     assert.ok(document.querySelector('#native-account input[name="email"]'));
@@ -118,10 +119,11 @@ test('repeated operational integration replaces old shell clients without duplic
     const name = script.getAttribute('src').includes('/navigation.') ? 'navigation' : 'motion';
     window.eval(fs.readFileSync(path.join(__dirname, '../redesign/client', name + '.js'), 'utf8'));
   }
+  window.eval(fs.readFileSync(require.resolve('../storefront-navigation.js'),'utf8'));
   const toggle = document.querySelector('.pure-site-menu-toggle');
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'one click must open the native page navigation');
-  assert.equal(document.getElementById('pure-site-nav').classList.contains('is-open'), true);
+  assert.equal(document.getElementById('pure-site-mobile-menu').open, true);
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 });
@@ -154,7 +156,7 @@ test('serialized no-script navigation fallback is active only when scripting is 
         assert.equal(document.body.textContent.includes('@media'), false, 'fallback CSS cannot leak into page content');
         assert.equal(document.querySelector('main h1').textContent, 'Example');
         assert.equal(document.title, 'Example | PURE');
-        for (const href of ['/shop', '/research-documentation', '/coas', '/bulk-orders', '/shipping-policy']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
+        for (const href of ['/shop', '/research-documentation', '/coas', '/volume-pricing', '/shipping-policy']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
       } finally { rendered.window.close(); }
     }
   });
