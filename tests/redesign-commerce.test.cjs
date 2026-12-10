@@ -1,0 +1,266 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {JSDOM} = require('jsdom');
+const {createCommerceContext, transformCommerce} = require('../redesign/integration/commerce.cjs');
+const {productIntro} = require('../lib/product-static-content.cjs');
+const catalog = require('../lib/catalog.json');
+const pricing = require('../display-pricing.js');
+const quantityPricing = require('../quantity-pricing.js');
+const reports = require('../data/supplier-coas.json').reports;
+const root = path.resolve(__dirname, '..');
+const nativeDocuments = new Map(catalog.map(product => ['/product/' + product.id, new JSDOM(productIntro(product)).window.document]));
+const context = createCommerceContext({root, nativeDocuments, manifest: require('../redesign/package/page-manifest.json')});
+const client = fs.readFileSync(path.join(root, 'redesign/client/commerce.js'), 'utf8');
+
+function page(route, query = '') {
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'redesign/package/site', route === '/' ? '' : route.slice(1), 'index.html'), 'utf8'), {url: 'https://getpurelabs.com' + route + query, runScripts: 'outside-only', pretendToBeVisual: true});
+  transformCommerce({document: dom.window.document, route, nativeDocument: nativeDocuments.get(route), context});
+  return dom;
+}
+
+function enhance(dom, {closedGate = true, currency = 'CAD', denyStorage = false} = {}) {
+  const {window} = dom;
+  const document = window.document;
+  const gate = document.createElement('dialog'); gate.id = 'ap-age-dialog';
+  gate.innerHTML = '<button data-action="age-confirm">Confirm</button>';
+  if (!closedGate) gate.setAttribute('open', '');
+  document.body.append(gate);
+  let lines = [];
+  const additions = [];
+  const messages = [];
+  const listeners = [];
+  window.PureDisplayPricing = pricing;
+  window.AltaLocale = {
+    effectiveCurrency: currency, countryReady: Promise.resolve(),
+    price: usdCents => '<span class="pure-price" data-usd-cents="' + usdCents + '"><span class="pure-price-value">' + pricing.formatUsdCents(usdCents, {currency}) + '</span></span>',
+    onChange(listener) { listeners.push(listener); }
+  };
+  window.AltaStore = {
+    product(id) { return catalog.find(product => product.id === id); },
+    get cart() { return lines; },
+    toast(message) { messages.push(message); },
+    bulkAmounts(price, count, units) {
+      const unit = currency === 'CAD' ? pricing.cadCents(Math.round(price * 100)) : Math.round(price * 100);
+      const grossCents = unit * count;
+      return {grossCents, netCents: grossCents - quantityPricing.bulkDiscountCents(grossCents, units)};
+    },
+    bulkMoney(cents, {divisor}) { return pricing.formatUsdCents(Math.round(cents / divisor), {currency: 'USD'}); },
+    addItems(items) {
+      additions.push(...items);
+      for (const item of items) {
+        const product = this.product(item.id), variant = product.variants.find(variant => variant.size === item.size);
+        const existing = lines.find(line => line.id === item.id && line.size === item.size);
+        if (existing && existing.qty + item.qty > 100) throw new Error('A cart line can contain up to 100 units.');
+        if (existing) existing.qty += item.qty;
+        else lines.push({...item, price: variant.price, name: product.name, key: item.id + ':' + item.size});
+      }
+      window.localStorage.setItem('pp-cart', JSON.stringify(lines));
+      window.dispatchEvent(new window.CustomEvent('alta:cart'));
+    }
+  };
+  window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new window.Event('close')); };
+  if (denyStorage) window.Storage.prototype.setItem = function () { throw new Error('Storage denied'); };
+  window.eval(client);
+  return {additions, messages, gate, listeners, document, window};
+}
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function change(dom, selector, value, type = 'change') {
+  const node = dom.window.document.querySelector(selector); node.value = value; node.dispatchEvent(new dom.window.Event(type, {bubbles: true})); return node;
+}
+
+test('all 45 catalog entries and 84 variants use current CAD markup without script execution', () => {
+  const dom = page('/shop');
+  const {document} = dom.window;
+  assert.equal(document.querySelectorAll('[data-shop-card]').length, 45);
+  const payload = JSON.parse(document.getElementById('pure-commerce-data').textContent);
+  assert.equal(payload.products.reduce((sum, product) => sum + product.variants.length, 0), 84);
+  for (const product of catalog) {
+    const card = document.querySelector('[data-shop-card="' + product.id + '"]');
+    assert.equal(card.querySelector('.card-money').textContent, pricing.formatUsdCents(Math.round(product.variants[0].price * 100)));
+    assert.equal(Number(card.querySelector('[data-usd-cents]').dataset.usdCents), Math.round(product.variants[0].price * 100));
+    assert.equal(card.querySelector('.card-desc').textContent, product.blurb);
+    assert.equal(card.querySelector('[data-quick-add]').disabled, true);
+    assert.equal(card.hidden, false);
+  }
+  assert.equal(document.querySelector('[data-card-size]'), null, 'native delegated selectors cannot replace redesigned cards');
+  assert.doesNotMatch(document.querySelector('#view').innerHTML, /demo cart|original product page|Prices are shown in USD/);
+  dom.window.close();
+});
+
+test('all 45 current scientific notes and 117 related product links survive transformation unchanged', () => {
+  let related = 0;
+  for (const product of catalog) {
+    const dom = page('/product/' + product.id);
+    const source = nativeDocuments.get('/product/' + product.id).querySelector('[data-product-reference]');
+    const actual = dom.window.document.querySelector('[data-product-reference]');
+    assert.equal(actual.innerHTML, source.innerHTML, product.id);
+    const heading = [...actual.querySelectorAll('h2')].find(node => node.textContent === 'Related materials');
+    related += heading?.nextElementSibling.querySelectorAll('a').length || 0;
+    assert.equal(dom.window.document.querySelectorAll('[role="tabpanel"][hidden]').length, 0);
+    assert.equal(dom.window.document.querySelector('.detail-tabs').hidden, true);
+    assert.equal(dom.window.document.getElementById('detail-quantity').max, '100');
+    dom.window.close();
+  }
+  assert.equal(related, 117);
+});
+
+test('report archive contains all 87 safe originals and four explicit WBS provenance labels', () => {
+  const dom = page('/coas'); const document = dom.window.document;
+  const cards = [...document.querySelectorAll('#report-results [data-pure-report]')];
+  assert.equal(cards.length, 87);
+  assert.equal(cards.filter(card => /Laboratory verificationNot independently confirmed/.test(card.textContent)).length, 4);
+  assert.equal(cards.filter(card => /Fulfilled-lot matchNot confirmed/.test(card.textContent)).length, 87);
+  for (const report of reports) {
+    const card = document.getElementById('report-' + report.id);
+    assert.equal(card.hidden, false);
+    assert.ok([...card.querySelectorAll('a')].some(link => link.href === report.document_url));
+    assert.ok(card.textContent.includes(report.supplier));
+    assert.ok(card.textContent.includes(report.report_client));
+  }
+  assert.match(document.querySelector('.lede').textContent, /none is linked to PURE inventory or a fulfilled order/);
+  dom.window.close();
+});
+
+test('product report panels contain current references for all strengths, including WBS', () => {
+  const dom = page('/product/retatrutide');
+  const cards = dom.window.document.querySelectorAll('#panel-documents [data-pure-report]');
+  assert.equal(cards.length, reports.filter(report => report.product_id === 'retatrutide').length);
+  assert.equal([...cards].filter(card => /Laboratory verificationNot independently confirmed/.test(card.textContent)).length, 2);
+  assert.ok(dom.window.document.querySelector('#panel-overview [data-product-report-summary]'));
+  dom.window.close();
+});
+
+test('bulk estimates use current bulk list prices and round Canadian unit prices before discounting', () => {
+  const dom = page('/product/bpc-157'); const variant = catalog.find(product => product.id === 'bpc-157').variants[0];
+  for (const node of dom.window.document.querySelectorAll('[data-pure-bulk-estimate]')) {
+    const units = Number(node.dataset.bulkUnits);
+    const gross = pricing.cadCents(Math.round(variant.bulk_price * 100)) * units;
+    assert.equal(node.textContent, pricing.formatCadCents((gross - quantityPricing.bulkDiscountCents(gross, units)) / units));
+  }
+  assert.match(dom.window.document.querySelector('.bulk-table').textContent, /Regular cart purchases use the displayed retail unit price/);
+  dom.window.close();
+});
+
+test('detail selection, quantity, persisted cart and clean cart link use the native API', async () => {
+  const dom = page('/product/bpc-157', '?size=10mg'); const api = enhance(dom);
+  assert.equal(api.document.querySelector('#detail-size').value, '10mg');
+  assert.match(api.document.querySelector('#detail-reports').href, /size=10mg$/);
+  const expectedImage = require('../assets/products-pure/manifest.json').find(image => image.product_id === 'bpc-157' && image.size === '10mg');
+  assert.equal(api.document.querySelector('.detail-image img').getAttribute('src'), '/' + expectedImage.file);
+  change(dom, '#detail-quantity', '3', 'input');
+  api.document.querySelector('[data-add-product]').click(); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(api.additions)), [{id: 'bpc-157', size: '10mg', qty: 3}]);
+  assert.equal(JSON.parse(api.window.localStorage.getItem('pp-cart'))[0].qty, 3);
+  assert.equal(api.document.querySelector('[data-cart-feedback] a').getAttribute('href'), '/cart');
+  change(dom, '#detail-size', '5mg');
+  assert.equal(new URL(api.window.location.href).searchParams.get('size'), '5mg');
+  assert.equal(api.document.querySelector('[data-cart-feedback]').hidden, true);
+  dom.window.close();
+});
+
+test('quick add respects the chosen card size and avoids the native card change selector', async () => {
+  const dom = page('/shop'); const api = enhance(dom);
+  const selector = '[data-shop-card="retatrutide"] [data-pure-card-size]';
+  change(dom, selector, '30mg');
+  const card = api.document.querySelector('[data-shop-card="retatrutide"]');
+  const variant = catalog[0].variants.find(variant => variant.size === '30mg');
+  assert.equal(card.querySelector('.card-money').textContent, pricing.formatUsdCents(Math.round(variant.price * 100)));
+  assert.match(card.querySelector('.product-image').href, /size=30mg$/);
+  card.querySelector('[data-quick-add]').click(); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(api.additions)), [{id: 'retatrutide', size: '30mg', qty: 1}]);
+  assert.ok(api.document.querySelector('[data-shop-card="retatrutide"]'));
+  dom.window.close();
+});
+
+test('entry dialog, denied storage and invalid quantity prevent cart writes', async t => {
+  for (const scenario of [
+    {name: 'entry confirmation', options: {closedGate: false}, expected: /entry confirmation/},
+    {name: 'blocked storage', options: {denyStorage: true}, expected: /Allow site storage/},
+    {name: 'invalid quantity', value: '101', expected: /between 1 and 100/},
+    {name: 'fractional quantity', value: '1.5', expected: /whole quantity/}
+  ]) await t.test(scenario.name, async () => {
+    const dom = page('/product/bpc-157'); const api = enhance(dom, scenario.options);
+    if (scenario.value) change(dom, '#detail-quantity', scenario.value, 'input');
+    api.document.querySelector('[data-add-product]').click(); await tick();
+    assert.equal(api.additions.length, 0);
+    assert.match(api.document.querySelector('[data-cart-feedback]').textContent, scenario.expected);
+    dom.window.close();
+  });
+});
+
+test('catalog text, group, price sorting and reset operate on the full static list', () => {
+  const dom = page('/shop'); const api = enhance(dom);
+  change(dom, '#catalog-search', 'BPC 157', 'input');
+  assert.deepEqual([...api.document.querySelectorAll('#catalog-results [data-shop-card]:not([hidden])')].map(card => card.dataset.shopCard), ['bpc-157', 'bpc-tb-500']);
+  change(dom, '#catalog-search', '', 'input'); change(dom, '#catalog-category', 'Tissue research');
+  assert.equal(api.document.querySelectorAll('#catalog-results [data-shop-card]:not([hidden])').length, 7);
+  change(dom, '#catalog-category', ''); change(dom, '#catalog-sort', 'price-desc');
+  const values = [...api.document.querySelectorAll('#catalog-results [data-shop-card]')].map(card => Number(card.dataset.purePrice));
+  assert.deepEqual(values, values.slice().sort((a, b) => b - a));
+  change(dom, '#catalog-search', 'no-such-compound', 'input');
+  assert.equal(api.document.querySelector('#catalog-empty').hidden, false);
+  api.document.querySelector('[data-reset-catalog]').click();
+  assert.equal(api.document.querySelectorAll('#catalog-results [data-shop-card]:not([hidden])').length, 45);
+  assert.equal(api.document.activeElement.id, 'catalog-search');
+  dom.window.close();
+});
+
+test('report URL filters, exact size matching, supplier selection and clear are accessible', () => {
+  const dom = page('/coas', '?product=tirzepatide&size=30mg'); const api = enhance(dom);
+  const visible = () => [...api.document.querySelectorAll('#report-results [data-pure-report]:not([hidden])')];
+  assert.equal(visible().length, reports.filter(report => report.product_id === 'tirzepatide' && report.size === '30mg').length);
+  change(dom, '#report-supplier', 'wbspeptide');
+  assert.equal(visible().length, 1);
+  assert.equal(visible()[0].dataset.pureReport, 'wbs-janoshik-205038');
+  api.document.querySelector('[data-reset-reports]').click();
+  assert.equal(visible().length, 87); assert.equal(api.document.activeElement.id, 'report-search');
+  change(dom, '#report-search', '10mg', 'input');
+  assert.ok(visible().length > 0); assert.ok(visible().every(report => !report.dataset.reportSize.startsWith('100')));
+  change(dom, '#report-search', 'not-a-real-lot', 'input');
+  assert.equal(api.document.querySelector('#report-empty').hidden, false);
+  dom.window.close();
+});
+
+test('tabs support arrow, Home and End keys; image dialog returns focus', () => {
+  const dom = page('/product/bpc-157'); const api = enhance(dom);
+  const tabs = [...api.document.querySelectorAll('[data-product-tab]')];
+  assert.equal(api.document.querySelectorAll('[role="tabpanel"]:not([hidden])').length, 1);
+  tabs[0].focus(); tabs[0].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+  assert.equal(api.document.activeElement, tabs[1]); assert.equal(api.document.querySelector('#panel-specs').hidden, false);
+  tabs[1].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'End', bubbles: true}));
+  assert.equal(api.document.activeElement, tabs[3]);
+  tabs[3].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'Home', bubbles: true}));
+  assert.equal(api.document.activeElement, tabs[0]);
+  api.document.querySelector('[data-zoom]').click();
+  assert.equal(api.document.querySelector('.pure-product-zoom').open, true);
+  assert.equal(api.document.activeElement.className, 'pure-zoom-close');
+  api.document.querySelector('.pure-zoom-close').click();
+  assert.equal(api.document.activeElement, api.document.querySelector('[data-zoom]'));
+  dom.window.close();
+});
+
+test('each featured filter has a current product and report lookup submits a clean URL without JavaScript', () => {
+  const dom = page('/'); const document = dom.window.document;
+  assert.equal(document.getElementById('home-report').getAttribute('action'), '/coas');
+  assert.equal(document.querySelector('#home-report input').name, 'q');
+  assert.match(document.querySelector('#home-report').textContent, /87 records/);
+  enhance(dom);
+  for (const button of document.querySelectorAll('[data-feature-group]')) {
+    button.click();
+    assert.ok(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length > 0, button.textContent);
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+  }
+  dom.window.close();
+});
+
+test('client does not invoke old routing, perform checkout writes or fetch a replacement catalog', () => {
+  assert.doesNotMatch(client, /fetch\(|XMLHttpRequest|store\.js|search\.js|\.hash\s*=|location\.href\s*=|payment|\/api\//);
+  assert.doesNotMatch(client, /addEventListener\(['"]click['"][\s\S]*closest\(['"]a\[/);
+});
+
+test.after(() => { for (const document of nativeDocuments.values()) document.defaultView.close(); });

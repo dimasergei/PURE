@@ -1,0 +1,114 @@
+(() => {
+  'use strict';
+  const header = document.querySelector('[data-pure-site-header]');
+  if (!header) return;
+  const nav = document.getElementById('pure-site-nav');
+  const menuToggle = header.querySelector('.pure-site-menu-toggle');
+  const search = document.getElementById('pure-site-search');
+  const searchToggle = header.querySelector('[data-pure-search-toggle]');
+  const query = document.getElementById('pure-site-query');
+  const results = document.getElementById('pure-site-search-results');
+  let indexRequest;
+  let searchRevision = 0;
+
+  function closeSubmenus() {
+    header.querySelectorAll('.pure-site-sub-toggle').forEach(button => {
+      button.setAttribute('aria-expanded','false');
+      document.getElementById(button.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  function closeMenu() { menuToggle.setAttribute('aria-expanded','false'); nav.classList.remove('is-open'); closeSubmenus(); }
+  function setSearch(open, focusBack = false) {
+    search.hidden = !open;
+    searchToggle.setAttribute('aria-expanded',String(open));
+    if (open) { closeMenu(); query.focus(); showResults(); }
+    else { searchRevision += 1; if (focusBack) searchToggle.focus(); }
+  }
+  menuToggle.addEventListener('click',()=>{
+    const open = menuToggle.getAttribute('aria-expanded') !== 'true';
+    setSearch(false); menuToggle.setAttribute('aria-expanded',String(open)); nav.classList.toggle('is-open',open);
+  });
+  header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
+    const open = button.getAttribute('aria-expanded') !== 'true'; closeSubmenus();
+    button.setAttribute('aria-expanded',String(open)); document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+  }));
+  searchToggle.addEventListener('click',()=>setSearch(search.hidden));
+  header.querySelector('[data-pure-search-close]').addEventListener('click',()=>setSearch(false,true));
+  document.addEventListener('click',event=>{
+    if (!header.contains(event.target)) { setSearch(false); closeMenu(); }
+    else if (event.target.closest('a')) { setSearch(false); closeMenu(); }
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.key !== 'Escape') return;
+    if (!search.hidden) { event.preventDefault();setSearch(false,true); }
+    else if (nav.classList.contains('is-open')) { event.preventDefault();closeMenu();menuToggle.focus(); }
+    else { const button=header.querySelector('.pure-site-sub-toggle[aria-expanded="true"]'); if(button){event.preventDefault();closeSubmenus();button.focus();} }
+  });
+  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[‐‑‒–—]/g,'-');
+  function loadIndex() {
+    if (!indexRequest) indexRequest=fetch('/assets/pure-design/search-index.json',{credentials:'same-origin'}).then(response=>{
+      if(!response.ok)throw Error('Search unavailable');return response.json();
+    }).catch(error=>{indexRequest=null;throw error;});
+    return indexRequest;
+  }
+  function rank(rows, term) {
+    const words=normalize(term).trim().split(/\s+/).filter(Boolean);
+    if(!words.length)return rows.filter(row=>['/shop','/research-documentation','/research-tools','/coas','/local'].includes(row.url));
+    return rows.map(row=>{const title=normalize(row.title),all=title+' '+normalize(row.description)+' '+normalize(row.keywords);return {row,score:words.every(word=>all.includes(word))?words.reduce((sum,word)=>sum+(title===word?50:title.startsWith(word)?20:title.includes(word)?10:1),0):0};}).filter(x=>x.score).sort((a,b)=>b.score-a.score||a.row.title.localeCompare(b.row.title)).map(x=>x.row);
+  }
+  function resultItem(row) {
+    const a=document.createElement('a');a.href=row.url;
+    const title=document.createElement('strong');title.textContent=row.title;
+    const type=document.createElement('span');type.textContent=row.type;
+    a.append(title,type);return a;
+  }
+  async function showResults() {
+    const revision=++searchRevision; const term=query.value.trim();
+    results.textContent='Searching…';
+    try {
+      const rows=rank(await loadIndex(),term);if(revision!==searchRevision)return;
+      results.replaceChildren(...rows.slice(0,7).map(resultItem));
+      if(!rows.length)results.textContent='No matches. Try a compound name, “COA” or “calculator”.';
+      else if(rows.length>7){const a=document.createElement('a');a.href='/search?q='+encodeURIComponent(term);a.className='pure-site-search-all';a.textContent='View all '+rows.length+' results';results.append(a);}
+    } catch { if(revision===searchRevision)results.textContent='Search is temporarily unavailable. Browse products or the research library from the menu.'; }
+  }
+  query.addEventListener('input',showResults);
+
+  function updateCart() {
+    try {
+      const rows=window.AltaStore?.cart || JSON.parse(localStorage.getItem('pp-cart')||'[]');
+      const count=Array.isArray(rows)?rows.reduce((sum,row)=>sum+(Number.isInteger(row.qty)&&row.qty>0?row.qty:0),0):0;
+      const badge=document.getElementById('cart-count');if(badge)badge.textContent=String(count);
+      header.querySelector('.pure-site-cart')?.setAttribute('aria-label','Your shopping cart, '+count+(count===1?' item':' items'));
+    } catch { /* Browsing remains available when storage is disabled. */ }
+  }
+  updateCart();window.addEventListener('alta:cart',updateCart);window.addEventListener('storage',updateCart);window.addEventListener('pageshow',updateCart);
+
+  const fullSearch=document.querySelector('[data-pure-full-search]');
+  if(fullSearch) {
+    const input=fullSearch.querySelector('input[name="q"]');input.value=new URLSearchParams(location.search).get('q')||'';
+    const list=document.querySelector('[data-pure-full-results]');const count=document.querySelector('[data-pure-full-count]');
+    let revision=0;
+    async function searchPage(){const current=++revision;count.textContent='Searching…';try{const rows=rank(await loadIndex(),input.value);if(current!==revision)return;count.textContent=rows.length+(rows.length===1?' result':' results');list.replaceChildren(...rows.map(row=>{const item=document.createElement('li');item.append(resultItem(row));const p=document.createElement('p');p.textContent=row.description;item.append(p);return item;}));if(!rows.length)count.textContent='No results. Try fewer words or a compound name.';}catch{count.textContent='Search is temporarily unavailable. Browse the catalogue or resource library below.';}}
+    fullSearch.addEventListener('submit',event=>{event.preventDefault();const next='/search'+(input.value.trim()?'?q='+encodeURIComponent(input.value.trim()):'');history.replaceState(null,'',next);searchPage();});
+    searchPage();
+  }
+
+  // The old package used hash navigation. Clean links retain normal browser history,
+  // keyboard behaviour, sharing and no-JavaScript navigation in the production build.
+  for(const form of document.querySelectorAll('#home-report'))form.addEventListener('submit',event=>{
+    event.preventDefault();const value=form.querySelector('input')?.value.trim()||'';location.assign('/coas'+(value?'?q='+encodeURIComponent(value):''));
+  });
+  const heroData=document.getElementById('pure-hero-variants');
+  if(heroData) {
+    let variants={};try{variants=JSON.parse(heroData.textContent);}catch{}
+    for(const button of document.querySelectorAll('[data-hero-id]'))button.addEventListener('click',()=>{
+      const item=variants[button.dataset.heroId];const img=document.querySelector('#hero-plate img');if(!item||!img)return;
+      img.src=item.image;img.alt=item.name+' research vial';
+      const caption=document.querySelector('.vial-caption');if(caption)caption.textContent=item.name+' · Research supply';
+      document.querySelectorAll('[data-hero-id]').forEach(candidate=>candidate.setAttribute('aria-pressed',String(candidate===button)));
+    });
+  }
+  const functionalKeys=new Set(['q','query','search','sort','category','product','size','topic','tag','filter']);
+  if([...new URLSearchParams(location.search).keys()].some(key=>functionalKeys.has(key)))document.querySelector('meta[name="robots"]')?.setAttribute('content','noindex,follow');
+})();

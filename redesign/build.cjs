@@ -1,0 +1,212 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const {JSDOM} = require('jsdom');
+const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
+const {polishReleaseCopy} = require('./integration/release-copy.cjs');
+const origin = 'https://getpurelabs.com';
+const namespace = '/__pure_design';
+const root = path.resolve(__dirname,'..');
+const out = path.join(root,'public-build');
+const bundle = path.join(__dirname,'package');
+const read = file => fs.readFileSync(file,'utf8');
+const json = file => JSON.parse(read(file));
+const write = (file,value) => { fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value); };
+const digest = value => crypto.createHash('sha256').update(value).digest('hex').slice(0,16);
+const xml = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const asRoute = value => new URL(value,origin).pathname.replace(/\/$/,'') || '/';
+const localFile = route => path.join(out,route==='/'?'index.html':route.slice(1)+'.html');
+const fallbackFile = route => path.join(out,route.slice(1),'index.html');
+const nativeFile = route => fs.existsSync(localFile(route)) ? localFile(route) : fs.existsSync(fallbackFile(route)) ? fallbackFile(route) : null;
+const protectedPage = route => /^\/(?:cart|checkout|account|my-account|track-order|bulk-orders|gift-cards|partner-program|memberships|monthly-orders|subscribe-and-save|spin-and-save|contact)(?:\/|$)/.test(route);
+const infoPage = route => route==='/about'||route==='/local'||/(?:-policy|-terms|-disclaimer|-conditions|-options|-protection)$/.test(route);
+const legacyCanonicals = {'/checkout':'/my-account','/account':'/my-account','/research-documentation/unit-converter':'/research-tools/unit-conversion','/tools/mass-concentration':'/research-tools/mass-concentration'};
+
+function addScript(doc,src,{defer=true}={}) {
+  if([...doc.scripts].some(script=>script.getAttribute('src')===src))return;
+  const script=doc.createElement('script');script.src=src;if(defer)script.defer=true;doc.body.append(script);
+}
+function addCss(doc,href) { if([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.getAttribute('href')===href))return; const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link); }
+function setMeta(doc,key,value) { let node=doc.head.querySelector(`meta[${key.startsWith('og:')?'property':'name'}="${key}"]`);if(!node){node=doc.createElement('meta');node.setAttribute(key.startsWith('og:')?'property':'name',key);doc.head.append(node);}node.content=value; }
+function copyHead(doc,native) {
+  if(!native)return;
+  const selectors=['title','meta[name="description"]','meta[name="robots"]','link[rel="canonical"]','meta[property^="og:"]','meta[name^="twitter:"]','script[type="application/ld+json"]'];
+  for(const selector of selectors){const nodes=[...native.head.querySelectorAll(selector)];if(!nodes.length)continue;doc.head.querySelectorAll(selector).forEach(node=>node.remove());for(const node of nodes)doc.head.append(doc.importNode(node,true));}
+  for(const node of native.head.querySelectorAll('meta[name$="verification"],meta[name="msvalidate.01"],meta[name="peptideslookup-verification"]'))if(!doc.head.querySelector(`meta[name="${node.name}"]`))doc.head.append(doc.importNode(node,true));
+}
+function cloneMain(doc,native) {
+  const source=native?.querySelector('main');if(!source)return;
+  const target=doc.querySelector('main');target.innerHTML=source.innerHTML;
+  for(const name of source.classList)target.classList.add(name);
+  if(source.getAttribute('aria-labelledby'))target.setAttribute('aria-labelledby',source.getAttribute('aria-labelledby'));
+  for(const node of native.head.querySelectorAll('style'))doc.head.append(doc.importNode(node,true));
+}
+function adaptPackage(source) {
+  return polishReleaseCopy(source).replaceAll('/assets/',assetRoot+'/').replace(/(<a\b[^>]*?\bhref=["'])https?:\/\/(?:www\.)?getpurelabs\.com(?=\/|["'])/gi,'$1');
+}
+function cleanLinks(doc,aliases,routeSet) {
+  for(const link of doc.querySelectorAll('a[href],form[action]')){
+    const attribute=link.tagName==='FORM'?'action':'href';let value=link.getAttribute(attribute);if(!value)continue;
+    if(value.startsWith('#/'))value=value.slice(1);
+    let url;try{url=new URL(value,origin);}catch{continue;}
+    if(![origin,'https://www.getpurelabs.com'].includes(url.origin))continue;
+    let pathname=url.pathname.replace(/\/$/,'')||'/';
+    if(pathname.endsWith('.html') && routeSet.has(pathname.slice(0,-5)))pathname=pathname.slice(0,-5);
+    if(pathname==='/account')pathname='/my-account';
+    if(pathname==='/shop/browse')pathname='/shop';
+    if(pathname==='/coas/search')pathname='/coas';
+    if(aliases[pathname])pathname=aliases[pathname];
+    if(pathname==='/account')pathname='/my-account';
+    if(value.startsWith('#')&&!value.startsWith('#/'))continue;
+    link.setAttribute(attribute,pathname+url.search+url.hash);
+  }
+  for(const link of doc.querySelectorAll('a[target="_blank"]'))link.rel=[...new Set((link.rel+' noopener noreferrer').trim().split(/\s+/))].join(' ');
+}
+function applyImageDimensions(doc,dimensions) {
+  for(const img of doc.images){let source=img.getAttribute('src')||'';const filename=source.split('/').at(-1)?.split('?')[0];if(/^\/assets\/[^/]+$/.test(source)&&dimensions[filename]){source=assetRoot+'/'+filename;img.setAttribute('src',source);}const size=source.startsWith(assetRoot+'/')?dimensions[filename]:null;if(size){if(!img.hasAttribute('width'))img.width=size[0];if(!img.hasAttribute('height'))img.height=size[1];}if(!img.hasAttribute('decoding'))img.decoding='async';}
+}
+function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
+  return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||'en-CA'};
+}
+function updateHome(doc,visual) {
+  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides<br>in Canada.';
+  const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE · Cutting Edge Purity';
+  const lede=doc.querySelector('.hero-lede');if(lede)lede.textContent='Explore research compounds, compare vial sizes and read the available supplier evidence. Canadian shipping and local service in Waterloo Region.';
+  const title='Research Peptides Canada | Waterloo Pickup & Lab Reports | PURE';const description='Shop PURE research peptides, blends and laboratory supplies in Canada. Compare vial sizes and supplier reports, with arranged Waterloo pickup and local delivery.';
+  doc.title=title;for(const key of ['description','og:description','twitter:description'])setMeta(doc,key,description);for(const key of ['og:title','twitter:title'])setMeta(doc,key,title);
+  const data=doc.createElement('script');data.id='pure-hero-variants';data.type='application/json';data.textContent=JSON.stringify(Object.fromEntries(Object.entries(visual.vials||{}).map(([id,image])=>[id,{name:({'bpc-157':'BPC-157','ghk-cu':'GHK-Cu',nad:'NAD+'})[id]||id,image:image.replace('/assets/',assetRoot+'/')}])),null,0).replaceAll('<','\\u003c');doc.body.append(data);
+  const form=doc.querySelector('#home-report');if(form){form.action='/coas';form.method='get';const input=form.querySelector('input');if(input)input.name='q';}
+}
+function searchPage(doc) {
+  const main=doc.querySelector('main');main.innerHTML=`<section class="pure-full-search"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Search</span></nav><header class="page-intro"><p class="eyebrow">Find your next step</p><h1>Search PURE</h1><p class="lede">Find a research material, read a guide, or open a laboratory tool.</p></header><form action="/search" method="get" data-pure-full-search><label class="commerce-sr" for="full-search-query">Search products and resources</label><input id="full-search-query" name="q" type="search" placeholder="Compound, topic or calculator" autocomplete="off"><button class="button" type="submit">Search</button></form><p role="status" data-pure-full-count></p><ul data-pure-full-results></ul><p><a href="/shop">Browse all products</a> · <a href="/research-documentation">Open the research library</a> · <a href="/research-tools">Use a calculator</a></p></section>`;
+  doc.title='Search Products & Research Resources | PURE';setMeta(doc,'description','Search PURE products, research guides, laboratory calculators, testing references and Canadian delivery information.');
+}
+
+async function build() {
+  const manifest=json(path.join(bundle,'page-manifest.json'));const aliases=json(path.join(bundle,'redirects.json'));const baseConfig=json(path.join(__dirname,'native-vercel.json'));
+  if(manifest.length!==312||new Set(manifest.map(row=>row.clean)).size!==312)throw Error('Expected every route from the 312-page source package.');
+  const sourceSitemap=read(path.join(out,'sitemap.xml'));
+  const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1]));
+  const allNativeRoutes=new Set([...nativeIndexed,...manifest.map(row=>row.clean),'/my-account','/checkout','/cart','/contact','/track-order','/privacy-policy','/corrections-policy']);
+  const nativeDocuments=new Map();const nativeDoms=[];
+  for(const route of allNativeRoutes){let file=nativeFile(route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
+  const {createCommerceContext,transformCommerce}=require('./integration/commerce.cjs');
+  const {transformResources}=require('./integration/resources.cjs');
+  const editorial=require('./integration/editorial.cjs');
+  const canonicalOverrides={...legacyCanonicals,...(editorial.canonicalOverrides||{})};
+  const context=createCommerceContext({root,nativeDocuments,manifest});
+  const dimensions=json(path.join(bundle,'image-dimensions.json'));
+  const visual=JSON.parse(read(path.join(bundle,'site/assets/store.js')).match(/^const VISUAL = (.*);$/m)[1]);
+  const routes=new Map(manifest.map(row=>[row.clean,row]));
+  for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:'en-CA'});
+  for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:'en-CA'});
+  const routeSet=new Set(routes.keys());
+  const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
+  for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/'):data);}
+  const assets={};
+  for(const file of fs.readdirSync(path.join(__dirname,'client')).filter(file=>/\.(css|js)$/.test(file))){const data=fs.readFileSync(path.join(__dirname,'client',file));const [name,extension]=file.split('.');const output=name+'.'+digest(data)+'.'+extension;write(path.join(assetDir,output),data);assets[file]=assetRoot+'/'+output;}
+  const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
+  const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
+  const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
+  const records=[];const rewriteRules=[];const nativeOutput=new Set();
+  const template=read(path.join(bundle,'site/support/index.html'));
+  for(const [route,row] of routes){
+    const native=nativeDocuments.get(route);
+    const operational=protectedPage(route)&&!!native;
+    const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',route.slice(1),'index.html'))?read(path.join(bundle,'site',route.slice(1),'index.html')):template);
+    const dom=new JSDOM(source);const document=dom.window.document;
+    if(!operational){
+      for(const script of document.querySelectorAll('script[src]'))script.remove();
+      document.documentElement.lang=row.lang||native?.documentElement.lang||'en-CA';
+      if(native||nativeDocuments.get(canonicalOverrides[route]))copyHead(document,native||nativeDocuments.get(canonicalOverrides[route]));
+      if(native&&infoPage(route))cloneMain(document,native);
+      if(route==='/search')searchPage(document);
+      transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+      transformCommerce({document,route,nativeDocument:native,context});
+      editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+      if(route==='/')updateHome(document,visual);
+      const needsStore=!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
+      if(needsStore){
+        for(const selector of ['#ap-age-dialog','#ap-toast']){const node=nativeShop.querySelector(selector);if(!node)throw Error('Native store entry missing '+selector);if(!document.querySelector(selector))document.body.append(document.importNode(node,true));}
+        for(const source of coreScripts)addScript(document,source);
+        addScript(document,assets['commerce.js']);
+      }else if(document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
+      if(route==='/local')for(const source of ['/local-inquiry.js?v=20261209','/local-engagement.js?v=20261209'])addScript(document,source);
+      if(assets['editorial.js'])addScript(document,assets['editorial.js']);
+      if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
+      if(assets['commerce.css'])addCss(document,assets['commerce.css']);
+      if(assets['resources.css'])addCss(document,assets['resources.css']);
+    }
+    installShell(document,route,{native:operational});
+    addCss(document,assets['site.css']);addScript(document,assets['navigation.js']);
+    if(!operational)cleanLinks(document,aliases,routeSet);
+    applyImageDimensions(document,dimensions);
+    setMeta(document,'theme-color','#10171c');
+    const canonical=canonicalOverrides[route]||route;
+    let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
+    const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
+    const eligible=row.indexable!==false && (!operational||nativeIndexed.includes(route));
+    setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
+    setMeta(document,'og:url',origin+canonical);
+    const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
+    for(const key of ['description','og:description','twitter:description'])setMeta(document,key,finalDescription);
+    for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
+    for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
+      const graph=JSON.parse(script.textContent);
+      const nodes=Array.isArray(graph)?graph:graph['@graph']||[graph];
+      for(const node of nodes){
+        const types=[node['@type']].flat();
+        if(types.some(type=>['WebPage','CollectionPage','Article','FAQPage'].includes(type))&&(node.url===origin+route||String(node['@id']||'').startsWith(origin+route+'#'))){
+          node.description=finalDescription;
+          if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE$/,'');
+          if(node.headline&&document.querySelector('main h1'))node.headline=document.querySelector('main h1').textContent.trim();
+          if(node.url)node.url=origin+canonical;
+          if(node['@id'])node['@id']=node['@id'].replace(origin+route,origin+canonical);
+        }
+        if(types.includes('WebSite')&&node.potentialAction){node.potentialAction={'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:origin+'/search?q={search_term_string}'},'query-input':'required name=search_term_string'};}
+      }
+      script.textContent=JSON.stringify(graph).replaceAll('<','\\u003c');
+    }
+    if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
+    if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
+    if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
+    const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
+    if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
+    else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
+    records.push({...pageRecord(route,document,{indexable:eligible,canonical}),kind:row.kind||'WebPage',owner:operational?'native':'integrated',sourcePackage:manifest.some(page=>page.clean===route)});
+    dom.window.close();
+  }
+  const canonicalRecords=records.filter(row=>row.indexable);
+  write(path.join(out,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+canonicalRecords.map(row=>'  <url><loc>'+xml(origin+row.url)+'</loc></url>').join('\n')+'\n</urlset>\n');
+  const searchIndex=canonicalRecords.map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:row.url.startsWith('/product/')?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
+  write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
+  // Keep the existing consent, event scrubbing and first-party analytics implementation.
+  // Only its explicit public-path allowlist expands to the newly published pages.
+  const analyticsSource=read(path.join(out,'marketing-analytics.js'));
+  const allowlist=[...new Set([...canonicalRecords.map(row=>row.url),'/privacy-policy'])].sort();
+  const patchedAnalytics=analyticsSource.replace(/const publicPaths = new Set\(\[[^\n]*?\]\);/,'const publicPaths = new Set('+JSON.stringify(allowlist)+');');
+  if(patchedAnalytics===analyticsSource&&!analyticsSource.includes(JSON.stringify(allowlist)))throw Error('Public analytics allowlist build marker changed.');
+  write(path.join(out,'marketing-analytics.js'),patchedAnalytics);
+  const existingRss=read(path.join(out,'research-guides.xml'));
+  const existingItems=[...existingRss.matchAll(/<item>[\s\S]*?<\/item>/g)].map(match=>match[0]);const rssLinks=new Set(existingItems.map(item=>item.match(/<link>([^<]+)<\/link>/)?.[1]));
+  const newArticles=canonicalRecords.filter(row=>row.url.startsWith('/research-documentation/')&&!rssLinks.has(origin+row.url));
+  const extraItems=newArticles.map(row=>`<item><title>${xml(row.heading||row.title)}</title><link>${origin+row.url}</link><guid isPermaLink="true">${origin+row.url}</guid><description>${xml(row.description)}</description></item>`);
+  write(path.join(out,'research-guides.xml'),existingRss.replace('</channel>',extraItems.join('\n')+'\n</channel>'));
+  const knownSource=new Set((baseConfig.redirects||[]).map(rule=>rule.source));
+  const aliasRules=Object.entries(aliases).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
+  const publicGroups=new Map();for(const row of records.filter(row=>row.owner==='integrated'&&row.url!=='/')){const slash=row.url.lastIndexOf('/');const parent=row.url.slice(0,slash);if(!publicGroups.has(parent))publicGroups.set(parent,[]);publicGroups.get(parent).push(row.url.slice(slash+1));}
+  const canonicalRedirects=[];for(const [parent,leaves] of publicGroups){const source=parent+'/:page('+leaves.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')';canonicalRedirects.push({source:source+'/',destination:parent+'/:page',statusCode:301},{source:source+'.html',destination:parent+'/:page',statusCode:301});}
+  const headers=[...(baseConfig.headers||[]),{source:namespace+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]},{source:assetRoot+'/:name([a-z-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]}];
+  for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
+  const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
+  write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
+  const report={sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
+  write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
+  for(const dom of nativeDoms)dom.window.close();
+  console.log(JSON.stringify({preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:report.rssItems,aliases:aliasRules.length}));
+  return report;
+}
+if(require.main===module)build().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports={build};

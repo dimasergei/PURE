@@ -1,0 +1,80 @@
+'use strict';
+
+const assetRoot = '/assets/pure-design';
+const {site} = require('../../config/site.ts');
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home"><span class="pure-site-mark" aria-hidden="true"><i></i><i></i><i></i></span><img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
+const groups = [
+  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Bulk ordering']]],
+  ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','Questions & answers']]],
+  ['Evidence', [['/coas','Testing & reports'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
+  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','Your account']]],
+];
+
+function header(route, mainId = 'view') {
+  const current = value => (route === value || (value === '/shop' && route.startsWith('/product/')) || (value === '/research-documentation' && /^\/research-(?:documentation|tools|glossary)/.test(route))) ? ' aria-current="page"' : '';
+  return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
+  <div class="pure-site-announcement" lang="en-CA"><div class="pure-site-container"><span>Laboratory research only</span><a href="/local">Waterloo pickup & local delivery</a><a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a></div></div>
+  <header class="pure-site-header" data-pure-site-header lang="en-CA">
+    <div class="pure-site-container pure-site-header-row">${brand}
+      <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-nav" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
+        <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false">⌄</button>
+          <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${groups[0][1].map(([href,label])=>`<a href="${href}">${label}</a>`).join('')}</div></div>
+        <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false">⌄</button>
+          <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${groups[1][1].map(([href,label])=>`<a href="${href}">${label}</a>`).join('')}</div></div>
+        <a href="/coas"${current('/coas')}>Testing</a><a href="/bulk-orders"${current('/bulk-orders')}>Bulk ordering</a><a href="/local"${current('/local')}>Local service</a>
+      </nav>
+      <div class="pure-site-actions">
+        <button type="button" class="pure-site-icon" data-pure-search-toggle aria-label="Search PURE" aria-controls="pure-site-search" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+        <a class="pure-site-icon pure-site-account" href="/my-account" aria-label="Your account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></a>
+        <a class="pure-site-icon pure-site-cart" href="/cart" aria-label="Your shopping cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l1 15H3L4 7Z"/><path d="M8 8V5a4 4 0 0 1 8 0v3"/></svg><span id="cart-count" aria-hidden="true">0</span></a>
+      </div>
+      <section id="pure-site-search" class="pure-site-search" aria-labelledby="pure-site-search-label" hidden>
+        <form action="/search" method="get" role="search"><div class="pure-site-search-title"><label id="pure-site-search-label" for="pure-site-query">Search products & resources</label><button class="pure-site-icon" data-pure-search-close type="button" aria-label="Close search">×</button></div>
+        <div class="pure-site-search-row"><input id="pure-site-query" name="q" type="search" autocomplete="off" placeholder="Compound, guide, calculator…"><button type="submit">Search</button></div></form>
+        <div id="pure-site-search-results" class="pure-site-search-results" aria-live="polite"></div>
+      </section>
+    </div>
+  </header>`;
+}
+
+function footer() {
+  return `<footer class="pure-site-footer" lang="en-CA"><div class="pure-site-container"><div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
+    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><p>Pickup by arrangement.<br>Waterloo · Kitchener · Cambridge</p><a href="/research-guides.xml">Research RSS feed</a></section></div>
+    <div class="pure-site-footer-legal"><p>Laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
+  </div></footer>`;
+}
+
+function installShell(document, route, {native = false} = {}) {
+  const main = document.querySelector('main');
+  if (!main) throw new Error('Missing main content: '+route);
+  if (!main.id) main.id = 'view';
+  // Store entry and account dialogs can live inside the previous navigation.
+  // Preserve their original IDs and contents before changing the public shell.
+  for (const previous of document.querySelectorAll('body > .header,body > .ap-header,body > .guide-header')) {
+    for (const dialog of previous.querySelectorAll('dialog')) document.body.append(dialog);
+    previous.remove();
+  }
+  for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
+  document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
+  main.insertAdjacentHTML('afterend',footer());
+  if (native && route === '/cart') {
+    const link = document.querySelector('.pure-site-cart');
+    const button = document.createElement('button');
+    for (const attribute of link.attributes) if (attribute.name !== 'href') button.setAttribute(attribute.name,attribute.value);
+    button.type = 'button';
+    button.dataset.action = 'cart';
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-controls','ap-cart-dialog');
+    button.innerHTML = link.innerHTML;
+    link.replaceWith(button);
+  }
+  document.body.classList.add(native ? 'pure-integrated-native' : 'pure-integrated-design');
+  for (const item of document.querySelectorAll('[data-preview-href]')) item.removeAttribute('data-preview-href');
+  document.documentElement.removeAttribute('data-search-format');
+  document.documentElement.removeAttribute('data-search-policy');
+  document.documentElement.removeAttribute('data-search-route');
+}
+
+module.exports = {assetRoot, esc, installShell};

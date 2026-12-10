@@ -1,0 +1,4569 @@
+[
+  {
+    "route": "/",
+    "clean": "/",
+    "title": "Research Peptides Canada | Catalogue & Lab Reports | PURE",
+    "description": "Explore PURE’s Canadian research peptide catalog, compare vial sizes, browse supplier lab reports and arrange local service in Waterloo Region.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides in Canada. Trace the lot.",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog",
+    "clean": "/shop",
+    "title": "Shop Research Peptides in Canada | PURE",
+    "description": "Browse PURE’s research catalog by material, labelling size and USD price. Find related supplier reports and compare available vial formats.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Shop all products",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/reports",
+    "clean": "/coas",
+    "title": "Peptide Lab Reports & Certificates of Analysis | PURE",
+    "description": "Search supplier certificates by compound, lot identifier or report number. Open the original lab document and check the sample and labelled size.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Find a lab report",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides",
+    "clean": "/research-documentation",
+    "title": "Research Peptide Guides & Documentation | PURE",
+    "description": "Read PURE’s guides to research materials, certificate interpretation, supplier checks and matching a vial label to a laboratory record.",
+    "image": "/assets/4654e5adb413927c.webp",
+    "heading": "Research guides",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/about",
+    "clean": "/about",
+    "title": "About PURE | Canadian Research Peptide Supplier",
+    "description": "Research materials, supplier documentation and order support from Waterloo, Ontario.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "About PURE",
+    "kind": "AboutPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/contact",
+    "clean": "/contact",
+    "title": "Contact PURE | Orders, Reports & Local Enquiries",
+    "description": "Get help with an order, laboratory documentation or a local service request.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Contact PURE",
+    "kind": "ContactPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/cart",
+    "clean": "/cart",
+    "title": "Shopping Cart | PURE",
+    "description": "Explore Shopping cart at PURE and find related research supply information and contacts.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Shopping cart",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/checkout",
+    "clean": "/checkout",
+    "title": "Order Review | PURE",
+    "description": "Explore Checkout at PURE and find related research supply information and contacts.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Checkout",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/account",
+    "clean": "/account",
+    "title": "Your Account | PURE",
+    "description": "Open the live PURE account portal to manage orders, tracking and partner information.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "My account",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/tracking",
+    "clean": "/track-order",
+    "title": "Track Your Order | PURE",
+    "description": "Use the live tracker to request a private update for an existing PURE order.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Track an order",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/product/retatrutide",
+    "clean": "/product/retatrutide",
+    "title": "Retatrutide Research Peptide | 10 mg – 60 mg | PURE",
+    "description": "Retatrutide from PURE for laboratory research. View 10 mg, 15 mg, 20 mg, 30 mg, 40 mg, 60 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/a4f6874688ce5332.webp",
+    "heading": "Retatrutide",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Retatrutide",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/tirzepatide",
+    "clean": "/product/tirzepatide",
+    "title": "Tirzepatide Research Peptide | 10 mg – 60 mg | PURE",
+    "description": "Tirzepatide from PURE for laboratory research. View 10 mg, 20 mg, 30 mg, 40 mg, 60 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/31c10c3bed7f5389.webp",
+    "heading": "Tirzepatide",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Tirzepatide",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/semaglutide",
+    "clean": "/product/semaglutide",
+    "title": "Semaglutide Research Material | 10 mg – 30 mg | PURE",
+    "description": "Semaglutide from PURE for laboratory research. View 10 mg, 20 mg, 30 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/bb8e0bbfcf3e927a.webp",
+    "heading": "Semaglutide",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Semaglutide",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/5-amino-1mq",
+    "clean": "/product/5-amino-1mq",
+    "title": "5-Amino-1MQ Research Material | 10 mg & 50 mg | PURE",
+    "description": "5-Amino-1MQ from PURE for laboratory research. View 10 mg, 50 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/f02df0b1d995a1ac.webp",
+    "heading": "5-Amino-1MQ",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "5-Amino-1MQ",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/aod-9604",
+    "clean": "/product/aod-9604",
+    "title": "AOD-9604 Research Material | 5 mg & 10 mg | PURE",
+    "description": "AOD-9604 from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/259983e56ee833b5.webp",
+    "heading": "AOD-9604",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "AOD-9604",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/cagrilintide",
+    "clean": "/product/cagrilintide",
+    "title": "Cagrilintide Research Material | 5 mg & 10 mg | PURE",
+    "description": "Cagrilintide from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/30a745a6d76d306f.webp",
+    "heading": "Cagrilintide",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Cagrilintide",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/bpc-157",
+    "clean": "/product/bpc-157",
+    "title": "BPC-157 Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "BPC-157 from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/78b6be2cda8d3928.webp",
+    "heading": "BPC-157",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "BPC-157",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/tb-500",
+    "clean": "/product/tb-500",
+    "title": "TB-500 Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "TB-500 from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/3fcbd1789df57b4e.webp",
+    "heading": "TB-500",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "TB-500",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/bpc-tb-500",
+    "clean": "/product/bpc-tb-500",
+    "title": "Wolverine Research Blend | 5 mg/5 mg – 15 mg/15 mg | PURE",
+    "description": "Wolverine from PURE for laboratory research. View 5 mg/5 mg, 10 mg/10 mg, 15 mg/15 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/16f1d9879d037de7.webp",
+    "heading": "Wolverine",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Wolverine",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/kpv",
+    "clean": "/product/kpv",
+    "title": "KPV Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "KPV from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/dd48fce731346f81.webp",
+    "heading": "KPV",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "KPV",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ara-290",
+    "clean": "/product/ara-290",
+    "title": "ARA-290 Research Peptide | 10 mg | PURE",
+    "description": "ARA-290 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/458e08cbc59fa36e.webp",
+    "heading": "ARA-290",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "ARA-290",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ll-37",
+    "clean": "/product/ll-37",
+    "title": "LL-37 Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "LL-37 from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/0617f2691beb17c5.webp",
+    "heading": "LL-37",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "LL-37",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/thymosin-alpha-1",
+    "clean": "/product/thymosin-alpha-1",
+    "title": "Thymosin Alpha-1 Research Peptide | 10 mg | PURE",
+    "description": "Thymosin Alpha-1 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/9b56a367ac1e9293.webp",
+    "heading": "Thymosin Alpha-1",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Thymosin Alpha-1",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ghk-cu",
+    "clean": "/product/ghk-cu",
+    "title": "GHK-Cu Research Peptide | 50 mg & 100 mg | PURE",
+    "description": "GHK-Cu from PURE for laboratory research. View 50 mg, 100 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/dbe1be5dc0257b2c.webp",
+    "heading": "GHK-Cu",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "GHK-Cu",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ahk-cu",
+    "clean": "/product/ahk-cu",
+    "title": "AHK-Cu Research Peptide | 50 mg & 100 mg | PURE",
+    "description": "AHK-Cu from PURE for laboratory research. View 50 mg, 100 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/d3427114fcf7d9b0.webp",
+    "heading": "AHK-Cu",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "AHK-Cu",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/glow",
+    "clean": "/product/glow",
+    "title": "Glow Research Blend | 70 mg | PURE",
+    "description": "Glow from PURE for laboratory research. View 70 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/c143dc716c4cc495.webp",
+    "heading": "Glow",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Glow",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/klow",
+    "clean": "/product/klow",
+    "title": "KLOW Research Blend | 80 mg | PURE",
+    "description": "KLOW from PURE for laboratory research. View 80 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/5d13396f9760617e.webp",
+    "heading": "KLOW",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "KLOW",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/snap8",
+    "clean": "/product/snap8",
+    "title": "Snap8 Research Peptide | 10 mg | PURE",
+    "description": "Snap8 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/cbd4dfdb75022ee6.webp",
+    "heading": "Snap8",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Snap8",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/cjc-1295-no-dac",
+    "clean": "/product/cjc-1295-no-dac",
+    "title": "CJC-1295 No DAC Research Material | 5 mg & 10 mg | PURE",
+    "description": "CJC-1295 No DAC from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/1264798db27b2598.webp",
+    "heading": "CJC-1295 No DAC",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "CJC-1295 No DAC",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/cjc-1295-dac",
+    "clean": "/product/cjc-1295-dac",
+    "title": "CJC-1295 W/DAC Research Material | 5 mg & 10 mg | PURE",
+    "description": "CJC-1295 W/DAC from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/48567dd453c9f72b.webp",
+    "heading": "CJC-1295 W/DAC",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "CJC-1295 W/DAC",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/cjc-ipamorelin",
+    "clean": "/product/cjc-ipamorelin",
+    "title": "CJC/Ipamorelin Research Blend | 10 mg/10 mg | PURE",
+    "description": "CJC/Ipamorelin from PURE for laboratory research. View 10 mg/10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/86767978c25e28a7.webp",
+    "heading": "CJC/Ipamorelin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "CJC/Ipamorelin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ipamorelin",
+    "clean": "/product/ipamorelin",
+    "title": "Ipamorelin Research Material | 5 mg & 10 mg | PURE",
+    "description": "Ipamorelin from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/a468f8088605c44a.webp",
+    "heading": "Ipamorelin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Ipamorelin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/sermorelin",
+    "clean": "/product/sermorelin",
+    "title": "Sermorelin Research Material | 5 mg & 10 mg | PURE",
+    "description": "Sermorelin from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/df7af1004ad16ebc.webp",
+    "heading": "Sermorelin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Sermorelin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/tesamorelin",
+    "clean": "/product/tesamorelin",
+    "title": "Tesamorelin Research Material | 10 mg & 20 mg | PURE",
+    "description": "Tesamorelin from PURE for laboratory research. View 10 mg, 20 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/3770b8132ddb5189.webp",
+    "heading": "Tesamorelin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Tesamorelin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/tesa-ipa",
+    "clean": "/product/tesa-ipa",
+    "title": "Tesa/IPA Research Blend | 5 mg/5 mg | PURE",
+    "description": "Tesa/IPA from PURE for laboratory research. View 5 mg/5 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/484bc6ec6a3eace6.webp",
+    "heading": "Tesa/IPA",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Tesa/IPA",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/semax",
+    "clean": "/product/semax",
+    "title": "Semax Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "Semax from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/3c788ab823f5f876.webp",
+    "heading": "Semax",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Semax",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/selank",
+    "clean": "/product/selank",
+    "title": "Selank Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "Selank from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/3c56991d55467e57.webp",
+    "heading": "Selank",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Selank",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/semax-selank",
+    "clean": "/product/semax-selank",
+    "title": "Semax/Selank Research Blend | 10 mg/10 mg | PURE",
+    "description": "Semax/Selank from PURE for laboratory research. View 10 mg/10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/1be2807178a894c1.webp",
+    "heading": "Semax/Selank",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Semax/Selank",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/adamax",
+    "clean": "/product/adamax",
+    "title": "Adamax Research Material | 10 mg | PURE",
+    "description": "Adamax from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/b4caab84b365a717.webp",
+    "heading": "Adamax",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Adamax",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/pinealon",
+    "clean": "/product/pinealon",
+    "title": "Pinealon Research Peptide | 10 mg | PURE",
+    "description": "Pinealon from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/ae99e090d65041aa.webp",
+    "heading": "Pinealon",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Pinealon",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/dsip",
+    "clean": "/product/dsip",
+    "title": "DSIP Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "DSIP from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/4502514b53c21dcf.webp",
+    "heading": "DSIP",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "DSIP",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/nad",
+    "clean": "/product/nad",
+    "title": "NAD+ Research Material | 500 mg & 1000 mg | PURE",
+    "description": "NAD+ from PURE for laboratory research. View 500 mg, 1000 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/b68cb8d61d1fad0c.webp",
+    "heading": "NAD+",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "NAD+",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/epithalon",
+    "clean": "/product/epithalon",
+    "title": "Epithalon Research Peptide | 10 mg & 50 mg | PURE",
+    "description": "Epithalon from PURE for laboratory research. View 10 mg, 50 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/4ffb29e8dbff5b2f.webp",
+    "heading": "Epithalon",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Epithalon",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/glutathione",
+    "clean": "/product/glutathione",
+    "title": "Glutathione Research Peptide | 600 mg & 1500 mg | PURE",
+    "description": "Glutathione from PURE for laboratory research. View 600 mg, 1500 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/197837a001c8f3fd.webp",
+    "heading": "Glutathione",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Glutathione",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/ss-31",
+    "clean": "/product/ss-31",
+    "title": "SS-31 Research Peptide | 10 mg & 50 mg | PURE",
+    "description": "SS-31 from PURE for laboratory research. View 10 mg, 50 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/927e347dfa7aee19.webp",
+    "heading": "SS-31",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "SS-31",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/mots-c",
+    "clean": "/product/mots-c",
+    "title": "MOTS-C Research Peptide | 10 mg – 40 mg | PURE",
+    "description": "MOTS-C from PURE for laboratory research. View 10 mg, 20 mg, 40 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/7ae19491b82db713.webp",
+    "heading": "MOTS-C",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "MOTS-C",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/b-12",
+    "clean": "/product/b-12",
+    "title": "B-12 Research Material | 10 mg | PURE",
+    "description": "B-12 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/989fd03a521d5dd5.webp",
+    "heading": "B-12",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "B-12",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/melanotan-ii",
+    "clean": "/product/melanotan-ii",
+    "title": "Melanotan II Research Material | 10 mg | PURE",
+    "description": "Melanotan II from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/16bf2aaf70f729c5.webp",
+    "heading": "Melanotan II",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Melanotan II",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/melanotan-1",
+    "clean": "/product/melanotan-1",
+    "title": "Melanotan 1 Research Material | 10 mg | PURE",
+    "description": "Melanotan 1 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/e36bd2c8ce3c8290.webp",
+    "heading": "Melanotan 1",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Melanotan 1",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/pt-141",
+    "clean": "/product/pt-141",
+    "title": "PT-141 Research Material | 10 mg | PURE",
+    "description": "PT-141 from PURE for laboratory research. View 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/d14a0bfdcb89f9a7.webp",
+    "heading": "PT-141",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "PT-141",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/kisspeptin",
+    "clean": "/product/kisspeptin",
+    "title": "Kisspeptin Research Material | 5 mg & 10 mg | PURE",
+    "description": "Kisspeptin from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/97cf9a9e03126d11.webp",
+    "heading": "Kisspeptin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Kisspeptin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/oxytocin",
+    "clean": "/product/oxytocin",
+    "title": "Oxytocin Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "Oxytocin from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/75ee47459c99e199.webp",
+    "heading": "Oxytocin",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Oxytocin",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/vip",
+    "clean": "/product/vip",
+    "title": "VIP Research Peptide | 5 mg & 10 mg | PURE",
+    "description": "VIP from PURE for laboratory research. View 5 mg, 10 mg formats and USD pricing. Check supplier documentation and ordering details.",
+    "image": "/assets/26df8a1031ea9bc1.webp",
+    "heading": "VIP",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "VIP",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/bac-3",
+    "clean": "/product/bac-3",
+    "title": "Reconstitution Solution 3 mL | Laboratory Supply | PURE",
+    "description": "Reconstitution Solution 3 mL from PURE for laboratory research. Review the labelled volume and USD price. Check supplier documentation and ordering details.",
+    "image": "/assets/ed007e7647ae79bd.webp",
+    "heading": "Reconstitution Solution",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Reconstitution Solution",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/product/bac-10",
+    "clean": "/product/bac-10",
+    "title": "Reconstitution Solution 10 mL | Laboratory Supply | PURE",
+    "description": "Reconstitution Solution 10 mL from PURE for laboratory research. Review the labelled volume and USD price. Check supplier documentation and ordering details.",
+    "image": "/assets/49d69675a8f743d6.webp",
+    "heading": "Reconstitution Solution",
+    "kind": "ItemPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "productName": "Reconstitution Solution",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/metabolic-research",
+    "clean": "/shop/metabolic-research",
+    "title": "Metabolic research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s metabolic research selection, including Retatrutide, Tirzepatide, Semaglutide. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Metabolic research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/tissue-research",
+    "clean": "/shop/tissue-research",
+    "title": "Tissue research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s tissue research selection, including BPC-157, TB-500, Wolverine. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Tissue research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/skin-research",
+    "clean": "/shop/skin-research",
+    "title": "Skin research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s skin research selection, including GHK-Cu, AHK-Cu, Glow. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Skin research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/growth-hormone-research",
+    "clean": "/shop/growth-hormone-research",
+    "title": "Growth hormone research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s growth hormone research selection, including CJC-1295 No DAC, CJC-1295 W/DAC, CJC/Ipamorelin. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Growth hormone research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/neuroscience-research",
+    "clean": "/shop/neuroscience-research",
+    "title": "Neuroscience research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s neuroscience research selection, including Semax, Selank, Semax/Selank. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Neuroscience research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/cellular-research",
+    "clean": "/shop/cellular-research",
+    "title": "Cellular research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s cellular research selection, including NAD+, Epithalon, Glutathione. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Cellular research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/endocrine-research",
+    "clean": "/shop/endocrine-research",
+    "title": "Endocrine research | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s endocrine research selection, including Melanotan II, Melanotan 1, PT-141. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Endocrine research",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/supplies",
+    "clean": "/shop/supplies",
+    "title": "Laboratory supplies | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s laboratory supplies selection, including Reconstitution Solution, Reconstitution Solution. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Laboratory supplies",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/research-peptides",
+    "clean": "/shop/research-peptides",
+    "title": "Research peptides | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s research peptides selection, including Retatrutide, Tirzepatide, Semaglutide. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/catalog/blends",
+    "clean": "/shop/blends",
+    "title": "Research blends | Canadian Research Catalog | PURE",
+    "description": "Explore PURE’s research blends selection, including Wolverine, Glow, KLOW. Compare labelled sizes, USD prices and documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research blends",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/catalog",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/volume-pricing",
+    "clean": "/volume-pricing",
+    "title": "Research Peptide Volume Pricing | PURE",
+    "description": "Count vials of the same compound across strengths to find the applicable bulk tier.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Volume pricing",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/locations/waterloo",
+    "clean": "/local",
+    "title": "Research Peptides Waterloo | Pickup & Delivery | PURE",
+    "description": "Arrange research peptide pickup in Waterloo or local delivery in Waterloo Region. Ask PURE to confirm the material, vial size and timing.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides in Waterloo",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/locations/ontario",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/skin-research",
+    "clean": "/skin-research",
+    "title": "Skin Research Collection | GHK-Cu, AHK-Cu & Blends | PURE",
+    "description": "Compare the copper peptides, peptide blends and related laboratory materials listed by PURE.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Skin research peptides",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/finished-cosmetics",
+    "clean": "/collections/finished-cosmetics",
+    "title": "Finished cosmetics directory | PURE",
+    "description": "Browse proposed facial, body and hair-care formats. Each entry identifies the details needed to enquire about a finished, labelled item.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Finished cosmetics directory",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collection-directory",
+    "clean": "/collection-directory",
+    "title": "Collection directory | PURE",
+    "description": "Find research materials, compare packaging formats and review proposed assortment additions.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Collection directory",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/locations",
+    "clean": "/locations",
+    "title": "Research Peptide Delivery in Canada | PURE",
+    "description": "Find the available delivery route for your laboratory and the details PURE needs to confirm an order.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Delivery areas in Canada",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/service-directory",
+    "clean": "/service-directory",
+    "title": "Receiving and purchasing directory | PURE",
+    "description": "Find destination-specific receiving guidance, purchasing tools and PURE partner resources.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Receiving and purchasing directory",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/testing-process",
+    "clean": "/testing-process",
+    "title": "Peptide Testing & Supplier Records | PURE",
+    "description": "Follow a supplier’s sample from the product listing to its original laboratory record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Testing and documentation",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/batch-numbers",
+    "clean": "/research-documentation/batch-numbers-and-lot-labels",
+    "title": "Batch Numbers & Lot Labels on Peptide Vials | PURE",
+    "description": "Tell a production lot apart from a laboratory report number.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Match the lot on a vial to a report",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/face-care",
+    "clean": "/collections/face-care",
+    "title": "Face care formats | PURE",
+    "description": "Compare finished facial serums, a moisturizer and a two-product face set using the packaging and labels relevant to each format.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Face care formats",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/body-care",
+    "clean": "/collections/body-care",
+    "title": "Body care formats | PURE",
+    "description": "Explore lotion, cream, balm and body-set concepts. Each page identifies the unit details needed to compare supplier quotations for the finished item.",
+    "image": "/assets/9ebcdbcb821234fb.webp",
+    "heading": "Body care formats",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/hair-care",
+    "clean": "/collections/hair-care",
+    "title": "Hair care formats | PURE",
+    "description": "Compare shampoo, conditioner, scalp serum and a multi-product set. Each record identifies the packaging and labelling questions specific to that format.",
+    "image": "/assets/d5f42c9260aee701.webp",
+    "heading": "Hair care formats",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/guides/coa",
+    "clean": "/research-documentation/reading-a-coa",
+    "title": "How to Read a Peptide Certificate of Analysis | PURE",
+    "description": "Read the sample, measurements and report identifiers together.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a certificate of analysis",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/suppliers",
+    "clean": "/research-documentation/supplier-checklist",
+    "title": "Canadian Research Peptide Supplier Checklist | PURE",
+    "description": "Compare Canadian suppliers on documentation, price and delivery terms.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Buying research peptides in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/faq",
+    "clean": "/faq",
+    "title": "Research Peptide Ordering & Lab Report FAQ | PURE",
+    "description": "Search for help with an order, a supplier report, shipping or local pickup.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Frequently asked questions",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/research-use",
+    "clean": "/research-use-policy",
+    "title": "Research Use Policy | PURE",
+    "description": "PURE supplies materials for in-vitro laboratory research.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research-use policy",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/support",
+    "clean": "/support",
+    "title": "Order Support & Research Material Enquiries | PURE",
+    "description": "Find the right place for order updates, delivery questions and laboratory documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Customer support",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/unit-converter",
+    "clean": "/research-documentation/unit-converter",
+    "title": "Laboratory Unit Converter | PURE",
+    "description": "Convert a label quantity between grams, milligrams, micrograms and nanograms.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Laboratory unit converter",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/wholesale",
+    "clean": "/bulk-orders",
+    "title": "Bulk Research Peptide Orders in Canada | PURE",
+    "description": "Prepare the quantities, strengths and documentation your laboratory needs.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Wholesale and bulk orders",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/partner",
+    "clean": "/partner-program",
+    "title": "PURE Partner Program | Research Supply",
+    "description": "Find the enrollment steps, commission basis and account tools for research referrals.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "PURE partner program",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/gift-cards",
+    "clean": "/gift-cards",
+    "title": "PURE Gift Cards | Research Supply",
+    "description": "Choose a value in US dollars and review current purchase or claim options with PURE.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "PURE digital gift cards",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/shipping",
+    "clean": "/shipping-policy",
+    "title": "Shipping & Delivery Information | PURE",
+    "description": "Review processing, delivery options and order tracking.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Shipping information",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/returns",
+    "clean": "/refund-policy",
+    "title": "Returns & Refund Information | PURE",
+    "description": "Check the published conditions for an eligible return or damaged delivery.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Returns and refunds",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/privacy",
+    "clean": "/privacy-policy",
+    "title": "Privacy Policy | PURE",
+    "description": "Review how PURE handles customer information and how to reach the team.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Privacy policy",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/terms",
+    "clean": "/terms-and-conditions",
+    "title": "Terms & Conditions | PURE",
+    "description": "Access the terms that govern purchases and use of the live PURE storefront.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Terms of service",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/buying-in-canada",
+    "clean": "/buying-in-canada",
+    "title": "Buying Research Peptides in Canada | PURE Guide",
+    "description": "Compare vial formats and ordering currencies, check the supplier’s laboratory record and review Canadian delivery options before choosing research materials.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Buying research peptides in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "alternates": {
+      "en-CA": "/buying-in-canada",
+      "fr-CA": "/fr/guide-achat-canada",
+      "x-default": "/buying-in-canada"
+    },
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/fr/guide-achat-canada",
+    "clean": "/fr/guide-achat-canada",
+    "title": "Acheter des peptides de recherche au Canada | Guide PURE",
+    "description": "Comparez les formats de flacons et les devises, consultez le rapport du laboratoire et vérifiez les modalités de livraison au Canada avant de commander.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Acheter des peptides de recherche au Canada",
+    "kind": "Article",
+    "lang": "fr-CA",
+    "alternates": {
+      "en-CA": "/buying-in-canada",
+      "fr-CA": "/fr/guide-achat-canada",
+      "x-default": "/buying-in-canada"
+    },
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/purity-identity-and-assay",
+    "clean": "/research-documentation/purity-identity-and-assay",
+    "title": "Purity, Identity & Assay in Lab Reports | PURE",
+    "description": "Three results that answer different questions about a sample.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Purity, identity and amount",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/traceability",
+    "clean": "/research-documentation/report-traceability",
+    "title": "How to Trace a Peptide Lab Report | PURE",
+    "description": "Save the details a colleague needs to retrieve the same document.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Keep a traceable report record",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/research-use",
+    "clean": "/research-documentation/research-use-only-and-who-can-order",
+    "title": "What Research Use Only Means | PURE",
+    "description": "Review PURE’s eligibility requirements before preparing an order.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Who can order research materials?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-are-peptides",
+    "clean": "/research-documentation/what-are-peptides",
+    "title": "What Are Peptides? A Laboratory Guide | PURE",
+    "description": "Understand a material name, labelled size and available documentation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a peptide listing",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/bpc-157-vs-tb-500",
+    "clean": "/research-documentation/bpc-157-vs-tb-500",
+    "title": "BPC-157 and TB-500 Research Records Compared | PURE",
+    "description": "Keep material names and sample identifiers tied to the source you are reading.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "BPC-157 and TB-500 in laboratory records",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/glow-vs-klow",
+    "clean": "/research-documentation/glow-vs-klow",
+    "title": "GLOW & KLOW Research Blends Compared | PURE",
+    "description": "See how component labels relate to the total printed on a blend.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Compare GLOW and KLOW blend labels",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/tirzepatide-vs-retatrutide",
+    "clean": "/research-documentation/tirzepatide-vs-retatrutide",
+    "title": "Tirzepatide & Retatrutide Research Records | PURE",
+    "description": "Match two similarly named areas of research to the correct material record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Tirzepatide and retatrutide records",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/single-materials-and-blends",
+    "clean": "/research-documentation/single-materials-and-blends",
+    "title": "Single materials and blends | PURE",
+    "description": "Check what a labelled total refers to when comparing a blend with a single material.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Single materials and blends",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/currency-and-order-totals",
+    "clean": "/research-documentation/currency-and-order-totals",
+    "title": "Comparing prices and currencies | PURE",
+    "description": "Keep list prices, quantity tiers and shipping on the same basis.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing prices and currencies",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/waterloo-orders",
+    "clean": "/research-documentation/waterloo-orders",
+    "title": "Arranging a Waterloo Region order | PURE",
+    "description": "What to send for collection in Waterloo or local delivery.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Arranging a Waterloo Region order",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/guides/coa-vs-sds",
+    "clean": "/research-documentation/coa-vs-sds",
+    "title": "Certificate of analysis or safety data sheet? | PURE",
+    "description": "Choose the document that answers your question about a lot, workplace hazards or storage.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Certificate of analysis or safety data sheet?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.ccohs.ca/oshanswers/chemicals/whmis_ghs/sds.html",
+      "https://www.fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-Guidance-for-Active-Pharmaceutical-Ingredients-Guidance-for-Industry.pdf#page=35"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/mass-units-on-labels",
+    "clean": "/research-documentation/mass-units-on-labels",
+    "title": "Milligrams and micrograms on a vial label | PURE",
+    "description": "Convert labelled mass to consistent units before matching documents or comparing vial sizes.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Milligrams and micrograms on a vial label",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.bipm.org/en/measurement-units/si-prefixes/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/compare-price-per-milligram",
+    "clean": "/research-documentation/compare-price-per-milligram",
+    "title": "How to compare price per labelled milligram | PURE",
+    "description": "Use the same currency, quantity and price basis to compare the same material across vial sizes.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to compare price per labelled milligram",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/1181e2025/NIST.SP.1181e2025.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/compare-chromatograms",
+    "clean": "/research-documentation/compare-chromatograms",
+    "title": "What to compare between two chromatograms | PURE",
+    "description": "Review how each laboratory collected and reported its result before comparing charts.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What to compare between two chromatograms",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/C01071",
+      "https://www.eurachem.org/index.php/publications/guides/mv"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/lab-accreditation-and-scope",
+    "clean": "/research-documentation/lab-accreditation-and-scope",
+    "title": "Check a testing laboratory’s accreditation scope | PURE",
+    "description": "Find the issuer, check the work it was accredited for and record who supplied the sample.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Check a testing laboratory’s accreditation scope",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.iso.org/standard/17025",
+      "https://ilac.org/contact-us/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/dispatch-vs-delivery",
+    "clean": "/research-documentation/dispatch-vs-delivery",
+    "title": "Dispatch time and delivery estimates in Canada | PURE",
+    "description": "Separate supplier processing from carrier transit when confirming an order timeline.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Dispatch time and delivery estimates in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canadapost-postescanada.ca/cpc/en/support/articles/parcel-services-shipping-in-canada/delivery-standards.page",
+      "https://www.canadapost-postescanada.ca/cpc/en/small-business/ship-in-canada/compare-services.page"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/read-cosmetic-ingredient-lists",
+    "clean": "/research-documentation/read-cosmetic-ingredient-lists",
+    "title": "Read a finished cosmetic ingredient label in Canada | PURE",
+    "description": "Find the ingredient name as listed on a finished cosmetic and keep it tied to the right product.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Read a finished cosmetic ingredient label in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/decoding-peptide-ingredient-names",
+    "clean": "/research-documentation/decoding-peptide-ingredient-names",
+    "title": "How to read peptide names on a cosmetic label | PURE",
+    "description": "Follow the printed ingredient name from the package to the supplier’s composition record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read peptide names on a cosmetic label",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html",
+      "https://incipedia.personalcarecouncil.org/inci-faqs/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-buffer-specifications",
+    "clean": "/research-documentation/reading-buffer-specifications",
+    "title": "Choosing between published buffer specifications | PURE",
+    "description": "Compare buffer identity, pH and interference risks when assessing a peptide data sheet.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Choosing between published buffer specifications",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/P04524",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-peptide-hplc-area-percent",
+    "clean": "/research-documentation/reading-peptide-hplc-area-percent",
+    "title": "What HPLC area percent tells you about a peptide | PURE",
+    "description": "Read the reported peak area in the context of the detector, integration rules and method.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What HPLC area percent tells you about a peptide",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf",
+      "https://www.canada.ca/content/dam/hc-sc/migration/hc-sc/dhp-mps/alt_formats/hpfb-dgpsa/pdf/prodpharma/q6b-eng.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-purity-and-potency-results",
+    "clean": "/research-documentation/reading-purity-and-potency-results",
+    "title": "Peptide purity and potency answer different questions | PURE",
+    "description": "Distinguish a compositional measurement, a quantity result and a functional measurement on one certificate.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Peptide purity and potency answer different questions",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/content/dam/hc-sc/migration/hc-sc/dhp-mps/alt_formats/hpfb-dgpsa/pdf/prodpharma/q6b-eng.pdf",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-lc-uv-and-lc-ms",
+    "clean": "/research-documentation/interpreting-lc-uv-and-lc-ms",
+    "title": "How LC–MS and HPLC–UV reports fit together | PURE",
+    "description": "Understand which evidence comes from separation, ultraviolet response or mass analysis.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How LC–MS and HPLC–UV reports fit together",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/12466",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/customs-documents-research-materials",
+    "clean": "/research-documentation/customs-documents-research-materials",
+    "title": "Customs records for a Canadian research-material shipment | PURE",
+    "description": "Assemble the commercial import record before discussing clearance with a customs broker.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Customs records for a Canadian research-material shipment",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.cbsa-asfc.gc.ca/import/guide-eng.html",
+      "https://www.cbsa-asfc.gc.ca/import/guide-3-eng.html",
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/peptides/research-clinical-trials.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/whmis-reading-peptide-hazards",
+    "clean": "/research-documentation/whmis-reading-peptide-hazards",
+    "title": "Read a peptide supplier’s workplace hazard classification | PURE",
+    "description": "Locate the classification, route of exposure and handling information for the exact supplied form.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Read a peptide supplier’s workplace hazard classification",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.ccohs.ca/oshanswers/chemicals/whmis_ghs/sds.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/investigating-mismatched-peptide-records",
+    "clean": "/research-documentation/investigating-mismatched-peptide-records",
+    "title": "When a peptide label and certificate disagree | PURE",
+    "description": "Use independent record checks to investigate suspected substitution or counterfeit documents.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "When a peptide label and certificate disagree",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://recalls-rappels.canada.ca/en/alert-recall/think-twice-injecting-peptides-bought-online-unauthorized-products-can-seriously-harm",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/selecting-finished-peptide-cosmetics",
+    "clean": "/research-documentation/selecting-finished-peptide-cosmetics",
+    "title": "How to compare finished peptide cosmetics | PURE",
+    "description": "Compare the intended use, ingredient declaration and evidence for the actual finished product.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to compare finished peptide cosmetics",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/what-is-cosmetic.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/comparing-domestic-and-imported-supply",
+    "clean": "/research-documentation/comparing-domestic-and-imported-supply",
+    "title": "Compare Canadian dispatch with cross-border research supply | PURE",
+    "description": "Compare who ships, where the material originated and who bears the landed cost.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Compare Canadian dispatch with cross-border research supply",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.cbsa-asfc.gc.ca/import/guide-3-eng.html",
+      "https://www.cbsa-asfc.gc.ca/import/guide-eng.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/preservation-evidence-for-peptide-cosmetics",
+    "clean": "/research-documentation/preservation-evidence-for-peptide-cosmetics",
+    "title": "Preservation evidence for a peptide cosmetic | PURE",
+    "description": "Assess the microbial protection of the finished formula and package.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Preservation evidence for a peptide cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.iso.org/standard/75058.html",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-serum-development-brief",
+    "clean": "/research-documentation/peptide-serum-development-brief",
+    "title": "What belongs in a peptide serum development brief | PURE",
+    "description": "A product brief connects a cosmetic concept to specifications a finished-product manufacturer can assess.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What belongs in a peptide serum development brief",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.iso.org/standard/63465.html",
+      "https://www.iso.org/standard/75058.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-peptide-light-exposure-data",
+    "clean": "/research-documentation/interpreting-peptide-light-exposure-data",
+    "title": "What a peptide photostability result establishes | PURE",
+    "description": "Trace a light-protection statement to the tested presentation and measured endpoint.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a peptide photostability result establishes",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1b-photostability-testing-new-drug-substances-and-products",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evaluating-penetration-enhancer-evidence",
+    "clean": "/research-documentation/evaluating-penetration-enhancer-evidence",
+    "title": "How to evaluate a cosmetic penetration-enhancer claim | PURE",
+    "description": "Read comparative skin-absorption evidence for a named vehicle and preparation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to evaluate a cosmetic penetration-enhancer claim",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/test-no-428-skin-absorption-in-vitro-method_9789264071087-en.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/what-is-cosmetic.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/obtaining-an-inci-name",
+    "clean": "/research-documentation/obtaining-an-inci-name",
+    "title": "How a new cosmetic ingredient receives an INCI name | PURE",
+    "description": "Distinguish naming a new ingredient from looking up an existing name for a supplier grade.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How a new cosmetic ingredient receives an INCI name",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.personalcarecouncil.org/resources/inci/international-cosmetic-ingredient-nomenclature-committee-inc/",
+      "https://incipedia.personalcarecouncil.org/inci-faqs/",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-gmp-evidence-covers",
+    "clean": "/research-documentation/what-gmp-evidence-covers",
+    "title": "GMP evidence and research-use peptide specifications | PURE",
+    "description": "Separate manufacturing controls from analytical results and from the intended use of a material.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "GMP evidence and research-use peptide specifications",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/compliance-enforcement/information-health-product/drugs/guidelines-active-pharmaceutical-ingredients-0104/document.html",
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/peptides/research-clinical-trials.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/classifying-canadian-cosmetic-claims",
+    "clean": "/research-documentation/classifying-canadian-cosmetic-claims",
+    "title": "Assess a Canadian cosmetic claim before publication | PURE",
+    "description": "Classify the complete representation a customer sees on the label and online.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Assess a Canadian cosmetic claim before publication",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/cosmetics/what-is-cosmetic.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/notification-cosmetics.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-in-vitro-skin-absorption",
+    "clean": "/research-documentation/reading-in-vitro-skin-absorption",
+    "title": "Where did the peptide go in a skin-absorption study? | PURE",
+    "description": "Read an in vitro absorption report by compartment, measurement and recovery.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Where did the peptide go in a skin-absorption study?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/test-no-428-skin-absorption-in-vitro-method_9789264071087-en.html",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-iso-22716-scope",
+    "clean": "/research-documentation/reading-iso-22716-scope",
+    "title": "What ISO 22716 covers in cosmetic manufacturing | PURE",
+    "description": "Read the scope of an ISO 22716 claim against the activities in your supply chain.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What ISO 22716 covers in cosmetic manufacturing",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information/good-manufacturing-practices.html",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-and-retinoid-label-review",
+    "clean": "/research-documentation/peptide-and-retinoid-label-review",
+    "title": "Reviewing a peptide cosmetic that also names a retinoid | PURE",
+    "description": "Identify the vitamin A form and the evidence specific to the finished formula.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reviewing a peptide cosmetic that also names a retinoid",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://health.ec.europa.eu/publications/vitamin-retinol-retinyl-acetate-retinyl-palmitate_en",
+      "https://www.iso.org/standard/63465.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/cosmetic-peptides-and-reaction-records",
+    "clean": "/research-documentation/cosmetic-peptides-and-reaction-records",
+    "title": "Investigating a reaction to a peptide cosmetic | PURE",
+    "description": "Preserve the information needed to identify the finished product and investigate an adverse reaction.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Investigating a reaction to a peptide cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/cosmetics/cosmetic-ingredients/allergens-cosmetics",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/import-eligibility-for-peptide-products",
+    "clean": "/research-documentation/import-eligibility-for-peptide-products",
+    "title": "Assessing whether a peptide product can be imported into Canada | PURE",
+    "description": "Resolve the intended use and product category before making a purchasing commitment.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Assessing whether a peptide product can be imported into Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/peptides/research-clinical-trials.html",
+      "https://www.cbsa-asfc.gc.ca/import/guide-eng.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/what-is-cosmetic.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-sterile-filtration-claims",
+    "clean": "/research-documentation/reading-sterile-filtration-claims",
+    "title": "What a sterile-filtration statement actually documents | PURE",
+    "description": "Look for the named process, the covered material and the evidence behind a sterility claim.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a sterile-filtration statement actually documents",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/files/drugs/published/Sterile-Drug-Products-Produced-by-Aseptic-Processing-%E2%80%94-Current-Good-Manufacturing-Practice.pdf",
+      "https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/inspection-technical-guides/bacterial-endotoxinspyrogens"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-drives-a-peptide-quotation",
+    "clean": "/research-documentation/what-drives-a-peptide-quotation",
+    "title": "Why two peptide quotations can differ | PURE",
+    "description": "Compare the material, services and evidence included in each quote before judging price.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Why two peptide quotations can differ",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.nist.gov/srm/srm-definitions",
+      "https://www.cbsa-asfc.gc.ca/import/guide-3-eng.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/assessing-peptides-and-exfoliating-acids",
+    "clean": "/research-documentation/assessing-peptides-and-exfoliating-acids",
+    "title": "Reading a peptide cosmetic that also contains an exfoliating acid | PURE",
+    "description": "Compare the acid identity, finished-product conditions and evidence for the specific combination.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a peptide cosmetic that also contains an exfoliating acid",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/cosmetics/cosmetic-ingredients/alpha-hydroxy-acids",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/niacinamide-peptide-formula-evidence",
+    "clean": "/research-documentation/niacinamide-peptide-formula-evidence",
+    "title": "What to check in a niacinamide and peptide cosmetic | PURE",
+    "description": "Read the ingredient forms, analytical evidence and comparison behind a combination claim.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What to check in a niacinamide and peptide cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubchem.ncbi.nlm.nih.gov/compound/Nicotinamida",
+      "https://www.iso.org/standard/63465.html",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/assessing-encapsulated-cosmetic-peptides",
+    "clean": "/research-documentation/assessing-encapsulated-cosmetic-peptides",
+    "title": "Reading an encapsulated peptide specification | PURE",
+    "description": "Separate carrier description, peptide loading and evidence of release.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading an encapsulated peptide specification",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/guidance-industry-safety-nanomaterials-cosmetic-products",
+      "https://www.iso.org/standard/63465.html",
+      "https://www.oecd.org/en/publications/test-no-428-skin-absorption-in-vitro-method_9789264071087-en.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-tariff-classification-canada",
+    "clean": "/research-documentation/peptide-tariff-classification-canada",
+    "title": "Finding a Canadian tariff classification for a peptide product | PURE",
+    "description": "Build the product description needed for a defensible customs classification.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Finding a Canadian tariff classification for a peptide product",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.cbsa-asfc.gc.ca/trade-commerce/tariff-tarif/guide/resources-ressources-eng.html",
+      "https://www.cbsa-asfc.gc.ca/import/guide-3-eng.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/canadian-cosmetic-notification-record",
+    "clean": "/research-documentation/canadian-cosmetic-notification-record",
+    "title": "Preparing a Canadian cosmetic notification record | PURE",
+    "description": "Organize the product identity, ingredient concentrations and filing history for the Canadian market.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Preparing a Canadian cosmetic notification record",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/notification-cosmetics.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/notification-cosmetics/guide.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-peptide-solubility-statements",
+    "clean": "/research-documentation/reading-peptide-solubility-statements",
+    "title": "How to compare two peptide solubility statements | PURE",
+    "description": "Check the chemical form, solvent, units and measurement conditions before using a reported number.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to compare two peptide solubility statements",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/S05740",
+      "https://goldbook.iupac.org/terms/view/P04524"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/canadian-finished-cosmetic-label-review",
+    "clean": "/research-documentation/canadian-finished-cosmetic-label-review",
+    "title": "Review a finished cosmetic label for Canadian sale | PURE",
+    "description": "Check the actual package panels, mandatory particulars and current ingredient disclosure rules.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Review a finished cosmetic label for Canadian sale",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/labelling-cosmetics.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/notification-cosmetics/guide.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/checking-canada-cosmetic-ingredient-hotlist",
+    "clean": "/research-documentation/checking-canada-cosmetic-ingredient-hotlist",
+    "title": "Using Canada’s Cosmetic Ingredient Hotlist | PURE",
+    "description": "Read the conditions attached to an ingredient entry in the context of the actual product.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Using Canada’s Cosmetic Ingredient Hotlist",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/vitamin-c-forms-in-peptide-cosmetics",
+    "clean": "/research-documentation/vitamin-c-forms-in-peptide-cosmetics",
+    "title": "Why the vitamin C form matters in a peptide cosmetic | PURE",
+    "description": "Compare the actual vitamin C derivative and finished-formula stability evidence.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Why the vitamin C form matters in a peptide cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/9172105/",
+      "https://www.iso.org/standard/63465.html",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-adsorption-and-sample-recovery",
+    "clean": "/research-documentation/peptide-adsorption-and-sample-recovery",
+    "title": "Recognizing surface adsorption in peptide recovery data | PURE",
+    "description": "Distinguish material associated with a container surface from material lost through chemical change.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Recognizing surface adsorption in peptide recovery data",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/25932639/",
+      "https://database.ich.org/sites/default/files/ICH_Q2%28R2%29_Guideline_2023_1130.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/cosmetic-preservation-challenge-report",
+    "clean": "/research-documentation/cosmetic-preservation-challenge-report",
+    "title": "Reading a cosmetic preservative challenge-test report | PURE",
+    "description": "Assess what a microbiological protection result supports about one finished formula.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a cosmetic preservative challenge-test report",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.iso.org/standard/75058.html",
+      "https://www.iso.org/standard/63465.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information/good-manufacturing-practices.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-ph-stability-data",
+    "clean": "/research-documentation/interpreting-ph-stability-data",
+    "title": "What a pH stability result tells you | PURE",
+    "description": "Read a peptide stability study against the product, time interval and analytical result it actually covers.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a pH stability result tells you",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/P04524",
+      "https://database.ich.org/sites/default/files/Q1A_R2_Guideline.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/visible-solids-in-peptide-samples",
+    "clean": "/research-documentation/visible-solids-in-peptide-samples",
+    "title": "When a peptide sample develops visible solids | PURE",
+    "description": "Document a change in appearance and distinguish visual evidence from an identification result.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "When a peptide sample develops visible solids",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/P04795",
+      "https://database.ich.org/sites/default/files/Q1A_R2_Guideline.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/assessing-a-private-label-cosmetic",
+    "clean": "/research-documentation/assessing-a-private-label-cosmetic",
+    "title": "A buyer’s file for private-label peptide skincare | PURE",
+    "description": "Identify who manufactures, labels and supports the finished cosmetic before approving artwork or an order.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "A buyer’s file for private-label peptide skincare",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/notification-cosmetics.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information/good-manufacturing-practices.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/read-an-endotoxin-result",
+    "clean": "/research-documentation/read-an-endotoxin-result",
+    "title": "Reading a bacterial endotoxin test result | PURE",
+    "description": "Identify the tested sample, the reported units and what a result below the reporting limit means.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a bacterial endotoxin test result",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/pyrogen-and-endotoxins-testing-questions-and-answers"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-and-growth-factor-terminology",
+    "clean": "/research-documentation/peptide-and-growth-factor-terminology",
+    "title": "Peptides and growth factors describe different properties | PURE",
+    "description": "Separate a structural description from a biological function when reading a material listing.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Peptides and growth factors describe different properties",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.cancer.gov/publications/dictionaries/cancer-terms/def/growth-factor",
+      "https://goldbook.iupac.org/terms/view/P04479"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-peptide-hair-care-claims",
+    "clean": "/research-documentation/reading-peptide-hair-care-claims",
+    "title": "How to read a peptide hair-care claim | PURE",
+    "description": "Distinguish conditioning evidence from evidence about growth and check which product was tested.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a peptide hair-care claim",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/guidance-document-classification-products-cosmetic-drug-interface.html",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-concentration-response-curves",
+    "clean": "/research-documentation/reading-concentration-response-curves",
+    "title": "How to read a laboratory concentration–response curve | PURE",
+    "description": "Check the axes, observed response range and uncertainty before comparing two reported potencies.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a laboratory concentration–response curve",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.ncbi.nlm.nih.gov/books/NBK91994/?report=reader"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/laboratory-reorder-point-register",
+    "clean": "/research-documentation/laboratory-reorder-point-register",
+    "title": "Build a reorder register that retains lot history | PURE",
+    "description": "Calculate a planning trigger from consumption and lead time while keeping receipts and lots traceable.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Build a reorder register that retains lot history",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.who.int/publications-detail-redirect/9789241548274"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/acetyl-hexapeptide-eight-label-name",
+    "clean": "/research-documentation/acetyl-hexapeptide-eight-label-name",
+    "title": "Argireline and acetyl hexapeptide-8 on a cosmetic label | PURE",
+    "description": "Match a trade-name ingredient, its declared components and the final product’s ingredient list.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Argireline and acetyl hexapeptide-8 on a cosmetic label",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.lubrizol.com/-/media/Lubrizol/Personal-Care/Documents/Formulations/Facial-Care/O-0148.pdf#page=2",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-emulsion-product-brief",
+    "clean": "/research-documentation/peptide-emulsion-product-brief",
+    "title": "Reading the specification for a peptide emulsion | PURE",
+    "description": "Identify the phase structure, test sample and package before interpreting a finished cream’s stability claims.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading the specification for a peptide emulsion",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/E02065",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/scope-of-cosmetic-shelf-life",
+    "clean": "/research-documentation/scope-of-cosmetic-shelf-life",
+    "title": "What a skincare shelf-life statement covers | PURE",
+    "description": "Check the opening condition, tested package and storage context behind a date or period on a label.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a skincare shelf-life statement covers",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/cosmetics/cosmetics-labeling/shelf-life-and-expiration-dating-cosmetics",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/dmso-in-peptide-assay-records",
+    "clean": "/research-documentation/dmso-in-peptide-assay-records",
+    "title": "What DMSO means in a peptide assay record | PURE",
+    "description": "Read the solvent, control and sample identity before comparing the results of two studies.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What DMSO means in a peptide assay record",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubchem.ncbi.nlm.nih.gov/compound/Dimethyl%20Sulfoxide",
+      "https://www.ncbi.nlm.nih.gov/books/NBK91994/?report=reader"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/carrier-oil-cosmetic-specifications",
+    "clean": "/research-documentation/carrier-oil-cosmetic-specifications",
+    "title": "Choosing between carrier-oil specifications for a cosmetic | PURE",
+    "description": "Compare identity, finished-product compatibility and the supplier’s evidence about a proposed oil.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Choosing between carrier-oil specifications for a cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/signal-peptide-cream-evidence",
+    "clean": "/research-documentation/signal-peptide-cream-evidence",
+    "title": "Assessing a signal-peptide claim on a wrinkle cream | PURE",
+    "description": "Trace a proposed ingredient mechanism to the measurement used for the finished cosmetic.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Assessing a signal-peptide claim on a wrinkle cream",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/guidance-document-classification-products-cosmetic-drug-interface.html",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/traceable-research-material-library",
+    "clean": "/research-documentation/traceable-research-material-library",
+    "title": "How to organize a traceable peptide compound library | PURE",
+    "description": "Assign separate records to each chemical identity, supplier lot and physical container.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to organize a traceable peptide compound library",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubchem.ncbi.nlm.nih.gov/docs/compound-vs-substance",
+      "https://www.who.int/publications-detail-redirect/9789241548274"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/palmitoyl-peptide-ingredient-names",
+    "clean": "/research-documentation/palmitoyl-peptide-ingredient-names",
+    "title": "What “palmitoyl” tells you about a peptide ingredient | PURE",
+    "description": "Read the lipid modification and peptide designation together when identifying a cosmetic ingredient.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What “palmitoyl” tells you about a peptide ingredient",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubchem.ncbi.nlm.nih.gov/compound/9897237",
+      "https://pubchem.ncbi.nlm.nih.gov/docs/compound-vs-substance"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/biosimilar-status-and-research-peptides",
+    "clean": "/research-documentation/biosimilar-status-and-research-peptides",
+    "title": "When “biosimilar” has a regulatory meaning in Canada | PURE",
+    "description": "Identify the reference biologic, comparative evidence and Health Canada authorization behind the term.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "When “biosimilar” has a regulatory meaning in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/biologics-radiopharmaceuticals-genetic-therapies/biosimilar-biologic-drugs.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/incubation-times-in-research-papers",
+    "clean": "/research-documentation/incubation-times-in-research-papers",
+    "title": "Reading incubation times in peptide research papers | PURE",
+    "description": "Identify what the clock measures before comparing two assay readouts.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading incubation times in peptide research papers",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.ncbi.nlm.nih.gov/books/NBK91994/?report=reader"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-body-lotion-release-file",
+    "clean": "/research-documentation/peptide-body-lotion-release-file",
+    "title": "Reviewing a peptide body lotion before release | PURE",
+    "description": "Follow a lotion from product brief to packaged sample, approved label and lot record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reviewing a peptide body lotion before release",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/regulatory-information/good-manufacturing-practices.html",
+      "https://www.iso.org/standard/63465.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/anti-aging-cosmetic-ingredient-lists",
+    "clean": "/research-documentation/anti-aging-cosmetic-ingredient-lists",
+    "title": "Reading an “anti-aging” cosmetic ingredient list | PURE",
+    "description": "Identify named peptides and distinguish the ingredient declaration from the evidence for an appearance claim.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading an “anti-aging” cosmetic ingredient list",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/half-life-in-peptide-stability-studies",
+    "clean": "/research-documentation/half-life-in-peptide-stability-studies",
+    "title": "Interpreting a half-life in peptide research | PURE",
+    "description": "Find the measured quantity, matrix and model behind the reported time.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Interpreting a half-life in peptide research",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/H02716",
+      "https://database.ich.org/sites/default/files/Q1A_R2_Guideline.pdf"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/canadian-peptide-patent-records",
+    "clean": "/research-documentation/canadian-peptide-patent-records",
+    "title": "Reading Canadian patent records for a peptide project | PURE",
+    "description": "Separate the patent document, its legal status and the activity your organization is considering.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading Canadian patent records for a peptide project",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://ised-isde.canada.ca/site/canadian-intellectual-property-office/en/patents/patent-applications-examination-and-patents/canadian-patents-database-help/canadian-patents-database-help-general-information",
+      "https://ised-isde.canada.ca/site/canadian-intellectual-property-office/en/patents/patent-applications-examination-and-patents/file-canadian-patent-application-complete-your-application"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-secondary-structure",
+    "clean": "/research-documentation/interpreting-secondary-structure",
+    "title": "Peptide secondary structure in a measurement report | PURE",
+    "description": "Read a structural assignment in the context of the sample and the method used.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Peptide secondary structure in a measurement report",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/S05530"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evaluating-peptide-synergy-claims",
+    "clean": "/research-documentation/evaluating-peptide-synergy-claims",
+    "title": "How to assess a claim of peptide synergy | PURE",
+    "description": "Find the expected combined response, observed response and model before accepting the word “synergy.”",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to assess a claim of peptide synergy",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC4555011/",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-a-peptide-mass-spectrum",
+    "clean": "/research-documentation/reading-a-peptide-mass-spectrum",
+    "title": "How to read a peptide mass spectrum | PURE",
+    "description": "Understand the mass-to-charge axis, assigned signal and limits of an intact-mass result.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a peptide mass spectrum",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/M03749",
+      "https://goldbook.iupac.org/terms/view/M03752"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-a-cosmetic-irritation-assessment",
+    "clean": "/research-documentation/interpreting-a-cosmetic-irritation-assessment",
+    "title": "Skin irritation and the limits of a cosmetic test | PURE",
+    "description": "Identify which sample and endpoint an irritation assessment covers.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Skin irritation and the limits of a cosmetic test",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/2021/06/test-no-439-in-vitro-skin-irritation-reconstructed-human-epidermis-test-method_g1g59b2f.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/comparing-peptide-and-retinol-cosmetic-claims",
+    "clean": "/research-documentation/comparing-peptide-and-retinol-cosmetic-claims",
+    "title": "Does a peptide formula outperform a retinol formula? | PURE",
+    "description": "Evaluate an actual head-to-head test before attributing a result to either ingredient category.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Does a peptide formula outperform a retinol formula?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/fragrance-free-peptide-cosmetic-labels",
+    "clean": "/research-documentation/fragrance-free-peptide-cosmetic-labels",
+    "title": "Reading “fragrance-free” on a peptide cosmetic | PURE",
+    "description": "Check the claim, ingredient declaration and product version when assessing an unscented formula.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading “fragrance-free” on a peptide cosmetic",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html",
+      "https://www.fda.gov/cosmetics/cosmetic-ingredients/fragrances-cosmetics"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reproducibility-records-for-peptide-studies",
+    "clean": "/research-documentation/reproducibility-records-for-peptide-studies",
+    "title": "A reproducibility record for peptide research | PURE",
+    "description": "Link the sample, observation and analysis closely enough for another reader to reconstruct a reported result.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "A reproducibility record for peptide research",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://grants.nih.gov/grants/RigorandReproducibilityChart508.pdf",
+      "https://www.who.int/publications-detail-redirect/9789241548274"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-a-peptide-elisa",
+    "clean": "/research-documentation/interpreting-a-peptide-elisa",
+    "title": "What an ELISA result measures in a peptide sample | PURE",
+    "description": "Read the assay’s target, calibration and reporting limits before treating a signal as a concentration.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What an ELISA result measures in a peptide sample",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.cancer.gov/publications/dictionaries/cancer-terms/def/enzyme-linked-immunosorbent-assay",
+      "https://www.ncbi.nlm.nih.gov/books/NBK92434/?report=reader"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/ingredient-declarations-for-peptide-cosmetics",
+    "clean": "/research-documentation/ingredient-declarations-for-peptide-cosmetics",
+    "title": "How a peptide ingredient appears on a Canadian cosmetic label | PURE",
+    "description": "Follow a formulation trade name to the declared ingredient name on the finished package.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How a peptide ingredient appears on a Canadian cosmetic label",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-a-peptide-stock-record",
+    "clean": "/research-documentation/interpreting-a-peptide-stock-record",
+    "title": "What a peptide stock-solution record means | PURE",
+    "description": "Read the identity, concentration basis and traceability fields on a laboratory stock record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a peptide stock-solution record means",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/09050",
+      "https://pubchem.ncbi.nlm.nih.gov/docs/compound-vs-substance"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-peptide-percentages-in-cosmetics",
+    "clean": "/research-documentation/interpreting-peptide-percentages-in-cosmetics",
+    "title": "Interpreting a peptide concentration on a skincare specification | PURE",
+    "description": "Establish whether a percentage refers to the supplied blend or the peptide in the finished formula.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Interpreting a peptide concentration on a skincare specification",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-finished-cosmetic-stability-studies",
+    "clean": "/research-documentation/reading-finished-cosmetic-stability-studies",
+    "title": "Evaluating a finished peptide cosmetic’s stability study | PURE",
+    "description": "Check what changed over time, how it was measured and which packaging the assessment covers.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Evaluating a finished peptide cosmetic’s stability study",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.iso.org/standard/63465.html",
+      "https://www.fda.gov/cosmetics/cosmetics-labeling/shelf-life-and-expiration-dating-cosmetics"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-a-lead-optimization-result-shows",
+    "clean": "/research-documentation/what-a-lead-optimization-result-shows",
+    "title": "What “lead optimization” means in a peptide research paper | PURE",
+    "description": "Distinguish improvements in one laboratory measure from evidence that a candidate meets its wider objectives.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What “lead optimization” means in a peptide research paper",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.niddk.nih.gov/research-funding/research-programs/translational-research-therapeutic-discovery-development/lead-optimization",
+      "https://www.ncbi.nlm.nih.gov/books/NBK91994/?report=reader"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/receiving-a-bulk-peptide-order",
+    "clean": "/research-documentation/receiving-a-bulk-peptide-order",
+    "title": "Receiving and documenting a bulk peptide order | PURE",
+    "description": "Check quantities, labelled sizes, assigned lots and matching evidence before accepting the delivery record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Receiving and documenting a bulk peptide order",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.who.int/publications-detail-redirect/9789241548274",
+      "https://www.fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-Guidance-for-Active-Pharmaceutical-Ingredients-Guidance-for-Industry.pdf#page=35"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-peptide-chromatography-reports",
+    "clean": "/research-documentation/reading-peptide-chromatography-reports",
+    "title": "Peptide chromatography from separation to reported peak area | PURE",
+    "description": "Read a chromatogram’s axes, peak assignments and integration before interpreting a purity percentage.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Peptide chromatography from separation to reported peak area",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/C01075",
+      "https://goldbook.iupac.org/terms/view/R05359"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evidence-of-peptide-degradation",
+    "clean": "/research-documentation/evidence-of-peptide-degradation",
+    "title": "Reading degradation data for a peptide | PURE",
+    "description": "A new chromatographic peak is an observation. Establishing what changed takes more than one picture of a sample.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading degradation data for a peptide",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/comparing-peptide-lots",
+    "clean": "/research-documentation/comparing-peptide-lots",
+    "title": "Comparing results from two peptide lots | PURE",
+    "description": "Put the specifications, methods and individual results side by side before judging lot consistency.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing results from two peptide lots",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptides-as-diagnostic-assay-reagents",
+    "clean": "/research-documentation/peptides-as-diagnostic-assay-reagents",
+    "title": "What a peptide contributes to a diagnostic assay | PURE",
+    "description": "Depending on the assay, a peptide can be a recognition reagent, the substance being measured, or a reference used to quantify another signal.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a peptide contributes to a diagnostic assay",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.niddk.nih.gov/health-information/professionals/clinical-tools-patient-management/digestive-diseases/celiac-disease-health-care-professionals",
+      "https://pubmed.ncbi.nlm.nih.gov/24443746/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/choosing-evidence-for-peptide-characterisation",
+    "clean": "/research-documentation/choosing-evidence-for-peptide-characterisation",
+    "title": "Which analytical result answers a peptide question? | PURE",
+    "description": "Three ordinary requests for evidence call for different measurements of chemical identity, relative composition and amount.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Which analytical result answers a peptide question?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures",
+      "https://pubmed.ncbi.nlm.nih.gov/24443746/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-cell-model-peptide-studies",
+    "clean": "/research-documentation/reading-cell-model-peptide-studies",
+    "title": "How to read a peptide study in cultured cells | PURE",
+    "description": "A cell-based result belongs to a particular model, material and endpoint. Record all three before comparing studies.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a peptide study in cultured cells",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/guidance-document-on-good-in-vitro-method-practices-givimp-second-edition_5ba6777b-en.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/how-manufacturing-origin-appears-in-peptide-records",
+    "clean": "/research-documentation/how-manufacturing-origin-appears-in-peptide-records",
+    "title": "What manufacturing origin tells an API reviewer | PURE",
+    "description": "Manufacturing records connect the origin of a peptide active ingredient to the impurities and release tests considered during review.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What manufacturing origin tells an API reviewer",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/media/166571/download#page=3",
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/compliance-enforcement/information-health-product/drugs/guidelines-active-pharmaceutical-ingredients-0104/document.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/contamination-events-and-material-traceability",
+    "clean": "/research-documentation/contamination-events-and-material-traceability",
+    "title": "Tracing a suspected contamination event | PURE",
+    "description": "A well-documented incident separates what was observed from what the laboratory later concludes.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Tracing a suspected contamination event",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/guidance-document-on-good-in-vitro-method-practices-givimp-second-edition_5ba6777b-en.html",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-animal-study-evidence",
+    "clean": "/research-documentation/reading-animal-study-evidence",
+    "title": "What to check in an in vivo peptide paper | PURE",
+    "description": "The ARRIVE reporting framework makes it easier to see which conclusions an animal experiment supports.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What to check in an in vivo peptide paper",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://arriveguidelines.org/arrive-guidelines"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/qualifying-an-api-source",
+    "clean": "/research-documentation/qualifying-an-api-source",
+    "title": "What to ask an active ingredient supplier | PURE",
+    "description": "An API review starts with the intended regulated use and the parties accountable for manufacturing, testing and distribution.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What to ask an active ingredient supplier",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/compliance-enforcement/information-health-product/drugs/guidelines-active-pharmaceutical-ingredients-0104/document.html",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reference-material-certificate-values",
+    "clean": "/research-documentation/reference-material-certificate-values",
+    "title": "Choosing a peptide reference material | PURE",
+    "description": "Start with the property your measurement needs and the value the reference material’s producer actually assigned.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Choosing a peptide reference material",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.nist.gov/srm/srm-definitions",
+      "https://pubmed.ncbi.nlm.nih.gov/26719571/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evaluating-finished-cosmetic-performance-tests",
+    "clean": "/research-documentation/evaluating-finished-cosmetic-performance-tests",
+    "title": "Does a test support a peptide cosmetic’s claim? | PURE",
+    "description": "Start with the exact advertised outcome and locate the study that measured it on the finished product.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Does a test support a peptide cosmetic’s claim?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reviewing-peptide-formulation-development-files",
+    "clean": "/research-documentation/reviewing-peptide-formulation-development-files",
+    "title": "Reading a peptide formulation development file | PURE",
+    "description": "Formulation records explain how a finished composition, packaging choice and stability evidence relate to the product’s intended properties.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a peptide formulation development file",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q8r2-pharmaceutical-development",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-confirms-a-peptide-sequence",
+    "clean": "/research-documentation/what-confirms-a-peptide-sequence",
+    "title": "What sequence verification can establish | PURE",
+    "description": "Two peptides can have the same total mass while the amino acids occur in a different order. Read the evidence for the order as well as the mass.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What sequence verification can establish",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://chemdata.nist.gov/dokuwiki/lib/exe/fetch.php?media=peptidew%3Anist_peplib_6_14.pdf",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/understanding-a-cosmetic-peptide-on-a-label",
+    "clean": "/research-documentation/understanding-a-cosmetic-peptide-on-a-label",
+    "title": "What a peptide name on a cosmetic label tells you | PURE",
+    "description": "The ingredient name identifies part of a formula. Claims about the finished cream or serum need their own evidence.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What a peptide name on a cosmetic label tells you",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/guidance-document-classification-products-cosmetic-drug-interface.html",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/qualifying-cosmetic-peptide-ingredients",
+    "clean": "/research-documentation/qualifying-cosmetic-peptide-ingredients",
+    "title": "Reviewing a cosmetic peptide raw material | PURE",
+    "description": "A trade name can represent a mixture containing a peptide, solvent and other ingredients. A buyer needs the specification for the actual material delivered.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reviewing a cosmetic peptide raw material",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/cosmetics/cosmetics-guidance-documents/good-manufacturing-practice-gmp-guidelinesinspection-checklist-cosmetics",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/what-a-peptide-study-protocol-should-record",
+    "clean": "/research-documentation/what-a-peptide-study-protocol-should-record",
+    "title": "What belongs in a peptide study protocol | PURE",
+    "description": "A protocol should let another reviewer identify the question, the material and the decision rules that existed before results were seen.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What belongs in a peptide study protocol",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/guidance-document-on-good-in-vitro-method-practices-givimp-second-edition_5ba6777b-en.html",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-a-rare-disease-peptide-trial",
+    "clean": "/research-documentation/reading-a-rare-disease-peptide-trial",
+    "title": "Reading a rare-disease peptide trial | PURE",
+    "description": "The elamipretide evidence in Barth syndrome illustrates how study size, comparator and endpoint affect interpretation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading a rare-disease peptide trial",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/drugs/drug-trials-snapshots/drug-trials-snapshots-forzinity"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/research-peptide-purchasing-risk-review",
+    "clean": "/research-documentation/research-peptide-purchasing-risk-review",
+    "title": "Assessing risk before a research peptide order | PURE",
+    "description": "For a research purchase, the most useful risk questions can be answered before the parcel arrives.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Assessing risk before a research peptide order",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry",
+      "https://www.oecd.org/en/publications/guidance-document-on-good-in-vitro-method-practices-givimp-second-edition_5ba6777b-en.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/small-batch-cosmetic-test-records",
+    "clean": "/research-documentation/small-batch-cosmetic-test-records",
+    "title": "A test file for a small cosmetic batch | PURE",
+    "description": "Even a short production run needs a record that connects its ingredients, packaging and finished-product tests.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "A test file for a small cosmetic batch",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/cosmetics/cosmetics-guidance-documents/good-manufacturing-practice-gmp-guidelinesinspection-checklist-cosmetics",
+      "https://www.canada.ca/en/health-canada/services/cosmetics/cosmetic-advertising-labelling-ingredients.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evidence-for-peptide-formulation-compatibility",
+    "clean": "/research-documentation/evidence-for-peptide-formulation-compatibility",
+    "title": "Checking compatibility in a peptide formula | PURE",
+    "description": "A compatibility claim needs evidence for the stated peptide, composition and packaging over the relevant period.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Checking compatibility in a peptide formula",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q8r2-pharmaceutical-development",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/evaluating-independent-laboratory-reports",
+    "clean": "/research-documentation/evaluating-independent-laboratory-reports",
+    "title": "What independent testing adds to a supplier report | PURE",
+    "description": "An outside laboratory can provide a separate measurement. Its independence, scope and link to the delivered lot still need checking.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What independent testing adds to a supplier report",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://ilac.org/about-ilac/faqs/",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/internal-standards-and-peptide-quantitation",
+    "clean": "/research-documentation/internal-standards-and-peptide-quantitation",
+    "title": "Why a peptide assay uses an internal standard | PURE",
+    "description": "An internal standard supplies a comparison signal within the measurement. The timing and identity of that comparison matter.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Why a peptide assay uses an internal standard",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/26719571/",
+      "https://pubmed.ncbi.nlm.nih.gov/24443746/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/comparing-peptide-stability-studies",
+    "clean": "/research-documentation/comparing-peptide-stability-studies",
+    "title": "Comparing the scope of two stability studies | PURE",
+    "description": "A stability report has a defined material, package, environment and observation period. These fields determine whether it answers your question.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing the scope of two stability studies",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/epithalon-research-literature-and-labels",
+    "clean": "/research-documentation/epithalon-research-literature-and-labels",
+    "title": "Epithalon in the research literature | PURE",
+    "description": "Epitalon and Epithalon are spellings used for a synthetic tetrapeptide. The model described in a paper matters as much as the spelling.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Epithalon in the research literature",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/12937682/",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/ipamorelin-material-and-study-endpoints",
+    "clean": "/research-documentation/ipamorelin-material-and-study-endpoints",
+    "title": "Ipamorelin as a research material | PURE",
+    "description": "Ipamorelin appears in the growth hormone secretagogue literature. To compare two publications, begin with their models and endpoints.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Ipamorelin as a research material",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/9849822/",
+      "https://pubmed.ncbi.nlm.nih.gov/24443746/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/cjc-1295-identifiers-and-dac-designations",
+    "clean": "/research-documentation/cjc-1295-identifiers-and-dac-designations",
+    "title": "CJC-1295 and the DAC qualifier | PURE",
+    "description": "CJC-1295, CJC-1295 with DAC and materials marketed as no DAC require careful identification before study results can be compared.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "CJC-1295 and the DAC qualifier",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/15817669/",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-a-copper-peptide-serum-label",
+    "clean": "/research-documentation/reading-a-copper-peptide-serum-label",
+    "title": "Comparing copper peptide serums in Canada | PURE",
+    "description": "Two serums that feature copper peptides can differ in ingredient naming, formulation, packaging and the evidence behind their claims.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing copper peptide serums in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://webprod.hc-sc.gc.ca/nhpid-bdipsn/ingredReq?id=15227&lang=eng",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/labelling.html",
+      "https://competition-bureau.canada.ca/en/deceptive-marketing-practices/types-deceptive-marketing-practices/performance-claims-not-based-adequate-and-proper-test"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/storage-records-for-research-peptides",
+    "clean": "/research-documentation/storage-records-for-research-peptides",
+    "title": "Documenting peptide storage and excursions | PURE",
+    "description": "Storage instructions depend on the specific material and package. A useful receipt record captures both the stated conditions and what actually happened.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Documenting peptide storage and excursions",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q7-good-manufacturing-practice-guidance-active-pharmaceutical-ingredients-guidance-industry"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/tb-500-and-thymosin-naming",
+    "clean": "/research-documentation/tb-500-and-thymosin-naming",
+    "title": "TB-500 and thymosin β4 naming | PURE",
+    "description": "TB-500 is a label that warrants checking against the precise material description and analytical evidence.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "TB-500 and thymosin β4 naming",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/22962027/",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/bpc-157-reading-the-original-research",
+    "clean": "/research-documentation/bpc-157-reading-the-original-research",
+    "title": "BPC-157 research records and study models | PURE",
+    "description": "BPC-157 is described in the literature as a pentadecapeptide. Study models and material records answer separate questions.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "BPC-157 research records and study models",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/21030672/",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q2r2-validation-analytical-procedures"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/bpc-157-and-tb-500-records-compared",
+    "clean": "/research-documentation/bpc-157-and-tb-500-records-compared",
+    "title": "Comparing a BPC-157 record with a TB-500 record | PURE",
+    "description": "Start with chemical identity and study purpose. A shared research theme cannot make two compounds interchangeable.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing a BPC-157 record with a TB-500 record",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/21030672/",
+      "https://pubmed.ncbi.nlm.nih.gov/22962027/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-handling-documents-and-hazard-communication",
+    "clean": "/research-documentation/peptide-handling-documents-and-hazard-communication",
+    "title": "Reading the handling information for a peptide | PURE",
+    "description": "The identified material and its current safety data sheet are the starting point for a laboratory’s workplace risk assessment.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading the handling information for a peptide",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.ccohs.ca/oshanswers/chemicals/whmis_ghs/sds.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/laboratory-needle-gauge-and-instrument-fit",
+    "clean": "/research-documentation/laboratory-needle-gauge-and-instrument-fit",
+    "title": "Reading laboratory needle gauge specifications | PURE",
+    "description": "For laboratory sampling hardware, gauge is only one part of the compatibility specification.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading laboratory needle gauge specifications",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.hamiltoncompany.com/knowledge-base/article/needle-gauge-chart",
+      "https://www.ccohs.ca/oshanswers/diseases/needlestick_injuries.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/dry-vial-or-solution-labelling",
+    "clean": "/research-documentation/dry-vial-or-solution-labelling",
+    "title": "Comparing a lyophilized vial with a supplied solution | PURE",
+    "description": "The physical form determines which quantities appear on the label and what a stability record needs to describe.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Comparing a lyophilized vial with a supplied solution",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/inspection-guides/lyophilization-parenteral-793",
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/interpreting-in-vitro-peptide-studies",
+    "clean": "/research-documentation/interpreting-in-vitro-peptide-studies",
+    "title": "What an in vitro peptide experiment can show | PURE",
+    "description": "Identify the test system behind a result before comparing it with another study.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What an in vitro peptide experiment can show",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.oecd.org/en/publications/guidance-document-on-good-in-vitro-method-practices-givimp-second-edition_5ba6777b-en.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-peptide-names-and-suffixes",
+    "clean": "/research-documentation/reading-peptide-names-and-suffixes",
+    "title": "How to read a peptide name on a label | PURE",
+    "description": "Use the residue symbols, terminal groups and form to distinguish materials with similar names.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to read a peptide name on a label",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://iupac.qmul.ac.uk/AminoAcid/A1416.html",
+      "https://pubmed.ncbi.nlm.nih.gov/3169264/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-metabolic-signalling-studies",
+    "clean": "/research-documentation/reading-metabolic-signalling-studies",
+    "title": "Reading metabolic signalling studies | PURE",
+    "description": "Follow an observation from receptor activity to the model and endpoint used to measure it.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Reading metabolic signalling studies",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/30473097/",
+      "https://pubmed.ncbi.nlm.nih.gov/35985340/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/tirzepatide-material-and-study-identifiers",
+    "clean": "/research-documentation/tirzepatide-material-and-study-identifiers",
+    "title": "Tirzepatide and the LY3298176 identifier | PURE",
+    "description": "Connect the earlier research code with the material described in a publication or a Canadian catalogue.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Tirzepatide and the LY3298176 identifier",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/30473097/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/semaglutide-identity-and-documentation",
+    "clean": "/research-documentation/semaglutide-identity-and-documentation",
+    "title": "Semaglutide in research records | PURE",
+    "description": "Read a semaglutide discovery paper alongside a supplier’s identity and quantity information.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Semaglutide in research records",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/26308095/",
+      "https://www.fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-Guidance-for-Active-Pharmaceutical-Ingredients-Guidance-for-Industry.pdf#page=35"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/selank-and-semax-research-records",
+    "clean": "/research-documentation/selank-and-semax-research-records",
+    "title": "Selank and Semax side by side | PURE",
+    "description": "Recognize two distinct short peptides and identify what a premixed vial contains.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Selank and Semax side by side",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.frontiersin.org/journals/pharmacology/articles/10.3389/fphar.2016.00031/full",
+      "https://www.fda.gov/media/193774/download#page=121"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/comparing-four-growth-signalling-materials",
+    "clean": "/research-documentation/comparing-four-growth-signalling-materials",
+    "title": "Sermorelin, CJC-1295, ipamorelin and tesamorelin | PURE",
+    "description": "Sort four frequently grouped names by molecular family and exact supplier description.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Sermorelin, CJC-1295, ipamorelin and tesamorelin",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.accessdata.fda.gov/drugsatfda_docs/nda/pre96/019863_S002_Geref.pdf#page=1",
+      "https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/022505s020lbl.pdf#page=8",
+      "https://pubmed.ncbi.nlm.nih.gov/16352683/",
+      "https://pubmed.ncbi.nlm.nih.gov/9849822/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/ss31-cardiolipin-evidence",
+    "clean": "/research-documentation/ss31-cardiolipin-evidence",
+    "title": "SS-31 and cardiolipin in the research literature | PURE",
+    "description": "Identify the material behind the SS-31 shorthand and the evidence attached to it.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "SS-31 and cardiolipin in the research literature",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/23813215/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/5-amino-1mq-material-class",
+    "clean": "/research-documentation/5-amino-1mq-material-class",
+    "title": "5-Amino-1MQ is a small molecule | PURE",
+    "description": "Identify the form of an NNMT research compound that often appears in peptide catalogues.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "5-Amino-1MQ is a small molecule",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC5826726/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/dsip-name-and-evidence",
+    "clean": "/research-documentation/dsip-name-and-evidence",
+    "title": "DSIP and the origin of its name | PURE",
+    "description": "Read “delta sleep-inducing peptide” as a historical research name with a traceable experimental origin.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "DSIP and the origin of its name",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/265572/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/semax-material-identification",
+    "clean": "/research-documentation/semax-material-identification",
+    "title": "Semax and ACTH-fragment terminology | PURE",
+    "description": "Recognize the research material and read fragment numbers correctly.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Semax and ACTH-fragment terminology",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/media/193774/download#page=121"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/slu-pp-332-evidence-record",
+    "clean": "/research-documentation/slu-pp-332-evidence-record",
+    "title": "SLU-PP-332 in the original ERR study | PURE",
+    "description": "Understand what the code identifies and how to read the preclinical evidence.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "SLU-PP-332 in the original ERR study",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/36988910/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/dihexa-identity-and-retraction",
+    "clean": "/research-documentation/dihexa-identity-and-retraction",
+    "title": "Dihexa and the importance of checking retractions | PURE",
+    "description": "Use the chemical record and the publication history to evaluate two different kinds of evidence.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Dihexa and the importance of checking retractions",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubchem.ncbi.nlm.nih.gov/compound/125355097",
+      "https://pubmed.ncbi.nlm.nih.gov/40312093/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/kisspeptin-fragment-identifiers",
+    "clean": "/research-documentation/kisspeptin-fragment-identifiers",
+    "title": "Kisspeptin-10 and other KISS1-derived fragments | PURE",
+    "description": "Check the number attached to kisspeptin before assigning a reference or supplier report.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Kisspeptin-10 and other KISS1-derived fragments",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/15020672/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/pt141-bremelanotide-identifiers",
+    "clean": "/research-documentation/pt141-bremelanotide-identifiers",
+    "title": "PT-141 and bremelanotide in source documents | PURE",
+    "description": "Match a research code to its full name without confusing the compound with a finished product.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "PT-141 and bremelanotide in source documents",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2019/210557Orig1s000MultidisciplineR.pdf#page=43"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/kpv-form-and-sample-identity",
+    "clean": "/research-documentation/kpv-form-and-sample-identity",
+    "title": "KPV, its three residues and its material form | PURE",
+    "description": "Read the short peptide name alongside the free form or salt described on a certificate.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "KPV, its three residues and its material form",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/media/193346/download#page=22"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/ss31-and-motsc-compared",
+    "clean": "/research-documentation/ss31-and-motsc-compared",
+    "title": "SS-31 and MOTS-c in mitochondrial research | PURE",
+    "description": "Compare a mitochondria-directed tetrapeptide with a mitochondrially encoded peptide.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "SS-31 and MOTS-c in mitochondrial research",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/23813215/",
+      "https://pubmed.ncbi.nlm.nih.gov/25738459/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/aod9604-and-retatrutide-compared",
+    "clean": "/research-documentation/aod9604-and-retatrutide-compared",
+    "title": "AOD-9604 and retatrutide are different research materials | PURE",
+    "description": "Distinguish a modified growth-hormone fragment from a three-receptor agonist.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "AOD-9604 and retatrutide are different research materials",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/media/183584/download#page=7",
+      "https://pubmed.ncbi.nlm.nih.gov/35985340/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/nnmt-inhibitor-and-nad-coenzyme",
+    "clean": "/research-documentation/nnmt-inhibitor-and-nad-coenzyme",
+    "title": "5-Amino-1MQ and NAD+ in metabolic research | PURE",
+    "description": "Distinguish an enzyme inhibitor from an oxidized dinucleotide coenzyme.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "5-Amino-1MQ and NAD+ in metabolic research",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC5826726/",
+      "https://www.ebi.ac.uk/chebi/CHEBI%3A7422"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/semaglutide-tirzepatide-retatrutide-comparison",
+    "clean": "/research-documentation/semaglutide-tirzepatide-retatrutide-comparison",
+    "title": "Semaglutide, tirzepatide and retatrutide compared | PURE",
+    "description": "Read three distinct discovery papers by receptor profile, development code and material identity.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Semaglutide, tirzepatide and retatrutide compared",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/26308095/",
+      "https://pubmed.ncbi.nlm.nih.gov/30473097/",
+      "https://pubmed.ncbi.nlm.nih.gov/35985340/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/retatrutide-research-code-and-receptor-profile",
+    "clean": "/research-documentation/retatrutide-research-code-and-receptor-profile",
+    "title": "Retatrutide, LY3437943 and its receptor profile | PURE",
+    "description": "Trace the development code and the scope of the original three-receptor research.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Retatrutide, LY3437943 and its receptor profile",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/35985340/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/aod9604-fragment-and-chemical-form",
+    "clean": "/research-documentation/aod9604-fragment-and-chemical-form",
+    "title": "AOD-9604 and growth-hormone fragment names | PURE",
+    "description": "Read the exact fragment and chemical form when comparing an AOD-9604 listing with a reference.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "AOD-9604 and growth-hormone fragment names",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/media/183584/download#page=7"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/selank-and-tuftsin-material-identity",
+    "clean": "/research-documentation/selank-and-tuftsin-material-identity",
+    "title": "Selank and the tuftsin reference | PURE",
+    "description": "Understand the analogue terminology and avoid combining records for different neuropeptides.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Selank and the tuftsin reference",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.frontiersin.org/journals/pharmacology/articles/10.3389/fphar.2016.00031/full"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/bacteriostatic-water-and-research-diluents",
+    "clean": "/research-documentation/bacteriostatic-water-and-research-diluents",
+    "title": "Bacteriostatic water and laboratory diluent labels | PURE",
+    "description": "Find the identity, preservative and documented use of the exact liquid named on a container.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Bacteriostatic water and laboratory diluent labels",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=87d6e9dc-fe3b-4593-ac9a-d7493d1959c7"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/collagen-peptide-claims-and-studies",
+    "clean": "/research-documentation/collagen-peptide-claims-and-studies",
+    "title": "Which studies support a “collagen-stimulating” peptide claim? | PURE",
+    "description": "Use two published examples to separate cellular collagen measurements from finished-product appearance findings.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Which studies support a “collagen-stimulating” peptide claim?",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/3169264/",
+      "https://pubmed.ncbi.nlm.nih.gov/18492182/"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/copper-peptide-skincare-evidence",
+    "clean": "/research-documentation/copper-peptide-skincare-evidence",
+    "title": "What copper-peptide skincare research actually measures | PURE",
+    "description": "Read ingredient research and finished-product claims without transferring evidence from one to the other.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What copper-peptide skincare research actually measures",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/3169264/",
+      "https://www.canada.ca/en/health-canada/services/consumer-product-safety/reports-publications/industry-professionals/guidance-document-classification-products-cosmetic-drug-interface.html"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/peptide-drug-classes-and-evidence",
+    "clean": "/research-documentation/peptide-drug-classes-and-evidence",
+    "title": "How therapeutic peptides are classified | PURE",
+    "description": "Compare molecular structure, biological target and regulatory status as three separate fields.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How therapeutic peptides are classified",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/P04479",
+      "https://pubmed.ncbi.nlm.nih.gov/26308095/",
+      "https://www.accessdata.fda.gov/drugsatfda_docs/nda/2019/210557Orig1s000MultidisciplineR.pdf#page=43",
+      "https://health-products.canada.ca/dpd-bdpp/search?lang=eng"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/sermorelin-1-29-reference",
+    "clean": "/research-documentation/sermorelin-1-29-reference",
+    "title": "Sermorelin and the 1–29 fragment notation | PURE",
+    "description": "Read the fragment range separately from salt form, package size and product authorization.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Sermorelin and the 1–29 fragment notation",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.accessdata.fda.gov/drugsatfda_docs/nda/pre96/019863_S002_Geref.pdf#page=1"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/checking-peptide-product-status-in-canada",
+    "clean": "/research-documentation/checking-peptide-product-status-in-canada",
+    "title": "How to check a peptide product’s status in Canada | PURE",
+    "description": "Canadian requirements depend on the particular product, its intended use, how it is presented and the activity involved.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to check a peptide product’s status in Canada",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/peptides/research-clinical-trials.html",
+      "https://health-products.canada.ca/dpd-bdpp/search?lang=eng"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/reading-a-reconstitution-specification",
+    "clean": "/research-documentation/reading-a-reconstitution-specification",
+    "title": "What to check in a laboratory reconstitution specification | PURE",
+    "description": "Match a dry material with the instructions and stability evidence issued for its exact identity and form.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "What to check in a laboratory reconstitution specification",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q6a-specifications-test-procedures-and-acceptance-criteria-new-drug-substances-and-new-drug-products",
+      "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=87d6e9dc-fe3b-4593-ac9a-d7493d1959c7"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/classifying-research-peptide-materials",
+    "clean": "/research-documentation/classifying-research-peptide-materials",
+    "title": "How to classify research peptide materials | PURE",
+    "description": "Use structure, composition and evidence to turn a broad grade description into a useful record.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "How to classify research peptide materials",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://goldbook.iupac.org/terms/view/P04479",
+      "https://www.fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-Guidance-for-Active-Pharmaceutical-Ingredients-Guidance-for-Industry.pdf#page=35"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/guides/ghk-cu-copper-complex-identity",
+    "clean": "/research-documentation/ghk-cu-copper-complex-identity",
+    "title": "GHK-Cu and the identity of a copper–peptide complex | PURE",
+    "description": "Distinguish a GHK ligand, its copper complex and a blend containing the complex.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "GHK-Cu and the identity of a copper–peptide complex",
+    "kind": "Article",
+    "lang": "en-CA",
+    "parent": "/guides",
+    "citations": [
+      "https://pubmed.ncbi.nlm.nih.gov/3169264/",
+      "https://www.fda.gov/files/drugs/published/Q7-Good-Manufacturing-Practice-Guidance-for-Active-Pharmaceutical-Ingredients-Guidance-for-Industry.pdf#page=35"
+    ],
+    "indexable": true
+  },
+  {
+    "route": "/locations/ontario",
+    "clean": "/locations/ontario",
+    "title": "Research Peptide Delivery in Ontario | PURE",
+    "description": "Order by parcel or arrange local service in Waterloo Region.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides in Ontario",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/locations",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/locations/kitchener",
+    "clean": "/locations/ontario/kitchener",
+    "title": "Research Peptide Delivery in Kitchener | PURE",
+    "description": "Free local delivery in Kitchener by prior arrangement. PURE confirms the materials and delivery window directly.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides in Kitchener",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/locations/ontario",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/locations/cambridge",
+    "clean": "/locations/ontario/cambridge",
+    "title": "Research Peptide Delivery in Cambridge | PURE",
+    "description": "Free local delivery in Cambridge by prior arrangement. PURE confirms the materials and delivery window directly.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptides in Cambridge",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/locations/ontario",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/assortment/copper-peptide-shampoo",
+    "clean": "/assortment/copper-peptide-shampoo",
+    "title": "Copper peptide shampoo | PURE",
+    "description": "The shampoo concept pairs a low, rectangular bottle with a black pump. Ask about available fill volumes and request the ingredient list for the finished cleanser.",
+    "image": "/assets/b3b318b639e0d974.webp",
+    "heading": "Copper peptide shampoo",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/peptide-conditioner",
+    "clean": "/assortment/peptide-conditioner",
+    "title": "Copper peptide conditioner | PURE",
+    "description": "A rounded bottle with a flat cap distinguishes the conditioner from the pump shampoo. Ask about the formula, bottle volume and rinse directions.",
+    "image": "/assets/a3c718b4b29a0b7b.webp",
+    "heading": "Copper peptide conditioner",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/peptide-body-lotion",
+    "clean": "/assortment/peptide-body-lotion",
+    "title": "Peptide body lotion | PURE",
+    "description": "For a body lotion enquiry, specify the pump, tube or bottle you prefer and the net contents per pack.",
+    "image": "/assets/e83f121e654b9505.webp",
+    "heading": "Peptide body lotion",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/copper-peptide-body-cream",
+    "clean": "/assortment/copper-peptide-body-cream",
+    "title": "Copper peptide body cream | PURE",
+    "description": "This body cream concept uses a wide-mouth black jar with a brushed-metal lid. Request the net weight and ingredient list for the proposed formula.",
+    "image": "/assets/6f85ee8c82c3865b.webp",
+    "heading": "Copper peptide body cream",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/copper-peptide-balm",
+    "clean": "/assortment/copper-peptide-balm",
+    "title": "Copper peptide body balm | PURE",
+    "description": "This low-profile balm tin opens from the top. Ask PURE about the fill weight and closure if you are comparing it with a stick or tube.",
+    "image": "/assets/a96eb308f0188b47.webp",
+    "heading": "Copper peptide body balm",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/body-care-set",
+    "clean": "/assortment/body-care-set",
+    "title": "Peptide body-care set | PURE",
+    "description": "A proposed multi-product body-care assortment. The contents and unit count would be confirmed on an itemized packing list.",
+    "image": "/assets/9ebcdbcb821234fb.webp",
+    "heading": "Peptide body-care set",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/face-care-pair",
+    "clean": "/assortment/face-care-pair",
+    "title": "Peptide face-care pair | PURE",
+    "description": "A two-format face-care idea for a supplier enquiry. Serum and moisturizer specifications can be reviewed independently.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Peptide face-care pair",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/hair-care-set",
+    "clean": "/assortment/hair-care-set",
+    "title": "Peptide hair-care set | PURE",
+    "description": "A proposed assortment of finished hair-care formats. Ask PURE to confirm which items could be supplied together.",
+    "image": "/assets/d5f42c9260aee701.webp",
+    "heading": "Peptide hair-care set",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/peptide-night-moisturizer",
+    "clean": "/assortment/peptide-night-moisturizer",
+    "title": "Peptide night cream | PURE",
+    "description": "A concept for a leave-on night moisturizer in a lidded jar. The enquiry can specify the texture, pack format and whether fragrance is acceptable.",
+    "image": "/assets/1972bb0ed31b8c16.webp",
+    "heading": "Peptide night cream",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/nad-face-serum",
+    "clean": "/assortment/nad-face-serum",
+    "title": "NAD+ face serum | PURE",
+    "description": "A slim, capped bottle with a silver collar identifies the NAD+ serum concept. Request the proposed dispenser, fill volume and complete ingredient declaration.",
+    "image": "/assets/f08092eb7930ce3f.webp",
+    "heading": "NAD+ face serum",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/copper-peptide-scalp-serum",
+    "clean": "/assortment/copper-peptide-scalp-serum",
+    "title": "Copper peptide scalp serum | PURE",
+    "description": "A narrow applicator tip distinguishes the scalp serum from the shampoo and conditioner. Ask about the fill volume, cap and directions for the proposed formula.",
+    "image": "/assets/3f21bd5c4b88dbc4.webp",
+    "heading": "Copper peptide scalp serum",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/copper-peptide-face-serum",
+    "clean": "/assortment/copper-peptide-face-serum",
+    "title": "Copper peptide face serum | PURE",
+    "description": "The face serum concept uses a matte black bottle with a dropper closure. Ask for the labelled volume and the exact copper ingredient in the proposed formula.",
+    "image": "/assets/4c2258e62c95fae0.webp",
+    "heading": "Copper peptide face serum",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/multi-item-research-sets",
+    "clean": "/collections/multi-item-research-sets",
+    "title": "Research blends and multi-item sets | PURE",
+    "description": "Review pre-mixed research blends in PURE’s catalogue and separate proposals for groups of individually packaged vials.",
+    "image": "/assets/16f1d9879d037de7.webp",
+    "heading": "Research blends and multi-item sets",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/featured-compounds",
+    "clean": "/collections/featured-compounds",
+    "title": "Featured research compounds | PURE",
+    "description": "Browse the compounds highlighted on the PURE homepage, with the same size options and supplier-document links as the catalogue.",
+    "image": "/assets/78b6be2cda8d3928.webp",
+    "heading": "Featured research compounds",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/cellular-ageing-research",
+    "clean": "/collections/cellular-ageing-research",
+    "title": "Cellular ageing research materials | PURE",
+    "description": "Compare selected materials from PURE’s cellular research catalogue by name, size and documentation.",
+    "image": "/assets/4ffb29e8dbff5b2f.webp",
+    "heading": "Cellular ageing research materials",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/metabolic-signalling",
+    "clean": "/collections/metabolic-signalling",
+    "title": "Metabolic signalling collection | PURE",
+    "description": "Locate PURE’s material records for compounds in the metabolic research group and follow each record to its corresponding documentation.",
+    "image": "/assets/a4f6874688ce5332.webp",
+    "heading": "Metabolic signalling collection",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/metabolic-reference",
+    "clean": "/collections/metabolic-reference",
+    "title": "Metabolic research references | PURE",
+    "description": "Compare related metabolic catalogue entries, research documentation and enquiries for multi-item procurement.",
+    "image": "/assets/a4f6874688ce5332.webp",
+    "heading": "Metabolic research references",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/laboratory-support",
+    "clean": "/collections/laboratory-support",
+    "title": "Laboratory supply and document support | PURE",
+    "description": "Find PURE’s two listed solution sizes, their product records and the guides used to review a supplier document.",
+    "image": "/assets/ed007e7647ae79bd.webp",
+    "heading": "Laboratory supply and document support",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/tissue-reference",
+    "clean": "/collections/tissue-reference",
+    "title": "Tissue research materials and records | PURE",
+    "description": "Browse the tissue research group and check the material name, blend format or document identifier for a particular vial.",
+    "image": "/assets/78b6be2cda8d3928.webp",
+    "heading": "Tissue research materials and records",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/solution-formats",
+    "clean": "/collections/solution-formats",
+    "title": "Reconstitution solution formats | PURE",
+    "description": "The PURE laboratory catalogue lists 3 mL and 10 mL reconstitution solution. Compare the exact description and labelled volume on each listing.",
+    "image": "/assets/ed007e7647ae79bd.webp",
+    "heading": "Reconstitution solution formats",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/tb500-identity",
+    "clean": "/collections/tb500-identity",
+    "title": "TB-500 material identification | PURE",
+    "description": "Compare the material named TB-500 on PURE’s listing with its own report and supplied identifiers before comparing prices across vendors.",
+    "image": "/assets/3fcbd1789df57b4e.webp",
+    "heading": "TB-500 material identification",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/collections/skincare-assortment",
+    "clean": "/collections/skincare-assortment",
+    "title": "Face and body care assortment | PURE",
+    "description": "Compare proposed serums, moisturizers, body lotions and sets by pack format and intended cosmetic use area.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Face and body care assortment",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/cosmetic-appearance",
+    "clean": "/collections/cosmetic-appearance",
+    "title": "Skin appearance and cosmetic labels | PURE",
+    "description": "Explore proposed face-care formats and the label details a supplier would need to document an appearance claim about a finished product.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Skin appearance and cosmetic labels",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/scalp-care",
+    "clean": "/collections/scalp-care",
+    "title": "Scalp care enquiries | PURE",
+    "description": "Review scalp-care formats and compare the stated use area, directions and ingredient declaration on a proposed finished label.",
+    "image": "/assets/d5f42c9260aee701.webp",
+    "heading": "Scalp care enquiries",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/skin-care-formats",
+    "clean": "/collections/skin-care-formats",
+    "title": "Skincare format index | PURE",
+    "description": "Find face and body formats by planned packaging or use area. Follow the skin research link for the separate laboratory catalogue.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Skincare format index",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/assortment-requests",
+    "clean": "/collections/assortment-requests",
+    "title": "Assortment requests | PURE",
+    "description": "Review material enquiries and proposed finished products, or ask PURE to verify a catalogue addition for your purchasing team.",
+    "image": "/assets/7368e610a91ccbe0.webp",
+    "heading": "Assortment requests",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/launch-enquiries",
+    "clean": "/collections/launch-enquiries",
+    "title": "Upcoming product enquiries | PURE",
+    "description": "Check the status of prospective catalogue additions. Contact PURE with an exact material identifier or finished format if a purchase depends on a release.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Upcoming product enquiries",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/collections/digital-gifts",
+    "clean": "/collections/digital-gifts",
+    "title": "Digital gift cards | PURE",
+    "description": "Choose a digital gift card value and review PURE’s account and claiming options.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Digital gift cards",
+    "kind": "CollectionPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/programmes/partner-enrolment",
+    "clean": "/programmes/partner-enrolment",
+    "title": "Apply to the PURE partner program | PURE",
+    "description": "Join through a verified PURE account, choose a unique referral code and track qualifying research referrals.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Apply to the PURE partner program",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/programmes/partner-terms",
+    "clean": "/programmes/partner-terms",
+    "title": "PURE affiliate terms and payout rules | PURE",
+    "description": "A reading guide to PURE’s December 2, 2026 partner agreement. The live agreement contains the terms accepted at enrollment.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "PURE affiliate terms and payout rules",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/programmes/wholesale-brief",
+    "clean": "/programmes/wholesale-brief",
+    "title": "Build a wholesale purchasing brief | PURE",
+    "description": "Prepare a laboratory purchasing request by compound, vial size and number of units.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Build a wholesale purchasing brief",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/programmes/volume-estimate",
+    "clean": "/programmes/volume-estimate",
+    "title": "Bulk order tier estimator | PURE",
+    "description": "Add vial counts for up to three strengths of one compound to see which published bulk tier applies.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Bulk order tier estimator",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/tools/mass-concentration",
+    "clean": "/tools/mass-concentration",
+    "title": "Laboratory mass concentration calculator | PURE",
+    "description": "Solve for concentration, material mass or final sample volume using consistent metric units.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Laboratory mass concentration calculator",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/ottawa",
+    "clean": "/delivery/ontario/ottawa",
+    "title": "Research peptide shipping to Ottawa | PURE",
+    "description": "Route an Ottawa-bound parcel to a named department, and keep the carrier handoff separate from the internal mail run.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Ottawa",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/mississauga",
+    "clean": "/delivery/ontario/mississauga",
+    "title": "Research peptide shipping to Mississauga | PURE",
+    "description": "Include the Mississauga campus department and mailroom details for a staff or faculty delivery.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Mississauga",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/hamilton",
+    "clean": "/delivery/ontario/hamilton",
+    "title": "Research peptide shipping to Hamilton | PURE",
+    "description": "Check the Hamilton receiving building, department and postal code shown on the laboratory requisition.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Hamilton",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/london",
+    "clean": "/delivery/ontario/london",
+    "title": "Research peptide shipping to London | PURE",
+    "description": "Confirm the building that will receive a courier parcel for a London research department.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to London",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/toronto",
+    "clean": "/delivery/ontario/toronto",
+    "title": "Research peptide shipping to Toronto | PURE",
+    "description": "Separate the Toronto carrier delivery record from the faculty or department receiving confirmation.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Toronto",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/kitchener-waterloo",
+    "clean": "/delivery/ontario/kitchener-waterloo",
+    "title": "Research peptide pickup and delivery in Kitchener–Waterloo | PURE",
+    "description": "Choose prearranged local service or a parcel shipment to the receiving department in Waterloo Region.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide pickup and delivery in Kitchener–Waterloo",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/ontario/kingston",
+    "clean": "/delivery/ontario/kingston",
+    "title": "Research peptide shipping to Kingston | PURE",
+    "description": "Align Kingston campus receiving arrangements with the correct building and departmental mail run.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Kingston",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/alberta",
+    "clean": "/delivery/alberta",
+    "title": "Research peptide shipping to Alberta | PURE",
+    "description": "Compare how Calgary and Edmonton campuses route incoming parcels, then check available delivery services for the receiving address.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Alberta",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/alberta/edmonton",
+    "clean": "/delivery/alberta/edmonton",
+    "title": "Research peptide shipping to Edmonton | PURE",
+    "description": "Prepare an Edmonton receiving reference that can be matched to an incoming carrier shipment.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Edmonton",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/alberta/calgary",
+    "clean": "/delivery/alberta/calgary",
+    "title": "Research peptide shipping to Calgary | PURE",
+    "description": "Choose the correct Calgary campus, then confirm the recipient’s building and room.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Calgary",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/british-columbia",
+    "clean": "/delivery/british-columbia",
+    "title": "Research peptide shipping to British Columbia | PURE",
+    "description": "Prepare a British Columbia parcel enquiry using the receiving campus, building and postal code for the actual destination.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to British Columbia",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/british-columbia/vancouver",
+    "clean": "/delivery/british-columbia/vancouver",
+    "title": "Research peptide shipping to Vancouver | PURE",
+    "description": "Identify the Vancouver receiving department before choosing a British Columbia delivery address.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Vancouver",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/quebec",
+    "clean": "/delivery/quebec",
+    "title": "Research peptide shipping to Quebec | PURE",
+    "description": "Prepare a Quebec shipment using the official municipality name, receiving pavilion and postal code for your institution.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Quebec",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec",
+      "fr-CA": "/fr/livraison/quebec",
+      "x-default": "/delivery/quebec"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/quebec/montreal",
+    "clean": "/delivery/quebec/montreal",
+    "title": "Research peptide shipping to Montréal | PURE",
+    "description": "Choose the correct Montréal pavilion and receiving dock for a departmental parcel.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Montréal",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec/montreal",
+      "fr-CA": "/fr/livraison/montreal",
+      "x-default": "/delivery/quebec/montreal"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/quebec/quebec-city",
+    "clean": "/delivery/quebec/quebec-city",
+    "title": "Research peptide shipping to Québec City | PURE",
+    "description": "Identify the Québec City pavilion and its designated receiving room before a departmental delivery.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Québec City",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec/quebec-city",
+      "fr-CA": "/fr/livraison/ville-de-quebec",
+      "x-default": "/delivery/quebec/quebec-city"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/manitoba/winnipeg",
+    "clean": "/delivery/manitoba/winnipeg",
+    "title": "Research peptide shipping to Winnipeg | PURE",
+    "description": "Distinguish Winnipeg campus destinations before entering a Manitoba postal address.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Winnipeg",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/delivery/nova-scotia/halifax",
+    "clean": "/delivery/nova-scotia/halifax",
+    "title": "Research peptide shipping to Halifax | PURE",
+    "description": "Prepare a Nova Scotia delivery enquiry with the campus, recipient and intended receiving point.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Research peptide shipping to Halifax",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/fr/livraison/quebec",
+    "clean": "/fr/livraison/quebec",
+    "title": "Livraison de peptides de recherche au Québec | PURE",
+    "description": "Préparez une demande de livraison en vérifiant la municipalité, le code postal et le service de réception de votre établissement.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Livraison de peptides de recherche au Québec",
+    "kind": "WebPage",
+    "lang": "fr-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec",
+      "fr-CA": "/fr/livraison/quebec",
+      "x-default": "/delivery/quebec"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/fr/livraison/montreal",
+    "clean": "/fr/livraison/montreal",
+    "title": "Livraison de peptides de recherche à Montréal | PURE",
+    "description": "Préparez un envoi destiné à un laboratoire montréalais en confirmant le pavillon, le quai de réception et le code postal.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Livraison de peptides de recherche à Montréal",
+    "kind": "WebPage",
+    "lang": "fr-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec/montreal",
+      "fr-CA": "/fr/livraison/montreal",
+      "x-default": "/delivery/quebec/montreal"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/fr/livraison/ville-de-quebec",
+    "clean": "/fr/livraison/ville-de-quebec",
+    "title": "Livraison de peptides de recherche dans la ville de Québec | PURE",
+    "description": "Indiquez le pavillon et le local de réception pour un colis destiné à un laboratoire de Québec.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Livraison de peptides de recherche dans la ville de Québec",
+    "kind": "WebPage",
+    "lang": "fr-CA",
+    "alternates": {
+      "en-CA": "/delivery/quebec/quebec-city",
+      "fr-CA": "/fr/livraison/ville-de-quebec",
+      "x-default": "/delivery/quebec/quebec-city"
+    },
+    "parent": "/service-directory",
+    "citations": [],
+    "indexable": true
+  },
+  {
+    "route": "/assortment/metabolic-research-pair",
+    "clean": "/assortment/metabolic-research-pair",
+    "title": "Metabolic research pairing | PURE",
+    "description": "Compare separately listed metabolic and cellular research materials when preparing an itemized laboratory enquiry.",
+    "image": "/assets/a4f6874688ce5332.webp",
+    "heading": "Metabolic research pairing",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/extended-metabolic-assortment",
+    "clean": "/assortment/extended-metabolic-assortment",
+    "title": "Extended metabolic research assortment | PURE",
+    "description": "A request covering metabolic and cellular reference materials can include multiple vials of one item and individual lines for the other materials.",
+    "image": "/assets/a4f6874688ce5332.webp",
+    "heading": "Extended metabolic research assortment",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/cellular-research-pair",
+    "clean": "/assortment/cellular-research-pair",
+    "title": "Cellular research pairing | PURE",
+    "description": "MOTS-c and SS-31 are separately listed materials in PURE’s cellular research collection. Their packaging and report records can be compared individually.",
+    "image": "/assets/7ae19491b82db713.webp",
+    "heading": "Cellular research pairing",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/klow-assortment",
+    "clean": "/assortment/klow-assortment",
+    "title": "KLOW assortment enquiry | PURE",
+    "description": "Review KLOW as a single blend line and identify any separate copper-peptide material needed on an accompanying order.",
+    "image": "/assets/5d13396f9760617e.webp",
+    "heading": "KLOW assortment enquiry",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/glow-assortment",
+    "clean": "/assortment/glow-assortment",
+    "title": "GLOW assortment enquiry | PURE",
+    "description": "A GLOW blend listing and a GHK-Cu listing can be included as distinct lines on a laboratory procurement request.",
+    "image": "/assets/c143dc716c4cc495.webp",
+    "heading": "GLOW assortment enquiry",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/tissue-research-multi-vial",
+    "clean": "/assortment/tissue-research-multi-vial",
+    "title": "Multi-vial tissue research assortment | PURE",
+    "description": "Compare a request for repeated units of the BPC‑157 and TB‑500 blend with requests for individually packaged materials.",
+    "image": "/assets/16f1d9879d037de7.webp",
+    "heading": "Multi-vial tissue research assortment",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/tissue-research-pair",
+    "clean": "/assortment/tissue-research-pair",
+    "title": "Tissue research pairing | PURE",
+    "description": "BPC-157 and TB-500 each have their own PURE catalogue entry. Compare these two separately labelled materials with a two-component blend.",
+    "image": "/assets/78b6be2cda8d3928.webp",
+    "heading": "Tissue research pairing",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/slu-pp-332",
+    "clean": "/assortment/slu-pp-332",
+    "title": "SLU-PP-332 compound reference | PURE",
+    "description": "SLU-PP-332 is a chemical probe studied in estrogen-related receptor research. Use the published identifier when asking about a prospective laboratory material.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "SLU-PP-332 compound reference",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  },
+  {
+    "route": "/assortment/dihexa",
+    "clean": "/assortment/dihexa",
+    "title": "Dihexa compound reference | PURE",
+    "description": "The PubChem record for Dihexa supplies a structure and the identifier CID 129010512. These provide a starting point for a research-material enquiry.",
+    "image": "/assets/pure-link-preview.jpeg",
+    "heading": "Dihexa compound reference",
+    "kind": "WebPage",
+    "lang": "en-CA",
+    "parent": "/collection-directory",
+    "citations": [],
+    "indexable": false
+  }
+]

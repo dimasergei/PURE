@@ -1,0 +1,374 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "public-build",
+  "routes": [
+    {
+      "src": "^/(?!merchant-landing\\.html$|pure-google-tag\\.js$).*$",
+      "has": [{ "type": "host", "value": "measure.getpurelabs.com" }],
+      "status": 404,
+      "headers": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
+    }
+  ],
+  "headers": [
+    {
+      "source": "/merchant-landing.html",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors https://getpurelabs.com; base-uri 'none'; form-action 'none'" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/admin-studio.html",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+    }
+  ],
+  "functions": {
+    "api/admin-suppliers.js": {
+      "includeFiles": "products.js"
+    },
+    "api/admin-orders.js": {
+      "maxDuration": 60
+    },
+    "api/checkout.js": {
+      "includeFiles": "lib/catalog.json",
+      "maxDuration": 60
+    },
+    "api/customer-config.js": {
+      "includeFiles": "{README.md,companion/README.md,{docs,compliance}/*.md,lib/{catalog.json,public-catalog-shell.html,public-site-facts.json},node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs,node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/**}",
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/instagram/callback",
+      "destination": "/api/customer-config?instagram=callback"
+    },
+    {
+      "source": "/shop/browse",
+      "destination": "/api/customer-config?catalog_view=shop"
+    },
+    {
+      "source": "/coas/search",
+      "destination": "/api/customer-config?catalog_view=coas"
+    },
+    {
+      "source": "/cart",
+      "destination": "/cart.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)",
+      "destination": "/research-documentation/:guide.html"
+    },
+    {
+      "source": "/:policy(commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)",
+      "destination": "/:policy.html"
+    },
+    {
+      "source": "/checkout",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/account",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/account/:path*",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/my-account",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/my-account/:path*",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/shop",
+      "destination": "/shop.html"
+    },
+    {
+      "source": "/collections/peptide-blends",
+      "destination": "/collections/peptide-blends.html"
+    },
+    {
+      "source": "/product/:slug",
+      "destination": "/product/:slug.html"
+    },
+    {
+      "source": "/bulk-orders/checkout",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/subscribe-and-save/checkout",
+      "destination": "/monthly-orders.html"
+    },
+    {
+      "source": "/bulk-orders",
+      "destination": "/bulk-orders.html"
+    },
+    {
+      "source": "/coas",
+      "destination": "/coas.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/local",
+      "destination": "/local.html"
+    },
+    {
+      "source": "/monthly-orders",
+      "destination": "/monthly-orders.html"
+    },
+    {
+      "source": "/gift-cards",
+      "destination": "/gift-cards.html"
+    },
+    {
+      "source": "/track-order",
+      "destination": "/track-order.html"
+    },
+    {
+      "source": "/partner-program",
+      "destination": "/partner-program.html"
+    },
+    {
+      "source": "/memberships",
+      "destination": "/memberships.html"
+    },
+    {
+      "source": "/spin-and-save",
+      "destination": "/spin-and-save.html"
+    },
+    {
+      "source": "/subscribe-and-save",
+      "destination": "/subscribe-and-save.html"
+    },
+    {
+      "source": "/research-builder",
+      "destination": "/research-builder.html"
+    },
+    {
+      "source": "/research-checkout",
+      "destination": "/research-checkout.html"
+    },
+    {
+      "source": "/research-tools",
+      "destination": "/research-tools.html"
+    },
+    {
+      "source": "/research-glossary",
+      "destination": "/research-glossary.html"
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)",
+      "destination": "/research-tools/:tool.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": false
+  },
+  "redirects": [
+    {
+      "source": "/:publicPage(about|bulk-orders|coas|contact|faq|gift-cards|local|memberships|partner-program|shop|subscribe-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)/",
+      "destination": "/:publicPage",
+      "statusCode": 301
+    },
+    {
+      "source": "/product/:slug/",
+      "destination": "/product/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/collections/peptide-blends/",
+      "destination": "/collections/peptide-blends",
+      "statusCode": 301
+    },
+    {
+      "source": "/collections/peptide-blends.html",
+      "destination": "/collections/peptide-blends",
+      "statusCode": 301
+    },
+    {
+      "source": "/local.html",
+      "destination": "/local",
+      "statusCode": 301
+    },
+    {
+      "source": "/my-account/subscriptions",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/my-account/stack",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/account/stack",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/account/subscriptions",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/research-subscriptions",
+      "destination": "/subscribe-and-save",
+      "permanent": false
+    },
+    {
+      "source": "/research-checkout.html",
+      "destination": "/memberships",
+      "permanent": false
+    },
+    {
+      "source": "/research-checkout",
+      "destination": "/memberships",
+      "permanent": false
+    },
+    {
+      "source": "/research-builder.html",
+      "destination": "/subscribe-and-save",
+      "permanent": false
+    },
+    {
+      "source": "/research-builder",
+      "destination": "/subscribe-and-save",
+      "permanent": false
+    },
+    {
+      "source": "/rewards",
+      "destination": "/account/points",
+      "permanent": false
+    },
+    {
+      "source": "/offers",
+      "destination": "/shop",
+      "permanent": true
+    },
+    {
+      "source": "/offers.html",
+      "destination": "/shop",
+      "permanent": true
+    },
+    {
+      "source": "/account/memberships",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/my-account/memberships",
+      "destination": "/account/membership",
+      "permanent": false
+    },
+    {
+      "source": "/storefront-v2.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/rewards.html",
+      "destination": "/my-account/points",
+      "statusCode": 301
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/account.html",
+      "destination": "/my-account",
+      "statusCode": 301
+    },
+    {
+      "source": "/account",
+      "destination": "/my-account",
+      "statusCode": 301
+    },
+    {
+      "source": "/bulk-checkout.html",
+      "destination": "/bulk-orders/checkout",
+      "statusCode": 301
+    },
+    {
+      "source": "/monthly-checkout.html",
+      "destination": "/subscribe-and-save/checkout",
+      "statusCode": 301
+    },
+    {
+      "source": "/product/:slug.html",
+      "destination": "/product/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/",
+      "destination": "/research-documentation",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)/",
+      "destination": "/research-documentation/:guide",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide).html",
+      "destination": "/research-documentation/:guide",
+      "statusCode": 301
+    },
+    {
+      "source": "/:page(about|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
+      "destination": "/:page",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/",
+      "destination": "/research-tools",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools.html",
+      "destination": "/research-tools",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-glossary/",
+      "destination": "/research-glossary",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-glossary.html",
+      "destination": "/research-glossary",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)/",
+      "destination": "/research-tools/:tool",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution).html",
+      "destination": "/research-tools/:tool",
+      "statusCode": 301
+    }
+  ]
+}

@@ -2,6 +2,87 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const checkedIntegratedPages=new Set();
+function assertIntegratedNavigation(page,file){
+ const w=page.window,d=w.document,header=d.querySelector('[data-pure-site-header]');
+ assert.ok(header,file+' emits the integrated shared header');
+ if(checkedIntegratedPages.has(file))return;
+ assert.equal(d.querySelectorAll('[data-pure-site-header]').length,1,file);
+ const nav=header.querySelector('#pure-site-nav');
+ assert.ok(nav,file+' has its primary navigation');
+ assert.deepEqual([...nav.querySelectorAll(':scope > a,:scope > .pure-site-nav-group > a')].map(a=>a.textContent),['Shop','Resources','Testing','Bulk ordering','Local service'],file);
+ assert.ok(nav.querySelector('a[href="/research-documentation"]'),file+' links to Resources');
+ for(const href of ['/research-tools','/research-glossary','/research-documentation#worksheets','/faq'])assert.ok(header.querySelector('#pure-site-resource-menu a[href="'+href+'"]'),file+' links to '+href);
+ assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account',file+' retains the native account destination');
+ assert.ok(header.querySelector('.pure-site-account')?.getAttribute('aria-label'),file+' labels the account icon');
+ assert.equal(header.querySelector('#ap-nav,#ap-account-menu,#ap-more-menu'),null,file+' uses one header contract');
+ const source=[...d.scripts].map(script=>script.getAttribute('src')).find(src=>/^\/assets\/pure-design\/navigation\.[a-f0-9]+\.js(?:\?|$)/.test(src||''));
+ assert.ok(source,file+' includes its emitted navigation client');
+ const errors=[],requests=[];
+ w.addEventListener('error',event=>errors.push(event.error?.message||event.message));
+ w.matchMedia=()=>({matches:false});
+ w.fetch=async(url,options)=>{requests.push({url:String(url),credentials:options?.credentials});return{ok:true,json:async()=>[]};};
+ // Operational pages still load the guarded legacy client before their new
+ // shared shell client. Exercise that coexistence without invoking app APIs.
+ if([...d.scripts].some(script=>script.getAttribute('src')?.startsWith('/storefront-navigation.js')))w.eval(read('public-build/storefront-navigation.js'));
+ w.eval(read('public-build'+new URL(source,'https://getpurelabs.com').pathname));
+ const menuToggle=header.querySelector('.pure-site-menu-toggle');
+ const resourceToggle=header.querySelector('[aria-controls="pure-site-resource-menu"]');
+ const resourceMenu=d.getElementById('pure-site-resource-menu');
+ const shopToggle=header.querySelector('[aria-controls="pure-site-shop-menu"]');
+ const shopMenu=d.getElementById('pure-site-shop-menu');
+ const search=d.getElementById('pure-site-search');
+ const searchToggle=header.querySelector('[data-pure-search-toggle]');
+ const query=d.getElementById('pure-site-query');
+ const escape=()=>d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ assert.equal(menuToggle.getAttribute('aria-controls'),nav.id,file);
+ assert.equal(menuToggle.getAttribute('aria-expanded'),'false',file);
+ assert.equal(nav.classList.contains('is-open'),false,file);
+ assert.equal(resourceMenu.hidden,true,file);
+ assert.equal(shopMenu.hidden,true,file);
+ assert.equal(search.hidden,true,file);
+ menuToggle.click();
+ assert.equal(nav.classList.contains('is-open'),true,file+' opens the mobile navigation');
+ assert.equal(menuToggle.getAttribute('aria-expanded'),'true',file);
+ resourceToggle.click();
+ assert.equal(resourceMenu.hidden,false,file+' expands learning resources');
+ assert.equal(resourceToggle.getAttribute('aria-expanded'),'true',file);
+ shopToggle.click();
+ assert.equal(shopMenu.hidden,false,file);
+ assert.equal(resourceMenu.hidden,true,file+' allows one submenu at a time');
+ shopMenu.querySelector('a').focus();escape();
+ assert.equal(nav.classList.contains('is-open'),false,file+' Escape closes mobile navigation');
+ assert.equal(menuToggle.getAttribute('aria-expanded'),'false',file);
+ assert.equal(shopMenu.hidden,true,file);
+ assert.equal(d.activeElement,menuToggle,file+' Escape restores mobile-toggle focus');
+ // The same submenu can be used as a desktop disclosure without opening the
+ // mobile container. Escape returns focus to that disclosure's own trigger.
+ resourceToggle.click();resourceMenu.querySelector('a').focus();escape();
+ assert.equal(resourceMenu.hidden,true,file);
+ assert.equal(resourceToggle.getAttribute('aria-expanded'),'false',file);
+ assert.equal(d.activeElement,resourceToggle,file+' Escape restores submenu focus');
+ menuToggle.click();resourceToggle.click();searchToggle.click();
+ assert.equal(search.hidden,false,file+' opens search');
+ assert.equal(searchToggle.getAttribute('aria-expanded'),'true',file);
+ assert.equal(d.activeElement,query,file+' search receives focus');
+ assert.equal(nav.classList.contains('is-open'),false,file+' search closes mobile navigation');
+ assert.equal(resourceMenu.hidden,true,file+' search closes other disclosures');
+ assert.equal(search.querySelector('form').getAttribute('action'),'/search',file);
+ assert.equal(search.querySelector('form').method,'get',file);
+ escape();
+ assert.equal(search.hidden,true,file+' Escape closes search');
+ assert.equal(searchToggle.getAttribute('aria-expanded'),'false',file);
+ assert.equal(d.activeElement,searchToggle,file+' Escape restores search-toggle focus');
+ searchToggle.click();header.querySelector('[data-pure-search-close]').click();
+ assert.equal(search.hidden,true,file+' close button dismisses search');
+ assert.equal(d.activeElement,searchToggle,file+' close button restores focus');
+ menuToggle.click();resourceToggle.click();d.body.click();
+ assert.equal(nav.classList.contains('is-open'),false,file+' outside click dismisses navigation');
+ assert.equal(resourceMenu.hidden,true,file+' outside click dismisses the submenu');
+ assert.deepEqual(requests,[{url:'/assets/pure-design/search-index.json',credentials:'same-origin'}],file+' search uses only its isolated public index');
+ assert.deepEqual(errors,[],file+' navigation has no DOM errors');
+ checkedIntegratedPages.add(file);
+}
 const dom=new JSDOM(read('public-build/index.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
 w.matchMedia=()=>({matches:true});w.eval(read('storefront-navigation.js'));
 const primaryLabels=['Products','Testing','Resources','Local','Bulk Orders'];
@@ -25,8 +106,9 @@ d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:t
 d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
 assert.equal(panel.hidden,true);assert.equal(d.activeElement,trigger);
 for(const file of ['account.html','shop.html','coas.html','contact.html','partner-program.html','track-order.html','memberships.html','research-builder.html','membership-terms.html']){
- const page=new JSDOM(read('public-build/'+file)),document=page.window.document;
+ const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'}),document=page.window.document;
  const header=document.querySelector('header');
+ if(header?.matches('[data-pure-site-header]')){assertIntegratedNavigation(page,file);page.window.close();continue;}
  assert.ok(header?.querySelector('#ap-account-menu'),file);
  assert.equal(header.querySelector('#ap-more-menu'),null,file);
  assert.equal(header.querySelectorAll('#ap-nav').length,1,file);
@@ -40,10 +122,12 @@ assert.match(read('public-build/storefront-v2.js'),/coas:'Testing'/);
 assert.doesNotMatch(read('public-build/storefront-v2.js'),/FIND YOUR FOCUS/);
 dom.window.close();
 
-// Native modal behavior provides focus containment on every shared header.
+// Retained native headers keep their modal focus behavior. Integrated headers
+// use their emitted disclosure/search client and are checked separately.
 for(const file of ['index.html','account.html','shop.html','subscribe-and-save.html','research-use-policy.html']){
  const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'});
  const w=page.window,d=w.document;
+ if(d.querySelector('[data-pure-site-header]')){assertIntegratedNavigation(page,file);page.window.close();continue;}
  w.matchMedia=()=>({matches:false});
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;this.querySelector('[autofocus]').focus();};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
@@ -65,4 +149,11 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
  assert.equal(toggle.getAttribute('aria-expanded'),'false',file);
  page.window.close();
 }
-console.log('PASS: desktop disclosures and the shared mobile modal menu.');
+// The static public storefront and research routes use the same integrated
+// shell as operational pages, but are emitted through canonical rewrites.
+for(const file of ['__pure_design/pages/index.html','__pure_design/pages/shop/index.html','__pure_design/pages/research-documentation/index.html','__pure_design/pages/research-tools/index.html']){
+ const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'});
+ assertIntegratedNavigation(page,file);page.window.close();
+}
+assert.ok(checkedIntegratedPages.has('account.html'),'native account uses the tested integrated shell');
+console.log('PASS: retained legacy desktop/mobile menus and '+checkedIntegratedPages.size+' integrated headers with Resources/account links, disclosure/search Escape and focus restoration.');
