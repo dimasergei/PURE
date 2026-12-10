@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const {createHash} = require('node:crypto');
+const {digest} = require('./lib/storefront-asset-versions.cjs');
 
 // The shared header, footer, age gate, shopping cart and asset URLs come from
 // the finished baseline page. Its client-side router owns elements named
@@ -18,7 +18,7 @@ function buildQueries(out, site) {
   fs.mkdirSync(reviewDir, {recursive:true});
   for (const extension of ['js','css']) {
     const bytes = fs.readFileSync(path.join(__dirname, 'redesign', 'client', 'product-reviews.' + extension));
-    const version = createHash('sha256').update(bytes).digest('hex').slice(0,16);
+    const version = digest(bytes);
     const name = 'product-reviews.' + version + '.' + extension;
     fs.writeFileSync(path.join(reviewDir, name), bytes);
     reviewAssets[extension] = '/assets/pure-design/' + name;

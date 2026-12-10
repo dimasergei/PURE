@@ -6,6 +6,7 @@ const {site} = require('../config/site.ts');
 const {buildHeadSEO} = require('../seo-build.cjs');
 const {buildAddedPages} = require('./additive-storefront.cjs');
 const {buildQueries} = require('../restore-query-build.cjs');
+const {publishNativeNavigation} = require('../lib/storefront-asset-versions.cjs');
 const {buildTrybe} = require('../trybe-build.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
 const {buildResearchGuides} = require('./research-guides-build.cjs');
@@ -189,6 +190,7 @@ async function publish(out = path.resolve('public-build')) {
   const indexedRoutes = await buildHeadSEO(out, site);
   publishPublicAnalytics(out, indexedRoutes);
   buildTrybe(out);
+  publishNativeNavigation(out);
   await buildQueries(out, site);
   publishCatalogDirectory(out);
   require('./publish-indexnow-key.cjs').publishIndexNowKey(out);

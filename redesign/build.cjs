@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
@@ -20,7 +20,6 @@ const bundle = path.join(__dirname,'package');
 const read = file => fs.readFileSync(file,'utf8');
 const json = file => JSON.parse(read(file));
 const write = (file,value) => { fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value); };
-const digest = value => crypto.createHash('sha256').update(value).digest('hex').slice(0,16);
 const xml = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const asRoute = value => new URL(value,origin).pathname.replace(/\/$/,'') || '/';
 const localFile = route => path.join(out,route==='/'?'index.html':route.slice(1)+'.html');
@@ -223,8 +222,7 @@ async function build() {
   const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
-  const scriptVersions = new Map(['products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']
-    .map(file=>['/'+file,digest(fs.readFileSync(path.join(out,file)))]));
+  const versions = assetVersions(out,[...navigationFiles,'products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']);
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
   const template=read(path.join(bundle,'site/support/index.html'));
   for(const [route,row] of routes){
@@ -285,9 +283,10 @@ async function build() {
     addScript(document,assets['ambient-motion.js']);
     // A returning shopper must hydrate their cart with the same price data
     // and native clients used to render the current release.
-    for(const script of document.querySelectorAll('script[src]')){
-      const file=script.getAttribute('src').split('?')[0];
-      if(scriptVersions.has(file))script.src=file+'?v='+scriptVersions.get(file);
+    for(const node of document.querySelectorAll('script[src],link[rel="stylesheet"][href]')){
+      const attribute=node.tagName==='SCRIPT'?'src':'href';
+      const file=node.getAttribute(attribute).split('?')[0];
+      if(versions.has(file))node.setAttribute(attribute,file+'?v='+versions.get(file));
     }
     if(!operational)cleanLinks(document,aliases,routeSet);
     // Archived pages and native templates can contain older absolute or preview links.

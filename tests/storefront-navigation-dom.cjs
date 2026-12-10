@@ -3,9 +3,24 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {JSDOM}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const checkedIntegratedPages=new Set();
+const {assetVersions,navigationFiles}=require('../lib/storefront-asset-versions.cjs');
+const expectedAssets=assetVersions(path.join(__dirname,'../public-build'),navigationFiles);
+function assertNavigationAssets(document,file){
+ for(const [url,hash] of expectedAssets){
+  const attribute=url.endsWith('.css')?'href':'src';
+  const tags=document.querySelectorAll('['+attribute+'^="'+url+'"]');
+  assert.equal(tags.length,1,file+' emits one '+url);
+  assert.equal(tags[0].getAttribute(attribute),url+'?v='+hash,file+' fingerprints actual published '+url);
+ }
+}
+for(const file of ['public-build/storefront-v2.html','lib/public-catalog-shell.html']){
+ const dom=new JSDOM(read(file));
+ try{assertNavigationAssets(dom.window.document,file);}finally{dom.window.close();}
+}
 function assertIntegratedNavigation(page,file){
  const w=page.window,d=w.document,header=d.querySelector('[data-pure-site-header]');
  assert.ok(header,file+' emits the integrated shared header');
+ assertNavigationAssets(d,file);
  if(checkedIntegratedPages.has(file))return;
  assert.equal(d.querySelectorAll('[data-pure-site-header]').length,1,file);
  const nav=header.querySelector('#pure-site-nav');

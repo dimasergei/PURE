@@ -114,8 +114,8 @@ function installShell(document, route, {native = false} = {}) {
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
   main.insertAdjacentHTML('afterend',footer(!native));
   for (const [selector, markup] of [
-    ['link[href^="/storefront-navigation.css"]', '<link rel="stylesheet" href="/storefront-navigation.css?v=20261210-menu">'],
-    ['script[src^="/storefront-navigation.js"]', '<script defer src="/storefront-navigation.js?v=20261210-menu"></script>']
+    ['link[href^="/storefront-navigation.css"]', '<link rel="stylesheet" href="/storefront-navigation.css">'],
+    ['script[src^="/storefront-navigation.js"]', '<script defer src="/storefront-navigation.js"></script>']
   ]) {
     if (!document.querySelector(selector)) document.head.insertAdjacentHTML('beforeend', markup);
   }
