@@ -258,3 +258,7 @@
 }
 @keyframes pure-film-fallback{0%,100%{background-position:var(--film-center,72%) 50%}50%{background-position:calc(var(--film-center,72%) - 1%) 50%}}
 @media screen and (prefers-reduced-motion:reduce),print{[data-pure-page='/'] video.pure-film{display:none}}
+/* Leave room for the category tag above the tallest vial cap. */
+@media screen and (min-width:768px){
+  .pure-integrated-design .shop-card:not(.cosmetic-card) .product-image img{height:96%;top:9%}
+}
