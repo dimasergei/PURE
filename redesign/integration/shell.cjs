@@ -11,6 +11,33 @@ const groups = [
   ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','Your account']]],
 ];
 
+function megaColumn(title, links) {
+  return `<div><p class="pure-site-mega-heading">${esc(title)}</p>${links.map(([href,label,note,image])=>`<a href="${href}"${image?' class="pure-site-mega-category"':''}>${image?`<img src="${assetRoot}/${image}" alt="" width="56" height="56" loading="lazy"><span>`:''}${esc(label)}${note?`<small>${esc(note)}</small>`:''}${image?'</span>':''}</a>`).join('')}</div>`;
+}
+function shopMenu() {
+  return `<div class="pure-site-mega-grid">${megaColumn('Research areas',[
+    ['/shop/tissue-research','Tissue research','BPC-157, TB-500 and related compounds','78b6be2cda8d3928.webp'],
+    ['/shop/metabolic-research','Metabolic research','Receptor and signalling research','a4f6874688ce5332.webp'],
+    ['/shop/cellular-research','Cellular research','NAD+, MOTS-C, SS-31 and more','b68cb8d61d1fad0c.webp'],
+    ['/shop/neuroscience-research','Neuroscience','Selank, Semax and related materials','3c788ab823f5f876.webp']
+  ])}${megaColumn('Collections',[
+    ['/shop/research-peptides','Research peptides'],['/shop/blends','Research blends'],
+    ['/shop/growth-hormone-research','Growth hormone research'],['/shop/endocrine-research','Endocrine research'],
+    ['/skin-research','Skin research'],['/shop/supplies','Laboratory supplies'],['/collection-directory','Collection directory']
+  ])}${megaColumn('Ordering',[
+    ['/shop','All products'],['/volume-pricing','Volume pricing'],['/bulk-orders','Bulk ordering'],
+    ['/subscribe-and-save','Subscription'],['/partner-program','Partner program'],['/local','Waterloo pickup & delivery'],
+    ['/coas','Testing & reports'],['/contact','Contact PURE']
+  ])}<a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/c3742c5dd04a786d.webp" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>`;
+}
+function resourceMenu() {
+  return `<div class="pure-site-mega-grid">${megaColumn('Learn',groups[1][1])}${megaColumn('Evidence',groups[2][1])}${megaColumn('Useful links',[
+    ['/research-tools/mass-concentration','Mass concentration'],['/research-tools/molar-concentration','Molar concentration'],
+    ['/research-tools/dilution','Dilution calculator'],['/research-tools/unit-conversion','Unit conversion'],
+    ['/research-guides.xml','Research RSS feed'],['/corrections-policy','Editorial corrections']
+  ])}<a class="pure-site-mega-feature" href="/coas"><img src="${assetRoot}/dbe1be5dc0257b2c.webp" alt="" width="740" height="1000" loading="lazy"><span>Review the available evidence<small>Search supplier reports by compound or report number.</small></span></a></div>`;
+}
+
 function header(route, mainId = 'view') {
   const current = value => (route === value || (value === '/shop' && route.startsWith('/product/')) || (value === '/research-documentation' && /^\/research-(?:documentation|tools|glossary)/.test(route))) ? ' aria-current="page"' : '';
   return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
@@ -20,12 +47,13 @@ function header(route, mainId = 'view') {
       <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-nav" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
         <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false">⌄</button>
-          <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${groups[0][1].map(([href,label])=>`<a href="${href}">${label}</a>`).join('')}</div></div>
+          <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
         <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false">⌄</button>
-          <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${groups[1][1].map(([href,label])=>`<a href="${href}">${label}</a>`).join('')}</div></div>
+          <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${resourceMenu()}</div></div>
         <a href="/coas"${current('/coas')}>Testing</a><a href="/bulk-orders"${current('/bulk-orders')}>Bulk ordering</a><a href="/local"${current('/local')}>Local service</a>
       </nav>
       <div class="pure-site-actions">
+        <a class="pure-site-shop-all" href="/shop">Shop all</a>
         <button type="button" class="pure-site-icon" data-pure-search-toggle aria-label="Search PURE" aria-controls="pure-site-search" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
         <a class="pure-site-icon pure-site-account" href="/my-account" aria-label="Your account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></a>
         <a class="pure-site-icon pure-site-cart" href="/cart" aria-label="Your shopping cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l1 15H3L4 7Z"/><path d="M8 8V5a4 4 0 0 1 8 0v3"/></svg><span id="cart-count" aria-hidden="true">0</span></a>
@@ -74,6 +102,12 @@ function installShell(document, route, {native = false} = {}) {
     link.replaceWith(button);
   }
   document.body.classList.add(native ? 'pure-integrated-native' : 'pure-integrated-design');
+  if (!document.querySelector('link[data-pure-font-preload]')) {
+    const preload = document.createElement('link');
+    preload.rel = 'preload'; preload.as = 'font'; preload.type = 'font/woff2';
+    preload.href = assetRoot + '/geist-latin.woff2'; preload.crossOrigin = 'anonymous';
+    preload.setAttribute('data-pure-font-preload',''); document.head.append(preload);
+  }
   for (const item of document.querySelectorAll('[data-preview-href]')) item.removeAttribute('data-preview-href');
   document.documentElement.removeAttribute('data-search-format');
   document.documentElement.removeAttribute('data-search-policy');

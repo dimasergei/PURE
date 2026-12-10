@@ -1,0 +1,815 @@
+/* Public native flows share the measured storefront design tokens.
+   This layer changes presentation only; form state, drawers and payment hooks
+   remain owned by the native application. */
+html:root body.pure-integrated-native.ap-site {
+  --ap-ink: var(--pure-site-ink);
+  --ap-muted: var(--pure-site-muted);
+  --ap-deep: var(--pure-site-ink);
+  --ap-green: var(--pure-site-accent);
+  --ap-cream: var(--pure-site-paper);
+  --ap-line: var(--pure-site-line);
+  --ap-lime: var(--pure-site-paper);
+  --ap-white: var(--pure-site-white, #fff);
+  --nl-ink: var(--pure-site-ink);
+  --nl-green: var(--pure-site-accent);
+  --nl-accent: var(--pure-site-accent);
+  --nl-soft: var(--pure-site-paper);
+  --nl-line: var(--pure-site-line);
+  --paper: var(--pure-site-white, #fff);
+  --surface: var(--pure-site-paper);
+  --ink: var(--pure-site-ink);
+  --muted: var(--pure-site-muted);
+  --teal: var(--pure-site-accent);
+  --pure-native-radius: var(--pure-site-card-radius, 20px);
+  --pure-native-button-radius: var(--pure-site-button-radius, 999px);
+  --pure-native-panel: var(--pure-site-white, #fff);
+  --pure-native-card-line: var(--pure-site-card-line, rgb(11 15 25 / 8%));
+  --pure-native-shadow: var(--pure-site-card-shadow, 0 1px 2px rgb(0 0 0 / 4%));
+  background: var(--pure-native-panel);
+  color: var(--pure-site-ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* The retained native brand layer applies Archivo with !important to text.
+   Override it only on this public theme, including the shared shell. */
+html:root body.pure-integrated-native.ap-site,
+html:root body.pure-integrated-native.ap-site :is(
+  h1, h2, h3, h4, h5, h6, p, a, span, strong, b, em, small,
+  div, main, section, article, header, footer, nav, aside, form, fieldset,
+  details, dialog, label, input, button, select, textarea, summary, li,
+  th, td, dt, dd, blockquote, legend, figcaption, caption, address,
+  output, time, cite, q, sup, sub
+) {
+  font-family: var(--pure-site-font, Geist, Arial, sans-serif) !important;
+}
+html:root body.pure-integrated-native.ap-site main :is(h1,h2,h3,h4) {
+  font-family: var(--pure-site-heading-font, var(--pure-site-font, Geist, Arial, sans-serif)) !important;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  text-transform: none;
+  text-wrap: balance;
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-eyebrow, .account-eyebrow, .dc-kicker, .nl-capsule,
+  .pure-shop-kicker, .pure-shop-section-label, .pss-benefits li>span
+) {
+  font-family: var(--pure-site-mono, "Geist Mono", monospace) !important;
+  font-weight: 400;
+  letter-spacing: .08em;
+}
+html:root body.pure-integrated-native.ap-site :is(code,pre,kbd,samp) {
+  font-family: var(--pure-site-mono, "Geist Mono", monospace) !important;
+}
+html:root body.pure-integrated-native.ap-site .pure-site-footer-grid h2 {
+  font-family: var(--pure-site-mono, "Geist Mono", monospace) !important;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-button, .ap-add, .pill, .nlc-proceed, .nlx-primary, .nlx-pay-button,
+  .nl-bulk-plus-ten, .nlc-rec button, .nlx-cross-sell article button,
+  .nlc-coupon button, .nlx-coupon button, .rd-code-list button,
+  .cv-billing button, .nlx-confirm button, .nlx-address-confirm button,
+  [data-nlx-next], .nl-filter-pills button, .nl-bulk-categories button,
+  .nl-bulk-sizes button, .ap-size-options button, .ap-save,
+  .account-nav a, .account-nav-logout, .ae-subnav a, .rd-partner-tabs button,
+  .ap-feature .ap-text-link, .ap-contact-card .ap-text-link,
+  .nl-partner-details .ap-text-link
+) {
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html:root body.pure-integrated-native.ap-site :is(a,button,input,select,textarea,summary):focus-visible {
+  outline: 3px solid var(--pure-site-focus) !important;
+  outline-offset: 3px;
+}
+html:root body.pure-integrated-native.ap-site main,
+html:root body.pure-integrated-native.ap-site main :is(section,article,aside,fieldset) {
+  min-width: 0;
+}
+html:root body.pure-integrated-native.ap-site main :is(p,li,dd,address) {
+  overflow-wrap: break-word;
+}
+html:root body.pure-integrated-native.ap-site main .ap-container {
+  width: min(1280px, calc(100% - 64px));
+  max-width: 1280px;
+}
+
+/* Page introductions and the native content panels. */
+html:root body.pure-integrated-native.ap-site .ap-page-intro {
+  padding-block: clamp(40px, 5vw, 72px) 32px;
+  background: var(--pure-native-panel) !important;
+}
+html:root body.pure-integrated-native.ap-site .ap-page-intro h1 {
+  margin-block: 12px 20px;
+  font-size: clamp(32px, 4.4vw, 56px);
+  line-height: 1.1;
+}
+html:root body.pure-integrated-native.ap-site .ap-page-intro p {
+  color: var(--pure-site-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-panel, .ap-contact-card, .ap-summary, .ae-panel, .account-order,
+  .dc-section, .dc-summary, .pgc-order, .pgc-payment,
+  .nl-bulk-product, .nl-bulk-summary, .pss-card, .pss-summary,
+  .pure-contact-form-card, .pure-partner-form
+) {
+  background: var(--pure-native-panel);
+  color: var(--pure-site-ink);
+  border-color: var(--pure-native-card-line) !important;
+  border-radius: var(--pure-native-radius);
+  box-shadow: var(--pure-native-shadow);
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-panel p, .ap-contact-card p, .ap-fine, .account-muted,
+  .account-meta, .dc-note, .dc-steps, .dc-topline,
+  .pgc-intro, .pgc-caption, .pgc form small, .pss-count,
+  .pss-item-text small, .pss-plan-note
+) {
+  color: var(--pure-site-muted);
+}
+html:root body.pure-integrated-native.ap-site :is(.ap-panel,.ap-contact-card,.ae-panel) h2 {
+  font-size: clamp(22px, 2.5vw, 30px);
+  line-height: 1.2;
+}
+
+/* Native controls retain their semantics, validation and enabled states. */
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-button, .ap-add, .pgc-submit, .pgc-secondary, .nlc-proceed,
+  .nlx-primary, .nlx-pay-button, .nl-bulk-plus-ten
+) {
+  border-radius: var(--pure-native-button-radius);
+  box-shadow: none;
+  font-weight: 500 !important;
+  line-height: 1.4;
+}
+html:root body.pure-integrated-native.ap-site main .ap-button {
+  min-height: 52px;
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-button:not(.ap-button-secondary):not(.ap-button-light),
+  .ap-add, .pgc-submit, .nlc-proceed, .nlx-primary, .nlx-pay-button,
+  .nl-bulk-product .nl-bulk-plus-ten, .nl-bulk-summary #ap-bulk-summary>.ap-button,
+  .nl-shop .ap-button-secondary, .ap-contact-card .ap-text-link,
+  .nl-partner-details .ap-text-link, .pure-partner-form .ap-inquiry-form>.ap-button
+) {
+  background: var(--pure-site-ink) !important;
+  border-color: var(--pure-site-ink) !important;
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site :is(
+  .ap-button:not(.ap-button-secondary):not(.ap-button-light),
+  .ap-add, .pgc-submit, .nlc-proceed, .nlx-primary, .nlx-pay-button,
+  .nl-bulk-plus-ten, .nl-shop .ap-button-secondary
+):hover:not(:disabled) {
+  background: var(--pure-site-accent-hover, var(--pure-site-accent)) !important;
+  border-color: var(--pure-site-accent-hover, var(--pure-site-accent)) !important;
+  transform: none;
+  box-shadow: none;
+}
+html:root body.pure-integrated-native.ap-site :is(.ap-button-secondary,.pgc-secondary) {
+  color: var(--pure-site-ink) !important;
+  border-color: var(--pure-site-line);
+  background: var(--pure-native-panel);
+}
+html:root body.pure-integrated-native.ap-site :is(.ap-button-secondary,.pgc-secondary):hover:not(:disabled) {
+  color: var(--pure-site-ink) !important;
+  background: var(--pure-site-paper);
+  transform: none;
+}
+html:root body.pure-integrated-native.ap-site :is(.ap-inquiry-form,.ap-form) :is(input:not([type=checkbox]):not([type=radio]),select),
+html:root body.pure-integrated-native.ap-site .pgc input:not([type=checkbox]):not([type=radio]):not([type=range]) {
+  min-height: 52px;
+}
+html:root body.pure-integrated-native.ap-site .ap-inquiry-form>.ap-button,
+html:root body.pure-integrated-native.ap-site .pgc-submit {
+  min-height: 52px;
+  padding: 12px 32px;
+  font-size: 16px;
+}
+html:root body.pure-integrated-native.ap-site .ap-inquiry-form>.ap-button {
+  min-height: 56px;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact main .ap-inquiry-form :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-height: 56px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--pure-site-paper);
+  border: 1px solid var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact main .ap-inquiry-form :is(input,select,textarea):focus {
+  background: var(--pure-native-panel);
+  border-color: var(--pure-site-accent-hover, var(--pure-site-accent));
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-page {
+  background: var(--pure-native-panel);
+  color: var(--pure-site-ink);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero {
+  background: var(--pure-site-paper);
+  color: var(--pure-site-ink);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero-inner {
+  min-height: 0;
+  padding-top: clamp(64px, 8.22vw, 112px);
+  padding-bottom: clamp(48px, 5.76vw, 84px);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero h1 {
+  margin-block: 20px;
+  color: var(--pure-site-ink);
+  font-size: clamp(40px, calc(24px + 4vw), 84px);
+  font-weight: 600;
+  letter-spacing: -.045em;
+  line-height: .98;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero h1 em {
+  color: inherit;
+  font-family: var(--pure-site-serif, "Instrument Serif", Georgia, serif) !important;
+  font-weight: 400;
+  font-style: italic;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero p {
+  color: var(--pure-site-muted);
+  font-size: 18px;
+  line-height: 1.55;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact :is(.pure-contact-kicker,.pure-contact-caption,.pure-contact-motto) {
+  color: var(--pure-site-muted);
+  font-family: var(--pure-site-mono, "Geist Mono", monospace) !important;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: .08em;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-chips span {
+  color: var(--pure-site-muted);
+  border-color: var(--pure-site-line);
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-main {
+  grid-template-columns: minmax(0, .806fr) minmax(0, 1fr);
+  gap: clamp(32px, 9.54vw, 130px);
+  padding-block: clamp(48px, 6.35vw, 96px);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact :is(.pure-contact-side,.pure-contact-form-card) {
+  padding: 0;
+  color: var(--pure-site-ink);
+  background: var(--pure-native-panel);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact :is(.pure-contact-side,.pure-contact-form-card) h2 {
+  margin-block: 16px;
+  color: var(--pure-site-ink);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact :is(.pure-contact-side,.pure-contact-form-card)>p {
+  color: var(--pure-site-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact :is(.pure-contact-email,.pure-contact-links>a) {
+  color: var(--pure-site-ink);
+  border-color: var(--pure-site-line);
+  font-weight: 500;
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-links b {
+  color: var(--pure-site-muted);
+}
+html:root body.pure-integrated-native.ap-site.pure-native-contact .ap-inquiry-form>.ap-button {
+  width: 100%;
+  justify-content: center;
+  min-height: 56px;
+  border-radius: var(--pure-native-button-radius);
+  padding: 14px 32px;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-product .nl-bulk-plus-ten {
+  background: var(--pure-site-accent) !important;
+  border-color: var(--pure-site-accent) !important;
+}
+html:root body.pure-integrated-native.ap-site main :is(
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),
+  select, textarea
+) {
+  max-width: 100%;
+  color: var(--pure-site-ink);
+  background-color: var(--pure-native-panel);
+  border-color: var(--pure-site-line);
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+html:root body.pure-integrated-native.ap-site main :is(input[type=checkbox],input[type=radio],input[type=range]) {
+  accent-color: var(--pure-site-accent);
+}
+html:root body.pure-integrated-native.ap-site main :is(input,textarea)::placeholder {
+  color: var(--pure-site-muted);
+  opacity: .8;
+}
+html:root body.pure-integrated-native.ap-site :is(.ap-button, .ap-add, .pgc-submit):disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Account and checkout layouts keep their separate authentication and purchase
+   states; no display property is applied to conditional panels or dialogs. */
+html:root body.pure-integrated-native.ap-site .account-page {
+  background: var(--pure-site-paper) !important;
+  padding: 48px 32px 72px;
+}
+html:root body.pure-integrated-native.ap-site .account-card {
+  background: var(--pure-native-panel);
+  border-color: var(--pure-native-card-line);
+  border-radius: var(--pure-native-radius);
+  box-shadow: var(--pure-native-shadow);
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-card {
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 32px;
+  border-color: var(--pure-native-card-line);
+  background: var(--pure-native-panel);
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-card>h1 {
+  color: var(--pure-site-ink);
+  font-weight: 600;
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-card>.account-eyebrow {
+  color: var(--pure-site-muted);
+  font-weight: 400;
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-form input:not([type=checkbox]):not([type=radio]) {
+  min-height: 52px;
+  padding: 12px 20px;
+  border-radius: 9999px;
+  background: var(--pure-site-paper);
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-form input:focus {
+  background: var(--pure-native-panel);
+  border-color: var(--pure-site-accent-hover, var(--pure-site-accent));
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-form>button {
+  min-height: 52px;
+  border-radius: 9999px;
+  padding: 12px 24px;
+  color: var(--pure-site-white, #fff) !important;
+  border-color: var(--pure-site-ink) !important;
+  background: var(--pure-site-ink) !important;
+  font-size: 16px;
+  font-weight: 500 !important;
+}
+/* This sibling is decorative and appears only when native auth has selected
+   its login, signup or recovery view. Signed-in account and checkout stay in
+   their established single application root and retain all native controls. */
+html:root body.pure-integrated-native.ap-site .pure-auth-visual {
+  display: none;
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-page {
+  padding: 77px 32px 96px;
+  background: var(--pure-site-paper) !important;
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .account-shell.pure-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, .46fr) minmax(0, .54fr);
+  width: min(1090px, 100%);
+  max-width: 1090px;
+  min-height: 637px;
+  margin-inline: auto;
+  border: 1px solid var(--pure-native-card-line);
+  border-radius: 32px;
+  background: var(--pure-native-panel);
+  box-shadow: var(--pure-native-shadow);
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .pure-auth-shell>.account-card {
+  min-width: 0;
+  padding: 48px;
+  border: 0;
+  border-radius: 0 32px 32px 0;
+  background: var(--pure-native-panel);
+  box-shadow: none;
+}
+html:root body.pure-integrated-native.ap-site.ap-auth-page .pure-auth-shell>.pure-auth-visual {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 48px 48px 0;
+  border-radius: 32px 0 0 32px;
+  background: var(--pure-site-ink);
+  color: var(--pure-site-white, #fff);
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-brand {
+  color: inherit;
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-line {
+  color: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-stage {
+  position: relative;
+  flex: 1;
+  min-height: 420px;
+  margin: 12px -48px 0;
+  background: radial-gradient(ellipse at 50% 62%, color-mix(in srgb, var(--pure-site-accent) 20%, transparent), transparent 65%);
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-stage::after {
+  content: "";
+  position: absolute;
+  bottom: 6%;
+  left: 15%;
+  width: 70%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--pure-site-accent) 35%, transparent), transparent 68%);
+  filter: blur(10px);
+  z-index: -1;
+}
+html:root body.pure-integrated-native.ap-site .pure-auth-visual-stage img {
+  position: absolute;
+  left: 50%;
+  bottom: -4%;
+  width: auto;
+  height: 108%;
+  max-width: none;
+  object-fit: contain;
+  transform: translateX(-50%) rotate(-9deg);
+  clip-path: polygon(50% 8.1%,41.89% 8.46%,35.41% 9.3%,31.08% 10.8%,29.78% 12.4%,29.76% 17%,31.41% 18.6%,31.57% 23.5%,31.38% 24.06%,32.16% 25.34%,35.62% 26.56%,35.7% 29.5%,36% 30.1%,32.84% 31.42%,30.41% 33.06%,28.59% 35.26%,27.76% 37.6%,27.27% 63.4%,27.19% 82%,27.68% 85.2%,29.22% 86.94%,32.62% 87.74%,40.81% 88%,50% 88.12%,59.19% 88%,67.38% 87.74%,70.78% 86.94%,72.32% 85.2%,72.81% 82%,72.73% 63.4%,72.24% 37.6%,71.41% 35.26%,69.59% 33.06%,67.16% 31.42%,64% 30.1%,64.3% 29.5%,64.38% 26.56%,67.84% 25.34%,68.62% 24.06%,68.43% 23.5%,68.59% 18.6%,70.24% 17%,70.22% 12.4%,68.92% 10.8%,64.59% 9.3%,58.11% 8.46%);
+}
+html:root body.pure-integrated-native.ap-site.ap-checkout-page .account-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html:root body.pure-integrated-native.ap-site :is(.account-nav a,.account-nav-logout,.ae-subnav a) {
+  border-color: var(--pure-site-line);
+  border-radius: 999px;
+  color: var(--pure-site-ink);
+}
+html:root body.pure-integrated-native.ap-site :is(.account-nav a[aria-current=page],.ae-subnav a[aria-current=page]) {
+  background: var(--pure-site-ink);
+  border-color: var(--pure-site-ink);
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.ae-subnav,.dc-rewards,.account-disclaimer,.account-message) {
+  background: var(--pure-site-paper);
+  color: var(--pure-site-muted);
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site .dc-method {
+  background: var(--pure-native-panel);
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site .dc-method:has(input:checked) {
+  border-color: var(--pure-site-accent);
+  box-shadow: 0 0 0 1px var(--pure-site-accent);
+}
+
+/* Subscription and bulk product cards use the same surfaces as the catalogue. */
+html:root body.pure-integrated-native.ap-site :is(.pss-hero,.nl-bulk-hero,.nl-partner-hero) {
+  background: var(--pure-site-ink) !important;
+  color: var(--pure-site-white, #fff);
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-hero,.nl-bulk-hero,.nl-partner-hero) h1 {
+  font-size: clamp(36px, 5.2vw, 68px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+  text-transform: none;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-hero,.nl-bulk-hero,.nl-partner-hero) h1 em {
+  font-family: var(--pure-site-serif, "Instrument Serif", Georgia, serif) !important;
+  font-weight: 400;
+  font-style: italic;
+  -webkit-text-fill-color: currentColor;
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-hero,.nl-bulk-hero,.nl-partner-hero)>div>p {
+  color: var(--pure-site-paper);
+  opacity: .85;
+  font-size: 16px;
+  line-height: 1.6;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-benefits li,.nl-bulk-benefits>.nl-bulk-benefit) {
+  border-radius: var(--pure-native-radius);
+  border-color: var(--pure-native-card-line) !important;
+  background: var(--pure-native-panel) !important;
+  color: var(--pure-site-ink) !important;
+  box-shadow: var(--pure-native-shadow);
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-benefits li,.nl-bulk-benefits>.nl-bulk-benefit) :is(span,strong,small) {
+  color: inherit !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-benefits>.nl-bulk-benefit-best {
+  background: var(--pure-site-accent) !important;
+  color: var(--pure-site-white, #fff) !important;
+  border-color: var(--pure-site-accent) !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-card img,.nl-bulk-product .nl-bulk-image,.ap-product-image) {
+  background: var(--pure-site-stone, var(--pure-site-paper));
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-card,.nl-bulk-product) {
+  border-radius: 18px;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-grid,.nl-bulk-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 18px;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-product .nl-bulk-image,
+html:root body.pure-integrated-native.ap-site .pss-card>img {
+  width: calc(100% - 16px);
+  margin: 8px 8px 0;
+  aspect-ratio: 5 / 4;
+  border-radius: 13px;
+  overflow: hidden;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-product[data-selected=true] {
+  border-color: var(--pure-site-accent) !important;
+  box-shadow: 0 0 0 2px var(--pure-site-accent);
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-card-body,.nl-bulk-product-body) {
+  padding: 16px 16px 18px;
+  gap: 11px;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-card h3,.nl-bulk-product-body h3) {
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-card h3,.nl-bulk-product-body h3) a {
+  color: var(--pure-site-ink);
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-filters,.pss-sizes,.nl-bulk-categories,.nl-bulk-sizes,.nl-filter-pills) button {
+  border-color: var(--pure-site-line) !important;
+  background: var(--pure-native-panel) !important;
+  color: var(--pure-site-ink) !important;
+  font-weight: 500 !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-filters,.pss-sizes,.nl-bulk-categories,.nl-bulk-sizes,.nl-filter-pills) button[aria-pressed=true] {
+  border-color: var(--pure-site-accent) !important;
+  background: var(--pure-site-accent) !important;
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-sizes button[aria-pressed=true] .nl-bulk-prices strong {
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-selected,.pss-included,.pss-mobile-bar) {
+  background: var(--pure-site-paper);
+  color: var(--pure-site-ink);
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site .pss-summary {
+  padding: 22px;
+}
+html:root body.pure-integrated-native.ap-site :is(.pss-search input,.nl-bulk-toolbar input) {
+  min-height: 50px;
+  padding: 12px 22px;
+  border-radius: 9999px;
+}
+html:root body.pure-integrated-native.ap-site .pss-plan-drawer {
+  color: var(--pure-site-ink);
+  background: var(--pure-native-panel);
+}
+html:root body.pure-integrated-native.ap-site .ap-summary.nl-bulk-summary {
+  padding: 26px !important;
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--pure-site-accent) 35%, transparent), transparent 55%), var(--pure-site-deep, var(--pure-site-ink));
+  color: var(--pure-site-white, #fff);
+  border-color: var(--pure-site-deep, var(--pure-site-ink)) !important;
+  border-radius: 22px;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary :is(h2,p,small,span,strong,del) {
+  color: inherit !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary-heading h2 {
+  font-size: 24px;
+  font-weight: 600;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-menu-product {
+  color: var(--pure-site-white, #fff);
+  background: color-mix(in srgb, var(--pure-site-white, #fff) 7%, transparent);
+  border-color: color-mix(in srgb, var(--pure-site-white, #fff) 18%, transparent);
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary :is(.nl-bulk-menu-line-footer,.nl-bulk-estimate-total,.nl-bulk-net) {
+  border-color: color-mix(in srgb, var(--pure-site-white, #fff) 20%, transparent);
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-quantity-controls :is(input,button) {
+  color: var(--pure-site-ink) !important;
+  background: var(--pure-native-panel);
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary #ap-bulk-summary>.ap-button {
+  background: var(--pure-site-accent) !important;
+  border-color: var(--pure-site-accent) !important;
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-tier-key,
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-tier-key>span {
+  background: transparent;
+  color: var(--pure-site-white, #fff);
+  border-color: color-mix(in srgb, var(--pure-site-white, #fff) 20%, transparent);
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-tier-key>span[data-tier-active=true],
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-rate-badge {
+  background: var(--pure-site-accent) !important;
+  border-color: var(--pure-site-accent);
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-totals>div {
+  color: var(--pure-site-white, #fff);
+}
+
+/* Gift cards and partner panels retain their real program terms and values. */
+html:root body.pure-integrated-native.ap-site .pgc {
+  color: var(--pure-site-ink);
+  background: var(--pure-native-panel);
+}
+html:root body.pure-integrated-native.ap-site .pgc-card {
+  background: var(--pure-site-ink);
+  color: var(--pure-site-white, #fff);
+  border-radius: var(--pure-native-radius);
+}
+html:root body.pure-integrated-native.ap-site .pgc-presets button,
+html:root body.pure-integrated-native.ap-site .pgc-mode label {
+  border-color: var(--pure-site-line);
+  background: var(--pure-native-panel);
+  color: var(--pure-site-ink);
+  font-weight: 500;
+}
+html:root body.pure-integrated-native.ap-site .pgc-presets [aria-pressed=true],
+html:root body.pure-integrated-native.ap-site .pgc-mode label:has(input:checked) {
+  border-color: var(--pure-site-accent);
+  background: var(--pure-site-accent);
+  color: var(--pure-site-white, #fff);
+}
+html:root body.pure-integrated-native.ap-site .pgc-details h1 {
+  line-height: 1.1;
+  font-size: clamp(36px, 4.4vw, 56px);
+  letter-spacing: -.04em;
+}
+html:root body.pure-integrated-native.ap-site .nl-partner-rates article {
+  border-color: var(--pure-native-card-line);
+  border-radius: var(--pure-native-radius);
+  background: var(--pure-native-panel);
+  color: var(--pure-site-ink);
+  box-shadow: var(--pure-native-shadow);
+}
+html:root body.pure-integrated-native.ap-site .nl-partner-rates article:nth-child(n+2) {
+  background: var(--pure-site-accent);
+  border-color: var(--pure-site-accent);
+  color: var(--pure-site-white, #fff);
+}
+html:root body.pure-integrated-native.ap-site .nl-partner-hero .ap-button:not(.ap-button-secondary):not(.ap-button-light) {
+  background: var(--pure-site-accent) !important;
+  border-color: var(--pure-site-accent) !important;
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-partner-hero .ap-button-secondary {
+  border-color: var(--pure-site-paper);
+  color: var(--pure-site-white, #fff) !important;
+  background: transparent;
+}
+html:root body.pure-integrated-native.ap-site .nl-partner-rates article :is(span,strong,small) {
+  color: inherit;
+}
+html:root body.pure-integrated-native.ap-site :is(.nl-partner-step-grid article>span,.nl-partner-callout) {
+  background: var(--pure-site-paper);
+  color: var(--pure-site-ink);
+}
+
+/* Keep the native cart at its established fixed size and scroll boundaries. */
+html:root body.pure-integrated-native.ap-site .ap-cart-dialog {
+  background: var(--pure-native-panel) !important;
+  color: var(--pure-site-ink) !important;
+}
+html:root body.pure-integrated-native.ap-site .ap-cart-dialog .ap-dialog-head,
+html:root body.pure-integrated-native.ap-site .nlc-cart-checkout {
+  background: var(--pure-native-panel);
+  border-color: var(--pure-site-line) !important;
+}
+html:root body.pure-integrated-native.ap-site .ap-cart-dialog .ap-dialog-head h2 {
+  font-weight: 600 !important;
+}
+html:root body.pure-integrated-native.ap-site :is(.nlc-recs,.nlc-line img,.nlc-rec img) {
+  background: var(--pure-site-paper);
+}
+html:root body.pure-integrated-native.ap-site :is(.nlc-line,.nlc-rec,.nlc-coupon,.nlc-cart-totals,.nlc-subtotal) {
+  border-color: var(--pure-site-line);
+}
+html:root body.pure-integrated-native.ap-site .nlc-progress-fill {
+  background: var(--pure-site-accent);
+}
+html:root body.pure-integrated-native.ap-site .ap-cart-dialog .ap-dialog-head>button {
+  color: var(--pure-site-ink) !important;
+  background: var(--pure-site-paper) !important;
+}
+html:root body.pure-integrated-native.ap-site .nlc-proceed:focus-visible {
+  outline-offset: 3px !important;
+}
+
+@media (max-width: 960px) {
+  html:root body.pure-integrated-native.ap-site :is(.pss-grid,.nl-bulk-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 850px) {
+  html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+  html:root body.pure-integrated-native.ap-site.pure-native-contact .pure-contact-hero p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 800px) {
+  html:root body.pure-integrated-native.ap-site main .ap-container {
+    width: calc(100% - 40px);
+  }
+  html:root body.pure-integrated-native.ap-site .account-page {
+    padding: 32px 20px 48px;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .account-page {
+    padding: 40px 20px 56px;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .account-shell.pure-auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 580px;
+    min-height: 0;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .pure-auth-shell>.pure-auth-visual {
+    display: none;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .pure-auth-shell>.account-card {
+    padding: 36px 32px;
+    border-radius: 32px;
+  }
+  html:root body.pure-integrated-native.ap-site .pss-plan-drawer .pss-summary {
+    padding: 20px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+@media (max-width: 480px) {
+  html:root body.pure-integrated-native.ap-site main .ap-container {
+    width: calc(100% - 32px);
+  }
+  html:root body.pure-integrated-native.ap-site .account-page {
+    padding-inline: 16px;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .account-card {
+    padding: 24px 20px;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .account-page {
+    padding-inline: 16px;
+  }
+  html:root body.pure-integrated-native.ap-site.ap-auth-page .pure-auth-shell>.account-card {
+    padding: 28px 24px;
+  }
+  html:root body.pure-integrated-native.ap-site :is(.pss-card-body,.nl-bulk-product-body) {
+    padding: 12px;
+  }
+  html:root body.pure-integrated-native.ap-site :is(.pss-card h3,.nl-bulk-product-body h3) {
+    font-size: 16px;
+  }
+  html:root body.pure-integrated-native.ap-site .pgc-presets {
+    gap: 6px;
+  }
+  html:root body.pure-integrated-native.ap-site main :is(input,select,textarea) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root body.pure-integrated-native.ap-site :is(.ap-button,.ap-product-card,.pss-card,.nl-bulk-product) {
+    transition: none !important;
+    transform: none;
+  }
+}
