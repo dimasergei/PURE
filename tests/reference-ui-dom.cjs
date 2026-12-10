@@ -74,7 +74,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(age.open,false);
   assert.equal(d.activeElement,d.querySelector('.nl-hero .nl-primary'));
   assert.equal(d.querySelectorAll('.nl-hero .nl-vial img').length,5);
-  assert.equal(d.querySelector('.nl-featured'),d.querySelector('.nl-hero').nextElementSibling);
+  assert.equal(d.querySelector('.pure-home-canada'),d.querySelector('.nl-hero').nextElementSibling);
+  assert.equal(d.querySelector('.nl-featured'),d.querySelector('.pure-home-canada').nextElementSibling);
   assert.equal(d.querySelector('.pure-christmas-slide,.pure-bogo-home,.pure-card-bogo,[data-pure-home-pending]'),null);
   const strip=d.querySelector('.ap-announcement');
   assert.doesNotMatch(strip.textContent,/BOGO|Christmas|buy one/i);
@@ -152,8 +153,9 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'14900');
   assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
-  // The Testing route remains discoverable in the footer.
-  assert.equal(d.querySelector('#ap-nav a[href="/coas"]'),null);
+  // Testing and local arrangements are available in the primary navigation.
+  assert.equal(d.querySelector('#ap-nav a[href="/coas"]')?.textContent,'Testing');
+  assert.ok(d.querySelector('#ap-nav a[href="/local"]'));
   assert.equal(d.querySelector('.ap-footer a[href="/coas"]')?.textContent,'Testing');
   assert.equal((read('public-build/storefront-v2.js').match(/coas:'Testing'/g)||[]).length,3);
   const vials=[...d.querySelectorAll('.nl-hero .nl-vial')];
@@ -221,11 +223,12 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   };
   const assertTotal=quantity=>{
    const variant=w.AltaStore.product(compound.value).variants.find(v=>v.size===strength.value);
-   const bulkList=Math.round((variant.bulk_price??variant.price)*100)*quantity;
+   const bulkList=displayPricing.cadCents(Math.round((variant.bulk_price??variant.price)*100))*quantity;
    const net=bulkList-w.PureQuantityPricing.bulkDiscountCents(bulkList,quantity);
    assert.equal(estimate.querySelector('span').textContent,'Est. subtotal');
-   assert.equal(estimate.querySelector('del').textContent,w.AltaStore.money(bulkList/100));
-   assert.equal(estimate.querySelector('strong').textContent,w.AltaStore.money(net/100));
+   assert.equal(estimate.querySelector('del').textContent,displayPricing.formatCadCents(bulkList));
+   assert.equal(estimate.querySelector('strong').textContent,displayPricing.formatCadCents(net));
+   assert.equal(estimate.querySelector('[data-bulk-currency]').dataset.bulkCurrency,'CAD');
   };
   assertTotal(10);
   assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),null);
@@ -360,14 +363,14 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   const qty=d.querySelector('#ap-bulk-rows [data-bulk-id]');
   const product=w.AltaStore.product(qty.dataset.bulkId);
   const variant=product.variants.find(v=>v.size===qty.dataset.bulkSize);
-  const bulkPrice=variant.bulk_price??variant.price;
+  const bulkPrice=displayPricing.cadCents(Math.round((variant.bulk_price??variant.price)*100));
   const card=qty.closest('article');
   const selectedPrice=()=>card.querySelector('.nl-bulk-sizes [aria-pressed="true"] .nl-bulk-prices strong').textContent;
   const subtotal=()=>d.querySelector('.nl-bulk-estimate-total strong').textContent;
-  const money=value=>displayPricing.formatUsdCents(Math.round(value*100));
+  const money=cents=>displayPricing.formatCadCents(cents);
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true);
   for(const row of card.querySelectorAll('.nl-bulk-sizes button')){
-   const rowVariant=product.variants.find(v=>v.size===row.dataset.size),bulkList=rowVariant.bulk_price??rowVariant.price;
+   const rowVariant=product.variants.find(v=>v.size===row.dataset.size),bulkList=displayPricing.cadCents(Math.round((rowVariant.bulk_price??rowVariant.price)*100));
    assert.equal(row.querySelector('del').textContent,money(bulkList));
    assert.equal(row.querySelector('strong').textContent,money(bulkList/2)+' / unit');
   }

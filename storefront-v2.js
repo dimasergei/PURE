@@ -34,6 +34,11 @@
     <div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${vials}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>
     ${homeHighlights(reviewSummary)}
    </div>
+  </section><section class="ap-container pure-home-canada" aria-labelledby="pure-home-canada-title">
+   <h2 id="pure-home-canada-title">Research peptides from Waterloo, Ontario.</h2>
+   <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">Canadian research catalogue</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
+   <p>Arrange <a href="/local">Waterloo pickup or local delivery in Waterloo, Kitchener and Cambridge</a>, or choose shipping at checkout. Availability and local timing are confirmed before payment.</p>
+   <nav aria-label="Ordering from PURE"><a href="/bulk-orders">Bulk prices and quantities</a><a href="/shipping-policy">Canadian shipping</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
   </section>`;
  }
  function renderShopShell(cards = '', options = {}) {
@@ -93,6 +98,20 @@
  const t=(key,fallback)=>dictionary[window.AltaLocale?.language||'en']?.[key]??window.AltaLocale?.t(key,fallback??dictionary.en[key]??key)??fallback??dictionary.en[key]??key;
  const money=value=>window.AltaLocale?.formatMoney(Number(value)||0)??window.PureDisplayPricing?.formatUsdCents(Math.round((Number(value)||0)*100))??'—';
  const priceMarkup=(value,options={})=>{const amount=Number(value)||0,cents=Math.round(amount*100);return window.AltaLocale?.price?window.AltaLocale.price(cents,options):esc(window.PureDisplayPricing?.formatUsdCents(cents,options)??'—');};
+ // Quote bulk displays in the payment currency: round the unit before multiplying.
+ const bulkCurrency=()=>window.AltaLocale?.effectiveCurrency||window.PureDisplayPricing?.defaultCurrency||'USD';
+ function bulkAmounts(price,qty,units=qty){
+  const usdCents=Math.round(Number(price)*100),currency=bulkCurrency();
+  const unitCents=window.AltaLocale?.convertUsdCents?window.AltaLocale.convertUsdCents(usdCents):currency==='CAD'?window.PureDisplayPricing.cadCents(usdCents):usdCents;
+  const grossCents=unitCents*qty,discountCents=window.PureQuantityPricing?.bulkDiscountCents(grossCents,units)||0;
+  return {unitCents,grossCents,discountCents,netCents:grossCents-discountCents};
+ }
+ function bulkMoney(cents,{divisor=1}={}){
+  const currency=bulkCurrency();
+  const value=new Intl.NumberFormat(currency==='CAD'?'en-CA':'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(cents/divisor/100);
+  return '<span class="pure-price pure-bulk-price" data-bulk-cents="'+cents+'" data-bulk-currency="'+currency+'" data-bulk-divisor="'+divisor+'"><span class="pure-price-value">'+esc(value)+'</span></span>';
+ }
+
  const memory=new Map();
  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return memory.get(key)??fallback;}};
  const write=(key,value)=>{memory.set(key,value);try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
@@ -253,11 +272,10 @@
  }
  function homeBulkEstimate(p,size,qty){
   const variant=p.variants.find(v=>v.size===size)||homeBulkVariants(p)[0];
-  const retail=Math.round((variant.bulk_price??variant.price)*100)*qty;
-  const net=retail-window.PureQuantityPricing.bulkDiscountCents(retail,qty);
+  const amounts=bulkAmounts(variant.bulk_price??variant.price,qty);
   return `<span>Est. subtotal</span><span class="pure-home-express-prices">
-   <span class="ap-sr">Bulk list subtotal </span><del>${priceMarkup(retail/100)}</del>
-   <span class="ap-sr">Bulk subtotal </span><strong>${priceMarkup(net/100)}</strong>
+   <span class="ap-sr">Bulk list subtotal </span><del>${bulkMoney(amounts.grossCents)}</del>
+   <span class="ap-sr">Bulk subtotal </span><strong>${bulkMoney(amounts.netCents)}</strong>
   </span>`;
  }
  function homeBulkPromo(featured){
@@ -288,6 +306,12 @@
       <p data-home-bulk-notice role="status"></p>
     </form>`:''}
   </section></div>`;
+ }
+ function refreshHomeBulkEstimate(){
+  const builder=$('[data-home-bulk]');if(!builder)return;
+  const p=product($('[data-home-bulk-compound]',builder)?.value),size=$('[data-home-bulk-size]',builder)?.value,qty=Number($('[data-home-bulk-tier]:checked',builder)?.value);
+  const estimate=$('[data-home-bulk-estimate]',builder);
+  if(p&&estimate&&qty)estimate.innerHTML=homeBulkEstimate(p,size,qty);
  }
  function mountHomeBulk(root){
   const builder=root.querySelector('[data-home-bulk]');
@@ -429,7 +453,7 @@
     });
     if(!matchesInitial){
      const cards=visible.map((p,i)=>card(p,{featured:true,quickAdd:true,priority:i===0})).join('');
-     grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
+     grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+(cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`);
     }
     grid.dataset.pureCatalogKey=key;
    }
@@ -485,6 +509,19 @@
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],
    ['Testing','/coas','certificate analysis COA lab reports documentation'],
+   ['Waterloo pickup and local delivery','/local','local Waterloo Kitchener Cambridge pickup collection delivery postal code hours'],
+   ['Research guides','/research-documentation','research documentation guides learning comparisons laboratory'],
+   ['Research peptide blends','/collections/peptide-blends','premixed blends Wolverine GLOW KLOW CJC Ipamorelin Tesa IPA Tesamorelin Semax Selank components total mass'],
+   ['How to read a certificate of analysis','/research-documentation/reading-a-coa','read reading COA certificate analysis report laboratory testing'],
+   ['Purity, identity and assay','/research-documentation/purity-identity-and-assay','purity identity assay HPLC mass spectrometry measured content percentages'],
+   ['Lot and report traceability','/research-documentation/report-traceability','lot batch report traceability verification identifiers'],
+   ['Batch numbers and vial labels','/research-documentation/batch-numbers-and-lot-labels','batch lot numbers vial labels sample identifiers'],
+   ['Research supplier checklist','/research-documentation/supplier-checklist','supplier checklist buying buy compare Canada research documentation shipping'],
+   ['Research use only and who can order','/research-documentation/research-use-only-and-who-can-order','research use only RUO eligibility qualified laboratory ordering'],
+   ['What are peptides?','/research-documentation/what-are-peptides','what are peptides amino acids sequence protein peptide definition'],
+   ['BPC-157 vs TB-500','/research-documentation/bpc-157-vs-tb-500','BPC157 BPC-157 TB500 TB-500 comparison compare thymosin'],
+   ['GLOW vs KLOW','/research-documentation/glow-vs-klow','GLOW KLOW comparison compare blend components total mass'],
+   ['Tirzepatide vs Retatrutide','/research-documentation/tirzepatide-vs-retatrutide','tirzepatide retatrutide comparison compare receptor studies'],
    ['About PURE','/about','about company research materials Canada'],
    ['Research-use policy','/research-use-policy.html','policy policies research laboratory intended use'],
    ['Privacy policy','/privacy-policy.html','policy policies privacy data'],
@@ -538,7 +575,7 @@
  }
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
- window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
+ window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,bulkAmounts,bulkMoney,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
   if(action==='search'){openSearch();return;}
@@ -623,7 +660,7 @@
  const mega=$('#ap-mega-content');if(mega)mega.innerHTML=groups.slice(1).map(g=>`<a href="/shop?category=${encodeURIComponent(g)}">${esc(t(g,g))}<small>${catalog.filter(p=>p.group===g).length} products <span aria-hidden="true">↗</span></small></a>`).join('');
  if(state.group!=='Offers'&&!shopCategories.includes(state.group))state.group='All';
  window.addEventListener('storage',e=>{if(e.key==='pp-cart'){cart=normalizeLines(read('pp-cart',[]));syncCart();}});
- window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
+ window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else{window.AltaLocale?.refreshPrices?.(document);refreshHomeBulkEstimate();}});
  render();syncCart();translateShell();
  fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{
   reports=Array.isArray(r)?r.filter(validReport):[];

@@ -8,7 +8,6 @@ const config = require('../config/checkout.json');
 const deliveryOptions = require('../config/delivery-options.json');
 const shippingZones = require('../config/shipping-zones.json');
 const displayFixture = require('./display-locale-fixture.cjs');
-const displayPricing = require('../display-pricing.js');
 
 const card = { id: 'card-test', native_provider: 'pure_gateway', countries: ['US', 'CA'] };
 const interac = { id: 'interac-test', kind: 'interac', provider_key: 'interac', currency: 'CAD', countries: ['CA'] };
@@ -46,13 +45,13 @@ async function checkout(t, matches, { signedIn = false, geoCountry } = {}) {
     const displayResponse=displayFixture(url);if(displayResponse)return displayResponse;
     if (url.endsWith(signedIn ? 'checkout=customer' : 'checkout=public')) return {
       ok: true,
-      json: async () => ({ config, delivery_options: deliveryOptions, shipping_zones: shippingZones, methods: [card, interac], guest_methods: [card.id] })
+      json: async () => ({ config:{...config,currency:geoCountry==='US'?'USD':'CAD'}, delivery_options: deliveryOptions, shipping_zones: shippingZones, methods: [card, interac], guest_methods: [card.id] })
     };
     assert.ok(url.endsWith('checkout=cart'), 'The layout test must never place an order');
     const body = JSON.parse(options.body);
     requestBodies.push(body);
     assert.equal(body.guest, signedIn ? undefined : true);
-    const cad = body.method_id === interac.id;
+    const cad = geoCountry !== 'US' || body.method_id === interac.id;
     const cents = value => cad ? Math.round(value * 1.4) : value;
     const shipping = cents(shippingZones[body.country][body.delivery.shipping]);
     const extras = deliveryOptions.filter(option => body.delivery.extras.includes(option.id))
@@ -213,18 +212,18 @@ test('mobile order summary opens above the action, tracks edits and restores foc
   assert.equal(summary.querySelector('[data-nlx-extra="protection"]').checked, false);
 });
 
-test('phone payment updates the displayed amount from the signed-in CAD quote', async t => {
+test('phone payment preserves the exact native CAD total when switching to Interac', async t => {
   const { root, form, requestBodies } = await checkout(t, true, { signedIn: true });
   contact(form);
   assert.equal(form.elements.email.readOnly, true);
   root.querySelector('[data-nlx-next]').click();
-  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
-  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, displayPricing.formatUsdCents(5995));
+  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, '');
+  assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$83.93');
   form.querySelector('[name=payment_choice][value=interac]').click();
   assert.equal(root.querySelector('[data-nlx-place]').disabled, true);
   await delay(0);
   assert.equal(requestBodies.at(-1).method_id, interac.id);
-  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, 'CAD');
+  assert.equal(root.querySelector('[data-nlx-action-currency]').textContent, '');
   assert.equal(root.querySelector('[data-nlx-action-amount]').textContent, '$83.93');
   assert.equal(root.querySelector('[data-nlx-place]').textContent, 'PLACE ORDER');
 });

@@ -3,11 +3,15 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {JSDOM,VirtualConsole}=require('jsdom'),{webcrypto}=require('node:crypto');
 const {price}=require('../lib/direct-checkout');
 const config=require('../config/checkout.json'),delivery=require('../config/delivery-options.json'),zones=require('../config/shipping-zones.json');
-const threshold=config.free_shipping_threshold_cents;
+const {fx}=require('./cad-shipping-fixture.cjs');
 const tick=()=>new Promise(resolve=>setTimeout(resolve,230));
-const method={id:'11111111-1111-4111-8111-111111111111',kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',label:'Card',sale_scope:'goods',currency:'USD',active:true,countries:['US','CA','GB']};
+const baseMethod={id:'11111111-1111-4111-8111-111111111111',kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',label:'Card',sale_scope:'goods',currency:'USD',active:true,countries:['US','CA','GB']};
 function fixture(route='',country='US'){
  const dom=new JSDOM('<main id="checkout"></main><div id="cart"></div>',{url:'https://getpurelabs.test/checkout'+route,runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window;
+ const currency=country==='US'?'USD':'CAD';
+ // Ingress stays fixed when the delivery address changes later in a scenario.
+ w.AltaLocale={country,countryReady:Promise.resolve()};
+ const method=currency==='USD'?baseMethod:{...baseMethod,native_provider:'pure_gateway',rampex_provider:null,gateway_origin:'https://payments.example.test',currency};
  Object.defineProperty(w,'crypto',{value:webcrypto});w.TextEncoder=TextEncoder;w.HTMLElement.prototype.scrollIntoView=()=>{};
  let cart=[{id:'compound',key:'compound:10mg',name:'Research compound',size:'10mg',qty:2,price:100}];
  const product={id:'compound',name:'Research compound',variants:[{size:'10mg',price:100}]};
@@ -15,13 +19,13 @@ function fixture(route='',country='US'){
  w.AltaStore={get cart(){return cart;},catalog:[product],product:()=>product,image:()=>'/fixture.webp',
   read:(key,fallback)=>JSON.parse(w.localStorage.getItem(key)||JSON.stringify(fallback)),normalizeLines:lines=>lines,
   adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item);}};
- const data={config,delivery_options:delivery,shipping_zones:zones,methods:[method],nmi:null,balances:{points:0,credit_cents:0},capabilities:{card:false},events:[]};
+ const data={config:{...config,currency},delivery_options:delivery,shipping_zones:zones,methods:[method],nmi:null,balances:{points:0,credit_cents:0},capabilities:{card:false},events:[]};
  const requests=[],quotes=[];
  w.fetch=async(url,options={})=>{
   if(!options.body)return{ok:true,json:async()=>data};
   const body=JSON.parse(options.body);requests.push(body);
-  const quote=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Research compound',unit_price_usd_cents:10000})),bulk_order:body.bulk_order===true,address:{country:body.country||body.address?.country||'US'},checkout:{coupon:body.coupon||'',points:0,credit_cents:0,delivery:body.delivery}}},method,null,data.balances,null,delivery);
-  const q={...quote,quote:'isolated-shipping-quote',free_shipping_threshold_cents:threshold,free_shipping_remaining_cents:Math.max(0,threshold-quote.subtotal_cents+quote.discount_cents)};
+  const quote=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Research compound',unit_price_usd_cents:10000})),bulk_order:body.bulk_order===true,address:{country:body.country||body.address?.country||'US'},checkout:{coupon:body.coupon||'',points:0,credit_cents:0,delivery:body.delivery}}},method,null,data.balances,null,delivery,currency==='CAD'?fx:null,null,false,null,fx);
+  const q={...quote,quote:'isolated-shipping-quote'};
   quotes.push(q);return{ok:true,json:async()=>q};
  };
  const user={email:'fixture@example.test',user_metadata:{full_name:'Fixture Researcher',alta_profile:{shipping:{name:'Fixture Researcher',line1:'123 Test Street',city:'Test City',region:country==='CA'?'ON':'FL',postal_code:country==='CA'?'N2L 1A1':'33101',country,phone:'3055550157'}}}};
@@ -40,16 +44,18 @@ for(const route of ['', '?bulk=1', '?balance=1'])test('Canadian next-day and def
   assert.equal(f.root.querySelector('[name=country]').value,'CA');
   assert.equal(protection(f).checked,true);
   assert.deepEqual(f.requests.at(-1).delivery.extras,['protection']);
-  assert.equal(f.quotes.at(-1).shipping_cents,route==='?bulk=1'?500:1995);
+  assert.equal(f.quotes.at(-1).currency,'CAD');
+  assert.equal(f.quotes.at(-1).fx_quote,fx.token);
+  assert.equal(f.quotes.at(-1).shipping_cents,688,'Eligible CAD merchandise has free economy shipping; selected protection is $6.88');
   f.root.querySelector('[data-nlx-next],[data-step-next="0"]')?.click();await tick();
   const nextDay=f.root.querySelector('[name=delivery_speed][value=next_day],[name=shipping_speed][value=next_day]');
   assert.equal(nextDay.disabled,false);
   choose(f,nextDay,true);await tick();
   assert.equal(f.requests.at(-1).delivery.shipping,'next_day');
-  assert.equal(f.quotes.at(-1).pricing.delivery.shipping_cents,6495);
-  assert.equal(f.quotes.at(-1).shipping_cents,6995);
+  assert.equal(f.quotes.at(-1).pricing.delivery.shipping_cents,8931);
+  assert.equal(f.quotes.at(-1).shipping_cents,9619);
   choose(f,protection(f),false);await tick();
-  assert.equal(f.quotes.at(-1).shipping_cents,6495);
+  assert.equal(f.quotes.at(-1).shipping_cents,8931);
   assert.deepEqual(f.requests.at(-1).delivery.extras,[]);
  }finally{f.dom.window.close();}
 });
@@ -89,6 +95,7 @@ test('changing to a destination without next-day falls back to economy without c
   assert.equal(f.root.querySelector('[name=shipping_speed][value=next_day]').disabled,true);
   assert.equal(f.requests.at(-1).delivery.shipping,'economy');
   assert.deepEqual(f.requests.at(-1).delivery.extras,['protection']);
-  assert.equal(f.quotes.at(-1).shipping_cents,4495);
+  assert.equal(f.quotes.at(-1).currency,'CAD','A destination change does not change the Canadian visit currency');
+  assert.equal(f.quotes.at(-1).shipping_cents,6181);
  }finally{f.dom.window.close();}
 });

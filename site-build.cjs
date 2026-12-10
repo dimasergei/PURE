@@ -7,7 +7,8 @@ vm.runInNewContext(fs.readFileSync('products.js','utf8')+';globalThis.catalog=CA
 const products=context.catalog;
 const variants=products.reduce((n,p)=>n+p.variants.length,0);
 const {free_shipping_threshold_cad_cents:freeShippingThreshold}=JSON.parse(fs.readFileSync('config/checkout.json','utf8'));
-const primaryLinks=[['Products','/shop','shop'],['Bulk Orders','/bulk-orders','bulk'],['Contact Us','/contact','contact'],['Partner','/partner-program']];
+const primaryLinks=[['Products','/shop','shop'],['Testing','/coas','coas'],['Local','/local'],['Bulk Orders','/bulk-orders','bulk']];
+const mobileLinks=[...primaryLinks,['Research Guides','/research-documentation'],['Contact Us','/contact','contact'],['Partner','/partner-program']];
 const accountLinks=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']];
 function menuLinks(items){
  return items.map(([label,url,translation])=>`<a href="${url}"${translation?` data-ap-i18n="${translation}"`:''}>${label}</a>`).join('');
@@ -15,7 +16,7 @@ function menuLinks(items){
 const mobileNavigation=`<dialog id="ap-mobile-menu" class="ap-mobile-menu" aria-label="Site menu">
  <div class="ap-mobile-menu-head"><a href="/" aria-label="PURE home">PURE</a><button type="button" data-mobile-menu-close aria-label="Close navigation" autofocus>×</button></div>
  <div class="ap-mobile-menu-links">
-  <nav aria-label="Mobile navigation">${menuLinks(primaryLinks)}</nav>
+  <nav aria-label="Mobile navigation">${menuLinks(mobileLinks)}</nav>
   <div class="ap-mobile-menu-tools">
    <details class="ap-mobile-menu-account"><summary>Account</summary><div>${menuLinks(accountLinks)}</div></details>
    <button type="button" class="ap-mobile-cart-link" data-mobile-menu-cart>Cart</button>

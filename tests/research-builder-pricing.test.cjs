@@ -10,9 +10,11 @@ const items=source.slice(0,4).map(product=>({id:product.id,size:'5mg',qty:1}));
 const origin='https://pure.example',token='fixture_verified_member_token_1234',customer='fixture-customer';
 const authenticated={authorization:'Bearer '+token};
 const membership={plan:'vip',invoice_id:'membership-source'};
+const fixtureEnv={SITE_URL:origin,CHECKOUT_RATE_LIMIT_SECRET:'isolated-member-stack-pricing-fixture-secret'};
+const fixtureNow=Date.parse('2026-12-09T23:00:00Z');
 function response(){return{headers:{},setHeader(name,value){this.headers[name]=value;},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};}
 async function request({method='POST',headers={},body={action:'quote',items},query,db}={}){
- const res=response();await handler({method,headers:{origin,'content-type':'application/json',...headers},body,query},res,{catalog:source,env:{SITE_URL:origin},db});return res;
+ const res=response();await handler({method,headers:{origin,'content-type':'application/json','x-vercel-ip-country':'US',...headers},body,query},res,{catalog:source,env:fixtureEnv,now:fixtureNow,db});return res;
 }
 function database({plan='vip',user={id:customer,email_confirmed_at:'2026-01-01'},authError=null,errorTable=null,invoiceOverrides={}}={}){
  const calls=[],now=Date.now();
@@ -106,6 +108,23 @@ test('member quotes reject client-supplied benefits and use only the verified ac
   const fixture=database({invoiceOverrides}),result=await request({headers:authenticated,db:fixture.db});
   assert.equal(result.code,403);
   assert.equal(result.body.total_cents,undefined);
+ }
+});
+
+test('Canadian and unknown visits receive a signed native CAD Member Stack quote',async()=>{
+ for(const country of ['CA',null,'GB']){
+  const fixture=database();
+  const result=await request({headers:{...authenticated,'x-vercel-ip-country':country},db:fixture.db,
+   body:{action:'quote',items,currency:'USD',membership:{plan:'elite'}}});
+  assert.equal(result.code,200);
+  assert.equal(result.body.currency,'CAD');assert.equal(result.body.terms.currency,'CAD');
+  assert.equal(result.body.member_plan,'vip','Only the verified membership determines the tier');
+  assert.deepEqual(result.body.lines.map(line=>line.unit_price_cents),[5697,9969,12818,14244]);
+  assert.equal(result.body.subtotal_cents,42728);assert.equal(result.body.discount_cents,8543);
+  assert.equal(result.body.total_cents,34185);assert.equal(result.body.shipping_cents,0);
+  assert.match(result.body.fx_quote,/^cfx1\./);
+  const fx=await require('../lib/storefront-fx').resolve({env:fixtureEnv,now:fixtureNow,token:result.body.fx_quote,strict:true});
+  assert.equal(fx.fx_ppm,1423800);assert.equal(fx.source,'PURE published catalog');
  }
 });
 

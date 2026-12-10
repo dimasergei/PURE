@@ -149,7 +149,12 @@ test('Waterloo catalog, pickup questions and canonical metadata are available wi
   const graph = JSON.parse(published.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
   assert.equal(graph.find(node => node['@type'] === 'Service').url, canonical);
   const questions = [...doc.querySelectorAll('main details summary')].map(summary => summary.textContent);
-  assert.equal(questions.length, 2);
+  assert.deepEqual(questions, [
+    'Can I pick up a peptide order today?',
+    'How do I check delivery for my postal code?',
+    'Can I order research peptides for delivery in Kitchener?',
+    'How do Cambridge orders work?'
+  ]);
   assert.deepEqual(graph.find(node => node['@type'] === 'FAQPage').mainEntity.map(item => item.name), questions);
   const sitemap = new JSDOM(fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8'), {contentType: 'application/xml'});
   t.after(() => sitemap.window.close());

@@ -28,10 +28,11 @@ function build(t){
 
 test('the blend collection exposes only genuine catalog variants and source-derived prices',t=>{
  const {d}=build(t);
- const blends=catalog.filter(p=>p.premixed_blend===true);
+ const expectedIds=['bpc-tb-500','glow','klow','cjc-ipamorelin','tesa-ipa','semax-selank'];
+ const blends=expectedIds.map(id=>catalog.find(product=>product.id===id));
  const cards=[...d.querySelectorAll('[data-collection-product]')];
  assert.deepEqual(cards.map(card=>card.dataset.collectionProduct),blends.map(p=>p.id));
- assert.equal(cards.length,3);
+ assert.equal(cards.length,6);
  assert.equal(d.querySelectorAll('h1').length,1);
  assert.equal(d.querySelector('#ap-main'),null,'shared scripts cannot replace the collection main');
  assert.equal(d.querySelector('.ap-skip').getAttribute('href'),'#pure-collection-main');
@@ -59,6 +60,11 @@ test('the blend collection exposes only genuine catalog variants and source-deri
  assert.match(cards[0].textContent,/15mg \+ 15mg; 30mg total/);
  assert.match(cards[1].textContent,/70mg total; component masses are not listed/);
  assert.match(cards[2].textContent,/80mg total; component masses are not listed/);
+ assert.match(cards[3].textContent,/10mg \+ 10mg; 20mg total/);
+ assert.match(cards[4].textContent,/5mg \+ 5mg; 10mg total/);
+ assert.match(cards[5].textContent,/10mg \+ 10mg; 20mg total/);
+ assert.equal(d.querySelectorAll('.pure-blend-card tbody tr').length,8,'all eight exact blend variants are represented once');
+ for(const id of expectedIds.slice(3))assert.match(catalog.find(product=>product.id===id).blurb,/Premixed.*Mass is listed per component\./);
  assert.doesNotMatch(d.querySelector('main').textContent,/in stock|same.day|treats|cures|heals|FDA.approved/i);
  for(const route of ['/research-documentation/glow-vs-klow','/research-documentation/reading-a-coa','/coas','/bulk-orders','/local'])assert.ok(d.querySelector('main a[href="'+route+'"]'),route);
 });
@@ -73,7 +79,7 @@ test('the collection has its own canonical, route, metadata and factual list sch
  assert.equal(d.querySelectorAll('script[type="application/ld+json"]').length,1);
  const graph=collectionSchema(page,site);
  assert.equal(graph[0]['@type'],'CollectionPage');
- assert.equal(graph[0].mainEntity.numberOfItems,3);
+ assert.equal(graph[0].mainEntity.numberOfItems,6);
  assert.deepEqual(graph[0].mainEntity.itemListElement.map(item=>item.url),page.productIds.map(id=>site.origin+'/product/'+id));
  assert.ok(require('../vercel.json').rewrites.some(rule=>rule.source===page.route&&rule.destination===page.route+'.html'));
  assert.equal(d.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
@@ -90,7 +96,7 @@ test('the shared storefront preserves the complete collection document',async t=
  await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(d.querySelector('main'),main);
  assert.equal(main.innerHTML,body);
- assert.equal(d.querySelectorAll('[data-collection-product]').length,3);
+ assert.equal(d.querySelectorAll('[data-collection-product]').length,6);
  assert.ok(w.AltaStore,'navigation and cart helpers remain available');
 });
 
@@ -104,9 +110,9 @@ test('the final metadata pass keeps the collection content, canonical, graph and
  const dom=new JSDOM(fs.readFileSync(file,'utf8')),d=dom.window.document;t.after(()=>dom.window.close());
  assert.equal(d.title,page.title+' | '+site.name);
  assert.equal(d.querySelector('link[rel="canonical"]').href,site.origin+page.route);
- assert.equal(d.querySelectorAll('[data-collection-product]').length,3);
+ assert.equal(d.querySelectorAll('[data-collection-product]').length,6);
  const graph=JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
- assert.equal(graph.find(item=>item['@type']==='CollectionPage').mainEntity.numberOfItems,3);
+ assert.equal(graph.find(item=>item['@type']==='CollectionPage').mainEntity.numberOfItems,6);
  const breadcrumb=graph.find(item=>item['@type']==='BreadcrumbList');
  assert.deepEqual(breadcrumb.itemListElement.map(item=>item.item),[site.origin+'/',site.origin+'/shop',site.origin+page.route]);
  assert.equal(d.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);

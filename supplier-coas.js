@@ -16,7 +16,16 @@
  const api={safeUrl,validReport,selectReports};
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(!root.document)return;
- let promise,dialog,returnFocus;
+ let promise,dialog,returnFocus,initialReportAnchorHandled=false;
+ function scrollToInitialReport(){
+  if(initialReportAnchorHandled)return;
+  initialReportAnchorHandled=true;
+  let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}
+  if(!id.startsWith('report-'))return;
+  const report=document.getElementById(id);
+  if(report?.matches('article.ap-coa-card'))report.scrollIntoView?.({block:'start'});
+ }
+
  function loadReports(){
   if(!promise)promise=fetch('/data/supplier-coas.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(!Array.isArray(d.reports)||!Array.isArray(d.coverage))throw Error();return d;}).catch(e=>{promise=null;throw e;});
   return promise;
@@ -76,6 +85,7 @@
    const grid=el('div',undefined,'ap-supplier-coa-grid');
    for(const r of records){
     const row=el('article',undefined,'ap-coa-card'),title=el('h2',r.product+' · '+r.size,'pure-coa-row-title');
+    row.id='report-'+r.id;
     const body=el('div',undefined,'pure-coa-card-body'),metadata=el('dl',undefined,'pure-coa-row-meta');
     for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id],['Fulfilled-lot match','Not confirmed']]){
       const field=el('div');
@@ -98,7 +108,7 @@
    if(missing.length&&!query.trim()&&!laboratory){const details=el('details',undefined,'ap-coa-missing');details.append(el('summary',missing.length+' selected variants still need an exact COA report'));const list=el('ul');for(const c of missing)list.append(el('li',c.product+' · '+c.size));details.append(list);container.append(details);}
    const note=el('p','These reports describe the submitted samples. A matching product name does not confirm the lot supplied with your order; request the exact fulfilled-lot COA when ordering. The original report sheets are unchanged.','ap-fine');container.append(note);
   }catch{if(container.isConnected){const saved=container.hasAttribute('data-static-coa-count')&&container.querySelector('[data-coa-report-id]');if(!saved)container.textContent='COA reports are temporarily unavailable. Please contact support@getpurelabs.com for the exact product, strength and lot.';const count=document.getElementById('ap-coa-count');if(count)count.textContent=saved?'Published reports are shown below. Filters are temporarily unavailable; original report links still work.':'COA reports could not be loaded.';}}
-  finally{if(container.isConnected)container.setAttribute('aria-busy','false');}
+  finally{if(container.isConnected){container.setAttribute('aria-busy','false');scrollToInitialReport();}}
  }
  api.render=render;root.AltaSupplierCoas=api;
  document.addEventListener('click',async e=>{

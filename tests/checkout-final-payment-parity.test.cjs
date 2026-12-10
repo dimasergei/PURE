@@ -4,10 +4,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const checkout=fs.readFileSync('checkout-reference.js','utf8');
 test('payment layout adds direct CAD Interac when configured without unconfigured wallet buttons or fee claims',()=>{
- assert.match(checkout,/\['card','crypto',.*paymentKind\(m\)==='interac'.*\['interac'\]/);
- assert.match(checkout,/Interac e-Transfer \(CAD\)/);
+ assert.match(checkout,/\['card',\.\.\.\(window\.DirectCheckout\.visitorCurrency\(\)==='USD'\?\['crypto'\]:\[\]\),.*paymentKind\(m\)==='interac'.*\['interac'\]/);
+ assert.match(checkout,/window\.DirectCheckout\.methodForVisit\(m\)&&m\.active!==false/);
+ assert.match(checkout,/Interac e-Transfer/);
  assert.match(checkout,/PLACE ORDER/);
- assert.match(checkout,/Your final CAD total is shown before you place the order/);
+ assert.match(checkout,/Your final total is shown before you place the order/);
+ assert.doesNotMatch(checkout,/Interac e-Transfer \(CAD\)|Your final CAD total/);
  assert.doesNotMatch(checkout,/REQUEST CAD INVOICE|USD estimate; no money is due/);
  assert.doesNotMatch(checkout,/ByteNFT|Link a new bank account|Same-Day Bank Payment|No Fees!|nlx-wallet-unavailable|Card number \*/);
  assert.match(checkout,/provider displays its fees, conversion rate and final charge/);

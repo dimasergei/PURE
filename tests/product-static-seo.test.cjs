@@ -2,7 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const {JSDOM}=require('jsdom');
-const {productIntro,productTitle,compoundNotes}=require('../lib/product-static-content.cjs');
+const {productIntro,productTitle,compoundNotes,productReportSummary}=require('../lib/product-static-content.cjs');
+const supplierReports=require('../data/supplier-coas.json').reports;
 const {buildHeadSEO}=require('../seo-build.cjs');
 const {site}=require('../config/site.ts');
 const pricing=require('../display-pricing.js');
@@ -48,6 +49,33 @@ test('visible availability excludes unknown products and newly added sizes',()=>
     assert.doesNotMatch(availability.textContent,/999mg|same.day|pickup|ready to ship|quantity/i);
     assert.equal(unknown.window.document.querySelector('[data-product-availability]'),null);
   }finally{known.window.close();unknown.window.close();}
+});
+
+test('compact product report summaries use exact catalogue matches and original supplier evidence',()=>{
+  for(const product of catalog){
+    const dom=new JSDOM(productIntro(product)),doc=dom.window.document;
+    try{
+      const references=[...doc.querySelectorAll('[data-product-report-id]')];
+      assert.ok(references.length<=2,product.id+' limits the summary to two references');
+      assert.equal(new Set(references.map(node=>node.dataset.productReportId)).size,references.length);
+      for(const reference of references){
+        const record=supplierReports.find(report=>report.id===reference.dataset.productReportId);
+        assert.ok(record);assert.equal(record.product_id,product.id);
+        assert.ok(product.variants.some(variant=>variant.size===record.size));
+        assert.equal(reference.dataset.productReportSize,record.size);
+        for(const value of [record.lab_name,record.report_id,record.lot,record.report_client,record.report_date])if(value)assert.ok(reference.textContent.includes(value));
+        const original=[...reference.querySelectorAll('a')].find(link=>link.textContent==='Open original report');
+        assert.equal(original.getAttribute('href'),record.document_type==='images'&&record.source_library_url?record.source_library_url:record.document_url);
+        const library=reference.querySelector('a[href^="/coas?"]');
+        const url=new URL(library.getAttribute('href'),'https://getpurelabs.com');
+        assert.equal(url.searchParams.get('product'),product.id);assert.equal(url.searchParams.get('size'),record.size);
+        assert.ok(reference.closest('[data-product-reference]'),'summary survives client hydration');
+      }
+      if(references.length)assert.match(doc.querySelector('[data-product-report-summary]').textContent,/match to the lot supplied with your order is not confirmed/);
+    }finally{dom.window.close();}
+  }
+  const product=catalog.find(item=>item.id==='bpc-157'),source=supplierReports.find(item=>item.product_id==='bpc-157'&&item.size==='5mg');
+  assert.equal(productReportSummary(product,[{...source,product_id:'other-product'},{...source,size:'999mg'},{...source,inventory_lot_linked:true},{...source,document_url:'https://untrusted.example/report.pdf'}]),'');
 });
 
 test('compound reference sections add factual depth without commerce or medical claims',()=>{

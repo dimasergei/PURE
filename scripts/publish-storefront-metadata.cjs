@@ -10,6 +10,8 @@ const {buildTrybe} = require('../trybe-build.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
 const {buildResearchGuides} = require('./research-guides-build.cjs');
 const {buildCollections} = require('./catalog-collections-build.cjs');
+const {buildBusinessProfile} = require('./business-profile-build.cjs');
+const {buildBulkExamples} = require('./bulk-pricing-examples-build.cjs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
 const pricing = require('../display-pricing.js');
@@ -180,6 +182,8 @@ async function publish(out = path.resolve('public-build')) {
   buildLocalPresence(out, site);
   buildResearchGuides(out, site);
   buildCollections(out, site);
+  buildBusinessProfile(out, site);
+  buildBulkExamples(out, site);
   const indexedRoutes = await buildHeadSEO(out, site);
   publishPublicAnalytics(out, indexedRoutes);
   buildTrybe(out);

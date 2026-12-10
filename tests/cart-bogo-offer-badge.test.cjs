@@ -28,7 +28,7 @@ test('the cart shows confirmed bonus units and gifts beside merchandise, once',a
   ];
   w.AltaStore={cart:items,catalog:[],product:()=>items[0],image:()=>'/sample.svg'};
   const quote={
-   subtotal_cents:29900,discount_cents:0,total_cents:29900,
+   currency:'USD',subtotal_cents:29900,discount_cents:0,total_cents:29900,
    pricing:{bogo_campaign:{free_units:[{id:'fixture',size:'5mg',qty:2}]},
     bundled_items:[{id:'gift-bac-3',name:'Recon solution',size:'3 mL',qty:1}]},
   };
@@ -46,6 +46,7 @@ test('the cart shows confirmed bonus units and gifts beside merchandise, once',a
   assert.doesNotMatch(root.querySelector('[data-nlc-cart-totals]').textContent,/Recon solution|free units/i);
   assert.equal(root.querySelector('[data-pure-campaign-countdown]'),null);
   assert.match(root.querySelector('.nlc-proceed').textContent,/299\.00/);
+  assert.equal(root.querySelector('.nlc-proceed [data-cart-quote-currency]').dataset.cartQuoteCurrency,'USD');
  }finally{w.close();}
 });
 
@@ -60,7 +61,7 @@ test('the drawer uses a verified session for partner savings without turning a l
   w.fetch=async(url,options)=>{
    if(String(url).endsWith('=public'))return {ok:true,json:async()=>({methods:[],delivery_options:[]})};
    requests.push(options);
-   return {ok:true,json:async()=>({subtotal_cents:12500,discount_cents:2500,total_cents:10000,automatic_partner_offer:true,
+   return {ok:true,json:async()=>({currency:'USD',subtotal_cents:12500,discount_cents:2500,total_cents:10000,automatic_partner_offer:true,
     pricing:{affiliate_code:'LAB20',coupon_discount_cents:2500}})};
   };
   installLocale(w,'US');
@@ -72,6 +73,7 @@ test('the drawer uses a verified session for partner savings without turning a l
   assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
   assert.equal(root.querySelector('[name=nlc_coupon]').value,'');
   assert.match(root.querySelector('[data-nlc-cart-totals]').textContent,/Partner savings.*25.00/);
+  assert.equal(root.querySelector('.nlc-proceed [data-cart-quote-cents]').textContent,'$100.00');
   assert.equal(root.querySelector('details').open,false);
  }finally{w.close();}
 });

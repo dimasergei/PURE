@@ -25,7 +25,7 @@ const CATALOG = [
     group: "GLP-1 & Metabolic",
     blurb: "Dual incretin-receptor research peptide in lyophilized vials.",
     variants: [
-      ["10mg", 31.60, 56.20],
+      ["10mg", 31.60, 50.51],
       ["20mg", 62.40, 79.95],
       ["30mg", 76.43, 84.95],
       ["40mg", 90.45, 149.95],

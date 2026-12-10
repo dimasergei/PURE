@@ -76,6 +76,8 @@ test('substantive product content and open FAQs survive hydration, report loadin
   const reference=f.d.querySelector('[data-product-reference]');
   assert.ok(reference,'the product build exposes the reference-content preservation contract');
   const originalText=reference.textContent;
+  const reportSummary=reference.querySelector('[data-product-report-summary]');
+  assert.ok(reportSummary);assert.equal(reportSummary.querySelectorAll('[data-product-report-id]').length,2);
   const faq=reference.querySelector('details');faq.open=true;
   f.start();
   assert.equal(f.d.querySelector('[data-product-reference]'),reference);
@@ -90,6 +92,7 @@ test('substantive product content and open FAQs survive hydration, report loadin
   assert.equal(f.w.location.search,'?size=10mg');
   assert.equal(f.d.querySelector('[data-product-reference]'),reference);
   assert.equal(reference.textContent,originalText);
+  assert.equal(f.d.querySelector('[data-product-report-summary]'),reportSummary,'strength changes retain the exact supplier-report summary');
   assert.equal(faq.open,true,'the expanded question stays expanded');
   assert.equal(f.d.querySelector('#ap-detail-quantity').value,'3');
   assert.equal(f.d.querySelector('.nl-purchase [data-action="detail-add"]').dataset.size,'10mg');

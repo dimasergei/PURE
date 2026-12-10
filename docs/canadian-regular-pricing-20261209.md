@@ -4,21 +4,23 @@ Two exact variants receive new regular and bulk-list prices. This is an override
 
 ## Prices selected
 
-Canonical prices remain USD. The Canadian reference amounts below use **1.4238 CAD per USD**, dated December 9, 2026, from the [ECB reference feed via Frankfurter](https://api.frankfurter.dev/v2/providers/ecb/rates?base=usd&quotes=cad). Live validated FX and checkout settlement currency may differ.
+Canonical prices remain USD. The published Canadian schedule below uses **1.4238 CAD per USD**, dated December 9, 2026, from the [ECB reference feed via Frankfurter](https://api.frankfurter.dev/v2/providers/ecb/rates?base=usd&quotes=cad). Canadian unit prices are rounded before quantity discounts and stay fixed until this published schedule changes. Canadian orders settle in CAD; detected U.S. orders use USD.
 
 | Variant | Previous regular USD | New regular USD | Reference retail CAD | Previous bulk-list USD | New bulk-list USD |
 |---|---:|---:|---:|---:|---:|
-| Tirzepatide 10mg | $41.37 | $31.60 | $44.99 | $74.95 | $56.20 |
+| Tirzepatide 10mg | $41.37 | $31.60 | $44.99 | $74.95 | $50.51 |
 | GHK-Cu 50mg | $27.35 | $21.07 | $30.00 | $44.95 | $35.12 |
 
 The bulk-list adjustments keep the bulk route below ordinary retail for these variants. Existing tiers remain 50% at ten units and 60% at fifty units per compound. Quantities continue to combine across strengths of the same compound.
 
 | Variant | USD per vial at 10 units | Reference CAD per vial | USD average per vial at 50 units | Reference CAD per vial |
 |---|---:|---:|---:|---:|
-| Tirzepatide 10mg | $28.10 | $40.01 | $22.48 | $32.01 |
+| Tirzepatide 10mg | $25.255 | $35.96 | $20.204 | $28.77 |
 | GHK-Cu 50mg | $17.56 | $25.00 | $14.048 | $20.00 |
 
-Discounts round on line totals. For example, fifty GHK-Cu 50mg vials have a USD merchandise total of $702.40 after the 60% tier, giving an average of $14.048 per vial. That average is not a separately charged unit price. CAD figures are rounded reference displays; the checkout quote provides exact totals.
+Discounts round on line totals. For example, fifty GHK-Cu 50mg vials have a USD merchandise total of $702.40 after the 60% tier, giving an average of $14.048 per vial. That average is not a separately charged unit price. Tirzepatide 10mg totals are $359.60 CAD for ten and $1,438.40 CAD for fifty; the latter average is $28.768 before display rounding.
+
+The initial December 9 release used a $56.20 USD bulk list for Tirzepatide 10mg, producing a $400.10 CAD ten-vial total. The second competitor review lowered that list to $50.51 so the ten-vial total matches the observed [Peptix ten-pack at $359.60](https://peptixcanada.ca/shop/tirzepatide10) and is below [VPeptide's $360 pack](https://vpeptide.com/shop/). Retail and the 10/50 quantity rules remain unchanged. The audit configuration retains the previous release value and dated comparison.
 
 ## Public evidence and scope
 

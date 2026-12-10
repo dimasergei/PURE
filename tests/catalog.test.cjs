@@ -39,7 +39,7 @@ test("current products and variants remain unique and valid", () => {
 });
 
 test("featured and spotlight entries show the configured minimum prices", () => {
-  for (const [id, expected] of [["retatrutide", 55.39], ["tirzepatide", 41.37], ["semaglutide", 41.37], ["bpc-157", 24.54]]) {
+  for (const [id, expected] of [["retatrutide", 55.39], ["tirzepatide", 31.60], ["semaglutide", 41.37], ["bpc-157", 24.54]]) {
     const product = catalog.find((item) => item.id === id);
     assert.equal(Math.min(...product.variants.map((variant) => variant.price)), expected);
   }

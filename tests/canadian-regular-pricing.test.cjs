@@ -26,7 +26,7 @@ test('all 84 bulk prices retain the historical baseline except the two exact Dec
  assert.equal(catalog.reduce((n,p)=>n+p.variants.length,0),baseline.variants.length);
  assert.deepEqual([...overrides.keys()].sort(),['ghk-cu:50mg','tirzepatide:10mg']);
  assert.deepEqual(followup.changes.map(({id,size,regular_usd_cents,bulk_list_usd_cents})=>({id,size,regular_usd_cents,bulk_list_usd_cents})),[
-  {id:'tirzepatide',size:'10mg',regular_usd_cents:3160,bulk_list_usd_cents:5620},
+  {id:'tirzepatide',size:'10mg',regular_usd_cents:3160,bulk_list_usd_cents:5051},
   {id:'ghk-cu',size:'50mg',regular_usd_cents:2107,bulk_list_usd_cents:3512}
  ]);
  for(const old of baseline.variants){
@@ -63,7 +63,7 @@ test('dated retail reviews keep exact targets and preserve every unmodified vari
 
 test('the two competitive prices preserve cheaper bulk tiers and exact line rounding',async()=>{
  for(const [id,size,regular,bulk,tenNet,fiftyNet]of [
-  ['tirzepatide','10mg',3160,5620,28100,112400],
+  ['tirzepatide','10mg',3160,5051,25255,101020],
   ['ghk-cu','50mg',2107,3512,17560,70240]
  ]){
   const items=qty=>[{id,size,qty,price:.01,bulk_price:.01,unit_price_usd_cents:1}];
@@ -107,7 +107,7 @@ test('the actual cart-preview route agrees with regular and bulk checkout unit p
   const query={select(){return query;},eq(){return query;},in(){return query;},is(){return query;},lte(){return query;},gt(){return query;},order(){return query;},limit(){return query;},maybeSingle(){return query;},then(resolve,reject){return Promise.resolve({data}).then(resolve,reject);}};
   return query;
  },rpc(){throw Error('A cart preview must not write an order.');}};
- for(const country of ['US','CA'])for(const [id,size,regular,bulkList]of [['bpc-157','10mg',3436,6795],['tirzepatide','10mg',3160,5620],['ghk-cu','50mg',2107,3512]])for(const bulk of [false,true]){
+ for(const country of ['US','CA'])for(const [id,size,regular,bulkList]of [['bpc-157','10mg',3436,6795],['tirzepatide','10mg',3160,5051],['ghk-cu','50mg',2107,3512]])for(const bulk of [false,true]){
   const baseUnit=bulk?bulkList:regular,unit=country==='US'?baseUnit:Math.round(baseUnit*rate),gross=unit*10,discount=bulk?gross/2:0;
   const res={status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
   await checkout.cartPreview({headers:{'x-vercel-ip-country':country},body:{items:[{id,size,qty:10,price:.01}],country,bulk_order:bulk,delivery:body.delivery}},res,db,env,

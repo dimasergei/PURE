@@ -10,6 +10,7 @@ const { documentationSchema } = require('./scripts/research-guides-build.cjs');
 const { collectionPages, collectionSchema } = require('./scripts/catalog-collections-build.cjs');
 const { skuKey } = require('./lib/commerce-eligibility.js');
 const { availabilityFor } = require('./lib/product-availability.cjs');
+const { organizationSchema } = require('./lib/business-profile.cjs');
 const pricing = require('./display-pricing.js');
 const documentation = new Map(documentationPages.map(page => [page.route, page]));
 const collections = new Map(collectionPages.map(page => [page.route, page]));
@@ -240,11 +241,7 @@ function productSchema(product, canonical, currency, imageForVariant, brand) {
 }
 
 function siteSchema(site, home, searchRoute) {
-  const organization = {
-    '@type': 'Organization', '@id': home + '#organization', name: site.name, url: home,
-    description: pages['/'][1],
-    logo: home + 'apple-touch-icon-pure.png', email: site.support.email
-  };
+  const organization = organizationSchema(site);
   const website = {'@type': 'WebSite', '@id': home + '#website', name: site.name, alternateName: new URL(home).hostname, url: home, publisher: {'@id': organization['@id']}};
   if (searchRoute) website.potentialAction = {
     '@type': 'SearchAction', target: {'@type': 'EntryPoint', urlTemplate: home + 'shop/browse?q={search_term_string}'},
@@ -331,6 +328,7 @@ function buildHeadSEO(out, site) {
         name: title, description,
         about: {'@type': 'Organization', '@id': origin + '/#organization', name: site.name, url: origin + '/'}
       });
+      if (['/about','/refund-policy'].includes(route)) graph.push(organizationSchema(site));
       if (route === '/local') {
         const business = localBusinessSchema(site);
         if (business) graph.push(business);

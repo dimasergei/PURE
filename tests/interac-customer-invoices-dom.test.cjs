@@ -26,11 +26,19 @@ function fixture({record=invoice(),acceptError=null,allInvoices=null}={}){
  return{dom,w,root,requests,auth,async open(){await w.DirectCheckout.orders(root,auth,{});}};
 }
 
+function assertCadTotal(root){
+ const details=root.querySelector('.dc-interac-invoice');
+ assert.equal(details.querySelector('h3').textContent,'Order total');
+ assert.equal(details.querySelector('.dc-due').textContent,'Total$297.19');
+ assert.equal(details.querySelector('[data-usd-cents]'),null,'Issued CAD charges retain their exact amount');
+ assert.doesNotMatch(details.querySelector('.dc-totals').textContent,/CAD|CA\$|C\$/);
+}
+
 test('new accepted CAD order immediately shows saved Interac details and reference with no invoice or acceptance step',async()=>{
  const paymentReference='AP4444444444';
  const f=fixture({record:invoice({checkout_version:'interac-direct-cad-v1',status:'accepted',payment_snapshot:{...receiver,payment_reference:paymentReference}})});
  try{
-  await f.open();assert.match(f.root.textContent,/Order total · CAD/);assert.match(f.root.textContent,/Pay by Interac e-Transfer/);
+  await f.open();assertCadTotal(f.root);assert.match(f.root.textContent,/Pay by Interac e-Transfer/);
   assert.match(f.root.textContent,/Payee: PURE Fixture Receiver/);assert.match(f.root.textContent,/fixture-receiver@example\.test/);
   assert.match(f.root.textContent,new RegExp('Order reference: '+paymentReference));assert.doesNotMatch(f.root.textContent,/INV-|invoice|confirm your order|under review/i);
   assert.equal(f.root.querySelector('[name=confirm_cad_order]'),null);assert.equal(f.root.querySelector('.dc-clean-order-right span').textContent,'Awaiting Interac payment');
@@ -41,7 +49,7 @@ test('new accepted CAD order immediately shows saved Interac details and referen
 test('requested Interac invoice has no fake payable total or receiving instructions before staff review',async()=>{
  const f=fixture({record:invoice({status:'requested',currency:null,total_cents:null,pricing:null,payable:false,payment_snapshot:receiver})});
  try{
-  await f.open();assert.match(f.root.textContent,/CAD total pending/);assert.match(f.root.textContent,/No payment is due yet/);
+  await f.open();assert.match(f.root.textContent,/Total pending/);assert.match(f.root.textContent,/No payment is due yet/);
   assert.doesNotMatch(f.root.textContent,/\$0\.00|PURE Fixture Receiver|fixture-receiver@example\.test|INV-/);
   assert.equal(f.root.querySelector('button'),null);assert.equal(f.requests.filter(r=>r.body).length,0);
  }finally{f.dom.window.close();}
@@ -50,7 +58,7 @@ test('requested Interac invoice has no fake payable total or receiving instructi
 test('canceled or refunded requests without an issued amount do not display a false zero-dollar invoice',async()=>{
  for(const status of ['void','refunded']){
   const f=fixture({record:invoice({status,currency:null,total_cents:null,pricing:null,payable:false})});
-  try{await f.open();assert.match(f.root.textContent,/CAD total unavailable/);assert.match(f.root.textContent,/No payment is due/);assert.doesNotMatch(f.root.textContent,/\$0\.00/);}
+  try{await f.open();assert.match(f.root.textContent,/Total unavailable/);assert.match(f.root.textContent,/No payment is due/);assert.doesNotMatch(f.root.textContent,/\$0\.00/);}
   finally{f.dom.window.close();}
  }
 });
@@ -60,7 +68,7 @@ test('final CAD invoice shows the reviewed seller, tax basis, tax registrations,
  try{
   await f.open();assert.match(f.root.textContent,/Seller: PURE Fixture Company/);assert.match(f.root.textContent,/Tax treatment: Reviewed taxable supply in Ontario/);
   assert.match(f.root.textContent,/HST 13%: \$34\.19 · Registration \/ authority: 123456789RT0001/);
-  assert.match(f.root.textContent,/Order total · CAD/);
+  assertCadTotal(f.root);
   assert.doesNotMatch(f.root.textContent,/CA\$|C\$/);
   assert.match(f.root.textContent,/Fixture Carrier · Tracked/);assert.match(f.root.textContent,/customer handles import duties/);
   assert.doesNotMatch(f.root.textContent,/PRIVATE ROUTE REVIEW|PRIVATE QUOTE REFERENCE/);
@@ -83,13 +91,13 @@ test('final CAD acceptance uses the exact version and terms, then reveals instru
  // The issued fixture intentionally contains a snapshot to verify the UI still withholds it.
  const f=fixture({record:invoice({payment_snapshot:receiver})});
  try{
-  await f.open();assert.match(f.root.textContent,/Order total · CAD/);assert.match(f.root.textContent,/Total \(CAD\)\$297\.19/);
+  await f.open();assertCadTotal(f.root);assert.match(f.root.textContent,/Total\$297\.19/);
   assert.equal(f.root.querySelector('.dc-interac-invoice [data-usd-cents]'),null,'Issued CAD charges are not display-converted');
   assert.doesNotMatch(f.root.textContent,/CA\$|C\$/);
-  assert.match(f.root.textContent,/1 USD = 1\.4 CAD/);assert.match(f.root.textContent,/Payment deadline/);
+  assert.doesNotMatch(f.root.querySelector('.dc-interac-invoice').textContent,/1 USD =/);assert.match(f.root.textContent,/Payment deadline/);
   assert.doesNotMatch(f.root.textContent,/PURE Fixture Receiver|fixture-receiver@example\.test|INV-/);
   const button=f.root.querySelector('.dc-interac-invoice button');
-  await button.onclick();assert.equal(f.requests.filter(r=>r.body).length,0);assert.match(f.root.textContent,/Confirm the final CAD amount first/);
+  await button.onclick();assert.equal(f.requests.filter(r=>r.body).length,0);assert.match(f.root.textContent,/Confirm the final amount first/);
   f.root.querySelector('[name=confirm_cad_order]').checked=true;await button.onclick();
   const post=f.requests.find(r=>r.body);assert.match(post.url,/commerce=customer$/);
   assert.deepEqual(post.body,{action:'accept',id,version:2,terms_version:'fixture-commercial-terms',consent:true});
@@ -135,7 +143,7 @@ test('account overview omits summary and shortcut tiles while retaining orders, 
   assert.ok(f.root.querySelector('#rewards-and-credit'));
   assert.ok(f.root.querySelector('a[href="/account/requests"]'));
   const totals=Array.from(f.root.querySelectorAll('tbody tr'),row=>row.lastElementChild.textContent);
-  assert.deepEqual(totals,['$100.00 USD','$297.19 CAD','CAD order total pending']);
+  assert.deepEqual(totals,['$100.00 USD','$297.19','Order total pending']);
   assert.equal(f.root.querySelector('tbody [data-usd-cents]'),null,'Historical orders retain their exact financial currency');
  }finally{f.dom.window.close();}
 });

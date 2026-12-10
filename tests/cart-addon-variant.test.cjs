@@ -2,6 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom');
 const displayLocaleResponse=require('./display-locale-fixture.cjs');
+const pricing=require('../display-pricing.js');
 function installLocale(w,country='US'){
  const fetch=w.fetch;
  w.fetch=(url,options)=>{
@@ -30,7 +31,10 @@ function fixture(t,{items=[line(compound)],products=[compound,solution,largerSol
   if(url.endsWith('checkout=public'))return {ok:true,json:async()=>({methods:[],delivery_options:[]})};
   requests.push(JSON.parse(options.body));
   if(unavailable)return {ok:false,status:503,json:async()=>({error:'Quote unavailable'})};
-  return {ok:true,json:async()=>({subtotal_cents:5000,total_cents:6195,partner_offer_pending:partnerPending,pricing:{bundled_items:bundled,delivery:{shipping_cents:1195}}})};
+  const currency=displayCountry==='US'?'USD':'CAD';
+  const lines=items.map(item=>({id:item.id,size:item.size,qty:item.qty,gross_cents:(currency==='CAD'?pricing.cadCents(Math.round(item.price*100)):Math.round(item.price*100))*item.qty}));
+  const subtotal=lines.reduce((sum,item)=>sum+item.gross_cents,0);
+  return {ok:true,json:async()=>({currency,subtotal_cents:subtotal,total_cents:subtotal+1195,partner_offer_pending:partnerPending,pricing:{lines,bundled_items:bundled,delivery:{shipping_cents:1195}}})};
  };
  installLocale(w,displayCountry);
  w.eval(cartSource);
@@ -49,6 +53,8 @@ test('cart lists optional supply sizes with their catalog price and existing add
  assert.match(panel.textContent,/Reconstitution SolutionExtra 3 mL vial \$14\.95/);
  assert.equal(panel.querySelector('[data-action="add"][data-id="bac-3"][data-size="3 mL"]').textContent,'Add to cart');
  assert.deepEqual(f.requests.map(request=>request.items),[[{id:'compound',size:'5mg',qty:1}]]);
+ assert.equal(f.root.querySelector('.nlc-proceed [data-cart-quote-currency]').dataset.cartQuoteCurrency,'USD');
+ assert.equal(f.root.querySelector('.nlc-proceed [data-cart-quote-cents]').textContent,'$61.95');
  assert.match(store,/addItems\(\[\{id,size:button\.dataset\.size,qty\}\]\)/);
 });
 
@@ -84,4 +90,7 @@ test('default Canadian add-on prices convert the catalog USD basis without chang
  assert.equal(solution.variants[0].price,14.95);assert.equal(largerSolution.variants[0].price,21.95);
  assert.deepEqual(f.requests[0].items,[{id:'compound',size:'5mg',qty:1}]);
  assert.equal(f.requests[0].country,'CA');
+ const total=f.root.querySelector('.nlc-proceed [data-cart-quote-currency]');
+ assert.equal(total.dataset.cartQuoteCurrency,'CAD');
+ assert.equal(total.textContent,'$83.14','the native CAD quote is shown once, without another FX conversion');
 });

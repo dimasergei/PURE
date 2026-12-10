@@ -8,12 +8,14 @@ const manifest=require('../assets/products-pure/manifest.json');
 const {publicPriceMarkup}=require('../lib/public-price-markup.cjs');
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const productImages=new Map(manifest.map(row=>[row.product_id+':'+row.size,'/'+row.file]));
+const documentedPairBlends=new Set(['bpc-tb-500','cjc-ipamorelin','tesa-ipa','semax-selank']);
+const isListedBlend=product=>product.premixed_blend===true||documentedPairBlends.has(product.id)&&/\bPremixed\b/.test(product.blurb)&&/Mass is listed per component\./.test(product.blurb);
 
 const collectionPages=[{
  route:'/collections/peptide-blends',
  title:'Research Peptide Blends in Canada',
- description:'Compare PURE premixed research blends by listed component mass, total vial mass, strength and price. Explore Wolverine, GLOW and KLOW with product documentation.',
- productIds:catalog.filter(product=>product.premixed_blend===true).map(product=>product.id)
+ description:'Compare PURE premixed research blends by listed components, total vial mass, strength and price, with product details and available testing documents.',
+ productIds:catalog.filter(isListedBlend).map(product=>product.id)
 }];
 
 const styles=`
@@ -25,9 +27,9 @@ const styles=`
 `;
 
 function massLabel(product,variant){
- // Slash-separated strengths are explicitly described as per-component mass
- // in Wolverine's catalog record. Other trade names do not define a formula.
- if(product.id==='bpc-tb-500'){
+ // Only these catalog records explicitly define slash-separated strengths as
+ // per-component mass. A blend name alone never supplies a component ratio.
+ if(documentedPairBlends.has(product.id)&&/Mass is listed per component\./.test(product.blurb)){
   const parts=variant.size.split('/');
   if(parts.length===2&&parts.every(part=>/^\d+(?:\.\d+)?mg$/.test(part))){
    const total=parts.reduce((sum,part)=>sum+Number.parseFloat(part),0);
@@ -65,12 +67,12 @@ function buildCollections(out,site){
  const currency=(site.currency?.defaultDisplay||'CAD').toUpperCase();
  for(const page of collectionPages){
   const products=page.productIds.map(id=>catalog.find(product=>product.id===id));
-  if(products.length<2||products.some(product=>!product||product.premixed_blend!==true))throw Error('The blend collection requires distinct catalogued premixed products.');
+  if(products.length<2||products.some(product=>!product||!isListedBlend(product)))throw Error('The blend collection requires distinct catalogued premixed products.');
   const dom=new JSDOM(shell),doc=dom.window.document;
   const previous=doc.querySelector('main');
   if(!previous)throw Error('Missing static page shell for blend collection.');
   const main=doc.createElement('main');main.id='pure-collection-main';main.className='ap-container pure-collection-main';main.setAttribute('aria-labelledby','pure-collection-title');
-  main.innerHTML='<header class="pure-collection-intro"><nav class="pure-collection-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><a href="/shop">Research catalogue</a><span aria-current="page">Peptide blends</span></nav><h1 id="pure-collection-title">'+escape(page.title)+'</h1><p>Compare premixed research blends by their listed components, strength and price per vial. This collection contains '+products.length+' blend products from the PURE catalogue.</p><p>Wolverine lists BPC-157 and TB-500 mass per component. GLOW and KLOW list total vial mass; their listings do not specify the mass of each component. Review the exact product and its documentation before comparing formulations.</p><p>'+escape(site.ruo||'Laboratory research only. Not for human or animal use.')+'</p></header><div class="pure-blend-grid">'+products.map((product,index)=>renderCard(product,index,currency)).join('')+'</div><section class="pure-blend-guide" aria-labelledby="pure-blend-compare"><h2 id="pure-blend-compare">Compare the components, not just total mass</h2><ul><li>A label of 5mg/5mg describes two component masses. In the Wolverine listing, these sum to 10mg per vial.</li><li>A 70mg or 80mg total does not state how that mass is divided. Ask for the component identities and amounts when the listing does not supply them.</li><li>Match the product name, strength and lot on the report to the material being supplied. A report for a supplier sample does not establish a match to a fulfilled lot.</li></ul><p>Read the <a href="/research-documentation/glow-vs-klow">GLOW and KLOW comparison</a> for the distinction between a blend name and a specific formulation, or review <a href="/research-documentation/reading-a-coa">how to read a certificate of analysis</a>.</p><p>Prices are per listed vial. Shipping and applicable taxes are calculated at checkout. For local availability or a particular report, <a href="/contact">contact PURE with the product and strength</a>.</p><nav class="pure-blend-next" aria-label="Ordering and documentation"><a href="/shop">Full research catalogue</a><a href="/bulk-orders">Bulk ordering terms</a><a href="/local">Waterloo pickup and delivery</a><a href="/coas">Testing reports</a></nav></section>';
+  main.innerHTML='<header class="pure-collection-intro"><nav class="pure-collection-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><a href="/shop">Research catalogue</a><span aria-current="page">Peptide blends</span></nav><h1 id="pure-collection-title">'+escape(page.title)+'</h1><p>Compare premixed research blends by their listed components, strength and price per vial. This collection contains '+products.length+' blend products from the PURE catalogue.</p><p>Wolverine, CJC/Ipamorelin, Tesa/IPA and Semax/Selank list mass per component. GLOW and KLOW list total vial mass; their listings do not specify the mass of each component. Review the exact product and its documentation before comparing formulations.</p><p>'+escape(site.ruo||'Laboratory research only. Not for human or animal use.')+'</p></header><div class="pure-blend-grid">'+products.map((product,index)=>renderCard(product,index,currency)).join('')+'</div><section class="pure-blend-guide" aria-labelledby="pure-blend-compare"><h2 id="pure-blend-compare">Compare the components, not just total mass</h2><ul><li>A label of 5mg/5mg describes two component masses. In the Wolverine listing, these sum to 10mg per vial.</li><li>A 70mg or 80mg total does not state how that mass is divided. Ask for the component identities and amounts when the listing does not supply them.</li><li>Match the product name, strength and lot on the report to the material being supplied. A report for a supplier sample does not establish a match to a fulfilled lot.</li></ul><p>Read the <a href="/research-documentation/glow-vs-klow">GLOW and KLOW comparison</a> for the distinction between a blend name and a specific formulation, or review <a href="/research-documentation/reading-a-coa">how to read a certificate of analysis</a>.</p><p>Prices are per listed vial. Shipping and applicable taxes are calculated at checkout. For local availability or a particular report, <a href="/contact">contact PURE with the product and strength</a>.</p><nav class="pure-blend-next" aria-label="Ordering and documentation"><a href="/shop">Full research catalogue</a><a href="/bulk-orders">Bulk ordering terms</a><a href="/local">Waterloo pickup and delivery</a><a href="/coas">Testing reports</a></nav></section>';
   previous.replaceWith(main);doc.body.classList.remove('pure-policy-page');doc.body.classList.add('pure-collection-page');
   for(const link of doc.querySelectorAll('a[href="#pure-policy-main"],a[href="#ap-main"]'))link.setAttribute('href','#pure-collection-main');
   for(const tag of doc.head.querySelectorAll('meta[name="description"],meta[name="robots"],link[rel="canonical"],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]'))tag.remove();

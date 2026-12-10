@@ -6,9 +6,11 @@ const user={id:'test-user',email:'researcher@example.test',user_metadata:{full_n
 const auth={auth:{getSession:async()=>({data:{session:{access_token:'fixture-token-not-real'}}})}};
 const orderId='80000000-0000-4000-8000-000000000001';
 const quote={quote:'quote-fixture',subtotal_cents:5100,discount_cents:0,shipping_cents:1495,tax_cents:0,points_redeemed:0,credit_redeemed_cents:0,earned_points:0,total_cents:6595,currency:'USD',pricing:{lines:[],shipping_note:'US delivery'}};
-const checkoutMethod={id:'80000000-0000-4000-8000-000000000002',kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA'],label:'Card',sale_scope:'goods'};
+const checkoutMethod={id:'80000000-0000-4000-8000-000000000002',kind:'hosted_link',native_provider:'rampex',rampex_provider:'hosted',currency:'USD',countries:['US','CA'],label:'Card',sale_scope:'goods'};
 function fixture(payResult){
  const logs=[],wConsole=new VirtualConsole(),dom=new JSDOM('<main id="root"></main>',{url:'https://altapurelabs.test/checkout',runScripts:'outside-only',virtualConsole:wConsole}),w=dom.window;
+ // Rampex is a USD-only route. Shipping to the US alone does not establish a US visit.
+ w.AltaLocale={country:'US',countryReady:Promise.resolve()};
  w.TextEncoder=TextEncoder;Object.defineProperty(w.crypto,'randomUUID',{value:()=>orderId});Object.defineProperty(w.crypto,'subtle',{value:crypto.subtle});w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.AltaStore={cart:[{id:'bpc',name:'BPC-157',size:'5mg',qty:1,price:51}],product:()=>({}),image:()=>'/image.png'};
  const data={config:require('../config/checkout.json'),delivery_options:require('../config/delivery-options.json'),capabilities:{card:false,apple_pay:false,google_pay:false},terms:{...require('../config/launch-commercial-terms.json'),conversion:require('../config/conversion.json')},methods:[checkoutMethod],membership:null,balances:{points:200,credit_cents:500},events:[]};

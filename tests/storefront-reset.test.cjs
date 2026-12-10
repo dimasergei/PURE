@@ -337,7 +337,8 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   const draft=()=>w.AltaStore.read('ap-bulk-draft-v2',[]);
   const regularCart=JSON.stringify(w.AltaStore.cart),storedCart=w.localStorage.getItem('pp-cart');
   const summaryNode=()=>d.querySelector('#ap-bulk-summary');
-  const format=value=>displayPricing.formatUsdCents(Math.round(value*100));
+  const format=cents=>displayPricing.formatCadCents(cents);
+  const unit=variant=>displayPricing.cadCents(Math.round(bulkPrice(variant)*100));
   const summary=()=>d.querySelector('.nl-bulk-estimate-total strong').textContent;
   const bulkPrice=variant=>variant.bulk_price??variant.price;
   const search=d.querySelector('#ap-bulk-query');let scrollRequests=0;
@@ -358,11 +359,11 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   let card=d.querySelector('[data-bulk-product]');assert.ok(card);
   const id=card.dataset.bulkProduct,p=w.AltaStore.product(id),first=p.variants[0],second=p.variants[1];assert.ok(second);
   card.querySelector('[data-action="bulk-qty"][data-delta="1"]').click();
-  assert.equal(draft()[0].qty,1);assert.equal(summary(),format(bulkPrice(first)));
+  assert.equal(draft()[0].qty,1);assert.equal(summary(),format(unit(first)));
   assert.equal(summaryNode().dataset.empty,'false');assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-line').length,1);
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
-  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(bulkPrice(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
+  assert.equal(draft()[0].qty,11);assert.equal(summary(),format(unit(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
   assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Total');
   assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
   assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
@@ -370,7 +371,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
   assert.doesNotMatch(summaryNode().textContent,/Your regular cart stays saved separately|U\.S\. orders after dispatch|Strengths of each product count together/);
   let input=card.querySelector('[data-bulk-id]');input.value='100';input.dispatchEvent(new w.Event('input',{bubbles:true}));
-  assert.equal(draft()[0].qty,100);assert.equal(summary(),format(bulkPrice(first)*100));
+  assert.equal(draft()[0].qty,100);assert.equal(summary(),format(unit(first)*100));
   assert.equal(card.querySelector('[data-delta="1"]').disabled,true);
   const adjacentCard=card.nextElementSibling;
   card.querySelector('[data-action="bulk-size"][data-size="'+second.size+'"]').click();
@@ -378,9 +379,9 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(card.nextElementSibling,adjacentCard,'switching strength does not replace other cards');
   assert.equal(d.activeElement,card.querySelector('[data-action="bulk-size"][aria-pressed="true"]'));
   assert.equal(card.querySelector('[data-bulk-id]').value,'0');
-  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] del').textContent,format(bulkPrice(second)));
+  assert.equal(card.querySelector('[data-action="bulk-size"][aria-pressed="true"] del').textContent,format(unit(second)));
   card.querySelector('[data-delta="1"]').click();
-  assert.equal(draft().length,2);assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)));
+  assert.equal(draft().length,2);assert.equal(summary(),format(unit(first)*100+unit(second)));
   input=card.querySelector('[data-bulk-id]');input.value='101';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(input.checkValidity(),false);assert.equal(draft().find(x=>x.size===second.size).qty,1);
   input.value='1';input.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -388,7 +389,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   otherCard.querySelector('[data-action="bulk-qty"][data-delta="1"]').click();
   assert.equal(draft().length,3);assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product').length,2);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-line').length,3);
-  assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)+bulkPrice(otherVariant)));
+  assert.equal(summary(),format(unit(first)*100+unit(second)+unit(otherVariant)));
   search.value='definitely-no-matching-product';search.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.match(d.querySelector('#ap-bulk-rows').textContent,/No matching products/);assert.equal(draft().length,3);
   search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -401,9 +402,9 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   };
   remove(other.id,otherVariant.size);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product').length,1);
-  assert.equal(draft().length,2);assert.equal(summary(),format(bulkPrice(first)*100+bulkPrice(second)));
+  assert.equal(draft().length,2);assert.equal(summary(),format(unit(first)*100+unit(second)));
   remove(id,second.size);
-  assert.equal(summaryNode().dataset.empty,'false');assert.equal(draft().length,1);assert.equal(summary(),format(bulkPrice(first)*100));
+  assert.equal(summaryNode().dataset.empty,'false');assert.equal(draft().length,1);assert.equal(summary(),format(unit(first)*100));
   remove(id,first.size);
   assert.equal(summaryNode().dataset.empty,'true');assert.equal(draft().length,0);assert.equal(summary(),format(0));assert.equal(summaryNode().querySelector('.nl-bulk-tier-savings'),null);
   assert.equal(summaryNode().querySelectorAll('.nl-bulk-menu-product,.nl-bulk-menu-line').length,0);

@@ -12,14 +12,15 @@ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 function fixture(search='',fail=false){
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',error=>errors.push(error.message));
  const dom=new JSDOM('<!doctype html><html><head><title>Testing reports | PURE</title><link rel="canonical" href="https://getpurelabs.com/coas"></head><body><main id="ap-main">'+coaStaticContent(catalog,reports)+'</main></body></html>',{url:'https://getpurelabs.com/coas'+search,runScripts:'outside-only',virtualConsole:vc});
- const w=dom.window,d=w.document;
+ const w=dom.window,d=w.document,scrolled=[];
+ w.HTMLElement.prototype.scrollIntoView=function(){scrolled.push(this.id);};
  w.fetch=async()=>{if(fail)throw Error('offline');return {ok:true,json:async()=>reports};};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  w.eval(fs.readFileSync('supplier-coas.js','utf8'));
  w.AltaStore={catalog,$:(q,scope=d)=>scope.querySelector(q),$$:(q,scope=d)=>[...scope.querySelectorAll(q)],esc:String,t:(_key,fallback)=>fallback,money:String,product:id=>catalog.find(p=>p.id===id),image:()=>'',heading:()=>'',read:(_key,fallback)=>fallback,normalizeLines:lines=>lines,route:()=>'/coas'};
  w.eval(fs.readFileSync('workspace-v2.js','utf8'));
- return {w,d,dom,errors,close(){assert.deepEqual(errors,[]);dom.window.close();}};
+ return {w,d,dom,errors,scrolled,close(){assert.deepEqual(errors,[]);dom.window.close();}};
 }
 
 test('all valid report records and original document links exist before JavaScript',()=>{
@@ -63,6 +64,22 @@ test('a product-strength deep link filters the initially published report set',a
   assert.equal(f.d.getElementById('ap-coa-product').value,'bpc-157');
   assert.equal(f.d.getElementById('ap-coa-size').value,'10mg');
   assert.equal(f.d.querySelectorAll('article.ap-coa-card').length,selectReports(reports.reports,{product:'bpc-157',size:'10mg'}).length);
+ }finally{f.close();}
+});
+
+test('a report fragment remains a real target after strength filtering and scrolls once',async()=>{
+ const record=selectReports(reports.reports,{product:'bpc-157',size:'10mg'})[0],id='report-'+record.id;
+ const f=fixture('?product=bpc-157&size=10mg#'+encodeURIComponent(id));
+ try{
+  await settle();
+  const row=f.d.getElementById(id);
+  assert.ok(row?.matches('article.ap-coa-card'));
+  assert.match(row.textContent,/BPC-157 · 10mg/);
+  assert.deepEqual(f.scrolled,[id]);
+  const query=f.d.getElementById('ap-coa-query');query.value=record.report_id;query.dispatchEvent(new f.w.Event('input',{bubbles:true}));await settle();
+  assert.ok(f.d.getElementById(id));assert.deepEqual(f.scrolled,[id],'manual filter changes do not steal the scroll position');
+  f.d.getElementById('ap-coa-reset').click();await settle();
+  assert.ok(f.d.getElementById(id));assert.deepEqual(f.scrolled,[id]);
  }finally{f.close();}
 });
 

@@ -15,7 +15,7 @@ function fixture(authorized=false,country='US'){
   if(String(url).includes('checkout=public'))return{ok:true,json:async()=>({methods:authorized?[{id:'method-1',native_provider:'nmi',kind:'card'}]:[{id:'rampex-1',native_provider:'rampex',rampex_provider:'hosted',countries:['US','CA'],kind:'hosted_link'}],delivery_options:[{id:'protection',kind:'extra',enabled:true,price_cents:500}],nmi:authorized?{ready:true,method_id:'method-1',wallets:{apple:true,google:true}}:null})};
   const b=JSON.parse(options.body);
   const protectedFee=b.delivery.extras.includes('protection')?500:0;
-  return{ok:true,json:async()=>({subtotal_cents:10000,discount_cents:b.coupon==='FIXTURE15'?1500:0,total_cents:11495+protectedFee-(b.coupon==='FIXTURE15'?1500:0),free_shipping_threshold_cents:15000,free_shipping_remaining_cents:5000+(b.coupon==='FIXTURE15'?1500:0),pricing:{coupon_code:b.coupon==='FIXTURE15'?'FIXTURE15':null,delivery:{shipping_cents:1495,extras:protectedFee?[{id:'protection',label:'Shipping Protection',amount_cents:500}]:[]}}})};
+  return{ok:true,json:async()=>({currency:'USD',subtotal_cents:10000,discount_cents:b.coupon==='FIXTURE15'?1500:0,total_cents:11495+protectedFee-(b.coupon==='FIXTURE15'?1500:0),free_shipping_threshold_cents:15000,free_shipping_remaining_cents:5000+(b.coupon==='FIXTURE15'?1500:0),pricing:{lines:[{id:'compound',size:'5mg',qty:2,gross_cents:10000}],coupon_code:b.coupon==='FIXTURE15'?'FIXTURE15':null,coupon_discount_cents:b.coupon==='FIXTURE15'?1500:0,delivery:{shipping_cents:1495,extras:protectedFee?[{id:'protection',label:'Shipping Protection',amount_cents:500}]:[]}}})};
  };
  // Layout cases represent a detected US visitor; shipping eligibility remains independent.
  displayLocaleResponse.install(w);
@@ -47,6 +47,8 @@ test('cart has editable rows, coupon, protection and wallet shortcuts to reviewe
   assert.equal(f.cart.querySelectorAll('[data-nlc-wallet]').length,2);
   for(const wallet of ['apple','google']){const link=f.cart.querySelector('[data-nlc-wallet='+wallet+']');assert.equal(link.getAttribute('href'),'/checkout?wallet='+wallet);assert.equal(link.getAttribute('aria-disabled'),'false');}
   assert.ok(f.cart.textContent.includes('$119.95'));
+  assert.equal(f.cart.querySelector('.nlc-proceed [data-cart-quote-currency]').dataset.cartQuoteCurrency,'USD');
+  assert.doesNotMatch(f.cart.querySelector('[data-nlc-cart-totals]').textContent,/Calculating|unavailable/);
   assert.equal(f.requests.find(x=>String(x.url).includes('checkout=cart')).body.method_id,null);
   f.cart.querySelector('[name=nlc_coupon]').value='FIXTURE15';
   f.cart.querySelector('[data-nlc-apply]').click();await wait();
@@ -78,6 +80,7 @@ test('an already-open cart follows a checkout protection opt-out on its next quo
   f.cart.querySelector('[data-nlc-remove-coupon]').click();await wait();
   assert.deepEqual(f.requests.at(-1).body.delivery.extras,['protection']);
   assert.ok(f.cart.querySelector('.nlc-protection-static'));
+  assert.equal(f.cart.querySelector('.nlc-proceed [data-cart-quote-currency]').dataset.cartQuoteCurrency,'USD','delivery country does not override the detected visitor currency');
  }finally{f.dom.window.close();}
 });
 

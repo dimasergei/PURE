@@ -48,7 +48,7 @@ test('COA page preserves branded styles, search and honest empty state',()=>{
  const supplier=fs.readFileSync(path.join(root,'supplier-coas.js'),'utf8');
  const js=fs.readFileSync(path.join(root,'coa-library.js'),'utf8');
  assert.match(shell,/href="\/supplier-coas\.css"/);
- assert.match(storefront,/href="\/research-use-policy\.html"/);
+ assert.match(storefront,/href="\/research-use-policy"/);
  assert.match(page,/id="ap-coa-query" type="search"/);
  assert.match(page,/id="ap-supplier-references"/);
  assert.match(supplier,/No COA report matches these filters/);

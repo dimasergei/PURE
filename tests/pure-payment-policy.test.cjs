@@ -24,19 +24,25 @@ function dbMock(methods=[card,cryptoMethod,stripe,bank]){
   const q={select(){return q;},eq(){return q;},in(){return q;},is(){return q;},lte(){return q;},gt(){return q;},order(){return q;},limit(){return q;},maybeSingle(){return q;},then(resolve,reject){return Promise.resolve({data:result}).then(resolve,reject);}};return q;
  },rpc:async(name,args)=>{calls.push({name,args});return{data:{id:args.p_data?.id,status:'accepted'}};}};
 }
-async function request(body,params='',signed=true,db=dbMock(),overrides={}){
+async function request(body,params='',signed=true,db=dbMock(),overrides={},country='US'){
  const response={statusCode:200,setHeader(){},status(value){this.statusCode=value;return this;},json(value){this.body=value;return this;}};
- await checkout.handle({method:body?'POST':'GET',headers:{origin:env.SITE_URL,'content-type':'application/json',...(signed?{authorization:'Bearer fixture-auth-token-long-enough'}:{})},body},response,new URLSearchParams(params),{env:{...env,...overrides},db,catalog,shippingFx:shippingFixture.resolver,rateLimit:async()=>{}});
+ await checkout.handle({method:body?'POST':'GET',headers:{origin:env.SITE_URL,'content-type':'application/json',...(country?{'x-vercel-ip-country':country}:{}),...(signed?{authorization:'Bearer fixture-auth-token-long-enough'}:{})},body},response,new URLSearchParams(params),{env:{...env,...overrides},db,catalog,shippingFx:shippingFixture.resolver,rateLimit:async()=>{}});
  return {response,db};
 }
-test('only ready hosted Card and configured Crypto are offered; historical Stripe/bank stay out of new checkout',async()=>{
- const db=dbMock(),methods=await checkout.methods(db,env,'CA');
+test('detected US checkout offers ready hosted Card and configured Crypto without historical Stripe or bank routes',async()=>{
+ const db=dbMock(),methods=await checkout.methods(db,env,'CA','USD');
  assert.deepEqual(methods.map(m=>m.id),[card.id,cryptoMethod.id]);
  assert.deepEqual((await checkout.methods(db,env,'GB')).map(m=>m.id),[]);
  const {response}=await request(null,'checkout=public',false,db,{POLYGON_USDC_ENABLED:'false'});
  assert.equal(response.statusCode,200);assert.deepEqual(response.body.methods.map(m=>m.label),['Card']);
  assert.deepEqual(response.body.payment_options.map(m=>[m.key,m.status]),[['card','available'],['crypto','setup_pending'],['interac','setup_pending']]);
  assert.equal(response.body.capabilities.apple_pay,false);assert.equal(response.body.capabilities.google_pay,false);
+ for(const country of ['CA',null]){
+  const {response:cad}=await request(null,'checkout=public',false,db,{},country);
+  assert.equal(cad.statusCode,200);assert.equal(cad.body.config.currency,'CAD');
+  assert.deepEqual(cad.body.methods,[],'USD-only providers must not be relabeled as CAD routes');
+  assert.ok(cad.body.payment_options.every(option=>option.status==='setup_pending'));
+ }
  for(const old of [stripe,bank]){const {response,db}=await request({...body(old),action:'quote'});assert.equal(response.statusCode,409);assert.equal(db.calls.length,0);}
 });
 test('direct crypto gives 5% of merchandise; card conversion receives no crypto discount',async()=>{

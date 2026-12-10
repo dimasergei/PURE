@@ -52,15 +52,15 @@ test('repeatable public build publishes restored program routes and assets while
   for(const name of retiredPages)fs.writeFileSync(path.join(tmp,name),'retired-fixture');
   for(const name of retiredArtwork)assert.equal(fs.existsSync(path.join(root,name)),false,name+' was retired from source');
   for(let run=0;run<2;run++)for(const script of ['install-store.cjs','site-build.cjs','operations-build.cjs']){
-   const result=spawnSync(process.execPath,[script],{cwd:tmp,encoding:'utf8'});assert.equal(result.status,0,script+': '+result.stderr);
+   const result=spawnSync(process.execPath,[script],{cwd:tmp,encoding:'utf8',env:{...process.env,NODE_PATH:path.join(root,'node_modules')}});assert.equal(result.status,0,script+': '+result.stderr);
   }
   const output=path.join(tmp,'public-build');
   assert.ok(fs.existsSync(path.join(output,'admin-operations.html')));
   const productHtml=fs.readFileSync(path.join(output,'product','bpc-157.html'),'utf8');
   assert.match(productHtml,/<title>BPC-157 Research Peptide \| PURE Canada<\/title>/);
   assert.match(productHtml,/data-product-static/);
-  assert.match(productHtml,/<caption>Catalog prices per unit in <span data-display-currency="code">CAD<\/span><\/caption>/);
-  assert.match(productHtml,/data-usd-cents="2454"[^>]*aria-label="\$34\.94 CAD"><span class="pure-price-value">\$34\.94<\/span>/);
+  assert.match(productHtml,/<caption>Catalog prices per unit<\/caption>/);
+  assert.match(productHtml,/data-usd-cents="2454"[^>]*><span class="pure-price-value">\$34\.94<\/span>/);
   assert.match(productHtml,/rel="canonical" href="https:\/\/getpurelabs.com\/product\/bpc-157"/);
   assert.match(productHtml,/application\/ld\+json/);assert.doesNotMatch(productHtml,/AggregateRating/);
   for(const dir of ['lib','api','supabase','tests','config','docs','.github','node_modules'])assert.equal(fs.existsSync(path.join(output,dir)),false,dir+' must not be public');

@@ -5,8 +5,9 @@ const fs = require('node:fs');
 const {JSDOM,VirtualConsole} = require('jsdom');
 const config = require('../config/conversion.json');
 const auth = {auth:{getSession:async()=>({data:{session:{access_token:'fixture_account_token_123456'}}})}};
-function setup(payload,{ok=true}={}) {
+function setup(payload,{ok=true,country='CA'}={}) {
   const dom = new JSDOM('<main id="root"></main>',{url:'https://pure.example/account/membership',runScripts:'outside-only'}),w=dom.window,calls=[];
+  w.AltaLocale={country};
   w.fetch=async(url,options)=>{calls.push({url,options});return {ok,json:async()=>payload};};
   w.eval(fs.readFileSync('membership-experience.js','utf8'));
   w.eval(fs.readFileSync('conversion-ui.js','utf8'));
@@ -48,12 +49,14 @@ test('the membership summary starts collapsed and keeps its shop action availabl
   }finally{env.w.close();}
 });
 test('active BLACK account discloses credit qualification, BAC gift and priority',async()=>{
-  const env=setup({membership:{plan:'elite',expires_at:'2099-12-31T00:00:00Z'},terms:{conversion:config}});
+  for(const country of ['US','CA',null]){
+  const env=setup({membership:{plan:'elite',expires_at:'2099-12-31T00:00:00Z'},terms:{conversion:config}},{country});
   await env.w.ConversionUI.mountMembership(env.root,auth);
   const card=env.root.querySelector('.cv-member-black');
   assert.match(card.textContent,/PURE BLACK/);
   assert.match(card.textContent,/10%/);
-  assert.match(card.textContent,/\$50 monthly credit after a qualifying \$150\+ order/);
+  if(country==='US')assert.match(card.textContent,/\$50 monthly credit after a qualifying \$150\+ order/);
+  else{assert.match(card.textContent,/Monthly account credit after a qualifying order/);assert.doesNotMatch(card.textContent,/\$50 monthly credit|qualifying \$150/);}
   assert.doesNotMatch(card.textContent,/Issued once per UTC calendar month|before points or store credit/);
   const creditTerms=card.querySelector('.mx-benefit-footnote');assert.ok(creditTerms);
   assert.equal(creditTerms.getAttribute('href'),'/membership-terms.html#pure-black-credit');
@@ -62,6 +65,7 @@ test('active BLACK account discloses credit qualification, BAC gift and priority
   assert.match(card.textContent,/Reconstitution Solution 3mL with each eligible product order/);
   assert.match(card.textContent,/Priority order fulfillment/);
   env.dom.window.close();
+  }
 });
 test('pending membership is awaiting payment, suppresses duplicate purchase links, and grants no paid benefits',async()=>{
   const id='11111111-1111-4111-8111-111111111111';
@@ -151,7 +155,7 @@ test('account with no monthly invoices states that no plans exist',async()=>{
 
 test('monthly plan history displays verified account state and only permitted actions',async()=>{
   const terms='pure-monthly-invoice-v2';
-  const snapshot={kind:'builder',terms,total_cents:24000,request:{items:[
+  const snapshot={kind:'builder',terms,total_cents:24000,pricing:{currency:'CAD'},request:{items:[
     {id:'fixture',name:'<script>unsafe</script>',size:'5 mg',qty:4}
   ]}};
   const completed={id:'completed-plan',status:'completed',invoice_id:'second-invoice',snapshot,

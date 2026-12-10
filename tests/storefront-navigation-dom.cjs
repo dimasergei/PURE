@@ -4,7 +4,8 @@ const {JSDOM}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const dom=new JSDOM(read('public-build/index.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
 w.matchMedia=()=>({matches:true});w.eval(read('storefront-navigation.js'));
-const primaryLabels=['Products','Bulk Orders','Contact Us','Partner'];
+const primaryLabels=['Products','Testing','Local','Bulk Orders'];
+const mobileLabels=[...primaryLabels,'Research Guides','Contact Us','Partner'];
 const accountLabels=['Overview','Orders','Track','Profile'];
 const labels=(root,selector='a')=>[...root.querySelectorAll(selector)].map(node=>node.textContent);
 const nav=d.querySelector('#ap-nav'),panel=d.querySelector('#ap-account-menu');
@@ -50,7 +51,7 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
  const menu=d.getElementById('ap-mobile-menu'),toggle=d.querySelector('[aria-controls="ap-mobile-menu"]');
  assert.equal(menu.open,false,file);
  assert.equal(toggle.getAttribute('aria-expanded'),'false',file);
- assert.deepEqual(labels(menu.querySelector('nav')),primaryLabels,file);
+ assert.deepEqual(labels(menu.querySelector('nav')),mobileLabels,file);
  assert.deepEqual(labels(menu.querySelector('.ap-mobile-menu-account')),accountLabels,file);
  assert.ok(menu.querySelector('.ap-mobile-menu-account a[href="/track-order"]'),file);
  assert.equal(menu.querySelector('[data-currency-select]'),null,file);

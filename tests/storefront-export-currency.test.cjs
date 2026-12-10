@@ -48,7 +48,7 @@ test('unavailable non-CAD rates block export rather than labeling Canadian amoun
     assert.equal(result.files.length, 0);
     assert.equal(result.clicks.length, 0);
     assert.equal(result.notices.length, 1);
-    assert.match(result.notices[0], /selected currency.*unavailable/i);
+    assert.equal(result.notices[0], 'Prices are temporarily unavailable. Please try again shortly.');
   }
 });
 

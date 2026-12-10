@@ -9,7 +9,7 @@
  if(typeof module==='object'&&module.exports){module.exports={renderCoaShell};return;}
  const A=window.AltaStore;if(!A)return;
  let contactPage,partnerPage;
- const {$,$$,esc,t,money,product,image,heading}=A;
+ const {$,$$,esc,t,money,product,image,heading,bulkAmounts,bulkMoney}=A;
  const priceMarkup=(value,options={})=>A.priceMarkup?A.priceMarkup(value,options):esc(money(value));
  const bulkCatalog=A.catalog.filter(p=>!/\bneedles?\b/i.test(p.name));
  const bulkKey='ap-bulk-draft-v2';
@@ -32,13 +32,11 @@
  function bulkPage(){return heading('Bulk orders','Build a bigger order.<br>Keep the details simple.','Choose quantities across exact product sizes. Review a bulk-list estimate, export your list, or send a bulk quote request to the team.')+`<div class="ap-container ap-workspace-layout"><div><div class="ap-toolbar"><label class="ap-sr" for="ap-bulk-query">Search products or sizes</label><input id="ap-bulk-query" type="search" maxlength="120" value="${esc(bulkQuery)}" placeholder="Search products, sizes, or categories"></div><p class="ap-result-count">${A.catalog.reduce((n,p)=>n+p.variants.length,0)} exact product/size combinations · quantities stay saved on this device</p><div class="ap-bulk-table-wrap"><table class="ap-bulk-table"><thead><tr><th>Compound</th><th>Size</th><th>Bulk list price</th><th>Qty</th><th>Line total</th></tr></thead><tbody id="ap-bulk-rows"></tbody></table></div><section id="ap-bulk-inquiry" class="ap-panel" hidden style="margin-top:25px"><span class="ap-eyebrow">SEND YOUR SELECTIONS</span><h2>Request a bulk quote.</h2><p class="ap-fine">The selected products and quantities will be sent with your inquiry. Submission does not place an order.</p>${inquiryForm('bulk')}</section></div><aside class="ap-summary"><span class="ap-eyebrow">YOUR BULK REQUEST</span><h2>Every size.<br>Every quantity.</h2><div id="ap-bulk-summary"></div></aside></div>`;}
  function bulkUnits(id){return bulk.filter(x=>x.id===id).reduce((n,x)=>n+x.qty,0);}
  function bulkPriceInfo(price,units,qty){
-  const pricing=window.PureQuantityPricing;
   const minimum=10;
   // Preview a minimum order until this strength has a qualifying line.
   const count=units>=minimum&&qty ? qty : minimum;
-  const gross=Math.round(price*100)*count;
-  const discount=pricing?.bulkDiscountCents(gross,Math.max(units,minimum))??0;
-  return `<strong>${priceMarkup((gross-discount)/count/100)}<small> / unit</small></strong>${discount?`<del aria-label="Bulk list price">${priceMarkup(price)}</del>`:''}`;
+  const {unitCents,netCents,discountCents}=bulkAmounts(price,count,Math.max(units,minimum));
+  return `<strong>${bulkMoney(netCents,{divisor:count})}<small> / unit</small></strong>${discountCents?`<del aria-label="Bulk list price">${bulkMoney(unitCents)}</del>`:''}`;
  }
  function bulkImageBadge(qty){
   const rate=window.PureQuantityPricing?.bulkRate(qty)||0;
@@ -93,10 +91,11 @@
  }
  function bulkSummary(){
   const root=$('#ap-bulk-summary');if(!root)return;
-  const units=bulk.reduce((n,x)=>n+x.qty,0),subtotal=total(bulk),
+  const priced=bulk.map(x=>({...x,...bulkAmounts(x.price,x.qty,bulkUnits(x.id))}));
+  const units=bulk.reduce((n,x)=>n+x.qty,0),subtotal=priced.reduce((n,x)=>n+x.grossCents,0),
    canCheckout=units>0&&bulk.every(x=>bulkUnits(x.id)>=10),
-   tierSavingsCents=bulk.reduce((n,x)=>n+Math.round(Math.round(x.price*100)*x.qty*(window.PureQuantityPricing?.bulkRate(bulkUnits(x.id))||0)/10000),0),
-   tierNet=subtotal-tierSavingsCents/100,ids=[...new Set(bulk.map(x=>x.id))];
+   tierSavingsCents=priced.reduce((n,x)=>n+x.discountCents,0),
+   tierNet=subtotal-tierSavingsCents,ids=[...new Set(bulk.map(x=>x.id))];
   const rates=new Set(ids.map(id=>window.PureQuantityPricing?.bulkRate(bulkUnits(id))||0));
   for(const badge of $$('[data-bulk-threshold]')){
    const active=rates.has(Number(badge.dataset.bulkThreshold)===10?5000:6000);
@@ -105,25 +104,25 @@
   const focused=root.contains(document.activeElement)?document.activeElement:null;
   const listScroll=root.querySelector('.nl-bulk-summary-scroll')?.scrollTop||0;
   const barTitle=$('[data-bulk-bar-total]'),barDetail=$('[data-bulk-bar-detail]');
-  if(barTitle)barTitle.innerHTML=units?`${units} ${units===1?'unit':'units'} · ${priceMarkup(tierNet)}`:'Bulk order';
-  if(barDetail)barDetail.innerHTML=units?(tierSavingsCents?`You save ${priceMarkup(tierSavingsCents/100)} · View order`:'View order'):'10+ units per product · up to 60% off bulk list';
+  if(barTitle)barTitle.innerHTML=units?`${units} ${units===1?'unit':'units'} · ${bulkMoney(tierNet)}`:'Bulk order';
+  if(barDetail)barDetail.innerHTML=units?(tierSavingsCents?`You save ${bulkMoney(tierSavingsCents)} · View order`:'View order'):'10+ units per product · up to 60% off bulk list';
   root.dataset.empty=String(units===0);
-  const bulkList=priceMarkup(subtotal);
-  const savings=tierSavingsCents>0?`<div class="nl-bulk-tier-savings"><span>Bulk savings</span><strong>−${priceMarkup(tierSavingsCents/100)}</strong></div>`:'';
+  const bulkList=bulkMoney(subtotal);
+  const savings=tierSavingsCents>0?`<div class="nl-bulk-tier-savings"><span>Bulk savings</span><strong>−${bulkMoney(tierSavingsCents)}</strong></div>`:'';
   const shipping=canCheckout?'<div class="nl-bulk-included-shipping"><span>Free 2-Day Express Shipping</span><strong>FREE</strong></div>':'';
   const selection=ids.length?ids.map(id=>{
-   const p=product(id),lines=bulk.filter(x=>x.id===id),count=bulkUnits(id);
+   const p=product(id),lines=priced.filter(x=>x.id===id),count=bulkUnits(id);
    const rate=window.PureQuantityPricing?.bulkRate(count)||0;
    const lineItems=lines.map((x,index)=>{
-    const gross=Math.round(x.price*100)*x.qty,saved=Math.round(gross*rate/10000),net=(gross-saved)/100;
+    const gross=x.grossCents,saved=x.discountCents,net=x.netCents;
     return `<div class="nl-bulk-menu-line">
       <div class="nl-bulk-menu-controls">
-       <span class="nl-bulk-menu-variant">${esc(x.size)} · ${priceMarkup(net/x.qty)}/unit</span>
+       <span class="nl-bulk-menu-variant">${esc(x.size)} · ${bulkMoney(net,{divisor:x.qty})}/unit</span>
        <div class="nl-bulk-quantity-controls">${quantityControls(x.id,x.size,x.qty,x.name)}</div>
       </div>
       <div class="nl-bulk-menu-line-footer">
        ${index===lines.length-1?`<small class="nl-bulk-progress">${tierProgress(count)}</small>`:''}
-       <div class="nl-bulk-menu-line-price"><strong>${priceMarkup(net)}</strong>${saved?`<del>${priceMarkup(gross/100)}</del>`:''}</div>
+       <div class="nl-bulk-menu-line-price"><strong>${bulkMoney(net)}</strong>${saved?`<del>${bulkMoney(gross)}</del>`:''}</div>
       </div>
      </div>`;
    }).join('');
@@ -132,9 +131,9 @@
   root.innerHTML=`<div class="nl-bulk-summary-heading"><h2>Your bulk order</h2><span class="nl-bulk-total-units">${units} units</span></div>
    ${units?'':'<button type="button" class="ap-button nl-bulk-add-products" data-action="bulk-add-products">ADD PRODUCTS</button>'}
    <div class="nl-bulk-summary-scroll" aria-label="Selected products">${selection}</div>
-   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Total</span><strong>${priceMarkup(tierNet)}</strong></div>`:''}</div>
+   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Total</span><strong>${bulkMoney(tierNet)}</strong></div>`:''}</div>
    ${units?`<div class="nl-bulk-tier-key"><span data-tier-active="${rates.has(5000)}">10+ units · 50%</span><span data-tier-active="${rates.has(6000)}">50+ units · 60%</span><p class="nl-bulk-tier-help">Discounts apply to the bulk list price per compound. Combine strengths of the same compound to meet the minimum for either tier.</p></div>`:''}
-   <button class="ap-button" data-action="bulk-checkout" ${canCheckout?'':'disabled'}>Checkout · ${priceMarkup(tierNet)}</button>`;
+   <button class="ap-button" data-action="bulk-checkout" ${canCheckout?'':'disabled'}>Checkout · ${bulkMoney(tierNet)}</button>`;
   const scroll=root.querySelector('.nl-bulk-summary-scroll');
   if(scroll)scroll.scrollTop=listScroll;
   if(focused){
@@ -281,6 +280,11 @@
  });
  document.addEventListener('change',event=>{const el=event.target;if(el.id==='ap-bulk-group'){bulkGroup=el.value;bulkResults();}});
  document.addEventListener('submit',async event=>{const form=event.target;if(form.id==='ap-track-order-form'){event.preventDefault();await requestTracking(form);return;}if(!form.matches('.ap-inquiry-form'))return;event.preventDefault();if(!form.reportValidity())return;const data=new FormData(form),type=form.dataset.inquiryType,button=$('button[type="submit"]',form),out=$('.ap-form-status',form);if(type==='bulk'&&!bulk.length){out.textContent='Choose products and quantities first.';return;}button.disabled=true;out.textContent='Sending your request…';if(!form.dataset.requestId)form.dataset.requestId=crypto.randomUUID();try{const result=await A.inquiry({type,request_id:form.dataset.requestId,name:data.get('name'),email:data.get('email'),organization:data.get('organization'),country:data.get('country'),topic:data.get('topic'),message:data.get('message'),website:data.get('website'),consent:data.get('consent')==='on',items:type==='bulk'?simpleLines(bulk):[]});out.textContent='Request saved. Reference: '+result.reference+'. Team notification: '+(result.notification||'queued')+'. View account responses under My account → Requests. No order was placed.';form.reset();delete form.dataset.requestId;}catch(e){out.textContent=e.message;}finally{button.disabled=false;}});
+ window.AltaLocale?.onChange?.(()=>{
+  if(A.route()!=='/bulk-orders')return;
+  for(const p of bulkCatalog)bulkUpdateCard(p.id);
+  bulkSummary();
+ });
  window.AltaWorkspace={render,renderAccountPanel,authClient,bulkCatalog};
  if($('#ap-main')&&!['/','/index','/shop'].includes(A.route())&&!A.route().startsWith('/product/'))render(A.route(),$('#ap-main'));
 })();

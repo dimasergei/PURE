@@ -7,7 +7,7 @@ const read = file => readFileSync(file, 'utf8');
 const home = require('../reference-ui-functions.cjs').store.home.toString();
 const storefront = read('storefront-v2.js');
 
-test('desktop and mobile share the four primary links while FAQ stays available in the footer', () => {
+test('primary navigation exposes testing and local ordering while mobile preserves every secondary destination', () => {
   const files = new Map();
   const fs = {
     readFileSync: file => files.get(file) ?? read(file),
@@ -27,16 +27,20 @@ test('desktop and mobile share the four primary links while FAQ stays available 
     assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
     assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
     assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
-    const labels = ['Products', 'Bulk Orders', 'Contact Us', 'Partner'];
+    const labels = ['Products', 'Testing', 'Local', 'Bulk Orders'];
     for (const menu of ['#ap-nav','#ap-mobile-menu nav']) {
       const nav = document.querySelector(menu);
       assert.ok(nav, menu);
-      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), labels);
+      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), menu==='#ap-nav'?labels:[...labels,'Research Guides','Contact Us','Partner']);
     }
     assert.equal(document.querySelector('#ap-more-menu'), null);
     assert.equal(document.querySelector('.ap-footer a[href="/#faq"]')?.textContent, 'FAQ');
     assert.deepEqual([...document.querySelectorAll('.ap-footer-grid > .pure-footer-links summary')].map(node=>node.textContent),['Popular','Useful Links','Connect']);
     assert.ok(document.querySelector('.ap-footer .pure-footer-links a[href="/about"]'));
+    for(const destination of ['/research-documentation','/contact','/partner-program']){
+      assert.ok(document.querySelector('#ap-mobile-menu nav a[href="'+destination+'"]'));
+      assert.ok(document.querySelector('.ap-footer a[href="'+destination+'"]'));
+    }
     assert.equal(document.querySelector('.ap-footer').lastElementChild.className,'ap-container pure-footer-contact');
     assert.match(document.querySelector('.pure-footer-contact').innerHTML,/business-contact/);
     assert.equal(document.querySelector('.ap-footer-grid .pure-business-contact'),null);

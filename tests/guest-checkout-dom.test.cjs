@@ -6,8 +6,9 @@ const {JSDOM}=require('jsdom');
 const config=require('../config/checkout.json');
 const delivery_options=require('../config/delivery-options.json');
 const shipping_zones=require('../config/shipping-zones.json');
-const card={id:'card-1',native_provider:'pure_gateway',gateway_origin:'https://payments.example.test',countries:['US','CA']};
-const preview={currency:'USD',total_cents:7200,total_cad_cents:10080,estimated_cad:true,shipping_fx_quote:'signed-shipping-rate',pricing:{subtotal_cents:6300,delivery:{shipping_cents:900},shipping_policy:{version:'cad-shipping-2026-12-v1',currency:'CAD',threshold_cents:14900,merchandise_cents:8820,fx:{fx_ppm:1400000}}}};
+const card={id:'card-1',native_provider:'pure_gateway',currency:'CAD',gateway_origin:'https://payments.example.test',countries:['US','CA']};
+const preview={currency:'CAD',total_cents:10080,total_cad_cents:10080,estimated_cad:false,fx_quote:'signed-cad-rate',pricing:{subtotal_cents:8820,fx_ppm:1400000,delivery:{shipping_cents:1260},shipping_policy:{version:'cad-shipping-2026-12-v1',currency:'CAD',threshold_cents:14900,merchandise_cents:8820,fx:{fx_ppm:1400000}}}};
+const usdPreview={currency:'USD',total_cents:7200,total_cad_cents:10080,estimated_cad:true,shipping_fx_quote:'signed-shipping-rate',pricing:{subtotal_cents:6300,delivery:{shipping_cents:900},shipping_policy:preview.pricing.shipping_policy}};
 const read=file=>fs.readFileSync(file,'utf8');
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
@@ -30,7 +31,7 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
   requests.push({url,init,body});
   assert.equal(init.credentials,'same-origin');
   assert.equal(init.headers.Authorization,undefined);
-  if(url.endsWith('checkout=public'))return response({config,delivery_options,shipping_zones,methods:[card,{id:'crypto-1',native_provider:'polygon_usdc',countries:['CA']}],guest_methods:[card.id],balances:{points:100},membership:{}});
+  if(url.endsWith('checkout=public'))return response({config:{...config,currency:'CAD'},delivery_options,shipping_zones,methods:[card,{id:'crypto-1',native_provider:'polygon_usdc',currency:'USD',countries:['CA']}],guest_methods:[card.id],balances:{points:100},membership:{}});
   if(url.endsWith('checkout=cart'))return body.coupon?response({error:'Sign in to use this code.'},403):response(preview);
   if(body.action==='quote')return response({...preview,quote:'verified'});
   if(body.action==='place')return response({id:body.id,status:'accepted'});
@@ -44,10 +45,10 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(root.querySelector('h1').textContent,'Guest checkout');
  assert.equal(root.querySelector('.nlx-heading a').pathname,'/account/login');
  assert.equal(root.querySelector('[name=country]').value,'CA');
- assert.equal(root.querySelector('[data-nlx-cad-estimate]').textContent,'Estimated total (CAD)$100.80');
- assert.match(root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$88\.20.*Estimated total \(CAD\)\$100\.80/);
- assert.doesNotMatch(root.querySelector('[data-nlx-totals]').textContent,/USD|CA\$/);
- assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/charged in USD: \$72\.00/);
+ assert.equal(root.querySelector('[data-nlx-cad-estimate]'),null);
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$88\.20.*Total\$100\.80/);
+ assert.doesNotMatch(root.querySelector('[data-nlx-totals]').textContent,/USD|CAD|CA\$|Estimated/);
+ assert.equal(root.querySelector('[data-nlx-quote-note]').textContent,'');
  assert.equal(root.querySelector('[data-nlx-points]').hidden,true);
  assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
  assert.match(root.querySelector('[data-nlx-coupon-status]').textContent,/Sign in to use this code/);
@@ -68,36 +69,40 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  const [cart,quote,placed,pay]=requests.slice(-4);
  assert.equal(cart.body.guest,true);assert.equal(cart.body.method_id,card.id);assert.equal(cart.body.country,'CA');
  assert.equal(quote.body.guest,true);assert.equal(placed.body.guest,true);assert.equal(placed.body.email,'guest@example.test');
- assert.equal(quote.body.shipping_fx_quote,'signed-shipping-rate');assert.equal(placed.body.shipping_fx_quote,'signed-shipping-rate');
+ assert.equal(quote.body.fx_quote,'signed-cad-rate');assert.equal(placed.body.fx_quote,'signed-cad-rate');
+ assert.equal(quote.body.shipping_fx_quote,undefined);assert.equal(placed.body.shipping_fx_quote,undefined);
  assert.equal(quote.body.id,placed.body.id);assert.equal(placed.body.quote,'verified');assert.equal(placed.body.membership_addon,undefined);
  assert.equal(pay.body.invoice_id,placed.body.id);assert.equal(pay.body.confirm_amount_cents,preview.total_cents);
+ assert.equal(pay.body.confirm_currency,'CAD');
  assert.match(root.querySelector('[data-nlx-status]').textContent,/unexpected payment destination/);
  assert.equal(root.querySelector('.nlx-view-order').getAttribute('href'),'/pay.html?invoice='+placed.body.id+'&guest=1');
  assert.equal(submit.disabled,true);
 });
 
-test('guest payment options include available Crypto and Canadian Interac',async t=>{
+test('guest payment options offer Crypto only for a US visit and Interac for Canadian delivery',async t=>{
  for(const country of ['US','CA']){
   const w=fixture(t,'/checkout'),root=w.document.querySelector('main');
+  w.AltaLocale={country,countryReady:Promise.resolve()};
+  const currency=country==='US'?'USD':'CAD';
   const item={id:'fixture',size:'Single',key:'fixture:Single',name:'Catalog item',price:63,qty:1};
-  const crypto={id:'crypto-1',native_provider:'polygon_usdc',countries:['US','CA']};
+  const crypto={id:'crypto-1',native_provider:'polygon_usdc',currency:'USD',countries:['US','CA']};
   const interac={id:'interac-1',kind:'interac',provider_key:'interac',currency:'CAD',countries:['CA']};
   w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/fixture.svg'};
   w.localStorage.setItem('ap-shipping-country',country);
   w.fetch=async(url,init)=>{
    assert.equal(init.headers.Authorization,undefined);
-   if(url.endsWith('checkout=public'))return response({config,delivery_options,shipping_zones,methods:[card,crypto,interac],guest_methods:[card.id,crypto.id,interac.id]});
+   if(url.endsWith('checkout=public'))return response({config:{...config,currency},delivery_options,shipping_zones,methods:[{...card,currency},crypto,interac],guest_methods:[card.id,crypto.id,interac.id]});
    assert.ok(url.endsWith('checkout=cart'));
    const body=JSON.parse(init.body);
    assert.equal(body.guest,true);
-   return response(body.method_id===interac.id?{...preview,currency:'CAD',total_cents:9700,fx_quote:'fixture-rate',pricing:{...preview.pricing,fx_ppm:1347222}}:preview);
+   return response(body.method_id===interac.id?{...preview,total_cents:9700,total_cad_cents:9700,fx_quote:'fixture-rate',pricing:{...preview.pricing,fx_ppm:1347222}}:currency==='USD'?usdPreview:preview);
   };
   w.eval(read('checkout-reference.js'));
   await w.DirectCheckout.checkout(root,null,null);await settle();
   const form=root.querySelector('form');
   for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
   root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
-  assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','crypto','interac']:['card','crypto']);
+  assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','interac']:['card','crypto']);
   if(country==='CA'){
    form.querySelector('[value=interac]').click();await settle();
    assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00/);
