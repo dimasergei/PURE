@@ -544,6 +544,14 @@ html:root body.pure-integrated-native.ap-site :is(.pss-benefits li,.nl-bulk-bene
 html:root body.pure-integrated-native.ap-site :is(.pss-benefits li,.nl-bulk-benefits>.nl-bulk-benefit) :is(span,strong,small) {
   color: inherit !important;
 }
+/* Keep small white labels and muted prices legible on the builder's solid blue fills. */
+html:root body.pure-integrated-native.ap-site[data-pure-page="/volume-pricing"] :is(
+  .nl-bulk-benefit-best, .nl-bulk-categories button[aria-pressed=true],
+  .nl-bulk-sizes button[aria-pressed=true], .nl-bulk-summary [data-tier-active=true],
+  .nl-bulk-rate-badge, .nl-bulk-summary button[data-action="bulk-checkout"]
+) {
+  --pure-site-accent: #3155c4;
+}
 html:root body.pure-integrated-native.ap-site .nl-bulk-benefits>.nl-bulk-benefit-best {
   background: var(--pure-site-accent) !important;
   color: var(--pure-site-white, #fff) !important;
