@@ -28,17 +28,17 @@ function setup(path='/memberships',data=config(),withLocale=false) {
   dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
   return dom;
 }
-test('PURE tier selection converts monthly and annual prices to published CAD and retains keyboard focus',() => {
+test('PURE tier selection shows initial monthly and annual USD prices and retains keyboard focus',() => {
   const data = config(),original = JSON.stringify(data),dom = setup('/memberships',data),d = dom.window.document;
   assert.equal(d.querySelectorAll('.mx-card').length,3);
-  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$28.46/ month');
-  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$142.37/ month');
+  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$19.99/ month');
+  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$99.99/ month');
   assert.equal(d.querySelector('.mx-card-white .mx-choose').getAttribute('href'),'/checkout?plan=vip&period=monthly');
   d.querySelector('[data-mx-period="annual"]').click();
-  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$273.23/ year');
-  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$1,366.71/ year');
+  assert.equal(d.querySelector('.mx-card-white .mx-price').textContent,'$191.90/ year');
+  assert.equal(d.querySelector('.mx-card-black .mx-price').textContent,'$959.90/ year');
   assert.doesNotMatch(d.querySelector('.mx-card-white .mx-price').textContent,/CA\$|C\$|USD/);
-  assert.equal(d.querySelector('.mx-currency-note'),null);
+  assert.equal(d.querySelector('.mx-plan-currency').textContent,'Plan prices in USD');
   assert.match(d.querySelector('[data-mx-period="annual"]').textContent,/Save 20%/);
   assert.doesNotMatch(d.querySelector('.mx-comparison').textContent,/≈|CAD \/ year/);
   assert.equal(d.querySelector('.mx-card-black .mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
@@ -103,31 +103,40 @@ test('configuration labels are escaped before rendering',() => {
   dom.window.close();
 });
 
-test('manual currency changes cannot override US geolocation or reset annual membership selection',async()=>{
+test('a manual CAD display overrides US geolocation and retains billing terms, monetary units and annual selection',async()=>{
   const data=config(),original=JSON.stringify(data),dom=setup('/memberships',data,true),w=dom.window,d=w.document;
   try{
     await w.AltaLocale.ready;
-    assert.equal(w.AltaLocale.effectiveCurrency,'USD','Only the validated US fixture starts with USD');
+    assert.equal(w.AltaLocale.effectiveCurrency,'USD','The US fixture starts in USD');
     d.querySelector('[data-mx-period="annual"]').click();
     const annual=d.querySelector('[data-mx-period="annual"]'),white=d.querySelector('.mx-card-white'),black=d.querySelector('.mx-card-black'),footnote=black.querySelector('.mx-benefit-footnote');
     assert.equal(d.activeElement,annual);
     await w.AltaLocale.setCurrency('CAD');
+    assert.equal(d.querySelector('.mx-plan-currency').textContent,'Plan prices in CAD');
     assert.equal(d.querySelector('[data-mx-period="annual"]'),annual);assert.equal(d.activeElement,annual);assert.equal(annual.getAttribute('aria-pressed'),'true');
     assert.equal(d.querySelector('.mx-card-white'),white);assert.equal(d.querySelector('.mx-card-black'),black);
     assert.equal(white.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'19190');
     assert.equal(black.querySelector('.mx-price [data-usd-cents]').dataset.usdCents,'95990');
-    assert.equal(white.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.vip.annual_cents,{currency:'USD'}));
-    assert.equal(black.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.elite.annual_cents,{currency:'USD'}));
+    assert.equal(white.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.vip.annual_cents,{currency:'CAD'}));
+    assert.equal(black.querySelector('.mx-price .pure-price-value').textContent,displayPricing.formatUsdCents(data.plans.elite.annual_cents,{currency:'CAD'}));
     assert.equal(white.querySelector('.mx-price-period').textContent,'/ year');
     assert.equal(black.querySelector('.mx-choose').getAttribute('href'),'/checkout?plan=elite&period=annual');
-    assert.match(white.querySelector('.mx-features').textContent,/5 points per eligible \$1/);
-    assert.match(black.querySelector('.mx-features').textContent,/\$50 monthly credit after a qualifying \$150\+ order/);
+    assert.match(white.querySelector('.mx-features').textContent,/5 points per eligible US\$1/);
+    assert.match(black.querySelector('.mx-features').textContent,/US\$50 monthly credit after a qualifying US\$150\+ order/);
     assert.equal(black.querySelector('.mx-features [data-usd-cents]'),null);
     assert.equal(black.querySelector('.mx-benefit-footnote'),footnote);assert.equal(footnote.getAttribute('href'),'/membership-terms.html#pure-black-credit');
     assert.equal(footnote.getAttribute('aria-label'),'Read the PURE BLACK monthly credit terms');
     assert.match(black.querySelector('.mx-billing-note').textContent,/12-month access/);assert.equal(d.querySelector('.mx-terms').textContent.trim(),'See full terms.');
     await w.AltaLocale.setCurrency('USD');
+    assert.equal(d.querySelector('.mx-plan-currency').textContent,'Plan prices in USD');
     assert.equal(d.querySelector('[data-mx-period="annual"]'),annual);assert.match(white.querySelector('.mx-price').textContent,/191\.90/);assert.equal(white.querySelector('.mx-price-period').textContent,'/ year');
+    d.querySelector('[data-mx-period="monthly"]').click();
+    await w.AltaLocale.setCurrency('CAD');
+    assert.equal(d.querySelector('.mx-card-white .pure-price-value').textContent,'$28.46');
+    assert.equal(d.querySelector('.mx-card-black .pure-price-value').textContent,'$142.37');
+    await w.AltaLocale.setCurrency('USD');
+    d.querySelector('[data-mx-period="annual"]').click();
+    assert.equal(d.querySelector('.mx-card-white .pure-price-value').textContent,'$191.90');
     assert.equal(JSON.stringify(data),original);
   }finally{dom.window.close();}
 });

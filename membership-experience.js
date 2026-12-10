@@ -14,19 +14,20 @@
   const billingMode = config => config?.billing_mode === 'automatic_recurring' && config?.recurring_available === true ? 'automatic_recurring' : 'prepaid';
   const paidTerm = period => period === 'annual' ? 'one year' : 'one month';
   const isUsMarket = () => window.AltaLocale?.country === 'US';
+  const displayCurrency = () => window.AltaLocale?.effectiveCurrency === 'CAD' ? 'CAD' : 'USD';
   const creditExplanation = () => isUsMarket()
-    ? 'After a qualifying paid product order with at least $150 of eligible merchandise after discounts, $50 is added to your account for a future order. It is issued once per UTC calendar month. Points and store credit do not reduce that qualifying merchandise amount.'
+    ? `After a qualifying paid product order with at least US$150 of eligible merchandise after discounts, US$50 is added to your account for a future order. It is issued once per UTC calendar month. Points and store credit do not reduce that qualifying merchandise amount.`
     : 'After a qualifying paid product order, eligible account credit is issued once per UTC calendar month. See the membership terms for the current qualifying threshold and redemption rules.';
 
   function benefits(config, id) {
     const plan = config?.plans?.[id] || {};
     const rows = [];
     if (plan.discount_bps > 0) rows.push({group:'Savings & rewards',strong:true, text:`${plan.discount_bps / 100}% off eligible merchandise`});
-    if (plan.points_per_dollar > 0) rows.push({group:'Savings & rewards',key:'points',text:isUsMarket()?`${plan.points_per_dollar} points per eligible $1 spent`:'Points on eligible orders'});
+    if (plan.points_per_dollar > 0) rows.push({group:'Savings & rewards',key:'points',text:isUsMarket()?`${plan.points_per_dollar} points per eligible US$1 spent`:'Points on eligible orders'});
     if (plan.free_shipping) rows.push({group:'Shipping & fulfillment',text:plan.shipping_label || config.membership_shipping_label || 'Free US shipping on eligible orders'});
     if (plan.early_access) rows.push({group:'Account benefits',text:'Early access to eligible new releases'});
     if (plan.priority_fulfillment) rows.push({group:'Shipping & fulfillment',text:'Priority order fulfillment'});
-    if (plan.monthly_credit_cents > 0) rows.push({group:'Savings & rewards',key:'credit',text:isUsMarket()?`${money(plan.monthly_credit_cents).replace('.00','')} monthly credit after a qualifying ${money(plan.monthly_credit_min_order_cents ?? 15000).replace('.00','')}+ order`:'Monthly account credit after a qualifying order', creditTerms:true});
+    if (plan.monthly_credit_cents > 0) rows.push({group:'Savings & rewards',key:'credit',text:isUsMarket()?`US${money(plan.monthly_credit_cents).replace('.00','')} monthly credit after a qualifying US${money(plan.monthly_credit_min_order_cents ?? 15000).replace('.00','')}+ order`:'Monthly account credit after a qualifying order', creditTerms:true});
     if (plan.free_bac_water_3ml) rows.push({group:'Shipping & fulfillment',text:'Reconstitution Solution 3mL with each eligible product order'});
     rows.push({group:'Account benefits',text:'Order history and shipment tracking'});
     rows.push({group:'Account benefits',text:'Points and store credit in your account'});
@@ -102,7 +103,7 @@
     if (!root || !config?.plans) return;
     let period = options.period === 'annual' ? 'annual' : 'monthly';
     const render = focus => {
-      root.innerHTML = `<div class="mx-comparison">${toggle(period)}${renderCards(config,period,options)}<p class="mx-terms"><a href="/membership-terms.html">See full terms.</a></p></div>`;
+      root.innerHTML = `<div class="mx-comparison">${toggle(period)}<p class="mx-plan-currency">Plan prices in <span data-display-currency="code">${displayCurrency()}</span></p>${renderCards(config,period,options)}<p class="mx-terms"><a href="/membership-terms.html">See full terms.</a></p></div>`;
       root.querySelectorAll('[data-mx-period]').forEach(button => button.addEventListener('click',() => {period = button.dataset.mxPeriod; render(true);}));
       if (focus) root.querySelector(`[data-mx-period="${period}"]`)?.focus();
     };

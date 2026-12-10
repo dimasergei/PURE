@@ -30,7 +30,7 @@
 .mx-price>.mx-price-period{font-size:11px;letter-spacing:0;font-weight:500;color:#666;white-space:nowrap}
 .mx-card-black .mx-price>.mx-price-period{color:#bcbcbc}
 .mx-billing-note{font-size:12px;color:#666;line-height:1.5;min-height:18px;margin:8px 0 20px}
-.mx-currency-note{margin:-10px 0 22px;color:#666;font-size:12px;line-height:1.5;text-align:center}
+.mx-plan-currency{margin:-10px 0 22px;color:#666;font-size:12px;line-height:1.5;text-align:center}
 .mx-card-black .mx-billing-note{color:#bcbcbc}
 .mx-choose{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:13px 16px;border:1px solid #111;border-radius:100px;background:#111;color:#fff;text-decoration:none;font:inherit;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.035em;line-height:1.3;cursor:pointer}
 .mx-choose span{font-size:17px;line-height:1}

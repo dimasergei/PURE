@@ -55,7 +55,7 @@ test('active BLACK account discloses credit qualification, BAC gift and priority
   const card=env.root.querySelector('.cv-member-black');
   assert.match(card.textContent,/PURE BLACK/);
   assert.match(card.textContent,/10%/);
-  if(country==='US')assert.match(card.textContent,/\$50 monthly credit after a qualifying \$150\+ order/);
+  if(country==='US')assert.match(card.textContent,/US\$50 monthly credit after a qualifying US\$150\+ order/);
   else{assert.match(card.textContent,/Monthly account credit after a qualifying order/);assert.doesNotMatch(card.textContent,/\$50 monthly credit|qualifying \$150/);}
   assert.doesNotMatch(card.textContent,/Issued once per UTC calendar month|before points or store credit/);
   const creditTerms=card.querySelector('.mx-benefit-footnote');assert.ok(creditTerms);
