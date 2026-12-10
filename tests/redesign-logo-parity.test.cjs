@@ -49,6 +49,7 @@ test('released homepage includes the full filterable range and distinct inline, 
     films.add(video.dataset.film);
   }
   assert.equal(films.size,5);
-  assert.equal(doc.querySelectorAll('#cosmetic-grid [data-cosmetic-product]').length,require('../data/pure-cosmetics.json').length);
+  assert.equal(doc.querySelector('#cosmetic-grid, [data-cosmetic-product]'),null);
+  assert.ok(doc.querySelector('.collection-tile a[href="/shop/supplies"]'));
   dom.window.close();
 });
