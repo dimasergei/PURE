@@ -48,3 +48,30 @@ test('announcement repeats are excluded from tab order and dismissal preserves n
   d.querySelector('.pure-site-menu-toggle').click();
   assert.equal(d.querySelector('.pure-site-menu-toggle').getAttribute('aria-expanded'),'true');
 });
+
+test('the sample result animates on entry, settles exactly, and stops when motion is reduced',t=>{
+  const w=home(t),d=w.document;
+  let nextFrame, change;
+  const seen=new Map();
+  w.matchMedia=()=>({matches:false, addEventListener(type,fn){change=fn;}});
+  w.IntersectionObserver=class{
+    constructor(fn){this.fn=fn;}
+    observe(el){seen.set(el,this.fn);}
+    unobserve(){} disconnect(){}
+  };
+  w.requestAnimationFrame=fn=>{nextFrame=fn;return 1;};
+  w.cancelAnimationFrame=()=>{nextFrame=null;};
+  w.HTMLMediaElement.prototype.pause=()=>{};
+  w.eval(fs.readFileSync(path.join(__dirname,'../redesign/client/motion.js'),'utf8'));
+  const result=d.querySelector('[data-sample-result]'),hero=d.querySelector('.hero');
+  assert.equal(result.previousElementSibling.textContent,'99.23%');
+  const enter=seen.get(result);
+  enter([{target:result,isIntersecting:true},{target:hero,isIntersecting:false}]);
+  assert.ok(hero.classList.contains('hero-resting'));
+  nextFrame(w.performance.now()+200);
+  assert.ok(parseFloat(result.textContent)<99.23);
+  nextFrame(w.performance.now()+901);
+  assert.equal(result.textContent,'99.23%');
+  change({matches:true});
+  assert.equal(result.textContent,'99.23%');
+});
