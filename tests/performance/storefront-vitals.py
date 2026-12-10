@@ -16,33 +16,55 @@ from playwright.async_api import async_playwright
 ROUTES = ("/", "/shop", "/shop/research-peptides", "/product/cagrilintide", "/coas",
           "/research-tools/peptide-molecular-weight", "/volume-pricing")
 PROFILES = ("android-chromium", "desktop-chromium", "iphone-webkit")
-OBSERVER = """() => {
+OBSERVER = """withAttribution => {
     const types = PerformanceObserver.supportedEntryTypes;
     const result = window.__pureLab = {types, lcp:null, cls:null, inp:null, image:null, longTasks:types.includes('longtask') ? 0 : null};
+    if (withAttribution) result.attribution = {lcp:null, events:[]};
+    function selector(element) {
+        if (!element) return null;
+        return element.localName + (element.id ? '#' + element.id : '') + [...element.classList].map(c => '.' + c).join('');
+    }
     let windowStart = 0, lastShift = 0, cumulative = 0;
     function observe(type, fn, options = {}) {
         if (!types.includes(type)) return;
         new PerformanceObserver(entries => entries.getEntries().forEach(fn)).observe({type, buffered:true, ...options});
     }
     if(types.includes('layout-shift')) result.cls=0;
-    observe('largest-contentful-paint', e => {result.lcp=e.startTime;result.image=e.element?.localName || null;});
+    observe('largest-contentful-paint', e => {
+        result.lcp=e.startTime;
+        result.image=e.element?.localName || null;
+        if (withAttribution) {
+            result.attribution.lcp = {element:selector(e.element), size_px2:e.size,
+                resource:e.url ? new URL(e.url, location.href).pathname : null,
+                load_ms:e.loadTime, render_ms:e.renderTime};
+        }
+    });
     observe('layout-shift', e => {
         if(e.hadRecentInput) return;
         if(e.startTime - lastShift > 1000 || e.startTime - windowStart > 5000) {cumulative=0;windowStart=e.startTime;}
         lastShift=e.startTime;cumulative+=e.value;result.cls=Math.max(result.cls,cumulative);
     });
-    observe('event', e => {if(e.interactionId) result.inp=Math.max(result.inp || 0,e.duration);}, {durationThreshold:16});
+    observe('event', e => {
+        if (!e.interactionId) return;
+        result.inp=Math.max(result.inp || 0,e.duration);
+        if (withAttribution) {
+            result.attribution.events.push({name:e.name, target:selector(e.target), interaction_id:e.interactionId,
+                duration_ms:e.duration, input_delay_ms:e.processingStart-e.startTime,
+                processing_ms:e.processingEnd-e.processingStart,
+                presentation_ms:Math.max(0, e.startTime+e.duration-e.processingEnd)});
+        }
+    }, {durationThreshold:16});
     observe('first-input', e => {result.inp=Math.max(result.inp || 0,e.duration);});
     observe('longtask', () => result.longTasks++);
 }"""
 
-async def navigate(browser, profile, emulation, origin, path, interaction):
+async def navigate(browser, profile, emulation, origin, path, interaction, attribution=False):
     mobile = profile != "desktop-chromium"
     context = await browser.new_context(
         viewport={"width":390 if mobile else 1440, "height":844 if mobile else 900},
         user_agent=emulation["user_agent"] if mobile else None, is_mobile=mobile, has_touch=mobile,
         device_scale_factor=2 if mobile else 1, locale="en-CA", service_workers="block")
-    await context.add_init_script("(" + OBSERVER + ")()")
+    await context.add_init_script("(" + OBSERVER + ")(" + json.dumps(attribution) + ")")
     page = await context.new_page()
     # Both Chromium profiles use CDP network shaping; WebKit has no equivalent.
     if profile.endswith("chromium"):
@@ -76,11 +98,20 @@ async def navigate(browser, profile, emulation, origin, path, interaction):
             locator=page.locator(".pure-site-menu-toggle" if mobile else "[data-pure-search-toggle]").first
             await locator.click(timeout=10000)
         await page.wait_for_timeout(350)
-        return await page.evaluate("""() => {
+        return await page.evaluate(r"""() => {
             const s=window.__pureLab, resources=performance.getEntriesByType('resource');
             const same=resources.filter(e=>new URL(e.name).origin===location.origin);
             const nav=performance.getEntriesByType('navigation')[0];
-            return {lcp_ms:s.lcp, cls:s.cls, interaction_ms:s.inp,
+            if (s.attribution) {
+                const lcpResource=s.attribution.lcp?.resource;
+                s.attribution.resources=same.filter(entry => {
+                    const path=new URL(entry.name).pathname;
+                    return path===lcpResource || /\.woff2?$/.test(path);
+                }).map(entry => ({path:new URL(entry.name).pathname, initiator:entry.initiatorType,
+                    start_ms:entry.startTime, end_ms:entry.responseEnd}));
+                s.attribution.menu_expanded=document.querySelector('.pure-site-menu-toggle')?.getAttribute('aria-expanded') ?? null;
+            }
+            return {...(s.attribution ? {attribution:s.attribution} : {}), lcp_ms:s.lcp, cls:s.cls, interaction_ms:s.inp,
                 fcp_ms:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
                 ttfb_ms:nav.responseStart, encoded_bytes:same.reduce((n,e)=>n+e.encodedBodySize,nav.encodedBodySize || 0),
                 requests:same.length+1,lcp_element:s.image,long_tasks:s.longTasks, supported:s.types};
@@ -113,7 +144,7 @@ async def main(args):
         previous = {}
         if args.resume and output.is_file():
             previous = json.loads(output.read_text())
-            if previous.get("origin") != origin or previous.get("interaction") != args.interaction:
+            if previous.get("origin") != origin or previous.get("interaction") != args.interaction or bool(previous.get("attribution")) != args.attribution:
                 raise ValueError(f"{output} belongs to another origin or action")
             versions.update(previous["browser_versions"])
         rows[origin] = {}
@@ -142,7 +173,7 @@ async def main(args):
                             if key in rows[origin]:
                                 continue
                             try:
-                                result = await navigate(browser, profile, device, origin, path, args.interaction)
+                                result = await navigate(browser, profile, device, origin, path, args.interaction, args.attribution)
                                 if result["lcp_ms"] is None or result["interaction_ms"] is None:
                                     result["failure"] = "Browser supplied no LCP or interaction observation"
                             except Exception as exc:
@@ -150,7 +181,7 @@ async def main(args):
                             row = dict(profile=profile, path=path, run=run, **result)
                             rows[origin][key] = row
                             samples = list(rows[origin].values())
-                            report = {"origin": origin, "interaction": args.interaction, "browser_versions": versions,
+                            report = {"origin": origin, "interaction": args.interaction, "attribution":args.attribution, "browser_versions": versions,
                                       "runs": samples, "invalid_trials": invalid[origin], "summary": summarize(samples)}
                             output.write_text(json.dumps(report, indent=2) + "\n")
                             print(origin, profile, path, run, result.get("lcp_ms"), result.get("cls"),
@@ -167,6 +198,8 @@ if __name__=="__main__":
     ap.add_argument("--routes",nargs="+",choices=ROUTES,default=list(ROUTES))
     ap.add_argument("--interaction",choices=("menu","catalog"),default="menu")
     ap.add_argument("--resume", action="store_true", help="Keep valid trials in existing output and repeat missing or failed observations")
+    ap.add_argument("--attribution", action="store_true",
+                    help="Record the final LCP element, font/image request timing and Event Timing phases")
     ap.add_argument("--compare-origin", help="Alternate the baseline with a second isolated storefront")
     ap.add_argument("--compare-output", type=Path, help="Write the second storefront's measurements here")
     options=ap.parse_args();options.origin=options.origin.rstrip("/")
