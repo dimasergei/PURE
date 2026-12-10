@@ -26,3 +26,7 @@
 .pc-page .pc-result-count{font-size:1rem;letter-spacing:0;line-height:1.5;margin:16px 0}
 
 .pc-preview{padding:6px 12px;min-height:44px;color:#151515;background:#fff;border:1px solid #aaa;border-radius:5px;font:inherit;cursor:pointer}
+
+.coa-image-sheets summary { cursor: pointer; padding-block: .5rem; }
+.coa-image-sheets figure { margin: .5rem 0; }
+.coa-image-sheets img { display: block; width: 100%; max-width: 32rem; height: auto; }

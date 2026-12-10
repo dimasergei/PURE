@@ -65,7 +65,8 @@ test('compact product report summaries use exact catalogue matches and original 
         assert.equal(reference.dataset.productReportSize,record.size);
         for(const value of [record.lab_name,record.report_id,record.lot,record.report_client,record.report_date])if(value)assert.ok(reference.textContent.includes(value));
         if(record.verification_status==='supplier_original_inspected_lab_confirmation_unavailable')assert.match(reference.textContent,/Laboratory verification: Not independently confirmed/);
-        const original=[...reference.querySelectorAll('a')].find(link=>link.textContent==='Open original report');
+        const label=record.document_type==='images'?'Open supplier record':'Open original PDF';
+        const original=[...reference.querySelectorAll('a')].find(link=>link.textContent===label);
         assert.equal(original.getAttribute('href'),record.document_type==='images'&&record.source_library_url?record.source_library_url:record.document_url);
         const library=reference.querySelector('a[href^="/coas?"]');
         const url=new URL(library.getAttribute('href'),'https://getpurelabs.com');

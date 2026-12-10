@@ -10,6 +10,7 @@ const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
 const {refineReading} = require('./integration/reading-refinement.cjs');
+const {normalizeGuideGraph} = require('./integration/article-schema.cjs');
 const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
 const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
 const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
@@ -377,6 +378,7 @@ async function build() {
         }
         if(types.includes('WebSite')&&node.potentialAction){node.potentialAction={'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:origin+'/search?q={search_term_string}'},'query-input':'required name=search_term_string'};}
       }
+      if(Array.isArray(graph['@graph']))normalizeGuideGraph(nodes,canonical,origin);
       script.textContent=JSON.stringify(graph).replaceAll('<','\\u003c');
     }
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());

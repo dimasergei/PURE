@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {JSDOM} = require('jsdom');
 const {renderProductCard} = require('../../storefront-v2.js');
+const {imageSheets} = require('../../lib/supplier-report-media.cjs');
 const {storefrontStock, stockText} = require('../../lib/product-availability.cjs');
 const {restoreBlendComparison} = require('./detail-refinement.cjs');
 
@@ -80,12 +81,12 @@ function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}
   if (unverified) fields.push(['Laboratory verification', 'Not independently confirmed']);
   if (report.reported_manufacturer) fields.push(['Reported manufacturer', report.reported_manufacturer]);
   const metadata = fields.filter(([, value]) => value).map(([label, value]) => '<div><dt>' + escape(label) + '</dt><dd>' + escape(value) + '</dd></div>').join('');
-  const pages = (report.document_pages || []).filter(url => context.safeUrl(url) && url !== original);
+  const imageReport = report.document_type === 'images';
   return '<article class="report-card" id="' + escape(prefix + report.id) + '" data-pure-report="' + escape(report.id) + '" data-report-product="' + escape(report.product_id) + '" data-report-size="' + escape(report.size) + '" data-report-laboratory="' + escape(report.lab_name) + '" data-report-supplier="' + escape(report.supplier_id) + '" data-report-search="' + escape(normalize([report.product, report.size, report.sample_name, report.lot, report.lab_name, report.report_id, report.supplier, report.report_client, report.supplier_sku].join(' '))) + '">'
     + '<p class="product-type">Supplier sample reference</p><' + heading + '>' + escape(report.product) + ' <small>' + escape(report.size) + '</small></' + heading + '><dl class="report-metadata">' + metadata + '</dl>'
     + '<p class="report-scope">' + escape(report.match_note || 'This report describes the supplier-submitted sample. A match to PURE inventory or the lot supplied with your order is not confirmed.') + '</p>'
-    + '<div class="report-actions"><a class="product-link" href="' + escape(original) + '" target="_blank" rel="noopener noreferrer">Open original ' + (report.document_type === 'images' ? 'report image' : 'report') + ' ↗</a>'
-    + pages.map((url, index) => '<a href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">Additional report page ' + (index + 2) + ' ↗</a>').join('')
+    + '<div class="report-actions">'
+    + (imageReport ? imageSheets(report) : '<a class="product-link" href="' + escape(original) + '" target="_blank" rel="noopener noreferrer">Original report (PDF) ↗</a>')
     + (library ? '<a class="product-link" href="' + escape(library) + '" target="_blank" rel="noopener noreferrer">Supplier source ↗</a>' : '')
     + (verification ? '<a class="product-link" href="' + escape(verification) + '" target="_blank" rel="noopener noreferrer">Verify certificate ↗</a>' : '')
     + '<a class="product-link" href="/product/' + encodeURIComponent(report.product_id) + '?size=' + encodeURIComponent(report.size) + '">View catalog item</a></div></article>';
@@ -117,9 +118,7 @@ function updateCard(card, context, used) {
     image:variantImage(context, product, first), price:price(context, first)});
   const rendered = wrapper.content.firstElementChild;
   Object.assign(rendered.dataset, {
-    pureGroup:group, pureOrder:String(context.catalog.indexOf(product)), purePrice:String(cents(first.price)),
-    pureSize:first.size, pureSearch:normalize([product.name, product.id, product.group, group, product.blurb,
-      ...product.variants.map(variant => variant.size)].join(' '))
+    pureGroup:group, purePrice:String(cents(first.price)), pureSize:first.size
   });
   rendered.querySelector('.card-size').after(Object.assign(document.createElement('span'), {className:'card-stock', textContent:stockText(storefrontStock(product.id, first).stock)}));
   rendered.querySelector('.card-controls').after(Object.assign(document.createElement('p'), {className:'card-feedback', hidden:true}));
@@ -294,6 +293,13 @@ function transformCommerce({document, route, nativeDocument, context}) {
     for (const paragraph of document.querySelectorAll('.shop-intro p')) {
       if (/Prices are shown in USD\./.test(paragraph.textContent)) paragraph.innerHTML = 'Prices are displayed in <span data-pure-currency-label>CAD</span> and adjust to the checkout currency for your location. Open a product to compare its sizes and review the supplier’s original records.';
     }
+    if (route === '/shop') {
+      const lead = document.querySelector('.shop-intro h1 + p');
+      lead.textContent = 'Compare research peptides, defined blends and laboratory supplies by compound, labelled strength and price. Choose a size on a card to see its packaging and availability.';
+      const details = document.querySelector('.shop-intro details');
+      details.querySelector('summary').textContent = 'Choosing a size and checking documentation';
+      details.insertAdjacentHTML('beforeend', '<p>Use the <a href="/coas">certificate library</a> to match the material, labelled strength and printed lot to a report. The report describes the sample sent for testing. A supplier-submitted sample alone does not identify the lot shipped with an order.</p><p>For quantities across strengths of one compound, use <a href="/volume-pricing">Volume Pricing</a>. Research materials are for eligible laboratory purchasers. <a href="/shipping-policy">Shipping eligibility and carrier charges</a> depend on the destination.</p>');
+    }
   }
   const lookup = document.querySelector('#home-report');
   if (lookup) {
@@ -305,9 +311,9 @@ function transformCommerce({document, route, nativeDocument, context}) {
   }
   for (const obsolete of document.querySelectorAll('[data-original-product], .pure-release-pdp-note')) obsolete.remove();
   for (const button of document.querySelectorAll('[data-quick-add]')) button.setAttribute('aria-label', button.getAttribute('aria-label').replace('demo cart', 'cart'));
-  const products = [...used].map(id => {
-    const product = context.byId.get(id);
-    return {id, name: product.name, group: context.groupById.get(id) || product.group, variants: product.variants.map(variant => ({size: variant.size, usdCents: cents(variant.price), bulkUsdCents: cents(variant.bulk_price ?? variant.price), image: variantImage(context, product, variant), ...storefrontStock(id, variant)}))};
+  const products = context.catalog.filter(product => used.has(product.id)).map(product => {
+    const id = product.id;
+    return {id, name: product.name, group: product.group, variants: product.variants.map(variant => ({size: variant.size, usdCents: cents(variant.price), bulkUsdCents: cents(variant.bulk_price ?? variant.price), image: variantImage(context, product, variant), ...storefrontStock(id, variant)}))};
   });
   const payload = document.createElement('script');
   payload.id = 'pure-commerce-data'; payload.type = 'application/json';

@@ -64,3 +64,9 @@
   .report-filters { grid-template-columns: 1fr; }
   .card-controls { gap: 8px; }
 }
+
+.coa-image-sheets { min-width: 0; max-width: 100%; }
+.coa-image-sheets[open] { flex-basis: 100%; }
+.coa-image-sheets summary { cursor: pointer; text-decoration: underline; padding-block: .5rem; }
+.coa-image-sheets figure { margin: .75rem 0; }
+.coa-image-sheets img { display: block; width: 100%; height: auto; }

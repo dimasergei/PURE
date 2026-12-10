@@ -317,7 +317,15 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
         const card = document.getElementById('report-' + report.id);
         if (!card) { add('supplier-report-missing', row.url, 'Missing current supplier reference: ' + report.id); continue; }
         if (!/Fulfilled-lot match\s*Not confirmed/.test(card.textContent)) add('supplier-lot-claim', row.url, 'The fulfilled-lot limitation is missing for ' + report.id + '.');
-        if (![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.document_url)) add('supplier-original', row.url, 'Original supplier document missing for ' + report.id + '.');
+        if (report.document_type === 'images') {
+          const sheets = [...card.querySelectorAll('.coa-image-sheets img')].map(img => img.getAttribute('src'));
+          if (JSON.stringify(sheets) !== JSON.stringify(report.document_pages) ||
+              ![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.source_library_url)) {
+            add('supplier-original', row.url, 'Supplier record or original report sheet missing for ' + report.id + '.');
+          }
+        } else if (![...card.querySelectorAll('a')].some(link => link.getAttribute('href') === report.document_url)) {
+          add('supplier-original', row.url, 'Original supplier document missing for ' + report.id + '.');
+        }
         if (!card.textContent.includes(report.supplier) || !card.textContent.includes(report.report_client)) add('supplier-provenance', row.url, 'Supplier or report client missing for ' + report.id + '.');
       }
     }

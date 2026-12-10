@@ -82,6 +82,10 @@ test('all 45 catalog entries and 84 variants use current CAD markup without scri
   assert.equal(document.querySelectorAll('[data-shop-card]').length, 45);
   const payload = JSON.parse(document.getElementById('pure-commerce-data').textContent);
   assert.equal(payload.products.reduce((sum, product) => sum + product.variants.length, 0), 84);
+  assert.equal(document.querySelector('[data-pure-search],[data-pure-order]'), null);
+  for (const destination of ['/coas', '/volume-pricing', '/shipping-policy']) {
+    assert.ok(document.querySelector('.shop-intro a[href="' + destination + '"]'));
+  }
   for (const product of catalog) {
     const card = document.querySelector('[data-shop-card="' + product.id + '"]');
     assert.equal(card.querySelector('.card-money').textContent, pricing.formatUsdCents(Math.round(product.variants[0].price * 100)));
@@ -121,7 +125,14 @@ test('report archive contains all 87 safe originals and four explicit WBS proven
   for (const report of reports) {
     const card = document.getElementById('report-' + report.id);
     assert.equal(card.hidden, false);
-    assert.ok([...card.querySelectorAll('a')].some(link => link.href === report.document_url));
+    if (report.document_type === 'images') {
+      assert.deepEqual([...card.querySelectorAll('.coa-image-sheets img')].map(img => img.src), report.document_pages);
+      assert.ok([...card.querySelectorAll('img')].every(img => img.alt.includes(report.report_id)));
+      assert.ok([...card.querySelectorAll('a')].some(link => link.href === report.source_library_url));
+      assert.ok([...card.querySelectorAll('a')].every(link => !report.document_pages.includes(link.href)));
+    } else {
+      assert.ok([...card.querySelectorAll('a')].some(link => link.href === report.document_url));
+    }
     assert.ok(card.textContent.includes(report.supplier));
     assert.ok(card.textContent.includes(report.report_client));
   }

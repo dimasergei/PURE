@@ -3,7 +3,8 @@
  'use strict';
  const hosts=new Set(['pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev','api.purityanalytics.com','verify.purityanalytics.com','optiq.smpltrax.com','yourpeptidebrand.com','99puritypeptides.com','lifelinkresearch.com','becky.wbspeptide.com']);
  function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.has(u.hostname)?u.href:null;}catch{return null;}}
- function validReport(r){return !!(r&&r.scope==='supplier_reference'&&r.inventory_lot_linked===false&&typeof r.id==='string'&&typeof r.product_id==='string'&&typeof r.size==='string'&&r.lot&&r.report_client&&r.lab_name&&r.report_id&&safeUrl(r.document_url)&&(!r.document_pages||(Array.isArray(r.document_pages)&&r.document_pages.length>0&&r.document_pages.every(safeUrl))));}
+ function reportSourceUrl(r){return safeUrl(r.document_type==='images'?r.source_library_url:r.document_url);}
+ function validReport(r){return !!(r&&r.scope==='supplier_reference'&&r.inventory_lot_linked===false&&typeof r.id==='string'&&typeof r.product_id==='string'&&typeof r.size==='string'&&r.lot&&r.report_client&&r.lab_name&&r.report_id&&safeUrl(r.document_url)&&(r.document_type!=='images'||Array.isArray(r.document_pages))&&(!r.document_pages||(Array.isArray(r.document_pages)&&r.document_pages.length>0&&r.document_pages.every(safeUrl))));}
  function searchText(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-‐‑‒–—]/g,'').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g,'$1').replace(/[^a-z0-9.+/]+/g,' ').trim();}
  function selectReports(records,{product='',size='',supplier='',laboratory='',query=''}={}){
   const terms=searchText(query).split(/\s+/).filter(Boolean);
@@ -13,7 +14,7 @@
    return terms.every(term=>/^\d+(?:\.\d+)?(?:mg|mcg|ml|iu)$/.test(term)?new RegExp('(?:^|[^0-9.])'+term.replace('.','\\.')+'(?=$|[^a-z0-9])').test(text):text.includes(term));
   });
  }
- const api={safeUrl,validReport,selectReports};
+ const api={safeUrl,reportSourceUrl,validReport,selectReports};
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(!root.document)return;
  let promise,dialog,returnFocus,initialReportAnchorHandled=false;
@@ -34,7 +35,7 @@
  function link(url,label){const a=el('a',label,'ap-text-link');a.href=safeUrl(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
  // Consistent secondary action; never change where the source report points.
  function originalDocumentLink(url,isImage){
-  const a=link(url,isImage?'Open original report':'Open original PDF');
+  const a=link(url,isImage?'Open supplier record':'Open original PDF');
   a.className='ap-coa-original-link';
   a.title=a.textContent;
   a.replaceChildren(el('span',a.title,'pure-coa-action-label'));
@@ -64,7 +65,8 @@
   const bar=el('div',undefined,'ap-coa-viewer-bar'),title=el('h2',r.product+' · '+r.size);title.id='ap-coa-viewer-title';const close=el('button','Close report ×','ap-button ap-button-small');close.type='button';close.onclick=closeViewer;bar.append(title,close);
   const context=el('p','COA report '+r.report_id+' · Reported lot: '+r.lot,'ap-coa-viewer-context');
   let frame;if(r.document_type==='images'){frame=el('div',undefined,'ap-coa-image-pages');for(const [i,url]of r.document_pages.entries()){const img=el('img');img.src=safeUrl(url);img.alt='Original report sheet '+(i+1)+' for '+r.sample_name;img.referrerPolicy='no-referrer';frame.append(img);}}else{frame=el('iframe');frame.title='Original COA: '+r.sample_name+' — '+r.report_id;frame.referrerPolicy='no-referrer';frame.src=safeUrl(r.document_url)+'#view=FitH';}
-  const fallback=el('p',undefined,'ap-coa-viewer-context');fallback.append('If the sheet does not display on this device, ',link(r.document_url,'open the original report ↗'));
+  const fallback=el('p',undefined,'ap-coa-viewer-context'),source=reportSourceUrl(r);
+  if(source)fallback.append('If the sheet does not display on this device, ',link(source,r.document_type==='images'?'open the supplier record ↗':'open the original report ↗'));
   dialog.append(bar,context,fallback,frame);dialog.showModal();close.focus();
  }
  async function render(container,catalog){
@@ -97,8 +99,9 @@
     const actions=el('div',undefined,'ap-actions'),button=el('button','View COA','ap-button ap-button-small');
     button.type='button';button.onclick=()=>viewReport(r,button);
     const isImage=r.document_type==='images';
-    const originalUrl=isImage&&safeUrl(r.source_library_url)?r.source_library_url:r.document_url;
-    actions.append(button,originalDocumentLink(originalUrl,isImage));
+    const originalUrl=reportSourceUrl(r);
+    actions.append(button);
+    if(originalUrl)actions.append(originalDocumentLink(originalUrl,isImage));
     if(safeUrl(r.verification_url))actions.append(verificationLink(r.verification_url));
     body.append(actions);grid.append(row);
    }
