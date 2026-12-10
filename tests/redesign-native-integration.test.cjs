@@ -111,7 +111,10 @@ test('assembled shop keeps its static content while native cart/locale and new c
   const grid = d.getElementById('catalog-results');
   assert.ok(grid);
   const cards = [...grid.querySelectorAll('[data-shop-card]')];
-  assert.equal(cards.length, w.AltaStore.catalog.length);
+  const products = [...w.AltaStore.catalog,...w.PureCosmetics.products];
+  assert.equal(cards.length, products.length);
+  assert.equal(w.PureCosmetics.products.length, 12);
+  assert.deepEqual(cards.map(card=>card.dataset.shopCard).sort(), products.map(item=>item.id).sort());
   const chosen = cards.find(item => item.dataset.shopCard === 'bpc-157') || cards[0];
   const button = chosen.querySelector('[data-quick-add]');
   assert.equal(button.disabled, false);

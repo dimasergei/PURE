@@ -22,16 +22,6 @@ function transformPresentation(document, route) {
       actions.innerHTML = '<button class="button secondary" type="button" data-pure-featured-toggle aria-controls="featured-grid" aria-expanded="false" hidden>Show all products</button>';
       featured.after(actions);
     }
-    const heading = document.querySelector('.hero h1');
-    if (heading && heading.textContent.replace(/\s+/g, ' ').trim() === 'Research peptides in Canada.') {
-      heading.innerHTML = 'Research peptides <br>in Canada.';
-      if (!document.querySelector('.hero-promise')) {
-        const promise = document.createElement('p');
-        promise.className = 'hero-promise';
-        promise.innerHTML = 'See what the <br>lab <em>measured.</em>';
-        heading.after(promise);
-      }
-    }
     const hero = document.querySelector('.hero');
     const vial = hero && hero.querySelector('.hero-vial');
     if (vial && !hero.querySelector('[data-pure-hero-reflection]')) {

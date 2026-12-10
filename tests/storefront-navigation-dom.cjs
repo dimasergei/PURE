@@ -11,7 +11,7 @@ function assertIntegratedNavigation(page,file){
  const nav=header.querySelector('#pure-site-nav');
  assert.ok(nav,file+' has its primary navigation');
  assert.deepEqual([...nav.querySelectorAll(':scope > a,:scope > .pure-site-nav-group > a')].map(a=>[a.textContent,a.getAttribute('href')]),[
-  ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Cosmetic Concepts','/collections/finished-cosmetics'],['Volume Pricing','/volume-pricing'],
+  ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Cosmetic Peptides','/collections/finished-cosmetics'],['Volume Pricing','/volume-pricing'],
   ['Lab Results','/coas'],['Wholesale','/bulk-orders'],['Resources','/research-documentation'],['FAQ','/faq'],['Contact','/contact']
  ],file);
  for(const href of ['/testing-process','/local','/bulk-orders'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);

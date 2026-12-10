@@ -6,6 +6,9 @@
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const currencyBindings=new WeakMap();
  const visitCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
+ const isCosmetic=item=>!!window.PureCosmetics?.product(item.id);
+ const lineMoney=item=>visitCurrency()==='CAD'&&Number.isSafeInteger(item.cad_cents)
+  ?cadMoney(item.cad_cents*item.qty):money(Math.round(item.price*100)*item.qty);
  function quoteMoney(cents,quote,cadCents){
   if(!Number.isSafeInteger(cents)||quote?.currency!==visitCurrency())return 'Calculating…';
   const value=quote.currency==='CAD'?cadMoney(Number.isSafeInteger(cadCents)?cadCents:cents):usdMoney(cents);
@@ -55,14 +58,14 @@
   return [...selected];
  }
  const giftIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z"/></svg>';
- function renderRewards(root,quote,country){
+ function renderRewards(root,quote,country,research=true){
   const panel=root.querySelector('.nlc-rewards');
   const shipping=country==='US'?'free priority shipping':country==='CA'?'free standard shipping':'';
   const tiers=[
    {kind:'shipping',target:quote.free_shipping_threshold_cents,label:shipping,
     cadTarget:quote.free_shipping_threshold_currency==='CAD'?quote.free_shipping_threshold_cad_cents:null,
     cadRemaining:quote.free_shipping_threshold_currency==='CAD'?quote.free_shipping_remaining_cad_cents:null},
-   {kind:'recon',target:quote.recon_solution_threshold_cents,label:'free recon solution'},
+   {kind:'recon',target:research?quote.recon_solution_threshold_cents:null,label:'free recon solution'},
   ].filter(tier=>tier.label&&Number.isSafeInteger(tier.target)&&tier.target>0).sort((a,b)=>a.target-b.target);
   if(!tiers.length){panel.hidden=true;return;}
   const subtotal=Math.max(0,(quote.pricing?.subtotal_cents??quote.subtotal_cents)-(quote.discount_cents||0));
@@ -132,15 +135,17 @@
   if(!root?.isConnected)return;
   const items=window.AltaStore?.cart||[];
   if(!items.length)return;
+  const cosmetics=items.some(isCosmetic),research=items.some(item=>!isCosmetic(item));
+  const terms=research?(cosmetics?'Research materials only':'Research use only')+' · <a href="/research-use-policy.html">RUO Agreement</a>':'Cosmetics';
   let appliedCoupon=storedCoupon(),hasQuote=false;
   root.innerHTML='<div class="nlc-scrollable-items cart__body" data-testid="cart-product-scroll">'
    +'<section class="nlc-cart-lines">'+items.map(x=>
     '<div class="nlc-line"><img src="'+html(window.AltaStore.image(window.AltaStore.product(x.id),x.size))+'" alt="">'
-    +'<div class="nlc-name"><div class="nlc-product-title"><a href="/product/'+encodeURIComponent(x.id)+'?size='+encodeURIComponent(x.size)+'"><strong>'+html(x.name)+'</strong></a><span class="nlc-size">– '+html(x.size)+'</span></div>'
+    +'<div class="nlc-name"><div class="nlc-product-title"><a href="'+(isCosmetic(x)?'/assortment/':'/product/')+encodeURIComponent(x.id)+'?size='+encodeURIComponent(x.size)+'"><strong>'+html(x.name)+'</strong></a><span class="nlc-size">– '+html(x.size)+'</span></div>'
     +'<div class="nlc-product-actions"><div class="nlc-quantity-row"><div class="ap-quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="-1" aria-label="Decrease '+html(x.name)+' quantity">−</button>'
     +'<input value="'+x.qty+'" readonly aria-label="Quantity"><button type="button" data-action="cart-quantity" data-key="'+html(x.key)+'" data-step="1" aria-label="Increase '+html(x.name)+' quantity">+</button></div></div>'
     +'<span class="nlc-unit-bonus" data-bonus-product="'+html(x.id)+'" data-bonus-size="'+html(x.size)+'" hidden></span>'
-    +'</div></div><div class="nlc-price"><strong data-nlc-line-total="'+html(x.key)+'">'+money(Math.round(x.price*100)*x.qty)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
+    +'</div></div><div class="nlc-price"><strong data-nlc-line-total="'+html(x.key)+'">'+lineMoney(x)+'</strong><button type="button" data-action="cart-remove" data-key="'+html(x.key)+'" aria-label="Remove '+html(x.name)+'">×</button></div></div>'
    ).join('')+'<div data-nlc-gifts></div></section>'
    +'<section class="nlc-recs" data-nlc-add-on hidden></section>'
    +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
@@ -154,7 +159,7 @@
    +'<div class="nlc-wallet-area"><div class="nlc-express" hidden><div class="nlc-pay-divider">OR PAY WITH</div><div class="nlc-wallet-row" data-nlc-wallets>'
    +'<a class="nlc-wallet-link" data-nlc-wallet="apple" role="link" aria-disabled="true" aria-label="Continue with Apple Pay"><span class="nlc-wallet-lockup"><img class="nlc-wallet-logo nlc-apple-mark" src="/assets/payment-brands/apple-mark-clean.svg" width="18" height="23" alt="" aria-hidden="true"><span class="nlc-apple-pay-word">Pay</span></span></a>'
    +'<a class="nlc-wallet-link" data-nlc-wallet="google" role="link" aria-disabled="true" aria-label="Continue with Google Pay"><span class="nlc-wallet-lockup"><img class="nlc-wallet-logo nlc-google-mark" src="/assets/payment-brands/google-g-clean.svg" width="20" height="20" alt="" aria-hidden="true"><span class="nlc-google-pay-word">Pay</span></span></a></div>'
-   +'</div><p>21+ · Research use only · <a href="/research-use-policy.html">RUO Agreement</a> · <a href="/commercial-terms.html">Terms</a></p></div></div>';
+   +'</div><p>21+ · '+terms+' · <a href="/commercial-terms.html">Terms</a></p></div></div>';
   const track=root.querySelector('[data-nlc-cart-totals]'),input=root.querySelector('[name=nlc_coupon]'),apply=root.querySelector('[data-nlc-apply]'),remove=root.querySelector('[data-nlc-remove-coupon]'),couponStatus=root.querySelector('[data-nlc-coupon-status]');
   const proceed=root.querySelector('.nlc-proceed');
   bindQuoteCurrency(root);
@@ -232,11 +237,11 @@
     for(const target of root.querySelectorAll('[data-nlc-line-total]')){
      const item=items.find(line=>line.key===target.dataset.nlcLineTotal);
      const line=item&&data.pricing?.lines?.find(row=>row.id===item.id&&row.size===item.size&&row.qty===item.qty);
-     if(item)target.innerHTML=Number.isSafeInteger(line?.gross_cents)?quoteMoney(line.gross_cents,data):money(Math.round(item.price*100)*item.qty);
+     if(item)target.innerHTML=Number.isSafeInteger(line?.gross_cents)?quoteMoney(line.gross_cents,data):lineMoney(item);
     }
-    renderRewards(root,data,country);
+    renderRewards(root,data,country,research);
     proceed.innerHTML='Proceed to Checkout ('+quoteMoney(data.total_cents,data)+')';
-    const hostedCard=(settings.methods||[]).find(method=>method.native_provider==='rampex'&&method.rampex_provider==='hosted'&&method.active!==false&&method.countries?.includes(country));
+    const hostedCard=!cosmetics&&(settings.methods||[]).find(method=>method.native_provider==='rampex'&&method.rampex_provider==='hosted'&&method.active!==false&&method.countries?.includes(country));
     root.querySelector('.nlc-express').hidden=!hostedCard;
     root.querySelectorAll('[data-nlc-wallet]').forEach(link=>{
      if(hostedCard)link.href='/checkout?wallet='+link.dataset.nlcWallet;
@@ -252,8 +257,12 @@
      couponStatus.textContent=error.message;
     }else if(action!=='refresh')couponStatus.textContent='Please try again.';
     if(!hasQuote){
-     const subtotal=items.reduce((sum,item)=>sum+Math.round(item.price*100)*item.qty,0);
-     track.innerHTML='<div class="nlc-first-subtotal"><span>Items subtotal</span><strong>'+money(subtotal)+'</strong></div>'+
+     const exact=cosmetics&&visitCurrency()==='CAD'&&window.PureDisplayPricing;
+     const subtotal=items.reduce((sum,item)=>{
+      const cents=Math.round(item.price*100);
+      return sum+(exact?(item.cad_cents??exact.cadCents(cents)):cents)*item.qty;
+     },0);
+     track.innerHTML='<div class="nlc-first-subtotal"><span>Items subtotal</span><strong>'+(exact?cadMoney(subtotal):money(subtotal))+'</strong></div>'+
       '<p role="status">'+html(error.status===400?error.message:'Shipping and total unavailable.')+' <button type="button" data-nlc-retry>Retry</button></p>';
      track.querySelector('[data-nlc-retry]').onclick=()=>redraw();
     }

@@ -134,6 +134,9 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   const packagePages = readJson('redesign/package/page-manifest.json', 'Source package manifest');
   const config = readJson('vercel.json', 'Deployment routing');
   const catalog = readJson('lib/catalog.json', 'Current catalog');
+  const cosmetics = readJson('data/pure-cosmetics.json', 'Cosmetics catalog') || [];
+  const retail = new Map(cosmetics.map(product=>['/assortment/'+product.id,product]));
+  if(retail.size!==12 || cosmetics.length!==12)add('cosmetic-catalog', '/shop', 'Expect 12 distinct cosmetic products.');
   const reportData = readJson('data/supplier-coas.json', 'Current supplier reports');
   if (!manifest?.pages || !packagePages || !config || !catalog || !reportData) return {ok: false, errors: collector.values()};
   for (const [index, rule] of (config.redirects || []).entries()) {
@@ -249,9 +252,20 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
         if (Number(document.querySelector('#detail-price [data-usd-cents]')?.dataset.usdCents) !== Math.round(product.variants[0].price * 100)) add('product-price', row.url, 'Initial product price differs from authoritative catalog pricing.');
       }
     }
+    if (retail.has(row.url)) {
+      const item = retail.get(row.url);
+      const sizes = [...document.querySelectorAll('#detail-size option')].map(o=>o.value);
+      totals.products++;
+      totals.variants += sizes.length;
+      if (!row.indexable || item.name !== plain(document.querySelector('main h1')?.textContent) ||
+          JSON.stringify(sizes) !== JSON.stringify(item.variants.map(v=>v.size)) ||
+          Number(document.querySelector('#detail-price [data-cad-cents]')?.dataset.cadCents) !== item.variants[0].cad_cents)
+        add('cosmetic-detail',row.url,'Cosmetic title, indexability, sizes or exact CAD unit price differs from the retail catalog.');
+    }
     if (row.url === '/shop') {
       const cards = [...document.querySelectorAll('#catalog-results [data-shop-card]')];
-      if (cards.length !== catalog.length || new Set(cards.map(card => card.dataset.shopCard)).size !== catalog.length) add('catalog-coverage', row.url, 'The static catalog must include every current product exactly once.');
+      const ids = catalog.concat(cosmetics).map(p=>p.id).sort();
+      if (new Set(ids).size !== ids.length || JSON.stringify(cards.map(c=>c.dataset.shopCard).sort()) !== JSON.stringify(ids)) add('catalog-coverage', row.url, 'The static catalog must include every current product exactly once.');
     }
     if (row.url === '/coas') {
       const cards = [...document.querySelectorAll('#report-results [data-pure-report]')];
@@ -336,8 +350,8 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     }
   }
   const requiredTotals = {
-    products: catalog.length,
-    variants: catalog.reduce((count, product) => count + product.variants.length, 0),
+    products: catalog.length + cosmetics.length,
+    variants: catalog.concat(cosmetics).reduce((count, product) => count + product.variants.length, 0),
     supplierReports: reportData.reports.length,
     wbsLabels: reportData.reports.filter(report => report.supplier_id === 'wbspeptide' && report.verification_status === 'supplier_original_inspected_lab_confirmation_unavailable').length,
     glossaryTerms: terms.length,

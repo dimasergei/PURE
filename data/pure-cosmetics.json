@@ -1,0 +1,220 @@
+[
+  {
+    "id": "copper-peptide-scalp-serum",
+    "sku_code": "PU-C01",
+    "name": "GHK Copper Peptide Scalp Serum",
+    "group": "Hair care",
+    "category": "cosmetics",
+    "tagline": "Crown Follicle Code",
+    "blurb": "Leave-on copper peptide scalp serum in a 59 mL bottle.",
+    "image": "/assets/pure-design/3f21bd5c4b88dbc4.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "59 mL",
+        "cad_cents": 5800
+      }
+    ]
+  },
+  {
+    "id": "copper-peptide-shampoo",
+    "sku_code": "PU-C02",
+    "name": "GHK Copper Peptide Shampoo",
+    "group": "Hair care",
+    "category": "cosmetics",
+    "tagline": "Crown Density",
+    "blurb": "Copper peptide shampoo in a 236 mL bottle.",
+    "image": "/assets/pure-design/b3b318b639e0d974.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "236 mL",
+        "cad_cents": 3200
+      }
+    ]
+  },
+  {
+    "id": "copper-peptide-face-serum",
+    "sku_code": "PU-C03",
+    "name": "GHK Copper Peptide Face Serum",
+    "group": "Face care",
+    "category": "cosmetics",
+    "tagline": "Vanguard Renewal",
+    "blurb": "Lightweight copper peptide face serum in a 50 mL bottle.",
+    "image": "/assets/pure-design/4c2258e62c95fae0.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "50 mL",
+        "cad_cents": 5800
+      }
+    ]
+  },
+  {
+    "id": "peptide-night-moisturizer",
+    "sku_code": "PU-C04",
+    "name": "GHK Copper Peptide Night Moisturizer",
+    "group": "Face care",
+    "category": "cosmetics",
+    "tagline": "Vanguard Night Protocol",
+    "blurb": "A 59 mL jar of overnight face moisturizer with copper peptide.",
+    "image": "/assets/pure-design/1972bb0ed31b8c16.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "59 mL",
+        "cad_cents": 5800
+      }
+    ]
+  },
+  {
+    "id": "peptide-body-lotion",
+    "sku_code": "PU-C05",
+    "name": "Peptide Recovery Body Lotion",
+    "group": "Body care",
+    "category": "cosmetics",
+    "tagline": "Wolverine Body Lumiere",
+    "blurb": "Lightweight peptide body lotion in a 236 mL bottle.",
+    "image": "/assets/pure-design/e83f121e654b9505.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "236 mL",
+        "cad_cents": 5800
+      }
+    ]
+  },
+  {
+    "id": "copper-peptide-body-cream",
+    "sku_code": "PU-C06",
+    "name": "GHK Copper Peptide Body Cream",
+    "group": "Body care",
+    "category": "cosmetics",
+    "tagline": "Vanguard Recovery",
+    "blurb": "Copper peptide body cream in a 236 mL bottle.",
+    "image": "/assets/pure-design/6f85ee8c82c3865b.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "236 mL",
+        "cad_cents": 4200
+      }
+    ]
+  },
+  {
+    "id": "peptide-conditioner",
+    "sku_code": "PU-C07",
+    "name": "GHK Copper Peptide Conditioner",
+    "group": "Hair care",
+    "category": "cosmetics",
+    "tagline": "Crown Density",
+    "blurb": "Copper peptide conditioner in a 236 mL bottle.",
+    "image": "/assets/pure-design/a3c718b4b29a0b7b.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "236 mL",
+        "cad_cents": 3200
+      }
+    ]
+  },
+  {
+    "id": "copper-peptide-balm",
+    "sku_code": "PU-C08",
+    "name": "GHK Copper Peptide Body Balm",
+    "group": "Body care",
+    "category": "cosmetics",
+    "tagline": "Vanguard",
+    "blurb": "A 236 mL jar of rich copper peptide body balm.",
+    "image": "/assets/pure-design/a96eb308f0188b47.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "236 mL",
+        "cad_cents": 3800
+      }
+    ]
+  },
+  {
+    "id": "face-care-pair",
+    "sku_code": "PU-C09",
+    "name": "Vanguard Face Duo",
+    "group": "Face care",
+    "category": "cosmetics",
+    "tagline": "GHK Copper Peptide Face Serum & Night Moisturizer",
+    "blurb": "Includes GHK Copper Peptide Face Serum (50 mL) and Night Moisturizer (59 mL).",
+    "image": "/assets/pure-design/7368e610a91ccbe0.webp",
+    "bundle": true,
+    "includes": [
+      "copper-peptide-face-serum",
+      "peptide-night-moisturizer"
+    ],
+    "variants": [
+      {
+        "size": "2-piece set",
+        "cad_cents": 9900
+      }
+    ]
+  },
+  {
+    "id": "nad-face-serum",
+    "sku_code": "PU-C10",
+    "name": "NAD+ Brightening Face Serum",
+    "group": "Face care",
+    "category": "cosmetics",
+    "tagline": "Vitality Glow",
+    "blurb": "Brightening face serum in a 50 mL bottle.",
+    "image": "/assets/pure-design/f08092eb7930ce3f.webp",
+    "bundle": false,
+    "variants": [
+      {
+        "size": "50 mL",
+        "cad_cents": 5800
+      }
+    ]
+  },
+  {
+    "id": "hair-care-set",
+    "sku_code": "PU-C11",
+    "name": "Crown Hair Kit",
+    "group": "Hair care",
+    "category": "cosmetics",
+    "tagline": "GHK Copper Peptide Shampoo, Conditioner & Scalp Serum",
+    "blurb": "Includes GHK Copper Peptide Shampoo (236 mL), Conditioner (236 mL) and Scalp Serum (59 mL).",
+    "image": "/assets/pure-design/d5f42c9260aee701.webp",
+    "bundle": true,
+    "includes": [
+      "copper-peptide-shampoo",
+      "peptide-conditioner",
+      "copper-peptide-scalp-serum"
+    ],
+    "variants": [
+      {
+        "size": "3-piece kit",
+        "cad_cents": 10900
+      }
+    ]
+  },
+  {
+    "id": "body-care-set",
+    "sku_code": "PU-C12",
+    "name": "Vanguard Body Set",
+    "group": "Body care",
+    "category": "cosmetics",
+    "tagline": "GHK Copper Peptide Body Cream, Body Balm & Wolverine Lotion",
+    "blurb": "Includes GHK Copper Peptide Body Cream, Body Balm and Peptide Recovery Body Lotion, each 236 mL.",
+    "image": "/assets/pure-design/9ebcdbcb821234fb.webp",
+    "bundle": true,
+    "includes": [
+      "copper-peptide-body-cream",
+      "copper-peptide-balm",
+      "peptide-body-lotion"
+    ],
+    "variants": [
+      {
+        "size": "3-piece set",
+        "cad_cents": 11900
+      }
+    ]
+  }
+]

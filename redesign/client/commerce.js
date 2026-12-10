@@ -17,6 +17,13 @@
   const store = () => window.AltaStore;
   const price = usdCents => window.AltaLocale?.price?.(usdCents, {showCode: false})
     ?? '<span class="pure-price" data-usd-cents="' + usdCents + '" data-price-code="false"><span class="pure-price-value">' + escape(window.PureDisplayPricing?.formatUsdCents(usdCents) ?? '—') + '</span></span>';
+  function priceFor(variant) {
+    const locale = window.AltaLocale;
+    if (variant.cadCents && locale?.effectiveCurrency !== 'USD' && locale?.priceFromCad) {
+      return locale.priceFromCad(variant.cadCents, {showCode:false});
+    }
+    return price(variant.usdCents);
+  }
   const variantFor = (product, size) => product?.variants.find(variant => variant.size === size);
   function announce(message) {
     const status = $('#app-status');
@@ -35,8 +42,8 @@
     if (!variant) return;
     card.dataset.pureSize = variant.size;
     card.dataset.purePrice = String(variant.usdCents);
-    $('.card-money', card).innerHTML = price(variant.usdCents);
-    const href = '/product/' + encodeURIComponent(product.id) + '?size=' + encodeURIComponent(variant.size);
+    $('.card-money', card).innerHTML = priceFor(variant);
+    const href = (product.path || '/product/' + encodeURIComponent(product.id)) + '?size=' + encodeURIComponent(variant.size);
     $$('.product-image, .product-body h2 a, .product-body h3 a', card).forEach(link => link.setAttribute('href', href));
     updateImage($('.product-image img', card), product, variant);
     $('[data-quick-add]', card)?.setAttribute('aria-label', 'Add ' + product.name + ' ' + variant.size + ' to cart');
@@ -51,17 +58,28 @@
       node.innerHTML = Number.isFinite(amounts.netCents) ? store().bulkMoney(amounts.netCents, {divisor: units}) : '—';
     });
   }
+  function updateUnitPrice(product, variant) {
+    let current = variant;
+    const quantity = Number($('#detail-quantity')?.value);
+    const cosmetic = product.path && window.PureCosmetics?.product?.(product.id);
+    if (cosmetic && Number.isInteger(quantity) && quantity > 0 && quantity <= 100) {
+      const choice = cosmetic.variants.find(row => row.size === variant.size);
+      const item = choice && window.PureCosmetics.unit(cosmetic, choice, quantity);
+      if (item) current = {usdCents:item.usd_cents, cadCents:item.cad_cents};
+    }
+    $('#detail-price').innerHTML = priceFor(current) + ' <small>per ' + (cosmetic?.bundle ? 'set' : 'unit') + '</small>';
+  }
   function updateDetail({updateUrl = false} = {}) {
     if (!detail) return;
     const product = products.get(detail.dataset.detailProduct);
     const variant = variantFor(product, $('#detail-size')?.value);
     if (!variant) return;
-    $('#detail-price').innerHTML = price(variant.usdCents) + ' <small>per unit</small>';
+    updateUnitPrice(product, variant);
     $$('[data-selected-size]').forEach(node => { node.textContent = variant.size; });
     const reportLink = $('#detail-reports');
     if (reportLink) reportLink.setAttribute('href', '/coas?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size));
     updateImage($('.detail-image img', detail), product, variant);
-    updateBulk(variant);
+    if (!product.path) updateBulk(variant);
     const feedback = $('[data-cart-feedback]');
     if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
     if (updateUrl) {
@@ -76,12 +94,27 @@
     const count = cart.reduce((sum, line) => sum + line.qty, 0);
     $$('#cart-count,[data-pure-cart-count]').forEach(node => { node.textContent = String(count); });
     const subtotal = $('#cart-subtotal');
-    if (subtotal) subtotal.innerHTML = price(cart.reduce((sum, line) => sum + Math.round(line.price * 100) * line.qty, 0));
+    if (subtotal) {
+      const pricing = window.PureDisplayPricing;
+      if (window.AltaLocale?.effectiveCurrency === 'CAD' && pricing && cart.some(line => line.cad_cents != null)) {
+        const cents = cart.reduce((sum, line) => sum + (line.cad_cents ?? pricing.cadCents(Math.round(line.price * 100))) * line.qty, 0);
+        subtotal.textContent = pricing.formatCadCents(cents);
+      } else subtotal.innerHTML = price(cart.reduce((sum, line) => sum + Math.round(line.price * 100) * line.qty, 0));
+    }
   }
   function updateCurrency() {
     const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'CAD';
     $$('[data-pure-currency-label]').forEach(node => { node.textContent = currency; });
-    if (detail) updateBulk(variantFor(products.get(detail.dataset.detailProduct), $('#detail-size')?.value));
+    for (const card of $$('[data-cosmetic-product]')) {
+      const variant = variantFor(products.get(card.dataset.shopCard), card.dataset.pureSize);
+      if (variant) $('.card-money',card).innerHTML = priceFor(variant);
+    }
+    if (detail) {
+      const product = products.get(detail.dataset.detailProduct);
+      const variant = variantFor(product, $('#detail-size')?.value);
+      if (variant && product.path) updateUnitPrice(product, variant);
+      else updateBulk(variant);
+    }
     syncCount();
   }
   function verifyStorage() {
@@ -149,6 +182,7 @@
     const initial = new URLSearchParams(location.search).get('size');
     if (variantFor(products.get(detail.dataset.detailProduct), initial)) $('#detail-size').value = initial;
     updateDetail();
+    if (detail.matches('.cosmetic-detail')) $('#detail-quantity')?.addEventListener('input', () => updateDetail());
     $$('[data-step]', detail).forEach(button => button.addEventListener('click', () => {
       const field = $('#detail-quantity');
       const raw = Number(field.value);
@@ -202,6 +236,14 @@
   }
   const catalogGrid = $('#catalog-results');
   const catalogCards = catalogGrid ? $$('[data-shop-card]', catalogGrid) : [];
+  // Keep the three static collections intact for browsing and filtering.
+  // Explicit sorting compares the entire catalog, so it uses one flat grid.
+  const sections = catalogGrid ? $$('[data-catalog-section]', catalogGrid).map(section => ({
+    section, grid: $('.shop-grid', section), total: $('[data-catalog-subtotal]', section),
+    jump: $('[data-catalog-jump="' + section.id + '"]'), cards: $$('[data-shop-card]', section)
+  })) : [];
+  const homes = new Map(sections.flatMap(group => group.cards.map(card => [card, group.grid])));
+  let sortedGrid;
   function filterCatalog() {
     if (!catalogGrid) return;
     const query = $('#catalog-search')?.value || '';
@@ -214,11 +256,28 @@
       if (sort === 'price' || sort === 'price-desc') return (Number(a.dataset.purePrice) - Number(b.dataset.purePrice)) * (sort === 'price' ? 1 : -1) || Number(a.dataset.pureOrder) - Number(b.dataset.pureOrder);
       return Number(a.dataset.pureOrder) - Number(b.dataset.pureOrder);
     });
+    const grouped = sections.length && sort === 'default';
+    if (sections.length && !grouped && !sortedGrid) {
+      sortedGrid = document.createElement('div');
+      sortedGrid.className = 'product-grid shop-grid';
+      catalogGrid.append(sortedGrid);
+    }
+    const active = document.activeElement;
     for (const card of sorted) {
       card.hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(card.dataset.pureSearch, query);
       if (!card.hidden) shown += 1;
-      catalogGrid.append(card);
+      const grid = grouped ? homes.get(card) : sortedGrid || catalogGrid;
+      // A size change should not detach the focused control while browsing.
+      if (!grouped || card.parentElement !== grid) (grid || catalogGrid).append(card);
     }
+    if (grouped && sortedGrid) { sortedGrid.remove(); sortedGrid = null; }
+    for (const {section, total, jump, cards} of sections) {
+      const count = cards.filter(card => !card.hidden).length;
+      section.hidden = !grouped || !count;
+      if (jump) jump.hidden = section.hidden;
+      if (total) total.textContent = String(count);
+    }
+    if (active?.matches('[data-pure-card-size]') && document.activeElement !== active && !active.closest('[hidden]')) active.focus({preventScroll: true});
     if ($('#catalog-count')) $('#catalog-count').textContent = shown + ' of ' + catalogCards.length + ' products';
     if ($('#catalog-empty')) $('#catalog-empty').hidden = shown > 0;
     if ($('[data-reset-catalog]')) $('[data-reset-catalog]').hidden = !query && !group && sort === 'default';

@@ -52,6 +52,8 @@
    return standardCheckout(root,auth,user,options);
   }
   const cart=window.AltaStore?.cart||[];
+  const isCosmetic=item=>!!window.PureCosmetics?.product(item.id);
+  let cosmetics=cart.some(isCosmetic),research=cart.some(item=>!isCosmetic(item));
   const showEmpty=()=>{
    const panel=el('section','nlx-empty nlx-empty-cart');
    const title=el('h1','','Your cart is empty.');
@@ -69,10 +71,16 @@
   try{[data]=await Promise.all([checkoutApi(),locale?.countryReady]);}catch(err){root.replaceChildren(el('p','nlx-error',err.message));return;}
   const {paymentKind,usdcNetwork,usdcNetworkOptions}=window.DirectCheckout;
   const guestMethodIds=new Set(data.guest_methods||[]);
-  const paymentMethods=(data.methods||[]).filter(m=>window.DirectCheckout.methodForVisit(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
+  const eligibleMethods=()=>{
+   const methods=(data.methods||[]).filter(m=>window.DirectCheckout.methodForVisit(m)&&m.active!==false&&(!guest||guestMethodIds.has(m.id)));
+   if(!cosmetics)return methods;
+   return methods.filter(m=>['interac','crypto'].includes(paymentKind(m)))
+    .sort((a,b)=>Number(paymentKind(b)==='interac')-Number(paymentKind(a)==='interac'));
+  };
+  let paymentMethods=eligibleMethods();
   if(guest&&!paymentMethods.length){const link=el('a','','Sign in to check out');link.href=signIn;root.replaceChildren(el('p','nlx-error','Guest checkout is temporarily unavailable.'),link);return;}
   const preferred=paymentMethods.find(m=>m.id===(options.method||params.get('method')));
-  const walletPreference=!guest&&['apple','google'].includes(params.get('wallet'))?params.get('wallet'):null;
+  const walletPreference=!guest&&!cosmetics&&['apple','google'].includes(params.get('wallet'))?params.get('wallet'):null;
   const availableMethods=kind=>kind==='crypto'&&state.membershipAddon&&window.DirectCheckout.visitorCurrency()==='CAD'
    ?[]:paymentMethods.filter(m=>paymentKind(m)===kind&&Array.isArray(m.countries)&&m.countries.includes(shippingCountry()));
   const selectedMethod=()=>{
@@ -103,9 +111,9 @@
     membershipAddon:savedAddon,
     shipping:'economy',extras:new Set([...(Array.isArray(priorExtras)?priorExtras.filter(x=>x!=='protection'&&isActive(x)):[]),...(isActive('protection')&&wantsProtection(cart)?['protection']:[])]),
     coupon:initialCoupon(),paymentKind:walletPreference?'card':paymentKind(preferred)||'card',cryptoMethodId:paymentKind(preferred)==='crypto'?preferred.id:null,wallet:walletPreference,fxQuote:null,shippingFxQuote:null,shippingData:null,billingData:null,billingSame:true,note:'',smsOptIn:false};
-  if(guest)state.paymentKind=paymentKind(preferred?.countries?.includes(state.country)?preferred:paymentMethods.find(method=>method.countries?.includes(state.country)))||'card';
+  if(guest||cosmetics)state.paymentKind=paymentKind(preferred?.countries?.includes(state.country)?preferred:paymentMethods.find(method=>method.countries?.includes(state.country)))||'card';
   else if(['interac','crypto'].includes(state.paymentKind)&&!preferred?.countries?.includes(state.country))state.paymentKind='card';
-  if(state.membershipAddon&&state.paymentKind==='crypto'&&window.DirectCheckout.visitorCurrency()==='CAD')state.paymentKind='card';
+  if(state.membershipAddon&&state.paymentKind==='crypto'&&window.DirectCheckout.visitorCurrency()==='CAD')state.paymentKind=cosmetics?'interac':'card';
   root.classList.add('nlx-checkout-root');document.title='Checkout | PURE';
   const div=document.createElement('div');div.className='nlx-page';root.replaceChildren(div);
   div.innerHTML='<div class="nlx-heading"><h1>'+(guest?'Guest checkout':'Checkout')+'</h1><p>'+(guest?'Have an account? <a href="'+esc(signIn)+'">Sign in</a>':'Complete your order securely')+'</p></div><div class="nlx-columns">'
@@ -243,7 +251,8 @@
     id:orderId,kind:'goods',items:checkoutItems(),
     name:((state.firstName||nameFirst)+' '+(state.lastName||nameLast)).trim(),
     phone:state.phone||'',email:state.email,organization:'',
-    address:formatAddress(),research_use:!!form.elements.ruo?.checked,consent:!!consent,
+    address:formatAddress(),research_use:research&&!!form.elements.ruo?.checked,consent:!!consent,
+    ...(cosmetics?{cosmetics_confirmed:!!form.elements.ruo?.checked&&!!form.elements.responsibility?.checked}:{}),
     sms_opt_in:state.smsOptIn,billing_same:state.billingSame,
     note:state.note,method_id:selectedMethod()?.id,
     points:0,credit_cents:0,coupon:state.coupon,
@@ -306,6 +315,7 @@
    }));
   }
   function shippingCrossSell(){
+   if(cosmetics)return '';
    const items=snapshotCart();
    const picks=(window.AltaStore?.catalog||[]).filter(x=>!items.some(line=>line.id===x.id)&&Array.isArray(x.variants)&&x.variants.length).slice(0,2);
    if(!picks.length)return '';
@@ -325,7 +335,8 @@
    view('[data-nlx-products]',detail).innerHTML='<div class="nlx-product-head"><span>PRODUCT</span><span>SUBTOTAL</span></div>'+items.map(x=>{
     const image=window.AltaStore?.image?.(window.AltaStore.product(x.id),x.size)||'';
     const line=currentPreview?.pricing?.lines?.find(item=>item.id===x.id&&item.size===x.size&&item.qty===x.qty);
-    const amount=currentPreview?.currency===paymentCurrency()&&Number.isSafeInteger(line?.gross_cents)?currentMoney(line.gross_cents):usdDisplay(Math.round(x.price*100)*x.qty);
+    const amount=currentPreview?.currency===paymentCurrency()&&Number.isSafeInteger(line?.gross_cents)?currentMoney(line.gross_cents)
+     :paymentCurrency()==='CAD'&&Number.isSafeInteger(x.cad_cents)?currentMoney(x.cad_cents*x.qty):usdDisplay(Math.round(x.price*100)*x.qty);
     const freeQuantity=bonuses.find(bonus=>bonus.id===x.id&&bonus.size===x.size)?.qty||0;
     itemCount+=x.qty+freeQuantity;
     const freeBadge=freeQuantity?'<span class="nlx-promo-free">+'+esc(freeQuantity)+' FREE</span>':'';
@@ -366,7 +377,7 @@
     const item=snapshotCart().find(x=>x.key===b.dataset.nlxRemove);
     if(!item)return;
     if(window.AltaStore?.removeItem?.(item.key)!==true)return;
-    invalidate();renderSummary();refresh();
+    cartChanged();
    }));
    all('[data-nlx-qty]',detail).forEach(b=>b.addEventListener('click',()=>{
     if(onePayment||lastPlaced)return;
@@ -374,10 +385,20 @@
     if(!before)return;
     if(Number(b.dataset.nlxQty)>0&&before.qty>=100)return;
     window.AltaStore?.adjustQuantity?.(before.key,Number(b.dataset.nlxQty));
-    invalidate();
-    renderSummary();refresh();
+    cartChanged();
    }));
    syncCurrencyDisplays();if(onePayment||lastPlaced)lockCheckout();
+  }
+  function cartChanged(){
+   invalidate();
+   const items=snapshotCart(),hasCosmetics=items.some(isCosmetic),hasResearch=items.some(item=>!isCosmetic(item));
+   if(items.length&&(cosmetics!==hasCosmetics||research!==hasResearch)){
+    // A changed product mix needs fresh consent and current payment options.
+    cosmetics=hasCosmetics;research=hasResearch;paymentMethods=eligibleMethods();
+    if(stage===2)renderStep();
+    else renderSummary();
+   }else renderSummary();
+   refresh();
   }
   function invalidate(){if(lastPlaced||onePayment)return;sessionStorage.setItem(cartKey(snapshotCart()),JSON.stringify([...state.extras]));quoteVersion++;loadingPreview=false;view('[data-nlx-place]',div)?.setAttribute('disabled','');quote=null;currentPreview=null;orderId=crypto.randomUUID();updateActionTotal();}
   function recoverEmptyCart(){
@@ -556,13 +577,18 @@
    const card=paymentMethods.find(m=>paymentKind(m)==='card'&&m.countries?.includes(shippingCountry()));
    // The payment-page Card route has no wallet shortcuts: hide them rather than promise a wallet that is not wired up.
    const pageCard=card?.native_provider==='pure_gateway';
-   all('.nlx-express-label,[data-nlx-wallets],.nlx-divider',form).forEach(element=>{if(guest||pageCard)element.style.setProperty('display','none','important');else element.style.removeProperty('display');});
+   all('.nlx-express-label,[data-nlx-wallets],.nlx-divider',form).forEach(element=>{if(guest||cosmetics||pageCard)element.style.setProperty('display','none','important');else element.style.removeProperty('display');});
    if(pageCard&&state.wallet)state.wallet=null;
    all('[data-nlx-wallet]',form).forEach(control=>{control.disabled=!card||pageCard||onePayment||!!lastPlaced;control.setAttribute('aria-pressed',String(state.paymentKind==='card'&&state.wallet===control.dataset.nlxWallet));});
    const amount=view('[data-nlx-wallet-amount]',form);if(amount)amount.textContent=state.paymentKind==='interac'?'Select Card to use a wallet':currentMoney(currentPreview?.total_cents,true);
      }
   function paymentLayout(){
-   const paymentKinds=guest?[...new Set(paymentMethods.filter(method=>method.countries?.includes(shippingCountry())).map(paymentKind))]:['card',...(window.DirectCheckout.visitorCurrency()==='USD'||availableMethods('crypto').length?['crypto']:[]),...(paymentMethods.some(m=>paymentKind(m)==='interac')?['interac']:[])];
+   const first=!cosmetics?terms1:research
+    ?'I confirm I am at least 21. I am purchasing the research materials in this order for laboratory research only. Those materials are not intended for human consumption.'
+    :'I confirm I am at least 21 and have reviewed the cosmetics in my order.';
+   const second=!cosmetics?terms2:(research?'For the research materials only, I confirm that I am a qualified researcher. I accept responsibility for safe, lawful research use and agree to the Research Use Only Agreement. ':'')+
+    'I agree to the Terms & Conditions and will follow the label directions for the cosmetics in my order.';
+   const paymentKinds=guest||cosmetics?[...new Set(paymentMethods.filter(method=>method.countries?.includes(shippingCountry())).map(paymentKind))]:['card',...(window.DirectCheckout.visitorCurrency()==='USD'||availableMethods('crypto').length?['crypto']:[]),...(paymentMethods.some(m=>paymentKind(m)==='interac')?['interac']:[])];
    const rows=paymentKinds.map(key=>{
     const eligible=availableMethods(key),available=eligible.length>0,method=eligible[0]||paymentMethods.find(m=>paymentKind(m)===key);
     const network=key==='crypto'?usdcNetwork(method?.native_provider):null;
@@ -579,7 +605,7 @@
    return '<section class="nlx-payment"><h2>Choose how to pay</h2><div class="nlx-express-label"><strong>DIGITAL WALLET</strong><span data-nlx-wallet-amount>'+(state.paymentKind==='interac'?'Select Card to use a wallet':currentMoney(currentPreview?.total_cents,true))+'</span></div>'
     +'<div class="nlx-wallets" data-nlx-wallets><button type="button" class="nlx-wallet-button nlx-apple-pay" data-nlx-wallet="apple" aria-label="Choose Apple Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-apple-symbol" src="/assets/payment-brands/apple-mark-clean.svg" alt="" aria-hidden="true" width="20" height="24"><span class="nlx-wallet-wordmark">Pay</span></span></button><span class="nlx-or">or</span><button type="button" class="nlx-wallet-button nlx-google-pay" data-nlx-wallet="google" aria-label="Choose Google Pay" aria-pressed="false"><span class="nlx-wallet-lockup"><img class="nlx-wallet-symbol nlx-google-symbol" src="/assets/payment-brands/google-g-clean.svg" alt="" aria-hidden="true" width="22" height="22"><span class="nlx-wallet-wordmark">Pay</span></span></button></div>'
     +'<div class="nlx-divider"><span>OR PAY ANOTHER WAY</span></div><div class="nlx-payment-rows">'+(rows||'<p class="nlx-error">No payment methods are available for this shipping address.</p>')+'</div>'
-    +'<div class="nlx-terms"><label><input type="checkbox" name="ruo" required><span>'+esc(terms1)+'</span></label><label><input type="checkbox" name="responsibility" required><span>'+esc(terms2)+'</span></label></div>'
+    +'<div class="nlx-terms"><label><input type="checkbox" name="ruo" required><span>'+esc(first)+'</span></label><label><input type="checkbox" name="responsibility" required><span>'+esc(second)+'</span></label></div>'
     +'<div class="nlx-payment-controls"><div class="nlx-status" data-nlx-status role="status" aria-live="polite"></div>'+actionTotal+'<button type="button" class="nlx-primary" data-nlx-place disabled>CONTINUE TO PAYMENT</button></div>'+trustMarkup+'</section>';
   }
   function renderStep(){
@@ -612,8 +638,8 @@
     }
     form.elements.country.addEventListener('change',()=>{
      state.country=shippingCountry();
-     if(!availableMethods(state.paymentKind).length&&(guest||state.paymentKind==='interac'||state.paymentKind==='crypto')){
-      state.paymentKind=(guest?paymentKind(paymentMethods.find(method=>method.countries?.includes(state.country))):null)||'card';
+     if(!availableMethods(state.paymentKind).length&&(guest||cosmetics||state.paymentKind==='interac'||state.paymentKind==='crypto')){
+      state.paymentKind=(guest||cosmetics?paymentKind(paymentMethods.find(method=>method.countries?.includes(state.country))):null)||'card';
       state.wallet=null;
      }
      localStorage.setItem('ap-shipping-country',state.country);
@@ -680,7 +706,7 @@
      if(!method||!currentPreview||loadingPreview||onePayment||lastPlaced||!form.elements.ruo?.checked||!form.elements.responsibility?.checked)return;
      onePayment=true;quoteVersion++;lockCheckout();
      try{
-      const body={...draft(true),method_id:method.id,research_use:true,consent:true};
+      const body={...draft(true),method_id:method.id,consent:true};
       note('Verifying your order total…');
       const q=await checkoutApi({...body,action:'quote'});
       if(!snapshotCart().length||!q?.quote||q.total_cents!==currentPreview.total_cents||q.currency!==currentPreview.currency||!!q.request_only!==!!currentPreview.request_only||paymentCurrency()==='CAD'&&q.pricing?.fx_ppm!==currentPreview.pricing?.fx_ppm)throw Error('Your total changed. Review the updated order before continuing.');

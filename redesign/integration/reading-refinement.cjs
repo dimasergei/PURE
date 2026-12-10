@@ -37,6 +37,12 @@ function refineReading(document, route) {
   if (route === '/research-documentation' || route === '/faq') {
     main.dataset.readingLayout = route === '/faq' ? 'faq' : 'library';
     introduce(document, main.querySelector('h1'));
+    if (route === '/faq') {
+      // Keep a single search form inside the original filter controller.
+      const intro = main.querySelector('.reading-intro');
+      const search = intro?.nextElementSibling;
+      if (search?.matches('[data-pr-controls]')) intro.append(search);
+    }
   } else if (main.matches('.pure-resource-view')) {
     // Two old calculator URLs use the same tools as their canonical pages.
     const canonical = main.dataset.prCanonical || route;

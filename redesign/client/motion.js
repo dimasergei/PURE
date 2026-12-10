@@ -88,3 +88,79 @@
   // preference handling is ready, even when optional scroll APIs fall back.
   document.documentElement.classList.add('pure-motion-ready');
 })();
+
+// Keep the glass and vial in one composited layer each. Stop decoding when
+// offscreen, and keep each poster visible until a real frame is playing.
+(() => {
+  const films = Array.from(document.querySelectorAll('video[data-film]'));
+  if (!films.length) return;
+  const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const active = new Set();
+  const synchronize = video => {
+    if (preference?.matches || document.hidden || !active.has(video)) {
+      video.pause();
+      return;
+    }
+    video.muted = true;
+    video.playsInline = true;
+    if (!video.hasAttribute('src')) video.src = video.dataset.film;
+    if (video.paused) video.play()?.catch(() => video.classList.remove('is-playing'));
+  };
+  const syncAll = () => films.forEach(synchronize);
+  const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (isIntersecting) active.add(target);
+      else active.delete(target);
+      synchronize(target);
+    }
+  }, {rootMargin:'120px 0px'});
+  for (const video of films) {
+    video.addEventListener('playing', () => video.classList.add('is-playing'));
+    video.addEventListener('error', () => video.classList.remove('is-playing'));
+    if (observer) observer.observe(video);
+    else active.add(video);
+  }
+  if (preference?.addEventListener) preference.addEventListener('change', syncAll);
+  else preference?.addListener?.(syncAll);
+  document.addEventListener('visibilitychange',syncAll);
+  window.addEventListener('pageshow',syncAll);
+  // iOS Low Power Mode can require a real interaction before muted playback.
+  document.addEventListener('pointerup', syncAll, {passive:true,once:true});
+  syncAll();
+})();
+
+(() => {
+  const grid = document.getElementById('cosmetic-grid');
+  const toggle = document.querySelector('[data-care-expand]');
+  if (!grid || !toggle) return;
+  const buttons = Array.from(document.querySelectorAll('[data-care-group]'));
+  const cards = Array.from(grid.querySelectorAll('[data-cosmetic-product]'));
+  let group = '', expanded = false;
+  function update() {
+    let count = 0;
+    for (const card of cards) {
+      const match = !group || card.dataset.pureGroup === group;
+      if (match) count++;
+      card.hidden = !match || (!expanded && count > 4);
+    }
+    buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.careGroup===group)));
+    toggle.hidden = count <= 4;
+    toggle.setAttribute('aria-expanded',String(expanded));
+    toggle.textContent = expanded ? 'Show fewer products' : 'Show all cosmetic peptides';
+  }
+  for(const button of buttons) {
+    button.parentElement.hidden = false;
+    button.addEventListener('click', () => {
+      group = button.dataset.careGroup;
+      expanded = false;
+      update();
+    });
+  }
+  toggle.addEventListener('click', () => {
+    expanded = !expanded;
+    update();
+    if (expanded) cards[4]?.querySelector('h2 a')?.focus({preventScroll:true});
+    else grid.scrollIntoView({block:'start'});
+  });
+  update();
+})();

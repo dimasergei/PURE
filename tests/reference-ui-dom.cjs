@@ -40,12 +40,20 @@ async function assertIntegratedHomepage(html){
   assert.ok(main&&hero,'the actual root file publishes the integrated homepage');
   assert.equal(d.querySelector('#ap-main'),null,'the native renderer has no replacement target in the integrated page');
   assert.equal(d.querySelectorAll('main h1').length,1);
-  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides in Canada.');
+  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides Canada. Purity you can verify, batch by batch.');
   assert.equal(d.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/');
   assert.ok(hero.querySelector('a[href="/shop/research-peptides"]'));
   for(const href of ['/research-documentation','/coas','/local'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
   assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
   const image=d.querySelector('#hero-plate img');assert.ok(image);
+  assert.equal(d.querySelectorAll('video.pure-film').length,2);
+  for (const video of d.querySelectorAll('video.pure-film')) {
+   assert.ok(video.hasAttribute('playsinline') && video.hasAttribute('muted') && video.loop);
+   assert.ok(fs.existsSync('public-build'+video.dataset.film));
+   assert.ok(fs.existsSync('public-build'+video.getAttribute('poster')));
+  }
+  w.HTMLMediaElement.prototype.pause=function(){};
+  w.HTMLMediaElement.prototype.play=function(){return Promise.resolve()};
   assert.ok(fs.existsSync('public-build'+image.getAttribute('src')));
   const featured=d.getElementById('featured-grid');assert.ok(featured.querySelector('[data-shop-card]'));
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
@@ -70,6 +78,17 @@ async function assertIntegratedHomepage(html){
   assert.equal(d.getElementById('featured-grid'),featured);
   assert.equal(w.AltaStore.catalog.length,require('../lib/catalog.json').length);
   assert.equal(w.AltaLocale.effectiveCurrency,'CAD');
+  const care=d.querySelector('#cosmetic-grid');
+  assert.equal(care.querySelectorAll('[data-cosmetic-product]').length,12);
+  assert.equal(care.querySelectorAll('[data-cosmetic-product]:not([hidden])').length,4);
+  d.querySelector('[data-care-expand]').click();
+  assert.equal(care.querySelectorAll('[data-cosmetic-product]:not([hidden])').length,12);
+  for (const group of ['Face care','Body care','Hair care']) {
+   d.querySelector('[data-care-group="'+group+'"]').click();
+   const shown=[...care.querySelectorAll('[data-cosmetic-product]:not([hidden])')];
+   assert.equal(shown.length,4);
+   assert.ok(shown.every(card=>card.dataset.pureGroup===group));
+  }
   const alternative=d.querySelector('[data-hero-id="ghk-cu"]');alternative.click();
   assert.equal(alternative.getAttribute('aria-pressed'),'true');
   assert.match(image.alt,/GHK-Cu/);assert.ok(fs.existsSync('public-build'+new URL(image.src).pathname));

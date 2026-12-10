@@ -6,7 +6,7 @@ const {researchFaqs} = require('../lib/research-faq.cjs');
 
 function homeFaq(site) {
   return [
-    ['Who can order from PURE?', 'Orders are for laboratory research by purchasers aged '+site.minimumAge+' or older who meet applicable local requirements. '+site.ruo],
+    ['Who can order from PURE?', 'Research materials are for laboratory research by purchasers aged '+site.minimumAge+' or older who meet applicable local requirements. '+site.ruo],
     ['Where can I find a certificate of analysis?', 'Search Lab Testing & COAs by compound, strength, laboratory or report ID. The archive links to original supplier reports.'],
     ['Does a supplier report identify my fulfillment lot?', site.testing.scope+' Contact support with your order number to request documentation for your assigned lot.'],
     ['How do I compare sizes and prices?', 'Select Compare on up to four compounds. Open the comparison to review their available sizes and listed prices together.'],
