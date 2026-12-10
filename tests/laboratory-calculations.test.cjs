@@ -156,3 +156,38 @@ test('average peptide mass uses residue weights and one pair of free termini per
     fails(() => calculate(value), 'sequence');
   }
 });
+
+const serial = extra => ({
+  stockConcentration: 16, concentrationUnit: 'mg/L', stockVolume: 5, transferVolume: 2,
+  finalVolume: 8, volumeUnit: 'mL', stages: 3, ...extra
+});
+
+test('fixed serial dilutions conserve total volume and solute across every retained portion', () => {
+  const result = lab.serialDilution(serial());
+  assert.equal(result.stockRemaining, 3);
+  assert.deepEqual(result.rows.map(r => [r.factor, r.concentration, r.transfer, r.diluent, r.remaining]), [
+    [4, 4, 2, 6, 6], [16, 1, 2, 6, 6], [64, 0.25, 2, 6, 8]
+  ]);
+  for (const [transfer, finalVolume, stages] of [[1, 3, 10], [0.3, 1.7, 24], [1, 11, 1]]) {
+    const value = lab.serialDilution(serial({transferVolume: transfer, finalVolume, stages}));
+    const total = value.rows.reduce((sum, r) => sum + r.remaining, value.stockRemaining);
+    approximately(total, 5 + stages * (finalVolume - transfer));
+    const solute = value.rows.reduce((sum, r) => sum + r.remaining * r.concentration, value.stockRemaining * 16);
+    approximately(solute, 5 * 16);
+    assert.equal(value.rows.at(-1).remaining, finalVolume);
+  }
+});
+
+test('serial calculations reject incompatible dimensions, impossible quantities and nonrepresentable factors', () => {
+  for (const [key, values] of Object.entries({
+    stockConcentration: [0, NaN, '1e1000'], concentrationUnit: ['g', 'mL'], stockVolume: [0, 1],
+    transferVolume: [0, 8, 9], finalVolume: [0, 1], volumeUnit: ['M', 'mg'], stages: [0, -1, 2.5, 25, Infinity]
+  })) {
+    for (const bad of values) assert.throws(() => lab.serialDilution(serial({[key]: bad})), lab.CalculationError);
+  }
+  assert.throws(() => lab.serialDilution(serial({transferVolume: 1e-200, finalVolume: 1, stages: 3})), {code:'result-range'});
+  assert.throws(() => lab.serialDilution(serial({stockConcentration:'1e-300', transferVolume: 1, finalVolume:1e20, stages:2})), {code:'result-range'});
+  const one = lab.serialDilution(serial({stockVolume:2, stages:1}));
+  assert.equal(one.stockRemaining, 0);
+  assert.equal(one.rows[0].remaining, 8);
+});

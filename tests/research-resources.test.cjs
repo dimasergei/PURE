@@ -64,7 +64,7 @@ test('tool pages publish equations, examples, assumptions and safely disabled ac
     'unit-converter':['dimension','value','fromUnit','toUnit'],
     'mass-concentration':['mass','massUnit','volume','volumeUnit','outputUnit'],
     'molar-concentration':['mass','massUnit','molarMass','volume','volumeUnit','outputUnit'],
-    dilution:['stockConcentration','targetConcentration','concentrationUnit','finalVolume','volumeUnit']
+    dilution:['dilutionMode','stockConcentration','targetConcentration','concentrationUnit','finalVolume','volumeUnit','stockVolume','transferVolume','stages']
   };
   for (const tool of tools) {
     const dom=new JSDOM(renderDocumentationPage(tool,site),{url:site.origin+tool.route});

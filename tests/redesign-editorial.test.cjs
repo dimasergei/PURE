@@ -301,3 +301,15 @@ test('collection and order guidance compare eligible destinations and preserve d
     dom.window.close();
   }
 });
+
+test('report lookup and testing context connect each priority guide through static anchors', () => {
+  const destinations = ['reading-a-coa','purity-identity-and-assay','report-traceability'];
+  for (const route of ['/coas','/testing-process','/product/bpc-157']) {
+    const dom = route === '/product/bpc-157' ? make('<section><h2 id="product-report-title">Supplier records</h2></section>', route) : page(route);
+    apply(dom, route); apply(dom, route);
+    const list = dom.window.document.querySelectorAll('[data-report-reading-path],[data-editorial-section="supplier-report-methods"]');
+    assert.equal(list.length, 1);
+    for (const slug of destinations) assert.ok(list[0].querySelector('a[href="/research-documentation/' + slug + '"]'));
+    dom.window.close();
+  }
+});

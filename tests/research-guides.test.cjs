@@ -163,7 +163,7 @@ test('the worked COA example preserves the public report identifiers and sample-
   }
   assert.equal(sourceRecord.inventory_lot_linked, false);
   assert.equal(sourceRecord.report_date, '2026-07-29');
-  assert.equal(guide.modified, '2026-12-09');
+  assert.equal(guide.modified, '2026-12-10');
   assert.ok(example.querySelector('a[href="' + sources.bpcExample.url + '"]'));
   assert.ok(example.querySelector('a[href="' + sources.bpcExampleRecord.url + '"]'));
   assert.match(example.textContent, /RP-HPLC: 99\.64%, compared with a ≥98\.0% specification/);
@@ -195,4 +195,30 @@ test('existing hub canonical aliases survive and only the known guide routes are
   assert.deepEqual(routing.redirects.find(rule => rule.source === collection.route + '/'), {source: collection.route + '/', destination: collection.route, statusCode: 301});
   assert.deepEqual(routing.redirects.find(rule => rule.source === guideRewrite.source + '/'), {source: guideRewrite.source + '/', destination: collection.route + '/:guide', statusCode: 301});
   assert.equal(Object.hasOwn(routing, 'trailingSlash'), false, 'unrelated URL behavior is unchanged');
+});
+
+test('priority worked cases preserve sample limits and give readers an independent evidence check', t => {
+  const cases = {
+    'reading-a-coa': ['acceptance-example', /1\.64 percentage points/, '/downloads/research/coa-review-worksheet.html'],
+    'purity-identity-and-assay': ['area-example', /9,850.*98\.5%.*99\.09%/, '/downloads/research/coa-review-worksheet.html'],
+    'report-traceability': ['shared-lot-example', /KIZN072426.*0327\.OPT\.260729-R1.*0312\.OPT\.260729-R1/, '/coas']
+  };
+  const hub = new JSDOM(renderDocumentationPage(collection, site));
+  t.after(() => hub.window.close());
+  for (const [slug, [anchor, expected, worksheet]] of Object.entries(cases)) {
+    const guide = guides.find(item => item.route === collection.route + '/' + slug);
+    const dom = new JSDOM(renderDocumentationPage(guide, site)); t.after(() => dom.window.close());
+    const doc = dom.window.document;
+    assert.ok(doc.getElementById(anchor));
+    assert.match(doc.querySelector('.guide-body').textContent, expected);
+    assert.ok(doc.querySelector('a[href="' + worksheet + '"]'));
+    assert.ok(hub.window.document.querySelector('.guide-body > p a[href="' + guide.route + '"]'));
+  }
+  const records = require('../data/supplier-coas.json').reports;
+  for (const [id, key] of [['p99-0312-opt-260729-r1','araTraceExample'],['p99-0327-opt-260729-r1','bpcTraceExample']]) {
+    const record = records.find(entry=>entry.id === id);
+    assert.equal(record.document_url, sources[key].url);
+    assert.equal(record.lot, 'KIZN072426');
+    assert.equal(record.inventory_lot_linked, false);
+  }
 });

@@ -185,5 +185,30 @@
     });
   }
 
-  return Object.freeze({ units, CalculationError, formatNumber, convertUnits, massConcentration, molarConcentration, peptideMolecularWeight, dilution });
+  function serialDilution(input = {}) {
+    const stock = number(input.stockConcentration, 'the starting concentration', 'stockConcentration');
+    const stockVolume = number(input.stockVolume, 'the available starting volume', 'stockVolume');
+    const prepared = number(input.finalVolume, 'the final volume per stage', 'finalVolume');
+    const transfer = number(input.transferVolume, 'the transfer volume', 'transferVolume');
+    const count = number(input.stages, 'the number of stages', 'stages');
+    const concentration = unit({...units.massConcentration, ...units.molarConcentration}, input.concentrationUnit, 'concentrationUnit');
+    const volume = unit(units.volume, input.volumeUnit, 'volumeUnit');
+    if (!Number.isInteger(count) || count > 24) throw new CalculationError('Enter a whole number from 1 through 24.', 'stages');
+    if (transfer >= prepared) throw new CalculationError('Transfer volume must be smaller than the final volume per stage.', 'transferVolume');
+    if (transfer > stockVolume) throw new CalculationError('The starting stock must contain at least one transfer volume.', 'stockVolume');
+    const stepFactor = ratio([prepared], [transfer]);
+    const diluent = prepared - transfer;
+    const rows = [];
+    let cumulative = 1;
+    for (let stage = 1; stage <= count; stage++) {
+      cumulative = ratio([cumulative, stepFactor], []);
+      rows.push({stage, transfer, diluent, remaining: stage === count ? prepared : diluent,
+        factor: cumulative, concentration: ratio([stock], [cumulative])});
+    }
+    return {rows, unit: volume.label, concentrationUnit: concentration.label, stockRemaining: stockVolume - transfer,
+      equation: 'Stage factor = final volume / transfer volume = ' + formatNumber(stepFactor) + '. Stage n concentration = starting concentration / (stage factor raised to n).',
+      note: 'All stages use the same solute and concentration unit, additive volumes, complete mixing and no losses. Each intermediate stage supplies the next transfer. The final stage retains its full prepared volume.'};
+  }
+
+  return Object.freeze({ units, CalculationError, formatNumber, convertUnits, massConcentration, molarConcentration, peptideMolecularWeight, dilution, serialDilution });
 });

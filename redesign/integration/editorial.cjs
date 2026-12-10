@@ -45,6 +45,22 @@ const source = (href, label) => `<a href="${escapeHtml(href)}" target="_blank" r
 const resourceLinks = list => `<nav class="ed-links" aria-label="Related practical resources">${list.map(([href, label]) => link(href, label)).join(' · ')}</nav>`;
 
 const guideEnhancements = Object.freeze({
+  'storage-records-for-research-peptides': {
+    heading: 'Worked case: a gap in a shipment temperature record',
+    body: () => '<p>Suppose the supplier document gives a condition for an unopened container, but the carrier record has a four-hour gap. Enter the recorded interval, the missing interval, the container condition and the document revision separately. The adjacent readings cannot tell you the temperature during that gap. Ask the issuer which stability record covers the specific material and condition before recording a suitability decision. Use the linked stability references to identify the evidence a material-specific decision needs.</p>' + resourceLinks([[resources.traceability, 'Trace the material and document identifiers'], [resources.coaWorksheet, 'Record unresolved evidence']])
+  },
+  'reading-peptide-hplc-area-percent': {
+    heading: 'Worked case: two peak areas and an omitted signal',
+    body: () => '<p>In an illustrative trace, the main peak contributes 950 response units and the only other integrated peak contributes 50. The main peak accounts for 95% of the included response. An unintegrated shoulder is visible, but the report gives no area for it. Its contribution cannot be recovered from the two recorded values. Mark the denominator and integration uncertainty on a copy of the report; the arithmetic alone cannot determine a mass fraction.</p>' + resourceLinks([[resources.purity, 'Compare detector area with a measured assay'], [resources.coaWorksheet, 'Record the integration basis']])
+  },
+  'reading-a-peptide-mass-spectrum': {
+    heading: 'Worked case: a neutral calculation and an ion signal',
+    body: () => '<p>Gly–Ala and Ala–Gly both have a calculated average neutral molar mass of 146.1445 g/mol. The reversed sequence preserves elemental composition. A mass-spectrum axis instead reports mass-to-charge ratio for detected ions. Before comparing a reported peak with a calculation, check its charge assignment, adduct and isotope convention. A number compatible with one composition cannot resolve residue order on its own.</p>' + resourceLinks([['/research-tools/peptide-molecular-weight', 'Check the neutral Gly–Ala example and its mass constants'], [resources.purity, 'Separate a mass observation from identity']])
+  },
+  'reading-peptide-solubility-statements': {
+    heading: 'Worked case: two statements use different bases',
+    body: () => '<p>One hypothetical record says “soluble” without reporting a solvent or temperature. A second gives a measured solubility in g/L for a named form under specified conditions. The first statement supplies no numerical value for ranking these records. Copy the form, solvent, temperature, unit and measurement basis before deciding whether the second record can answer the first question. A calculated sequence mass cannot fill in those missing observations.</p>' + resourceLinks([[resources.glossary, 'Scientific terms used in measurement records'], [resources.research, 'Check what a study measured']])
+  },
   'currency-and-order-totals': {
     heading: 'Keep a dated comparison record',
     body: () => `<p>Canadian visits normally display CAD and visits identified in the United States display USD. CAD is the fallback when the visitor’s location is unknown. A dollar sign alone leaves the currency ambiguous. Record the currency code, exact labelled size, quantity, merchandise subtotal after discounts, shipping and any optional charges. The destination determines which carrier services can be quoted. Check the selected payment method’s currency and final payable amount before payment.</p><p>PURE ships from Waterloo, Ontario. When comparing an order delivered in Canada with one delivered to the United States, keep each destination, quote date and currency beside its total. A conversion cannot make different package sizes or shipping services equivalent. The <a href="/shipping-policy">shipping policy</a> explains current terms for carrier delivery.</p>${resourceLinks([[resources.supplierWorksheet, 'Supplier comparison worksheet'], ['/commercial-terms', 'Current checkout terms']])}`
@@ -224,6 +240,19 @@ function transformEditorial({ document, route, root, manifest }) {
       : `<p>Eligible standard and economy shipping in Canada is free from CA$${threshold} in merchandise after discounts, before points or store credit. Available services and charges depend on the address. ${link('/shipping-policy', 'Read the shipping policy')}.</p>`;
     if (appendSection(document, main, 'current-shipping-basis', heading, body)) changes.push('current-shipping-eligibility');
   }
+
+  if (route === '/coas' || route === '/product/bpc-157') {
+    const location = route === '/coas' ? main.querySelector('.page-intro') : main.querySelector('#product-report-title')?.parentElement;
+    if (location && !location.querySelector('[data-report-reading-path]')) {
+      const details = document.createElement('details');
+      details.dataset.reportReadingPath = '';
+      details.innerHTML = '<summary>How to interpret a supplier report</summary><p>First <a href="/research-documentation/reading-a-coa">compare the issuer’s result with its acceptance criterion</a>. For a percentage, <a href="/research-documentation/purity-identity-and-assay">check whether the denominator is response area or mass</a>. To assess a particular vial, <a href="/research-documentation/report-traceability">match both the sample and lot identifiers</a>.</p>';
+      location.append(details);
+      changes.push('contextual-guide-links');
+    }
+  }
+  if (route === '/testing-process' && appendSection(document, main, 'supplier-report-methods', 'How to evaluate a peptide purity test',
+    '<p>PURE publishes supplier-provided analytical records. To review a result, <a href="/research-documentation/reading-a-coa">read the laboratory’s sample and acceptance criterion</a>, then <a href="/research-documentation/purity-identity-and-assay">identify what the reported percentage measures</a>. A chromatographic response, an identity assignment and a calibrated amount answer different questions.</p><p>For a particular vial, <a href="/research-documentation/report-traceability">check which identifiers connect the sample to the lot</a>. A source linked from the <a href="/coas">report library</a> alone does not establish that an order contains that lot.</p>')) changes.push('documented-supplier-methods');
 
   const slug = route.startsWith('/research-documentation/') ? route.slice('/research-documentation/'.length) : '';
   if (collectionCopy[route] && applyCollectionCopy(document, main, collectionCopy[route])) changes.push('collection-context');

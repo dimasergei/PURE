@@ -177,3 +177,60 @@ test('multiple calculator forms keep errors and outputs isolated', async t => {
   assert.equal(result.hidden, false);
   assert.equal(massForm.querySelector('[data-lab-error]').hidden, true);
 });
+
+test('serial mode shares the original route, renders an accessible volume ledger and returns to the single-step form', async t => {
+  const {tools} = require('../lib/research-tools.cjs');
+  const markup = tools.find(tool => tool.kind === 'dilution').body;
+  const {w, fields, form, set, fire, submit, error, result, calls} = await fixture(t, 'dilution', {markup, guardPrivacy:true});
+  const mode = fields.namedItem('dilutionMode');
+  assert.equal(mode.value, 'single');
+  assert.equal(fields.namedItem('stages').disabled, true);
+  mode.value = 'serial'; fire(mode, 'change');
+  assert.equal(fields.namedItem('targetConcentration').disabled, true);
+  set({stockConcentration:16, concentrationUnit:'mg/L', stockVolume:5, finalVolume:8, transferVolume:2, stages:3, volumeUnit:'mL'});
+  submit();
+  assert.equal(result.hidden, false);
+  assert.match(result.textContent, /Starting stock remaining: 3 mL/);
+  const table = result.querySelector('table');
+  assert.ok(table.caption);
+  assert.equal(table.querySelectorAll('thead th[scope=col]').length, 6);
+  assert.equal(table.querySelectorAll('tbody th[scope=row]').length, 3);
+  assert.deepEqual([...table.rows[3].cells].map(c => c.textContent), ['3','2','6','8','64','0.25']);
+  assert.equal(table.closest('[role=region]').tabIndex, 0);
+  set({stages:25}); submit();
+  assert.equal(error.hidden, false);
+  assert.equal(w.document.activeElement.name, 'stages');
+  assert.equal(result.hidden, true);
+  form.reset(); await tick();
+  assert.equal(mode.value, 'single');
+  assert.equal(fields.namedItem('targetConcentration').disabled, false);
+  set({stockConcentration:16, targetConcentration:4, concentrationUnit:'mg/L', finalVolume:8, volumeUnit:'mL'});
+  submit(); assert.match(result.textContent, /Stock solution: 2 mL/);
+  assert.equal(result.querySelector('table'), null);
+  assert.deepEqual(calls, []);
+});
+
+test('mass result provides a keyboard-accessible local text download and revokes stale exports', async t => {
+  const {w, fields, form, set, submit, fire, calls, result} = await fixture(t, 'peptide-molecular-weight', {guardPrivacy:true});
+  const downloads=[], revoked=[];
+  w.URL.createObjectURL = blob => { downloads.push(blob); return 'blob:test-' + downloads.length; };
+  w.URL.revokeObjectURL = url => revoked.push(url);
+  set({sequence:'GA'}); submit();
+  const link = result.querySelector('a[download]');
+  assert.equal(link.getAttribute('href'), 'blob:test-1');
+  assert.match(link.textContent, /Download result and method/);
+  assert.equal(link.download, 'pure-average-peptide-mass.txt');
+  const contents = await new Promise(resolve => {
+    const reader = new w.FileReader(); reader.onload = () => resolve(reader.result); reader.readAsText(downloads[0]);
+  });
+  assert.match(contents, /146\.1445/);
+  assert.match(contents, /18\.01528/);
+  assert.match(contents, /free termini/);
+  assert.match(contents, /matrixscience\.com\/help\/aa_help/);
+  assert.doesNotMatch(contents, /\bGA\b/);
+  fire(fields.namedItem('sequence'), 'input'); assert.deepEqual(revoked, ['blob:test-1']);
+  assert.equal(result.querySelector('a'), null);
+  set({sequence:'g a'}); submit(); form.reset(); await tick();
+  assert.deepEqual(revoked, ['blob:test-1','blob:test-2']);
+  assert.deepEqual(calls, []);
+});
