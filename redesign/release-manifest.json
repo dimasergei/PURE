@@ -3,8 +3,8 @@
     "/assets/pure-static/store.862eb8b6888ae283.css": [
       "/assets/pure-design/store.css"
     ],
-    "/assets/pure-static/styles.f3e8bda0c5e9cc18.css": [
-      "/assets/pure-design/commerce.9956e23d564a10e7.css",
+    "/assets/pure-static/styles.b7f28dbfe1132895.css": [
+      "/assets/pure-design/commerce.1a61e39acfcd4649.css",
       "/storefront-navigation.css?v=2d6e108fe49f204c"
     ],
     "/assets/pure-static/storefront-navigation.e81c18abb9ec5775.js": [
@@ -42,16 +42,16 @@
     "/assets/pure-static/product-reviews.a0e52110a798005a.js": [
       "/assets/pure-design/product-reviews.663ac85b74cc3cff.js"
     ],
-    "/assets/pure-static/shell.6f74d487d90f9334.js": [
-      "/assets/pure-design/navigation.384d08a613aaac26.js",
+    "/assets/pure-static/shell.dc04e1741c0c5450.js": [
+      "/assets/pure-design/navigation.24e00d4c54bcf62f.js",
       "/assets/pure-design/motion.a3755fd14dfc83f6.js",
       "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js"
     ],
     "/assets/pure-static/catalog-data.f25249d300ce9a02.js": [
       "/assets/pure-design/catalog-data.82fd7a0626307f1b.js"
     ],
-    "/assets/pure-static/styles.9e2bbccdc977f60a.css": [
-      "/assets/pure-design/commerce.9956e23d564a10e7.css",
+    "/assets/pure-static/styles.56bcccccd5d99bd6.css": [
+      "/assets/pure-design/commerce.1a61e39acfcd4649.css",
       "/assets/pure-design/resources.a1fc1a01be24aa90.css",
       "/storefront-navigation.css?v=2d6e108fe49f204c"
     ],
@@ -244,12 +244,12 @@
   "assets": {
     "ambient-motion.css": "/assets/pure-design/ambient-motion.89f48c4a41657cd5.css",
     "ambient-motion.js": "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js",
-    "commerce.css": "/assets/pure-design/commerce.9956e23d564a10e7.css",
+    "commerce.css": "/assets/pure-design/commerce.1a61e39acfcd4649.css",
     "commerce.js": "/assets/pure-design/commerce.1fa521ef44d6a272.js",
     "editorial.js": "/assets/pure-design/editorial.f1beffb9a2e51630.js",
     "motion.js": "/assets/pure-design/motion.a3755fd14dfc83f6.js",
     "native-theme.css": "/assets/pure-design/native-theme.26d13de3d58e0832.css",
-    "navigation.js": "/assets/pure-design/navigation.384d08a613aaac26.js",
+    "navigation.js": "/assets/pure-design/navigation.24e00d4c54bcf62f.js",
     "product-reviews.css": "/assets/pure-design/product-reviews.c10d0563ff99f0f3.css",
     "product-reviews.js": "/assets/pure-design/product-reviews.663ac85b74cc3cff.js",
     "reference-theme.css": "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
