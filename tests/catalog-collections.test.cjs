@@ -46,7 +46,7 @@ test('the blend collection exposes only genuine catalog variants and source-deri
    assert.equal(link.searchParams.get('size'),variant.size);
    const cents=Math.round(variant.price*100);
    assert.equal(rows[index].querySelector('[data-usd-cents]').dataset.usdCents,String(cents));
-   assert.equal(rows[index].querySelector('td').textContent,pricing.formatCadCents(pricing.cadCents(cents),{trimWhole:true}));
+   assert.equal(rows[index].querySelector('td').textContent,pricing.formatUsdCents(cents,{currency:'USD',trimWhole:true}));
    assert.doesNotMatch(rows[index].querySelector('td').textContent,/CA\$|USD|CAD/);
   });
   const photo=card.querySelector('img');
@@ -85,6 +85,27 @@ test('the collection has its own canonical, route, metadata and factual list sch
  assert.equal(d.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
  buildCollections(out,site);
  assert.equal(fs.readFileSync(file,'utf8'),html,'rebuilding has no duplicate cards, scripts or wrappers');
+});
+
+test('six blend cards keep each price, size and regional destination together on explicit currency switches',async t=>{
+ const {d,w}=build(t);
+ w.fetch=async()=>({ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:null,supported_currencies:['USD','CAD']})});
+ w.eval(read('display-pricing.js'));
+ w.eval(read('locale.js'));
+ await w.AltaLocale.ready;
+ for(const currency of ['USD','CAD','USD']){
+  await w.AltaLocale.setCurrency(currency);
+  for(const card of d.querySelectorAll('[data-collection-product]')){
+   const product=catalog.find(product=>product.id===card.dataset.collectionProduct);
+   for(const row of card.querySelectorAll('tbody tr')){
+    const link=row.querySelector('th a');
+    const variant=product.variants.find(variant=>variant.size===new URL(link.href).searchParams.get('size'));
+    assert.ok(variant);
+    assert.equal(link.pathname,(currency==='CAD'?'/ca':'')+'/product/'+product.id);
+    assert.equal(row.querySelector('td').textContent,pricing.formatUsdCents(Math.round(variant.price*100),{currency,trimWhole:true}));
+   }
+  }
+ }
 });
 
 test('the shared storefront preserves the complete collection document',async t=>{

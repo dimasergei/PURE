@@ -376,7 +376,7 @@
     }
   }
   function refreshCatalogLinks(root){
-    const selector='.pure-item-card:not([data-shop-card]) a[href],.pure-catalog-vial-prices a[href]';
+    const selector='.pure-item-card:not([data-shop-card]) a[href],.pure-catalog-vial-prices a[href],[data-collection-product] a[href]';
     const nodes=root.querySelectorAll?.(selector) || [];
     for(const link of nodes){
       const path=link.getAttribute('href');

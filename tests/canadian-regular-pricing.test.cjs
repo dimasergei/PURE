@@ -141,7 +141,7 @@ test('historical invoice pricing uses recorded unit prices instead of a changed 
  assert.notEqual(priced.lines[0].unit_price_cents,cents(variant('bpc-157','10mg').price));
 });
 
-test('the live storefront exports converted CAD retail and bulk prices without changing their USD sources',()=>{
+test('the live storefront exports signed CAD or default USD retail and bulk unit prices without mutating the catalog',()=>{
  const store=fs.readFileSync(require.resolve('../storefront-v2.js'),'utf8');
  const start=store.indexOf(' function normalizeLines('),end=store.indexOf('\n let cart=',start);
  const csvStart=store.indexOf(' function exportLines('),csvEnd=store.indexOf('\n function eligibleSizes(',csvStart);
@@ -154,17 +154,21 @@ test('the live storefront exports converted CAD retail and bulk prices without c
   const selected=[{id:'bpc-157',size:'10mg',qty:10,price:.01}];
   const selectedBefore=structuredClone(selected),catalogBefore=JSON.stringify(w.fixtureCatalog);
   const rate=require('../display-pricing.js').reference.usdToCad;
-  const cadAmount=usdCents=>(Math.round(usdCents*rate)/100).toFixed(2);
+
   let blob;
   w.Blob=class{constructor(parts){blob=parts.join('');}};
   w.URL.createObjectURL=()=> 'blob:fixture';w.URL.revokeObjectURL=()=>{};
   w.HTMLAnchorElement.prototype.click=function(){};
   for(const [bulk,usdCents]of [[true,6795],[false,3436]]){
    assert.equal(cents(w.fixtureNormalize(selected,{bulk})[0].price),usdCents);
-   w.fixtureExport(selected,'fixture.csv',{bulk});
-   const rows=blob.replace(/^\ufeff/,'').split('\r\n');
-   assert.equal(rows[0],'Product,Size,Quantity,Unit price CAD,Line total CAD');
-   assert.equal(rows[1],'"BPC-157","10mg","10","'+cadAmount(usdCents)+'","'+cadAmount(usdCents*10)+'"');
+   for(const currency of ['USD','CAD']){
+    w.AltaLocale=currency==='CAD'?{effectiveCurrency:'CAD'}:undefined;
+    w.fixtureExport(selected,'fixture.csv',{bulk});
+    const rows=blob.replace(/^\ufeff/,'').split('\r\n');
+    const unit=currency==='CAD'?Math.round(usdCents*rate):usdCents;
+    assert.equal(rows[0],'Product,Size,Quantity,Unit price '+currency+',Line total '+currency);
+    assert.equal(rows[1],'"BPC-157","10mg","10","'+(unit/100).toFixed(2)+'","'+(unit*10/100).toFixed(2)+'"');
+   }
    assert.equal(cents(w.fixtureNormalize(selected,{bulk})[0].price),usdCents,'exports retain canonical USD prices');
   }
   assert.deepEqual(selected,selectedBefore,'exports do not mutate the selected lines');
