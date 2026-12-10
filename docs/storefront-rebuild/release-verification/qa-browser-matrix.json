@@ -1,0 +1,1130 @@
+[
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/collections/finished-cosmetics",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/collections/face-care",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/collections/body-care",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 320,
+    "route": "/collections/hair-care",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 375,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 390,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 430,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 768,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/collections/finished-cosmetics",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/collections/face-care",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/collections/body-care",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 320,
+    "route": "/collections/hair-care",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 375,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 430,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 768,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/shop",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/collections/peptide-blends",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/search?q=cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/product/cagrilintide",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/product/ara-290",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/product/bpc-tb-500",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/product/bac-3",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/volume-pricing",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/cart",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/checkout",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/my-account",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/shipping-policy",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/research-documentation",
+    "issues": []
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "route": "/research-documentation/what-are-peptides",
+    "issues": []
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "browser": "chromium",
+    "width": 390,
+    "method": "POST",
+    "operation": "checkout cart estimate",
+    "http_status": 200,
+    "estimate": true,
+    "valid_total": true,
+    "currency": "CAD"
+  },
+  {
+    "browser": "chromium",
+    "width": 1440,
+    "method": "POST",
+    "operation": "checkout cart estimate",
+    "http_status": 200,
+    "estimate": true,
+    "valid_total": true,
+    "currency": "CAD"
+  },
+  {
+    "browser": "webkit",
+    "width": 390,
+    "method": "POST",
+    "operation": "checkout cart estimate",
+    "http_status": 200,
+    "estimate": true,
+    "valid_total": true,
+    "currency": "CAD"
+  },
+  {
+    "browser": "webkit",
+    "width": 1440,
+    "method": "POST",
+    "operation": "checkout cart estimate",
+    "http_status": 200,
+    "estimate": true,
+    "valid_total": true,
+    "currency": "CAD"
+  }
+]

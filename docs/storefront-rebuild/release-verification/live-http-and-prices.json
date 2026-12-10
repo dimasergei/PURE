@@ -1,0 +1,333 @@
+{
+  "public_http": [
+    {
+      "route": "/",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/shop",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/product/cagrilintide",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/product/ara-290",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/product/bpc-tb-500",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/product/bac-3",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/volume-pricing",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/bulk-orders?product=bpc-157&size=10mg",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/cart",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/checkout",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/my-account",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/coas",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/shipping-policy",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/research-documentation",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/research-documentation/what-are-peptides",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/api/customer-config?reviews=products&ids=cagrilintide,bpc-157",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/api/customer-config?reviews=product&id=cagrilintide",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/feeds/catalog.json",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/collections/finished-cosmetics",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/collections/body-care",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/collections/face-care",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/collections/hair-care",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/assortment/copper-peptide-shampoo",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/cosmetic-peptides",
+      "status": 404,
+      "pass": true
+    },
+    {
+      "route": "/api/customer-config",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/api/customer-config?reviews=summary",
+      "status": 200,
+      "pass": true
+    },
+    {
+      "route": "/api/customer-config?checkout=public",
+      "status": 200,
+      "pass": true
+    }
+  ],
+  "carrier_and_volume_estimates": {
+    "CA-economy": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 2129,
+      "total_cents": 3422
+    },
+    "CA-standard": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 3552,
+      "total_cents": 4845
+    },
+    "CA-express": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 7112,
+      "total_cents": 8405
+    },
+    "CA-next_day": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 9248,
+      "total_cents": 10541
+    },
+    "CA-bulk-10": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 48051,
+      "discount_cents": 24026,
+      "shipping_cents": 0,
+      "total_cents": 24025
+    },
+    "CA-bulk-49": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 214347,
+      "discount_cents": 107174,
+      "shipping_cents": 0,
+      "total_cents": 107173
+    },
+    "CA-bulk-50": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 218611,
+      "discount_cents": 131167,
+      "shipping_cents": 0,
+      "total_cents": 87444
+    },
+    "US-economy": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 1132,
+      "total_cents": 2425
+    },
+    "US-standard": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 1701,
+      "total_cents": 2994
+    },
+    "US-express": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 4264,
+      "total_cents": 5557
+    },
+    "US-next_day": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 1293,
+      "discount_cents": 0,
+      "shipping_cents": 8536,
+      "total_cents": 9829
+    },
+    "US-bulk-10": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 48051,
+      "discount_cents": 24026,
+      "shipping_cents": 0,
+      "total_cents": 24025
+    },
+    "US-bulk-49": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 214347,
+      "discount_cents": 107174,
+      "shipping_cents": 0,
+      "total_cents": 107173
+    },
+    "US-bulk-50": {
+      "status": 200,
+      "estimate": true,
+      "currency": "CAD",
+      "subtotal_cents": 218611,
+      "discount_cents": 131167,
+      "shipping_cents": 0,
+      "total_cents": 87444
+    }
+  },
+  "retired_cart_http_status": 409,
+  "retired_routes": {
+    "/cosmetic-peptides": 404,
+    "/cosmetic-peptides/": 404,
+    "/cosmetic-peptides.html": 404,
+    "/assortment/copper-peptide-scalp-serum": 404,
+    "/assortment/copper-peptide-scalp-serum/": 404,
+    "/assortment/copper-peptide-scalp-serum.html": 404,
+    "/assortment/copper-peptide-shampoo": 404,
+    "/assortment/copper-peptide-shampoo/": 404,
+    "/assortment/copper-peptide-shampoo.html": 404,
+    "/assortment/copper-peptide-face-serum": 404,
+    "/assortment/copper-peptide-face-serum/": 404,
+    "/assortment/copper-peptide-face-serum.html": 404,
+    "/assortment/peptide-night-moisturizer": 404,
+    "/assortment/peptide-night-moisturizer/": 404,
+    "/assortment/peptide-night-moisturizer.html": 404,
+    "/assortment/peptide-body-lotion": 404,
+    "/assortment/peptide-body-lotion/": 404,
+    "/assortment/peptide-body-lotion.html": 404,
+    "/assortment/copper-peptide-body-cream": 404,
+    "/assortment/copper-peptide-body-cream/": 404,
+    "/assortment/copper-peptide-body-cream.html": 404,
+    "/assortment/peptide-conditioner": 404,
+    "/assortment/peptide-conditioner/": 404,
+    "/assortment/peptide-conditioner.html": 404,
+    "/assortment/copper-peptide-balm": 404,
+    "/assortment/copper-peptide-balm/": 404,
+    "/assortment/copper-peptide-balm.html": 404,
+    "/assortment/face-care-pair": 404,
+    "/assortment/face-care-pair/": 404,
+    "/assortment/face-care-pair.html": 404,
+    "/assortment/nad-face-serum": 404,
+    "/assortment/nad-face-serum/": 404,
+    "/assortment/nad-face-serum.html": 404,
+    "/assortment/hair-care-set": 404,
+    "/assortment/hair-care-set/": 404,
+    "/assortment/hair-care-set.html": 404,
+    "/assortment/body-care-set": 404,
+    "/assortment/body-care-set/": 404,
+    "/assortment/body-care-set.html": 404,
+    "/collections/finished-cosmetics": 404,
+    "/collections/finished-cosmetics/": 404,
+    "/collections/finished-cosmetics.html": 404,
+    "/collections/face-care": 404,
+    "/collections/face-care/": 404,
+    "/collections/face-care.html": 404,
+    "/collections/body-care": 404,
+    "/collections/body-care/": 404,
+    "/collections/body-care.html": 404,
+    "/collections/hair-care": 404,
+    "/collections/hair-care/": 404,
+    "/collections/hair-care.html": 404,
+    "/collections/skincare-assortment": 404,
+    "/collections/skincare-assortment/": 404,
+    "/collections/skincare-assortment.html": 404,
+    "/collections/cosmetic-appearance": 404,
+    "/collections/cosmetic-appearance/": 404,
+    "/collections/cosmetic-appearance.html": 404,
+    "/collections/scalp-care": 404,
+    "/collections/scalp-care/": 404,
+    "/collections/scalp-care.html": 404,
+    "/collections/skin-care-formats": 404,
+    "/collections/skin-care-formats/": 404,
+    "/collections/skin-care-formats.html": 404
+  }
+}
