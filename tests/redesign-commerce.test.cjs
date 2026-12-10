@@ -179,6 +179,40 @@ test('detail selection, quantity, persisted cart and clean cart link use the nat
   dom.window.close();
 });
 
+test('a regional switch preserves the edited quantity in both the counterpart link and the current history entry', () => {
+  const dom = page('/product/bpc-157', '?size=10mg&qty=8#reviews');
+  const d = dom.window.document;
+  for (const code of ['USD','CAD']) {
+    const link = d.createElement('a');
+    link.dataset.marketOffer = code;
+    d.querySelector('.retail-currency').after(link);
+  }
+  const {window} = enhance(dom);
+  const url = () => new URL(window.location.href);
+  const cad = () => new URL(d.querySelector('[data-market-offer="CAD"]').href);
+  assert.equal(d.querySelector('#detail-quantity').value, '8');
+  const entries = window.history.length;
+  for (const qty of ['4', '1', '100']) {
+    change(dom, '#detail-quantity', qty, 'input');
+    assert.equal(url().search, cad().search);
+    assert.equal(url().searchParams.get('qty'), qty === '1' ? null : qty);
+    assert.equal(url().searchParams.get('size'), '10mg');
+    assert.equal(cad().pathname, '/ca/product/bpc-157');
+    assert.equal(cad().hash, '#reviews');
+    assert.equal(window.history.length, entries);
+  }
+  for (const invalid of ['', '101', '1.5']) {
+    change(dom, '#detail-quantity', invalid, 'input');
+    assert.equal(url().searchParams.get('qty'), '100');
+  }
+  const restored = page('/product/bpc-157', url().search + url().hash);
+  enhance(restored);
+  assert.equal(restored.window.document.querySelector('#detail-quantity').value, '100');
+  assert.equal(restored.window.document.querySelector('#detail-size').value, '10mg');
+  restored.window.close();
+  dom.window.close();
+});
+
 test('responsive detail, gallery and zoom images follow the selected SKU', () => {
   const dom = page('/product/bpc-157');
   const document = dom.window.document;

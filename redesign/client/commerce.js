@@ -104,13 +104,14 @@
     const monthly = $('[data-monthly-selection]');
     if (monthly) monthly.href = '/subscribe-and-save?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size) + (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 100 ? '&qty=' + quantity : '');
     for (const link of $$('[data-volume-link]')) link.href = '/volume-pricing?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size);
+    return selectedQuery;
   }
   function updateDetail({updateUrl = false} = {}) {
     if (!detail) return;
     const product = products.get(detail.dataset.detailProduct);
     const variant = variantFor(product, $('#detail-size')?.value);
     if (!variant) return;
-    updateSelection(product, variant);
+    const selected = updateSelection(product, variant);
     $$('[data-selected-size]').forEach(node => { node.textContent = variant.size; });
     const reportLink = $('#detail-reports');
     if (reportLink) {
@@ -130,7 +131,9 @@
     if (updateUrl) {
       const url = new URL(location.href);
       url.searchParams.set('size', variant.size);
-      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      if (selected.has('qty')) url.searchParams.set('qty', selected.get('qty'));
+      else url.searchParams.delete('qty');
+      if (url.href !== location.href) history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
   }
   function syncCount() {
@@ -253,7 +256,10 @@
     const initial = new URLSearchParams(location.search).get('size');
     if (variantFor(products.get(detail.dataset.detailProduct), initial)) $('#detail-size').value = initial;
     updateDetail();
-    $('#detail-quantity')?.addEventListener('input', () => updateDetail());
+    $('#detail-quantity')?.addEventListener('input', event => {
+      const field = event.currentTarget;
+      updateDetail({updateUrl: field.value !== '' && field.validity.valid});
+    });
     const field = $('#detail-size');
     const picker = $('.size-picker', detail);
     if (picker) { picker.hidden = false; field.closest('label').hidden = true; }
