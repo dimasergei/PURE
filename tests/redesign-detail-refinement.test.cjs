@@ -144,6 +144,9 @@ test('retired assortments, collections and aliases are absent from publication, 
       for (const script of document.querySelectorAll('script[type="application/ld+json"]')) assert.equal(script.textContent.includes(route+'"'), false, route);
     }
   }
+  assert.doesNotMatch(directory.querySelector('main').textContent, /personal care|proposed finished products/i);
+  const feed = JSON.parse(fs.readFileSync(path.join(output, 'feeds/catalog.json')));
+  assert.deepEqual(feed.map(row => row.variant_id).sort(), catalog.flatMap(row => row.variants.map(variant => row.id + ':' + variant.size)).sort());
   assert.ok(manifest.pages.some(entry => entry.url === '/shop/skin-research'));
   assert.ok(manifest.pages.some(entry => entry.url === '/assortment/dihexa'));
 });

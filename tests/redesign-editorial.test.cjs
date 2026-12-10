@@ -63,10 +63,10 @@ test('specific stock-record enhancement uses documented concentration definition
 });
 
 test('concept scope and existing noindex decisions remain distinct from live catalogue offerings', () => {
-  const route = '/assortment/copper-peptide-shampoo';
+  const route = '/assortment/tissue-research-pair';
   const dom = page(route); apply(dom, route);
   assert.equal(dom.window.document.documentElement.dataset.editorialIndexing, 'noindex');
-  assert.match(dom.window.document.querySelector('[data-editorial-concept]').textContent, /does not establish an available finished product/);
+  assert.match(dom.window.document.querySelector('[data-editorial-concept]').textContent, /does not establish a stocked bundle/);
   assert.equal(manifest.find(item => item.clean === route).indexable, false);
   dom.window.close();
 });

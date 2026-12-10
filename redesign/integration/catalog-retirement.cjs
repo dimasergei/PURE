@@ -14,6 +14,9 @@ function removeRetiredTiles(document) {
       (link.closest('.merch-tile') || link).remove();
     }
   }
+  for (const grid of document.querySelectorAll('main .merch-section > .merch-tiles')) {
+    if (!grid.children.length) grid.closest('.merch-section').remove();
+  }
 }
 
 module.exports = {retiredRoutes, removeRetiredTiles};

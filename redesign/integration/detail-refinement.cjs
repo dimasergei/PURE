@@ -186,6 +186,12 @@ function prepareCatalog(document, route) {
   };
   if (directoryCopy[route]) {
     removeRetiredTiles(document);
+    for (const tile of document.querySelectorAll('.merch-tile')) {
+      const link = tile.querySelector('h3 a[href]');
+      const copy = directoryCopy[link?.getAttribute('href')];
+      const summary = tile.querySelector('h3 + p');
+      if (copy && summary) summary.textContent = copy;
+    }
     const intro = document.querySelector('.merch-intro .lede');
     if (intro) intro.textContent = directoryCopy[route];
     const description = document.querySelector('meta[name="description"]');

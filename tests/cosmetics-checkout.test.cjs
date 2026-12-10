@@ -32,6 +32,15 @@ test('stale regular, mixed and bulk baskets reject every retired SKU before paym
   }
 });
 
+test('explicitly unavailable sizes fail new regular and bulk checkout', () => {
+  const product = active[0];
+  const catalog = [{...product, variants:product.variants.map(variant => ({...variant, stock_status:'out_of_stock'}))}];
+  for (const bulk of [false, true]) {
+    assert.throws(() => manual.itemsFromCatalog([item(product)], catalog, {bulk}), /currently unavailable/);
+    assert.equal(manual.itemsFromCatalog([item(product)], active, {bulk}).length, 1);
+  }
+});
+
 test('archived prices and replay snapshots retain their original CAD and USD line amounts', () => {
   for (const product of retired) {
     for (const qty of [1, 3, 5, 10]) {

@@ -102,7 +102,9 @@ function noMutation(fixture) {
 }
 
 test('assembled shop keeps its static content while native cart/locale and new commerce co-load', async t => {
-  const page = await assembled(t, '/shop');
+  const retired = require('../data/pure-cosmetics.json')[0];
+  const stale = {id:retired.id, size:retired.variants[0].size, qty:1};
+  const page = await assembled(t, '/shop', {cart:[stale]});
   const {w, d} = page;
   assert.deepEqual(page.errors, []);
   assert.ok(w.AltaStore?.addItems && w.AltaLocale?.countryReady);
@@ -111,9 +113,12 @@ test('assembled shop keeps its static content while native cart/locale and new c
   const grid = d.getElementById('catalog-results');
   assert.ok(grid);
   const cards = [...grid.querySelectorAll('[data-shop-card]')];
-  const products = [...w.AltaStore.catalog,...w.PureCosmetics.products];
+  const products = [...w.AltaStore.catalog];
+  assert.equal(w.AltaStore.cart.length, 0);
+  assert.equal(w.AltaStore.product(stale.id), undefined);
+  assert.throws(() => w.AltaStore.addItems([stale]), /Invalid product selection/);
   assert.equal(cards.length, products.length);
-  assert.equal(w.PureCosmetics.products.length, 12);
+  assert.equal(w.PureCosmetics, undefined);
   assert.deepEqual(cards.map(card=>card.dataset.shopCard).sort(), products.map(item=>item.id).sort());
   const chosen = cards.find(item => item.dataset.shopCard === 'bpc-157') || cards[0];
   const button = chosen.querySelector('[data-quick-add]');
