@@ -180,7 +180,35 @@
     const input=fullSearch.querySelector('input[name="q"]');input.value=new URLSearchParams(location.search).get('q')||'';
     const list=document.querySelector('[data-pure-full-results]');const count=document.querySelector('[data-pure-full-count]');
     let revision=0;
-    async function searchPage(){const current=++revision;count.textContent='Searching…';try{const rows=rank(await loadIndex(),input.value);if(current!==revision)return;count.textContent=rows.length+(rows.length===1?' result':' results');list.replaceChildren(...rows.map(row=>{const item=document.createElement('li');item.append(resultItem(row));const p=document.createElement('p');p.textContent=row.description;item.append(p);return item;}));if(!rows.length)count.textContent='No results. Try fewer words or a compound name.';}catch{count.textContent='Search is temporarily unavailable. Browse the catalogue or resource library below.';}}
+    function fullResult(row) {
+      const item = document.createElement('li');
+      const id = /^\/product\/([a-z0-9-]+)$/.exec(row.url)?.[1];
+      const card = id && document.getElementById('search-product-cards')?.content.querySelector('[data-shop-card="' + id + '"]');
+      if (card) {
+        item.className = 'full-search-product';
+        item.append(card.cloneNode(true));
+      } else {
+        item.append(resultItem(row));
+        const description = document.createElement('p');
+        description.textContent = row.description;
+        item.append(description);
+      }
+      return item;
+    }
+    async function searchPage() {
+      const current = ++revision;
+      count.textContent = 'Searching…';
+      try {
+        const rows = rank(await loadIndex(), input.value);
+        if (current !== revision) return;
+        count.textContent = rows.length + (rows.length === 1 ? ' result' : ' results');
+        list.replaceChildren(...rows.map(fullResult));
+        list.dispatchEvent(new CustomEvent('pure:products-rendered', {bubbles:true}));
+        if (!rows.length) count.textContent = 'No results. Try fewer words or a compound name.';
+      } catch {
+        if (current === revision) count.textContent = 'Search is temporarily unavailable. Browse the catalogue or resource library below.';
+      }
+    }
     fullSearch.addEventListener('submit',event=>{event.preventDefault();const next='/search'+(input.value.trim()?'?q='+encodeURIComponent(input.value.trim()):'');history.replaceState(null,'',next);searchPage();});
     searchPage();
   }

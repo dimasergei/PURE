@@ -60,19 +60,35 @@
    </section>
   </div>`;
  }
- // Shared build/runtime structure keeps the initial catalogue visible while controls load.
+ // One card frame for rendered HTML, filtered search results and legacy cart surfaces.
+ function renderProductCard(p, v, {image, price, group=p.group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass=''}) {
+  const url=href || '/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
+  const summary=url.split('#')[0]+'#reviews';
+  const label=groupUrl ? '<a class="product-type" href="'+esc(groupUrl)+'">'+esc(group)+'</a>' : '<span class="product-type">'+esc(group)+'</span>';
+  const level=heading==='h2'?'h2':'h3';
+  return `<article class="product-card shop-card pure-item-card ${esc(extraClass)}" data-product="${esc(p.id)}" ${integrated?'data-shop-card="'+esc(p.id)+'"':''}>
+   <a class="product-image ap-product-image" href="${esc(url)}" tabindex="-1" aria-hidden="true">${badge}<img src="${esc(image)}" alt="${esc(p.name+' '+v.size+' product label')}" width="1081" height="1455" ${priority?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async"></a>
+   <div class="product-body nl-featured-meta">${label}<${level}><a href="${esc(url)}">${esc(p.name)}</a></${level}>
+   <a class="pure-review-summary" data-product-rating="${esc(p.id)}" href="${esc(summary)}">Product reviews</a>
+   <p class="card-desc">${esc(p.blurb)}</p><div class="card-controls"><div class="ap-card-price-line"><strong class="card-money nl-featured-price">${price}</strong></div>${controls}</div></div></article>`;
+ }
+ function nativeCardAction(p,v,label) {
+  const choose=p.variants.length>1;
+  const disabled=p.variants.every(x=>x.stock_status && x.stock_status!=='in_stock');
+  const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
+  return `<div class="ap-catalog-actions"><a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a>
+   <button type="button" class="ap-button ap-catalog-action" ${disabled?'disabled':''} data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc(label+' · '+p.name)}">${esc(label)}</button></div>`;
+ }
  function renderShopCatalog(catalog, image, priceMarkup) {
   const cards = catalog.map((p,index) => {
    const v=p.variants[0];
-   const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
-   const choose=p.variants.length>1;
-   const priority=index===0?'loading="eager" fetchpriority="high"':'loading="lazy"';
-   return `<article class="ap-product-card nl-product nl-featured-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" width="1081" height="1455" ${priority} decoding="async"></a><div class="nl-featured-meta"><h3><a href="${url}">${esc(p.name)}</a></h3><div class="ap-card-price-line"><strong class="nl-featured-price">${priceMarkup(v.price,{trimWhole:true})}</strong></div><div class="ap-catalog-actions"><a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a><button type="button" class="ap-button ap-catalog-action" data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc('Add to cart · '+p.name)}">Add to cart</button></div></div></article>`;
+   return renderProductCard(p,v,{image:image(p,v.size),price:priceMarkup(v.price,{trimWhole:true}),
+    priority:index===0,controls:nativeCardAction(p,v,'Add to cart'),extraClass:'ap-product-card nl-product nl-featured-product'});
   }).join('');
   return renderShopShell(cards,{prerendered:true,more:false});
  }
  if (typeof module === 'object' && module.exports && typeof document === 'undefined') {
-  module.exports = {renderHomeHero,renderShopCatalog};
+  module.exports = {renderHomeHero,renderShopCatalog,renderProductCard};
   return;
  }
  const catalog=typeof CATALOG==='undefined'?[]:CATALOG;
@@ -149,6 +165,10 @@
  function syncCart(modified=false){if(modified)write('ap-research-cart-origin-v1',null);write('pp-cart',cart);const count=cartItemCount();$$('.ap-cart-count').forEach(n=>{n.textContent=String(count);n.hidden=count===0;});if($('#ap-cart-dialog')?.open)renderCart();window.dispatchEvent(new CustomEvent('alta:cart',{detail:{count:cart.length}}));}
  function addItems(input){
   const valid=normalizeLines(input);
+  for(const line of valid){
+   const selected=product(line.id)?.variants.find(v=>v.size===line.size);
+   if(selected?.stock_status && selected.stock_status!=='in_stock')throw Error('This size is currently unavailable.');
+  }
   if(!Array.isArray(input)||valid.length!==input.length)throw Error('Invalid product selection.');
   const merged=new Map(cart.map(line=>[line.key,line]));
   for(const line of valid){
@@ -211,15 +231,6 @@
  function purchaseLabel(id){
   return cart.some(line=>line.id===id)?t('addMore','Add more'):t('add');
  }
- function catalogCardAction(p,v){
-  const choose=p.variants.length>1;
-  const label=purchaseLabel(p.id);
-  const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
-  return `<div class="ap-catalog-actions">
-   <a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a>
-   <button type="button" class="ap-button ap-catalog-action" data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc(label+' · '+p.name)}">${esc(label)}</button>
-  </div>`;
- }
  window.addEventListener('alta:cart',()=>{
   for(const button of $$('.ap-catalog-action')){
    const p=product(button.dataset.id);
@@ -237,7 +248,7 @@
   dialog.className='ap-dialog ap-catalog-options';
   dialog.setAttribute('aria-labelledby','ap-catalog-options-title');
   dialog.innerHTML=`<div class="ap-dialog-head"><div><h2 id="ap-catalog-options-title">${esc(p.name)}</h2><p>Choose a size</p></div><button type="button" data-action="close-dialog" aria-label="Close options">×</button></div>
-   <div class="ap-quick-sizes">${variants.map(v=>`<button type="button" data-quick-size="${esc(v.size)}" aria-label="${esc('Add '+p.name+' '+v.size+' to cart')}"><span>${esc(v.size)}</span><strong>${priceMarkup(v.price,{trimWhole:true})}</strong><i aria-hidden="true">+</i></button>`).join('')}</div><p role="status" hidden></p>`;
+   <div class="ap-quick-sizes">${variants.map(v=>`<button type="button" data-quick-size="${esc(v.size)}" ${v.stock_status && v.stock_status!=='in_stock'?'disabled':''} aria-label="${esc('Add '+p.name+' '+v.size+' to cart')}"><span>${esc(v.size)}</span><strong>${priceMarkup(v.price,{trimWhole:true})}</strong><i aria-hidden="true">+</i></button>`).join('')}</div><p role="status" hidden></p>`;
   dialog.addEventListener('click',event=>{
    const choice=event.target.closest('[data-quick-size]');
    if(!choice){
@@ -256,15 +267,13 @@
   document.body.append(dialog);
   dialog.showModal();
  }
- function card(p,options={}) {
- const v=cardVariant(p);
- const imageAttributes='width="1081" height="1455" decoding="async" '+(options.priority?'loading="eager" fetchpriority="high"':'loading="lazy"');
- const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
- if(options.featured){
-  return `<article class="ap-product-card nl-product nl-featured-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" ${imageAttributes}></a><div class="nl-featured-meta"><h3><a href="${url}">${esc(p.name)}</a></h3><strong class="nl-featured-price">${priceMarkup(v.price,{trimWhole:true})}</strong>${options.quickAdd?catalogCardAction(p,v):''}</div></article>`;
+ function card(p, options={}) {
+  const v=cardVariant(p);
+  const select=options.featured?'':`<label class="nl-size-label"><span class="ap-sr">Size for ${esc(p.name)}</span><select class="ap-card-size" data-card-size="${esc(p.id)}">${p.variants.map(x=>`<option value="${esc(x.size)}" ${x===v?'selected':''}>${esc(x.size)}</option>`).join('')}</select></label>`;
+  const controls=options.featured&&!options.quickAdd?'':nativeCardAction(p,v,purchaseLabel(p.id));
+  return renderProductCard(p,v,{image:image(p,v.size),price:priceMarkup(v.price,{trimWhole:!!options.featured}),
+   controls:select+controls,badge:cardBadge(p,v),priority:options.priority,extraClass:'ap-product-card nl-product nl-featured-product'});
  }
- return `<article class="ap-product-card nl-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" ${imageAttributes}></a><div class="ap-card-body"><h3><a href="${url}">${esc(p.name)} <span>(${esc(v.size)})</span></a></h3><label class="nl-size-label"><span class="ap-sr">Size for ${esc(p.name)}</span><select class="ap-card-size" data-card-size="${esc(p.id)}">${p.variants.map(x=>`<option value="${esc(x.size)}" ${x.size===v.size?'selected':''}>${esc(x.size)}</option>`).join('')}</select></label><div class="nl-prices"><strong class="ap-card-price">${priceMarkup(v.price)}</strong><small>per unit</small></div><div class="nl-card-actions"><a class="ap-button ap-button-secondary" href="${url}">View More</a><button class="ap-add" data-action="add" data-id="${esc(p.id)}" data-size="${esc(v.size)}" data-quantity="1">Add to Cart</button></div></div></article>`;
-}
  const heading=(eyebrow,title,description='')=>`<div class="ap-container ap-page-intro"><div class="ap-breadcrumbs"><a href="/">PURE</a><span>/</span><span>${esc(eyebrow)}</span></div><span class="ap-eyebrow">${esc(eyebrow)}</span><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>`;
  const featureLinks=()=>'';
  const homeBulkSizes=new Map();
@@ -598,7 +607,7 @@
  }
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
- window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,bulkAmounts,bulkMoney,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
+ window.AltaStore={catalog,groups,shopCategories,categoryOf,renderProductCard,$,$$,esc,t,money,priceMarkup,bulkAmounts,bulkMoney,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
   if(action==='search'){openSearch();return;}

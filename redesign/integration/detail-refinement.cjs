@@ -9,6 +9,7 @@ function restoreBlendComparison(document, main, native) {
   if (!source?.querySelector('.pure-blend-card') || !source.querySelector('#pure-collection-title')) {
     throw Error('The native peptide comparison was not generated.');
   }
+  if (main.querySelector('[data-collection-product][data-shop-card]')) return;
   main.replaceChildren(...Array.from(source.children, node => document.importNode(node, true)));
   main.setAttribute('aria-labelledby', 'pure-collection-title');
   main.classList.add('pure-collection-main');
@@ -199,4 +200,4 @@ function prepareCatalog(document, route) {
   }
 }
 
-module.exports = {refineDetail, prepareCatalog};
+module.exports = {restoreBlendComparison, refineDetail, prepareCatalog};

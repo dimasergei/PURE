@@ -13,16 +13,20 @@
   const normalize = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-‐‑‒–—]/g, '').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g, '$1').replace(/[^a-z0-9.+/]+/g, ' ').trim();
   const matches = (text, query) => normalize(query).split(/\s+/).filter(Boolean).every(term => /^\d+(?:\.\d+)?(?:mg|mcg|ml|iu)$/.test(term)
     ? new RegExp('(?:^|[^0-9.])' + term.replace('.', '\\.') + '(?=$|[^a-z0-9])').test(text) : text.includes(term));
-  const defaultImages = new WeakMap($$('.product-image img, .detail-image img').map(image => [image, image.getAttribute('src')]));
   const store = () => window.AltaStore;
   const price = usdCents => window.AltaLocale?.price?.(usdCents, {showCode: false})
     ?? '<span class="pure-price" data-usd-cents="' + usdCents + '" data-price-code="false"><span class="pure-price-value">' + escape(window.PureDisplayPricing?.formatUsdCents(usdCents) ?? '—') + '</span></span>';
-  function priceFor(variant) {
-    const locale = window.AltaLocale;
-    if (variant.cadCents && locale?.effectiveCurrency !== 'USD' && locale?.priceFromCad) {
-      return locale.priceFromCad(variant.cadCents, {showCode:false});
-    }
-    return price(variant.usdCents);
+  function stockLabel(variant) {
+    return variant.stock === 'in_stock' ? 'Available to order' : variant.stock === 'out_of_stock' ? 'Out of stock' : variant.stock ? 'Unavailable' : 'Stock unconfirmed';
+  }
+  const orderable = variant => !!variant && (!variant.stock || variant.stock === 'in_stock');
+  const bridgeReady = () => Boolean(store()?.addItems && window.AltaLocale?.countryReady && $('#ap-age-dialog'));
+  function retailTotal(variant, quantity) {
+    const pricing = window.PureDisplayPricing;
+    if (!pricing || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) return '';
+    const currency = window.AltaLocale?.effectiveCurrency || pricing.defaultCurrency;
+    const unit = currency === 'CAD' ? pricing.cadCents(variant.usdCents) : variant.usdCents;
+    return currency === 'CAD' ? pricing.formatCadCents(unit * quantity) : pricing.formatUsdCents(unit * quantity, {currency:'USD'});
   }
   const variantFor = (product, size) => product?.variants.find(variant => variant.size === size);
   function announce(message) {
@@ -32,8 +36,7 @@
   }
   function updateImage(image, product, variant) {
     if (!image) return;
-    const source = variant.size === product.variants[0].size ? defaultImages.get(image) : variant.image;
-    if (source) image.setAttribute('src', source);
+    if (variant.image) image.setAttribute('src', variant.image);
     image.alt = product.name + ' ' + variant.size + ' packaging';
   }
   function updateCard(card) {
@@ -42,11 +45,19 @@
     if (!variant) return;
     card.dataset.pureSize = variant.size;
     card.dataset.purePrice = String(variant.usdCents);
-    $('.card-money', card).innerHTML = priceFor(variant);
+    $('.card-money', card).innerHTML = price(variant.usdCents);
     const path = product.path || '/product/' + encodeURIComponent(product.id);
     const href = variant.size === product.variants[0].size ? path : path + '?size=' + encodeURIComponent(variant.size);
     $$('.product-image, .product-body h2 a, .product-body h3 a', card).forEach(link => link.setAttribute('href', href));
     updateImage($('.product-image img', card), product, variant);
+    const summary = $('[data-product-rating]', card);
+    if (summary) summary.href = href + '#reviews';
+    const stock = $('.card-stock', card);
+    if (stock) stock.textContent = stockLabel(variant);
+    const add = $('[data-quick-add]', card);
+    if (add && !add.hasAttribute('aria-busy')) add.disabled = !orderable(variant) || !bridgeReady();
+    const status = $('.card-feedback', card);
+    if (status) status.hidden = true;
     $('[data-quick-add]', card)?.setAttribute('aria-label', 'Add ' + product.name + ' ' + variant.size + ' to cart');
   }
   const detail = $('[data-detail-product]');
@@ -59,28 +70,35 @@
       node.innerHTML = Number.isFinite(amounts.netCents) ? store().bulkMoney(amounts.netCents, {divisor: units}) : '—';
     });
   }
-  function updateUnitPrice(product, variant) {
-    let current = variant;
+  function updateSelection(product, variant) {
     const quantity = Number($('#detail-quantity')?.value);
-    const cosmetic = product.path && window.PureCosmetics?.product?.(product.id);
-    if (cosmetic && Number.isInteger(quantity) && quantity > 0 && quantity <= 100) {
-      const choice = cosmetic.variants.find(row => row.size === variant.size);
-      const item = choice && window.PureCosmetics.unit(cosmetic, choice, quantity);
-      if (item) current = {usdCents:item.usd_cents, cadCents:item.cad_cents};
+    const total = retailTotal(variant, quantity);
+    $('#detail-price').innerHTML = price(variant.usdCents);
+    $('[data-variant-availability]').textContent = stockLabel(variant) + (variant.confirmedOn ? ' · Confirmed ' + variant.confirmedOn : '');
+    for (const button of $$('[data-add-product]')) {
+      if (!button.hasAttribute('aria-busy')) button.disabled = !bridgeReady() || !orderable(variant);
+      button.textContent = orderable(variant) ? 'Add to cart' + (total ? ' · ' + total : '') : stockLabel(variant);
     }
-    $('#detail-price').innerHTML = priceFor(current) + ' <small>per ' + (cosmetic?.bundle ? 'set' : 'unit') + '</small>';
+    const sticky = $('[data-sticky-selection]');
+    if (sticky) sticky.textContent = variant.size + (total ? ' · Qty ' + quantity : '');
+    for (const button of $$('[data-size-choice], [data-gallery-choice]')) {
+      button.setAttribute('aria-pressed', String((button.dataset.sizeChoice || button.dataset.galleryChoice) === variant.size));
+    }
+    const monthly = $('[data-monthly-selection]');
+    if (monthly) monthly.href = '/subscribe-and-save?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size) + (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 100 ? '&qty=' + quantity : '');
+    for (const link of $$('[data-volume-link]')) link.href = '/volume-pricing?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size);
   }
   function updateDetail({updateUrl = false} = {}) {
     if (!detail) return;
     const product = products.get(detail.dataset.detailProduct);
     const variant = variantFor(product, $('#detail-size')?.value);
     if (!variant) return;
-    updateUnitPrice(product, variant);
+    updateSelection(product, variant);
     $$('[data-selected-size]').forEach(node => { node.textContent = variant.size; });
     const reportLink = $('#detail-reports');
     if (reportLink) reportLink.setAttribute('href', '/coas?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size));
     updateImage($('.detail-image img', detail), product, variant);
-    if (!product.path) updateBulk(variant);
+    updateBulk(variant);
     const feedback = $('[data-cart-feedback]');
     if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
     if (updateUrl) {
@@ -106,15 +124,11 @@
   function updateCurrency() {
     const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'CAD';
     $$('[data-pure-currency-label]').forEach(node => { node.textContent = currency; });
-    for (const card of $$('[data-cosmetic-product]')) {
-      const variant = variantFor(products.get(card.dataset.shopCard), card.dataset.pureSize);
-      if (variant) $('.card-money',card).innerHTML = priceFor(variant);
-    }
+    for (const card of $$('[data-shop-card]')) updateCard(card);
     if (detail) {
       const product = products.get(detail.dataset.detailProduct);
       const variant = variantFor(product, $('#detail-size')?.value);
-      if (variant && product.path) updateUnitPrice(product, variant);
-      else updateBulk(variant);
+      if (variant) { updateSelection(product, variant); updateBulk(variant); }
     }
     syncCount();
   }
@@ -133,6 +147,7 @@
     const variant = product?.variants.find(item => item.size === size);
     const shown = variantFor(products.get(id), size);
     if (!variant || !shown || Math.round(variant.price * 100) !== shown.usdCents) throw new Error('This selection has changed. Refresh the page to see its current price.');
+    if (!orderable(shown)) throw new Error(stockLabel(shown));
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw new Error('Choose a whole quantity between 1 and 100.');
     const gate = $('#ap-age-dialog');
     if (!gate) throw new Error('The store entry controls are unavailable. Refresh the page and try again.');
@@ -147,8 +162,10 @@
     syncCount();
     return product;
   }
-  const purchaseButtons = $$('[data-quick-add], [data-add-product]');
-  if (store()?.addItems && window.AltaLocale?.countryReady && $('#ap-age-dialog')) purchaseButtons.forEach(button => { button.disabled = false; });
+  const pending = new Set();
+  document.addEventListener('pure:products-rendered', event => {
+    for (const card of $$('[data-shop-card]', event.target)) updateCard(card);
+  });
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-quick-add], [data-add-product]');
     if (!button || button.disabled) return;
@@ -157,33 +174,63 @@
     const id = card?.dataset.shopCard || button.dataset.addProduct;
     const size = card ? ($('[data-pure-card-size]', card)?.value || card.dataset.pureSize) : $('#detail-size')?.value;
     const quantity = card ? 1 : Number($('#detail-quantity')?.value);
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
+    const key = JSON.stringify([id, size]);
+    if (pending.has(key)) return;
+    pending.add(key);
+    const controls = card ? [button] : $$('[data-add-product]');
+    controls.forEach(control => { control.disabled = true; control.setAttribute('aria-busy','true'); });
+    const feedback = card ? $('.card-feedback', card) : $('[data-cart-feedback]');
     try {
       const product = await addSelection(id, size, quantity);
       const message = quantity + ' × ' + product.name + ' ' + size + ' added to your cart.';
       announce(message);
-      if (!card) {
-        const feedback = $('[data-cart-feedback]');
+      if (feedback) {
         feedback.hidden = false; feedback.textContent = message + ' ';
         const link = document.createElement('a'); link.href = '/cart'; link.textContent = 'View cart'; feedback.append(link);
       }
     } catch (error) {
       const message = error?.message || 'The item could not be added. Please try again.';
       announce(message);
-      if (!card) {
-        const feedback = $('[data-cart-feedback]'); feedback.hidden = false; feedback.textContent = message;
+      if (feedback) {
+        feedback.hidden = false; feedback.textContent = message;
         if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) $('#detail-quantity')?.focus();
       }
-    } finally { button.disabled = false; button.removeAttribute('aria-busy'); }
+    } finally {
+      pending.delete(key);
+      const selected = card ? card.dataset.pureSize : $('#detail-size')?.value;
+      controls.forEach(control => { control.removeAttribute('aria-busy'); control.disabled = !bridgeReady() || !orderable(variantFor(products.get(id), selected)); });
+    }
   });
-  $$('[data-pure-card-size]').forEach(select => select.addEventListener('change', () => { updateCard(select.closest('[data-shop-card]')); filterCatalog(); }));
+  document.addEventListener('change', event => {
+    const select = event.target.closest('[data-pure-card-size]');
+    if (select) { updateCard(select.closest('[data-shop-card]')); filterCatalog(); }
+  });
   $('#detail-size')?.addEventListener('change', () => updateDetail({updateUrl: true}));
   if (detail) {
     const initial = new URLSearchParams(location.search).get('size');
     if (variantFor(products.get(detail.dataset.detailProduct), initial)) $('#detail-size').value = initial;
     updateDetail();
-    if (detail.matches('.cosmetic-detail')) $('#detail-quantity')?.addEventListener('input', () => updateDetail());
+    $('#detail-quantity')?.addEventListener('input', () => updateDetail());
+    const field = $('#detail-size');
+    const picker = $('.size-picker', detail);
+    if (picker) { picker.hidden = false; field.closest('label').hidden = true; }
+    const gallery = $('.size-gallery', detail);
+    if (gallery) gallery.hidden = false;
+    for (const button of $$('[data-size-choice], [data-gallery-choice]', detail)) {
+      button.addEventListener('click', () => {
+        field.value = button.dataset.sizeChoice || button.dataset.galleryChoice;
+        field.dispatchEvent(new Event('change', {bubbles:true}));
+      });
+    }
+    const sticky = $('.sticky-purchase');
+    const primary = $('.shop-add-row', detail);
+    if (sticky && primary && window.IntersectionObserver) {
+      const observer = new IntersectionObserver(entries => {
+        const row = entries[0];
+        sticky.hidden = row.isIntersecting || row.boundingClientRect.bottom > 0;
+      });
+      observer.observe(primary);
+    }
     $$('[data-step]', detail).forEach(button => button.addEventListener('click', () => {
       const field = $('#detail-quantity');
       const raw = Number(field.value);
@@ -204,7 +251,15 @@
   }
   if (tabs.length) {
     $('.detail-tabs').hidden = false;
-    selectTab(tabs[0]);
+    const reviewTab = tabs.find(tab => tab.getAttribute('aria-controls') === 'reviews');
+    selectTab('#reviews' === location.hash && reviewTab ? reviewTab : tabs[0]);
+    function showReviews() {
+      if (!reviewTab) return;
+      selectTab(reviewTab);
+      $('#reviews')?.scrollIntoView?.({block:'start'});
+    }
+    $('.detail-copy [data-product-rating]')?.addEventListener('click', showReviews);
+    window.addEventListener('hashchange', () => { if ('#reviews' === location.hash) showReviews(); });
     tabs.forEach((tab, index) => {
       tab.addEventListener('click', () => selectTab(tab));
       tab.addEventListener('keydown', event => {

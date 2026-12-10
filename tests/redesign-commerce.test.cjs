@@ -235,8 +235,9 @@ test('tabs support arrow, Home and End keys; image dialog returns focus', () => 
   tabs[0].focus(); tabs[0].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
   assert.equal(api.document.activeElement, tabs[1]); assert.equal(api.document.querySelector('#panel-specs').hidden, false);
   tabs[1].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'End', bubbles: true}));
-  assert.equal(api.document.activeElement, tabs[3]);
-  tabs[3].dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'Home', bubbles: true}));
+  assert.equal(api.document.activeElement, tabs.at(-1));
+  assert.equal(tabs.at(-1).getAttribute('aria-controls'), 'reviews');
+  tabs.at(-1).dispatchEvent(new api.window.KeyboardEvent('keydown', {key: 'Home', bubbles: true}));
   assert.equal(api.document.activeElement, tabs[0]);
   api.document.querySelector('[data-zoom]').click();
   assert.equal(api.document.querySelector('.pure-product-zoom').open, true);
@@ -373,6 +374,90 @@ test('featured enhancement preserves existing product focus and fails open witho
 test('client does not invoke old routing, perform checkout writes or fetch a replacement catalog', () => {
   assert.doesNotMatch(client, /fetch\(|XMLHttpRequest|store\.js|search\.js|\.hash\s*=|location\.href\s*=|payment|\/api\//);
   assert.doesNotMatch(client, /addEventListener\(['"]click['"][\s\S]*closest\(['"]a\[/);
+});
+
+test('catalog sizes use their own PURE artwork, dated availability and same product review target', () => {
+  const images = require('../assets/products-pure/manifest.json');
+  const stock = require('../lib/product-availability.cjs');
+  const dom = page('/shop');
+  const {document} = enhance(dom);
+  const payload = JSON.parse(document.getElementById('pure-commerce-data').textContent);
+  for (const product of payload.products) {
+    const card = document.querySelector('[data-shop-card="' + product.id + '"]');
+    for (const variant of product.variants) {
+      if (product.variants.length > 1) change(dom, '[data-shop-card="' + product.id + '"] [data-pure-card-size]', variant.size);
+      assert.equal(card.querySelector('.product-image img').getAttribute('src'),
+        '/' + images.find(row => row.product_id === product.id && row.size === variant.size).file);
+      assert.equal(card.querySelector('.card-stock').textContent, 'Available to order');
+      assert.equal(variant.confirmedOn, stock.availabilityConfirmedOn);
+      assert.equal(card.querySelector('[data-product-rating]').href, card.querySelector('.product-image').href + '#reviews');
+    }
+  }
+  dom.window.close();
+});
+
+test('PDP primary and sticky totals match checkout rounding in both currencies, and gallery selection synchronizes', () => {
+  const {priceLines} = require('../lib/manual-commerce');
+  for (const currency of ['CAD','USD']) {
+    const dom = page('/product/cagrilintide', '?size=10mg#reviews');
+    const {document} = enhance(dom, {currency});
+    assert.equal(document.querySelector('#reviews').hidden, false);
+    const button = document.querySelector('[data-gallery-choice="5mg"]');
+    button.click();
+    assert.equal(document.querySelector('[data-size-choice="5mg"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(new URL(document.querySelector('[data-volume-link]').href).searchParams.get('size'), '5mg');
+    const raw = catalog.find(row => row.id === 'cagrilintide').variants.find(v => v.size === '5mg');
+    const unit = Math.round(raw.price * 100);
+    const fx = currency === 'USD' ? 1000000 : Math.round(pricing.reference.usdToCad * 1000000);
+    for (const qty of [1, 7, 49, 100]) {
+      change(dom, '#detail-quantity', String(qty), 'input');
+      const quote = priceLines([{qty,unit_price_usd_cents:unit}], 'member', currency, fx);
+      const expected = new Intl.NumberFormat('en-CA',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(quote.subtotal_cents / 100);
+      for (const add of document.querySelectorAll('[data-add-product]')) assert.equal(add.textContent, 'Add to cart · ' + expected);
+    }
+    document.getElementById('tab-specs').click();
+    document.querySelector('.detail-copy [href="#reviews"]').click();
+    assert.equal(document.getElementById('tab-reviews').getAttribute('aria-selected'), 'true');
+    dom.window.close();
+  }
+});
+
+test('search results clone the shared card and use its selected native cart variant', async () => {
+  const dom = new JSDOM('<main><ul id="results"></ul></main>', {url:'https://getpurelabs.com/search', runScripts:'outside-only'});
+  const d = dom.window.document;
+  transformCommerce({document:d, route:'/search', nativeDocument:null, context});
+  const shelf = d.getElementById('search-product-cards');
+  assert.equal(shelf.content.querySelectorAll('[data-shop-card]').length, catalog.length);
+  const {additions,window} = enhance(dom);
+  const card = shelf.content.querySelector('[data-shop-card="bpc-157"]').cloneNode(true);
+  d.getElementById('results').append(card);
+  card.dispatchEvent(new window.CustomEvent('pure:products-rendered',{bubbles:true}));
+  change(dom, '#results [data-pure-card-size]', '10mg');
+  card.querySelector('[data-quick-add]').click();
+  await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(additions)), [{id:'bpc-157',size:'10mg',qty:1}]);
+  assert.match(card.querySelector('.card-feedback').textContent, /added to your cart/);
+  dom.window.close();
+});
+
+test('an unavailable chosen variant disables detail and card purchase across currency changes', () => {
+  for (const route of ['/product/bpc-157','/shop']) {
+    const dom = page(route);
+    const doc = dom.window.document;
+    const node = doc.getElementById('pure-commerce-data');
+    const payload = JSON.parse(node.textContent);
+    payload.products.find(p => p.id === 'bpc-157').variants[1].stock = 'out_of_stock';
+    node.textContent = JSON.stringify(payload);
+    const {listeners} = enhance(dom);
+    const detail = route.startsWith('/product/');
+    change(dom, detail ? '#detail-size' : '[data-shop-card="bpc-157"] [data-pure-card-size]', '10mg');
+    listeners[0]();
+    const add = doc.querySelector(detail ? '[data-add-product]' : '[data-shop-card="bpc-157"] [data-quick-add]');
+    assert.equal(add.disabled, true);
+    const state = doc.querySelector(detail ? '[data-variant-availability]' : '[data-shop-card="bpc-157"] .card-stock');
+    assert.match(state.textContent, /out of stock/i);
+    dom.window.close();
+  }
 });
 
 test.after(() => { for (const document of nativeDocuments.values()) document.defaultView.close(); });
