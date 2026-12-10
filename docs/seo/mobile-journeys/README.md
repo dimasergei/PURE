@@ -35,6 +35,8 @@ Each observation began in a fresh Android Chromium context at 390 × 844 with ca
 
 The early search and category interaction p75 moved from 288 to 176 ms. The candidate had 2 of 10 observations above 200 ms, compared with 5 of 10 on the baseline. For the menu, p75 moved from 264 to 296 ms.
 
+The follow-up measured the collection heading and the shop menu against the revised branch using ten paired trials per action. [Follow-up timings and seven-route verification](../storefront-web-vitals.md)
+
 The previous production release reported a public Android shop-menu median of 144 ms, p75 of 152 ms and worst of 440 ms across ten trials. Different service and network conditions limit comparisons with these local build pairs. Field results require a sufficient sample of real-user visits.
 
 ## Seven-route profile
