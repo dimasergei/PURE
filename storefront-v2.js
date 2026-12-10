@@ -44,9 +44,9 @@
    </div>
   </section><section class="ap-container pure-home-canada" aria-labelledby="pure-home-canada-title">
    <h2 id="pure-home-canada-title">Research peptides from Waterloo, Ontario.</h2>
-   <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">Canadian research catalogue</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
+   <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">research catalog</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
    <p>Enter your shipping address at checkout to see available carrier services and rates.</p>
-   <nav aria-label="Ordering from PURE"><a href="/volume-pricing">Volume Pricing</a><a href="/shipping-policy">Canadian shipping</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
+   <nav aria-label="Ordering from PURE"><a href="/volume-pricing">Volume Pricing</a><a href="/buying-in-the-united-states">US buying guide</a><a href="/buying-in-canada">Canadian buying guide</a><a href="/shipping-policy">Shipping policy</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
   </section>`;
  }
  function renderShopShell(cards = '', options = {}) {
@@ -533,7 +533,9 @@
  function pageSearchLinks(value){
   const terms=value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const pages=[
-   ['Shipping policy','/shipping-policy.html','shipping delivery rates costs transit international Canada'],
+   ['Shipping policy','/shipping-policy','shipping delivery rates costs transit United States Canada'],
+   ['US buying guide','/buying-in-the-united-states','United States USA buying guide eligible research orders USD shipping address transit duties'],
+   ['Canadian buying guide','/buying-in-canada','Canada Canadian buying guide eligible research orders CAD shipping address carrier'],
    ['Frequently asked questions','/#faq','help faq ordering payments questions'],
    ['Contact Us','/contact','help support customer service'],
    ['Track an order','/track-order','shipping delivery tracking status'],

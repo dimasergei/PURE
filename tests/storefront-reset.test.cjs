@@ -243,12 +243,12 @@ test('header and catalog searches show direct shipping and help destinations',as
   d.querySelector('[data-action="search"]').click();
   const search=(id,value)=>{const input=d.getElementById(id);input.value=value;input.dispatchEvent(new w.Event('input',{bubbles:true}));};
   search('ap-global-search','shipping rates');
-  assert.ok(d.querySelector('#ap-search-results a[href="/shipping-policy.html"]'));
+  assert.ok(d.querySelector('#ap-search-results a[href="/shipping-policy"]'));
   search('ap-global-search','help');
   assert.ok(d.querySelector('#ap-search-results a[href="/#faq"]'));
   assert.ok(d.querySelector('#ap-search-results a[href="/contact"]'));
   search('ap-catalog-query','shipping');
-  assert.ok(d.querySelector('#ap-catalog-grid .ap-catalog-help a[href="/shipping-policy.html"]'));
+  assert.ok(d.querySelector('#ap-catalog-grid .ap-catalog-help a[href="/shipping-policy"]'));
   assert.ok(d.querySelector('#ap-catalog-grid .ap-catalog-help a[href="/track-order"]'));
   search('ap-catalog-query','');
   assert.equal(d.querySelector('.ap-catalog-help'),null);
@@ -265,7 +265,7 @@ test('search opens with popular topics and resolves each topic to a real destina
   assert.equal(input.placeholder,'Search compounds, policies, pages...');
   assert.equal(d.querySelector('#ap-search-results').children.length,0);
   assert.deepEqual([...dialog.querySelectorAll('[data-action="popular-search"]')].map(button=>button.textContent),['BPC-157','NAD+ Max','Reconstitution','Shipping','COA']);
-  for(const [term,href] of [['BPC-157','/product/bpc-157'],['NAD+ Max','/product/nad'],['Reconstitution','/product/reconstitution-solution'],['Shipping','/shipping-policy.html'],['COA','/coas']]){
+  for(const [term,href] of [['BPC-157','/product/bpc-157'],['NAD+ Max','/product/nad'],['Reconstitution','/product/reconstitution-solution'],['Shipping','/shipping-policy'],['COA','/coas']]){
    trigger.click();
    const topic=[...dialog.querySelectorAll('[data-search]')].find(button=>button.dataset.search===term);
    assert.ok(topic,term+' topic remains available');topic.click();

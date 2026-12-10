@@ -24,6 +24,7 @@ function buildQueries(out, site) {
     reviewAssets[extension] = '/assets/pure-design/' + name;
   }
   const queryShell = source
+    .replace(/<html\b[^>]*>/i, root => root.replace(/\slang=["'][^"']*["']/i, '').replace('>', ' lang="en-US" data-public-language="en-US">'))
     .replace(main, '<main id="pure-query-main"><!-- public-catalog-results --></main>')
     .replace(/href=(["'])#ap-main\1/g, 'href="#pure-query-main"')
     .replace('</head>', '<link rel="stylesheet" href="/catalog-query.css"><link rel="stylesheet" href="'+reviewAssets.css+'"><noscript><style>[data-pc-enhance]{display:none!important}</style></noscript></head>')

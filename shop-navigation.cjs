@@ -16,7 +16,8 @@ const serviceLinks = [
   ['/coas','Lab Results'], ['/partner-program','Partner Program'],
   ['/research-documentation','Resources'], ['/faq','FAQ'], ['/contact','Contact'],
   ['/my-account','My Account'], ['/track-order','Track an order'],
-  ['/shipping-policy','Shipping'], ['/subscribe-and-save','Subscribe & Save'],
+  ['/shipping-policy','Shipping'], ['/buying-in-the-united-states','US buying guide'],
+  ['/buying-in-canada','Canadian buying guide'], ['/subscribe-and-save','Subscribe & Save'],
   ['/memberships','Memberships']
 ];
 const format = text => text.replaceAll('&','&amp;');
