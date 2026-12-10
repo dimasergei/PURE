@@ -13,6 +13,29 @@
   let menuCloseTimer;
   const desktopMenu = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1100px) and (hover: hover)') : null;
 
+  const notice = document.querySelector('.pure-site-announcement');
+  const dismiss = notice?.querySelector('[data-notice-close]');
+  if (dismiss) {
+    const hide = () => {
+      notice.hidden = true;
+      document.body.classList.add('pure-notice-dismissed');
+    };
+    try { if (window.sessionStorage.getItem('pure-notice-v1') === 'closed') hide(); } catch {}
+    if (!notice.hidden) {
+      const group = notice.querySelector('.pure-notice-group');
+      const repeat = group.cloneNode(true);
+      repeat.setAttribute('aria-hidden', 'true');
+      for (const link of repeat.querySelectorAll('a')) link.tabIndex = -1;
+      group.after(repeat);
+      dismiss.hidden = false;
+      dismiss.addEventListener('click', () => {
+        hide();
+        header.querySelector('.pure-site-brand')?.focus({preventScroll: true});
+        try { window.sessionStorage.setItem('pure-notice-v1', 'closed'); } catch {}
+      });
+    }
+  }
+
   function refreshHeader() { header.classList.toggle('is-scrolled', (window.scrollY || 0) > 20); }
   refreshHeader();
   window.addEventListener('scroll', refreshHeader, {passive: true});

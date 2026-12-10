@@ -7,6 +7,9 @@ const {JSDOM} = require('jsdom');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
+const {refineReading} = require('./integration/reading-refinement.cjs');
+const {refineDetail} = require('./integration/detail-refinement.cjs');
+const {refineHome} = require('./integration/home-refinement.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const origin = 'https://getpurelabs.com';
 const namespace = '/__pure_design';
@@ -184,7 +187,19 @@ async function build() {
   const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
   for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/'):data);}
   const assets={};
-  for(const file of fs.readdirSync(path.join(__dirname,'client')).filter(file=>/\.(css|js)$/.test(file))){const data=fs.readFileSync(path.join(__dirname,'client',file));const [name,extension]=file.split('.');const output=name+'.'+digest(data)+'.'+extension;write(path.join(assetDir,output),data);assets[file]=assetRoot+'/'+output;}
+  // Fingerprint the related styles as one resource. Native pages can be rebuilt
+  // from an earlier release and must never accumulate stale stylesheet links.
+  const client=path.join(__dirname,'client');
+  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css'];
+  for(const file of fs.readdirSync(client)){
+    if(!/\.(css|js)$/.test(file) || layers.includes(file))continue;
+    const inputs=file==='ambient-motion.css'?[file,...layers]:[file];
+    const data=inputs.map(name=>read(path.join(client,name))).join('\n');
+    const [name,extension]=file.split('.');
+    const output=name+'.'+digest(data)+'.'+extension;
+    write(path.join(assetDir,output),data);
+    assets[file]=assetRoot+'/'+output;
+  }
   const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
@@ -211,7 +226,7 @@ async function build() {
         for(const selector of ['#ap-age-dialog','#ap-toast']){const node=nativeShop.querySelector(selector);if(!node)throw Error('Native store entry missing '+selector);if(!document.querySelector(selector))document.body.append(document.importNode(node,true));}
         for(const source of coreScripts)addScript(document,source);
         addScript(document,assets['commerce.js']);
-      }else if(document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
+      }else if(route==='/collections/peptide-blends'||document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
       if(route==='/local')for(const source of ['/local-inquiry.js?v=20261209','/local-engagement.js?v=20261209'])addScript(document,source);
       if(assets['editorial.js'])addScript(document,assets['editorial.js']);
       if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
@@ -220,6 +235,11 @@ async function build() {
     }
     installShell(document,route,{native:operational});
     transformPresentation(document,route);
+    if (!operational) {
+      if (route === '/') refineHome(document);
+      refineReading(document,route);
+      refineDetail(document,route,native);
+    }
     if(operational)transformNativePresentation({document,route});
     addCss(document,assets['site.css']);
     addCss(document,assets['reference-theme.css']);

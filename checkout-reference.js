@@ -52,7 +52,16 @@
    return standardCheckout(root,auth,user,options);
   }
   const cart=window.AltaStore?.cart||[];
-  const showEmpty=()=>root.replaceChildren(el('p','nlx-empty','Your cart is empty.'));
+  const showEmpty=()=>{
+   const panel=el('section','nlx-empty nlx-empty-cart');
+   const title=el('h1','','Your cart is empty.');
+   const browse=el('a','nlx-empty-shop','Continue shopping');
+   browse.href='/shop';
+   const track=el('a','nlx-empty-track','Track an existing order');
+   track.href='/track-order';
+   panel.append(title,el('p','','Choose a product and vial size to start an order.'),browse,track);
+   root.replaceChildren(panel);
+  };
   if(!cart.length){showEmpty();return;}
   let data;
   const locale=window.AltaLocale;

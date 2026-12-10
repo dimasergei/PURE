@@ -1,0 +1,50 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {JSDOM}=require('jsdom');
+
+function home(t) {
+  const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'../public-build/index.html'),'utf8'),{
+    url:'https://pure.example.test/',runScripts:'outside-only',pretendToBeVisual:true
+  });
+  t.after(()=>dom.window.close());
+  return dom.window;
+}
+
+test('home keeps the lot example tied to the validated supplier report and the search form usable without JS',t=>{
+  const {document:d}=home(t);
+  const row=d.querySelector('.sample-evidence');
+  assert.match(row.textContent,/99\.23%/);
+  assert.match(row.textContent,/KIZN072426/);
+  assert.equal(row.querySelector('a[target="_blank"]').href,d.getElementById('hero-lab-sample').href);
+  assert.equal(d.getElementById('home-report').getAttribute('action'),'/coas');
+  assert.equal(d.querySelector('#home-report input').name,'q');
+  assert.equal(d.querySelectorAll('.faq-home details').length,6);
+  assert.equal(d.querySelectorAll('.process-steps .process-picture').length,4);
+  assert.equal(d.querySelectorAll('main h1').length,1);
+  for (const route of ['/service-directory','/payment-options','/medical-disclaimer','/shipping-protection']) {
+    assert.ok(d.querySelector('.pure-site-footer a[href="'+route+'"]'));
+  }
+});
+
+test('announcement repeats are excluded from tab order and dismissal preserves navigation',t=>{
+  const w=home(t),d=w.document;
+  const notice=d.querySelector('.pure-site-announcement');
+  const close=notice.querySelector('button[data-notice-close]');
+  assert.equal(close.hidden,true);
+  assert.equal(notice.querySelectorAll('.pure-notice-group').length,1);
+  const source=[...d.scripts].map(s=>s.getAttribute('src')).find(src=>src?.includes('/navigation.'));
+  w.eval(fs.readFileSync(path.join(__dirname,'../public-build',source),'utf8'));
+  assert.equal(close.hidden,false);
+  const copy=notice.querySelector('[aria-hidden="true"].pure-notice-group');
+  assert.ok(copy);
+  for(const link of copy.querySelectorAll('a')) assert.equal(link.tabIndex,-1);
+  close.click();
+  assert.equal(notice.hidden,true);
+  assert.ok(d.body.classList.contains('pure-notice-dismissed'));
+  assert.equal(d.activeElement,d.querySelector('.pure-site-header .pure-site-brand'));
+  d.querySelector('.pure-site-menu-toggle').click();
+  assert.equal(d.querySelector('.pure-site-menu-toggle').getAttribute('aria-expanded'),'true');
+});

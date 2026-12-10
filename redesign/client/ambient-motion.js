@@ -56,6 +56,7 @@
         const word = document.createElement('span');
         word.className = 'pure-heading-word';
         word.style.setProperty('--pure-word-delay', Math.min(index++, 9) * 55 + 'ms');
+        if (token.length <= 12 && token.includes('-')) word.setAttribute('data-keep-word', '');
         word.textContent = token;
         fragment.append(word);
       }

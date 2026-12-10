@@ -28,7 +28,7 @@ function transformPresentation(document, route) {
       if (!document.querySelector('.hero-promise')) {
         const promise = document.createElement('p');
         promise.className = 'hero-promise';
-        promise.textContent = 'See the lab results.';
+        promise.innerHTML = 'See what the <br>lab <em>measured.</em>';
         heading.after(promise);
       }
     }

@@ -117,3 +117,14 @@ test('live reduced-motion, print and restored navigation cancel animation withou
     assert.equal(io.items.size,0);
   });
 });
+
+test('the phone delivery headline preserves each short hyphenated word in one fragment', t=>{
+  const {d,io}=fixture(t,{fine:false});
+  const heading=d.getElementById('below');
+  heading.textContent='Canada-wide shipping. Waterloo pickup.';
+  io.callback([{target:heading,isIntersecting:true}]);
+  const whole = heading.querySelectorAll('[data-keep-word]');
+  assert.equal(whole.length,1);
+  assert.equal(whole[0].textContent,'Canada-wide');
+  assert.equal(heading.textContent,'Canada-wide shipping. Waterloo pickup.');
+});

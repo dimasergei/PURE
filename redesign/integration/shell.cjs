@@ -5,10 +5,10 @@ const {site} = require('../../config/site.ts');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home"><span class="pure-site-mark" aria-hidden="true"><i></i><i></i><i></i></span><img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
 const groups = [
-  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale']]],
+  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
   ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
-  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
+  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
 ];
 
 function megaColumn(title, links) {
@@ -41,7 +41,15 @@ function resourceMenu() {
 function header(route, mainId = 'view') {
   const current = value => (route === value || (value === '/shop' && route.startsWith('/product/')) || (value === '/research-documentation' && /^\/research-(?:documentation|tools|glossary)/.test(route))) ? ' aria-current="page"' : '';
   return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
-  <div class="pure-site-announcement" lang="en-CA"><div class="pure-site-container"><span>Laboratory research only</span><a href="/local">Waterloo pickup & local delivery</a><a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a></div></div>
+  <div class="pure-site-announcement" lang="en-CA">
+    <div class="pure-notice-window"><div class="pure-notice-track"><div class="pure-notice-group">
+      <a href="/volume-pricing"><strong>Volume pricing</strong> Compare quantity tiers <span aria-hidden="true">↗</span></a>
+      <a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a>
+      <a href="/local">Waterloo pickup &amp; local delivery <span aria-hidden="true">↗</span></a>
+      <span>Laboratory research only</span>
+    </div></div></div>
+    <button type="button" aria-label="Dismiss announcements" data-notice-close hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m4 4 12 12M4 16 16 4" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
   <header class="pure-site-header" data-pure-site-header lang="en-CA">
     <div class="pure-site-container pure-site-header-row">${brand}
       <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-nav" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -49,6 +57,7 @@ function header(route, mainId = 'view') {
         <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false">⌄</button>
           <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
         <a href="/shop/research-peptides"${current('/shop/research-peptides')}>Research Peptides</a>
+        <a href="/collections/finished-cosmetics"${current('/collections/finished-cosmetics')}>Cosmetic Concepts</a>
         <a href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
         <a href="/coas"${current('/coas')}>Lab Results</a>
         <a href="/bulk-orders"${current('/bulk-orders')}>Wholesale</a>
@@ -73,9 +82,14 @@ function header(route, mainId = 'view') {
 }
 
 function footer() {
-  return `<footer class="pure-site-footer" lang="en-CA"><div class="pure-site-container"><div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
+  return `<footer class="pure-site-footer" lang="en-CA"><div class="pure-site-container">
+    <div class="pure-footer-tools">
+      <div><h2>Research updates</h2><p>Follow new guides and revisions in your feed reader.</p><a href="/research-guides.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a></div>
+      <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
+    </div>
+    <div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
     <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><p>Pickup by arrangement.<br>Waterloo · Kitchener · Cambridge</p><a href="/research-guides.xml">Research RSS feed</a></section></div>
-    <div class="pure-site-footer-legal"><p>Laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
+    <div class="pure-site-footer-legal"><p>Laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
   </div></footer>`;
 }
 

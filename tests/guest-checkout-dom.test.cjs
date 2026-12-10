@@ -379,3 +379,16 @@ test('a confirmed guest hold remains visible if the status check is unavailable'
  assert.match(f.status.textContent,/Cancellation requested.*Do not send payment/);
  assert.deepEqual(f.requests.map(r=>r.init.method),['GET','POST','GET','GET']);
 });
+
+test('empty checkout gives guests and signed-in visitors a catalogue and order tracking link without starting a payment',async t=>{
+ for(const user of [null,{id:'example'}]){
+  const w=fixture(t,'/checkout'),root=w.document.querySelector('main');
+  w.AltaStore={cart:[]};
+  w.fetch=()=>assert.fail('Empty cart called the checkout API');
+  w.eval(read('checkout-reference.js'));
+  await w.DirectCheckout.checkout(root,null,user);
+  assert.equal(root.querySelector('h1').textContent,'Your cart is empty.');
+  assert.deepEqual(Array.from(root.querySelectorAll('a'),link=>link.pathname),['/shop','/track-order']);
+  assert.equal(root.querySelectorAll('form,button').length,0);
+ }
+});
