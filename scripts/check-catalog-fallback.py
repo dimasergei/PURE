@@ -39,7 +39,11 @@ async def run(args):
 
         await context.route('**/*', route_request)
         page = await context.new_page()
-        page.on('pageerror', lambda exc: result['errors'].append('Page exception: ' + type(exc).__name__))
+        def record_error(exc):
+            result['errors'].append({'path': urlsplit(page.url).path, 'type': type(exc).__name__,
+                                     'message': str(exc).splitlines()[0][:180]})
+
+        page.on('pageerror', record_error)
         try:
             await page.goto(base + '/shop', wait_until='load')
             links = await page.locator('#catalog-results [data-shop-card]').evaluate_all("""cards => cards.map(card => ({
