@@ -461,7 +461,7 @@ test('bulk order sheet tracks tier changes across strengths and restores the sam
   card.querySelectorAll('[data-action="bulk-size"]')[1].click();
   const chosen=d.querySelector('[data-bulk-product="'+id+'"]');
   chosen.querySelector('[data-delta="1"]').click();
-  assert.equal(chosen.querySelector('[data-bulk-photo-discount]').hidden,true,'the photo badge follows the selected strength only');
+  assert.equal(chosen.querySelector('[data-bulk-photo-discount]').textContent,'60% off bulk list','the badge and displayed prices use the combined compound tier');
   assert.match(bar.textContent,/50 units/);
   bar.click();
   assert.equal(sheet.open,true);assert.equal(bar.getAttribute('aria-expanded'),'true');

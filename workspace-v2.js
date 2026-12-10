@@ -39,8 +39,8 @@
   const {unitCents,netCents,discountCents}=bulkAmounts(price,count,Math.max(units,minimum));
   return `<strong>${bulkMoney(netCents,{divisor:count})}<small> / unit</small></strong>${discountCents?`<del aria-label="Bulk list price">${bulkMoney(unitCents)}</del>`:''}`;
  }
- function bulkImageBadge(qty){
-  const rate=window.PureQuantityPricing?.bulkRate(qty)||0;
+ function bulkImageBadge(units){
+  const rate=window.PureQuantityPricing?.bulkRate(units)||0;
   return rate?rate/100+'% off bulk list':'';
  }
  function tierProgress(units){
@@ -59,7 +59,7 @@
    row.querySelector('.nl-bulk-prices').innerHTML=bulkPriceInfo(variant.bulk_price??variant.price,units,quantity);
   }
   const badge=card.querySelector('[data-bulk-photo-discount]');
-  badge.textContent=bulkImageBadge(qty);
+  badge.textContent=bulkImageBadge(units);
   badge.hidden=!badge.textContent;
   card.dataset.selected=String(qty>0);
   input.value=qty;
@@ -77,7 +77,7 @@
    const size=(p.variants.some(x=>x.size===saved)?saved:existing[0]?.size)||hint;
    const v=p.variants.find(x=>x.size===size)||p.variants[0],qty=existing.find(x=>x.size===v.size)?.qty||0,units=bulkUnits(p.id);
    const variants=p.variants.slice().sort((a,b)=>(parseFloat(a.size)-parseFloat(b.size))||a.size.localeCompare(b.size));
-   const badge=bulkImageBadge(qty);
+   const badge=bulkImageBadge(units);
    return `<article class="nl-bulk-product" data-bulk-product="${esc(p.id)}" data-selected="${qty>0}">
     <a class="nl-bulk-image" href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size)}" loading="lazy"><span class="nl-bulk-photo-discount" data-bulk-photo-discount ${badge?'':'hidden'}>${badge}</span></a>
     <div class="nl-bulk-product-body"><h3><a href="/product/${encodeURIComponent(p.id)}?size=${encodeURIComponent(v.size)}">${esc(p.name)}</a></h3><span class="ap-eyebrow">${esc(p.group)}</span>
