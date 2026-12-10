@@ -42,7 +42,7 @@ class Metadata(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.values = {"title": [], "h1": [], "canonical": [], "description": [], "robots": []}
+        self.values = {key: [] for key in ("title", "h1", "canonical", "description", "robots", "lang", "alternates", "ogLocale")}
         self.schema = []
         self.in_head = False
         self.block = None
@@ -50,6 +50,8 @@ class Metadata(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "html":
+            self.values["lang"].append(attrs.get("lang") or "")
         if tag == "head":
             self.in_head = True
         if tag == "h1" or (self.in_head and tag == "title"):
@@ -60,7 +62,11 @@ class Metadata(HTMLParser):
             self.parts = []
         elif self.in_head and tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             self.values["canonical"].append(attrs.get("href", ""))
+        elif self.in_head and tag == "link" and "alternate" in (attrs.get("rel") or "").lower().split() and "hreflang" in attrs:
+            self.values["alternates"].append([attrs["hreflang"], attrs.get("href") or ""])
         elif self.in_head and tag == "meta":
+            if (attrs.get("property") or "").lower() == "og:locale":
+                self.values["ogLocale"].append(normalized(attrs.get("content") or ""))
             name = (attrs.get("name") or "").lower()
             if name in ("description", "robots"):
                 self.values[name].append(normalized(attrs.get("content") or ""))
@@ -98,6 +104,9 @@ INSPECT = """() => {
         duplicateIds,
         meta: {
             title: select('head title', text), h1: select('h1', text),
+            lang: [document.documentElement.lang],
+            alternates: select('head link[rel~="alternate" i][hreflang]', el => [el.hreflang, el.getAttribute('href') || '']),
+            ogLocale: select('head meta[property="og:locale" i]', attr('content')),
             canonical: select('head link[rel~="canonical" i]', attr('href')),
             robots: select('head meta[name="robots" i]', attr('content')),
             description: select('head meta[name="description" i]', attr('content'))
