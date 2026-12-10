@@ -57,6 +57,28 @@ The external verifier reached 328 of 358 URLs. The remaining 30 were access-rest
 
 At mobile width, choosing a 15 mg catalog variant led to the preselected 15 mg product view and the matching supplier report. Raw and rendered headings and titles agreed on the contact, membership, Volume Pricing and both reconstitution supply pages. Mobile Chromium completed an uninterrupted pass on all 290 canonicals with 5,413 observed responses and zero rendering, hydration or resource errors. Mobile WebKit passed all nine representative routes. In a separate simulated catalog-data outage, all 45 static product links remained available and quick-add controls stayed disabled until data could be loaded. Local CSS and JavaScript passed identity, gzip and Brotli negotiation, immutable caching and decoded content fingerprints in all six checks.
 
+## Production verification
+
+The public alias served merge commit `d513deb283ee10b2193733ffb697edecb3d0e1c5` on Vercel deployment `dpl_2VkRemtPH996H3tK4EWXRd69UcjG` during the December 10, 2026 release checks. The final live crawl used fresh anonymous network requests.
+
+| Live custom-domain check | Result |
+| --- | ---: |
+| Canonicals with 200, self-canonical, unique normalized main content and checked JSON-LD | 290 / 290 |
+| First-party HTTP URLs / page probes / first-party asset URLs | 1,129 / 609 / 517 |
+| Broken internal links or assets / orphan canonicals / redirect chains | 0 / 0 / 0 |
+| Embedded supplier sheet occurrences / report images linked as pages | 48 / 0 |
+| HTML and XML documents with reciprocal language alternatives | 8 / 8 |
+| External URLs checked / accessible / unverified / confirmed missing | 358 / 329 / 29 / 0 |
+| Mobile Chromium pages passed / observed network responses | 290 / 5,140 |
+| Representative iPhone WebKit pages passed | 9 / 9 |
+| Shop main-text bytes / decoded HTML bytes / gzip transfer bytes | 8,534 / 114,184 / 13,584 |
+| Shop main-text-to-HTML ratio | 7.47% |
+| CSS and JS content-negotiation checks passed | 6 / 6 |
+
+Both browsers retained the corrected titles and headings. Choosing a non-default size opened the matching report, and a separate browser simulation confirmed the catalog links still worked during a catalog-data download failure. All 290 Chromium pages kept valid JSON-LD after hydration. The public sitemap and candidate sitemap contained the same paths. The baseline shop transferred 15,578 bytes with gzip.
+
+The live asset inventory included one additional first-party file, the production-only Trybe attribution script. It was referenced on the partner, subscription and Volume Pricing pages. Its decoded size was 3,251 bytes and its SHA-256 was `65293f4b0110332f45e023a886e4fe958fceb0186567c704a586dfd018946f36`. The marketing analytics script differed from the candidate only in the configured GA4 measurement ID. Its actual delivered SHA-256 was `6ed12c70eb7c71242f2920689087c26e8c0be9b3089e8d168a96a5cdc12b7165`. The two negotiated CSS and JS samples returned the requested identity, gzip and Brotli representations with immutable cache control, matching decoded fingerprints, and `Vary: Accept-Encoding`.
+
 ## Reproduce the checks
 
 Install the repository dependencies and use Python 3.10+ with `lxml`, plus Python Playwright and a matching Chromium binary for the separate rendered check. The HTTP tool reads sitemaps, recursively follows public links, and probes the four anonymous private shells without submitting a form. It records each response’s MIME type, cache controls, content encoding, redirects, body size and transferred size. The external reference verifier probes HEAD and retries failures with a bounded GET. Use an output directory outside the checkout for crawl JSON.
