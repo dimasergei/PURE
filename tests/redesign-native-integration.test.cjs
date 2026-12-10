@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {JSDOM, VirtualConsole} = require('jsdom');
+const {tools} = require('../lib/research-tools.cjs');
 const config = require('../config/checkout.json');
 const deliveryOptions = require('../config/delivery-options.json');
 const shippingZones = require('../config/shipping-zones.json');
@@ -264,7 +265,11 @@ test('assembled resource hub preserves its full no-JavaScript directory and ever
   const raw = new JSDOM(read(pageFile('/research-documentation')));
   t.after(() => raw.window.close());
   const d = raw.window.document;
-  assert.equal(d.querySelectorAll('[data-pr-entry-link]').length, 168);
+  const catalogRoutes = tools.map(tool => tool.route).sort();
+  const links = [...d.querySelectorAll('[data-pr-entry-link]')].map(link => link.getAttribute('href'));
+  assert.equal(new Set(links).size, 169);
+  assert.equal(links.length, new Set(links).size, 'the static directory has one entry per destination');
+  for (const route of catalogRoutes) assert.ok(links.includes(route), 'calculator is accessible without JavaScript: ' + route);
   assert.equal(d.querySelector('[data-pr-controls]').hidden, true);
   for (const link of d.querySelectorAll('[data-pure-site-header] a, .pure-site-footer a')) {
     const url = new URL(link.getAttribute('href'), 'https://pure.example.test');
@@ -274,7 +279,8 @@ test('assembled resource hub preserves its full no-JavaScript directory and ever
   assert.deepEqual(page.errors, []);
   assert.equal(page.d.getElementById('cart-count').textContent, '3', 'header reads native persisted cart even on pages without AltaStore');
   page.d.querySelector('[data-pr-category="tools"]').click();
-  assert.equal(page.d.querySelectorAll('[data-pr-entry]:not([hidden])').length, 4);
+  const filtered = [...page.d.querySelectorAll('[data-pr-entry]:not([hidden]) [data-pr-entry-link]')];
+  assert.deepEqual(filtered.map(link => link.getAttribute('href')).sort(), catalogRoutes);
   noMutation(page);
 });
 
