@@ -121,3 +121,26 @@ test('print and restored-page navigation expose all content without waiting for 
     assert.equal(d.querySelectorAll('.pure-reveal-pending').length, 0);
   });
 });
+
+
+test('offscreen decorative loops pause and resume independently of the hero', t => {
+  const {w, d} = fixture(t, {initialize: false});
+  const hero = d.querySelector('.hero');
+  hero.insertAdjacentHTML('beforeend','<div id="hero-plate"></div><span data-sample-result>99%</span>');
+  hero.insertAdjacentHTML('afterend','<section class="pure-ticker"></section><section class="process-band"></section>');
+  const observers = [];
+  w.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; this.targets = []; observers.push(this); }
+    observe(target) { this.targets.push(target); }
+    disconnect() {}
+  };
+  w.eval(client);
+  const ticker = d.querySelector('.pure-ticker'), band = d.querySelector('.process-band');
+  const observer = observers.find(instance => instance.targets.includes(band));
+  assert.ok(observer.targets.includes(ticker));
+  observer.callback([{target: ticker, isIntersecting: true}, {target: band, isIntersecting: false}]);
+  assert.equal(ticker.hasAttribute('data-pure-loop-offscreen'), false);
+  assert.equal(band.hasAttribute('data-pure-loop-offscreen'), true);
+  observer.callback([{target: band, isIntersecting: true}]);
+  assert.equal(band.hasAttribute('data-pure-loop-offscreen'), false);
+});
