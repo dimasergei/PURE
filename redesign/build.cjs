@@ -18,7 +18,7 @@ const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
 const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
 const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
-const {sitemap, publicResourceIndex} = require('./integration/resource-discovery.cjs');
+const {sitemap, publicResourceIndex, scienceLastModified} = require('./integration/resource-discovery.cjs');
 const origin = 'https://getpurelabs.com';
 const namespace = '/__pure_design';
 const root = path.resolve(__dirname,'..');
@@ -112,7 +112,8 @@ function applyImageDimensions(doc,dimensions,artwork) {
   }
 }
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
-  return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||languageForRoute(route)};
+  const lastModified = canonical === route && indexable ? scienceLastModified(doc, origin + canonical) : null;
+  return {...(lastModified ? {lastModified} : {}), url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||languageForRoute(route)};
 }
 function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
   const current=read(path.join(output,'index.html'));

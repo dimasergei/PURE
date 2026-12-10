@@ -23,12 +23,34 @@ function verifiedAlternates(records, alternatives, origin) {
   }
 }
 
+// An undated page remains undated. The visible review and its own structured
+// document must independently identify the same material revision.
+function scienceLastModified(document, canonicalUrl) {
+  const path = new URL(canonicalUrl).pathname;
+  if (!/^\/(?:research-documentation|research-tools|research-glossary)(?:\/|$)/.test(path)) return null;
+  const dates = [...document.querySelectorAll('main .guide-meta time:last-of-type, main [data-editorial-review] time')]
+    .map(time => time.getAttribute('datetime')).filter(Boolean);
+  if (new Set(dates).size !== 1) return null;
+  const [date] = dates;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    const graph = JSON.parse(script.textContent);
+    const nodes = Array.isArray(graph) ? graph : graph['@graph'] || [graph];
+    if (nodes.some(node => node.url === canonicalUrl && node.dateModified === date &&
+      [node['@type']].flat().some(type => ['Article', 'WebPage', 'CollectionPage', 'DefinedTermSet'].includes(type)))) return date;
+  }
+  return null;
+}
+
 function sitemap(records, alternatives, origin, xml) {
   verifiedAlternates(records, alternatives, origin);
   const entries = records.map(row => {
     const links = (alternatives.get(row.url) || []).map(({language, href}) =>
       '<xhtml:link rel="alternate" hreflang="' + xml(language) + '" href="' + xml(href) + '"/>');
-    return '  <url><loc>' + xml(origin + row.url) + '</loc>' + links.join('') + '</url>';
+    const modified = row.lastModified ? '<lastmod>' + xml(row.lastModified) + '</lastmod>' : '';
+    return '  <url><loc>' + xml(origin + row.url) + '</loc>' + modified + links.join('') + '</url>';
   });
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + entries.join('\n') + '\n</urlset>\n';
 }
@@ -57,4 +79,4 @@ function publicResourceIndex(records, origin) {
   lines.push('## Discovery', '', '- [XML sitemap](' + origin + '/sitemap.xml): All published indexable pages.', '- [Research guide RSS feed](' + origin + '/research-guides.xml): Research library updates.', '');
   return lines.join('\n');
 }
-module.exports = {sitemap, publicResourceIndex};
+module.exports = {sitemap, publicResourceIndex, scienceLastModified};

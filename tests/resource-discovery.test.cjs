@@ -25,3 +25,25 @@ test('only reciprocal alternatives for a published language enter the sitemap', 
   assert.throws(() => sitemap([en, fr], new Map([[en.url, links]]), origin, String), /reciprocal/);
   assert.throws(() => sitemap([en], alternatives, origin, String), /Invalid language alternative/);
 });
+
+test('sitemap publishes only canonical science revision dates corroborated by visible review and structured data', () => {
+  const {JSDOM} = require('jsdom');
+  const {scienceLastModified} = require('../redesign/integration/resource-discovery.cjs');
+  const route='/research-documentation/reading-a-coa', url=origin+route;
+  const doc=new JSDOM('<main><p class="guide-meta">Published <time datetime="2026-12-08">December 8</time> · Updated <time datetime="2026-12-10">December 10</time></p></main>').window.document;
+  const node=doc.createElement('script');node.type='application/ld+json';doc.head.append(node);
+  const write=(address,date)=>{ node.textContent=JSON.stringify({'@graph':[{'@type':'Article',url:address,dateModified:date}]}); };
+  write(url, '2026-12-10');
+  const row={url:route, canonical:route, indexable:true, language:'en', lastModified:scienceLastModified(doc,url)};
+  assert.equal(row.lastModified, '2026-12-10');
+  const result=sitemap([row,{url:'/shop',canonical:'/shop',indexable:true,language:'en'}],new Map(),origin,String);
+  assert.ok(result.includes('<loc>'+url+'</loc><lastmod>2026-12-10</lastmod>'));
+  assert.equal((result.match(/<lastmod>/g)||[]).length,1);
+  assert.equal(scienceLastModified(doc,origin+'/shop'),null);
+  write(origin+'/other', '2026-12-10');assert.equal(scienceLastModified(doc,url),null);
+  write(url,'2026-12-08');assert.equal(scienceLastModified(doc,url),null);
+  const time=doc.querySelector('.guide-meta time:last-of-type');
+  time.dateTime='2026-02-30';write(url,time.dateTime);assert.equal(scienceLastModified(doc,url),null);
+  doc.querySelector('main').textContent='';assert.equal(scienceLastModified(doc,url),null);
+  doc.defaultView.close();
+});
