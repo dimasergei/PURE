@@ -68,3 +68,7 @@ Screenshots were captured from the compiled storefront in Chromium at 390 CSS pi
 | United States · English | [US buying guide](market-screenshots/chromium-us-buying-guide-390.png) |
 | Canada · English | [BPC-157 regional offer](market-screenshots/chromium-cad-bpc-product-390.png) · [Canadian buying guide](market-screenshots/chromium-ca-buying-guide-390.png) |
 | Canada · French | [Guide d’achat canadien](market-screenshots/chromium-fr-canada-buying-guide-390.png) |
+
+## Per-page and per-offer evidence
+
+The [canonical-page table](us-ca-evidence/canonical-pages.csv) includes source titles and headings, HTTP status, locale, homepage click depth and the mobile browser comparison for every canonical. The [signed-offer table](us-ca-evidence/regional-offers.csv) shows initial, hydrated and signed unit prices in minor currency units for all 168 size URLs. The stock field describes the published catalog record. Eligibility for a particular shipment is determined separately at checkout.
