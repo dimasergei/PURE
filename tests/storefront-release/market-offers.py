@@ -22,7 +22,8 @@ READ = """(raw) => {
   const graphs = Array.from(d.querySelectorAll('script[type="application/ld+json"]'), n => JSON.parse(n.textContent));
   const nodes = graphs.flatMap(g => g['@graph'] || [g]);
   const group = nodes.find(n => n['@type'] === 'ProductGroup');
-  const variant = group.hasVariant.find(v => v.size === size);
+  const variants = group ? group.hasVariant : nodes.filter(n => n['@type'] === 'Product');
+  const variant = variants.find(v => v.size === size);
   const panel = d.querySelector('[data-detail-product]');
   return {
     size, market: d.documentElement.dataset.offerCurrency,
