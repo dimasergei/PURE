@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
+const {researchFaqs} = require('../lib/research-faq.cjs');
 
 function homeFaq(site) {
   return [
@@ -93,11 +94,15 @@ function buildAddedPages(out, site) {
 
   const faq = homeFaq(site);
   writePolicy('faq','Frequently asked questions',
-    'Answers about research materials, lab reports, shipping, order tracking, returns and PURE account features.',
+    'Answers about research materials, laboratory evidence, calculators, shipping, order tracking, returns and PURE account features.',
     'CUSTOMER SUPPORT',
-    faq.map(({question,answer}) => '<details><summary>' + escapeHtml(question) + '</summary><p>' +
+    '<h2 id="ordering-questions">Ordering and support</h2>' + faq.map(({question,answer}) => '<details><summary>' + escapeHtml(question) + '</summary><p>' +
       escapeHtml(answer) + '</p></details>').join('') +
-    '<p><a href="/coas">Lab Testing &amp; COAs</a> · <a href="/contact">Contact PURE</a></p>',
+    '<p><a href="/coas">Lab Testing &amp; COAs</a> · <a href="/contact">Contact PURE</a></p>' +
+    '<section id="learning-questions" aria-labelledby="learning-heading"><h2 id="learning-heading">Learning questions</h2><p>Understand laboratory records and calculations. Each answer links to further reading and its primary references.</p>' +
+    researchFaqs.map(item => '<details id="' + escapeHtml(item.id) + '"><summary>' + escapeHtml(item.question) + '</summary>' + item.answer +
+      (item.related?.length ? '<p>Continue reading: ' + item.related.map(link => '<a href="' + escapeHtml(link.href) + '">' + escapeHtml(link.label) + '</a>').join(' · ') + '</p>' : '') + '</details>').join('') +
+    '<p><a href="/research-documentation">Browse research resources</a> · <a href="/research-tools">Laboratory calculators</a> · <a href="/research-glossary">Scientific glossary</a></p></section>',
     {'@context':'https://schema.org','@type':'FAQPage',mainEntity:faq.map(({question,answer})=>({
       '@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}
     }))});

@@ -8,6 +8,9 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {site} = require('../config/site.ts');
 const {collection, guides, sources, documentationPages} = require('../lib/research-guides.cjs');
+const {glossary, glossarySources, worksheets} = require('../lib/research-glossary.cjs');
+const {toolCollection, toolPages} = require('../lib/research-tools.cjs');
+const guidePages = [...documentationPages, glossary];
 const {buildResearchGuides, renderDocumentationPage} = require('../scripts/research-guides-build.cjs');
 const {buildHeadSEO} = require('../seo-build.cjs');
 const routing = require('../vercel.json');
@@ -28,8 +31,8 @@ test('documentation is readable without JavaScript and connects relevant public 
   fs.writeFileSync(path.join(out, 'shop.html'), unrelated);
   buildResearchGuides(out, site);
   assert.equal(fs.readFileSync(path.join(out, 'shop.html'), 'utf8'), unrelated);
-  const routes = new Set([...documentationPages.map(page => page.route), '/', '/shop', '/coas', '/local', '/privacy-policy', '/shipping-policy', ...guides.flatMap(guide => (guide.productIds || []).map(id => '/product/' + id))]);
-  const references = new Set(Object.values(sources).map(source => source.url));
+  const routes = new Set([...guidePages.map(page => page.route), ...toolPages.map(page => page.route), ...worksheets.flatMap(sheet=>[sheet.html,sheet.csv]), '/research-guides.xml', '/faq', '/contact', '/', '/shop', '/coas', '/local', '/privacy-policy', '/shipping-policy', ...guides.flatMap(guide => (guide.productIds || []).map(id => '/product/' + id))]);
+  const references = new Set(Object.values({...sources,...glossarySources}).map(source => source.url));
   for (const page of documentationPages) {
     const dom = new JSDOM(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), {url: site.origin + page.route});
     t.after(() => dom.window.close());
@@ -37,8 +40,9 @@ test('documentation is readable without JavaScript and connects relevant public 
     assert.equal(doc.querySelectorAll('h1').length, 1);
     assert.equal(doc.querySelector('h1').textContent, page.title);
     assert.ok(doc.querySelector('article').textContent.trim().split(/\s+/).length > 280, page.route);
-    assert.equal(doc.querySelectorAll('form, button, iframe, [data-product], [data-action]').length, 0);
-    assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, 1);
+    assert.equal(doc.querySelectorAll('form, iframe, [data-product], [data-action]').length, 0);
+    if (page.published) assert.equal(doc.querySelectorAll('button').length, 0);
+    assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, page.route === collection.route ? 2 : 1);
     assert.equal(doc.querySelector('script').getAttribute('src'), '/marketing-analytics.js', 'one consent-aware analytics loader per document');
     assert.equal(doc.querySelector('.guide-brand').getAttribute('href'), '/');
     for (const destination of ['/', '/shop', '/coas', '/local', collection.route]) {
@@ -55,7 +59,7 @@ test('documentation is readable without JavaScript and connects relevant public 
         assert.equal(href.searchParams.get('subject'), 'Documentation correction');
       } else if (href.origin === new URL(site.origin).origin) {
         assert.ok(routes.has(href.pathname), 'known public destination: ' + href.href);
-        if (href.hash) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists: ' + href.href);
+        if (href.hash && href.pathname === page.route) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists: ' + href.href);
       } else assert.ok(references.has(href.href), 'only primary references leave the documentation section');
     }
     for (const id of page.sources) {
@@ -70,12 +74,12 @@ test('documentation is readable without JavaScript and connects relevant public 
 test('published metadata, schema and sitemap match the visible neutral documents', t => {
   const out = fixture(t);
   buildResearchGuides(out, site);
-  const bodyBefore = Object.fromEntries(documentationPages.map(page => {
+  const bodyBefore = Object.fromEntries(guidePages.map(page => {
     const html = fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8');
     return [page.route, html.slice(html.indexOf('<body'))];
   }));
-  assert.deepEqual(buildHeadSEO(out, site), documentationPages.map(page => page.route).sort());
-  for (const page of documentationPages) {
+  assert.deepEqual(buildHeadSEO(out, site), guidePages.map(page => page.route).sort());
+  for (const page of guidePages) {
     const html = fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8');
     assert.equal(html.slice(html.indexOf('<body')), bodyBefore[page.route], 'metadata preserves the body');
     const dom = new JSDOM(html, {url: site.origin + page.route});
@@ -87,14 +91,14 @@ test('published metadata, schema and sitemap match the visible neutral documents
     assert.equal(doc.querySelectorAll('link[rel="canonical"]').length, 1);
     assert.equal(doc.querySelector('link[rel="canonical"]').href, canonical);
     assert.equal(doc.querySelector('meta[property="og:url"]').content, canonical);
-    assert.equal(doc.querySelector('meta[property="og:type"]').content, page.published ? 'article' : 'website');
+    assert.equal(doc.querySelector('meta[property="og:type"]').content, page.published && page.route !== glossary.route ? 'article' : 'website');
     const hasFigure = page.route === '/research-documentation/what-are-peptides';
     const image = site.origin + (hasFigure ? '/assets/peptide-sequence-comparison.png' : '/assets/pure-link-preview.jpeg');
     assert.equal(doc.querySelector('meta[property="og:image"]').content, image);
     assert.equal(doc.querySelector('meta[name="twitter:image"]').content, image);
     assert.equal(doc.querySelector('meta[name="robots"]')?.content, hasFigure ? 'max-image-preview:large' : undefined);
     const graph = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
-    const schema = graph.find(node => node['@type'] === (page.published ? 'Article' : 'CollectionPage'));
+    const schema = graph.find(node => node['@type'] === (page.route === glossary.route ? 'DefinedTermSet' : page.published ? 'Article' : 'CollectionPage'));
     if (hasFigure) {
       const picture = doc.querySelector('article figure img');
       assert.equal(picture.src, image);
@@ -118,8 +122,8 @@ test('published metadata, schema and sitemap match the visible neutral documents
     assert.equal(schema.url, canonical);
     assert.equal(schema.dateModified, page.modified);
     assert.ok(doc.querySelector('time[datetime="' + schema.dateModified + '"]'));
-    assert.ok(graph.every(node => ['Article', 'CollectionPage', 'BreadcrumbList'].includes(node['@type'])));
-    if (page.published) {
+    assert.ok(graph.every(node => ['Article', 'CollectionPage', 'DefinedTermSet', 'BreadcrumbList'].includes(node['@type'])));
+    if (page.published && page.route !== glossary.route) {
       assert.equal(schema.headline, doc.querySelector('h1').textContent);
       assert.equal(schema.datePublished, page.published);
       assert.deepEqual(schema.citation, page.sources.map(id => sources[id].url));
@@ -127,16 +131,17 @@ test('published metadata, schema and sitemap match the visible neutral documents
       const crumbs = graph.find(node => node['@type'] === 'BreadcrumbList').itemListElement;
       assert.deepEqual(crumbs.map(crumb => crumb.item), [site.origin + collection.route, canonical]);
       assert.deepEqual(crumbs.map(crumb => crumb.name), [...doc.querySelectorAll('.guide-breadcrumb li')].map(node => node.textContent));
-    } else assert.deepEqual(schema.hasPart.map(item => item.url), guides.map(guide => site.origin + guide.route));
+    } else if (page.route === collection.route) assert.deepEqual(schema.hasPart.map(item => item.url), [...guides,toolCollection,glossary].map(item => site.origin + item.route));
+    else assert.equal(schema.hasDefinedTerm.length, require('../lib/research-glossary.cjs').terms.length);
   }
   const xml = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
   const sitemap = new JSDOM(xml, {contentType: 'application/xml'});
   t.after(() => sitemap.window.close());
-  assert.deepEqual([...sitemap.window.document.querySelectorAll('url')].map(node => [node.querySelector('loc').textContent, node.querySelector('lastmod').textContent]), documentationPages.map(page => [site.origin + page.route, page.modified]).sort((a, b) => a[0].localeCompare(b[0])));
-  const before = Object.fromEntries(documentationPages.map(page => [page.route, fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8')]));
+  assert.deepEqual([...sitemap.window.document.querySelectorAll('url')].map(node => [node.querySelector('loc').textContent, node.querySelector('lastmod').textContent]), guidePages.map(page => [site.origin + page.route, page.modified]).sort((a, b) => a[0].localeCompare(b[0])));
+  const before = Object.fromEntries(guidePages.map(page => [page.route, fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8')]));
   buildResearchGuides(out, site);
   buildHeadSEO(out, site);
-  for (const page of documentationPages) assert.equal(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), before[page.route], 'repeated builds keep dates and output stable');
+  for (const page of guidePages) assert.equal(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), before[page.route], 'repeated builds keep dates and output stable');
   assert.equal(fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8'), xml);
 });
 

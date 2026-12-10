@@ -27,14 +27,14 @@ test('primary navigation exposes testing and local ordering while mobile preserv
     assert.ok(header.querySelector('.ap-header-start > [aria-controls="ap-mobile-menu"]'));
     assert.ok(header.querySelector('.ap-header-actions a[href="/my-account"]'));
     assert.ok(header.querySelector('.ap-header-actions > [data-action="cart"]'));
-    const labels = ['Products', 'Testing', 'Local', 'Bulk Orders'];
+    const labels = ['Products', 'Testing', 'Resources', 'Local', 'Bulk Orders'];
     for (const menu of ['#ap-nav','#ap-mobile-menu nav']) {
       const nav = document.querySelector(menu);
       assert.ok(nav, menu);
-      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), menu==='#ap-nav'?labels:[...labels,'Research Guides','Contact Us','Partner']);
+      assert.deepEqual([...nav.querySelectorAll('a')].map(link => link.textContent), menu==='#ap-nav'?labels:[...labels,'Contact Us','Partner']);
     }
     assert.equal(document.querySelector('#ap-more-menu'), null);
-    assert.equal(document.querySelector('.ap-footer a[href="/#faq"]')?.textContent, 'FAQ');
+    assert.equal(document.querySelector('.ap-footer a[href="/faq"]')?.textContent, 'FAQ');
     assert.deepEqual([...document.querySelectorAll('.ap-footer-grid > .pure-footer-links summary')].map(node=>node.textContent),['Popular','Useful Links','Connect']);
     assert.ok(document.querySelector('.ap-footer .pure-footer-links a[href="/about"]'));
     for(const destination of ['/research-documentation','/contact','/partner-program']){

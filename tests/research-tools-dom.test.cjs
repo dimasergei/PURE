@@ -1,0 +1,167 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+const engineSource = fs.readFileSync(path.join(__dirname, '../laboratory-calculations.js'), 'utf8');
+const clientSource = fs.readFileSync(path.join(__dirname, '../research-tools.js'), 'utf8');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const input = (name, label, value = '') => `<label>${label}<input name="${name}" type="text" inputmode="decimal" value="${value}"></label>`;
+const select = (name, label, options, selected) => `<label>${label}<select name="${name}">${options.map(value => `<option value="${value}"${value === selected ? ' selected' : ''}>${value}</option>`).join('')}</select></label>`;
+const mass = () => input('mass', 'Mass') + select('massUnit', 'Mass unit', ['g', 'mg', 'ug', 'ng'], 'mg');
+const volume = () => input('volume', 'Final solution volume') + select('volumeUnit', 'Volume unit', ['L', 'mL', 'uL'], 'mL');
+const form = (kind, controls) => `<form data-lab-tool="${kind}">${controls}<button type="submit" disabled>Calculate</button><button type="reset">Clear</button><div data-lab-error role="alert" hidden></div><div data-lab-result role="status" aria-live="polite" aria-atomic="true" hidden></div></form>`;
+const forms = {
+  'unit-converter': form('unit-converter', select('dimension', 'Dimension', ['mass', 'volume'], 'mass') + input('value', 'Value') + select('fromUnit', 'From unit', ['g', 'mg', 'ug', 'ng'], 'mg') + select('toUnit', 'To unit', ['g', 'mg', 'ug', 'ng'], 'ug')),
+  'mass-concentration': form('mass-concentration', mass() + volume() + select('outputUnit', 'Output unit', ['g/L', 'mg/mL', 'ug/mL', 'mg/L'], 'mg/mL')),
+  'molar-concentration': form('molar-concentration', mass() + volume() + input('molarMass', 'Molar mass in g/mol') + select('outputUnit', 'Output unit', ['M', 'mM', 'uM', 'nM'], 'mM')),
+  dilution: form('dilution', input('stockConcentration', 'Stock concentration') + input('targetConcentration', 'Target concentration') + select('concentrationUnit', 'Shared concentration unit', ['mg/mL', 'mM'], 'mg/mL') + input('finalVolume', 'Final solution volume') + select('volumeUnit', 'Volume unit', ['L', 'mL', 'uL'], 'mL'))
+};
+
+async function fixture(t, kind, { engine = true, markup, guardPrivacy = false } = {}) {
+  const dom = new JSDOM(markup || forms[kind], { url: 'https://getpurelabs.com/research-tools/unit-converter', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  const calls = [];
+  if (guardPrivacy) {
+    for (const property of ['localStorage', 'sessionStorage']) Object.defineProperty(w, property, { get() { calls.push(property); throw new Error('Storage must not be used'); } });
+    w.fetch = () => { calls.push('fetch'); throw new Error('Network must not be used'); };
+    w.XMLHttpRequest = function() { calls.push('xhr'); throw new Error('Network must not be used'); };
+    w.gtag = () => { calls.push('analytics'); };
+    Object.defineProperty(w.document, 'cookie', { get() { calls.push('cookie-read'); return ''; }, set() { calls.push('cookie-write'); } });
+  }
+  if (engine) w.eval(engineSource);
+  w.eval(clientSource);
+  await tick();
+  const active = w.document.querySelector(`form[data-lab-tool="${kind}"]`) || w.document.querySelector('form');
+  const fields = active.elements;
+  const set = values => { for (const [name, value] of Object.entries(values)) fields.namedItem(name).value = String(value); };
+  const fire = (node, type) => node.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+  const submit = () => fire(active, 'submit');
+  return { w, form: active, fields, set, fire, submit, calls, result: active.querySelector('[data-lab-result]'), error: active.querySelector('[data-lab-error]') };
+}
+
+test('a valid unit conversion uses an accessible result and prevents navigation', async t => {
+  const { form, set, submit, result, error } = await fixture(t, 'unit-converter');
+  assert.equal(form.querySelector('button[type="submit"]').disabled, false);
+  assert.equal(form.noValidate, true);
+  set({ value: 0.125, fromUnit: 'mg', toUnit: 'ug' });
+  assert.equal(submit(), false, 'submit default is prevented');
+  assert.equal(result.hidden, false);
+  assert.equal(error.hidden, true);
+  assert.match(result.textContent, /125 µg/);
+  assert.match(result.textContent, /12 significant digits/);
+  assert.equal(result.getAttribute('role'), 'status');
+  assert.equal(result.getAttribute('aria-live'), 'polite');
+  assert.equal(result.getAttribute('aria-atomic'), 'true');
+});
+
+test('native button submission follows the same local handler', async t => {
+  const { form, set, result } = await fixture(t, 'mass-concentration');
+  set({ mass: 4, volume: 20 });
+  form.querySelector('button[type="submit"]').click();
+  assert.equal(result.hidden, false);
+  assert.match(result.textContent, /0\.2 mg\/mL/);
+});
+
+test('molar and dilution pages show the correct quantities and their assumptions', async t => {
+  const molar = await fixture(t, 'molar-concentration');
+  molar.set({ mass: 9, volume: 2, molarMass: 900 });
+  molar.submit();
+  assert.match(molar.result.textContent, /5 mmol\/L \(mM\)/);
+  assert.match(molar.result.textContent, /exact chemical form/);
+  const diluted = await fixture(t, 'dilution');
+  diluted.set({ stockConcentration: 20, targetConcentration: 2, finalVolume: 50 });
+  diluted.submit();
+  assert.match(diluted.result.textContent, /Stock solution: 5 mL/);
+  assert.match(diluted.result.textContent, /Diluent: 45 mL/);
+  assert.match(diluted.result.textContent, /Final solution volume: 50 mL/);
+  assert.match(diluted.result.textContent, /same analyte/);
+});
+
+test('invalid input shows an alert, marks and focuses the responsible field', async t => {
+  const { w, fields, set, submit, result, error } = await fixture(t, 'mass-concentration');
+  set({ mass: 4, volume: 0 });
+  submit();
+  assert.equal(result.hidden, true);
+  assert.equal(error.hidden, false);
+  assert.match(error.textContent, /final solution volume.*greater than zero/);
+  assert.equal(error.getAttribute('role'), 'alert');
+  assert.equal(fields.namedItem('volume').getAttribute('aria-invalid'), 'true');
+  assert.equal(w.document.activeElement, fields.namedItem('volume'));
+});
+
+test('edited inputs immediately remove stale results and previous invalid states', async t => {
+  const { fields, set, fire, submit, result, error } = await fixture(t, 'mass-concentration');
+  set({ mass: 4, volume: 20 }); submit();
+  assert.equal(result.hidden, false);
+  fields.namedItem('mass').value = '10'; fire(fields.namedItem('mass'), 'input');
+  assert.equal(result.hidden, true);
+  assert.equal(result.textContent, '');
+  set({ volume: 0 }); submit();
+  assert.equal(error.hidden, false);
+  set({ volume: 5 }); fire(fields.namedItem('volume'), 'input');
+  assert.equal(error.hidden, true);
+  assert.equal(error.textContent, '');
+  assert.equal(fields.namedItem('volume').hasAttribute('aria-invalid'), false);
+  submit();
+  assert.match(result.textContent, /2 mg\/mL/);
+});
+
+test('changing dimension offers only compatible units and reset restores the original choices', async t => {
+  const { form, fields, set, fire, submit, result } = await fixture(t, 'unit-converter');
+  set({ dimension: 'volume' }); fire(fields.namedItem('dimension'), 'change');
+  assert.deepEqual(Array.from(fields.namedItem('fromUnit').options, option => option.value), ['L', 'mL', 'uL']);
+  assert.equal(fields.namedItem('fromUnit').value, 'L');
+  assert.equal(fields.namedItem('toUnit').value, 'mL');
+  set({ value: 2, fromUnit: 'mL', toUnit: 'uL' }); submit();
+  assert.match(result.textContent, /2000 µL/);
+  form.reset();
+  await tick();
+  assert.equal(result.hidden, true);
+  assert.equal(fields.namedItem('dimension').value, 'mass');
+  assert.equal(fields.namedItem('fromUnit').value, 'mg');
+  assert.equal(fields.namedItem('toUnit').value, 'ug');
+  assert.equal(fields.namedItem('value').value, '');
+});
+
+test('calculator interaction does not use networking, storage, cookies or analytics', async t => {
+  const { calls, set, submit, result, fields, fire } = await fixture(t, 'mass-concentration', { guardPrivacy: true });
+  set({ mass: 4, volume: 20 }); submit();
+  assert.equal(result.hidden, false);
+  fire(fields.namedItem('volume'), 'input');
+  set({ volume: 0 }); submit();
+  assert.deepEqual(calls, []);
+});
+
+test('missing engine or unusable markup leaves submit controls disabled', async t => {
+  const missing = await fixture(t, 'unit-converter', { engine: false });
+  assert.equal(missing.form.querySelector('button[type="submit"]').disabled, true);
+  const broken = await fixture(t, 'unit-converter', { markup: forms['unit-converter'].replace('data-lab-result', 'data-unused') });
+  assert.equal(broken.form.querySelector('button[type="submit"]').disabled, true);
+  const unknown = await fixture(t, 'unknown', { markup: form('unknown', input('value', 'Value')) });
+  assert.equal(unknown.form.querySelector('button[type="submit"]').disabled, true);
+});
+
+test('initialization is idempotent and errors are rendered as text', async t => {
+  const { w, fields, set, submit, error } = await fixture(t, 'mass-concentration');
+  let focusCalls = 0;
+  fields.namedItem('mass').focus = () => { focusCalls += 1; };
+  w.eval(clientSource); await tick();
+  set({ mass: '<img src=x onerror=alert(1)>', volume: 20 }); submit();
+  assert.equal(focusCalls, 1);
+  assert.equal(error.querySelector('img'), null);
+  assert.match(error.textContent, /number without commas or unit text/);
+});
+
+test('multiple calculator forms keep errors and outputs isolated', async t => {
+  const { w, form: massForm, set, submit, result } = await fixture(t, 'mass-concentration', { markup: forms['mass-concentration'] + forms.dilution });
+  set({ mass: 4, volume: 20 }); submit();
+  assert.equal(result.hidden, false);
+  const other = w.document.querySelector('form[data-lab-tool="dilution"]');
+  other.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(other.querySelector('[data-lab-error]').hidden, false);
+  assert.equal(result.hidden, false);
+  assert.equal(massForm.querySelector('[data-lab-error]').hidden, true);
+});

@@ -6,13 +6,16 @@ const { JSDOM } = require('jsdom');
 const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 const { productTitle } = require('./lib/product-static-content.cjs');
 const { documentationPages } = require('./lib/research-guides.cjs');
+const { glossary } = require('./lib/research-glossary.cjs');
+const { toolPages } = require('./lib/research-tools.cjs');
 const { documentationSchema } = require('./scripts/research-guides-build.cjs');
 const { collectionPages, collectionSchema } = require('./scripts/catalog-collections-build.cjs');
 const { skuKey } = require('./lib/commerce-eligibility.js');
 const { availabilityFor } = require('./lib/product-availability.cjs');
 const { organizationSchema } = require('./lib/business-profile.cjs');
 const pricing = require('./display-pricing.js');
-const documentation = new Map(documentationPages.map(page => [page.route, page]));
+const resourcePages = [...documentationPages, glossary, ...toolPages];
+const documentation = new Map(resourcePages.map(page => [page.route, page]));
 const collections = new Map(collectionPages.map(page => [page.route, page]));
 
 const pages = {
@@ -66,9 +69,9 @@ const pages = {
   ],
   '/faq': [
     'Frequently Asked Questions',
-    'Find answers about research-use-only orders, product documentation, account features, shipping policies and where to contact PURE support.'
+    'Find answers about laboratory reports, purity, research calculations, research-use-only orders, shipping, account features and PURE support.'
   ],
-  ...Object.fromEntries(documentationPages.map(page => [page.route, [page.title, page.description]])),
+  ...Object.fromEntries(resourcePages.map(page => [page.route, [page.title, page.description]])),
   ...Object.fromEntries(collectionPages.map(page => [page.route, [page.title, page.description]])),
   '/commercial-terms': [
     'Commercial Order Terms',
@@ -363,7 +366,7 @@ function buildHeadSEO(out, site) {
       };
       const imageURL = origin + share.image;
       const openGraph = {
-        'og:type': product ? 'product' : guide?.published ? 'article' : 'website', 'og:url': canonical, 'og:title': share.title,
+        'og:type': product ? 'product' : guide?.published && guide.route !== glossary.route ? 'article' : 'website', 'og:url': canonical, 'og:title': share.title,
         'og:description': description, 'og:site_name': site.name, 'og:image': imageURL,
         'og:image:alt': share.alt
       };

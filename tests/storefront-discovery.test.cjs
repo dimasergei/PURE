@@ -6,6 +6,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM}=require('jsdom');
 const {documentationPages}=require('../lib/research-guides.cjs');
+const {toolPages}=require('../lib/research-tools.cjs');
+const {glossary}=require('../lib/research-glossary.cjs');
 const repo=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
 
@@ -24,13 +26,17 @@ test('the live storefront search finds local ordering, blends and every publishe
     ['vial labels','/research-documentation/batch-numbers-and-lot-labels'],['supplier checklist','/research-documentation/supplier-checklist'],
     ['who can order','/research-documentation/research-use-only-and-who-can-order'],['what are peptides','/research-documentation/what-are-peptides'],
     ['BPC-157 vs TB-500','/research-documentation/bpc-157-vs-tb-500'],['GLOW vs KLOW','/research-documentation/glow-vs-klow'],
-    ['Tirzepatide vs Retatrutide','/research-documentation/tirzepatide-vs-retatrutide']
+    ['Tirzepatide vs Retatrutide','/research-documentation/tirzepatide-vs-retatrutide'],
+    ['measurement uncertainty','/research-documentation/measurement-uncertainty-and-detection-limits'],['research studies','/research-documentation/reading-research-studies'],
+    ['laboratory calculators','/research-tools'],['unit converter','/research-tools/unit-conversion'],['mass concentration','/research-tools/mass-concentration'],
+    ['molar concentration','/research-tools/molar-concentration'],['dilution calculator','/research-tools/dilution'],['scientific glossary','/research-glossary'],
+    ['learning questions','/faq#learning-questions'],['COA worksheet','/downloads/research/coa-review-worksheet.html'],['supplier worksheet','/downloads/research/supplier-comparison-worksheet.html']
   ]);
   for(const [query,route] of queries){
     const input=d.getElementById('ap-global-search');input.value=query;input.dispatchEvent(new w.Event('input',{bubbles:true}));
     assert.ok(d.querySelector('#ap-search-results a[href="'+route+'"]'),query+' resolves to '+route);
   }
   const indexed=new Set(queries.values());
-  for(const page of documentationPages)assert.ok(indexed.has(page.route),'every existing guide has a tested discovery query: '+page.route);
+  for(const page of [...documentationPages,...toolPages,glossary])assert.ok(indexed.has(page.route),'every existing guide has a tested discovery query: '+page.route);
   assert.equal(w.AltaStore.cart.length,0,'content discovery does not alter the cart');
 });

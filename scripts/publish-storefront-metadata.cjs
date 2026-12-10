@@ -9,6 +9,7 @@ const {buildQueries} = require('../restore-query-build.cjs');
 const {buildTrybe} = require('../trybe-build.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
 const {buildResearchGuides} = require('./research-guides-build.cjs');
+const {buildResearchTools} = require('./research-tools-build.cjs');
 const {buildCollections} = require('./catalog-collections-build.cjs');
 const {buildBusinessProfile} = require('./business-profile-build.cjs');
 const {buildBulkExamples} = require('./bulk-pricing-examples-build.cjs');
@@ -181,6 +182,7 @@ async function publish(out = path.resolve('public-build')) {
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
   buildResearchGuides(out, site);
+  buildResearchTools(out, site);
   buildCollections(out, site);
   buildBusinessProfile(out, site);
   buildBulkExamples(out, site);

@@ -65,7 +65,7 @@
       "destination": "/faq.html"
     },
     {
-      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)",
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)",
       "destination": "/research-documentation/:guide.html"
     },
     {
@@ -167,6 +167,18 @@
     {
       "source": "/research-checkout",
       "destination": "/research-checkout.html"
+    },
+    {
+      "source": "/research-tools",
+      "destination": "/research-tools.html"
+    },
+    {
+      "source": "/research-glossary",
+      "destination": "/research-glossary.html"
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)",
+      "destination": "/research-tools/:tool.html"
     }
   ],
   "git": {
@@ -314,18 +326,48 @@
       "statusCode": 301
     },
     {
-      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)/",
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide)/",
       "destination": "/research-documentation/:guide",
       "statusCode": 301
     },
     {
-      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide).html",
+      "source": "/research-documentation/:guide(reading-a-coa|purity-identity-and-assay|report-traceability|batch-numbers-and-lot-labels|supplier-checklist|research-use-only-and-who-can-order|what-are-peptides|measurement-uncertainty-and-detection-limits|reading-research-studies|bpc-157-vs-tb-500|glow-vs-klow|tirzepatide-vs-retatrutide).html",
       "destination": "/research-documentation/:guide",
       "statusCode": 301
     },
     {
       "source": "/:page(about|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
       "destination": "/:page",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/",
+      "destination": "/research-tools",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools.html",
+      "destination": "/research-tools",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-glossary/",
+      "destination": "/research-glossary",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-glossary.html",
+      "destination": "/research-glossary",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution)/",
+      "destination": "/research-tools/:tool",
+      "statusCode": 301
+    },
+    {
+      "source": "/research-tools/:tool(unit-conversion|mass-concentration|molar-concentration|dilution).html",
+      "destination": "/research-tools/:tool",
       "statusCode": 301
     }
   ]

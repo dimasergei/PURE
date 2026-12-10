@@ -1,0 +1,157 @@
+/* Laboratory measurement arithmetic. No clinical amounts, product presets or data collection. */
+(function(root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.PureLabCalculations = api;
+})(typeof globalThis === 'object' ? globalThis : this, function() {
+  'use strict';
+
+  const freezeUnits = entries => Object.freeze(Object.fromEntries(entries.map(([key, label, exponent]) => [key, Object.freeze({ label, exponent })])));
+  const units = Object.freeze({
+    mass: freezeUnits([['g', 'g', 0], ['mg', 'mg', -3], ['ug', 'µg', -6], ['ng', 'ng', -9]]),
+    volume: freezeUnits([['L', 'L', 0], ['mL', 'mL', -3], ['uL', 'µL', -6]]),
+    massConcentration: freezeUnits([['g/L', 'g/L', 0], ['mg/mL', 'mg/mL', 0], ['ug/mL', 'µg/mL', -3], ['mg/L', 'mg/L', -3]]),
+    molarConcentration: freezeUnits([['M', 'mol/L (M)', 0], ['mM', 'mmol/L (mM)', -3], ['uM', 'µmol/L (µM)', -6], ['nM', 'nmol/L (nM)', -9]])
+  });
+
+  class CalculationError extends Error {
+    constructor(message, field, code) {
+      super(message);
+      this.name = 'CalculationError';
+      this.field = field || null;
+      this.code = code || 'invalid-input';
+    }
+  }
+
+  function number(value, label, field, allowZero) {
+    if (typeof value !== 'number' && typeof value !== 'string') {
+      throw new CalculationError('Enter ' + label + ' as a number.', field);
+    }
+    const raw = typeof value === 'string' ? value.trim() : null;
+    if (raw !== null && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) {
+      throw new CalculationError('Enter ' + label + ' as a number without commas or unit text.', field);
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      throw new CalculationError('Enter a finite number for ' + label + '.', field, 'number-range');
+    }
+    if (parsed === 0 && raw !== null && /[1-9]/.test(raw.split(/e/i)[0])) {
+      throw new CalculationError('The value for ' + label + ' is too small for this calculator.', field, 'number-range');
+    }
+    if (parsed < 0 || (!allowZero && parsed === 0)) {
+      throw new CalculationError('Enter ' + label + (allowZero ? ' as zero or a positive number.' : ' as a positive number greater than zero.'), field);
+    }
+    return parsed === 0 ? 0 : parsed;
+  }
+
+  function unit(group, key, field) {
+    if (typeof key !== 'string' || !Object.prototype.hasOwnProperty.call(group, key)) {
+      throw new CalculationError('Choose a supported unit for ' + field.replace(/([A-Z])/g, ' $1').toLowerCase() + '.', field, 'invalid-unit');
+    }
+    return group[key];
+  }
+
+  // Separate decimal exponents to avoid overflow/underflow in intermediate products.
+  // The final value must fit the IEEE-754 exponent range; no hidden value clamping.
+  function ratio(numerators, denominators, exponent) {
+    let coefficient = 1;
+    let power = exponent || 0;
+    for (const [values, sign] of [[numerators, 1], [denominators, -1]]) {
+      for (const value of values) {
+        const [mantissa, exp] = value.toExponential().split('e');
+        coefficient = sign === 1 ? coefficient * Number(mantissa) : coefficient / Number(mantissa);
+        power += sign * Number(exp);
+      }
+    }
+    const result = Number(String(coefficient) + 'e' + power);
+    if (!Number.isFinite(result) || result <= 0) {
+      throw new CalculationError('The result is outside the supported numeric range. Use quantities that can be represented without overflow or underflow.', null, 'result-range');
+    }
+    return result;
+  }
+
+  function formatNumber(value) {
+    if (!Number.isFinite(value)) throw new CalculationError('The result is outside the supported numeric range.', null, 'result-range');
+    return Number(value.toPrecision(12)).toString();
+  }
+
+  function convertUnits(input) {
+    input = input || {};
+    if (input.dimension !== 'mass' && input.dimension !== 'volume') {
+      throw new CalculationError('Choose mass or volume. These dimensions cannot be converted into one another.', 'dimension', 'invalid-dimension');
+    }
+    const group = units[input.dimension];
+    const from = unit(group, input.fromUnit, 'fromUnit');
+    const to = unit(group, input.toUnit, 'toUnit');
+    const value = number(input.value, 'the value', 'value', true);
+    const exponent = from.exponent - to.exponent;
+    const converted = value === 0 ? 0 : ratio([value], [], exponent);
+    return Object.freeze({
+      value: converted,
+      unit: to.label,
+      equation: formatNumber(value) + ' ' + from.label + ' × 10^' + exponent + ' = ' + formatNumber(converted) + ' ' + to.label,
+      note: 'This converts measurement units within one dimension. It does not convert mass into volume.'
+    });
+  }
+
+  function massConcentration(input) {
+    input = input || {};
+    const mass = number(input.mass, 'the mass', 'mass');
+    const volume = number(input.volume, 'the final solution volume', 'volume');
+    const massUnit = unit(units.mass, input.massUnit, 'massUnit');
+    const volumeUnit = unit(units.volume, input.volumeUnit, 'volumeUnit');
+    const outputUnit = unit(units.massConcentration, input.outputUnit, 'outputUnit');
+    const concentration = ratio([mass], [volume], massUnit.exponent - volumeUnit.exponent - outputUnit.exponent);
+    return Object.freeze({
+      value: concentration,
+      unit: outputUnit.label,
+      equation: 'c = m / V = ' + formatNumber(mass) + ' ' + massUnit.label + ' ÷ ' + formatNumber(volume) + ' ' + volumeUnit.label + ' = ' + formatNumber(concentration) + ' ' + outputUnit.label,
+      note: 'V is the final solution volume. The result assumes the stated mass is present in that volume; it does not establish dissolution, purity or stability.'
+    });
+  }
+
+  function molarConcentration(input) {
+    input = input || {};
+    const mass = number(input.mass, 'the mass', 'mass');
+    const volume = number(input.volume, 'the final solution volume', 'volume');
+    const molarMass = number(input.molarMass, 'the molar mass in g/mol', 'molarMass');
+    const massUnit = unit(units.mass, input.massUnit, 'massUnit');
+    const volumeUnit = unit(units.volume, input.volumeUnit, 'volumeUnit');
+    const outputUnit = unit(units.molarConcentration, input.outputUnit, 'outputUnit');
+    const concentration = ratio([mass], [volume, molarMass], massUnit.exponent - volumeUnit.exponent - outputUnit.exponent);
+    return Object.freeze({
+      value: concentration,
+      unit: outputUnit.label,
+      equation: 'c = (m / M) / V = (' + formatNumber(mass) + ' ' + massUnit.label + ' ÷ ' + formatNumber(molarMass) + ' g/mol) ÷ ' + formatNumber(volume) + ' ' + volumeUnit.label + ' = ' + formatNumber(concentration) + ' ' + outputUnit.label,
+      note: 'Use the molar mass of the exact chemical form. This ideal calculation makes no correction for purity, counterions, water content or measurement uncertainty.'
+    });
+  }
+
+  function dilution(input) {
+    input = input || {};
+    const stock = number(input.stockConcentration, 'the stock concentration', 'stockConcentration');
+    const target = number(input.targetConcentration, 'the target concentration', 'targetConcentration');
+    const finalVolume = number(input.finalVolume, 'the final solution volume', 'finalVolume');
+    const concentrationUnit = unit(Object.assign({}, units.massConcentration, units.molarConcentration), input.concentrationUnit, 'concentrationUnit');
+    const volumeUnit = unit(units.volume, input.volumeUnit, 'volumeUnit');
+    if (target > stock) {
+      throw new CalculationError('The target concentration cannot exceed the stock concentration in a dilution calculation.', 'targetConcentration', 'impossible-dilution');
+    }
+    const stockVolume = target === stock ? finalVolume : ratio([target, finalVolume], [stock], 0);
+    const diluentVolume = target === stock ? 0 : ratio([stock - target, finalVolume], [stock], 0);
+    if (target < stock && stockVolume >= finalVolume) {
+      throw new CalculationError('The concentrations are too close for a reliable result at this numeric precision. Use clearly distinguishable concentrations.', 'targetConcentration', 'result-range');
+    }
+    return Object.freeze({
+      stockVolume,
+      diluentVolume,
+      finalVolume,
+      unit: volumeUnit.label,
+      equation: 'C₁V₁ = C₂V₂; V₁ = ' + formatNumber(target) + ' ' + concentrationUnit.label + ' × ' + formatNumber(finalVolume) + ' ' + volumeUnit.label + ' ÷ ' + formatNumber(stock) + ' ' + concentrationUnit.label + ' = ' + formatNumber(stockVolume) + ' ' + volumeUnit.label,
+      note: 'Both concentrations must describe the same analyte and use the same concentration basis. Diluent volume assumes additive volumes and no loss or reaction; use the final volume specified by the laboratory method.'
+    });
+  }
+
+  return Object.freeze({ units, CalculationError, formatNumber, convertUnits, massConcentration, molarConcentration, dilution });
+});
