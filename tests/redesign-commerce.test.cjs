@@ -583,3 +583,20 @@ test('catalog search handles compound punctuation and exact sizes, then restores
     assert.equal(document.querySelectorAll('[data-shop-card]:not([hidden])').length, 45);
   } finally { dom.window.close(); }
 });
+
+test('an unchanged market notification preserves the focused strength control and rendered price', () => {
+  const dom = page('/shop');
+  const {document, listeners} = enhance(dom);
+  try {
+    const card = document.querySelector('[data-shop-card="retatrutide"]');
+    const select = card.querySelector('[data-pure-card-size]');
+    change(dom, '[data-shop-card="retatrutide"] [data-pure-card-size]', '15mg');
+    const priceNode = card.querySelector('.card-money').firstElementChild;
+    select.focus();
+    for (const notify of listeners) notify({reason:'rates'});
+    assert.equal(card.querySelector('.card-money').firstElementChild, priceNode);
+    assert.equal(document.activeElement, select);
+    assert.equal(card.querySelector('[data-quick-add]').disabled, false);
+    assert.match(card.querySelector('.product-image').href, /size=15mg$/);
+  } finally { dom.window.close(); }
+});

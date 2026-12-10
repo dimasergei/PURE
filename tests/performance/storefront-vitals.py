@@ -63,7 +63,7 @@ async def navigate(browser, profile, emulation, origin, path, interaction):
             # records input processing and presentation, including concurrent startup.
             search = page.locator("#catalog-search")
             await search.press_sequentially("BPC-157", delay=30)
-            await page.wait_for_function("() => document.querySelector('#catalog-results [hidden]')")
+            await page.wait_for_function("() => document.querySelector('#catalog-results [data-shop-card][hidden]')")
             group = page.locator("#catalog-category")
             await group.focus()
             await group.press("ArrowDown")
