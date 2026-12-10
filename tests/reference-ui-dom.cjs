@@ -121,7 +121,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');
   return{ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};
  };
- w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/shipping-policye.js'));
+ w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/locale.js'));
  await w.AltaLocale.ready;
  assert.equal(w.AltaLocale.effectiveCurrency,country==='US'?'USD':'CAD');
  w.AltaConversionConfig=require('../config/conversion.json');
