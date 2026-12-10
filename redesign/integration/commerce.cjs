@@ -74,6 +74,8 @@ function bulkMarkup(context, product, variant) {
 }
 
 function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}) {
+  const firstSize = context.byId.get(report.product_id)?.variants[0]?.size;
+  const sizeQuery = firstSize && firstSize === report.size ? '' : '?size=' + encodeURIComponent(report.size);
   const original = context.safeUrl(report.document_url);
   const library = context.safeUrl(report.source_library_url);
   const verification = context.safeUrl(report.verification_url);
@@ -90,7 +92,7 @@ function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}
     + (imageReport ? imageSheets(report) : '<a class="product-link" href="' + escape(original) + '" target="_blank" rel="noopener noreferrer">Original report (PDF) ↗</a>')
     + (library ? '<a class="product-link" href="' + escape(library) + '" target="_blank" rel="noopener noreferrer">Supplier source ↗</a>' : '')
     + (verification ? '<a class="product-link" href="' + escape(verification) + '" target="_blank" rel="noopener noreferrer">Verify certificate ↗</a>' : '')
-    + '<a class="product-link" href="/product/' + encodeURIComponent(report.product_id) + '?size=' + encodeURIComponent(report.size) + '">View catalog item</a></div></article>';
+    + '<a class="product-link" href="/product/' + encodeURIComponent(report.product_id) + sizeQuery + '">View catalog item</a></div></article>';
 }
 
 function variantImage(context, product, variant) {

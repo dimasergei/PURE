@@ -96,10 +96,11 @@
     for (const button of $$('[data-size-choice], [data-gallery-choice]')) {
       button.setAttribute('aria-pressed', String((button.dataset.sizeChoice || button.dataset.galleryChoice) === variant.size));
     }
-    const selectedQuery = new URLSearchParams({size:variant.size});
+    const selectedQuery = new URLSearchParams();
+    if (variant.size !== product.variants[0].size) selectedQuery.set('size',variant.size);
     if (Number.isSafeInteger(quantity) && quantity>1 && quantity<=100) selectedQuery.set('qty',String(quantity));
     for(const link of $$('[data-market-offer]')) {
-      link.href=(link.dataset.marketOffer==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(product.id)+'?'+selectedQuery+location.hash;
+      link.href=(link.dataset.marketOffer==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(product.id)+(selectedQuery.size?'?'+selectedQuery:'')+location.hash;
     }
     const monthly = $('[data-monthly-selection]');
     if (monthly) monthly.href = '/subscribe-and-save?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size) + (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 100 ? '&qty=' + quantity : '');

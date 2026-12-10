@@ -56,7 +56,7 @@ function prepareOffer(document, product, currency, context, origin) {
 }
 
 function selectOffer(document, product, variant, currency, context) {
-  const query = '?size=' + encodeURIComponent(variant.size);
+  const query = variant.size === product.variants[0].size ? '' : '?size=' + encodeURIComponent(variant.size);
   const usd = Math.round(variant.price*100), bulk = Math.round((variant.bulk_price ?? variant.price)*100);
   const doc = document.querySelector('[data-detail-product]');
   doc.querySelector('#detail-price').innerHTML = publicPriceMarkup(usd,{currency}) + ' <small>per unit</small>';

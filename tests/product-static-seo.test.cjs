@@ -24,7 +24,7 @@ test('every static product starts with USD prices, preserved unit inputs and a d
       assert.equal(rows[index].querySelector('td').textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol'}).format(usdAmount));
       assert.equal(rows[index].querySelector('[data-usd-cents]').dataset.usdCents,String(usdCents));
       assert.doesNotMatch(rows[index].querySelector('td').textContent,/CA\$|USD/);
-      assert.equal(new URL(rows[index].querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),variant.size);
+      assert.equal(new URL(rows[index].querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),product.variants.length===1?null:variant.size);
     });
     assert.ok(doc.querySelector('img').alt.includes(product.name));assert.ok(doc.querySelector('img').alt.includes(product.variants[0].size));
     assert.equal(doc.querySelector('caption').textContent,'Catalog prices per unit');

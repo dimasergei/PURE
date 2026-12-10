@@ -77,7 +77,7 @@ function refineReading(document, route) {
   } else if (main.querySelector('.pure-policy-content')) {
     main.dataset.readingLayout = 'policy';
     introduce(document, main.querySelector('.pure-policy-content h1'));
-  } else if (/^\/(?:support|service-directory|skin-research|volume-pricing|locations|delivery|fr\/livraison|buying-in-canada|fr\/guide-achat-canada|testing-process|programmes)(?:\/|$)/.test(route)) {
+  } else if (/^\/(?:support|service-directory|skin-research|volume-pricing|locations|delivery|fr\/livraison|buying-in-canada|buying-in-the-united-states|fr\/guide-achat-canada|testing-process|programmes)(?:\/|$)/.test(route)) {
     const header = main.querySelector('.ed-hero');
     if (!header) return;
     main.dataset.readingLayout = 'service';
