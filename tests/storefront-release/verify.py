@@ -50,6 +50,18 @@ async def inspect_page(page, route, reduced):
         return images.filter(img => !img.naturalWidth).map(img => img.currentSrc || img.src);
     }""")
     assert not bad, f"Broken images: {bad[:5]}"
+    if route == "/shop" or route.startswith("/product/"):
+        clipped = await page.evaluate("""() => {
+            return [...document.querySelectorAll('.product-image, .detail-image')].flatMap(stage => {
+                const image = stage.querySelector('img');
+                if (!image?.naturalWidth || !stage.clientHeight || !stage.clientWidth) return [];
+                const rect = stage.getBoundingClientRect(), picture = image.getBoundingClientRect();
+                return (picture.top < rect.top - 2 || picture.bottom > rect.bottom + 2 ||
+                    picture.left < rect.left - 2 || picture.right > rect.right + 2)
+                    ? [image.alt] : [];
+            });
+        }""")
+        assert not clipped, f"Product artwork clipped by its frame: {clipped[:4]}"
     if route == "/" and reduced:
         running = await page.evaluate("""() => Array.from(document.querySelectorAll('main section:first-of-type *'))
             .flatMap(node => node.getAnimations()).filter(a => a.playState === 'running' &&
