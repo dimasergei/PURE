@@ -60,3 +60,15 @@ python tests/performance/compare-shop-vitals.py http://127.0.0.1:43910 "$PREVIEW
 The regional offer run opens each size URL before requesting its signed cart estimate. The responsive runs use Chromium and WebKit at 320, 375, 390, 430, 768 and 1440 CSS pixels. Set `CHROMIUM_EXECUTABLE` to the full browser path when using system Chromium. Use a quiet machine for the paired cold interaction measurements. The PostgreSQL 16 and 17 setup, SQL fixtures, concurrent reservation checks and Python exporter steps are specified in the repository workflows.
 
 For a reproducibility check, compile the same source in two independently installed worktrees. Compare every relative filename and its bytes in both `public-build` trees, then compare `vercel.json` and `redesign/release-manifest.json`. Run the release crawler against the files from the verified build.
+
+## Compare settlement and shipping thresholds
+
+From the candidate checkout, use the same runner against the two installed checkouts. It calls each checkout's real handler, signed exchange-rate resolver and shipping policy in memory. Each run generates temporary keys and supplies synthetic buyers, catalog data and payment methods.
+
+```sh
+node tests/storefront-release/settlement-matrix.cjs "$BASELINE" > "$OUT/baseline-settlement.json"
+node tests/storefront-release/settlement-matrix.cjs "$CANDIDATE" > "$OUT/candidate-settlement.json"
+cmp "$OUT/baseline-settlement.json" "$OUT/candidate-settlement.json"
+```
+
+The report records six country hints, the available methods and 54 combinations of hint, shipping destination and requested method. It also checks one cent below, at and above the signed USD and CAD free-shipping thresholds after discounts and the legacy USD helper threshold. On the December 10 reference and candidate, the two reports matched byte for byte. Each contained 42 successful quotes and 12 rejected Interac requests for non-Canadian destinations.
