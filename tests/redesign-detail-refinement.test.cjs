@@ -1,6 +1,5 @@
 'use strict';
 const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
-const {deliveryAssets} = require('../redesign/release-manifest.json');
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +8,9 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {refineDetail} = require('../redesign/integration/detail-refinement.cjs');
 
-const output = path.resolve(__dirname, '../public-build');
+const output = path.resolve(process.env.PURE_PUBLIC_BUILD_DIR || path.join(__dirname, '../public-build'));
+const release = require(path.join(output, '../redesign/release-manifest.json'));
+const {deliveryAssets} = release;
 function read(t, file) {
   const dom = new JSDOM(fs.readFileSync(path.join(output, file), 'utf8'));
   t.after(() => dom.window.close());
@@ -58,7 +59,6 @@ test('report and catalog controls have named search regions and each report has 
 });
 
 const catalog = require('../lib/catalog.json');
-const client = fs.readFileSync(path.resolve(__dirname, '../redesign/client/commerce.js'), 'utf8');
 
 function localShop(t, route) {
   const markup = fs.readFileSync(path.join(output, '__pure_design/pages', route, 'index.html'), 'utf8');
@@ -80,7 +80,16 @@ function localShop(t, route) {
     effectiveCurrency:'CAD', countryReady:Promise.resolve(), priceFromCad:c => 'CAD-' + c, price:c => 'USD-' + c,
     onChange(handler) { changeLocale = handler; }
   };
-  w.eval(client);
+  const {source} = JSON.parse(d.getElementById('pure-commerce-data').textContent);
+  assert.ok(source, 'the shop identifies its compact catalog data dependency');
+  const scripts = [...d.querySelectorAll('script[src]')];
+  const emittedIndex = input => scripts.findIndex(node => deliveryInputs(node, deliveryAssets).includes(input));
+  const dataIndex = emittedIndex(source), clientIndex = emittedIndex(release.assets['commerce.js']);
+  assert.ok(dataIndex >= 0 && clientIndex > dataIndex, 'published catalog data precedes the commerce client');
+  for (const index of [dataIndex, clientIndex]) {
+    const filename = new URL(scripts[index].src).pathname;
+    w.eval(fs.readFileSync(path.join(output, filename), 'utf8'));
+  }
   const change = (selector, value, event='change') => {
     const field = d.querySelector(selector);
     field.value = value;
@@ -131,7 +140,7 @@ test('all store sections keep a single set of cards across search, sorting, quan
 
 test('retired assortments, collections and aliases are absent from publication, search and sitemap', t => {
   const {retiredRoutes} = require('../redesign/integration/catalog-retirement.cjs');
-  const manifest = require('../redesign/release-manifest.json');
+  const manifest = release;
   const search = JSON.parse(fs.readFileSync(path.join(output, 'assets/pure-design/search-index.json')));
   const sitemap = read(t, 'sitemap.xml');
   const urls = new Set(Array.from(sitemap.querySelectorAll('loc'), loc => new URL(loc.textContent).pathname));
