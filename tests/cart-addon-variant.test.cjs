@@ -99,4 +99,15 @@ for (const [displayCountry,display,settlement] of [
  const total=f.root.querySelector('.nlc-proceed [data-cart-quote-currency]');
  assert.equal(total.dataset.cartQuoteCurrency,settlement);
  assert.equal(total.textContent,settlement==='CAD'?'$83.14':'$61.95','quote payable amount is never reconverted');
+ const amounts=[...panel.querySelectorAll('.nlc-rec-prices')];
+ assert.deepEqual(amounts.map(row=>row.querySelector('[data-display-currency="code"]').textContent),[display,display]);
+ const override=display==='USD'?'CAD':'USD';
+ await f.root.ownerDocument.defaultView.AltaLocale.setCurrency(override);
+ for(const [index,row] of amounts.entries()){
+  assert.equal(row.querySelector('[data-display-currency="code"]').textContent,override);
+  assert.equal(row.querySelector('b').textContent,pricing.formatUsdCents(index===0?1495:2195,{currency:override}));
+ }
+ assert.equal(total.dataset.cartQuoteCurrency,settlement);
+ assert.equal(total.textContent,settlement==='CAD'?'$83.14':'$61.95');
+ assert.equal(f.requests.length,1);
 });

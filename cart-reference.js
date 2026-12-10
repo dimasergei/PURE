@@ -123,9 +123,10 @@
   panel.hidden=!supplies.length;
   if(!supplies.length){panel.replaceChildren();return;}
   const controls=supplies.length>1?'<div class="nlc-rec-controls"><button type="button" aria-label="Previous add-on" data-rec-step="-1">‹</button><button type="button" aria-label="Next add-on" data-rec-step="1">›</button></div>':'';
+  const displayCode=window.AltaLocale?.price ? window.AltaLocale.effectiveCurrency || 'USD' : 'USD';
   panel.innerHTML='<header><h3>Optional add-ons</h3>'+controls+'</header><div class="nlc-rec-track">'+supplies.map(({product,variant})=>
    '<div class="nlc-rec"><img src="'+html(store.image(product,variant.size))+'" alt=""><div><strong>'+html(product.name)+'</strong>'
-   +'<div class="nlc-rec-prices">Extra '+html(variant.size)+' vial <b>'+money(Math.round(variant.price*100))+'</b></div>'
+   +'<div class="nlc-rec-prices">Extra '+html(variant.size)+' vial <b>'+money(Math.round(variant.price*100))+'</b> <span data-display-currency="code">'+html(displayCode)+'</span></div>'
    +'<button data-action="add" data-id="'+html(product.id)+'" data-size="'+html(variant.size)+'" type="button" aria-label="Add '+html(product.name)+' '+html(variant.size)+' to cart">Add to cart</button></div></div>').join('')+'</div>';
   const rail=panel.querySelector('.nlc-rec-track');
   for(const button of panel.querySelectorAll('[data-rec-step]'))button.onclick=()=>rail.scrollBy({left:Number(button.dataset.recStep)*rail.clientWidth,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
