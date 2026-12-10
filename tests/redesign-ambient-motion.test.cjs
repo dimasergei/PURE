@@ -7,7 +7,7 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const client = fs.readFileSync(path.join(__dirname, '../redesign/client/ambient-motion.js'), 'utf8');
 
-function fixture(t, {reduced = false, fine = true, failObserver = false} = {}) {
+function fixture(t, {reduced = false, fine = true, failObserver = false, route} = {}) {
   const dom = new JSDOM('<!doctype html><body class="pure-integrated-design"><main><section class="hero"><h1>Primary title stays visible</h1></section><section class="home-section"><header class="section-title"><h2 id="above">Visible supporting title</h2><h2 id="below">Read  the <em>available</em> evidence.</h2><h2 id="linked"><a href="/coas">Read the evidence</a></h2></header></section><article class="shop-card"><a href="/shop">Product</a><button id="add">Add item</button></article></main></body>', {runScripts:'outside-only',pretendToBeVisual:true,url:'https://pure.example.test/'});
   t.after(() => dom.window.close());
   const w = dom.window, d = w.document, listeners = {};
@@ -22,9 +22,17 @@ function fixture(t, {reduced = false, fine = true, failObserver = false} = {}) {
   };
   for (const h of d.querySelectorAll('h2')) h.getBoundingClientRect = () => ({top:h.id==='above'?200:1200,width:400,height:60,left:0});
   d.querySelector('.shop-card').getBoundingClientRect = () => ({top:20,left:10,width:300,height:400});
+  if (route) d.body.dataset.purePage = route;
   w.eval(client);
   return {w,d,io,listeners};
 }
+
+test('homepage section headings retain their visible text and emphasis as they enter view', t => {
+  const {d,io}=fixture(t,{route:'/'});
+  assert.equal(io,undefined);
+  assert.equal(d.querySelector('.pure-heading-waiting,.pure-heading-word'),null);
+  assert.equal(d.querySelector('#below em').textContent,'available');
+});
 
 test('only offscreen supporting headings animate and word wrapping retains exact text and emphasis', t => {
   const {d,io}=fixture(t);
