@@ -1,8 +1,234 @@
 {
+  "deliveryAssets": {
+    "/assets/pure-static/store.862eb8b6888ae283.css": [
+      "/assets/pure-design/store.css"
+    ],
+    "/assets/pure-static/styles.e2bb4c00954bc629.css": [
+      "/assets/pure-design/commerce.9b9f557f7f70f5c5.css",
+      "/storefront-navigation.css?v=2d6e108fe49f204c"
+    ],
+    "/assets/pure-static/storefront-navigation.e75ca5d3cfa4d12f.js": [
+      "/storefront-navigation.js?v=df005ea07a6c97a8"
+    ],
+    "/assets/pure-static/product-reviews.1ef6b5c00b2ade43.css": [
+      "/assets/pure-design/product-reviews.c10d0563ff99f0f3.css"
+    ],
+    "/assets/pure-static/theme.c38196d8640aac4f.css": [
+      "/assets/pure-design/site.37792ac31a22ced4.css",
+      "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
+      "/assets/pure-design/ambient-motion.e71d90f3d0dc2926.css"
+    ],
+    "/assets/pure-static/marketing-analytics.d9c32407f80cbfe4.js": [
+      "/marketing-analytics.js"
+    ],
+    "/assets/pure-static/products.07e0d7d6601b4ae0.js": [
+      "/products.js?v=8ad9696d3e927160"
+    ],
+    "/assets/pure-static/display-pricing.d9274d0ff7c42178.js": [
+      "/display-pricing.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/locale.8b5f4003e7e4cc8b.js": [
+      "/locale.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/quantity-pricing.978f71eda7b43e23.js": [
+      "/quantity-pricing.js?v=20261118"
+    ],
+    "/assets/pure-static/storefront-v2.0bbf3810c32451e1.js": [
+      "/storefront-v2.js?v=5f6a3b3de023d98f"
+    ],
+    "/assets/pure-static/commerce.e16a3a05f25c01d6.js": [
+      "/assets/pure-design/commerce.21566102fa972cf8.js"
+    ],
+    "/assets/pure-static/product-reviews.a0e52110a798005a.js": [
+      "/assets/pure-design/product-reviews.663ac85b74cc3cff.js"
+    ],
+    "/assets/pure-static/shell.cb7e31b20a0f57f0.js": [
+      "/assets/pure-design/navigation.5e7d9682e1e5c9b5.js",
+      "/assets/pure-design/motion.8591e4d4205474a8.js",
+      "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js"
+    ],
+    "/assets/pure-static/catalog-data.f25249d300ce9a02.js": [
+      "/assets/pure-design/catalog-data.82fd7a0626307f1b.js"
+    ],
+    "/assets/pure-static/styles.0a296e6bd528c7ec.css": [
+      "/assets/pure-design/commerce.9b9f557f7f70f5c5.css",
+      "/assets/pure-design/resources.a1fc1a01be24aa90.css",
+      "/storefront-navigation.css?v=2d6e108fe49f204c"
+    ],
+    "/assets/pure-static/theme.babede31229fdd27.css": [
+      "/assets/pure-design/site.37792ac31a22ced4.css",
+      "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
+      "/assets/pure-design/ambient-motion.f9d3a3ae6416beac.css"
+    ],
+    "/assets/pure-static/resources.0df794da968d2ecb.js": [
+      "/assets/pure-design/resources.5a89df89c61ffe28.js"
+    ],
+    "/assets/pure-static/storefront-v2.11f1f7d865919e47.css": [
+      "/storefront-v2.css?v=20261127-sticky-shop-motion"
+    ],
+    "/assets/pure-static/styles.25d08973babc9c91.css": [
+      "/cart-reference.css?v=20261126-quick-add-contrast",
+      "/storefront-navigation.css?v=2d6e108fe49f204c",
+      "/pure-currency.css?v=20261126-compact-menu",
+      "/supplier-coas.css?v=20261126-builder-polish"
+    ],
+    "/assets/pure-static/styles.c60570d0c7ec11ac.css": [
+      "/reference-ui.css?v=20261127-storefront-polish",
+      "/conversion-ui.css?v=20261202-payout-methods",
+      "/membership-experience.css?v=20261126-mobile-storefront",
+      "/membership-checkout.css?v=20261118-autostack",
+      "/research-builder-parity.css?v=20261118-local-currency",
+      "/research-checkout.css?v=20261118-local-currency",
+      "/spin-save.css?v=2",
+      "/readiness-ui.css?v=20261126-checkout-carousel",
+      "/pure-brand.css?v=20261209-purity",
+      "/brand-theme.css?v=20261209-purity"
+    ],
+    "/assets/pure-static/mobile-parity.685f789c9446fea1.css": [
+      "/mobile-parity.css?v=20261209-purity"
+    ],
+    "/assets/pure-static/styles.f0ed285b7fc48c00.css": [
+      "/unified-palette.css?v=20261126-account-contrast",
+      "/pure-layout.css?v=20261118",
+      "/pure-bulk-layout.css?v=20261127-storefront-polish",
+      "/pure-coa.css?v=20261126-builder-polish"
+    ],
+    "/assets/pure-static/theme.45eeb2913d260af6.css": [
+      "/assets/pure-design/site.37792ac31a22ced4.css",
+      "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
+      "/assets/pure-design/native-theme.ab9003285b72d4d2.css",
+      "/assets/pure-design/ambient-motion.e71d90f3d0dc2926.css"
+    ],
+    "/assets/pure-static/product-images.600db01eacadcc63.js": [
+      "/product-images.js"
+    ],
+    "/assets/pure-static/conversion-config.3d7a1690c88b152d.js": [
+      "/conversion-config.js?v=20261209-purity"
+    ],
+    "/assets/pure-static/membership-experience.823569d71e2fe3e4.js": [
+      "/membership-experience.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/membership-checkout.dc74c9114ce4402f.js": [
+      "/membership-checkout.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/readiness-ui.e2dff94447f16193.js": [
+      "/readiness-ui.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/conversion-ui.a4daec445a4e35cf.js": [
+      "/conversion-ui.js?v=6534d689bd48b6eb"
+    ],
+    "/assets/pure-static/supplier-coas.daa9e145a8710920.js": [
+      "/supplier-coas.js?v=20261126-builder-polish"
+    ],
+    "/assets/pure-static/workspace-v2.13c79406c3cb12d7.js": [
+      "/workspace-v2.js?v=c0995f79e2ec4ece"
+    ],
+    "/assets/pure-static/cart-nmi-express.4c4886718203f3e1.js": [
+      "/cart-nmi-express.js"
+    ],
+    "/assets/pure-static/mobile-funnel.0ce32ca262e6bb2d.js": [
+      "/mobile-funnel.js?v=20261208-browser-coverage"
+    ],
+    "/assets/pure-static/cart-reference.8b1bb5e850324bb6.js": [
+      "/cart-reference.js?v=2424b0533bad500e"
+    ],
+    "/assets/pure-static/reference-ui.1b044e1a281cc91a.js": [
+      "/reference-ui.js?v=20261126-product-price-line"
+    ],
+    "/assets/pure-static/research-builder-client.2c642aad78fb6e21.js": [
+      "/research-builder-client.js?v=20261118-local-currency"
+    ],
+    "/assets/pure-static/research-checkout-client.b1103447d1f81063.js": [
+      "/research-checkout-client.js?v=20261118-local-currency"
+    ],
+    "/assets/pure-static/program-pages.9189af40b3a02859.js": [
+      "/program-pages.js?v=20261118-autostack"
+    ],
+    "/assets/pure-static/spin-save.2f02fd345e3eb8d3.js": [
+      "/spin-save.js?v=2"
+    ],
+    "/assets/pure-static/catalog-data.f0d8040561a961b9.js": [
+      "/assets/pure-design/catalog-data.6da5b8b56fbacafa.js"
+    ],
+    "/assets/pure-static/catalog-data.a75fcc5c7061adec.js": [
+      "/assets/pure-design/catalog-data.7bef8789eae24db7.js"
+    ],
+    "/assets/pure-static/catalog-data.2eb37eaf009e754d.js": [
+      "/assets/pure-design/catalog-data.512e9507eef78698.js"
+    ],
+    "/assets/pure-static/catalog-data.d2fd59eb74a3bdd5.js": [
+      "/assets/pure-design/catalog-data.6e0a897190947763.js"
+    ],
+    "/assets/pure-static/catalog-data.a95558c941c3224f.js": [
+      "/assets/pure-design/catalog-data.9bf29d1f009e1d33.js"
+    ],
+    "/assets/pure-static/catalog-data.16f087771f7bbfcf.js": [
+      "/assets/pure-design/catalog-data.52a2f7433c8b94a2.js"
+    ],
+    "/assets/pure-static/catalog-data.2447ab203dcd5073.js": [
+      "/assets/pure-design/catalog-data.c56675bc1c881cae.js"
+    ],
+    "/assets/pure-static/catalog-data.69996134e84f9ecc.js": [
+      "/assets/pure-design/catalog-data.b741643f43e64ede.js"
+    ],
+    "/assets/pure-static/catalog-data.56b8efd04f397fb8.js": [
+      "/assets/pure-design/catalog-data.7caab39c3d5b0df0.js"
+    ],
+    "/assets/pure-static/catalog-data.a0e1091c5955078d.js": [
+      "/assets/pure-design/catalog-data.11ba676103d264c2.js"
+    ],
+    "/assets/pure-static/bulk-price-examples.16be666c2a968f42.js": [
+      "/bulk-price-examples.js"
+    ],
+    "/assets/pure-static/pure-google-tag.9f62da44dfa29de6.js": [
+      "/pure-google-tag.js"
+    ],
+    "/assets/pure-static/laboratory-calculations.63c694cf5130f6cd.js": [
+      "/laboratory-calculations.js"
+    ],
+    "/assets/pure-static/research-tools.9ab2b4bfecb4a43c.js": [
+      "/research-tools.js"
+    ],
+    "/assets/pure-static/styles.38b228370d1bdbf0.css": [
+      "/reference-ui.css?v=20261127-storefront-polish",
+      "/conversion-ui.css?v=20261202-payout-methods",
+      "/membership-experience.css?v=20261126-mobile-storefront",
+      "/membership-checkout.css?v=20261118-autostack",
+      "/research-builder-parity.css?v=20261118-local-currency",
+      "/research-checkout.css?v=20261118-local-currency",
+      "/spin-save.css?v=2",
+      "/gift-cards.css?v=2",
+      "/readiness-ui.css?v=20261126-checkout-carousel",
+      "/pure-brand.css?v=20261209-purity",
+      "/brand-theme.css?v=20261209-purity"
+    ],
+    "/assets/pure-static/gift-cards.44ec508143640838.js": [
+      "/gift-cards.js?v=20261209-currency"
+    ],
+    "/assets/pure-static/editorial.c653a9109e331cc4.js": [
+      "/assets/pure-design/editorial.f1beffb9a2e51630.js"
+    ],
+    "/assets/pure-static/styles.a098540745500d1c.css": [
+      "/reference-ui.css?v=20261127-storefront-polish",
+      "/conversion-ui.css?v=20261202-payout-methods",
+      "/membership-experience.css?v=20261126-mobile-storefront",
+      "/membership-checkout.css?v=20261118-autostack",
+      "/research-builder-parity.css?v=20261118-local-currency",
+      "/research-checkout.css?v=20261118-local-currency",
+      "/subscribe-and-save.css?v=20261126-holiday-layout",
+      "/spin-save.css?v=2",
+      "/readiness-ui.css?v=20261126-checkout-carousel",
+      "/pure-brand.css?v=20261209-purity",
+      "/brand-theme.css?v=20261209-purity"
+    ],
+    "/assets/pure-static/subscribe-and-save.974deaa6444a1a91.js": [
+      "/subscribe-and-save.js?v=20261126-holiday-layout"
+    ]
+  },
   "sourceArchiveSha256": "e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28",
   "preservedPackageRoutes": 292,
-  "totalRoutes": 312,
-  "indexableCanonicalPages": 289,
+  "totalRoutes": 313,
+  "indexableCanonicalPages": 290,
   "rssItems": 160,
   "aliases": 200,
   "canonicalOverrides": {
@@ -18,18 +244,19 @@
   "assets": {
     "ambient-motion.css": "/assets/pure-design/ambient-motion.f9d3a3ae6416beac.css",
     "ambient-motion.js": "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js",
-    "commerce.css": "/assets/pure-design/commerce.83a2085f8526d92f.css",
-    "commerce.js": "/assets/pure-design/commerce.38147a15242e1205.js",
+    "commerce.css": "/assets/pure-design/commerce.9b9f557f7f70f5c5.css",
+    "commerce.js": "/assets/pure-design/commerce.21566102fa972cf8.js",
     "editorial.js": "/assets/pure-design/editorial.f1beffb9a2e51630.js",
-    "motion.js": "/assets/pure-design/motion.3add71047ec4bdcd.js",
+    "motion.js": "/assets/pure-design/motion.8591e4d4205474a8.js",
     "native-theme.css": "/assets/pure-design/native-theme.ab9003285b72d4d2.css",
-    "navigation.js": "/assets/pure-design/navigation.dc9930ecfe1ed38d.js",
+    "navigation.js": "/assets/pure-design/navigation.5e7d9682e1e5c9b5.js",
     "product-reviews.css": "/assets/pure-design/product-reviews.c10d0563ff99f0f3.css",
     "product-reviews.js": "/assets/pure-design/product-reviews.663ac85b74cc3cff.js",
-    "reference-theme.css": "/assets/pure-design/reference-theme.07b4c29e755e9977.css",
+    "reference-theme.css": "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
     "resources.css": "/assets/pure-design/resources.a1fc1a01be24aa90.css",
     "resources.js": "/assets/pure-design/resources.5a89df89c61ffe28.js",
-    "site.css": "/assets/pure-design/site.37792ac31a22ced4.css"
+    "site.css": "/assets/pure-design/site.37792ac31a22ced4.css",
+    "general-motion.css": "/assets/pure-design/ambient-motion.e71d90f3d0dc2926.css"
   },
   "pages": [
     {
@@ -97,7 +324,7 @@
       "canonical": "/contact",
       "title": "Contact Support | PURE",
       "description": "Contact PURE about a research compound, supplier documentation, an order or delivery.",
-      "heading": "Contact PURE",
+      "heading": "LET'S TALK. MAKE IT PURE.",
       "indexable": true,
       "language": "en",
       "kind": "ContactPage",
@@ -673,7 +900,7 @@
       "canonical": "/product/bac-3",
       "title": "Reconstitution Solution 3 mL Laboratory Supply | PURE Canada",
       "description": "Reconstitution Solution in PURE’s laboratory research catalog. Reconstitution Solution for laboratory reconstitution. Shipping is not included. Sizes: 3 mL.",
-      "heading": "Reconstitution Solution",
+      "heading": "Reconstitution Solution 3 mL",
       "indexable": true,
       "language": "en-CA",
       "kind": "ItemPage",
@@ -685,7 +912,7 @@
       "canonical": "/product/bac-10",
       "title": "Reconstitution Solution 10 mL Laboratory Supply | PURE Canada",
       "description": "Reconstitution Solution in PURE’s laboratory research catalog. Reconstitution Solution for laboratory reconstitution. Shipping is not included. Sizes: 10 mL.",
-      "heading": "Reconstitution Solution",
+      "heading": "Reconstitution Solution 10 mL",
       "indexable": true,
       "language": "en-CA",
       "kind": "ItemPage",
@@ -779,8 +1006,8 @@
     {
       "url": "/shop/supplies",
       "canonical": "/shop/supplies",
-      "title": "Laboratory supplies | Canadian Research Catalog | PURE",
-      "description": "Explore PURE’s laboratory supplies selection, including Reconstitution Solution, Reconstitution Solution. Compare labelled sizes, current prices and documentation.",
+      "title": "Laboratory Supplies and Reconstitution Solution Sizes | PURE",
+      "description": "Compare 3 mL and 10 mL laboratory reconstitution solutions by labelled volume. Check each listing for its current availability, item details and shipping options.",
       "heading": "Laboratory supplies",
       "indexable": true,
       "language": "en-CA",
@@ -791,8 +1018,8 @@
     {
       "url": "/shop/research-peptides",
       "canonical": "/shop/research-peptides",
-      "title": "Research peptides | Canadian Research Catalog | PURE",
-      "description": "Explore PURE’s research peptides selection, including Retatrutide, Tirzepatide, Semaglutide. Compare labelled sizes, current prices and documentation.",
+      "title": "Research Peptides by Compound and Vial Size | PURE",
+      "description": "Compare research peptides by named compound and labelled vial size. Follow available supplier reports and check the sample identifiers before matching a lot.",
       "heading": "Research peptides",
       "indexable": true,
       "language": "en-CA",
@@ -817,7 +1044,7 @@
       "canonical": "/volume-pricing",
       "title": "Volume Pricing | PURE",
       "description": "Review volume pricing and select compounds, strengths and quantities for your laboratory’s bulk research order.",
-      "heading": "Volume Pricing",
+      "heading": "BUY IN BULK. SAVE UP TO 60%.",
       "indexable": true,
       "language": "en",
       "kind": "WebPage",
@@ -985,7 +1212,7 @@
       "canonical": "/volume-pricing",
       "title": "Bulk Research Orders & Volume Pricing | PURE",
       "description": "Review volume pricing and select compounds, strengths and quantities for your laboratory’s bulk research order.",
-      "heading": "Bulk Orders",
+      "heading": "BUY IN BULK. SAVE UP TO 60%.",
       "indexable": false,
       "language": "en",
       "kind": "WebPage",
@@ -1091,9 +1318,9 @@
     {
       "url": "/research-documentation/purity-identity-and-assay",
       "canonical": "/research-documentation/purity-identity-and-assay",
-      "title": "Purity, Identity and Assay: What the Results Mean | PURE",
+      "title": "Peptide Purity, Identity and Assay | PURE",
       "description": "Understand the difference between identity, chromatographic area percentage and assay, including a simple area calculation and questions about measurement basis.",
-      "heading": "Purity, Identity and Assay: What the Results Mean",
+      "heading": "Peptide Purity, Identity and Assay",
       "indexable": true,
       "language": "en-CA",
       "kind": "Article",
@@ -2219,8 +2446,8 @@
     {
       "url": "/research-documentation/how-manufacturing-origin-appears-in-peptide-records",
       "canonical": "/research-documentation/how-manufacturing-origin-appears-in-peptide-records",
-      "title": "What manufacturing origin tells an API reviewer | PURE",
-      "description": "Manufacturing records connect the origin of a peptide active ingredient to the impurities and release tests considered during review.",
+      "title": "Peptide Synthesis Records and Manufacturing Origin | PURE",
+      "description": "Follow a peptide batch from manufacturer to distributor in a worked document example. Check what the lot identifiers, issuer and synthesis-origin statement support.",
       "heading": "What manufacturing origin tells an API reviewer",
       "indexable": true,
       "language": "en-CA",
@@ -2267,8 +2494,8 @@
     {
       "url": "/research-documentation/reference-material-certificate-values",
       "canonical": "/research-documentation/reference-material-certificate-values",
-      "title": "Choosing a peptide reference material | PURE",
-      "description": "Start with the property your measurement needs and the value the reference material’s producer actually assigned.",
+      "title": "Peptide Reference Materials and Certified Mass Fractions | PURE",
+      "description": "Read an original NIST certificate, interpret its assigned mass fraction and uncertainty, and compare that evidence with the fields on a peptide report.",
       "heading": "Choosing a peptide reference material",
       "indexable": true,
       "language": "en-CA",
@@ -3601,7 +3828,7 @@
       "canonical": "/memberships",
       "title": "Membership Benefits & Terms | PURE",
       "description": "Compare PURE membership benefits, prepaid terms and available savings for research orders. Manage your membership through your account.",
-      "heading": "PURE Memberships",
+      "heading": "MORE FROM EVERY ORDER.",
       "indexable": true,
       "language": "en",
       "kind": "WebPage",
@@ -3672,7 +3899,7 @@
       "url": "/research-tools",
       "canonical": "/research-tools",
       "title": "Laboratory Calculators & Unit Tools | PURE",
-      "description": "Free laboratory calculators for mass and volume units, mass concentration, molar concentration and dilution, with visible formulas, worked examples and source references.",
+      "description": "Free laboratory calculators for peptide molecular weight, mass and volume units, concentration and dilution, with visible formulas, worked examples and source references.",
       "heading": "Laboratory Calculators & Unit Tools",
       "indexable": true,
       "language": "en-CA",
@@ -3710,6 +3937,18 @@
       "title": "Molar Concentration Calculator | PURE",
       "description": "Calculate amount concentration from a mass, molar mass and final volume. Convert mol/L, mmol/L, µmol/L and nmol/L with explicit assumptions.",
       "heading": "Molar Concentration Calculator",
+      "indexable": true,
+      "language": "en-CA",
+      "kind": "WebPage",
+      "owner": "integrated",
+      "sourcePackage": false
+    },
+    {
+      "url": "/research-tools/peptide-molecular-weight",
+      "canonical": "/research-tools/peptide-molecular-weight",
+      "title": "Peptide Molecular Weight Calculator | PURE",
+      "description": "Estimate average molar mass from a standard one-letter peptide sequence. Check terminal groups, mass units, a Gly–Ala example and the limits of the calculation.",
+      "heading": "Peptide Molecular Weight Calculator",
       "indexable": true,
       "language": "en-CA",
       "kind": "WebPage",
