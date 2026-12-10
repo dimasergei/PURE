@@ -10,9 +10,13 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
-  const normalize = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-‐‑‒–—]/g, '').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g, '$1').replace(/[^a-z0-9.+/]+/g, ' ').trim();
-  const matches = (text, query) => normalize(query).split(/\s+/).filter(Boolean).every(term => /^\d+(?:\.\d+)?(?:mg|mcg|ml|iu)$/.test(term)
-    ? new RegExp('(?:^|[^0-9.])' + term.replace('.', '\\.') + '(?=$|[^a-z0-9])').test(text) : text.includes(term));
+  const normalize = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-‐‑‒–—]/g, '').replace(/([a-z])[.+/](?=[a-z0-9])/g, '$1 ').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g, '$1').replace(/[^a-z0-9.+/]+/g, ' ').trim();
+  function matchQuery(query) {
+    const terms = normalize(query).split(/\s+/).filter(Boolean).map(term =>
+      /^\d+(?:\.\d+)?(?:mg|mcg|ml|iu)$/.test(term)
+        ? new RegExp('(?:^|[^0-9.])' + term.replace('.', '\\.') + '(?=$|[^a-z0-9])') : term);
+    return text => terms.every(term => typeof term === 'string' ? text.includes(term) : term.test(text));
+  }
   const store = () => window.AltaStore;
   const price = usdCents => window.AltaLocale?.price?.(usdCents, {showCode: false})
     ?? '<span class="pure-price" data-usd-cents="' + usdCents + '" data-price-code="false"><span class="pure-price-value">' + escape(window.PureDisplayPricing?.formatUsdCents(usdCents) ?? '—') + '</span></span>';
@@ -100,7 +104,16 @@
     updateSelection(product, variant);
     $$('[data-selected-size]').forEach(node => { node.textContent = variant.size; });
     const reportLink = $('#detail-reports');
-    if (reportLink) reportLink.setAttribute('href', '/coas?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size));
+    if (reportLink) {
+      const record = $('#detail-size').selectedOptions[0]?.dataset.reportId;
+      const url = new URL(reportLink.href, location.href);
+      url.searchParams.set('product', product.id);
+      url.searchParams.set('size', variant.size);
+      url.hash = record ? 'report-' + encodeURIComponent(record) : '';
+      reportLink.setAttribute('href', url.pathname + url.search + url.hash);
+      const label = $('[data-report-link-label]', reportLink);
+      if (label) label.textContent = (record ? 'Supplier sample report · ' : 'No exact supplier report · ') + variant.size;
+    }
     updateImage($('.detail-image img', detail), product, variant);
     updateBulk(variant);
     const feedback = $('[data-cart-feedback]');
@@ -207,7 +220,7 @@
   });
   document.addEventListener('change', event => {
     const select = event.target.closest('[data-pure-card-size]');
-    if (select) { updateCard(select.closest('[data-shop-card]')); filterCatalog(); }
+    if (select) { updateCard(select.closest('[data-shop-card]')); filterCatalog(true); }
   });
   $('#detail-size')?.addEventListener('change', () => updateDetail({updateUrl: true}));
   if (detail) {
@@ -311,18 +324,21 @@
   })) : [];
   const homes = new Map(sections.flatMap(group => group.cards.map(card => [card, group.grid])));
   let sortedGrid;
-  function filterCatalog() {
+  let lastSort;
+  function filterCatalog(sizeChanged = false) {
     if (!catalogGrid) return;
     const query = $('#catalog-search')?.value || '';
     const group = $('#catalog-category')?.value || '';
     const sort = $('#catalog-sort')?.value || 'default';
     let shown = 0;
-    const sorted = catalogCards.slice().sort((a, b) => {
+    const matches = matchQuery(query);
+    const reorder = sort !== lastSort || (sizeChanged === true && sort.startsWith('price'));
+    const sorted = reorder ? catalogCards.slice().sort((a, b) => {
       const pa = products.get(a.dataset.shopCard), pb = products.get(b.dataset.shopCard);
       if (sort === 'name') return pa.name.localeCompare(pb.name);
       if (sort === 'price' || sort === 'price-desc') return (Number(a.dataset.purePrice) - Number(b.dataset.purePrice)) * (sort === 'price' ? 1 : -1) || catalogOrder.get(pa.id) - catalogOrder.get(pb.id);
       return catalogOrder.get(pa.id) - catalogOrder.get(pb.id);
-    });
+    }) : catalogCards;
     const grouped = sections.length && sort === 'default';
     if (sections.length && !grouped && !sortedGrid) {
       sortedGrid = document.createElement('div');
@@ -331,34 +347,72 @@
     }
     const active = document.activeElement;
     for (const card of sorted) {
-      card.hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(searchTerms.get(card), query);
-      if (!card.hidden) shown += 1;
+      const hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(searchTerms.get(card));
+      if (card.hidden !== hidden) card.hidden = hidden;
+      if (!hidden) shown += 1;
       const grid = grouped ? homes.get(card) : sortedGrid || catalogGrid;
       // A size change should not detach the focused control while browsing.
-      if (!grouped || card.parentElement !== grid) (grid || catalogGrid).append(card);
+      if ((reorder && !grouped) || card.parentElement !== grid) (grid || catalogGrid).append(card);
     }
+    lastSort = sort;
     if (grouped && sortedGrid) { sortedGrid.remove(); sortedGrid = null; }
     for (const {section, total, jump, cards} of sections) {
       const count = cards.filter(card => !card.hidden).length;
-      section.hidden = !grouped || !count;
-      if (jump) jump.hidden = section.hidden;
-      if (total) total.textContent = String(count);
+      const hidden = !grouped || !count;
+      if (section.hidden !== hidden) section.hidden = hidden;
+      if (jump && jump.hidden !== hidden) jump.hidden = hidden;
+      if (total && total.textContent !== String(count)) total.textContent = String(count);
     }
     if (active?.matches('[data-pure-card-size]') && document.activeElement !== active && !active.closest('[hidden]')) active.focus({preventScroll: true});
-    if ($('#catalog-count')) $('#catalog-count').textContent = shown + ' of ' + catalogCards.length + ' products';
+    const count = $('#catalog-count');
+    const label = shown + ' of ' + catalogCards.length + ' products';
+    if (count && count.textContent !== label) count.textContent = label;
     if ($('#catalog-empty')) $('#catalog-empty').hidden = shown > 0;
     if ($('[data-reset-catalog]')) $('[data-reset-catalog]').hidden = !query && !group && sort === 'default';
   }
   if (catalogGrid) {
-    const params = new URLSearchParams(location.search);
-    if (params.has('q') && $('#catalog-search')) $('#catalog-search').value = params.get('q').slice(0,120);
-    $('#catalog-search')?.addEventListener('input', filterCatalog);
-    $('#catalog-category')?.addEventListener('change', filterCatalog);
-    $('#catalog-sort')?.addEventListener('change', filterCatalog);
-    $('[data-reset-catalog]')?.addEventListener('click', () => {
-      $('#catalog-search').value = ''; $('#catalog-category').value = ''; $('#catalog-sort').value = 'default'; filterCatalog(); $('#catalog-search').focus();
+    const search = $('#catalog-search'), category = $('#catalog-category'), sort = $('#catalog-sort');
+    const selectedSizes = {};
+    function saveFilters() {
+      try {
+        history.replaceState({...history.state, pureCatalog:{path:location.pathname, query:search.value, category:category.value, sort:sort.value, sizes:selectedSizes}}, '');
+      } catch { /* History storage is optional for filtering. */ }
+    }
+    function restoreFilters() {
+      const saved = history.state?.pureCatalog;
+      if (saved?.path === location.pathname) {
+        search.value = saved.query;
+        category.value = saved.category || '';
+        sort.value = saved.sort || 'default';
+        for (const card of catalogCards) {
+          const id = card.dataset.shopCard, size = saved.sizes?.[id];
+          const select = size && $('[data-pure-card-size]', card);
+          if (select && products.get(id)?.variants.some(variant => variant.size === size)) {
+            select.value = size;
+            selectedSizes[id] = size;
+            updateCard(card);
+          }
+        }
+      } else {
+        const query = new URLSearchParams(location.search).get('q');
+        if (query !== null) search.value = query.slice(0,120);
+      }
+      filterCatalog(true);
+    }
+    const changeFilters = () => { filterCatalog(); saveFilters(); };
+    search.addEventListener('input', changeFilters);
+    category.addEventListener('change', changeFilters);
+    sort.addEventListener('change', changeFilters);
+    catalogGrid.addEventListener('change', event => {
+      if (!event.target.matches('[data-pure-card-size]')) return;
+      selectedSizes[event.target.closest('[data-shop-card]').dataset.shopCard] = event.target.value;
+      saveFilters();
     });
-    filterCatalog();
+    $('[data-reset-catalog]')?.addEventListener('click', () => {
+      search.value = ''; category.value = ''; sort.value = 'default'; changeFilters(); search.focus();
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) restoreFilters(); });
+    restoreFilters();
   }
   const featured = $('#featured-grid');
   if (featured) {
@@ -416,8 +470,9 @@
     const filterReports = () => {
       const values = Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control?.value || '']));
       let shown = 0;
+      const matches = matchQuery(values.q);
       reports.forEach(report => {
-        report.hidden = !matches(report.dataset.reportSearch, values.q)
+        report.hidden = !matches(report.dataset.reportSearch)
           || Boolean(values.product && report.dataset.reportProduct !== values.product)
           || Boolean(values.supplier && report.dataset.reportSupplier !== values.supplier)
           || Boolean(values.laboratory && report.dataset.reportLaboratory !== values.laboratory)

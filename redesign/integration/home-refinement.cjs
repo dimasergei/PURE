@@ -205,7 +205,7 @@ function refineHome(document) {
   const more = document.querySelector('.faq-home .text-link');
   const questions = [
     ['What are peptides?', 'Peptides are short chains of amino acids. Researchers study how their structures affect their properties.'],
-    ['What is in the catalog?', 'Browse <a href="/shop/research-peptides">research peptides</a>, <a href="/shop/blends">research blends</a> and <a href="/shop">laboratory supplies</a>. Research materials are for laboratory use only.'],
+    ['What is in the catalog?', 'Browse <a href="/shop/research-peptides">research peptides</a>, <a href="/shop/blends">research blends</a> and <a href="/shop/supplies">laboratory supplies</a>. Research materials are for laboratory use only.'],
     ['Who can order?', 'Research orders require confirmation of age and laboratory use. Review the <a href="/research-use-policy">research use policy</a> before placing an order. You can check delivery options for your address at checkout.'],
     ['What is a COA?', 'A certificate of analysis identifies a sample and records the laboratory’s results. Search the <a href="/coas">lab results</a> by compound, lot number or report number.'],
     ['How do you check purity?', 'Open the original supplier report and compare the lot number, compound and size with the label. Read the test method and result for that sample. <a href="/contact">Ask us</a> to confirm the lot for your order.'],
@@ -216,6 +216,31 @@ function refineHome(document) {
     document.querySelectorAll('.faq-home details').forEach(x=>x.remove());
     for(const [q,a] of questions)more.insertAdjacentHTML('beforebegin','<details><summary>'+q+'</summary><p>'+a+'</p></details>');
   }
+
+  // Keep old homepage bookmarks native, including keyboard, browser history and no-JS loads.
+  const jumps = {catalog:'.collection-section h2', coas:'.lookup-block h2', pickup:'.location-slab h2'};
+  for (const [id, selector] of Object.entries(jumps)) {
+    const target = document.querySelector(selector);
+    target.id = id;
+    target.tabIndex = -1;
+    target.classList.add('home-jump-target');
+  }
+  const jumpNav = document.createElement('nav');
+  jumpNav.className = 'home-section-links';
+  jumpNav.setAttribute('aria-label', 'Homepage sections');
+  jumpNav.innerHTML = '<details><summary>Jump to section</summary><ul>' +
+    [['catalog','Catalog'],['coas','Report lookup'],['subscribe','Recurring orders'],
+      ['memberships','Membership terms'],['bulk','Volume order options'],['pickup','Carrier shipping']]
+      .map(([id, label]) => '<li><a href="#' + id + '">' + label + '</a></li>').join('') + '</ul></details>';
+  document.querySelector('.collection-section').prepend(jumpNav);
+  const programs = document.createElement('section');
+  programs.className = 'home-section home-order-programs';
+  programs.innerHTML = '<header class="section-title"><h2>Research ordering options</h2></header>' +
+    '<nav class="guide-links" aria-label="Order programs">' +
+    '<a id="bulk" class="home-jump-target" href="/volume-pricing">Volume Pricing <span aria-hidden="true">→</span></a>' +
+    '<a id="subscribe" class="home-jump-target" href="/subscribe-and-save">Subscribe &amp; Save <span aria-hidden="true">→</span></a>' +
+    '<a id="memberships" class="home-jump-target" href="/memberships">Membership terms <span aria-hidden="true">→</span></a></nav>';
+  document.querySelector('.location-slab').before(programs);
 
 }
 

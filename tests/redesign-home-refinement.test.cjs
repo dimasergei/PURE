@@ -82,3 +82,18 @@ test('the sample result animates on entry, settles exactly, and stops when motio
   change({matches:true});
   assert.equal(result.textContent,'99.23%');
 });
+
+test('every legacy home jump exposes a unique meaningful destination without script', t => {
+  const {document:d} = home(t);
+  const links = {catalog:'/shop/research-peptides', coas:'/coas', bulk:'/volume-pricing',
+    subscribe:'/subscribe-and-save', memberships:'/memberships', pickup:'/shipping-policy'};
+  for (const [id, href] of Object.entries(links)) {
+    assert.equal(d.querySelectorAll('#' + id).length, 1);
+    const target = d.getElementById(id);
+    assert.ok(d.querySelector('.home-section-links a[href="#' + id + '"]'));
+    const link = target.matches('a') ? target : target.closest('section').querySelector('a[href="' + href + '"]');
+    assert.equal(link.getAttribute('href'), href);
+  }
+  assert.ok(d.querySelector('.faq-home a[href="/shop/supplies"]'));
+  assert.equal(d.querySelector('.hero h1').textContent.includes('Trace'), true);
+});

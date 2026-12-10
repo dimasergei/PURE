@@ -163,7 +163,9 @@ test('bulk estimates use current bulk list prices and round Canadian unit prices
 test('detail selection, quantity, persisted cart and clean cart link use the native API', async () => {
   const dom = page('/product/bpc-157', '?size=10mg'); const api = enhance(dom);
   assert.equal(api.document.querySelector('#detail-size').value, '10mg');
-  assert.match(api.document.querySelector('#detail-reports').href, /size=10mg$/);
+  const selectedReport = reports.find(report => report.product_id === 'bpc-157' && report.size === '10mg');
+  assert.ok(api.document.querySelector('#detail-reports').href.endsWith('size=10mg#report-' + selectedReport.id));
+  assert.match(api.document.querySelector('#detail-reports').textContent, /Supplier sample report · 10mg/);
   const expectedImage = require('../assets/products-pure/manifest.json').find(image => image.product_id === 'bpc-157' && image.size === '10mg');
   assert.equal(api.document.querySelector('.detail-image img').getAttribute('src'), '/' + expectedImage.file);
   change(dom, '#detail-quantity', '3', 'input');
@@ -553,3 +555,31 @@ test('an unavailable chosen variant disables detail and card purchase across cur
 });
 
 test.after(() => { for (const document of nativeDocuments.values()) document.defaultView.close(); });
+
+test('catalog search handles compound punctuation and exact sizes, then restores the filtered selection on return', () => {
+  const dom = page('/shop');
+  const {document, window} = enhance(dom);
+  try {
+    change(dom, '#catalog-search', 'BPC.157 5 mg', 'input');
+    const card = document.querySelector('[data-shop-card="bpc-157"]');
+    assert.equal(card.hidden, false);
+    assert.equal(document.querySelector('[data-shop-card="retatrutide"]').hidden, true);
+    const select = card.querySelector('[data-pure-card-size]');
+    select.value = '10mg';
+    select.dispatchEvent(new window.Event('change', {bubbles:true}));
+    change(dom, '#catalog-sort', 'price');
+    const saved = JSON.parse(JSON.stringify(window.history.state));
+    assert.equal(saved.pureCatalog.sizes['bpc-157'], '10mg');
+    assert.equal(saved.pureCatalog.query, 'BPC.157 5 mg');
+    change(dom, '#catalog-search', 'unknown laboratory item', 'input');
+    assert.equal(document.getElementById('catalog-empty').hidden, false);
+    window.history.replaceState(saved, '');
+    window.dispatchEvent(new window.PageTransitionEvent('pageshow', {persisted:true}));
+    assert.equal(document.getElementById('catalog-search').value, saved.pureCatalog.query);
+    assert.equal(document.getElementById('catalog-sort').value, 'price');
+    assert.equal(card.hidden, false);
+    assert.equal(card.querySelector('.product-image').getAttribute('href'), '/product/bpc-157?size=10mg');
+    document.querySelector('[data-reset-catalog]').click();
+    assert.equal(document.querySelectorAll('[data-shop-card]:not([hidden])').length, 45);
+  } finally { dom.window.close(); }
+});

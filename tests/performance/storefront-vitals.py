@@ -13,7 +13,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
-ROUTES = ("/", "/shop", "/product/cagrilintide")
+ROUTES = ("/", "/shop", "/shop/research-peptides", "/product/cagrilintide", "/coas",
+          "/research-tools/peptide-molecular-weight", "/volume-pricing")
 PROFILES = ("android-chromium", "desktop-chromium", "iphone-webkit")
 OBSERVER = """() => {
     const types = PerformanceObserver.supportedEntryTypes;
@@ -35,7 +36,7 @@ OBSERVER = """() => {
     observe('longtask', () => result.longTasks++);
 }"""
 
-async def navigate(browser, profile, emulation, origin, path):
+async def navigate(browser, profile, emulation, origin, path, interaction):
     mobile = profile != "desktop-chromium"
     context = await browser.new_context(
         viewport={"width":390 if mobile else 1440, "height":844 if mobile else 900},
@@ -54,14 +55,26 @@ async def navigate(browser, profile, emulation, origin, path):
             "uploadThroughput":(1500 if mobile else 10000)*1000/8})
         await session.send("Emulation.setCPUThrottlingRate", {"rate":3 if mobile else 1})
     try:
-        response = await page.goto(origin+path,wait_until="load",timeout=90000)
+        response = await page.goto(origin+path,wait_until="domcontentloaded" if interaction == "catalog" else "load",timeout=90000)
         if not response or not response.ok:
             raise ValueError("Document did not load")
-        await page.evaluate("() => Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,5000))])")
-        await page.wait_for_timeout(1300)
-        # A genuine menu/search click produces event timing without a purchase or form submission.
-        locator=page.locator(".pure-site-menu-toggle" if mobile else "[data-pure-search-toggle]").first
-        await locator.click(timeout=10000)
+        if interaction == "catalog":
+            # Earliest usable search and filter. Use physical key events so Event Timing
+            # records input processing and presentation, including concurrent startup.
+            search = page.locator("#catalog-search")
+            await search.press_sequentially("BPC-157", delay=30)
+            await page.wait_for_function("() => document.querySelector('#catalog-results [hidden]')")
+            group = page.locator("#catalog-category")
+            await group.focus()
+            await group.press("ArrowDown")
+            await group.press("Enter")
+            if not await group.input_value():
+                raise AssertionError("The real category control did not change")
+        else:
+            await page.evaluate("() => Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,5000))])")
+            await page.wait_for_timeout(1300)
+            locator=page.locator(".pure-site-menu-toggle" if mobile else "[data-pure-search-toggle]").first
+            await locator.click(timeout=10000)
         await page.wait_for_timeout(350)
         return await page.evaluate("""() => {
             const s=window.__pureLab, resources=performance.getEntriesByType('resource');
@@ -80,10 +93,10 @@ def summarize(rows):
     for profile,path in sorted(set((row["profile"],row["path"]) for row in rows)):
         subset=[row for row in rows if row["profile"]==profile and row["path"]==path]
         values={}
-        for key in ("lcp_ms","cls","interaction_ms","fcp_ms","ttfb_ms","encoded_bytes","requests"):
+        for key in ("lcp_ms","cls","interaction_ms","fcp_ms","ttfb_ms","encoded_bytes","requests","long_tasks"):
             numbers=sorted(row[key] for row in subset if row.get(key) is not None)
             values[key]=({"median":round(statistics.median(numbers),3),"p75":round(numbers[math.ceil(.75*len(numbers))-1],3),
-                         "n":len(numbers)} if numbers else None)
+                         "worst":round(max(numbers),3),"n":len(numbers)} if numbers else None)
         summary[profile+" "+path]=values
     return summary
 
@@ -92,7 +105,7 @@ async def main(args):
     args.output.parent.mkdir(parents=True,exist_ok=True)
     versions={}
     def save():
-        args.output.write_text(json.dumps({"origin":args.origin,"browser_versions":versions,"runs":rows,"summary":summarize(rows)},indent=2)+"\n")
+        args.output.write_text(json.dumps({"origin":args.origin,"interaction":args.interaction,"browser_versions":versions,"runs":rows,"summary":summarize(rows)},indent=2)+"\n")
     async with async_playwright() as p:
         for profile in args.profiles:
             engine="chromium" if profile.endswith("chromium") else "webkit"
@@ -102,7 +115,7 @@ async def main(args):
             try:
                 for run in range(args.runs):
                     for path in args.routes:
-                        try: result=await navigate(browser,profile,p.devices["iPhone 13" if engine=="webkit" else "Pixel 7"],args.origin,path)
+                        try: result=await navigate(browser,profile,p.devices["iPhone 13" if engine=="webkit" else "Pixel 7"],args.origin,path,args.interaction)
                         except Exception as exc: result={"failure":type(exc).__name__}
                         rows.append(dict(profile=profile,path=path,run=run+1,**result))
                         save()
@@ -116,6 +129,8 @@ if __name__=="__main__":
     ap.add_argument("--runs",type=int,default=3)
     ap.add_argument("--profiles",nargs="+",choices=PROFILES,default=list(PROFILES))
     ap.add_argument("--routes",nargs="+",choices=ROUTES,default=list(ROUTES))
+    ap.add_argument("--interaction",choices=("menu","catalog"),default="menu")
     options=ap.parse_args();options.origin=options.origin.rstrip("/")
+    if options.interaction=="catalog" and options.routes!=["/shop"]:ap.error("Use --routes /shop with --interaction catalog")
     if urlsplit(options.origin).scheme not in ("http","https") or not 1<=options.runs<=20:ap.error("Invalid origin or run count")
     raise SystemExit(asyncio.run(main(options)))

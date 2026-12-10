@@ -365,3 +365,15 @@
   [data-pure-page='/'] .hero .hero-lede {font-size:15px;line-height:1.5}
   [data-pure-page='/'] .hero .pure-sample-result {margin-top:16px}
 }
+
+.home-jump-target { scroll-margin-block-start:calc(8rem + env(safe-area-inset-top,0px)); }
+.home-jump-target:focus-visible { outline:3px solid currentColor; outline-offset:3px; }
+@media (prefers-reduced-motion:no-preference) {
+  html:has(body[data-pure-page="/"]) { scroll-behavior:smooth; }
+}
+
+.home-section-links { margin-block-end:1rem; }
+.home-section-links summary { cursor:pointer; width:fit-content; min-height:44px; align-content:center; }
+.home-section-links ul { display:flex; flex-wrap:wrap; gap:.25rem 1rem; list-style:none; padding:0; margin:0; }
+.home-section-links a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
+.home-order-programs .guide-links a { min-height:44px; }

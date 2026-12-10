@@ -213,6 +213,22 @@
     searchPage();
   }
 
+  if (document.querySelector('.home-section-links')) {
+    // Keep the browser's fragment history and modifier-click behavior. A document
+    // restored from cache may otherwise leave keyboard focus at the top of the page.
+    function focusHomeFragment() {
+      const target = document.getElementById(location.hash.slice(1));
+      if (!target?.classList.contains('home-jump-target') || document.querySelector('dialog[open]')) return;
+      requestAnimationFrame(() => {
+        target.focus({preventScroll:true});
+        target.scrollIntoView?.({block:'start'});
+      });
+    }
+    window.addEventListener('pageshow', focusHomeFragment);
+    window.addEventListener('hashchange', focusHomeFragment);
+    if (location.hash) focusHomeFragment();
+  }
+
   // The old package used hash navigation. Clean links retain normal browser history,
   // keyboard behaviour, sharing and no-JavaScript navigation in the production build.
   for(const form of document.querySelectorAll('#home-report'))form.addEventListener('submit',event=>{

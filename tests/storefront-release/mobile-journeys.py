@@ -1,0 +1,141 @@
+"""Exercise native home bookmarks, shopping history and report navigation on a built loopback storefront."""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.async_api import async_playwright, expect
+
+TARGETS = {
+    "catalog": "/shop/research-peptides", "coas": "/coas", "subscribe": "/subscribe-and-save",
+    "memberships": "/memberships", "bulk": "/volume-pricing", "pickup": "/shipping-policy"
+}
+
+
+async def target_state(page, name):
+    target = page.locator("#" + name)
+    await expect(target).to_be_attached()
+    await expect(page.locator(":target")).to_have_attribute("id", name)
+    await expect(target).to_be_focused()
+    await page.wait_for_function("""id => {
+      const t=document.getElementById(id).getBoundingClientRect(), h=document.querySelector('.pure-site-header').getBoundingClientRect();
+      return t.top>=h.bottom-2 && t.top<innerHeight && t.height>0;
+    }""", arg=name, timeout=7000)
+
+
+async def run_case(pw, engine, origin, output, baseline):
+    opts = {"executable_path":os.getenv(engine.upper() + "_EXECUTABLE")}
+    browser = await getattr(pw, engine).launch(**opts)
+    context = await browser.new_context(viewport={"width":390,"height":844}, device_scale_factor=1,
+        is_mobile=True, has_touch=True, reduced_motion="reduce", service_workers="block")
+    await context.add_cookies([{"name":"pure_age","value":"21-v1","url":origin}])
+    page = await context.new_page()
+    page.set_default_timeout(9000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)[:180]))
+    result = {"engine":engine, "anchors":{}, "source":origin, "errors":errors}
+    try:
+        await page.goto(origin + "/", wait_until="load")
+        result["hero"]=await page.locator(".hero h1").inner_text()
+        result["sample"]=await page.locator(".sample-evidence").inner_text()
+        assert "99.23%" in result["sample"] and "KIZN072426" in result["sample"]
+        await page.screenshot(path=output / (engine+"-home.png"), animations="disabled")
+        for name, destination in TARGETS.items():
+            await page.goto(origin + "/#" + name, wait_until="load")
+            target=page.locator("#"+name)
+            result["anchors"][name] = await target.count()
+            if baseline: continue
+            await target_state(page,name)
+            await page.reload(wait_until="load")
+            await target_state(page,name)
+            await page.goto(origin + "/")
+            jump=page.locator(".home-section-links details")
+            await jump.locator("summary").focus()
+            await page.keyboard.press("Enter")
+            link=jump.locator('a[href="#'+name+'"]')
+            await link.focus()
+            await page.keyboard.press("Enter")
+            await target_state(page,name)
+            dest = target if await target.evaluate("n=>n.matches('a')") else target.locator("xpath=ancestor::section[1]").locator('a[href$="'+destination+'"]').first
+            await dest.click()
+            assert urlsplit(page.url).path.endswith(destination)
+            await page.go_back(wait_until="load")
+            await target_state(page,name)
+            await page.go_forward(wait_until="load")
+            assert urlsplit(page.url).path.endswith(destination)
+        await page.goto(origin + "/shop", wait_until="load")
+        await page.screenshot(path=output / (engine+"-shop.png"), animations="disabled")
+        search=page.locator("#catalog-search")
+        await search.fill("BPC.157 5 mg")
+        card=page.locator('[data-shop-card="bpc-157"]')
+        result["punctuated_query_match"]=await card.is_visible()
+        if not baseline:
+            await expect(card).to_be_visible()
+            await page.locator("#catalog-category").select_option(await card.get_attribute("data-pure-group"))
+            await page.locator("#catalog-sort").select_option("price")
+            await card.locator("[data-pure-card-size]").select_option("10mg")
+            await card.locator(".product-image").click()
+            await expect(page.locator("#detail-size")).to_have_value("10mg")
+            await page.go_back(wait_until="load")
+            await expect(search).to_have_value("BPC.157 5 mg")
+            await expect(page.locator("#catalog-sort")).to_have_value("price")
+            await expect(card.locator("[data-pure-card-size]")).to_have_value("10mg")
+            await expect(page.locator("#catalog-category")).to_have_value(await card.get_attribute("data-pure-group"))
+            await search.fill("no-such-laboratory-material")
+            await expect(page.locator("#catalog-empty")).to_be_visible()
+            await page.locator("[data-reset-catalog]").click()
+            assert await page.locator("[data-shop-card]:visible").count()==45
+            assert await page.locator("#catalog-count").get_attribute("aria-live")=="polite"
+            await expect(search).to_be_focused()
+        await page.goto(origin + "/product/bpc-157?size=10mg", wait_until="load")
+        link=page.locator("#detail-reports")
+        await expect(link).to_be_visible()
+        result["report_href"]=await link.get_attribute("href")
+        await page.screenshot(path=output / (engine+"-product.png"), animations="disabled")
+        if not baseline:
+            await link.click()
+            report=page.locator(":target")
+            await expect(report).to_have_attribute("data-report-product","bpc-157")
+            await expect(report).to_have_attribute("data-report-size","10mg")
+            await expect(report).to_be_focused()
+            await expect(report).to_contain_text("Not confirmed")
+            assert await report.locator('a[href^="https://"]').count()
+        await page.goto(origin+"/volume-pricing")
+        await expect(page.locator("#ap-bulk-query")).to_be_visible()
+        await expect(page.locator("[data-bulk-id]").first).to_be_attached()
+        await page.goto(origin+"/account",wait_until="load")
+        await expect(page.get_by_role("link",name="Sign in",exact=True).first).to_be_visible()
+        if not baseline:
+            await page.goto(origin+"/#catalog")
+            target=page.locator("#catalog")
+            await target.focus()
+            outline=await target.evaluate("e=>getComputedStyle(e).outlineStyle")
+            result["keyboard_outline"]=outline
+        assert not errors, errors
+        return result
+    finally:
+        await context.close()
+        await browser.close()
+
+
+async def main(args):
+    args.output.mkdir(parents=True, exist_ok=True)
+    rows=[]
+    async with async_playwright() as pw:
+        for engine in args.engines:
+            rows.append(await run_case(pw,engine,args.origin.rstrip("/"),args.output,args.baseline))
+            (args.output/"journeys.json").write_text(json.dumps(rows,indent=2)+"\n")
+            print(engine, "passed", flush=True)
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("origin")
+    parser.add_argument("--output",required=True,type=Path)
+    parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--engines",nargs="+",choices=("chromium","webkit"),default=["chromium","webkit"])
+    arguments=parser.parse_args()
+    if urlsplit(arguments.origin).hostname not in ("localhost","127.0.0.1","::1"):
+        parser.error("These acceptance journeys run against the isolated storefront fixture")
+    asyncio.run(main(arguments))

@@ -189,6 +189,22 @@ function updateDetail(document, route, nativeDocument, context, used) {
   specs.innerHTML = '<h2>Catalog specifications</h2><table class="shop-specs"><tbody><tr><th scope="row">Material</th><td>' + escape(product.name) + '</td></tr><tr><th scope="row">Research group</th><td>' + escape(context.groupById.get(product.id) || product.group) + '</td></tr><tr><th scope="row">Selected size</th><td data-selected-size>' + escape(first.size) + '</td></tr><tr><th scope="row">Available sizes</th><td>' + product.variants.map(variant => escape(variant.size)).join(' · ') + '</td></tr><tr><th scope="row">Display currency</th><td data-pure-currency-label>CAD</td></tr></tbody></table>';
   document.querySelector('#panel-shipping').innerHTML = '<h2>Shipping</h2><p>Enter your delivery address at checkout to see available carrier services, rates and applicable taxes. Review our <a href="/shipping-policy">shipping policy</a> for destination and order requirements.</p>';
   const relatedReports = context.reports.filter(report => report.product_id === product.id);
+  const reportLink = document.getElementById('detail-reports');
+  if (reportLink) {
+    for (const option of selector.options) {
+      const report = relatedReports.find(row => row.size === option.value);
+      if (report) option.dataset.reportId = report.id;
+    }
+    const chosen = selector.selectedOptions[0];
+    const query = new URLSearchParams({product:product.id, size:chosen.value});
+    const record = chosen.dataset.reportId;
+    reportLink.href = '/coas?' + query + (record ? '#report-' + encodeURIComponent(record) : '');
+    const label = document.createElement('span');
+    label.dataset.reportLinkLabel = '';
+    label.textContent = record ? 'Supplier sample report · ' + chosen.value : 'No exact supplier report · ' + chosen.value;
+    reportLink.replaceChildren(label);
+    reportLink.setAttribute('aria-live', 'polite');
+  }
   const documents = document.querySelector('#panel-documents');
   documents.innerHTML = '<h2>Supplier documentation</h2><p>These references match the named compound and nominal strength. Each report describes the supplier-submitted sample; a match to the lot fulfilled with your order is not confirmed. <a href="/contact">Request the report for your fulfilled lot</a>.</p>'
     + (relatedReports.length ? '<div class="report-grid product-report-grid">' + relatedReports.map(report => renderReport(report, context, {prefix: 'product-report-', heading: 'h3'})).join('') + '</div>' : '<p>No matching supplier reference is currently published for this product.</p>')
