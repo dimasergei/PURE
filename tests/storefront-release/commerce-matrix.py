@@ -122,10 +122,6 @@ async def inspect_case(browser, pw, engine, width, origin, selected_routes):
                 await expect(page.locator(".nlc-cart-lines")).to_contain_text("Cagrilintide")
                 await expect(page.locator(".nlc-cart-lines")).to_contain_text("Retatrutide")
                 await expect(page.locator('a.nlc-proceed[href="/checkout"]')).to_be_visible()
-                display_code = await page.evaluate("() => window.AltaLocale.effectiveCurrency")
-                recommendation = page.locator(".nlc-rec-prices").first
-                await expect(recommendation.locator("b")).to_contain_text(re.compile(r"\d+[.]\d{2}"))
-                await expect(recommendation.locator("[data-display-currency]")).to_have_text(display_code)
                 proceed = page.locator("a.nlc-proceed")
                 await expect(proceed).to_contain_text(re.compile(r"\d+[.]\d{2}"))
 
@@ -146,10 +142,39 @@ async def inspect_case(browser, pw, engine, width, origin, selected_routes):
                 assert not re.search(
                     r"\d+[.]\d{2}", await proceed.inner_text()
                 ), "Failed estimate left a stale total"
-                await retry.click()
+                def signed_estimate(response):
+                    return "checkout=cart" in response.url and response.request.method == "POST" and response.ok
+
+                async with page.expect_response(signed_estimate) as recovered:
+                    await retry.click()
+                quote = await (await recovered.value).json()
+                assert any(item["id"] == "gift-bac-3" for item in quote["pricing"]["bundled_items"])
+                await expect(page.locator("[data-nlc-add-on]")).to_be_hidden()
                 await expect(proceed).to_contain_text(re.compile(r"\d+[.]\d{2}"))
                 await expect(retry).to_have_count(0)
                 notes.append("persisted cart, quantity edit, stale amount cleared, failed estimate recovered")
+                # A bundled gift and a paid recommendation are mutually exclusive.
+                # Lower the order below that threshold using the normal cart controls.
+                for name in ("Retatrutide", "Retatrutide", "Cagrilintide"):
+                    cart_line = page.locator(".nlc-line").filter(has_text=name)
+                    async with page.expect_response(signed_estimate):
+                        await cart_line.locator('[data-step="-1"]').click()
+                rows = page.locator(".nlc-rec")
+                await expect(rows).to_have_count(2)
+                for row in await rows.all():
+                    button = row.locator('button[data-action="add"]')
+                    product_id = await button.get_attribute("data-id")
+                    size = await button.get_attribute("data-size")
+                    expected = await page.evaluate("""([id,size]) => {
+                      const variant = AltaStore.product(id).variants.find(item => item.size === size);
+                      const currency = AltaLocale.effectiveCurrency;
+                      return {price: PureDisplayPricing.formatUsdCents(Math.round(variant.price * 100), {currency}),
+                              currency};
+                    }""", [product_id, size])
+                    price = row.locator(".nlc-rec-prices")
+                    await expect(price.locator("b")).to_have_text(expected["price"])
+                    await expect(price.locator("[data-display-currency]")).to_have_text(expected["currency"])
+                notes.append("included supply on qualifying order; two correctly priced and labeled paid add-ons below threshold")
             elif path == "/checkout":
                 step = "carrier estimate"
                 await expect(page.locator("main")).to_contain_text("Cagrilintide", timeout=16000)

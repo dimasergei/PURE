@@ -104,15 +104,32 @@ async def main(args):
     releases = [(args.origin, args.output)]
     if args.compare_origin:
         releases.append((args.compare_origin.rstrip("/"), args.compare_output))
-    rows = {origin: [] for origin, _ in releases}
-    versions = {}
-    for _, output in releases:
+    rows, invalid, versions = {}, {}, {}
+    def case_key(row):
+        return row["profile"], row["path"], row["run"]
+
+    for origin, output in releases:
         output.parent.mkdir(parents=True, exist_ok=True)
+        previous = {}
+        if args.resume and output.is_file():
+            previous = json.loads(output.read_text())
+            if previous.get("origin") != origin or previous.get("interaction") != args.interaction:
+                raise ValueError(f"{output} belongs to another origin or action")
+            versions.update(previous["browser_versions"])
+        rows[origin] = {}
+        invalid[origin] = previous.get("invalid_trials", [])
+        for row in previous.get("runs", []):
+            if row.get("failure") or row.get("lcp_ms") is None or row.get("interaction_ms") is None:
+                invalid[origin].append(row)
+            else:
+                rows[origin][case_key(row)] = row
 
     async with async_playwright() as pw:
         for profile in args.profiles:
             engine = "chromium" if profile.endswith("chromium") else "webkit"
             browser = await getattr(pw, engine).launch(executable_path=os.getenv(engine.upper() + "_EXECUTABLE"))
+            if profile in versions and versions[profile] != browser.version:
+                raise ValueError(f"{profile} browser changed since the first measurement")
             versions[profile] = browser.version
             device = pw.devices["iPhone 13" if engine == "webkit" else "Pixel 7"]
             try:
@@ -121,19 +138,26 @@ async def main(args):
                         # Alternate which build is measured first on every route and repetition.
                         order = releases if (run + index) % 2 else reversed(releases)
                         for origin, output in order:
+                            key = (profile, path, run)
+                            if key in rows[origin]:
+                                continue
                             try:
                                 result = await navigate(browser, profile, device, origin, path, args.interaction)
+                                if result["lcp_ms"] is None or result["interaction_ms"] is None:
+                                    result["failure"] = "Browser supplied no LCP or interaction observation"
                             except Exception as exc:
                                 result = {"failure": type(exc).__name__, "detail": str(exc).splitlines()[0]}
-                            rows[origin].append(dict(profile=profile, path=path, run=run, **result))
+                            row = dict(profile=profile, path=path, run=run, **result)
+                            rows[origin][key] = row
+                            samples = list(rows[origin].values())
                             report = {"origin": origin, "interaction": args.interaction, "browser_versions": versions,
-                                      "runs": rows[origin], "summary": summarize(rows[origin])}
+                                      "runs": samples, "invalid_trials": invalid[origin], "summary": summarize(samples)}
                             output.write_text(json.dumps(report, indent=2) + "\n")
                             print(origin, profile, path, run, result.get("lcp_ms"), result.get("cls"),
                                   result.get("interaction_ms"), result.get("failure", ""), flush=True)
             finally:
                 await browser.close()
-    return int(any("failure" in row for values in rows.values() for row in values))
+    return int(any("failure" in row for values in rows.values() for row in values.values()))
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
@@ -142,6 +166,7 @@ if __name__=="__main__":
     ap.add_argument("--profiles",nargs="+",choices=PROFILES,default=list(PROFILES))
     ap.add_argument("--routes",nargs="+",choices=ROUTES,default=list(ROUTES))
     ap.add_argument("--interaction",choices=("menu","catalog"),default="menu")
+    ap.add_argument("--resume", action="store_true", help="Keep valid trials in existing output and repeat missing or failed observations")
     ap.add_argument("--compare-origin", help="Alternate the baseline with a second isolated storefront")
     ap.add_argument("--compare-output", type=Path, help="Write the second storefront's measurements here")
     options=ap.parse_args();options.origin=options.origin.rstrip("/")
