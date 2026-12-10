@@ -159,7 +159,7 @@ const collectionCopy = {
     title: 'Research Peptides by Compound and Vial Size | PURE',
     description: 'Compare research peptides by named compound and labelled vial size. Follow available supplier reports and check the sample identifiers before matching a lot.',
     intro: 'Compare each compound by its name and labelled vial size. In the supplier report, check which sample was tested and which property was measured.',
-    detail: 'For a label-to-report comparison, use the <a href="/research-documentation/reading-a-coa">peptide certificate of analysis guide</a>. A posted supplier report applies to the sample identified by its issuer.'
+    detail: 'Search the <a href="/coas">supplier report library</a> by compound or report number. For a label-to-report comparison, use the <a href="/research-documentation/reading-a-coa">peptide certificate of analysis guide</a>. A posted supplier report applies to the sample identified by its issuer.'
   },
   '/shop/supplies': {
     title: 'Laboratory Supplies and Reconstitution Solution Sizes | PURE',

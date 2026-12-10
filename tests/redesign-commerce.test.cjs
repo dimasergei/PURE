@@ -675,3 +675,16 @@ test('an unchanged market notification preserves the focused strength control an
     assert.match(card.querySelector('.product-image').href, /size=15mg$/);
   } finally { dom.window.close(); }
 });
+
+test('default size uses clean market links and retains quantity and fragment', () => {
+  const dom = page('/product/bac-3', '?size=3%20mL&qty=2#reviews');
+  const d = dom.window.document;
+  const link = d.createElement('a');
+  link.dataset.marketOffer = 'CAD';
+  d.querySelector('.retail-currency').after(link);
+  enhance(dom);
+  assert.equal(link.getAttribute('href'), '/ca/product/bac-3?qty=2#reviews');
+  change(dom, '#detail-quantity', '1', 'input');
+  assert.equal(link.getAttribute('href'), '/ca/product/bac-3#reviews');
+  dom.window.close();
+});

@@ -36,8 +36,8 @@
     "/assets/pure-static/storefront-v2.de7203428947bb2c.js": [
       "/storefront-v2.js?v=f8fb1e17cb119a9d"
     ],
-    "/assets/pure-static/commerce.96ac279d8ec79ce3.js": [
-      "/assets/pure-design/commerce.1fa521ef44d6a272.js"
+    "/assets/pure-static/commerce.665f73bdca7ae5f2.js": [
+      "/assets/pure-design/commerce.e37016b205b22fc6.js"
     ],
     "/assets/pure-static/product-reviews.a0e52110a798005a.js": [
       "/assets/pure-design/product-reviews.663ac85b74cc3cff.js"
@@ -245,7 +245,7 @@
     "ambient-motion.css": "/assets/pure-design/ambient-motion.89f48c4a41657cd5.css",
     "ambient-motion.js": "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js",
     "commerce.css": "/assets/pure-design/commerce.1a61e39acfcd4649.css",
-    "commerce.js": "/assets/pure-design/commerce.1fa521ef44d6a272.js",
+    "commerce.js": "/assets/pure-design/commerce.e37016b205b22fc6.js",
     "editorial.js": "/assets/pure-design/editorial.f1beffb9a2e51630.js",
     "motion.js": "/assets/pure-design/motion.a3755fd14dfc83f6.js",
     "native-theme.css": "/assets/pure-design/native-theme.26d13de3d58e0832.css",

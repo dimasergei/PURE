@@ -220,7 +220,7 @@ function productSchema(product, canonical, currency, imageForVariant, brand) {
     const sku = skuKey(product.id, variant.size);
     if (!sku || seen.has(sku)) throw new Error('Invalid or duplicate variant SKU for ' + product.id);
     seen.add(sku);
-    const url = canonical + '?size=' + encodeURIComponent(variant.size);
+    const url = product.variants.length === 1 ? canonical : canonical + '?size=' + encodeURIComponent(variant.size);
     const usdCents = Math.round(variant.price * 100);
     const displayCents = currency === 'CAD' ? pricing.cadCents(usdCents) : usdCents;
     const image = typeof imageForVariant === 'function' ? imageForVariant(variant) : imageForVariant;

@@ -98,7 +98,8 @@ async def inspect(context, semaphore, base, row, variant, currency):
             if not isinstance(offer, dict):
                 raise ValueError('Confirmed size lacks a single Offer.')
             offer_url = urlsplit(offer.get('url') or '')
-            if offer_url.netloc != 'getpurelabs.com' or offer_url.scheme != 'https' or offer_url.path != route or parse_qs(offer_url.query).get('size') != [size]:
+            expected_query = {} if len(row['variants']) == 1 else {'size': [size]}
+            if offer_url.netloc != 'getpurelabs.com' or offer_url.scheme != 'https' or offer_url.path != route or parse_qs(offer_url.query, keep_blank_values=True) != expected_query:
                 record['errors'].append('Offer URL does not identify its market and exact size')
             if offer.get('priceCurrency') != currency or cents(str(offer.get('price'))) != source['cents']:
                 record['errors'].append('Structured/visible price disagreement')

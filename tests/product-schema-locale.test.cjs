@@ -32,7 +32,9 @@ test('all product schemas identify exact catalog variants, unique SKUs, images a
       assert.equal(variants(schema).length,product.variants.length);
       variants(schema).forEach((item,index)=>{
         const variant=product.variants[index],sourceCents=Math.round(variant.price*100);
-        const url=canonical+'?size='+encodeURIComponent(variant.size);
+        const url=product.variants.length===1?canonical:canonical+'?size='+encodeURIComponent(variant.size);
+        assert.equal(item['@id'],url+'#product');
+        assert.equal(item.offers['@id'],url+'#offer');
         assert.equal(item['@type'],'Product');
         assert.equal(item.name,product.name+' '+variant.size);
         assert.equal(item.size,variant.size);

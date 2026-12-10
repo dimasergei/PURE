@@ -15,7 +15,7 @@ function verifyRegionalOffers(out, catalog, rewrites, origin, add) {
       const canonical = origin + (currency === 'CAD' ? '/ca' : '') + '/product/' + product.id;
       const rules = rewrites.filter(rule => rule.source === new URL(canonical).pathname);
       for (const variant of product.variants) {
-        const offerURL = canonical + '?size=' + encodeURIComponent(variant.size);
+        const offerURL = product.variants.length === 1 ? canonical : canonical + '?size=' + encodeURIComponent(variant.size);
         const usd = Math.round(variant.price * 100);
         const cents = currency === 'CAD' ? pricing.cadCents(usd) : usd;
         let dom;
@@ -55,7 +55,7 @@ function verifyRegionalOffers(out, catalog, rewrites, origin, add) {
           assert.equal(links.length,2);
           for(const link of links){
             const expected=origin+(link.dataset.marketOffer==='CAD'?'/ca':'')+'/product/'+product.id;
-            assert.equal(link.href,expected+'?size='+encodeURIComponent(variant.size));
+            assert.equal(link.href,variant.size === product.variants[0].size ? expected : expected+'?size='+encodeURIComponent(variant.size));
           }
           checked++;
         } catch (error) {

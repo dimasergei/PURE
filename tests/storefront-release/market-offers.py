@@ -66,7 +66,8 @@ async def measure(ctx, base, market, product, variant, sem):
             assert s["canonical"] == "https://getpurelabs.com" + path, s
             offer_url = urlparse(s["url"])
             assert offer_url.netloc == "getpurelabs.com" and offer_url.path == path, s["url"]
-            assert parse_qs(offer_url.query).get("size") == [size], s["url"]
+            expected_query = {} if len(product["variants"]) == 1 else {"size": [size]}
+            assert parse_qs(offer_url.query, keep_blank_values=True) == expected_query, s["url"]
             displayed = cents(s["textPrice"].replace(",", "").replace("$", "").strip())
             assert displayed == cents(s["price"]), s
             quote = await ctx.request.post(base + "/api/customer-config?checkout=cart", data={
