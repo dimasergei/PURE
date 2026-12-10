@@ -15,6 +15,18 @@ function transformPresentation(document, route) {
       heading.innerHTML = 'Research peptides <br><em>in Canada.</em>';
     }
     const hero = document.querySelector('.hero');
+    const vial = hero && hero.querySelector('.hero-vial');
+    if (vial && !hero.querySelector('[data-pure-hero-reflection]')) {
+      const reflection = vial.cloneNode(false);
+      reflection.className = 'hero-vial-reflection';
+      reflection.removeAttribute('id');
+      reflection.removeAttribute('fetchpriority');
+      reflection.setAttribute('alt', '');
+      reflection.setAttribute('aria-hidden', 'true');
+      reflection.setAttribute('data-pure-hero-reflection', '');
+      reflection.setAttribute('decoding', 'async');
+      vial.after(reflection);
+    }
     if (hero && !hero.querySelector('[data-pure-motion-toggle]')) {
       hero.insertAdjacentHTML('beforeend', '<button class="pure-motion-toggle" type="button" data-pure-motion-toggle aria-pressed="false" aria-label="Pause background animation"><svg class="pure-motion-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zm5 0h3v12H9z"/></svg><svg class="pure-motion-play" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 2 9 6-9 6z"/></svg></button>');
     }

@@ -12,14 +12,14 @@ const groups = [
 ];
 
 function megaColumn(title, links) {
-  return `<div><p class="pure-site-mega-heading">${esc(title)}</p>${links.map(([href,label,note])=>`<a href="${href}">${esc(label)}${note?`<small>${esc(note)}</small>`:''}</a>`).join('')}</div>`;
+  return `<div><p class="pure-site-mega-heading">${esc(title)}</p>${links.map(([href,label,note,image])=>`<a href="${href}"${image?' class="pure-site-mega-category"':''}>${image?`<img src="${assetRoot}/${image}" alt="" width="56" height="56" loading="lazy"><span>`:''}${esc(label)}${note?`<small>${esc(note)}</small>`:''}${image?'</span>':''}</a>`).join('')}</div>`;
 }
 function shopMenu() {
   return `<div class="pure-site-mega-grid">${megaColumn('Research areas',[
-    ['/shop/tissue-research','Tissue research','BPC-157, TB-500 and related compounds'],
-    ['/shop/metabolic-research','Metabolic research','Receptor and signalling research'],
-    ['/shop/cellular-research','Cellular research','NAD+, MOTS-C, SS-31 and more'],
-    ['/shop/neuroscience-research','Neuroscience','Selank, Semax and related materials']
+    ['/shop/tissue-research','Tissue research','BPC-157, TB-500 and related compounds','78b6be2cda8d3928.webp'],
+    ['/shop/metabolic-research','Metabolic research','Receptor and signalling research','a4f6874688ce5332.webp'],
+    ['/shop/cellular-research','Cellular research','NAD+, MOTS-C, SS-31 and more','b68cb8d61d1fad0c.webp'],
+    ['/shop/neuroscience-research','Neuroscience','Selank, Semax and related materials','3c788ab823f5f876.webp']
   ])}${megaColumn('Collections',[
     ['/shop/research-peptides','Research peptides'],['/shop/blends','Research blends'],
     ['/shop/growth-hormone-research','Growth hormone research'],['/shop/endocrine-research','Endocrine research'],
