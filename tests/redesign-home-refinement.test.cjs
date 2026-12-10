@@ -35,8 +35,10 @@ test('announcement repeats are excluded from tab order and dismissal preserves n
   const close=notice.querySelector('button[data-notice-close]');
   assert.equal(close.hidden,true);
   assert.equal(notice.querySelectorAll('.pure-notice-group').length,1);
-  const source=[...d.scripts].map(s=>s.getAttribute('src')).find(src=>src?.includes('/navigation.'));
-  w.eval(fs.readFileSync(path.join(__dirname,'../public-build',source),'utf8'));
+  const clients = [...d.scripts].map(script=>script.getAttribute('src'))
+    .filter(src=>src && (src.startsWith('/storefront-navigation.js') || src.includes('/navigation.')));
+  assert.equal(clients.length,2);
+  for (const src of clients) w.eval(fs.readFileSync(path.join(__dirname,'../public-build',src.split('?')[0]),'utf8'));
   assert.equal(close.hidden,false);
   const copy=notice.querySelector('[aria-hidden="true"].pure-notice-group');
   assert.ok(copy);
