@@ -7,6 +7,7 @@
     'unit-converter': api.convertUnits,
     'mass-concentration': api.massConcentration,
     'molar-concentration': api.molarConcentration,
+    'peptide-molecular-weight': api.peptideMolecularWeight,
     dilution: api.dilution
   });
 
@@ -77,7 +78,9 @@
           }
           paragraph(answer.equation, 'lab-result-formula');
           paragraph(answer.note, 'lab-result-note');
-          paragraph('Displayed results use up to 12 significant digits. They do not express the accuracy or uncertainty of your measurements.', 'lab-result-note');
+          paragraph(kind === 'peptide-molecular-weight'
+            ? 'The estimate uses tabulated average residue masses and is rounded to four decimal places.'
+            : 'Displayed results use up to 12 significant digits. They do not express the accuracy or uncertainty of your measurements.', 'lab-result-note');
           result.hidden = false;
         } catch (problem) {
           error.textContent = problem instanceof api.CalculationError ? problem.message : 'The calculation could not be completed. Check the quantities and selected units.';

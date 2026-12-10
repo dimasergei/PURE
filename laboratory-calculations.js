@@ -111,6 +111,38 @@
     });
   }
 
+  // Average masses of residues (not free amino acids), from the Mascot reference table.
+  // Add the terminal H and OH once for an unmodified, linear neutral molecule.
+  const residueMass = Object.freeze({
+    A: 71.0779, C: 103.1429, D: 115.0874, E: 129.1140, F: 147.1739,
+    G: 57.0513, H: 137.1393, I: 113.1576, K: 128.1723, L: 113.1576,
+    M: 131.1961, N: 114.1026, P: 97.1152, Q: 128.1292, R: 156.1857,
+    S: 87.0773, T: 101.1039, V: 99.1311, W: 186.2099, Y: 163.1733
+  });
+
+  function peptideMolecularWeight(input) {
+    const raw = input?.sequence;
+    if (typeof raw !== 'string' || raw.length > 2000) {
+      throw new CalculationError('Enter a sequence of 1 to 500 one-letter residue codes.', 'sequence');
+    }
+    const sequence = raw.replace(/[ \t\r\n]/g, '');
+    if (!sequence || sequence.length > 500) {
+      throw new CalculationError('Use 1 to 500 residues. Spaces and line breaks are ignored.', 'sequence');
+    }
+    if (!/^(?:[ACDEFGHIKLMNPQRSTVWY]+|[acdefghiklmnpqrstvwy]+)$/.test(sequence)) {
+      throw new CalculationError('Use standard one-letter codes in all capitals or all lowercase. Ambiguous residues, three-letter names, punctuation and modifications are unsupported.', 'sequence');
+    }
+    let residues = 0;
+    for (const code of sequence.toUpperCase()) residues += residueMass[code];
+    const water = 18.01528;
+    const value = Number((residues + water).toFixed(4));
+    return Object.freeze({
+      value, unit: 'g/mol',
+      equation: sequence.length + (sequence.length === 1 ? ' residue' : ' residues') + ': ' + Number(residues.toFixed(4)) + ' + 18.01528 = ' + value + ' g/mol (rounded)',
+      note: 'Average molar mass of one neutral chain with free termini, excluding counterions, solvent and modifications. This calculation cannot establish sample identity.'
+    });
+  }
+
   function molarConcentration(input) {
     input = input || {};
     const mass = number(input.mass, 'the mass', 'mass');
@@ -153,5 +185,5 @@
     });
   }
 
-  return Object.freeze({ units, CalculationError, formatNumber, convertUnits, massConcentration, molarConcentration, dilution });
+  return Object.freeze({ units, CalculationError, formatNumber, convertUnits, massConcentration, molarConcentration, peptideMolecularWeight, dilution });
 });

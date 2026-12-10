@@ -140,3 +140,19 @@ test('display formatting uses up to 12 significant digits and preserves tiny non
   assert.equal(lab.formatNumber(1000), '1000');
   fails(() => lab.formatNumber(Infinity), null, 'result-range');
 });
+
+test('average peptide mass uses residue weights and one pair of free termini per chain', () => {
+  const calculate = sequence => lab.peptideMolecularWeight({sequence});
+  assert.equal(calculate('G').value, 75.0666);
+  for (const sequence of ['GA', 'AG', 'g a', 'G\n\tA']) {
+    const result = calculate(sequence);
+    assert.equal(result.value, 146.1445);
+    assert.equal(result.unit, 'g/mol');
+    assert.match(result.note, /free termini/);
+  }
+  assert.equal(calculate('I').value, calculate('L').value);
+  assert.equal(calculate('G'.repeat(500)).value, 28543.6653);
+  for (const value of [undefined, '', ' ', 'B', 'Z', 'X', 'J', 'U', 'O', 'Aγ', 'Gly-Ala', 'G(A)', 'GA-NH2', 'G'.repeat(501), ' '.repeat(2001)]) {
+    fails(() => calculate(value), 'sequence');
+  }
+});

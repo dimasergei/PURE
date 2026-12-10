@@ -14,7 +14,7 @@ const RESOURCE_ROUTES = [
   '/research-documentation/measurement-uncertainty-and-detection-limits',
   '/research-documentation/reading-research-studies',
   '/research-glossary', '/research-tools', '/research-tools/unit-conversion',
-  '/research-tools/mass-concentration', '/research-tools/molar-concentration', '/research-tools/dilution'
+  '/research-tools/peptide-molecular-weight', '/research-tools/mass-concentration', '/research-tools/molar-concentration', '/research-tools/dilution'
 ];
 const plain = value => String(value || '').replace(/\s+/g, ' ').trim();
 const htmlText = html => plain(JSDOM.fragment(html || '').textContent);
@@ -160,6 +160,17 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     if (!url.startsWith(deliveryPrefix) || !fingerprint || !fs.existsSync(file) ||
         crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16) !== fingerprint) {
       add('asset-digest', null, 'Invalid content fingerprint: ' + url);
+    }
+  }
+  // These legacy slash and HTML entry points are validated against the deployed configuration.
+  const slugs = require('../lib/research-tools.cjs').tools.map(tool => tool.route.split('/').at(-1));
+  const toolPattern = '/research-tools/:tool(' + slugs.join('|') + ')';
+  if (!config.rewrites?.some(rule => rule.source === toolPattern && rule.destination === '/research-tools/:tool.html')) {
+    add('calculator-routing', '/research-tools', 'Native calculator rewrite must publish every registered tool.');
+  }
+  for (const suffix of ['/', '.html']) {
+    if (!config.redirects?.some(rule => rule.source === toolPattern + suffix && rule.destination === '/research-tools/:tool' && rule.statusCode === 301)) {
+      add('calculator-routing', '/research-tools', 'Missing permanent redirect for calculator aliases ending in ' + suffix);
     }
   }
   const rows = manifest.pages;
