@@ -45,6 +45,7 @@ test('the published hero keeps its animation and never adds a pause button', t =
   transformPresentation(d,'/');
   w.eval(client);
   assert.equal(d.documentElement.classList.contains('pure-motion-ready'),true);
+  assert.ok(d.querySelector('.hero h1').hasAttribute('data-hero-settled'));
   assert.equal(d.querySelector('.hero [data-pure-motion-toggle],.hero .pure-motion-toggle'),null);
   assert.equal(d.querySelector('.hero').classList.contains('pure-motion-paused'),false);
 });

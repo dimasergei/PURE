@@ -22,13 +22,8 @@
     }
   }
   function revealAll() { for (const element of [...pending]) reveal(element, true); }
-  const title = hero?.querySelector('h1');
-  const finish = () => title?.setAttribute('data-hero-settled','');
-  const finalWord = title?.querySelector('.hero-line:last-child .hero-word:last-child');
-  finalWord?.addEventListener('animationend',finish,{once:true});
-  finalWord?.addEventListener('animationcancel',finish,{once:true});
+  hero?.querySelector('h1')?.setAttribute('data-hero-settled', '');
   function syncHero() {
-    if (reduced) finish();
     hero?.classList.toggle('pure-motion-paused', reduced);
   }
   syncHero();

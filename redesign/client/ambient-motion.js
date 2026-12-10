@@ -74,7 +74,7 @@
     heading.classList.add('pure-heading-enter');
   }
 
-  if (!paused() && typeof window.IntersectionObserver === 'function') {
+  if (root.dataset.purePage !== '/' && !paused() && typeof window.IntersectionObserver === 'function') {
     try {
       observer = new window.IntersectionObserver(entries => {
         for (const entry of entries) {

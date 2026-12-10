@@ -257,7 +257,6 @@
   [data-pure-page='/'] .hero .actions{margin-top:35px}
 }
 @media screen and (prefers-reduced-motion:no-preference){
-  [data-pure-page='/'] .hero h1 .hero-word{animation:pure-supporting-word .9s cubic-bezier(.25,1,.5,1) var(--pure-word-delay,0ms) backwards}
   [data-pure-page='/'] .pure-film{transition:opacity .22s ease-out}
   [data-pure-page='/'] .spec-strip .pure-ticker-track{animation-duration:50s}
 }
