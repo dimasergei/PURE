@@ -219,6 +219,9 @@ test('shop hydration loads a content-addressed catalog before its client while r
   const image = document.querySelector('.product-image img');
   assert.equal(image.srcset, '/card.webp 240w, /retina.webp 480w, /large.webp 800w');
   const marker = JSON.parse(node.textContent);
+  assert.doesNotThrow(() => dom.window.eval(client));
+  assert.ok(document.querySelector('[data-shop-card] a[href^="/product/"]'));
+  assert.equal(document.querySelector('[data-quick-add]').disabled, true);
   assert.ok(node.textContent.length < 130);
   assert.equal(node.nextElementSibling.getAttribute('src'), marker.source);
   assert.equal(node.nextElementSibling.hasAttribute('defer'), true);

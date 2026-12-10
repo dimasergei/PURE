@@ -68,7 +68,9 @@ function publishCatalogPayload(document, node, json, assetDir) {
   const name = 'catalog-data.' + digest(source) + '.js';
   const url = mediaRoot + '/' + name;
   fs.writeFileSync(path.join(assetDir, name), source);
-  node.textContent = JSON.stringify({version: 1, products: [], source: url});
+  // The deferred script replaces this marker with the versioned catalog.
+  // If it fails to load, the commerce client leaves the server-rendered links usable.
+  node.textContent = JSON.stringify({source: url, products: []});
   const script = document.createElement('script');
   script.defer = true;
   script.src = url;
