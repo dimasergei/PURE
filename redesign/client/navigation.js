@@ -223,13 +223,33 @@
   if (document.querySelector('.home-section-links')) {
     // Keep the browser's fragment history and modifier-click behavior. A document
     // restored from cache may otherwise leave keyboard focus at the top of the page.
-    function focusHomeFragment() {
+    function focusHomeFragment(event) {
       const target = document.getElementById(location.hash.slice(1));
       if (!target?.classList.contains('home-jump-target') || document.querySelector('dialog[open]')) return;
+      const navigationType = window.performance?.getEntriesByType?.('navigation')[0]?.type;
+      const restoring = event?.type === 'pageshow' &&
+        (event.persisted || navigationType === 'back_forward' || navigationType === 'reload');
       requestAnimationFrame(() => {
         target.focus({preventScroll:true});
-        target.scrollIntoView?.({block:'start'});
+        target.scrollIntoView?.({block:'start', behavior: restoring ? 'instant' : 'auto'});
       });
+      if (!restoring) return;
+      // WebKit can apply the saved scroll offset after pageshow. Realign only
+      // an obscured bookmark, and hand control back on the first user input.
+      const guard = new AbortController();
+      const options = {signal:guard.signal, passive:true};
+      const stop = () => guard.abort();
+      for (const type of ['wheel','pointerdown','touchstart','keydown','hashchange','pagehide']) {
+        window.addEventListener(type,stop,options);
+      }
+      window.addEventListener('scroll', () => {
+        if (document.activeElement !== target) return;
+        const top = target.getBoundingClientRect().top;
+        if (top < header.getBoundingClientRect().bottom || top >= innerHeight) {
+          stop();
+          target.scrollIntoView({block:'start', behavior:'instant'});
+        }
+      },options);
     }
     window.addEventListener('pageshow', focusHomeFragment);
     window.addEventListener('hashchange', focusHomeFragment);

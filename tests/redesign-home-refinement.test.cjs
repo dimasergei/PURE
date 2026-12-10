@@ -97,3 +97,30 @@ test('every legacy home jump exposes a unique meaningful destination without scr
   assert.ok(d.querySelector('.faq-home a[href="/shop/supplies"]'));
   assert.equal(d.querySelector('.hero h1').textContent.includes('Trace'), true);
 });
+
+test('restored home bookmarks correct a late scroll and yield to direct input', t => {
+  const w = home(t);
+  const target = w.document.getElementById('memberships');
+  const header = w.document.querySelector('[data-pure-site-header]');
+  w.history.replaceState(null, '', '#memberships');
+  w.performance.getEntriesByType = () => [{type: 'back_forward'}];
+  w.requestAnimationFrame = callback => { callback(0); return 1; };
+  let top = 0;
+  target.getBoundingClientRect = () => ({top});
+  header.getBoundingClientRect = () => ({bottom: 129});
+  target.scrollIntoView = () => { top = 145; };
+  w.eval(fs.readFileSync(path.join(__dirname, '../redesign/client/navigation.js'), 'utf8'));
+
+  w.dispatchEvent(new w.Event('pageshow'));
+  assert.equal(w.document.activeElement, target);
+  assert.equal(top, 145);
+  top = 4;
+  w.dispatchEvent(new w.Event('scroll'));
+  assert.equal(top, 145, 'the browser restored an offset behind the sticky header');
+
+  w.dispatchEvent(new w.Event('pageshow'));
+  w.dispatchEvent(new w.WheelEvent('wheel'));
+  top = -200;
+  w.dispatchEvent(new w.Event('scroll'));
+  assert.equal(top, -200, 'visitors can scroll away from the restored bookmark');
+});
