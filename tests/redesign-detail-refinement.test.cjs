@@ -108,7 +108,7 @@ test('all store sections keep a single set of cards across search, sorting, quan
   for (const section of sections) assert.ok(d.querySelector('[data-catalog-jump][href="#' + section.id + '"]'));
   const selector = '[data-shop-card="bpc-157"] [data-pure-card-size]';
   const links = () => Array.from(d.querySelectorAll('[data-shop-card="bpc-157"] .product-image,[data-shop-card="bpc-157"] .product-body :is(h2,h3) a'), a => a.getAttribute('href'));
-  const clean = '/product/bpc-157';
+  const clean = '/ca/product/bpc-157';
   assert.deepEqual(links(), [clean, clean]);
   change(selector, '10mg');
   assert.deepEqual(links(), [clean + '?size=10mg', clean + '?size=10mg']);

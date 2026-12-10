@@ -61,6 +61,10 @@ function appendVialPriceComparison(guide, products) {
   const basis = doc.createElement('p');
   basis.id = 'catalog-vial-price-basis';
   basis.append('Each row shows the retail price for one vial, before discounts and shipping. Price per mg divides that price by the mass on the vial label and rounds to the nearest cent. For measured content, check the assay result for the lot.');
+  const unit = doc.createElement('span');
+  unit.dataset.displayCurrency='code';
+  unit.textContent=currency;
+  basis.append(' Prices in ', unit, '.');
   guide.append(table, basis);
 }
 

@@ -105,3 +105,16 @@ test('catalog maximum-price filtering uses the displayed rounded currency amount
     }
   }
 });
+
+test('an explicit local offer currency keeps no-JS search filters and regional links in the same market',()=>{
+  for(const [country,currency,cents] of [['CA','USD',usdCents],['US','CAD',cadCents]]){
+    const result=browse(country,'&currency='+currency+'&max='+((cents+1)/100).toFixed(2));
+    try{
+      const card=result.doc.querySelector('.pc-card[data-product="bpc-157"]');
+      assert.equal(result.doc.querySelector('input[name="currency"]').value,currency);
+      assert.equal(result.doc.querySelector('.pc-result-count [data-display-currency]').textContent,currency);
+      assert.equal(card.querySelector('.pure-price-value').textContent,pricing.formatUsdCents(usdCents,{currency}));
+      assert.equal(card.querySelector('.product-image').getAttribute('href'),(currency==='CAD'?'/ca':'')+'/product/bpc-157?size=5mg');
+    }finally{result.dom.window.close();}
+  }
+});

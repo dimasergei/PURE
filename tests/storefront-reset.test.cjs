@@ -98,7 +98,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
    assert.ok(card.querySelector('.ap-catalog-action'));
    const photo=card.querySelector('a.ap-product-image');assert.ok(photo?.querySelector('img'));
    const target=new URL(photo.getAttribute('href'),w.location.href);
-   assert.equal(target.pathname,'/product/'+p.id);
+   assert.equal(target.pathname,'/ca/product/'+p.id);
    assert.ok(p.variants.some(v=>v.size===target.searchParams.get('size')),'photo links retain a valid catalog strength');
    assert.equal(card.querySelector('h3 a').getAttribute('href'),photo.getAttribute('href'));
    assert.equal(card.querySelector('h3 a').textContent,p.name);
@@ -155,7 +155,7 @@ test('catalog photo cards preserve product navigation, converted CAD display, ex
     const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('a.ap-product-image'),name=card.querySelector('h3 a');
     assert.ok(p&&photo?.querySelector('img')&&name,'each product has a linked photo and name');
     const target=new URL(photo.getAttribute('href'),w.location.href),variant=p.variants.find(v=>v.size===target.searchParams.get('size'));
-    assert.equal(target.pathname,'/product/'+p.id);assert.ok(variant,'photo links select a valid catalog strength');
+    assert.equal(target.pathname,'/ca/product/'+p.id);assert.ok(variant,'photo links select a valid catalog strength');
     assert.equal(photo.querySelector('img').getAttribute('src'),w.AltaStore.image(p,variant.size),'photo matches the linked strength');
     assert.equal(name.getAttribute('href'),photo.getAttribute('href'));assert.equal(name.textContent,p.name);
     const price=card.querySelector('.nl-featured-price');assert.ok(price);

@@ -423,6 +423,7 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
       if (!target.ids.has(fragment)) add('anchor-missing', link.from, 'Missing target anchor: ' + link.pathname + '#' + fragment);
     }
   }
+  totals.regionalVariantOffers = require('./verify-regional-offers.cjs').verifyRegionalOffers(out,catalog,config.rewrites,ORIGIN,add);
   const requiredTotals = {
     products: catalog.length,
     variants: catalog.reduce((count, product) => count + product.variants.length, 0),

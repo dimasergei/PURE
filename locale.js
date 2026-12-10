@@ -269,9 +269,11 @@
   let detectedCountry=typeof countrySeed==="string"&&/^[A-Z]{2}$/.test(countrySeed)?countrySeed:null;
   const suggested = () => detectedCountry==="CA" ? "CAD" : defaultCurrency;
   const savedCurrency = () => read("ap-currency-mode","auto")==="manual" && ["USD","CAD"].includes(read("ap-currency","")) ? read("ap-currency","") : null;
+  const requestedBrowseCurrency = document.querySelector('[data-public-catalog]') && new URLSearchParams(location.search).get('currency');
+  const browseCurrency = ["USD","CAD"].includes(requestedBrowseCurrency) ? requestedBrowseCurrency : null;
   let suggestedCurrency=suggested(), welcome=null;
   let preference=savedCurrency() ? "manual" : "auto";
-  let currency=marketCurrency || savedCurrency() || suggestedCurrency;
+  let currency=marketCurrency || savedCurrency() || browseCurrency || suggestedCurrency;
   let language = languages.includes(read("ap-language", "en")) ? read("ap-language", "en") : "en";
   let rateData = null, rateRequest = null, loadingRates = false, expiryTimer = 0;
   const listeners = new Set(), boundControls = new WeakSet();
@@ -370,8 +372,21 @@
       if(node.textContent!==text)node.textContent=text;
     }
   }
+  function refreshCatalogLinks(root){
+    const selector='.pure-item-card:not([data-shop-card]) a[href],.pure-catalog-vial-prices a[href]';
+    const nodes=root.querySelectorAll?.(selector) || [];
+    for(const link of nodes){
+      const path=link.getAttribute('href');
+      if(!/^\/(?:ca\/)?product\//.test(path))continue;
+      const target=(effectiveCurrency()==="CAD"?"/ca":"")+path.replace(/^\/ca\//,"/");
+      if(target!==path)link.setAttribute("href",target);
+    }
+    const form=root.querySelector?.('form[action="/shop/browse"] [name="currency"]');
+    if(form)form.value=effectiveCurrency();
+  }
   function refreshPrices(root=document){
     if(!document?.documentElement)return;
+    refreshCatalogLinks(root);
     document.documentElement.dataset.displayCurrency=effectiveCurrency();
     const countryOnly='[data-us-only],[data-non-us-only]';
     const updateVisibility=node=>{node.hidden=node.hasAttribute('data-us-only')?detectedCountry!=="US":detectedCountry==="US";};
@@ -449,6 +464,13 @@
     preference=next==="auto"?"auto":"manual";
     const selected=preference==="manual"?next:suggestedCurrency;
     write("ap-currency",selected);write("ap-currency-mode",preference);
+    if(document.querySelector('[data-public-catalog]') && selected!==currency){
+      const target=new URL(location.href);
+      target.searchParams.set('currency',selected);
+      target.searchParams.delete('page');
+      location.assign(target.href);
+      return;
+    }
     if(marketCurrency && selected!==marketCurrency){
       const link=document.querySelector('[data-market-offer="'+selected+'"]');
       if(link){location.assign(link.href);return;}
@@ -474,7 +496,7 @@
       }
       suggestedCurrency=suggested();
       currencies=supported;
-      if(preference==="auto")currency=marketCurrency || suggestedCurrency;
+      if(preference==="auto")currency=marketCurrency || browseCurrency || suggestedCurrency;
       notify("currency");
     }catch{updateControls();refreshPrices();}
   }

@@ -9,13 +9,13 @@ const {appendVialPriceComparison} = require('../scripts/publish-storefront-metad
 const pricing = require('../display-pricing.js');
 
 function assertVialPrices(guide) {
-  const money = new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol'});
+  const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol'});
   const table = guide.querySelector('table.pure-catalog-vial-prices');
   assert.equal(table.closest('details, [hidden]'), null);
   assert.match(table.caption.textContent, /per milligram/);
   const basis = guide.querySelector('#' + table.getAttribute('aria-describedby')).textContent;
   assert.match(basis, /retail price for one vial, before discounts and shipping/);
-  assert.doesNotMatch(basis, /\b(?:CAD|USD)\b|CA\$/);
+  assert.match(basis, /Prices in USD/);
   assert.match(basis, /mass on the vial label/);
   assert.match(basis, /assay result for the lot/);
   const rows = Array.from(table.tBodies[0].rows);
@@ -28,9 +28,9 @@ function assertVialPrices(guide) {
     const link = row.querySelector('th[scope="row"] a');
     assert.equal(link.getAttribute('href'), '/product/' + id + '?size=' + size);
     assert.equal(link.textContent, product.name + ', ' + mass + ' mg');
-    const cadPrice = Math.round(Math.round(variant.price * 100) * pricing.reference.usdToCad) / 100;
-    assert.equal(row.cells[1].textContent, money.format(cadPrice));
-    assert.equal(row.cells[2].textContent, money.format(cadPrice / mass));
+    const usdPrice = variant.price;
+    assert.equal(row.cells[1].textContent, money.format(usdPrice));
+    assert.equal(row.cells[2].textContent, money.format(usdPrice / mass));
     assert.equal(row.cells[2].querySelector('[data-price-divisor]').dataset.priceDivisor, String(mass));
     assert.equal(row.cells[1].querySelector('[data-usd-cents]').dataset.usdCents, String(Math.round(variant.price * 100)));
     assert.doesNotMatch(row.textContent, /CA\$/);
@@ -51,7 +51,7 @@ function assertVialPriceEligibility(doc) {
   appendVialPriceComparison(guide, [sample, blend]);
   assert.equal(guide.querySelectorAll('tbody tr').length, 1);
   assert.equal(guide.querySelector('tbody a').getAttribute('href'), '/product/bpc-157?size=1.5%20mg');
-  const expected = new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol'}).format(Math.round(1000 * pricing.reference.usdToCad) / 100 / 1.5);
+  const expected = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol'}).format(10 / 1.5);
   assert.equal(guide.querySelector('tbody tr').lastElementChild.textContent, expected);
 }
 
@@ -71,7 +71,7 @@ function assertPublishedShop() {
   assertVialPriceEligibility(doc);
   assert.ok(guide.querySelector('[data-catalog-shipping]').textContent.includes(site.shipping.freeThresholdLabel));
   assert.match(guide.querySelector('[data-catalog-currency]').textContent,/selected currency/);
-  assert.doesNotMatch(guide.textContent,/\b(?:USD|CAD)\b|CA\$/);
+  assert.match(guide.querySelector('[data-catalog-shipping]').textContent,/US\$104\.65 or CA\$149/);
   assert.match(guide.textContent, /same currency and exact total/);
   assert.match(guide.textContent, /Available payment methods appear at checkout/);
   for (const href of ['/buying-in-the-united-states', '/buying-in-canada', '/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {

@@ -70,7 +70,7 @@
  }
  // One card frame for rendered HTML, filtered search results and legacy cart surfaces.
  function renderProductCard(p, v, {image, price, group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass=''}) {
-  const url=href || '/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
+  const url=href || (typeof window!=='undefined' && window.AltaLocale?.effectiveCurrency==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
   const summary=url.split('#')[0]+'#reviews';
   group ||= p.category === 'supplies' ? 'Laboratory supplies' : p.premixed_blend ? 'Research blend' : 'Research compound';
   const label=groupUrl ? '<a class="product-type" href="'+esc(groupUrl)+'">'+esc(group)+'</a>' : '<span class="product-type">'+esc(group)+'</span>';
@@ -84,7 +84,7 @@
  function nativeCardAction(p,v,label) {
   const choose=p.variants.length>1;
   const disabled=p.variants.every(x=>x.stock_status && x.stock_status!=='in_stock');
-  const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
+  const url=(typeof window!=='undefined' && window.AltaLocale?.effectiveCurrency==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
   return `<div class="ap-catalog-actions"><a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a>
    <button type="button" class="ap-button ap-catalog-action" ${disabled?'disabled':''} data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc(label+' · '+p.name)}">${esc(label)}</button></div>`;
  }

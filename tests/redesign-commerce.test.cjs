@@ -76,7 +76,7 @@ function change(dom, selector, value, type = 'change') {
   const node = dom.window.document.querySelector(selector); node.value = value; node.dispatchEvent(new dom.window.Event(type, {bubbles: true})); return node;
 }
 
-test('all 45 catalog entries and 84 variants use current CAD markup without script execution', () => {
+test('all 45 catalog entries and 84 variants use current USD markup without script execution', () => {
   const dom = page('/shop');
   const {document} = dom.window;
   assert.equal(document.querySelectorAll('[data-shop-card]').length, 45);
@@ -149,12 +149,12 @@ test('product report panels contain current references for all strengths, includ
   dom.window.close();
 });
 
-test('bulk estimates use current bulk list prices and round Canadian unit prices before discounting', () => {
+test('primary static bulk estimates apply quantity discounts to the USD bulk list', () => {
   const dom = page('/product/bpc-157'); const variant = catalog.find(product => product.id === 'bpc-157').variants[0];
   for (const node of dom.window.document.querySelectorAll('[data-pure-bulk-estimate]')) {
     const units = Number(node.dataset.bulkUnits);
-    const gross = pricing.cadCents(Math.round(variant.bulk_price * 100)) * units;
-    assert.equal(node.textContent, pricing.formatCadCents((gross - quantityPricing.bulkDiscountCents(gross, units)) / units));
+    const gross = Math.round(variant.bulk_price * 100) * units;
+    assert.equal(node.textContent, pricing.formatUsdCents((gross - quantityPricing.bulkDiscountCents(gross, units)) / units, {currency:"USD"}));
   }
   assert.match(dom.window.document.querySelector('.bulk-table').textContent, /Regular cart purchases use the displayed retail unit price/);
   dom.window.close();
@@ -265,7 +265,7 @@ test('quick add respects the chosen card size and avoids the native card change 
   change(dom, selector, '30mg');
   const card = api.document.querySelector('[data-shop-card="retatrutide"]');
   const variant = catalog[0].variants.find(variant => variant.size === '30mg');
-  assert.equal(card.querySelector('.card-money').textContent, pricing.formatUsdCents(Math.round(variant.price * 100)));
+  assert.equal(card.querySelector('.card-money').textContent, pricing.formatUsdCents(Math.round(variant.price * 100),{currency:'CAD'}));
   assert.match(card.querySelector('.product-image').href, /size=30mg$/);
   card.querySelector('[data-quick-add]').click(); await tick();
   assert.deepEqual(JSON.parse(JSON.stringify(api.additions)), [{id: 'retatrutide', size: '30mg', qty: 1}]);
