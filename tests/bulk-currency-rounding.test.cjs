@@ -57,14 +57,14 @@ for(const country of ['CA','US'])test('bulk builder '+country+' totals equal nat
   assert.equal(f.w.localStorage.getItem('pp-cart'),cart);assert.ok(f.requests.every(([,method])=>method==='GET'));
  }finally{await f.close();}
 });
-test('late US location refresh updates native bulk totals without changing inputs, search or saved selections',async()=>{
- const f=await fixture('/volume-pricing',{country:'US',delayed:true});
+test('late Canadian location refresh updates initial USD bulk totals without changing inputs, search or saved selections',async()=>{
+ const f=await fixture('/volume-pricing',{country:'CA',delayed:true});
  try{
   const input=quantity(f,'tirzepatide',10,'10mg'),search=f.d.getElementById('ap-bulk-query');search.value='Tirzepatide';search.dispatchEvent(new f.w.Event('input',{bubbles:true}));
   const visibleInput=f.d.querySelector('[data-bulk-id="tirzepatide"]'),draft=f.w.localStorage.getItem('ap-bulk-draft-v2'),cart=f.w.localStorage.getItem('pp-cart');
-  summary(f,'CAD',[{id:'tirzepatide',size:'10mg',qty:10}]);
-  f.release();for(let i=0;i<4;i++)await settle();
   summary(f,'USD',[{id:'tirzepatide',size:'10mg',qty:10}]);
+  f.release();for(let i=0;i<4;i++)await settle();
+  summary(f,'CAD',[{id:'tirzepatide',size:'10mg',qty:10}]);
   assert.equal(f.d.getElementById('ap-bulk-query'),search);assert.equal(search.value,'Tirzepatide');
   assert.equal(f.d.querySelector('[data-bulk-id="tirzepatide"]'),visibleInput);assert.equal(visibleInput.value,'10');
   assert.equal(f.w.localStorage.getItem('ap-bulk-draft-v2'),draft);assert.equal(f.w.localStorage.getItem('pp-cart'),cart);
@@ -78,7 +78,7 @@ for(const country of ['CA','US'])test('homepage '+country+' bulk estimate uses c
   const tier=f.d.querySelector('[data-home-bulk-tier][value="10"]');tier.checked=true;tier.dispatchEvent(new f.w.Event('change',{bubbles:true}));
   const item=[{id:'retatrutide',size:'10mg',qty:10}],cad=expected(item,'CAD');
   assert.equal(cad.gross,112410);assert.equal(cad.net,56205);
-  assert.equal(f.d.querySelector('[data-home-bulk-estimate] del').textContent,regional(cad.gross,'CAD'));
+  assert.equal(f.d.querySelector('[data-home-bulk-estimate] del').textContent,regional(expected(item,'USD').gross,'USD'));
   f.release();for(let i=0;i<4;i++)await settle();
   const currency=country==='US'?'USD':'CAD',quote=expected(item,currency);
   assert.equal(f.d.querySelector('[data-home-bulk-estimate] del').textContent,regional(quote.gross,currency));

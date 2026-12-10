@@ -87,11 +87,11 @@
   const paymentOptions=(methods,selected)=>methods.map((m,i)=>'<label class="payment-option"><input type="radio" name="method" required value="'+esc(m.id)+'" '+((selected?m.id===selected:i===0)?'checked':'')+'>'+esc(methodLabel(m))+'</label>').join('');
   function renderPayment(data) {
     document.querySelector('main h1').textContent='Monthly invoice';
-    root.innerHTML='<h2>'+esc(data.reference||'Invoice')+'</h2>'+line('Invoice total',money(data.total_cents,data.currency),'total');
+    root.innerHTML='<h2>'+esc(data.reference||'Invoice')+'</h2>'+line('Invoice total ('+data.currency+')',money(data.total_cents,data.currency),'total');
     if(data.closed) {root.insertAdjacentHTML('beforeend',link('/account/purchases?id='+encodeURIComponent(data.id),'View order'));return;}
     if(data.transfer){
       const t=data.transfer;
-      root.insertAdjacentHTML('beforeend','<h2>Interac e-Transfer</h2>'+line('Amount to send',money(t.amount_cents,t.currency))+line('Payee',t.payee)+line('Reference',t.reference)+'<p class="transfer-instructions">'+esc(t.instructions)+'</p>');return;
+      root.insertAdjacentHTML('beforeend','<h2>Interac e-Transfer</h2>'+line('Amount to send ('+t.currency+')',money(t.amount_cents,t.currency))+line('Payee',t.payee)+line('Reference',t.reference)+'<p class="transfer-instructions">'+esc(t.instructions)+'</p>');return;
     }
     if(data.payment_path){location.assign(data.payment_path);return;}
     const form=document.createElement('form');
@@ -115,7 +115,7 @@
           (plan.status==='completed'&&!hasUnfinishedTerm()?link('/subscribe-and-save','Start another plan'):'')
         : (plan.status==='canceled'?'':action('edit','Change plan')+(active?action('skip','Skip next month')+action('pause','Pause'):action('resume','Resume'))+action('cancel','Cancel plan'));
       return '<article data-id="'+esc(plan.id)+'"><h2>'+esc(s.kind==='builder'?'Subscribe & Save':'Monthly product order')+' · '+esc(plan.status)+'</h2>'+
-        '<p>'+esc(s.request.items.map(x=>x.qty+' × '+x.name+' '+x.size).join(', '))+'</p>'+line('Monthly total',money(s.total_cents,s.pricing.currency||'USD'))+
+        '<p>'+esc(s.request.items.map(x=>x.qty+' × '+x.name+' '+x.size).join(', '))+'</p>'+line('Monthly total ('+(s.pricing.currency||'USD')+')',money(s.total_cents,s.pricing.currency||'USD'))+
         (threeDelivery?line('Deliveries completed',plan.delivered_count+' of 3'):'')+
         (active&&plan.next_due_at?line('Next invoice',when(plan.next_due_at)):'')+(plan.pause_reason?'<p>'+esc(plan.pause_reason)+'</p>':'')+
         '<div class="actions">'+link('/account/purchases?id='+encodeURIComponent(plan.invoice_id),'Latest order')+
