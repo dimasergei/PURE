@@ -8,7 +8,7 @@ const {JSDOM} = require('jsdom');
 const client = fs.readFileSync(path.join(__dirname, '../redesign/client/ambient-motion.js'), 'utf8');
 
 function fixture(t, {reduced = false, fine = true, failObserver = false} = {}) {
-  const dom = new JSDOM('<!doctype html><body class="pure-integrated-design"><main><section class="hero"><h1>Primary title stays visible</h1><button data-pure-motion-toggle>Pause</button></section><section class="home-section"><header class="section-title"><h2 id="above">Visible supporting title</h2><h2 id="below">Read  the <em>available</em> evidence.</h2><h2 id="linked"><a href="/coas">Read the evidence</a></h2></header></section><article class="shop-card"><a href="/shop">Product</a><button id="add">Add item</button></article></main></body>', {runScripts:'outside-only',pretendToBeVisual:true,url:'https://pure.example.test/'});
+  const dom = new JSDOM('<!doctype html><body class="pure-integrated-design"><main><section class="hero"><h1>Primary title stays visible</h1></section><section class="home-section"><header class="section-title"><h2 id="above">Visible supporting title</h2><h2 id="below">Read  the <em>available</em> evidence.</h2><h2 id="linked"><a href="/coas">Read the evidence</a></h2></header></section><article class="shop-card"><a href="/shop">Product</a><button id="add">Add item</button></article></main></body>', {runScripts:'outside-only',pretendToBeVisual:true,url:'https://pure.example.test/'});
   t.after(() => dom.window.close());
   const w = dom.window, d = w.document, listeners = {};
   Object.defineProperty(w, 'innerHeight', {value:800});
@@ -37,6 +37,27 @@ test('only offscreen supporting headings animate and word wrapping retains exact
   assert.equal(d.querySelector('#below em').textContent,'available');
   assert.equal(d.querySelectorAll('#below .pure-heading-word').length,4);
   assert.equal(d.querySelectorAll('#linked .pure-heading-word').length,0,'interactive heading content is untouched');
+});
+
+test('narrow screens and touch devices fade intact headings without stacking a second reveal', async t => {
+  for (const [width, fine] of [[320,true],[390,false],[768,true],[1024,false]]) await t.test(String(width), st => {
+    const {w,d,io}=fixture(st,{fine});
+    Object.defineProperty(w,'innerWidth',{value:width});
+    const heading=d.getElementById('below'), original=heading.innerHTML;
+    io.callback([{target:heading,isIntersecting:true}]);
+    assert.equal(heading.innerHTML,original);
+    assert.equal(heading.hasAttribute('data-pure-words'),false);
+    assert.equal(heading.classList.contains('pure-heading-enter'),true);
+    assert.equal(io.items.has(heading),false);
+    w.dispatchEvent(new w.Event('beforeprint'));
+    assert.equal(heading.classList.contains('pure-heading-enter'),false);
+    for (const state of ['pure-reveal-pending','pure-reveal-visible']) {
+      heading.parentElement.className='section-title '+state;
+      io.callback([{target:heading,isIntersecting:true}]);
+      assert.equal(heading.classList.contains('pure-heading-enter'),false);
+      assert.equal(heading.innerHTML,original);
+    }
+  });
 });
 
 test('observer failures and reduced motion retain the original readable heading markup', async t => {

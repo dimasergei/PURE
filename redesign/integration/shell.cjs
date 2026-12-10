@@ -5,10 +5,10 @@ const {site} = require('../../config/site.ts');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home"><span class="pure-site-mark" aria-hidden="true"><i></i><i></i><i></i></span><img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
 const groups = [
-  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Bulk ordering']]],
-  ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','Questions & answers']]],
-  ['Evidence', [['/coas','Testing & reports'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
-  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','Your account']]],
+  ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale']]],
+  ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
+  ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
+  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
 ];
 
 function megaColumn(title, links) {
@@ -21,13 +21,13 @@ function shopMenu() {
     ['/shop/cellular-research','Cellular research','NAD+, MOTS-C, SS-31 and more','b68cb8d61d1fad0c.webp'],
     ['/shop/neuroscience-research','Neuroscience','Selank, Semax and related materials','3c788ab823f5f876.webp']
   ])}${megaColumn('Collections',[
-    ['/shop/research-peptides','Research peptides'],['/shop/blends','Research blends'],
+    ['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],
     ['/shop/growth-hormone-research','Growth hormone research'],['/shop/endocrine-research','Endocrine research'],
     ['/skin-research','Skin research'],['/shop/supplies','Laboratory supplies'],['/collection-directory','Collection directory']
   ])}${megaColumn('Ordering',[
-    ['/shop','All products'],['/volume-pricing','Volume pricing'],['/bulk-orders','Bulk ordering'],
+    ['/shop','All products'],['/volume-pricing','Volume Pricing'],['/bulk-orders','Wholesale'],
     ['/subscribe-and-save','Subscription'],['/partner-program','Partner program'],['/local','Waterloo pickup & delivery'],
-    ['/coas','Testing & reports'],['/contact','Contact PURE']
+    ['/coas','Lab Results'],['/contact','Contact']
   ])}<a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/c3742c5dd04a786d.webp" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>`;
 }
 function resourceMenu() {
@@ -48,14 +48,19 @@ function header(route, mainId = 'view') {
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
         <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false">⌄</button>
           <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
+        <a href="/shop/research-peptides"${current('/shop/research-peptides')}>Research Peptides</a>
+        <a href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
+        <a href="/coas"${current('/coas')}>Lab Results</a>
+        <a href="/bulk-orders"${current('/bulk-orders')}>Wholesale</a>
         <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false">⌄</button>
           <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${resourceMenu()}</div></div>
-        <a href="/coas"${current('/coas')}>Testing</a><a href="/bulk-orders"${current('/bulk-orders')}>Bulk ordering</a><a href="/local"${current('/local')}>Local service</a>
+        <a href="/faq"${current('/faq')}>FAQ</a>
+        <a href="/contact"${current('/contact')}>Contact</a>
       </nav>
       <div class="pure-site-actions">
         <a class="pure-site-shop-all" href="/shop">Shop all</a>
         <button type="button" class="pure-site-icon" data-pure-search-toggle aria-label="Search PURE" aria-controls="pure-site-search" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
-        <a class="pure-site-icon pure-site-account" href="/my-account" aria-label="Your account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></a>
+        <a class="pure-site-icon pure-site-account" href="/my-account" aria-label="My account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></a>
         <a class="pure-site-icon pure-site-cart" href="/cart" aria-label="Your shopping cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l1 15H3L4 7Z"/><path d="M8 8V5a4 4 0 0 1 8 0v3"/></svg><span id="cart-count" aria-hidden="true">0</span></a>
       </div>
       <section id="pure-site-search" class="pure-site-search" aria-labelledby="pure-site-search-label" hidden>

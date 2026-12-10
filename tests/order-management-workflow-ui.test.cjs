@@ -307,3 +307,16 @@ test('an action refresh finishing before the queued close event keeps the order 
  dialog.dispatchEvent(new ctx.w.Event('close'));
  assert.equal(dialog.open,false);
 });
+
+test('an uncertain card cancellation shows a hold and never implies a refund or wallet payment',async t=>{
+ const f=fixture('accepted',{card_gateway:true,card_reversals:true,card_attempt:{state:'unknown'}});
+ const ctx=await setup(t,f,()=>{
+  f.detail.order.cancellation_status='pending';
+  return {status:'accepted',cancellation_status:'pending',payment_state:'cancellation_pending'};
+ });
+ await ctx.button('Cancel unpaid order').onclick();
+ assert.match(ctx.w.document.querySelector('dialog [data-unified-message]').textContent,/Cancellation requested/);
+ assert.ok(ctx.button('Check cancellation'));
+ assert.doesNotMatch(ctx.w.document.querySelector('dialog').textContent,/wallet authorization|order canceled/i);
+ assert.equal(ctx.button('Issue full card refund'),undefined);
+});

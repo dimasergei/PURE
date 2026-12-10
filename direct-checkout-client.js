@@ -4,14 +4,16 @@
  const money=(v,c='USD',currencyDisplay='symbol')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c,currencyDisplay:c==='CAD'?'narrowSymbol':currencyDisplay}).format(v/100);
  const checkoutMoney=(v,c)=>money(v,c,'symbol');
  const visitorCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
- const expectedCurrency=method=>paymentKind(method)==='interac'?'CAD':visitorCurrency();
+ const usdNetwork=method=>method?.currency==='USD'&&paymentKind(method)==='crypto'&&method.sale_scope!=='membership'?usdcNetwork(method.native_provider):null;
+ const expectedCurrency=method=>usdNetwork(method)?'USD':paymentKind(method)==='interac'?'CAD':visitorCurrency();
  const currencyLabel=currency=>currency==='USD'?'USD':'';
  const displayCurrency=q=>q?.currency==='CAD'||q?.currency==='USD'?q.currency:visitorCurrency();
- function displayMoney(value,quote,{fromUsd=false}={}){
+ function displayMoney(value,quote,{fromUsd=false,method}={}){
   if(!Number.isSafeInteger(value))return 'Calculating…';
   const currency=displayCurrency(quote);
   // A stale USD quote must not turn into an apparently payable Canadian total.
-  if(quote?.currency==='USD'&&visitorCurrency()!=='USD')return 'Calculating…';
+  if(quote?.currency==='USD'&&visitorCurrency()!=='USD'&&!usdNetwork(method))return 'Calculating…';
+  if(usdNetwork(method)&&currency!=='USD')return 'Calculating…';
   const source=fromUsd?'USD':quote?.currency||currency;
   if(currency===source)return checkoutMoney(value,currency);
   if(currency==='CAD'&&source==='USD'){
@@ -21,9 +23,16 @@
   }
   return 'Calculating…';
  }
- const paymentDisclosure=q=>q?.currency==='USD'&&visitorCurrency()!=='USD'
-  ?'Your payment currency could not be verified. Refresh checkout before continuing.':'';
- const confirmationMoney=q=>displayMoney(q.total_cents,q);
+ const usdcAmount=cents=>(cents/100).toFixed(2)+' USDC';
+ function paymentDisclosure(q,method){
+  const network=usdNetwork(method);
+  if(network&&q?.currency==='USD'&&Number.isSafeInteger(q.total_cents)&&q.total_cents>0)
+   return 'Pay '+usdcAmount(q.total_cents)+' on '+network.label+'. Prices are in USD. Wallet network fees are separate.';
+  return q?.currency==='USD'&&visitorCurrency()!=='USD'&&!network
+   ?'Your payment currency could not be verified. Refresh checkout before continuing.':'';
+ }
+ const confirmationMoney=(q,method)=>usdNetwork(method)&&q.currency==='USD'&&Number.isSafeInteger(q.total_cents)
+  ?usdcAmount(q.total_cents):displayMoney(q.total_cents,q,{method});
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const USDC_NETWORKS={polygon_usdc:{label:'Polygon',gas:'POL'},base_usdc:{label:'Base',gas:'ETH'},ethereum_usdc:{label:'Ethereum',gas:'ETH'}};
  const usdcNetwork=provider=>Object.hasOwn(USDC_NETWORKS,provider)?USDC_NETWORKS[provider]:null;
@@ -59,7 +68,11 @@
   ]);
   return amounts(previous)===amounts(current);
  }
- function methodForVisit(method){return !!paymentKind(method)&&(visitorCurrency()==='USD'||paymentKind(method)==='interac'||method.native_provider==='pure_gateway');}
+ function methodForVisit(method){
+  const kind=paymentKind(method);
+  if(kind==='crypto')return !!usdNetwork(method);
+  return !!kind&&(visitorCurrency()==='USD'||kind==='interac'||method.native_provider==='pure_gateway');
+ }
  function methodAvailable(method,country){return methodForVisit(method)&&method.active!==false&&Array.isArray(method.countries)&&method.countries.includes(country);}
  function directCryptoDescription(method,count,bulk){
   const network=usdcNetwork(method?.native_provider);
@@ -70,7 +83,7 @@
   return 'Pay USDC directly '+destination+' with a compatible browser wallet. You need '+gas+'; verify the exact authorization before signing. Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees are excluded.';
  }
  function directPaymentRows(methods,bulk){
-  return ['card',...(visitorCurrency()==='USD'?['crypto']:[]),...(methods.some(item=>paymentKind(item)==='interac')?['interac']:[])].map(kind=>{
+  return ['card',...(visitorCurrency()==='USD'||methods.some(usdNetwork)?['crypto']:[]),...(methods.some(item=>paymentKind(item)==='interac')?['interac']:[])].map(kind=>{
    const matching=methods.filter(item=>paymentKind(item)===kind),method=matching[0],isCrypto=kind==='crypto';
    const copy=kind==='interac'?interacNote:kind==='card'?'Secure card-to-crypto checkout. The provider displays fees, conversion rate and final charge before you pay. Cards and digital wallets depend on country, device and eligibility.':directCryptoDescription(method,matching.length,bulk);
    const picker=isCrypto&&matching.length>1?'<label data-dc-crypto-networks hidden>USDC network<select data-dc-crypto-network disabled></select></label>':'';
@@ -87,6 +100,7 @@
  async function openHostedPayment(auth,invoice,amount,currency,method,billing={},guest=false){
   const kind=paymentKind(method);if(!kind)throw Error('This payment route is unavailable for a new order.');
   if(kind==='interac')throw Error('Use the Interac receiving details in My Orders to complete your payment.');
+  if(kind==='crypto'&&(!usdNetwork(method)||currency!=='USD'))throw Error('Verify the USDC network and USD total before continuing.');
   if(kind==='crypto')return{url:'/pay.html?invoice='+encodeURIComponent(invoice)+(guest?'&guest=1':'')};
   const session=guest?null:await auth.auth.getSession(),token=session?.data?.session?.access_token;
   if(!guest&&!token)throw Error('Sign in again to pay your saved order.');
@@ -99,6 +113,8 @@
   let payment;try{payment=await response.json();}catch{throw Error('Payment status could not be verified. Do not create a second order.');}
   if(!response.ok)throw Error(payment.error||'The provider could not confirm a payment link. Check your saved order before retrying.');
   if(payment.state==='paid')return{paid:true};
+  if(method.native_provider==='pure_gateway'&&payment.state==='unknown')
+   throw Error(guest?'The card page did not open. Do not pay again. Contact support@getpurelabs.com with your order reference.':'The card page did not open. Do not pay again. Open your saved order to check its status or request cancellation.');
   if(payment.state!=='redirected'||!payment.redirect_url)throw Error('The payment link needs review. No second payment link will be created automatically.');
   if(method.native_provider==='pure_gateway')return{url:gatewayPaymentUrl(payment.redirect_url,method.gateway_origin)};
   let url;try{url=new URL(payment.redirect_url);}catch{throw Error('The provider returned an invalid payment destination.');}
@@ -109,7 +125,7 @@
   return{url:url.href};
  }
  function link(label,url){const a=node('a',label);a.href=url;a.className='ap-button ap-button-secondary';return a;}
- function summary(q,kind){const box=node('section');box.className='dc-review-summary';box.append(node('span','ORDER TOTAL'+(currencyLabel(displayCurrency(q))?' · USD':'')));const totals=node('div');totals.className='dc-totals';
+ function summary(q,kind,method){const box=node('section');box.className='dc-review-summary';box.append(node('span','ORDER TOTAL'+(currencyLabel(displayCurrency(q))?' · USD':'')));const totals=node('div');totals.className='dc-totals';
   const rows=[['Subtotal',q.subtotal_cents]];
   if(q.pricing?.bulk_unit_count&&q.pricing.quantity_discount_cents>0)rows.push(['Bulk savings',-q.pricing.quantity_discount_cents]);
   if(q.pricing?.discount_source==='member_stack')rows.push(['Member Stack savings ('+(q.pricing.lines?.[0]?.discount_bps===2000?'20%':'40%')+')',-q.pricing.discount_cents]);
@@ -118,8 +134,8 @@
   if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
   const cadEstimate=false,totalLabel=displayCurrency(q)==='USD'?'Total (USD)':'Total';
   rows.push(['Delivery',q.shipping_cents],['Tax',q.tax_cents],['Points redeemed',-q.points_redeemed],['Store credit',-q.credit_redeemed_cents],[totalLabel,q.total_cents]);
-  for(const [label,value] of rows){if(!value&&['Points redeemed','Store credit'].includes(label))continue;const total=label===totalLabel,row=node('div');row.className='dc-total-row'+(total?' dc-due':'');if(total&&cadEstimate)row.dataset.dcCadEstimate='';row.append(node('span',label),node('strong',displayMoney(value,q,{total})));totals.append(row);}
-  box.append(totals);const disclosure=paymentDisclosure(q);if(disclosure)box.append(node('p',disclosure));if(kind==='interac')box.append(node('p','Send the total above by Interac using the receiving details shown after you place your order.'));if(q.pricing?.crypto_discount_suppressed_for_balance)box.append(node('p','The extra 5% Crypto discount requires a remaining Crypto payment. Your selected account balance covers the discounted total, so the Crypto discount is removed. Any applied coupon is kept.'));if(q.pricing?.discount_source==='coupon_crypto')box.append(node('p','Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.'));if(q.pricing?.shipping_note)box.append(node('p',q.pricing.shipping_note));return box;
+  for(const [label,value] of rows){if(!value&&['Points redeemed','Store credit'].includes(label))continue;const total=label===totalLabel,row=node('div');row.className='dc-total-row'+(total?' dc-due':'');if(total&&cadEstimate)row.dataset.dcCadEstimate='';row.append(node('span',label),node('strong',displayMoney(value,q,{total,method})));totals.append(row);}
+  box.append(totals);const disclosure=paymentDisclosure(q,method);if(disclosure)box.append(node('p',disclosure));if(kind==='interac')box.append(node('p','Send the total above by Interac using the receiving details shown after you place your order.'));if(q.pricing?.crypto_discount_suppressed_for_balance)box.append(node('p','The extra 5% Crypto discount requires a remaining Crypto payment. Your selected account balance covers the discounted total, so the Crypto discount is removed. Any applied coupon is kept.'));if(q.pricing?.discount_source==='coupon_crypto')box.append(node('p','Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.'));if(q.pricing?.shipping_note)box.append(node('p',q.pricing.shipping_note));return box;
  }
  function cartSummary(cart){const box=node('aside');box.className='dc-summary';box.setAttribute('aria-label','Order summary');box.append(node('h2','Your order'));
   for(const item of cart){const row=node('div');row.className='dc-cart-item';const img=node('img');img.src=window.AltaStore.image(window.AltaStore.product(item.id),item.size);img.alt='';row.append(img);const label=node('div');label.append(node('strong',item.name),node('small',item.size+' · Qty '+item.qty));const price=node('strong','Calculating…');price.dataset.dcLinePrice=JSON.stringify([item.id,item.size]);row.append(label,price);box.append(row);}
@@ -162,7 +178,7 @@
    root.innerHTML='<div class="dc-topline"><a href="'+(stack?'/account/membership#member-stack':bulk?'/bulk-orders':'/shop')+'">← '+(stack?'Back to Member Stack':bulk?'Back to bulk orders':'Continue shopping')+'</a><a href="/account/purchases">My orders</a></div><header class="dc-heading"><h1>'+(stack?'Member Stack checkout':bulk?'Bulk checkout':'Checkout')+'</h1><p class="dc-steps">Your details &nbsp; / &nbsp; Review order &nbsp; / &nbsp; Payment</p></header>';document.title=(stack?'Member Stack Checkout':bulk?'Bulk Checkout':'Checkout')+' | PURE';
    if(!cart.length){root.append(node('p',bulk?'Your bulk order is empty.':'Your cart is empty.'),link(bulk?'Build a bulk order':'Shop products',bulk?'/bulk-orders':'/shop'));return;}
    await window.AltaLocale?.countryReady;
-   const methods=data.methods.filter(method=>(method.sale_scope==='both'||method.sale_scope==='goods')&&methodForVisit(method)&&(!stack||['card','crypto'].includes(paymentKind(method))));
+   const methods=data.methods.filter(method=>(method.sale_scope==='both'||method.sale_scope==='goods')&&methodForVisit(method)&&(!stack||paymentKind(method)==='card'||visitorCurrency()==='USD'&&paymentKind(method)==='crypto'));
    const profile=user?.user_metadata?.alta_profile||{},address=profile.shipping||{};
    const form=node('form');form.className='ap-form dc-form';form.dataset.bulkOrder=String(bulk);form.dataset.expressBulk=String(bulk);form.dataset.memberStack=String(stack);
    form.innerHTML=`<section class="dc-section"><span class="dc-kicker">01 · Delivery details</span><h2>Where should we send your order?</h2><p>Free standard shipping from <span data-cad-cents="14900" data-price-trim-whole="true">$149</span> after discounts. See the shipping policy for eligibility. <a href="/account/profile">Manage saved details</a></p><div class="dc-fields"><label>Full name<input name="name" autocomplete="shipping name" maxlength="120" required value="${esc(address.name||user?.user_metadata?.full_name||'')}"></label><label>Laboratory / organization (optional)<input name="organization" maxlength="180" autocomplete="shipping organization" value="${esc(address.organization||profile.organization||'')}"></label><label>Street address<input name="line1" autocomplete="shipping address-line1" required minlength="3" maxlength="180" value="${esc(address.line1||'')}"></label><label>Apartment, suite, etc. (optional)<input name="line2" autocomplete="shipping address-line2" maxlength="180" value="${esc(address.line2||'')}"></label><div class="ap-form-row"><label>City<input name="city" required minlength="2" maxlength="80" autocomplete="shipping address-level2" value="${esc(address.city||'')}"></label><label>State<input name="region" required maxlength="80" autocomplete="shipping address-level1" value="${esc(address.region||'')}"></label></div><div class="ap-form-row"><label>ZIP code<input name="postal_code" required minlength="2" maxlength="20" autocomplete="shipping postal-code" value="${esc(address.postal_code||'')}"></label><label>Country<select name="country" autocomplete="shipping country"><option value="US">United States</option></select></label></div><p class="dc-note"><a href="/shipping-policy.html">See delivery estimates and shipping details</a></p></div></section><section class="dc-section"><span class="dc-kicker">02 · Payment</span><h2>Choose how to pay</h2><p>Review the total before placing your order.</p>${directPaymentRows(methods,bulk)}</section><section class="dc-section"><span class="dc-kicker">03 · Review</span><h2>Finish your order</h2><div class="dc-coupon"><label>Coupon code (optional)<input name="coupon" maxlength="40" placeholder="Enter code" autocomplete="off"></label><div class="ap-actions"><button type="button" class="ap-button ap-button-secondary" data-dc-apply-coupon>Apply</button><button type="button" class="ap-button ap-button-secondary" data-dc-remove-coupon hidden>Remove</button></div><p data-dc-coupon-status role="status" aria-live="polite"></p></div><details class="dc-rewards"><summary>Use points or store credit</summary><p class="dc-note">Available: ${Math.max(0,data.balances.points)} points · ${money(data.balances.credit_cents)} store credit.</p><div class="ap-form-row"><label>Points to use<input name="points" type="number" min="0" step="1" max="${Math.max(0,data.balances.points)}" value="0"></label><label>Store credit ($)<input name="credit" type="number" min="0" step="0.01" max="${(data.balances.credit_cents/100).toFixed(2)}" value="0"></label></div><p class="dc-note" data-dc-balance-note>100 points = $1; minimum 100 points. Points apply to merchandise; credit can also cover delivery.</p></details><div class="dc-fields"><label>Order note (optional)<textarea name="note" rows="2" maxlength="1000"></textarea></label><label class="ap-checkbox-label"><input name="research_use" type="checkbox" required> I am 21 or older. Products are for controlled laboratory research only, not human or animal use.</label><label class="ap-checkbox-label"><input name="consent" type="checkbox" required><span>I agree to the <a href="/commercial-terms.html" target="_blank" rel="noopener">checkout terms</a>, <a href="/shipping-policy.html" target="_blank" rel="noopener">shipping policy</a> and <a href="/refund-policy.html" target="_blank" rel="noopener">refund policy</a>.</span></label><button type="submit" class="ap-button">Review order total →</button></div></section>`;
@@ -183,7 +199,7 @@
    const cryptoMethods=methods.filter(method=>paymentKind(method)==='crypto');
    function syncBalances(){
     const interac=paymentKind(methods.find(m=>m.id===form.querySelector('[name=method_id]:checked')?.value))==='interac',cad=expectedCurrency(methods.find(m=>m.id===form.querySelector('[name=method_id]:checked')?.value))==='CAD';
-    if(expectedCurrency(methods.find(m=>m.id===form.querySelector('[name=method_id]:checked')?.value))!=='CAD')delete form.dataset.fxQuote;
+    if(cad)delete form.dataset.shippingFxQuote;else delete form.dataset.fxQuote;
     for(const name of ['points','credit']){const input=form.elements[name];if(cad)input.value='0';input.disabled=cad;input.dataset.unavailable=String(cad);}
     form.querySelector('.dc-rewards').hidden=cad;
     form.querySelector('[data-dc-balance-note]').textContent=cad?'Points and store credit are unavailable for this payment.':'100 points = $1; minimum 100 points. Points apply to merchandise; credit can also cover delivery.';
@@ -271,13 +287,14 @@
      const selected=methods.find(m=>m.id===request.method_id),kind=paymentKind(selected);
      if(!methodAvailable(selected,request.address.country))throw Error('This payment method is unavailable for your destination.');
      body={...request,id:requestId,action:'quote',...(form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{}),...(form.dataset.shippingFxQuote?{shipping_fx_quote:form.dataset.shippingFxQuote}:{})};let q=await api(auth,body);
+     if(kind==='crypto'&&q.method_id!=null&&q.method_id!==selected.id)throw Error('Verify the selected USDC network before continuing.');
      if(q.currency!==expectedCurrency(selected))throw Error('Your payment currency could not be verified. Refresh checkout before continuing.');
      if(expectedCurrency(selected)==='CAD'&&!validCadQuote(q))throw Error('Your total could not be verified. Refresh checkout before placing the order.');
      if(bulk&&(!q.quote||typeof q.quote!=='string'||q.currency!==expectedCurrency(selected)||q.request_only===true||bulkTotals.some(key=>!Number.isSafeInteger(q[key])||q[key]<0)))throw Error('Your order total could not be verified. Try placing your order again.');
      if(q.currency==='CAD'){body.fx_quote=q.fx_quote;form.dataset.fxQuote=q.fx_quote;}
      else if(q.shipping_fx_quote){body.shipping_fx_quote=q.shipping_fx_quote;form.dataset.shippingFxQuote=q.shipping_fx_quote;}
      window.ReadinessUI.syncCheckoutPrices?.(form,aside,cart,data,q);
-     estimate.hidden=true;review.replaceChildren(summary(q,kind));
+     estimate.hidden=true;review.replaceChildren(summary(q,kind,selected));
      const place=bulk?button:node('button',kind==='interac'?'Place order · '+checkoutMoney(q.total_cents,'CAD'):q.total_cents===0?'Place order using account balance':kind==='card'?'Place order & pay by card':'Place order & pay with crypto');
      if(!bulk){
       review.scrollIntoView({behavior:'auto',block:'nearest'});status.textContent=kind==='interac'?'Place your order to see the Interac payment details.':'Review the final total, then place your order.';
@@ -294,13 +311,16 @@
         const changed=['subtotal_cents','discount_cents','shipping_cents','tax_cents','total_cents'].some(key=>refreshed[key]!==q[key])||refreshed.pricing.fx_ppm!==q.pricing.fx_ppm;
         q=refreshed;body.fx_quote=q.fx_quote;form.dataset.fxQuote=q.fx_quote;
         window.ReadinessUI.syncCheckoutPrices?.(form,aside,cart,data,q);
-        review.querySelector('.dc-review-summary').replaceWith(summary(q,kind));place.textContent='Place order · '+checkoutMoney(q.total_cents,'CAD');
+        review.querySelector('.dc-review-summary').replaceWith(summary(q,kind,selected));place.textContent='Place order · '+checkoutMoney(q.total_cents,'CAD');
         if(changed){
          status.textContent='Your price has updated. Review the total above, then choose Place order to continue.';
          place.disabled=false;unlock();return;
         }
        }
        savedOrder=body.id;const result=await api(auth,{...body,action:'place',quote:q.quote});if(result.id!==savedOrder)throw Error('The saved order reference could not be verified.');
+       if(kind==='crypto'&&(result.currency!=null&&result.currency!=='USD'||result.total_cents!=null&&result.total_cents!==q.total_cents||
+          result.method_id!=null&&result.method_id!==selected.id||result.request_only===true||result.manual_transfer===true))
+        throw Error('The saved order does not match the USDC quote. Check its status before trying again.');
        if(kind==='interac'&&(result.currency!=='CAD'||result.manual_transfer!==true||result.total_cents!==q.total_cents||result.request_only===true||result.status!=='accepted'&&!(result.replayed===true&&['paid','processing','shipped','delivered','void','refunded'].includes(result.status))))throw Error('The Interac order could not be verified. Check its status before trying again.');
        window.PurePurchase?.begin(result.id, body.coupon);
        let next='/account/purchases?id='+encodeURIComponent(result.id);
@@ -329,7 +349,7 @@
      const previous=reviewedQuote||visibleEstimate;
      reviewedQuote=q;
      if(!sameBulkQuote(previous,q)){
-      place.textContent='Place order · '+confirmationMoney(q);
+      place.textContent='Place order · '+confirmationMoney(q,selected);
       status.textContent=previous?'Your '+(kind==='interac'?'price':'order total')+' has updated. Review the total above, then choose Place order to continue.':'Review the total above, then choose Place order to continue.';
       review.scrollIntoView({behavior:'auto',block:'nearest'});
       return;
@@ -470,7 +490,7 @@
      if(m.payment_url)actions.append(link('Pay securely',m.payment_url));
      else{actions.append(node('p',m.label+' · '+m.payee));const i=node('pre',m.instructions);i.style.whiteSpace='pre-wrap';actions.append(i);}
     }else if(r.status==='accepted'&&!r.cancellation_status&&!r.payable)actions.append(node('p','Payment unavailable. Contact support or cancel this unpaid order.'));
-    if(r.cancellation_status==='pending')actions.append(node('p','Cancellation requested. Do not send payment. We will finish canceling automatically once the wallet authorization expires and we confirm no payment arrived.'));
+    if(r.cancellation_status==='pending')actions.append(node('p',r.card_cancellation_pending?'Cancellation requested. Do not send payment. Your order is on hold while we check the card payment. Contact support@getpurelabs.com with your order number if you need help.':'Cancellation requested. Do not send payment. We will finish canceling automatically once the wallet authorization expires and we confirm no payment arrived.'));
     if(r.cancellation_status==='review')actions.append(node('p','A crypto payment arrived after cancellation was requested. Your order is on hold. Contact support@getpurelabs.com with this order number so we can review the payment.'));
     if(r.checkout_version&&r.status==='accepted'&&r.cancellation_status!=='review'){
      const cancel=node('button',r.cancellation_status==='pending'?'Check cancellation':'Cancel order'),out=node('p');cancel.type='button';cancel.className='ap-button ap-button-secondary';out.setAttribute('role','status');out.className='dc-cancel-feedback';

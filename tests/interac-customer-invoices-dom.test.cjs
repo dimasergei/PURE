@@ -151,9 +151,9 @@ test('account overview omits summary and shortcut tiles while retaining orders, 
 test('payment options advertise direct CAD checkout without publishing receiving details',async()=>{
  const dom=new JSDOM('<main id="payment-options-live"></main>',{url:'https://getpurelabs.test/payment-options.html',runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window;
  try{
-  w.fetch=async()=>({ok:true,json:async()=>({payment_options:[{key:'card',name:'Card',status:'available',method_id:'card'},{key:'interac',name:'Interac e-Transfer',status:'available',method_id:'interac',description:'Pay in CAD by Interac e-Transfer.',...receiver}]})});
+  w.fetch=async()=>({ok:true,json:async()=>({methods:[{id:'card',currency:'CAD'},{id:'base',currency:'USD'}],payment_options:[{key:'card',name:'Card',status:'available',method_id:'card'},{key:'crypto',name:'Crypto',status:'available',method_id:'base'},{key:'interac',name:'Interac e-Transfer',status:'available',method_id:'interac',description:'Pay in CAD by Interac e-Transfer.',...receiver}]})});
   w.eval(fs.readFileSync('checkout-payment-options.js','utf8'));await new Promise(resolve=>setTimeout(resolve,15));
-  const root=w.document.getElementById('payment-options-live');assert.match(root.textContent,/Card or Crypto in USD/);assert.match(root.textContent,/Canadian shipping address/);
+  const root=w.document.getElementById('payment-options-live');assert.match(root.textContent,/Card payments are in CAD\. USDC payments are quoted in USD\./);assert.match(root.textContent,/Canadian shipping address/);
   assert.match(root.textContent,/Interac e-Transfer \(CAD\)/);assert.equal(root.querySelector('a[href="/checkout?method=interac"]').textContent,'CONTINUE TO CHECKOUT');
   assert.doesNotMatch(root.textContent,/PURE Fixture Receiver|fixture-receiver@example\.test/);
  }finally{dom.window.close();}

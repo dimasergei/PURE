@@ -538,3 +538,80 @@ test('CAD card payments preserve currency across creation, settlement, recovery 
  assert.equal(require('../lib/guest-checkout').methodAllowed({sale_scope:'goods',native_provider:'pure_gateway',currency:'CAD'}),true);
  assert.equal(require('../lib/guest-checkout').methodAllowed({sale_scope:'goods',native_provider:'polygon_usdc',currency:'CAD'}),false);
 });
+
+test('account and admin cancellation recover an unbound order using its saved timestamp and verified owner',async()=>{
+ for(const actor of ['customer','admin'])for(const currency of ['USD','CAD'])for(const found of [true,false]){
+  const order={...reversalOrder,currency};
+  const stuck={...attempt,currency,state:'unknown',provider_session_id:null,redirect_url:null};
+  const db=reversalDb({order,attempts:[stuck]}),from=db.from,requests=[];
+  // Model the database projection. A mock that always returns every column
+  // would miss a missing created_at in the authenticated customer path.
+  const filters={};
+  db.from=name=>name!=='commerce_invoices'?from(name):{
+   select(cols){this.cols=cols;return this;},
+   eq(name,value){filters[name]=value;return this;},
+   async maybeSingle(){return{data:this.cols==='*'?order:Object.fromEntries(this.cols.split(',').map(k=>[k,order[k]]))};}
+  };
+  const payment={...reversalCanceled,currency:currency.toLowerCase()};
+  const pending={...payment,status:'requires_payment_method'};
+  const deps={db,env:{...reversalsEnv,PURE_GATEWAY_CURRENCIES:'CAD,USD'},notificationsDispatch:async()=>({accepted:0}),fetchImpl:async(url,request)=>{
+   const path=new URL(url).pathname.split('/').pop();
+   requests.push({path,body:JSON.parse(request.body)});
+   if(path==='lookup')return reply({...lookupFacts(found?pending:null),currency:payment.currency})();
+   return reply(path==='cancel'?payment:pending)();
+  }};
+  let result;
+  if(actor==='admin'){
+   result=await require('../lib/unified-admin-actions').execute(db,{action:'cancel_order',id:order.id,confirm_unpaid:true},deps);
+  }else{
+   const req={method:'POST',headers:{origin:env.SITE_URL,'content-type':'application/json',authorization:'Bearer fixture-auth-token-long-enough'},
+    body:{action:'cancel',id:order.id,no_payment_sent:true,created_at:'2000-01-01T00:00:00Z',customer_id:attempt.id}};
+   const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;}};
+   await require('../lib/direct-checkout').handle(req,res,new URLSearchParams('checkout=customer'),deps);
+   result={status:res.code,data:res.data};
+   assert.equal(filters.customer_id,order.customer_id);
+  }
+  assert.equal(filters.id,order.id);
+  assert.deepEqual(requests.map(r=>r.path),found?['lookup','status','cancel']:['lookup']);
+  assert.equal(requests[0].body.createdAt,order.created_at);
+  assert.equal(requests[0].body.currency,payment.currency);
+  assert.equal(result.status,found?200:409);
+  assert.deepEqual(db.calls.map(c=>c.name),found?['commerce_bind_pure_gateway_session','commerce_apply_pure_gateway_cancellation']:[]);
+  if(found){
+   assert.equal(result.data.status,'void');
+   assert.equal(db.calls[1].args.p_customer,order.customer_id);
+   assert.equal(db.calls[1].args.p_actor,actor==='admin'?'admin:unpaid-cancellation':'customer:'+order.customer_id);
+  }
+ }
+});
+
+test('an absent card lookup or an inconclusive response saves only a hold for the unbound attempt',async()=>{
+ const cancel=require('../lib/commerce-cancellation').cancelCheckout;
+ const card={...attempt,state:'unknown',provider_session_id:null,redirect_url:null,error_code:'pure_gateway_session_uncertain'};
+ for(const actor of [undefined,'admin:unpaid-cancellation'])for(const missing of [true,false]){
+  const db=reversalDb({attempts:[card]}),calls=[];
+  db.rpc=async(name,params)=>{
+   assert.equal(name,'commerce_request_unbound_card_cancellation');
+   calls.push(params);
+   return {data:{id:reversalOrder.id,status:'accepted',cancellation_status:'pending'}};
+  };
+  const out=await cancel(db,reversalOrder,{customerId:reversalOrder.customer_id,actor,env:reversalsEnv,fetchImpl:async url=>{
+   assert.ok(url.endsWith('/lookup'));
+   return missing?{ok:false,status:404,json:async()=>null}:reply(lookupFacts(null))();
+  }});
+  assert.deepEqual(calls,[{p_id:reversalOrder.id,p_customer:reversalOrder.customer_id,p_attempt:card.id,p_actor:actor||'customer:'+reversalOrder.customer_id}]);
+  assert.equal(out.status,'accepted');
+  assert.equal(out.payment_state,'cancellation_pending');
+  assert.equal(out.cancellation_status,'pending');
+  assert.equal(out.confirmed_unpaid,undefined);
+ }
+});
+test('a failed hold never indicates that the order was canceled or that a request was recorded',async()=>{
+ const cancel=require('../lib/commerce-cancellation').cancelCheckout;
+ const card={...attempt,state:'unknown',provider_session_id:null,redirect_url:null,error_code:'pure_gateway_session_uncertain'};
+ for(const result of [{error:{code:'P0001'}},{data:null},{data:{id:attempt.id,status:'void'}}]){
+  const db=reversalDb({attempts:[card]});
+  db.rpc=async name=>{assert.equal(name,'commerce_request_unbound_card_cancellation');return result;};
+  await assert.rejects(cancel(db,reversalOrder,{customerId:reversalOrder.customer_id,env:reversalsEnv,fetchImpl:reply(lookupFacts(null))}),/could not be confirmed/);
+ }
+});

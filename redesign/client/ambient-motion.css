@@ -1,4 +1,8 @@
 /* Optional motion only: unenhanced markup and all primary headings stay visible. */
+@media screen and (prefers-reduced-motion:no-preference){
+  .pure-heading-enter:not([data-pure-words]){animation:pure-heading-fade .55s cubic-bezier(.25,1,.5,1)}
+}
+@keyframes pure-heading-fade{from{opacity:0}to{opacity:1}}
 .pure-heading-word{display:inline-block}
 .pure-heading-enter .pure-heading-word{animation:pure-supporting-word .7s cubic-bezier(.25,1,.5,1) var(--pure-word-delay,0ms) both}
 @keyframes pure-supporting-word{from{opacity:0;transform:translateY(.45em);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}

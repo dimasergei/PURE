@@ -40,8 +40,8 @@ test('detected US checkout offers ready hosted Card and configured Crypto withou
  for(const country of ['CA',null]){
   const {response:cad}=await request(null,'checkout=public',false,db,{},country);
   assert.equal(cad.statusCode,200);assert.equal(cad.body.config.currency,'CAD');
-  assert.deepEqual(cad.body.methods,[],'USD-only providers must not be relabeled as CAD routes');
-  assert.ok(cad.body.payment_options.every(option=>option.status==='setup_pending'));
+  assert.deepEqual(cad.body.methods.map(m=>[m.id,m.currency]),[[cryptoMethod.id,'USD']]);
+  assert.deepEqual(cad.body.payment_options.filter(option=>option.status==='available').map(option=>option.key),['crypto']);
  }
  for(const old of [stripe,bank]){const {response,db}=await request({...body(old),action:'quote'});assert.equal(response.statusCode,409);assert.equal(db.calls.length,0);}
 });

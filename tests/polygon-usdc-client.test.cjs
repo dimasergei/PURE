@@ -14,6 +14,7 @@ async function setup({wallet=true,guest=false,state,ready=true,rejectSign=false,
  const invoice=()=>({status:canceled==='canceled'?'void':'accepted',...(canceled?{cancellation_status:canceled,cancellation_requested_at:'2026-11-17T22:00:00Z'}:{})});
  w.fetch=async(url,o={})=>{const body=o.body?JSON.parse(o.body):null;posts.push(body);requests.push({url,options:o});let result;if(body?.action==='pay')result=polygon.publicIntent(i,invoice());else if(body?.action==='confirm_crypto')result=canceled?polygon.publicIntent(i,invoice()):{state:body.tx_hash?'paid':'awaiting_wallet'};else if(body?.action==='guest_wallet_link')result={ticket:'aaaaaaaa-0000-4000-8000-000000000001.1970000000.'+'a'.repeat(43)};else{reads++;if(cancelOnStatusRead&&reads>=cancelOnStatusRead)canceled='pending';result={invoice:invoice(),gateway:{provider:paymentProvider},crypto:polygon.publicIntent(i,invoice())};alterStatus?.(result,reads);}return{ok:true,json:async()=>result};};
  if(wallet)w.ethereum={request:async q=>{calls.push(q);switch(q.method){case'eth_requestAccounts':case'eth_accounts':return[active];case'eth_chainId':return network;case'wallet_switchEthereumChain':if(rejectSwitch)throw Object.assign(Error('Network switch canceled'),{code:4001});network=q.params[0].chainId;return null;case'eth_signTypedData_v4':if(rejectSign)throw Object.assign(Error('Sign canceled'),{code:4001});const data=JSON.parse(q.params[1]);delete data.types.EIP712Domain;return payer.signTypedData(data.domain,data.types,data.message);case'eth_sendTransaction':if(rejectSend)throw Object.assign(Error('Send canceled'),{code:4001});if(unknownSend)throw Error('Wallet disconnected after submission');return hash;default:throw Error(q.method);}}};
+ if(wallet==='partial')w.ethereum={request:true};
  w.eval(source);const mount=await w.PureUSDC.mount({host:w.document.getElementById('host'),auth:guest?undefined:{auth:{getSession:async()=>({data:{session:{access_token:'fixture-token'}}})}},guest,invoice:i.invoice_id,amount:950,currency:'USD',ready,state:state?{...polygon.publicIntent(i),state}:undefined,paymentProvider});
  const buttons=[...w.document.querySelectorAll('button')],connect=buttons[0],pay=buttons[1],check=buttons[2],status=w.document.querySelector('[role=status]');
  return{w,i,calls,posts,requests,mount,connect,pay,check,status,setAccount:a=>{active=a},setCancellation:s=>{canceled=s},close:()=>{mount.destroy();w.close();}};
@@ -118,4 +119,31 @@ test('a cancellation in another tab is checked before signing and again before b
   assert.equal(d.calls.filter(x=>x.method==='eth_signTypedData_v4').length,stage===1?0:1);
   assert.equal(d.pay.hidden,true);assert.match(d.status.textContent,/no longer available for payment/);
  }finally{d.close();}}
+});
+
+test('an incomplete injected wallet offers a usable copy link for mobile guests and accounts',async()=>{
+ for(const guest of [false,true]){
+  const d=await setup({wallet:'partial',guest});
+  try{
+   const copy=[...d.w.document.querySelectorAll('button')].find(b=>b.textContent.startsWith('COPY '));
+   assert.equal(d.connect.hidden,true);assert.equal(d.pay.hidden,true);assert.equal(copy.hidden,false);
+   assert.match(d.status.textContent,/wallet browser/);assert.deepEqual(d.posts,[]);
+   await copy.onclick();
+   const field=d.w.document.querySelector('[aria-label="Private wallet payment link"]');
+   assert.equal(field.hidden,false);const link=new URL(field.value);
+   assert.equal(link.searchParams.get('invoice'),d.i.invoice_id);
+   assert.equal(link.hash.startsWith('#wallet='),guest);
+   assert.deepEqual(d.posts.map(x=>x.action),guest?['guest_wallet_link']:[]);
+   assert.deepEqual(d.calls,[]);
+  }finally{d.close();}
+ }
+});
+test('an order with payment on hold never offers a mobile payment link',async()=>{
+ for(const state of ['paid','pending','cancel_pending','expired','review']){
+  const d=await setup({wallet:false,guest:true,state});
+  try{
+   const copy=[...d.w.document.querySelectorAll('button')].find(b=>b.textContent.startsWith('COPY '));
+   assert.equal(copy.hidden,true);await copy.onclick();assert.deepEqual(d.posts,[]);
+  }finally{d.close();}
+ }
 });

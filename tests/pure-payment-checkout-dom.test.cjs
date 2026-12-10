@@ -485,11 +485,11 @@ test('non-US card checkout uses actual CAD through the payment confirmation rega
  }
 });
 
-test('Canadian checkout offers only compatible methods and never redeems the legacy foreign balance',async()=>{
+test('Canadian card checkout also offers verified native USDC while preserving CAD account balance restrictions',async()=>{
  const f=fixture({nativeCard:true,displayCountry:'CA',country:'CA',interacReady:true,cryptoReady:true,balances:{points:500,credit_cents:2000},shippingCad:true});
  try{
   await f.open();await f.paymentStep();
-  assert.deepEqual([...f.root.querySelectorAll('[name=payment_choice]')].map(row=>row.value),['card','interac']);
+  assert.deepEqual([...f.root.querySelectorAll('[name=payment_choice]')].map(row=>row.value),['card','crypto','interac']);
   assert.match(f.root.querySelector('[data-nlx-points]').textContent,/unavailable for this payment/);
   assert.equal(f.root.querySelector('[data-nlx-points] a'),null);
   assert.doesNotMatch(f.root.textContent,/\bCAD\b|\bUSD\b|CA\$/);
@@ -516,4 +516,83 @@ test('detected US visitors retain USD display when the shipping country is Canad
   assert.equal(f.root.querySelector('[data-nlx-cad-estimate]'),null);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
+});
+
+test('Canadian mobile checkout quotes each active USDC network in USD and restores CAD for card and Interac',async()=>{
+ const eth={...ethereumMethod,countries:['CA']};
+ const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,shippingCad:true,mobile:true,
+  otherMethods:[baseMethod,eth,{...eth,id:'cad-crypto',currency:'CAD'},{...baseMethod,id:'inactive',active:false}]});
+ try{
+  await f.open();await f.paymentStep();consent(f);
+  const find=selector=>f.root.querySelector(selector),choose=kind=>find('[name=payment_choice][value='+kind+']').click();
+  const amount=()=>find('[data-nlx-action-amount]').textContent;
+  const cardAmount=amount();
+  choose('crypto');await tick();
+  const picker=find('[data-nlx-crypto-network]');
+  assert.deepEqual([...picker.options].map(x=>x.textContent),['Select a network','Polygon','Base','Ethereum']);
+  assert.equal(find('[data-nlx-place]').disabled,true);
+  assert.match(find('[data-nlx-totals]').textContent,/Select a USDC network/);
+  assert.doesNotMatch(find('[data-nlx-totals]').textContent,/\$/);
+  for(const method of [cryptoMethod,baseMethod,eth]){
+   change(f,picker,method.id);await tick();
+   const preview=f.requests.at(-1).body,q=f.quote(preview);
+   assert.equal(preview.method_id,method.id);
+   assert.equal(preview.fx_quote,undefined);
+   assert.equal(q.currency,'USD');
+   assert.equal(find('[data-nlx-action-currency]').textContent,'on '+(method.network_label||'Polygon')+' · USD');
+   assert.equal(amount(),(q.total_cents/100).toFixed(2)+' USDC');
+   assert.equal(find('.nlx-product-price').textContent,'$200.00');
+   assert.match(find('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$10\.00.*Total \(USD\)/);
+   assert.ok(find('[data-nlx-quote-note]').textContent.includes((q.total_cents/100).toFixed(2)+' USDC on '+(method.network_label||'Polygon')));
+   assert.equal(find('[data-nlx-place]').disabled,false);
+  }
+  for(const kind of ['interac','card']){
+   choose(kind);await tick();
+   assert.equal(find('[data-nlx-action-currency]').textContent,'');
+   assert.equal(find('.nlx-product-price').textContent,'$280.00');
+   assert.doesNotMatch(find('[data-nlx-totals]').textContent,/USD|Crypto/);
+   assert.equal(find('[data-nlx-quote-note]').textContent,'');
+   assert.equal(f.requests.at(-1).body.shipping_fx_quote,undefined);
+  }
+  assert.equal(amount(),cardAmount);
+  choose('crypto');await tick();
+  find('[data-nlx-place]').click();await tick();
+  const final=f.requests.filter(x=>x.body.action).map(x=>x.body);
+  assert.deepEqual(final.map(b=>b.action),['quote','place']);
+  for(const b of final){
+   assert.equal(b.method_id,eth.id);assert.equal(b.shipping_fx_quote,f.fx.token);
+   assert.equal(b.fx_quote,undefined);
+  }
+ }finally{f.dom.window.close();}
+});
+
+test('a stale CAD quote or wrong USDC network cannot save a Canadian wallet order',async()=>{
+ for(const finalQuotePatch of [{currency:'CAD'},{method_id:baseMethod.id}]){
+  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,cryptoReady:true,shippingCad:true,finalQuotePatch});
+  try{
+   await f.open();await f.paymentStep();consent(f);
+   f.root.querySelector('[value=crypto]').click();await tick();
+   assert.match(f.root.querySelector('[data-nlx-place]').textContent,/USDC/);
+   f.root.querySelector('[data-nlx-place]').click();await tick();
+   assert.equal(f.requests.some(r=>r.body.action==='place'),false);
+   assert.equal(f.requests.some(r=>r.body.action==='pay'),false);
+  }finally{f.dom.window.close();}
+ }
+});
+
+test('Canadian balance and bulk checkouts use USD only after selection of USDC and restore CAD',async()=>{
+ for(const mode of ['balance','bulk']){
+  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,shippingCad:true,query:'?'+mode+'=1'});
+  try{
+   await f.open();
+   const form=f.root.querySelector('form'),summary=f.root.querySelector('.dc-summary');
+   form.querySelector('[data-payment-kind=crypto]').click();await new Promise(resolve=>setTimeout(resolve,300));
+   assert.match(summary.textContent,/Total \(USD\).*USDC on Polygon/);
+   if(mode==='bulk')assert.doesNotMatch(summary.textContent,/Crypto discount/);
+   else assert.match(summary.textContent,/Crypto discount/);
+   form.querySelector('[data-payment-kind=interac]').click();await new Promise(resolve=>setTimeout(resolve,300));
+   assert.doesNotMatch(summary.querySelector('.dc-totals').textContent,/USDC|Total \(USD\)|Calculating/);
+   assert.equal(f.requests.at(-1).body.shipping_fx_quote,undefined);
+  }finally{f.dom.window.close();}
+ }
 });

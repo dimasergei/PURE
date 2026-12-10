@@ -6,7 +6,7 @@
   const preference = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduced = Boolean(preference?.matches);
   const pending = new Set();
-  const controllers = [];
+  const hero = document.querySelector('.hero');
   let observer;
   let mutations;
 
@@ -22,31 +22,14 @@
     }
   }
   function revealAll() { for (const element of [...pending]) reveal(element, true); }
-  function refreshController(control) {
-    const paused = reduced || control.paused;
-    control.hero.classList.toggle('pure-motion-paused', paused);
-    control.button.setAttribute('aria-pressed', String(paused));
-    control.button.setAttribute('aria-label', reduced ? 'Background animation paused for reduced motion' : paused ? 'Resume background animation' : 'Pause background animation');
-    control.button.disabled = reduced;
-    const label = control.button.querySelector('[data-pure-motion-label]');
-    if (label) label.textContent = reduced ? 'Motion off' : paused ? 'Resume motion' : 'Pause motion';
+  function syncHero() {
+    hero?.classList.toggle('pure-motion-paused', reduced);
   }
-  for (const button of document.querySelectorAll('[data-pure-motion-toggle]')) {
-    const hero = button.closest('.hero');
-    if (!hero) continue;
-    const control = {button, hero, paused: hero.classList.contains('pure-motion-paused')};
-    controllers.push(control);
-    button.addEventListener('click', () => {
-      if (reduced) return;
-      control.paused = !control.paused;
-      refreshController(control);
-    });
-    refreshController(control);
-  }
+  syncHero();
   function preferenceChanged(event) {
     reduced = Boolean(event.matches);
     if (reduced) revealAll();
-    controllers.forEach(refreshController);
+    syncHero();
   }
   if (typeof preference?.addEventListener === 'function') preference.addEventListener('change', preferenceChanged);
   else if (typeof preference?.addListener === 'function') preference.addListener(preferenceChanged);
@@ -98,7 +81,7 @@
     }
   }
   initializeReveals();
-  // Perpetual CSS animation is progressive: start only after pause controls and
-  // preference handling are ready, even when optional scroll APIs fall back.
+  // Perpetual CSS animation is progressive: start only after
+  // preference handling is ready, even when optional scroll APIs fall back.
   document.documentElement.classList.add('pure-motion-ready');
 })();

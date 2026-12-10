@@ -414,6 +414,11 @@ body.ap-checkout-page #account-root{box-shadow:none!important;border:0!important
  .nlx-mobile-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px;line-height:1.1}
  .nlx-mobile-total small{font-size:10px;color:var(--nx-muted)}
  .nlx-mobile-total strong{font-size:18px;font-variant-numeric:tabular-nums}
+ .nlx-mobile-actions .nlx-usdc-total{max-width:min(44vw,200px);min-width:0}
+ .nlx-usdc-total .nlx-mobile-total{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+ .nlx-usdc-total .nlx-mobile-total strong{font-size:clamp(14px,4.15vw,18px)}
+ .nlx-usdc-total .nlx-mobile-total small{font-size:11px}
+ .nlx-mobile-actions .nlx-usdc-total~.nlx-primary{white-space:normal;min-width:0;padding-inline:8px}
  [data-nlx-inline-delivery]{margin-top:22px;border-top:1px solid var(--nx-border)}
  [data-nlx-inline-delivery] .nlx-delivery-card{
   display:grid;grid-template-columns:19px minmax(0,1fr) max-content;min-width:0;gap:14px;padding:12px;

@@ -79,7 +79,7 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(submit.disabled,true);
 });
 
-test('guest payment options offer Crypto only for a US visit and Interac for Canadian delivery',async t=>{
+test('guest payments retain configured USD USDC in Canada alongside CAD Interac',async t=>{
  for(const country of ['US','CA']){
   const w=fixture(t,'/checkout'),root=w.document.querySelector('main');
   w.AltaLocale={country,countryReady:Promise.resolve()};
@@ -95,15 +95,18 @@ test('guest payment options offer Crypto only for a US visit and Interac for Can
    assert.ok(url.endsWith('checkout=cart'));
    const body=JSON.parse(init.body);
    assert.equal(body.guest,true);
-   return response(body.method_id===interac.id?{...preview,total_cents:9700,total_cad_cents:9700,fx_quote:'fixture-rate',pricing:{...preview.pricing,fx_ppm:1347222}}:currency==='USD'?usdPreview:preview);
+   return response(body.method_id===interac.id?{...preview,total_cents:9700,total_cad_cents:9700,fx_quote:'fixture-rate',pricing:{...preview.pricing,fx_ppm:1347222}}:body.method_id===crypto.id||currency==='USD'?usdPreview:preview);
   };
   w.eval(read('checkout-reference.js'));
   await w.DirectCheckout.checkout(root,null,null);await settle();
   const form=root.querySelector('form');
   for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
   root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
-  assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','interac']:['card','crypto']);
+  assert.deepEqual([...root.querySelectorAll('[name=payment_choice]')].map(option=>option.value),country==='CA'?['card','crypto','interac']:['card','crypto']);
   if(country==='CA'){
+   form.querySelector('[value=crypto]').click();await settle();
+   assert.match(root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$72\.00/);
+   assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/72\.00 USDC on Polygon/);
    form.querySelector('[value=interac]').click();await settle();
    assert.match(root.querySelector('[data-nlx-place]').textContent,/\$97\.00/);
   }
@@ -156,4 +159,42 @@ test('guest pay page opens the exact saved Base or Ethereum route without reques
   assert.match(w.document.getElementById('native-status').textContent,/ETH for gas/);
   assert.deepEqual(requests,['GET']);
  }
+});
+
+test('Canadian guests place a network-specific USD order without card collection or account credentials',async t=>{
+ const w=fixture(t,'/checkout'),root=w.document.querySelector('main'),requests=[];
+ w.AltaLocale={country:'CA',countryReady:Promise.resolve()};
+ const item={id:'fixture',size:'Single',key:'fixture:Single',name:'Catalog item',price:63,qty:1};
+ w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/fixture.svg'};
+ const networks=['polygon','base','ethereum'].map(id=>({id,native_provider:id+'_usdc',currency:'USD',countries:['CA']}));
+ const cryptoPreview={...usdPreview,total_cents:6885,total_cad_cents:9639,method_id:'base',pricing:{...usdPreview.pricing,crypto_discount_cents:315}};
+ w.fetch=async(url,init)=>{
+  const body=init.body&&JSON.parse(init.body);
+  requests.push({url,init,body});
+  if(url.endsWith('checkout=public'))return response({config,delivery_options,shipping_zones,methods:[card,...networks],guest_methods:[card.id,'polygon','base']});
+  if(body.action==='place')return response({id:body.id,status:'accepted',currency:'USD',total_cents:6885});
+  return response(body.method_id==='base'?{...cryptoPreview,...(body.action==='quote'?{quote:'signed-wallet-quote'}:{})}:preview);
+ };
+ w.eval(read('checkout-reference.js'));
+ let handoff;
+ w.DirectCheckout.openHostedPayment=async(...args)=>{handoff=args;return {url:'#review-wallet'};};
+ await w.DirectCheckout.checkout(root,null,null);await settle();
+ const form=root.querySelector('form');
+ for(const [field,value] of Object.entries({first_name:'Fixture',last_name:'Guest',email:'guest@example.test',phone:'4165550100',line1:'100 Main St',city:'Test City',region:'ON',postal_code:'N2L 3G1'}))form.elements[field].value=value;
+ root.querySelector('[data-nlx-next]').click();root.querySelector('[data-nlx-next]').click();
+ form.querySelector('[value=crypto]').click();await settle();
+ const select=form.querySelector('[data-nlx-crypto-network]');
+ assert.deepEqual([...select.options].map(x=>x.value),['','polygon','base']);
+ select.value='base';select.dispatchEvent(new w.Event('change'));await settle();
+ assert.match(root.querySelector('[data-nlx-quote-note]').textContent,/68\.85 USDC on Base/);
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*3\.15.*Total \(USD\)\$68\.85/);
+ for(const key of ['ruo','responsibility'])form.elements[key].click();
+ form.querySelector('[data-nlx-place]').click();await settle();
+ assert.deepEqual(requests.filter(r=>r.body?.action).map(r=>r.body.action),['quote','place']);
+ for(const {body,init} of requests.slice(-2)){
+  assert.equal(body.guest,true);assert.equal(body.method_id,'base');assert.equal(body.shipping_fx_quote,usdPreview.shipping_fx_quote);
+  assert.equal(body.fx_quote,undefined);assert.equal(init.headers.Authorization,undefined);
+ }
+ assert.equal(requests.at(-1).body.quote,'signed-wallet-quote');
+ assert.equal(handoff[2],6885);assert.equal(handoff[3],'USD');assert.equal(handoff[4].id,'base');assert.equal(handoff[6],true);
 });

@@ -44,12 +44,15 @@
   const stopped=()=>['paid','review','expired','canceled','cancel_pending'].includes(current.state);
   function draw(text){
    if(disposed)return;const intent=current.intent,ended=stopped(),expired=intent&&Date.now()/1000>=Number(intent.valid_before),mismatch=intent&&!intentMatches(intent);
-   connect.hidden=ended||expired||mismatch||!ready||uncertain()||!!wallet||!window.ethereum?.request;connect.disabled=busy;
+   const hasWallet=typeof window.ethereum?.request==='function';
+   const canStart=!ended&&!expired&&!mismatch&&ready&&!uncertain()&&!wallet;
+   connect.hidden=!canStart||!hasWallet;connect.disabled=busy;
    pay.hidden=ended||!ready||mismatch||uncertain()||!wallet||!intent||expired;pay.disabled=busy;
    check.hidden=!intent||['paid','canceled'].includes(current.state);check.disabled=busy;
    summary.textContent=intent&&!mismatch?'Network: '+network.label+' · Native USDC · Receiving wallet: '+intent.recipient:'';
-   handoff.hidden=!!window.ethereum;copy.hidden=!!window.ethereum;
-   status.textContent=text||(current.state==='canceled'?'Your unpaid order is canceled. No payment was received and no refund was issued.':current.state==='cancel_pending'?'Cancellation requested. Do not send payment. We are checking the wallet authorization and will finish canceling automatically once it has expired unused.':current.state==='paid'?'Payment confirmed. Your order is paid.':current.state==='review'?'Your transfer was received and needs order review. Please contact support with this saved order; do not send another payment.':current.state==='expired'||expired?'This authorization has expired. Check payment status before creating a new order.':mismatch?'The saved payment does not match this order’s network or amount. Check payment status.':uncertain()?'Checking your transfer on '+network.label+'. Keep this order link; confirmation continues even if you close this page. Do not send a second payment.':!ready?'New wallet payments are currently unavailable for this order. You can still check a previously sent payment.':wallet?'Wallet connected. Review the amount, then authorize this order and confirm the transaction in your wallet.':'Connect your wallet to review the exact order authorization.');
+   handoff.hidden=copy.hidden=hasWallet||!canStart;
+   if(copy.hidden){walletLink.hidden=true;walletLink.value='';}
+   status.textContent=text||(current.state==='canceled'?'Your unpaid order is canceled. No payment was received and no refund was issued.':current.state==='cancel_pending'?'Cancellation requested. Do not send payment. We are checking the wallet authorization and will finish canceling automatically once it has expired unused.':current.state==='paid'?'Payment confirmed. Your order is paid.':current.state==='review'?'Your transfer was received and needs order review. Please contact support with this saved order; do not send another payment.':current.state==='expired'||expired?'This authorization has expired. Check payment status before creating a new order.':mismatch?'The saved payment does not match this order’s network or amount. Check payment status.':uncertain()?'Checking your transfer on '+network.label+'. Keep this order link; confirmation continues even if you close this page. Do not send a second payment.':!ready?'New wallet payments are currently unavailable for this order. You can still check a previously sent payment.':wallet?'Wallet connected. Review the amount, then authorize this order and confirm the transaction in your wallet.':hasWallet?'Connect your wallet to review the exact order authorization.':'Copy the link below and open it in your wallet browser.');
   }
   async function api(body){
    const session=guest?null:await auth.auth.getSession(),token=session?.data?.session?.access_token;
@@ -84,7 +87,7 @@
   connect.onclick=async()=>{
    if(busy||stopped()||!ready||current.intent&&!intentMatches(current.intent))return;busy=true;draw();
    try{
-    provider=window.ethereum;if(!provider?.request)throw Error('Open this saved order in your wallet browser or use a desktop wallet extension.');
+    provider=window.ethereum;if(typeof provider?.request!=='function')throw Error('Open this saved order in your wallet browser or use a desktop wallet extension.');
     const accounts=await provider.request({method:'eth_requestAccounts'});wallet=lower(accounts?.[0]);if(!ADDRESS.test(wallet))throw Error('Choose a wallet compatible with '+network.label+'.');
     if(lower(await provider.request({method:'eth_chainId'}))!==chain)await provider.request({method:'wallet_switchEthereumChain',params:[{chainId:chain}]});
     await selected();
@@ -116,11 +119,12 @@
   };
   check.onclick=async()=>{pollCount=0;await refresh();schedule();};
   copy.onclick=async()=>{
+   if(disposed||copy.hidden||copy.disabled||stopped()||uncertain())return;
    const url=new URL('/pay.html',location.origin);
    url.searchParams.set('invoice',invoice);
    if(!guest){
     try{await navigator.clipboard.writeText(url.href);draw('Saved order link copied. Open it in your wallet browser and sign in.');}
-    catch{draw('Open '+url.href+' in your wallet browser and sign in.');}
+    catch{walletLink.value=url.href;walletLink.hidden=false;walletLink.focus();walletLink.select();draw('Copy this saved order link and open it in your wallet browser to sign in.');}
     return;
    }
    copy.disabled=true;walletLink.hidden=true;walletLink.value='';

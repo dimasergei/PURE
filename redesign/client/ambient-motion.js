@@ -31,12 +31,18 @@
     for (const heading of document.querySelectorAll('.pure-heading-enter')) heading.classList.remove('pure-heading-enter');
   }
 
-  function revealWords(heading) {
+  function revealHeading(heading) {
     // Only supporting headings enter this path. Their original text remains in
     // the document until they intersect; H1 and first-screen content never hide.
     if (paused() || heading.hasAttribute('data-pure-words') || heading.closest('[hidden],[inert],[aria-hidden="true"]')) return;
     const words = heading.textContent.match(/\S+/g) || [];
     if (words.length < 2 || words.length > 24 || heading.querySelector('a,button,input,select,textarea,svg,code,kbd,abbr,[aria-hidden]')) return;
+    // Keep balanced lines intact on narrow and touch screens. Splitting text
+    // during scrolling changes line breaks and creates a filtered layer per word.
+    if (!pointer?.matches || window.innerWidth < 1024) {
+      if (!heading.closest('.pure-reveal-pending,.pure-reveal-visible')) heading.classList.add('pure-heading-enter');
+      return;
+    }
     const walker = document.createTreeWalker(heading, window.NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -66,7 +72,7 @@
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           observer.unobserve(entry.target);
-          try { revealWords(entry.target); } catch { entry.target.classList.remove('pure-heading-enter'); }
+          try { revealHeading(entry.target); } catch { entry.target.classList.remove('pure-heading-enter'); }
         }
       }, {rootMargin: '0px 0px 40px 0px', threshold: 0.01});
       const viewport = window.innerHeight || document.documentElement.clientHeight || 0;
@@ -131,9 +137,6 @@
   }
   listen(preference, preferenceChanged);
   listen(pointer, () => { if (!pointer.matches) stopSpotlight(); });
-  document.addEventListener('click', event => {
-    if (event.target.closest?.('[data-pure-motion-toggle]') && paused()) { showHeadings(); stopSpotlight(); }
-  });
   window.addEventListener('beforeprint', () => { showHeadings(); stopSpotlight(); });
   window.addEventListener('pageshow', event => { if (event.persisted) { showHeadings(); stopSpotlight(); } });
 })();

@@ -99,8 +99,23 @@ function publishHomepage(output=out) {
 function updateHome(doc,visual) {
   const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides <br>in Canada.';
   const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE · Cutting Edge Purity';
-  const lede=doc.querySelector('.hero-lede');if(lede)lede.textContent='Explore research compounds, compare vial sizes and read the available supplier evidence. Canadian shipping and local service in Waterloo Region.';
-  const title='Research Peptides Canada | Waterloo Pickup & Lab Reports | PURE';const description='Shop PURE research peptides, blends and laboratory supplies in Canada. Compare vial sizes and supplier reports, with arranged Waterloo pickup and local delivery.';
+  const lede=doc.querySelector('.hero-lede');
+  if(lede)lede.textContent='Shop research peptides in Canada. Compare vial sizes, check supplier lab results and choose shipping across Canada or pickup in Waterloo.';
+  const title='Peptides Canada | Research Peptides & Lab Results | PURE';
+  const description='Shop research peptides in Canada, including BPC-157, TB-500 and GHK-Cu. Compare vial sizes and supplier lab results. Canada-wide shipping and Waterloo pickup.';
+  const checks=doc.querySelector('.hero-checks');
+  const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
+  // Verified against the lab PDF. Never carry the result onto another lot.
+  if(!checks || sample?.lot!=='KIZN072426' || sample.product_id!=='bpc-157' || sample.size!=='5mg' ||
+     sample.sha256!=='4fd76c3d4917e3d33eccc9037997aba5bd5b6aa1cfdd602454a0216d53774e3f')
+    throw Error('Review the featured supplier sample before publishing its lab result.');
+  checks.setAttribute('aria-labelledby','hero-lab-sample');
+  checks.innerHTML='<li>Third-Party Tested</li><li>Verified ≥99% Purity</li>';
+  const scope=doc.createElement('div');
+  scope.className='pure-sample-result';
+  scope.innerHTML='<a id="hero-lab-sample" href="'+esc(sample.document_url)+'" target="_blank" rel="noopener noreferrer" aria-label="BPC-157 5 mg supplier sample, lot KIZN072426. Open the 99.23% lab report (PDF)">BPC-157 supplier sample · 99.23% <span aria-hidden="true">↗</span></a>';
+  checks.before(scope);
+  scope.append(checks);
   doc.title=title;for(const key of ['description','og:description','twitter:description'])setMeta(doc,key,description);for(const key of ['og:title','twitter:title'])setMeta(doc,key,title);
   const data=doc.createElement('script');data.id='pure-hero-variants';data.type='application/json';data.textContent=JSON.stringify(Object.fromEntries(Object.entries(visual.vials||{}).map(([id,image])=>[id,{name:({'bpc-157':'BPC-157','ghk-cu':'GHK-Cu',nad:'NAD+'})[id]||id,image:image.replace('/assets/',assetRoot+'/')}])),null,0).replaceAll('<','\\u003c');doc.body.append(data);
   const form=doc.querySelector('#home-report');if(form){form.action='/coas';form.method='get';const input=form.querySelector('input');if(input)input.name='q';}

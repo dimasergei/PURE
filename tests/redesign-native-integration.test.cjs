@@ -266,3 +266,19 @@ test('assembled resource hub preserves its full no-JavaScript directory and ever
   assert.equal(page.d.querySelectorAll('[data-pr-entry]:not([hidden])').length, 4);
   noMutation(page);
 });
+
+test('published homepage ties exactly two hero checks to the named sample and omits the pause control',()=>{
+ const dom=new JSDOM(fs.readFileSync(path.join(output,'index.html'),'utf8'));
+ try {
+  const d=dom.window.document;
+  assert.equal(d.querySelector('.hero .pure-motion-toggle,.hero [data-pure-motion-toggle]'),null);
+  assert.deepEqual(Array.from(d.querySelectorAll('.hero-checks li'),li=>li.textContent),['Third-Party Tested','Verified ≥99% Purity']);
+  const checks=d.querySelector('.hero .actions + .pure-sample-result .hero-checks');
+  const report=d.getElementById(checks.getAttribute('aria-labelledby'));
+  assert.match(report.textContent,/BPC-157 supplier sample.*99[.]23%/);
+  assert.match(report.href,/KIZN072426[.]pdf$/);
+  assert.equal(d.querySelectorAll('.hero [data-hero-id]').length,3);
+  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/bulk-orders','/faq','/contact'])
+   assert.ok(d.querySelector('#pure-site-nav > a[href="'+href+'"]'));
+ } finally {dom.window.close();}
+});

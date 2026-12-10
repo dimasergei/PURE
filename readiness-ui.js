@@ -31,8 +31,8 @@
  function syncCheckoutPrices(form,aside,cart,data,quote){
   const method=(data.methods||[]).find(item=>item.id===form.elements.method_id?.value),currency=window.DirectCheckout.expectedCurrency(method);
   const current=quote?.currency===currency?quote:null;
-  const currentMoney=value=>current?window.DirectCheckout.displayMoney(value,current):'Calculating…';
-  const fromUsd=value=>!Number.isSafeInteger(value)?'Unavailable':currency==='CAD'&&!current?'Calculating…':window.DirectCheckout.displayMoney(value,current,{fromUsd:true});
+  const currentMoney=value=>current?window.DirectCheckout.displayMoney(value,current,{method}):'Calculating…';
+  const fromUsd=value=>!Number.isSafeInteger(value)?'Unavailable':currency==='CAD'&&!current?'Calculating…':window.DirectCheckout.displayMoney(value,current,{fromUsd:true,method});
   const country=form.elements.country?.value||'CA',rates=data.shipping_zones?.[country]||data.shipping_zones?.OTHER||Object.fromEntries((data.delivery_options||[]).filter(option=>option.kind==='shipping').map(option=>[option.id,option.price_cents]));
   const delivery=current?.pricing?.delivery;
   for(const target of form.querySelectorAll('[data-rd-shipping-price]')){
@@ -108,6 +108,10 @@
    try{
     const session=await auth.auth.getSession(),headers={'Content-Type':'application/json'};if(session.data.session)headers.Authorization='Bearer '+session.data.session.access_token;
     const method=(data.methods||[]).find(item=>item.id===form.elements.method_id.value),interac=window.DirectCheckout.paymentKind(method)==='interac',currency=window.DirectCheckout.expectedCurrency(method);
+    if(form.querySelector('[data-payment-kind="crypto"]:checked')&&!method){
+     if(n===sequence){estimate.textContent='Select a USDC network to see the total.';onEstimate?.(null,false);}
+     return;
+    }
     const r=await fetch('/api/customer-config?checkout=cart',{method:'POST',cache:'no-store',headers,body:JSON.stringify({items:cart.map(({id,size,qty})=>({id,size,qty})),bulk_order:bulk,coupon:bulk?'':candidate,method_id:form.elements.method_id.value,country:form.elements.country?.value||'CA',delivery:selection(form),...(currency==='CAD'&&form.dataset.fxQuote?{fx_quote:form.dataset.fxQuote}:{}),...(currency==='USD'&&form.dataset.shippingFxQuote?{shipping_fx_quote:form.dataset.shippingFxQuote}:{})})}),q=await r.json();
     if(n!==sequence)return;if(!r.ok||!Number.isSafeInteger(q.total_cents))throw Error(q.error||'Could not calculate your total.');
     if(q.currency!==currency||q.request_only===true||currency==='CAD'&&(!q.fx_quote||!Number.isSafeInteger(q.pricing?.fx_ppm)||q.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
@@ -125,8 +129,8 @@
     if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
     const displayCurrency=window.DirectCheckout.displayCurrency(q),cadEstimate=false;
     rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push([displayCurrency==='USD'?'Total (USD)':'Total',q.total_cents]);
-    const disclosure=window.DirectCheckout.paymentDisclosure(q);
-    estimate.innerHTML=rows.map(([label,v],index)=>{const total=index===rows.length-1;return `<div class="dc-total-row"${total&&cadEstimate?' data-dc-cad-estimate':''}><span>${label}</span><strong>${window.DirectCheckout.displayMoney(v,q,{total})}</strong></div>`;}).join('')+(disclosure?'<p class="dc-note">'+esc(disclosure)+'</p>':'')+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Interac receiving details appear after you place the order. Points and store credit are unavailable for this payment.</p>':currency==='CAD'?'':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');
+    const disclosure=window.DirectCheckout.paymentDisclosure(q,method);
+    estimate.innerHTML=rows.map(([label,v],index)=>{const total=index===rows.length-1;return `<div class="dc-total-row"${total&&cadEstimate?' data-dc-cad-estimate':''}><span>${label}</span><strong>${window.DirectCheckout.displayMoney(v,q,{total,method})}</strong></div>`;}).join('')+(disclosure?'<p class="dc-note">'+esc(disclosure)+'</p>':'')+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Interac receiving details appear after you place the order. Points and store credit are unavailable for this payment.</p>':currency==='CAD'?'':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');
     syncDelivery(q);
     onEstimate?.(q,false);
    }catch(error){

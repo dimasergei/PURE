@@ -752,7 +752,7 @@ function cardActions(pay,row,data){
  if(isTeam())return;
  const session=orderSession;
  const order=data.order,id=order.id,version=order.version,attempt=data.card_attempt;
- const statusMessages={awaiting_payment:'Stripe reports that payment is still pending.',paid:'Stripe payment verified.',
+ const statusMessages={cancellation_pending:'Cancellation requested. Payment and fulfillment are on hold pending card review.',awaiting_payment:'Stripe reports that payment is still pending.',paid:'Stripe payment verified.',
   canceled:'Stripe payment and PURE order canceled.',refund_pending:'Stripe is processing this refund.',
   refund_review:'Stripe reports a refund that needs review.',refunded:'Full Stripe refund confirmed and recorded in PURE.',
   test_payment:'This is a verified Stripe test payment. Use Cancel test order to close it.',
@@ -777,8 +777,9 @@ function cardActions(pay,row,data){
   pay.append(el('p','Stripe previously verified this as a test payment. You can close the test order here; no live refund is needed.','uc-hint'));
  if(attempt&&['accepted','paid','processing','shipped','delivered'].includes(order.status))
   pay.append(btn('Sync Stripe status',()=>run({action:'reconcile_card_order',id,version})));
- if(order.status==='accepted')pay.append(btn(testPayment?'Cancel test order':'Cancel unpaid order',async()=>{
-  if(!window.confirm(testPayment?`Cancel test order ${ref(row)}? No live payment or refund will be recorded.`:`Cancel ${ref(row)}? Stripe will be checked automatically before its unpaid payment is closed.`))return;
+ const pending=order.cancellation_status==='pending';
+ if(order.status==='accepted')pay.append(btn(pending?'Check cancellation':testPayment?'Cancel test order':'Cancel unpaid order',async()=>{
+  if(!pending&&!window.confirm(testPayment?`Cancel test order ${ref(row)}? No live payment or refund will be recorded.`:`Cancel ${ref(row)}? Stripe will be checked automatically before its unpaid payment is closed.`))return;
   await run({action:'cancel_order',id,confirm_unpaid:true});
  },'uc-danger'));
  if(['paid','processing','shipped','delivered'].includes(order.status)&&order.total_cents>0&&attempt)
@@ -804,7 +805,7 @@ function commerceActions(host,row,data,shippingPane){const session=orderSession,
    const result=await write({action:'record_payment',id,expected_version:o.version,method_id:o.method_id,receipt_id:receipt,external_reference:reference.value,confirm_funds_received:true});await session.refresh();session.notice(o.kind==='membership'?'Payment recorded. The prepaid membership is active.':'Payment recorded. The fulfillment sheet is ready to review.')})}
  else if(['accepted','requested','issued'].includes(o.status))pay.append(el('p',o.kind==='membership'?'Awaiting confirmed payment. Membership benefits stay inactive until payment is verified.':'Awaiting confirmed payment. Shipping stays on hold until this payment is reconciled through its provider.','uc-hint'));
  else pay.append(el('p',o.paid_at?'Payment received '+when(o.paid_at)+'.':state(o.status)+'.','uc-hint'));
- if(o.cancellation_status==='pending')pay.append(el('p','Cancellation requested. Checkout and fulfillment are on hold while the wallet authorization expires and payment is checked automatically. Do not send payment.','uc-hint'));
+ if(o.cancellation_status==='pending')pay.append(el('p',data.card_gateway?'Cancellation requested. Payment and fulfillment are on hold. Verify the original order and amount in Stripe before closing the order.':'Cancellation requested. Checkout and fulfillment are on hold while the wallet authorization expires and payment is checked automatically. Do not send payment.','uc-hint'));
  if(o.cancellation_status==='review')pay.append(el('p','A crypto transfer was received after cancellation was requested. Fulfillment remains on hold. Review the verified payment and arrange any refund before resolving this order.','uc-hint'));
  if(data.card_reversals)cardActions(pay,row,data);
  else if(!isTeam()&&o.status==='accepted'&&o.cancellation_status!=='review')pay.append(btn(o.cancellation_status==='pending'?'Check cancellation':'Cancel unpaid order',async()=>{if(!o.cancellation_status&&!window.confirm('Cancel '+ref(row)+'? Verify no payment was sent.'))return;const result=await write({action:'cancel_order',id,confirm_unpaid:true});if(result.status==='void'){await session.finish(ref(row)+' canceled. No refund was issued.')}else if(['pending','review'].includes(result.cancellation_status)){await session.refresh();session.notice(result.cancellation_status==='pending'?'Cancellation requested. Payment checks continue automatically; do not send payment.':'Payment received. Cancellation needs review; fulfillment remains on hold.')}else throw Error('Cancellation was not confirmed.')},'uc-danger'));

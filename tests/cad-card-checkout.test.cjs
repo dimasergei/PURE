@@ -8,13 +8,17 @@ const env={SITE_URL:'https://getpurelabs.com',CHECKOUT_RATE_LIMIT_SECRET:'catalo
 const card={id:randomUUID(),active:true,kind:'hosted_link',native_provider:'pure_gateway',version:1,currency:'USD',sale_scope:'goods',label:'Card',countries:['US','CA','GB']};
 const interac={id:randomUUID(),active:true,kind:'interac',provider_key:'interac',version:1,currency:'CAD',sale_scope:'both',label:'Interac',countries:['CA']};
 const crypto={...card,id:randomUUID(),native_provider:'polygon_usdc',label:'Crypto'};
+const networks=[crypto,...['base_usdc','ethereum_usdc'].map(native_provider=>({...crypto,id:randomUUID(),native_provider}))];
+for(const network of networks.slice(1))for(const [key,value] of Object.entries(env)){
+ if(key.startsWith('POLYGON_USDC_'))env[key.replace('POLYGON_USDC',network.native_provider.toUpperCase())]=value;
+}
 const catalog=[{id:'fixture',name:'Fixture',variants:[{size:'5mg',price:19.99}]}];
 const body=()=>({id:randomUUID(),kind:'goods',method_id:card.id,checkout_version:config.version,consent:true,research_use:true,name:'Fixture Buyer',items:[{id:'fixture',size:'5mg',qty:3}],address:{line1:'123 Fixture Street',city:'Waterloo',region:'ON',postal_code:'N2L 1A1',country:'CA'},delivery:{shipping:'standard',extras:[]}});
-function database(){
- const calls=[],saved=new Map(),methods=[card,interac,crypto];
+function database({methods=[card,interac,...networks],balance={points:0,credit_cents:0}}={}){
+ const calls=[],saved=new Map();
  return {calls,saved,auth:{getUser:async()=>({data:{user}})},from(table){
   let id;const q={select(){return q},eq(k,v){if(k==='id')id=v;return q},in(){return q},ilike(){return q},is(){return q},lte(){return q},gt(){return q},order(){return q},limit(){return q},maybeSingle(){return q},then(resolve,reject){
-   const value=table==='commerce_payment_methods'?methods:table==='commerce_gateway_accounts'?methods.filter(m=>m.native_provider).map(m=>({method_id:m.id,provider:m.native_provider,mode:'live',account_tag:require('../lib/gateway-config').configuration(m.native_provider,env).account_tag,countries:m.countries})):table==='commerce_delivery_options'?require('../config/delivery-options.json'):table==='commerce_invoices'?saved.get(id)||null:table==='commerce_balance_accounts'?{points:0,credit_cents:0}:table==='commerce_memberships'?[]:null;
+   const value=table==='commerce_payment_methods'?methods:table==='commerce_gateway_accounts'?methods.filter(m=>m.native_provider).map(m=>({method_id:m.id,provider:m.native_provider,mode:'live',account_tag:require('../lib/gateway-config').configuration(m.native_provider,env).account_tag,countries:m.countries})):table==='commerce_delivery_options'?require('../config/delivery-options.json'):table==='commerce_invoices'?saved.get(id)||null:table==='commerce_balance_accounts'?balance:table==='commerce_memberships'?[]:null;
    return Promise.resolve({data:value}).then(resolve,reject);
   }};return q;
  },async rpc(name,args){if(name==='commerce_referral_email_context')return {data:{has_paid_history:false,partner:null}};if(name.startsWith('commerce_place_')){calls.push({name,args});const p=args.p_data;saved.set(p.id,{...p,request_data:p.request,request_digest:p.digest,status:'accepted'});return {data:{id:p.id,status:'accepted',currency:p.currency,total_cents:p.total_cents,manual_transfer:p.manual_transfer===true}};}return{data:[]};}};
@@ -25,11 +29,16 @@ async function call(b,{country,db=database(),params='',guest=false,headers={},no
  const res=response();await checkout.handle(req,res,new URLSearchParams(params),{db,env,catalog,rateLimit:async()=>{},now});return{res,db};
 }
 
-test('default and every non-US ingress advertise CAD card checkout and hide USD-only providers',async()=>{
+test('non-US visitors get CAD card and Interac alongside configured native USD crypto networks',async()=>{
  for(const country of [undefined,'CA','GB','DE','ZZ','us,ca']){
   const {res}=await call(null,{country,params:'checkout=public'});assert.equal(res.code,200);
   assert.equal(res.body.config.currency,'CAD');assert.equal(res.body.methods.find(m=>m.id===card.id).currency,'CAD');
-  assert.equal(res.body.methods.some(m=>m.id===crypto.id),false);
+  assert.equal(res.body.methods.find(m=>m.id===interac.id).currency,'CAD');
+  for(const network of networks){
+   const method=res.body.methods.find(m=>m.id===network.id);
+   assert.equal(method.currency,'USD');assert.equal(method.sale_scope,'goods');
+   assert.equal(method.native_provider,network.native_provider);assert.ok(res.body.guest_methods.includes(network.id));
+  }
  }
  const {res}=await call(null,{country:'US',params:'checkout=public'});assert.equal(res.body.config.currency,'USD');assert.equal(res.body.methods.find(m=>m.id===card.id).currency,'USD');assert.equal(res.body.methods.some(m=>m.id===crypto.id),true);
 });
@@ -70,4 +79,53 @@ test('signed catalog rates remain catalog prices across days but each payment qu
  assert.equal(q.source,'PURE published catalog');assert.equal(q.fx_ppm,1423800);assert.equal(q.rate_date,display.reference.rateDate);
  assert.deepEqual(await fx.resolve({env,now:now+1,token:q.token,strict:true}),q);
  await assert.rejects(fx.resolve({env,now:now+fx.QUOTE_TTL_MS,token:q.token,strict:true}),/refreshed/);
+});
+
+test('US and Canadian signed-in and guest orders settle the exact USD crypto preview on every network',async()=>{
+ for(const country of ['CA','US'])for(const guest of [false,true])for(const network of networks){
+  const options={country,guest,db:database(),now:Date.now()};
+  const b={...body(),method_id:network.id,currency:'CAD',...(guest?{guest:true,email:'crypto@example.test'}:{})};
+  const {res:cart}=await call({...b,country:'CA'},{...options,params:'checkout=cart'});
+  assert.equal(cart.code,200);assert.equal(cart.body.currency,'USD');
+  assert.equal(cart.body.pricing.lines[0].unit_price_cents,1999);
+  assert.equal(cart.body.pricing.crypto_discount_eligible,true);
+  assert.equal(cart.body.pricing.crypto_discount_cents,Math.round((cart.body.subtotal_cents-cart.body.discount_cents+cart.body.pricing.crypto_discount_cents)*0.05));
+  assert.ok(cart.body.shipping_fx_quote);assert.equal(cart.body.fx_quote,undefined);
+  if(country==='CA')assert.equal(cart.body.membership_offer,null);
+  const order={...b,shipping_fx_quote:cart.body.shipping_fx_quote};
+  const {res:quote}=await call({...order,action:'quote'},options);
+  assert.equal(quote.code,200);assert.equal(quote.body.currency,'USD');
+  assert.equal(quote.body.total_cents,cart.body.total_cents);
+  assert.deepEqual(quote.body.pricing.shipping_policy,cart.body.pricing.shipping_policy);
+  const headers=guest?{cookie:quote.headers['Set-Cookie'].split(';')[0]}:{};
+  const {res:placed}=await call({...order,action:'place',quote:quote.body.quote},{...options,headers});
+  assert.equal(placed.code,201);assert.equal(placed.body.currency,'USD');assert.equal(placed.body.total_cents,quote.body.total_cents);
+  const saved=options.db.calls[0].args.p_data;
+  assert.equal(saved.request.checkout.currency_country,country);assert.equal(saved.request.checkout.currency,'USD');
+  assert.equal(saved.method_id,network.id);assert.equal(saved.request.checkout.guest===true,guest);
+ }
+});
+
+test('CAD storefront crypto refuses unsupported destinations, mixed memberships, modified networks and missing shipping quotes',async()=>{
+ const options={country:'CA',db:database(),now:Date.now()},b={...body(),action:'quote',method_id:crypto.id};
+ const {res:unavailable}=await call(b,{...options,db:database({methods:[{...crypto,countries:['US']}]})});
+ assert.equal(unavailable.code,409);
+ const {res:mixed}=await call({...b,membership_addon:{plan:'vip',period:'monthly'}},options);
+ assert.equal(mixed.code,409);
+ const {res:quote}=await call(b,options);assert.equal(quote.code,200);
+ const place={...b,action:'place',quote:quote.body.quote,shipping_fx_quote:quote.body.shipping_fx_quote};
+ for(const change of [{method_id:networks[1].id},{shipping_fx_quote:undefined},{shipping_fx_quote:'forged'}]){
+  const {res}=await call({...place,...change},options);assert.equal(res.code,409);
+ }
+ const {res}=await call(place,{...options,country:'US'});assert.equal(res.code,409);
+ assert.equal(options.db.calls.length,0);
+});
+
+test('USD balances remain available for Canadian native crypto checkout only when authorized',async()=>{
+ const b={...body(),method_id:crypto.id,action:'quote',points:100,credit_cents:50};
+ const {res:denied}=await call(b,{country:'CA'});assert.equal(denied.code,409);
+ const db=database({balance:{points:100,credit_cents:50}});
+ const {res}=await call(b,{country:'CA',db});assert.equal(res.code,200);
+ assert.equal(res.body.currency,'USD');assert.equal(res.body.points_redeemed,100);assert.equal(res.body.credit_redeemed_cents,50);
+ assert.equal(res.body.total_cents,res.body.subtotal_cents-res.body.discount_cents+res.body.shipping_cents-150);
 });
