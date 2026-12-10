@@ -7,7 +7,7 @@ const config = require('../config/conversion.json');
 const auth = {auth:{getSession:async()=>({data:{session:{access_token:'fixture_account_token_123456'}}})}};
 function setup(payload,{ok=true,country='CA'}={}) {
   const dom = new JSDOM('<main id="root"></main>',{url:'https://pure.example/account/membership',runScripts:'outside-only'}),w=dom.window,calls=[];
-  w.AltaLocale={country};
+  w.AltaLocale={country,onChange:()=>()=>{}};
   w.fetch=async(url,options)=>{calls.push({url,options});return {ok,json:async()=>payload};};
   w.eval(fs.readFileSync('membership-experience.js','utf8'));
   w.eval(fs.readFileSync('conversion-ui.js','utf8'));
