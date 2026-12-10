@@ -134,13 +134,22 @@ function installShell(document, route, {native = false} = {}) {
     link.replaceWith(button);
   }
   document.body.classList.add(native ? 'pure-integrated-native' : 'pure-integrated-design');
-  const existingFontPreload=document.querySelector('link[data-pure-font-preload]');
-  if (existingFontPreload) existingFontPreload.setAttribute('as','font');
-  else {
-    const preload = document.createElement('link');
-    preload.rel = 'preload'; preload.setAttribute('as','font'); preload.type = 'font/woff2';
-    preload.href = assetRoot + '/geist-latin.woff2'; preload.crossOrigin = 'anonymous';
-    preload.setAttribute('data-pure-font-preload',''); document.head.append(preload);
+  let fontPreload = document.querySelector('link[data-pure-font-preload]');
+  if (!fontPreload) {
+    fontPreload = document.createElement('link');
+    fontPreload.rel = 'preload';
+    fontPreload.type = 'font/woff2';
+    fontPreload.href = assetRoot + '/geist-latin.woff2';
+    fontPreload.crossOrigin = 'anonymous';
+    fontPreload.setAttribute('data-pure-font-preload', '');
+    document.head.append(fontPreload);
+  }
+  fontPreload.setAttribute('as', 'font');
+  if (route === '/shop/research-peptides') {
+    // The desktop LCP is the static heading. Discover its Geist face before CSS.
+    fontPreload.setAttribute('fetchpriority', 'high');
+    const firstAsset = document.head.querySelector('link[rel="stylesheet"],script[src]');
+    firstAsset?.before(fontPreload);
   }
   if (!document.querySelector('noscript[data-pure-navigation-fallback]')) {
     const fallback = document.createElement('noscript');

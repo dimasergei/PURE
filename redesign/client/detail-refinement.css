@@ -44,6 +44,7 @@
 }
 .pure-integrated-design:is([data-pure-page='/shop'],[data-pure-page='/coas']) .pure-catalog-page .eyebrow{color:#b9cdfb}
 .pure-catalog-page :is(.shop-intro,.page-intro,.merch-intro) h1{margin:0 0 20px;overflow-wrap:anywhere}
+[data-pure-page='/shop/research-peptides'] .shop-intro h1{min-block-size:1lh}
 .pure-integrated-design .pure-catalog-page :is(.shop-intro,.merch-intro,.page-intro) h1+p{
   max-width:640px;font-size:clamp(1rem,.7rem + .7vw,1.375rem);line-height:1.55;margin:0;
 }

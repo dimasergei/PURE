@@ -341,13 +341,16 @@
   }
   const catalogGrid = $('#catalog-results');
   const catalogCards = catalogGrid ? $$('[data-shop-card]', catalogGrid) : [];
-  // Build the filter index once from visible copy and the shared variant data.
   const catalogOrder = new Map(data.products.map((product, index) => [product.id, index]));
-  const searchTerms = new Map(catalogCards.map(card => {
-    const product = products.get(card.dataset.shopCard);
-    return [card, normalize([product?.name, card.dataset.shopCard, product?.group, card.dataset.pureGroup,
-      $('.card-desc', card)?.textContent, ...(product?.variants || []).map(variant => variant.size)].join(' '))];
-  }));
+  const searchTerms = new Map();
+  function termsFor(card) {
+    if (!searchTerms.has(card)) {
+      const product = products.get(card.dataset.shopCard);
+      searchTerms.set(card, normalize([product?.name, card.dataset.shopCard, product?.group, card.dataset.pureGroup,
+        $('.card-desc', card)?.textContent, ...(product?.variants || []).map(variant => variant.size)].join(' ')));
+    }
+    return searchTerms.get(card);
+  }
   // Keep the three static collections intact for browsing and filtering.
   // Explicit sorting compares the entire catalog, so it uses one flat grid.
   const sections = catalogGrid ? $$('[data-catalog-section]', catalogGrid).map(section => ({
@@ -356,14 +359,18 @@
   })) : [];
   const homes = new Map(sections.flatMap(group => group.cards.map(card => [card, group.grid])));
   let sortedGrid;
-  let lastSort;
+  // The build emits the flat collection in catalog order. Preserve its live DOM
+  // on first load, while still correcting an older or differently ordered list.
+  const inCatalogOrder = catalogCards.every((card, index) => index === 0 ||
+    catalogOrder.get(catalogCards[index - 1].dataset.shopCard) <= catalogOrder.get(card.dataset.shopCard));
+  let lastSort = inCatalogOrder ? 'default' : undefined;
   function filterCatalog(sizeChanged = false) {
     if (!catalogGrid) return;
     const query = $('#catalog-search')?.value || '';
     const group = $('#catalog-category')?.value || '';
     const sort = $('#catalog-sort')?.value || 'default';
     let shown = 0;
-    const matches = matchQuery(query);
+    const matches = query && matchQuery(query);
     const reorder = sort !== lastSort || (sizeChanged === true && sort.startsWith('price'));
     const sorted = reorder ? catalogCards.slice().sort((a, b) => {
       const pa = products.get(a.dataset.shopCard), pb = products.get(b.dataset.shopCard);
@@ -379,7 +386,7 @@
     }
     const active = document.activeElement;
     for (const card of sorted) {
-      const hidden = Boolean(group && card.dataset.pureGroup !== group) || !matches(searchTerms.get(card));
+      const hidden = Boolean((group && card.dataset.pureGroup !== group) || (matches && !matches(termsFor(card))));
       if (card.hidden !== hidden) card.hidden = hidden;
       if (!hidden) shown += 1;
       const grid = grouped ? homes.get(card) : sortedGrid || catalogGrid;

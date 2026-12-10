@@ -8,6 +8,7 @@ const {JSDOM} = require('jsdom');
 const {createCommerceContext, transformCommerce} = require('../redesign/integration/commerce.cjs');
 const {optimizeImages, readCatalogAsset} = require('../redesign/integration/responsive-media.cjs');
 const {transformPresentation} = require('../redesign/integration/presentation.cjs');
+const {installShell} = require('../redesign/integration/shell.cjs');
 const {productIntro} = require('../lib/product-static-content.cjs');
 const catalog = require('../lib/catalog.json');
 const pricing = require('../display-pricing.js');
@@ -321,6 +322,42 @@ test('entry dialog, denied storage and invalid quantity prevent cart writes', as
     assert.match(api.document.querySelector('[data-cart-feedback]').textContent, scenario.expected);
     dom.window.close();
   });
+});
+
+test('research peptide heading is static and its Geist preload precedes page assets', t => {
+  const route = '/shop/research-peptides';
+  const dom = page(route);
+  t.after(() => dom.window.close());
+  const {document} = dom.window;
+  installShell(document, route);
+  installShell(document, route);
+  assert.equal(document.querySelector('main h1#page-title').textContent, 'Research peptides');
+  const preloads = document.querySelectorAll('link[rel="preload"][as="font"][data-pure-font-preload]');
+  assert.equal(preloads.length, 1);
+  const [font] = preloads;
+  assert.equal(font.getAttribute('href'), '/assets/pure-design/geist-latin.woff2');
+  assert.equal(font.getAttribute('crossorigin'), 'anonymous');
+  assert.equal(font.getAttribute('fetchpriority'), 'high');
+  const firstAsset = document.head.querySelector('link[rel="stylesheet"],script[src]');
+  assert.ok(font.compareDocumentPosition(firstAsset) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test('research peptide collection preserves rendered cards on initial enhancement and restores catalog order after a sort', t => {
+  const dom = page('/shop/research-peptides');
+  t.after(() => dom.window.close());
+  const grid = dom.window.document.getElementById('catalog-results');
+  const cards = () => [...grid.querySelectorAll('[data-shop-card]')];
+  const initial = cards();
+  assert.equal(initial.length, 43);
+  const observer = new dom.window.MutationObserver(() => {});
+  observer.observe(grid, {childList:true});
+  enhance(dom);
+  assert.equal(observer.takeRecords().length, 0);
+  observer.disconnect();
+  change(dom, '#catalog-sort', 'name');
+  assert.notDeepEqual(cards(), initial);
+  change(dom, '#catalog-sort', 'default');
+  assert.deepEqual(cards(), initial);
 });
 
 test('catalog text, group, price sorting and reset operate on the full static list', () => {
