@@ -223,8 +223,9 @@
     let variants={};try{variants=JSON.parse(heroData.textContent);}catch{}
     for(const button of document.querySelectorAll('[data-hero-id]'))button.addEventListener('click',()=>{
       const item=variants[button.dataset.heroId];const img=document.querySelector('#hero-plate img');if(!item||!img)return;
+      if(item.srcset)img.srcset=item.srcset;
       img.src=item.image;img.alt=item.name+' research vial';
-      const reflection=document.querySelector('[data-pure-hero-reflection]');if(reflection)reflection.src=item.image;
+      const reflection=document.querySelector('[data-pure-hero-reflection]');if(reflection){if(item.srcset)reflection.srcset=item.srcset;reflection.src=item.image;}
       const caption=document.querySelector('.vial-caption');if(caption)caption.textContent=item.name+' · Research supply';
       document.querySelectorAll('[data-hero-id]').forEach(candidate=>candidate.setAttribute('aria-pressed',String(candidate===button)));
     });

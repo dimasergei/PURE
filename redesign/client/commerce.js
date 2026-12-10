@@ -36,7 +36,11 @@
   }
   function updateImage(image, product, variant) {
     if (!image) return;
-    if (variant.image) image.setAttribute('src', variant.image);
+    if (variant.image && image.getAttribute('src') !== variant.image) {
+      if (variant.srcset) image.srcset = variant.srcset;
+      else image.removeAttribute('srcset');
+      image.src = variant.image;
+    }
     image.alt = product.name + ' ' + variant.size + ' packaging';
   }
   function updateCard(card) {

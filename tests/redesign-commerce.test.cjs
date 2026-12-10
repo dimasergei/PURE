@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {createCommerceContext, transformCommerce} = require('../redesign/integration/commerce.cjs');
+const {optimizeImages} = require('../redesign/integration/responsive-media.cjs');
 const {transformPresentation} = require('../redesign/integration/presentation.cjs');
 const {productIntro} = require('../lib/product-static-content.cjs');
 const catalog = require('../lib/catalog.json');
@@ -162,6 +163,54 @@ test('detail selection, quantity, persisted cart and clean cart link use the nat
   change(dom, '#detail-size', '5mg');
   assert.equal(new URL(api.window.location.href).searchParams.get('size'), '5mg');
   assert.equal(api.document.querySelector('[data-cart-feedback]').hidden, true);
+  dom.window.close();
+});
+
+test('responsive detail, gallery and zoom images follow the selected SKU', () => {
+  const dom = page('/product/bpc-157');
+  const document = dom.window.document;
+  const product = JSON.parse(document.getElementById('pure-commerce-data').textContent).products.find(p => p.id === 'bpc-157');
+  const candidates = new Map(product.variants.map(variant => [
+    variant.image, '/media/' + variant.size + '-240.webp 240w, ' + variant.image + ' 1081w'
+  ]));
+  optimizeImages(document, candidates);
+  const image = document.querySelector('.detail-image img');
+  const thumb = document.querySelector('.size-gallery img');
+  assert.equal(image.getAttribute('fetchpriority'), 'high');
+  assert.equal(image.getAttribute('loading'), 'eager');
+  assert.equal(thumb.getAttribute('loading'), 'lazy');
+  assert.equal(thumb.sizes, '48px');
+  enhance(dom);
+  for (const variant of [...product.variants].reverse()) {
+    change(dom, '#detail-size', variant.size);
+    assert.equal(image.srcset, candidates.get(variant.image));
+    assert.equal(image.getAttribute('src'), variant.image);
+    document.querySelector('[data-zoom]').click();
+    const zoom = document.querySelector('.pure-product-zoom img');
+    assert.equal(new URL(zoom.src).pathname, variant.image);
+    document.querySelector('.pure-zoom-close').click();
+  }
+  dom.window.close();
+});
+
+test('hero preload, reflection and selector use the matching responsive artwork', () => {
+  const fallback = '/assets/pure-design/bottle.webp';
+  const alternate = '/assets/pure-design/second.webp';
+  const contents = '<link rel="preload" as="image" href="' + fallback + '">' +
+    '<div class="hero"><img class="hero-vial" src="' + fallback + '">' +
+    '<img data-pure-hero-reflection src="' + fallback + '"></div>' +
+    '<script type="application/json" id="pure-hero-variants">' + JSON.stringify({second:{image:alternate}}) + '</script>';
+  const dom = new JSDOM(contents);
+  const document = dom.window.document;
+  const candidates = new Map([fallback, alternate].map(src => [src, src.replace('.webp','-240.webp') + ' 240w, ' + src + ' 740w']));
+  optimizeImages(document, candidates);
+  const image = document.querySelector('.hero-vial');
+  assert.equal(image.srcset, candidates.get(fallback));
+  assert.equal(document.querySelector('[data-pure-hero-reflection]').srcset, image.srcset);
+  const preload = document.querySelector('[as="image"]');
+  assert.equal(preload.getAttribute('imagesizes'), image.sizes);
+  assert.equal(preload.getAttribute('imagesrcset'), image.srcset);
+  assert.equal(JSON.parse(document.getElementById('pure-hero-variants').textContent).second.srcset, candidates.get(alternate));
   dom.window.close();
 });
 

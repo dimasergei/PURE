@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
+const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
@@ -196,7 +197,8 @@ async function build() {
   for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:'en-CA'});
   const routeSet=new Set(routes.keys());
   const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
-  for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/'):data);}
+  for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/')
+      .replace('7b59b332d90f1d1b.woff) format("woff")','fonts/archivo.e07a7a1ac6cd7e26.woff2) format("woff2")'):data);}
   // Design-only rebuilds may start with output from a release that sold these SKUs.
   // Restore the unaugmented browser catalog and remove only obsolete generated pages.
   fs.copyFileSync(path.join(root,'products.js'),path.join(out,'products.js'));
@@ -207,6 +209,7 @@ async function build() {
   for(const file of ['glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
+  const imageCandidates=await publishResponsiveMedia({out,assetDir,artwork,visual});
   const assets={};
   // Fingerprint the related styles as one resource. Native pages can be rebuilt
   // from an earlier release and must never accumulate stale stylesheet links.
@@ -303,6 +306,7 @@ async function build() {
       }
     }
     applyImageDimensions(document,dimensions,artwork);
+    optimizeImages(document,imageCandidates);
     setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
@@ -388,7 +392,8 @@ async function build() {
     for(const leaf of leaves){const safe=leaf.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');if(length+safe.length+1>3500)flush();group.push(safe);length+=safe.length+1;}
     flush();
   }
-  const headers=[...(baseConfig.headers||[]),{source:namespace+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]},{source:assetRoot+'/:name([a-z-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]}];
+  const immutable = [{key:'Cache-Control',value:'public, max-age=31536000, immutable'}];
+  const headers=[...(baseConfig.headers||[]),{source:assetRoot+'/media/:revision([a-f0-9]{16})/:file',headers:immutable},{source:assetRoot+'/fonts/:file([a-z-]+\\.[a-f0-9]{16}\\.woff2)',headers:immutable},{source:namespace+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]},{source:assetRoot+'/:name([a-z-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]}];
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
   const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');

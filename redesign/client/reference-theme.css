@@ -1,7 +1,7 @@
 /* Measured public design system. Current PURE content and commerce remain authoritative. */
 @font-face{font-family:Geist;src:url('/assets/pure-design/geist-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
 @font-face{font-family:'Geist Mono';src:url('/assets/pure-design/geist-mono-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
-@font-face{font-family:'Instrument Serif';src:url('/assets/pure-design/InstrumentSerif-Italic.ttf') format('truetype');font-style:italic;font-weight:400;font-display:swap}
+@font-face{font-family:'Instrument Serif';src:url('/assets/pure-design/fonts/instrument-serif-italic.4f7aacc18d491dea.woff2') format('woff2');font-style:italic;font-weight:400;font-display:swap}
 :root{
   --pure-site-font:Geist,Arial,sans-serif;--pure-site-heading-font:Geist,Arial,sans-serif;
   --pure-site-mono:'Geist Mono',ui-monospace,monospace;--pure-site-serif:'Instrument Serif',Georgia,serif;
