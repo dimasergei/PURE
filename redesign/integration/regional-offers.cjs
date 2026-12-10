@@ -34,9 +34,13 @@ function prepareOffer(document, product, currency, context, origin) {
     const value = node.querySelector('.pure-price-value');
     if (value && Number.isSafeInteger(cents)) value.textContent = pricing.formatUsdCents(cents, {currency, trimWhole:node.dataset.priceTrimWhole==='true'});
   }
-  for (const link of document.querySelectorAll('[data-product-reference] a[href]')) {
-    const href = link.getAttribute('href');
-    if (href.startsWith(marketPath(product.id,'USD')+'?size=')) link.setAttribute('href', href.replace(marketPath(product.id,'USD'), route));
+  // Keep navigation, report links and related materials in the served market.
+  if (currency === 'CAD') {
+    for (const link of document.querySelectorAll('a[href^="/product/"]')) {
+      const href = link.getAttribute('href');
+      const id = href.slice('/product/'.length).split(/[?#]/, 1)[0];
+      if (context.byId.has(id)) link.setAttribute('href', '/ca' + href);
+    }
   }
   const row = document.createElement('p');
   row.className = 'pure-offer-markets';

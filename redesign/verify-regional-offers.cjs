@@ -45,6 +45,12 @@ function verifyRegionalOffers(out, catalog, rewrites, origin, add) {
             assert.equal(item.offers.price, (cents / 100).toFixed(2));
             assert.equal(item.offers.availability,'https://schema.org/' + (stock === 'in_stock' ? 'InStock' : 'OutOfStock'));
           } else assert.equal(item.offers, undefined);
+          if (currency === 'CAD') {
+            for (const link of d.querySelectorAll('a[href^="/product/"]:not([data-market-offer])')) {
+              const id=new URL(link.href).pathname.slice('/product/'.length);
+              assert.ok(!catalog.some(product=>product.id===id),'An internal product link switches the Canadian market: '+link.href);
+            }
+          }
           const links = [...d.querySelectorAll('[data-market-offer]')];
           assert.equal(links.length,2);
           for(const link of links){
