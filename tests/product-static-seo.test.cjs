@@ -185,6 +185,7 @@ test('published product metadata matches visible static prices and remains the t
   assert.equal(doc.querySelector('[data-pure-offer-source-usd]'),null);
   assert.equal(doc.querySelector('script[src="/product-schema.js"]'),null);
   const expectedTitle=doc.title,detail=require('../reference-ui-functions.cjs').store.detail;
-  const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
+  const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],shippingGoal:require('../lib/public-shipping-goal.cjs').shippingGoalMarkup,esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
   assert.match(rendered,/10mg/);assert.equal(doc.title,expectedTitle);
+  assert.match(rendered,/USD<\/span>.*?\$104\.65/);
 });
