@@ -82,6 +82,26 @@ test('every purchasable catalog strength matches the real CAD card unit schedule
  assert.ok(verified>0);
  t.diagnostic(verified+' product/size pairs verified in two currencies');
 });
+test('bulk checkout applies the compound unit boundaries to mixed strengths in the settlement currency',async()=>{
+ const catalogSource=require('../lib/catalog.json');
+ const bpc=catalogSource.find(p=>p.id==='bpc-157');
+ for(const country of ['US','CA'])for(const qty of [9,10,49,50]){
+  const items=[{id:bpc.id,size:'5mg',qty:1},{id:bpc.id,size:'10mg',qty:qty-1}];
+  const {res}=await call({items,country,bulk_order:true,delivery:{shipping:'standard',extras:[]}},
+   {country,catalogSource,params:'checkout=cart'});
+  if(qty===9){assert.equal(res.code,400);assert.match(res.body.error,/10 units of each compound/);continue;}
+  assert.equal(res.code,200);
+  assert.equal(res.body.currency,country==='CA'?'CAD':'USD');
+  for(const line of res.body.pricing.lines){
+   const v=bpc.variants.find(v=>v.size===line.size),usd=Math.round(v.bulk_price*100);
+   const unit=country==='CA'?display.cadCents(usd):usd,rate=qty===50?6000:5000;
+   const gross=unit*line.qty,discount=Math.round(gross*rate/10000);
+   assert.equal(line.unit_price_cents,unit);assert.equal(line.discount_bps,rate);
+   assert.equal(line.line_total_cents,gross-discount);
+  }
+ }
+});
+
 test('shipping address and browser request fields cannot turn a Canadian or unknown visitor into USD',async()=>{
  for(const country of [undefined,'CA','GB']){
   const b={...body(),action:'quote',currency:'USD',country:'US',locale:'en-US',address:{...body().address,country:'US'}};

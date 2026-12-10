@@ -6,7 +6,7 @@ const pricing=require('../display-pricing.js');
 const {quote}=require('../bulk-price-examples.js');
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const examples=[['bpc-157','10mg'],['tirzepatide','10mg'],['ghk-cu','50mg']];
-function bulkExamples(currency='CAD'){
+function bulkExamples(currency='USD'){
   const convert=currency==='CAD'?pricing.cadCents:value=>value;
   const format=value=>currency==='CAD'?pricing.formatCadCents(value):pricing.formatUsdCents(value,{currency:'USD'});
   const rows=examples.map(([id,size])=>{
@@ -19,7 +19,7 @@ function bulkExamples(currency='CAD'){
     }).join('');
     return '<tr data-bulk-example="'+escape(id+':'+size)+'" data-retail-usd-cents="'+retail+'" data-bulk-usd-cents="'+bulk+'"><th scope="row"><a href="/volume-pricing?product='+encodeURIComponent(id)+'&amp;size='+encodeURIComponent(size)+'">'+escape(product.name+' '+size)+'</a></th>'+cells+'</tr>';
   }).join('');
-  return '<section id="pure-bulk-price-examples" aria-labelledby="pure-bulk-examples-title"><h2 id="pure-bulk-examples-title">Compare actual order totals</h2><p>Examples for one strength of a compound. The regular column is one vial; the bulk columns are the full merchandise total for 10 or 50 vials.</p><div class="pure-bulk-example-scroll"><table><caption>Current regular and bulk merchandise prices</caption><thead><tr><th scope="col">Compound and strength</th><th scope="col">1 vial, regular</th><th scope="col">10 vials, bulk</th><th scope="col">50 vials, bulk</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>Prices exclude shipping and applicable taxes. Per-vial averages are rounded; the full line total uses checkout rounding. Bulk percentages apply to the bulk list, which can differ from regular retail prices. Select the exact items in the builder for your final quote.</p></section>';
+  return '<section id="pure-bulk-price-examples" aria-labelledby="pure-bulk-examples-title"><h2 id="pure-bulk-examples-title">Compare actual order totals</h2><p>Examples for one strength of a compound. The regular column is one vial; the bulk columns are the full merchandise total for 10 or 50 vials.</p><div class="pure-bulk-example-scroll"><table><caption>Current regular and bulk merchandise prices (<span data-bulk-example-currency>'+currency+'</span>)</caption><thead><tr><th scope="col">Compound and strength</th><th scope="col">1 vial, regular</th><th scope="col">10 vials, bulk</th><th scope="col">50 vials, bulk</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>Prices exclude shipping and applicable taxes. Per-vial averages are rounded; the full line total uses checkout rounding. Bulk percentages apply to the bulk list, which can differ from regular retail prices. Select the exact items in the builder for your final quote.</p></section>';
 }
 function buildBulkExamples(out,site){
   const file=path.join(out,'bulk-orders.html'),dom=new JSDOM(fs.readFileSync(file,'utf8')),doc=dom.window.document;

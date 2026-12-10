@@ -14,7 +14,9 @@ const dollars = cents => require('../display-pricing.js').formatUsdCents(cents, 
 const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cad_cents;
-const thresholdLabel = '$' + threshold / 100;
+const thresholdUsdCents = require('../lib/cad-shipping.js').usdThresholdCents(require('../lib/storefront-fx.js').FX_PPM);
+const thresholdLabel = 'US' + require('../display-pricing.js').formatUsdCents(thresholdUsdCents, {currency:'USD', trimWhole:true})
+  + ' or CA' + require('../display-pricing.js').formatCadCents(threshold, {trimWhole:true});
 const report = id => {
   const row = reports.find(item => item.id === id);
   return row?.document_type === 'images' ? row.source_library_url : row?.document_url;
@@ -83,8 +85,8 @@ const site = {
     cutoff: dispatch?.time || null, timeZone: dispatch?.time_zone || null,
     carriers: [],
     rates: { US: zones.US, CA: zones.CA, OTHER: zones.OTHER },
-    freeThresholdCents: threshold, freeThresholdCurrency: 'CAD', freeServices, freeServicesLabel, freeThresholdLabel: thresholdLabel,
-    freeSummary: freeServicesLabel + ' are free from ' + thresholdLabel + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit. The same eligible merchandise threshold applies to every order.',
+    freeThresholdCents: threshold, freeThresholdUsdCents: thresholdUsdCents, freeThresholdCurrency: 'CAD', freeServices, freeServicesLabel, freeThresholdLabel: thresholdLabel,
+    freeSummary: freeServicesLabel + ' are free from ' + thresholdLabel + ' in eligible merchandise after discounts. Eligibility is measured before points or store credit. Available shipping services depend on the destination.',
     giftThresholdCents: bacMinimum,
     giftSummary: 'One complimentary 3 mL reconstitution solution is available on the first eligible paid merchandise order placed while signed in or on an eligible merchandise order of ' + dollars(bacMinimum) + ' or more. Both offers require an undiscounted order. Overlapping offers include one vial.',
     processingEstimate: `Typical processing is ${processing.min}–${processing.max} business days after payment is confirmed.`,

@@ -21,8 +21,9 @@ test('bulk examples preserve exact regional line rounding and update when the vi
   assert.equal(ghk.querySelector('[data-example-qty="10"] [data-example-total]').textContent,'$250.00');
   assert.equal(ghk.querySelector('[data-example-qty="50"] [data-example-total]').textContent,'$1,000.00');
   assert.equal(ghk.querySelector('[data-example-qty="10"] [data-example-unit]').textContent,'$25.00/vial');
-  assert.doesNotMatch(d.querySelector('#pure-bulk-price-examples').textContent,/CA\$|USD|CAD/);
+  assert.equal(d.querySelector('[data-bulk-example-currency]').textContent,'CAD');
   currency='USD';changed();
+  assert.equal(d.querySelector('[data-bulk-example-currency]').textContent,'USD');
   assert.equal(ghk.querySelector('[data-example-qty="10"] [data-example-total]').textContent,'$175.60');
   assert.equal(ghk.querySelector('[data-example-qty="50"] [data-example-total]').textContent,'$702.40');
   assert.equal(d.querySelectorAll('#pure-bulk-price-examples').length,1);assert.equal(d.querySelectorAll('script[src="/bulk-price-examples.js"]').length,1);

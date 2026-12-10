@@ -221,7 +221,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  {const{dom,d,w}=await setup('/');
   const ribbon=d.querySelector('.ap-announcement .pure-offer-trigger[data-default-offer]');
   assert.equal(ribbon.getAttribute('href'),'/shipping-policy');
-  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'$149+');
+  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'CAD $149+');
   assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'14900');
   assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);

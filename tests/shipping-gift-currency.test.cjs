@@ -15,9 +15,9 @@ test('shipping gift threshold uses the same regional price markup as its shippin
    const note=dom.window.document.querySelector('[data-site-fact="shipping.giftSummary"]');
    const amount=note.querySelector('[data-usd-cents]');
    assert.equal(amount.dataset.usdCents,String(bacMinimum));
-   assert.equal(amount.textContent,pricing.formatUsdCents(bacMinimum));
+   assert.equal(amount.textContent,pricing.formatUsdCents(bacMinimum,{currency:'USD'}));
    assert.equal(note.querySelectorAll('[data-usd-cents]').length,1);
-   assert.doesNotMatch(note.textContent,/US\$|CA\$|\b(?:USD|CAD)\b/);
+   assert.equal(note.querySelector('[data-display-currency="code"]').textContent,'USD');
    assert.match(note.textContent,/undiscounted order/);
   }finally{dom.window.close();}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}

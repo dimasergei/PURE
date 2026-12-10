@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const {site}=require('./config/site.ts');
 const zones=site.shipping.rates;
 const pricing=require('./display-pricing.js');
-const money=cents=>'<span data-usd-cents="'+cents+'">'+pricing.formatUsdCents(cents)+'</span>';
+const money=cents=>'<span data-usd-cents="'+cents+'">'+pricing.formatUsdCents(cents,{currency:'USD'})+'</span> <span data-display-currency="code">USD</span>';
 for(const [file,note] of [
  ['shipping-policy.html',`<strong>Free shipping from ${site.shipping.freeThresholdLabel}:</strong> ${site.shipping.freeServicesLabel}, are free for eligible merchandise after discounts, before points or store credit.`],
  ['refund-policy.html','<strong>Product orders:</strong> Refund requests and payment reconciliation follow the published checkout and product-return terms. Applicable statutory rights are not limited.']

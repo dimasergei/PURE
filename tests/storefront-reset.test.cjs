@@ -69,7 +69,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
   assert.equal(offer.getAttribute('href'),'/shipping-policy');
   assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'$149+');
+  assert.equal(offer.querySelector('.pure-offer-free').textContent,'CAD $149+');
   assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
   assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
@@ -79,7 +79,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const packaging=d.querySelector('.pure-home-packaging');
   assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
   const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping $149+','99%+ Purity','Verified Lab Testing']);
+  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CAD $149+','99%+ Purity','Verified Lab Testing']);
   assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
@@ -364,7 +364,7 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
   assert.equal(draft()[0].qty,11);assert.equal(summary(),format(unit(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
-  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Merchandise total');
+  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Merchandise total (CAD)');
   assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
   assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
   assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Carrier shipping');

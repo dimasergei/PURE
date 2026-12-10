@@ -10,6 +10,7 @@
     function update(){
       const currency=locale.effectiveCurrency||locale.currency;
       if(!['CAD','USD'].includes(currency))return;
+      for(const label of document.querySelectorAll('[data-bulk-example-currency]'))label.textContent=currency;
       for(const row of document.querySelectorAll('[data-bulk-example]')){
         for(const cell of row.querySelectorAll('[data-example-qty]')){
           const qty=Number(cell.dataset.exampleQty),unit=Number(qty===1?row.dataset.retailUsdCents:row.dataset.bulkUsdCents);

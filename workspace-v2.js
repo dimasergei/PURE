@@ -132,7 +132,7 @@
   root.innerHTML=`<div class="nl-bulk-summary-heading"><h2>Your bulk order</h2><span class="nl-bulk-total-units">${units} units</span></div>
    ${units?'':'<button type="button" class="ap-button nl-bulk-add-products" data-action="bulk-add-products">ADD PRODUCTS</button>'}
    <div class="nl-bulk-summary-scroll" aria-label="Selected products">${selection}</div>
-   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Merchandise total</span><strong>${bulkMoney(tierNet)}</strong></div>`:''}</div>
+   <div class="nl-bulk-totals"><div class="nl-bulk-estimate-total"><span>Bulk list subtotal</span><strong>${tierSavingsCents>0?`<del>${bulkList}</del>`:bulkList}</strong></div>${savings}${shipping}${tierSavingsCents>0?`<div class="nl-bulk-net"><span>Merchandise total (<span data-display-currency="code">${esc(window.AltaLocale?.effectiveCurrency||'USD')}</span>)</span><strong>${bulkMoney(tierNet)}</strong></div>`:''}</div>
    ${units?`<div class="nl-bulk-tier-key"><span data-tier-active="${rates.has(5000)}">10+ units · 50%</span><span data-tier-active="${rates.has(6000)}">50+ units · 60%</span><p class="nl-bulk-tier-help">Discounts apply to the bulk list price per compound. Combine strengths of the same compound to meet the minimum for either tier.</p></div>`:''}
    <button class="ap-button" data-action="bulk-checkout" ${canCheckout?'':'disabled'}>Checkout · ${bulkMoney(tierNet)}</button>`;
   const scroll=root.querySelector('.nl-bulk-summary-scroll');

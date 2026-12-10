@@ -7,6 +7,7 @@ vm.runInNewContext(fs.readFileSync('products.js','utf8')+';globalThis.catalog=CA
 const products=context.catalog;
 const variants=products.reduce((n,p)=>n+p.variants.length,0);
 const {free_shipping_threshold_cad_cents:freeShippingThreshold}=JSON.parse(fs.readFileSync('config/checkout.json','utf8'));
+const {shippingGoalMarkup}=require('./lib/public-shipping-goal.cjs');
 const primaryLinks=[['Products','/shop','shop'],['Testing','/coas','coas'],['Resources','/research-documentation'],['Shipping','/shipping-policy'],['Volume Pricing','/volume-pricing']];
 const {shopSheet} = require('./shop-navigation.cjs');
 const accountLinks=[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']];
@@ -15,7 +16,7 @@ function menuLinks(items){
 }
 const mobileNavigation=shopSheet('ap-mobile-menu');
 const header=`<a class="ap-skip" href="#ap-main">Skip to content</a>
-<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}" data-free-shipping-currency="CAD"><a href="/shipping-policy" class="pure-offer-trigger pure-shipping-slide" data-default-offer aria-label="Free shipping. See shipping details."><span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span><span data-cad-cents="${freeShippingThreshold}" data-price-trim-whole="true">$${freeShippingThreshold / 100}</span>+</span></strong><span class="pure-offer-action">Details</span></a></div>
+<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}" data-free-shipping-currency="CAD"><a href="/shipping-policy" class="pure-offer-trigger pure-shipping-slide" data-default-offer aria-label="Free shipping. See shipping details."><span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span data-shipping-goal>${shippingGoalMarkup()}</span>+</strong><span class="pure-offer-action">Details</span></a></div>
 <header class="ap-header ap-header-compact"><div class="ap-header-main ap-container">
  <div class="ap-header-start">
   <button class="ap-icon ap-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="ap-mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20M2 12h20M2 20h20"/></svg></button>

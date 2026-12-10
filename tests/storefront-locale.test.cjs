@@ -67,6 +67,8 @@ test('storefront and account shells publish an accessible USD/CAD currency selec
    assert.deepEqual([...select.options].map(option=>option.value),['auto','USD','CAD']);
    assert.ok(d.querySelector('a[href="/shop"]'));
    assert.equal(d.querySelector('[data-free-shipping-currency]').dataset.freeShippingCurrency,'CAD');
+   const banner=d.querySelector('.pure-shipping-slide');
+   assert.equal(banner.querySelector('.pure-offer-free').textContent,'USD $104.65+');
   }finally{dom.window.close();}
  }
 });
