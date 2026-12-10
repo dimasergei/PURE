@@ -2,6 +2,8 @@
 
 Production serves commit `d513deb283ee10b2193733ffb697edecb3d0e1c5` from Vercel deployment `dpl_2VkRemtPH996H3tK4EWXRd69UcjG`. Its Git tree matches the tested source at `7c617f7`. Vercel reported the main-branch commit, a ready deployment and the custom domain assigned to that ID. The comparison starts from the completed mobile rebuild at `f1a2710`. [Production](https://getpurelabs.com) · [Deployment commit](https://github.com/dimasergei/PURE/commit/d513deb283ee10b2193733ffb697edecb3d0e1c5) · [81 changed files in PR #173](https://github.com/dimasergei/PURE/pull/173/files)
 
+The subsequent US and Canadian storefront change set has its own local and CI verification record, including regional prices, mobile screenshots and owner checks. [US and Canadian storefront verification](us-ca-release.md)
+
 ## Storefront and research
 
 - The dispatch guide and 149 other articles now attach their breadcrumb to a WebPage and identify its associated Article. The resource index uses the published canonical manifest. The sitemap lists four reciprocal English/French pairs. The CJC-1295 DAC size query points at its base canonical and remains noindex. Account and tracking exclusions are preserved.
