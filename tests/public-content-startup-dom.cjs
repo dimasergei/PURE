@@ -49,30 +49,38 @@ function healthy(f){
  for(const script of ['storefront-v2.js','workspace-v2.js','supplier-coas.js','reference-ui.js','conversion-ui.js','research-builder-client.js','research-checkout-client.js','program-pages.js'])assert.ok(f.scripts.includes('/'+script),script+' executed from the published page');
  assert.ok(f.calls.every(call=>call.method==='GET'),'hydration does not place an order or initiate a payment');
 }
-test('published bulk page retains its actual reference table through all startup scripts and a late currency change',async()=>{
- const f=setup('/bulk-orders');
- try{
-  await until(()=>f.d.readyState==='complete','all published scripts');
-  const reference=f.d.querySelector('[data-workspace-reference]'),examples=f.d.getElementById('pure-bulk-price-examples');
-  assert.ok(reference,'static bulk terms survive the storefront startup before the workspace loads');
-  assert.ok(examples,'actual public comparison table survives hydration');assert.ok(reference.contains(examples));
-  assert.ok(f.d.querySelector('.nl-bulk-hero'));assert.equal(f.d.querySelectorAll('#pure-bulk-price-examples').length,1);
-  const price=()=>f.d.querySelector('[data-bulk-example="tirzepatide:10mg"] [data-example-qty="10"] [data-example-total]').textContent;
-  assert.equal(price(),'$359.60');
-  const search=f.d.getElementById('ap-bulk-query');search.value='Tirzepatide';search.dispatchEvent(new f.w.Event('input',{bubbles:true}));
-  const input=f.d.querySelector('[data-bulk-id="tirzepatide"]');input.value='10';input.dispatchEvent(new f.w.Event('input',{bubbles:true}));
-  const draft=f.w.localStorage.getItem('ap-bulk-draft-v2'),cart=f.w.localStorage.getItem('pp-cart');
-  f.releaseCountry();await until(()=>f.w.AltaLocale.effectiveCurrency==='USD','late US currency');await tick();
-  assert.equal(f.d.querySelector('[data-workspace-reference]'),reference);assert.equal(f.d.getElementById('pure-bulk-price-examples'),examples);
-  assert.equal(price(),'$252.55');assert.equal(f.d.querySelector('.nl-bulk-net strong').textContent,'$252.55');
-  assert.equal(f.d.getElementById('ap-bulk-query'),search);assert.equal(search.value,'Tirzepatide');assert.equal(f.d.querySelector('[data-bulk-id="tirzepatide"]'),input);assert.equal(input.value,'10');
-  assert.equal(f.w.localStorage.getItem('ap-bulk-draft-v2'),draft);assert.equal(f.w.localStorage.getItem('pp-cart'),cart);
-  f.w.AltaStore.render();await tick();
-  assert.equal(f.d.getElementById('pure-bulk-price-examples'),examples,'a later shared render preserves the same table node');
-  assert.equal(f.d.querySelectorAll('#pure-bulk-price-examples').length,1);assert.equal(price(),'$252.55');
-  healthy(f);
- }finally{f.dom.window.close();}
-});
+for(const [country,currency,tenUnitTotal,fiftyUnitTotal] of [
+ ['US','USD','$252.55','$1,010.20'],
+ ['CA','CAD','$359.60','$1,438.40']
+]){
+ test('published bulk page retains its price table and draft when the '+country+' market resolves',async()=>{
+  const f=setup('/bulk-orders',country);
+  try{
+   await until(()=>f.d.readyState==='complete','all published scripts');
+   const reference=f.d.querySelector('[data-workspace-reference]'),examples=f.d.getElementById('pure-bulk-price-examples');
+   assert.ok(reference,'static bulk terms survive the storefront startup before the workspace loads');
+   assert.ok(examples,'actual public comparison table survives hydration');assert.ok(reference.contains(examples));
+   assert.ok(f.d.querySelector('.nl-bulk-hero'));assert.equal(f.d.querySelectorAll('#pure-bulk-price-examples').length,1);
+   const price=(quantity=10)=>examples.querySelector('[data-bulk-example="tirzepatide:10mg"] [data-example-qty="'+quantity+'"] [data-example-total]').textContent;
+   assert.equal(price(),'$252.55','the public table starts in USD while the destination is unresolved');
+   const search=f.d.getElementById('ap-bulk-query');search.value='Tirzepatide';search.dispatchEvent(new f.w.Event('input',{bubbles:true}));
+   const input=f.d.querySelector('[data-bulk-id="tirzepatide"]');input.value='10';input.dispatchEvent(new f.w.Event('input',{bubbles:true}));
+   const draft=f.w.localStorage.getItem('ap-bulk-draft-v2'),cart=f.w.localStorage.getItem('pp-cart');
+   f.releaseCountry();await f.w.AltaLocale.countryReady;await tick();
+   assert.equal(f.w.AltaLocale.country,country);assert.equal(f.w.AltaLocale.effectiveCurrency,currency);
+   assert.equal(f.d.querySelector('[data-workspace-reference]'),reference);assert.equal(f.d.getElementById('pure-bulk-price-examples'),examples);
+   assert.equal(price(),tenUnitTotal);assert.equal(f.d.querySelector('.nl-bulk-net strong').textContent,tenUnitTotal);
+   assert.equal(f.d.getElementById('ap-bulk-query'),search);assert.equal(search.value,'Tirzepatide');assert.equal(f.d.querySelector('[data-bulk-id="tirzepatide"]'),input);assert.equal(input.value,'10');
+   assert.equal(f.w.localStorage.getItem('ap-bulk-draft-v2'),draft);assert.equal(f.w.localStorage.getItem('pp-cart'),cart);
+   f.w.AltaStore.render();await tick();
+   assert.equal(f.d.getElementById('pure-bulk-price-examples'),examples,'a later shared render preserves the same table node');
+   assert.equal(f.d.querySelectorAll('#pure-bulk-price-examples').length,1);assert.equal(price(),tenUnitTotal);
+   const quantity=f.d.querySelector('[data-bulk-id="tirzepatide"]');quantity.value='50';quantity.dispatchEvent(new f.w.Event('input',{bubbles:true}));
+   assert.equal(price(50),fiftyUnitTotal);assert.equal(f.d.querySelector('.nl-bulk-net strong').textContent,fiftyUnitTotal);
+   healthy(f);
+  }finally{f.dom.window.close();}
+ });
+}
 test('published COA page retains its initial report records through the full script sequence',async()=>{
  const f=setup('/coas','CA');
  try{
