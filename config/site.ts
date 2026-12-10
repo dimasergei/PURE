@@ -61,6 +61,10 @@ const site = {
   origin: 'https://getpurelabs.com',
   // Public ownership proof for the owner's Google Search Console property.
   googleSiteVerification: '8Rk245nSE3kB8VHXMSg16B6aQREsAcG-aNJW8qSuej8',
+  // Public ownership proof for the owner's Bing Webmaster Tools property.
+  bingSiteVerification: '3A76B4E48A56BAEF3681EB54C0489960',
+  // Public domain ownership proof for the existing PURE directory profile.
+  peptidesLookupSiteVerification: 'plv_c87de800b7268a93e1a62067176dd562',
   company: { phone: '647-792-9074' },
   minimumAge: 21,
   ruo: 'For in-vitro laboratory research only. Not for human or veterinary use.',

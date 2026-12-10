@@ -55,7 +55,7 @@ test('local and guide pages load public analytics and repeated initialization do
   }
 });
 
-const permissionKey = 'pure-ga4-analytics-cookies';
+const permissionKey = 'pure-ga4-analytics-cookies-v2';
 function memoryStorage(initial = []) {
   const data = new Map(initial);
   return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) };
@@ -107,6 +107,84 @@ test('consented GA4 configures one clean canonical page view and leaves the merc
   assert.equal(result.window.pureGA4Layer.at(-1)[2].analytics_storage, 'denied');
 });
 
+test('source measurement requires renewed consent and retains only a recognised public service', () => {
+  assert.equal(run('/shop', {ga4:true, window:{localStorage:memoryStorage([['pure-ga4-analytics-cookies','yes']])}}).ga4, undefined);
+  const cases = [
+    ['https://www.google.ca/search?q=private+research&token=secret', 'https://google.ca/'],
+    ['https://google.com/search?q=private+research', 'https://google.com/'],
+    ['https://www.google.com/search?q=private+research', 'https://google.com/'],
+    ['https://gemini.google.com/app/private-conversation', 'https://gemini.google.com/'],
+    ['https://chatgpt.com/c/private-conversation?email=private@example.test', 'https://chatgpt.com/'],
+    ['https://www.perplexity.ai/search/private-question', 'https://perplexity.ai/'],
+    ['https://l.facebook.com/l.php?u=private', 'https://facebook.com/'],
+    ['https://lm.facebook.com/l.php?u=private', 'https://facebook.com/'],
+    ['https://l.instagram.com/?u=private', 'https://instagram.com/'],
+    ['https://out.reddit.com/?url=private', 'https://reddit.com/'],
+    ['https://docs.google.com/document/private', ''],
+    ['https://mail.google.com/mail/private', ''],
+    ['https://drive.google.com/file/private', ''],
+    ['https://accounts.google.com/private', ''],
+    ['https://private.google.com/private', ''],
+    ['https://private.chatgpt.com/private', ''],
+    ['https://private.facebook.com/private', ''],
+    ['https://peptideslookup.com/supplier/pure', 'https://peptideslookup.com/'],
+    ['https://getpurelabs.com/account?token=secret', ''],
+    ['https://private.example.test/patient/secret', ''],
+    ['https://google.ca.attacker.test/search', ''],
+    ['https://private:secret@google.ca/search', ''],
+    ['https://google.ca:444/search', ''],
+    ['javascript:private', ''],
+    ['', '']
+  ];
+  for (const [referrer, expected] of cases) {
+    const result = run('/shop', {ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}, document:{referrer}});
+    const config = result.ga4.find(command => command[0] === 'config')[2];
+    assert.equal(config.page_referrer, expected, referrer);
+    assert.doesNotMatch(JSON.stringify(result.ga4), /private|secret|conversation|attacker/);
+  }
+});
+
+test('renewed disclosure retires permission in legacy tabs without changing a valid v2 choice', () => {
+  const legacyKey = 'pure-ga4-analytics-cookies';
+  const storage = memoryStorage([[legacyKey, 'yes'], [permissionKey, 'yes']]);
+  let legacyListener;
+  const legacyWindow = {addEventListener: (name, handler) => { assert.equal(name, 'storage'); legacyListener = handler; }};
+  // The pre-upgrade loader's storage contract, kept as a separate old-tab fixture.
+  vm.runInNewContext(`window.addEventListener('storage', event => {
+    if ((event.key === 'pure-ga4-analytics-cookies' || event.key === null) && localStorage.getItem('pure-ga4-analytics-cookies') !== 'yes') {
+      window['ga-disable-G-TEST123'] = true;
+    }
+  });`, {window: legacyWindow, localStorage: storage});
+  const remove = storage.removeItem;
+  storage.removeItem = key => { const existed = storage.getItem(key) !== null; remove(key); if (existed) legacyListener({key}); };
+  const current = run('/shop', {ga4:true, window:{localStorage:storage}});
+  assert.equal(storage.getItem(legacyKey), null);
+  assert.equal(storage.getItem(permissionKey), 'yes');
+  assert.equal(legacyWindow['ga-disable-G-TEST123'], true);
+  assert.equal(current.ga4.filter(command => command[0] === 'config').length, 1);
+  for (const extras of [{location:{origin:'https://preview.vercel.app'}}, {}]) {
+    const untouched = memoryStorage([[legacyKey, 'yes']]);
+    run(extras.location ? '/shop' : '/account', {...extras,ga4:true,window:{localStorage:untouched}});
+    assert.equal(untouched.getItem(legacyKey), 'yes', 'non-public contexts do not mutate consent storage');
+  }
+});
+
+test('fixed campaign source tags preserve attribution without forwarding free-form URL data', () => {
+  const check = search => run('/shop', {ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}, location:{search}}).ga4.find(command => command[0] === 'config')[2];
+  const ai = check('?utm_source=chatgpt.com&utm_campaign=private@example.test&utm_content=secret&gclid=secret');
+  assert.equal(ai.campaign_source, 'chatgpt.com');
+  assert.equal(ai.campaign_medium, 'referral');
+  assert.equal(ai.page_location, 'https://getpurelabs.com/shop');
+  const paid = check('?utm_source=google&utm_medium=cpc');
+  assert.equal(paid.campaign_medium, 'cpc');
+  for (const query of ['?utm_source=private@example.test', '?utm_source=google&utm_medium=secret', '?utm_source=__proto__', '?utm_campaign=secret']) {
+    const config = check(query);
+    assert.equal(config.campaign_source, undefined);
+    assert.equal(config.campaign_medium, undefined);
+  }
+  assert.doesNotMatch(JSON.stringify(ai), /private|secret|gclid|utm_|campaign_name|campaign_content/);
+});
+
 test('the privacy policy saves a choice and removes only this integration’s cookies on revocation', () => {
   let change;
   const checkbox = { addEventListener: (name, handler) => { assert.equal(name, 'change'); change = handler; } };
@@ -123,12 +201,17 @@ test('the privacy policy saves a choice and removes only this integration’s co
   assert.equal(settings.hidden, false);
   assert.equal(checkbox.checked, false);
   assert.equal(result.ga4, undefined);
+  storage.setItem('pure-ga4-analytics-cookies', 'yes');
   checkbox.checked = true;
   change();
   assert.equal(storage.getItem(permissionKey), 'yes');
+  assert.equal(storage.getItem('pure-ga4-analytics-cookies'), null);
+  // An older open preference page may recreate v1 after initialization.
+  storage.setItem('pure-ga4-analytics-cookies', 'yes');
   checkbox.checked = false;
   change();
   assert.equal(storage.getItem(permissionKey), null);
+  assert.equal(storage.getItem('pure-ga4-analytics-cookies'), null);
   assert.equal(expired.length, 4);
   assert(expired.every(value => value.includes('Max-Age=0') && !value.includes('session=')));
   run('/privacy-policy.html', { ga4: true, navigator: { globalPrivacyControl: true }, window: { localStorage: storage }, document });

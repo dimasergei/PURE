@@ -64,6 +64,7 @@ test('compact product report summaries use exact catalogue matches and original 
         assert.ok(product.variants.some(variant=>variant.size===record.size));
         assert.equal(reference.dataset.productReportSize,record.size);
         for(const value of [record.lab_name,record.report_id,record.lot,record.report_client,record.report_date])if(value)assert.ok(reference.textContent.includes(value));
+        if(record.verification_status==='supplier_original_inspected_lab_confirmation_unavailable')assert.match(reference.textContent,/Laboratory verification: Not independently confirmed/);
         const original=[...reference.querySelectorAll('a')].find(link=>link.textContent==='Open original report');
         assert.equal(original.getAttribute('href'),record.document_type==='images'&&record.source_library_url?record.source_library_url:record.document_url);
         const library=reference.querySelector('a[href^="/coas?"]');
@@ -104,8 +105,8 @@ test('compound reference sections add factual depth without commerce or medical 
 
 test('product titles distinguish peptides, nonpeptide compounds and laboratory supplies',()=>{
   const title=id=>productTitle(catalog.find(product=>product.id===id));
-  assert.equal(title('bpc-157'),'BPC-157 Research Peptide | PURE Canada');
-  assert.equal(title('ghk-cu'),'GHK-Cu Research Peptide | PURE Canada');
+  assert.equal(title('bpc-157'),'BPC-157 5mg & 10mg Research Peptide | PURE Canada');
+  assert.equal(title('ghk-cu'),'GHK-Cu 50mg & 100mg Research Peptide | PURE Canada');
   assert.equal(title('tirzepatide'),'Tirzepatide Research Peptide | PURE Canada');
   for(const id of ['nad','5-amino-1mq','b-12','bac-3','bac-10'])assert.doesNotMatch(title(id),/peptide/i);
   assert.match(title('bac-3'),/3 mL Laboratory Supply/);assert.match(title('bac-10'),/10 mL Laboratory Supply/);

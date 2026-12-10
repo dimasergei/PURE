@@ -32,6 +32,7 @@ test('all valid report records and original document links exist before JavaScri
    const row=d.getElementById('report-'+report.id);
    assert.ok(row,report.id);
    assert.match(row.textContent,/Fulfilled-lot matchNot confirmed/);
+   if(report.verification_status==='supplier_original_inspected_lab_confirmation_unavailable')assert.match(row.textContent,/Laboratory verificationNot independently confirmed/);
    assert.ok(row.querySelector('a.ap-coa-original-link').href.startsWith('https://'));
   }
   assert.equal(d.querySelectorAll('h1').length,1);
@@ -64,6 +65,24 @@ test('a product-strength deep link filters the initially published report set',a
   assert.equal(f.d.getElementById('ap-coa-product').value,'bpc-157');
   assert.equal(f.d.getElementById('ap-coa-size').value,'10mg');
   assert.equal(f.d.querySelectorAll('article.ap-coa-card').length,selectReports(reports.reports,{product:'bpc-157',size:'10mg'}).length);
+ }finally{f.close();}
+});
+
+test('supplier-hosted image reports retain their source limitation after filtering',async()=>{
+ const f=fixture('?product=tirzepatide&size=30mg');
+ try{
+  await settle();
+  const report=selectReports(reports.reports,{product:'tirzepatide',size:'30mg'}).find(r=>r.supplier_id==='wbspeptide');
+  assert.ok(report);
+  const row=f.d.getElementById('report-'+report.id);
+  assert.match(row.textContent,/Laboratory verificationNot independently confirmed/);
+  assert.match(row.textContent,/Fulfilled-lot matchNot confirmed/);
+  assert.equal(row.querySelector('a.ap-coa-original-link').href,report.source_library_url);
+  assert.equal(row.querySelector('.pure-coa-verify-arrow'),null);
+  row.querySelector('button').click();await settle();
+  const image=f.d.querySelector('dialog .ap-coa-image-pages img');
+  assert.ok(image);
+  assert.equal(image.src,report.document_url);
  }finally{f.close();}
 });
 

@@ -3,7 +3,9 @@
   // Replaced at build time with public sitemap paths, never account/order URLs.
   const publicPaths = new Set(/* PUBLIC_PATHS */ []);
   const googleAnalyticsId = /* GA4_MEASUREMENT_ID */ null;
-  const preferenceKey = 'pure-ga4-analytics-cookies';
+  // Version the choice because source attribution adds a new disclosed field.
+  const preferenceKey = 'pure-ga4-analytics-cookies-v2';
+  const legacyPreferenceKey = 'pure-ga4-analytics-cookies';
   const cookiePrefix = 'pure_ga4';
   function canonicalPath(value) {
     const path = value.replace(/\.html$/, '').replace(/\/$/, '') || '/';
@@ -15,6 +17,67 @@
   function analyticsAllowed() {
     try { return !optedOut() && window.localStorage.getItem(preferenceKey) === 'yes'; }
     catch (_) { return false; }
+  }
+  function retireLegacyPreference() {
+    // Old tabs listen for this key's removal. Retire their earlier permission
+    // without clearing a valid choice made for the current disclosure.
+    try { window.localStorage.removeItem(legacyPreferenceKey); }
+    catch (_) { /* Blocked storage does not grant permission to this loader. */ }
+  }
+  function publicReferrer() {
+    // Keep only recognised public services, never search terms, conversation
+    // paths, private portals, usernames, or arbitrary referring addresses.
+    const sources = [
+      'gemini.google.com', 'copilot.microsoft.com', 'chat.openai.com',
+      'chat.deepseek.com', 'search.yahoo.com', 'search.brave.com',
+      'google.com', 'google.ca', 'bing.com', 'duckduckgo.com', 'ecosia.org',
+      'chatgpt.com', 'perplexity.ai', 'claude.ai', 'grok.com',
+      'reddit.com', 'facebook.com', 'instagram.com', 'linkedin.com',
+      'youtube.com', 'tiktok.com', 'x.com', 't.co',
+      'peptideslookup.com', 'thepeptideindex.org'
+    ];
+    try {
+      const referrer = new URL(document.referrer);
+      if (!['https:', 'http:'].includes(referrer.protocol) || referrer.username || referrer.password || referrer.port) return '';
+      const host = referrer.hostname.toLowerCase();
+      const redirects = new Map([
+        ['l.facebook.com', 'facebook.com'], ['lm.facebook.com', 'facebook.com'],
+        ['m.facebook.com', 'facebook.com'], ['l.instagram.com', 'instagram.com'],
+        ['old.reddit.com', 'reddit.com'], ['out.reddit.com', 'reddit.com'],
+        ['m.youtube.com', 'youtube.com']
+      ]);
+      // A service's private portals and arbitrary tenant subdomains do not
+      // establish a public search or social referral. Gemini is listed separately.
+      const source = sources.find(value => host === value || host === 'www.' + value) || redirects.get(host);
+      return source ? 'https://' + source + '/' : '';
+    } catch (_) { return ''; }
+  }
+  function publicCampaignSource() {
+    // Accept only fixed source/medium values. Campaign names, search terms,
+    // click IDs and free-form URL values are never sent to this stream.
+    const sources = {
+      google: ['google', 'organic'], bing: ['bing', 'organic'],
+      duckduckgo: ['duckduckgo', 'organic'], yahoo: ['yahoo', 'organic'],
+      chatgpt: ['chatgpt.com', 'referral'], 'chatgpt.com': ['chatgpt.com', 'referral'],
+      perplexity: ['perplexity.ai', 'referral'], 'perplexity.ai': ['perplexity.ai', 'referral'],
+      claude: ['claude.ai', 'referral'], gemini: ['gemini.google.com', 'referral'],
+      copilot: ['copilot.microsoft.com', 'referral'], grok: ['grok.com', 'referral'],
+      reddit: ['reddit', 'social'], instagram: ['instagram', 'social'],
+      facebook: ['facebook', 'social'], linkedin: ['linkedin', 'social'],
+      youtube: ['youtube', 'video'], tiktok: ['tiktok', 'social'],
+      twitter: ['twitter', 'social'], x: ['x', 'social'],
+      newsletter: ['newsletter', 'email'], email: ['email', 'email'],
+      peptideslookup: ['peptideslookup.com', 'referral'],
+      thepeptideindex: ['thepeptideindex.org', 'referral']
+    };
+    try {
+      const params = new URL(location.origin + pagePath + (location.search || '')).searchParams;
+      const source = params.get('utm_source')?.toLowerCase();
+      if (!source || !Object.prototype.hasOwnProperty.call(sources, source)) return {};
+      const medium = params.get('utm_medium')?.toLowerCase();
+      if (medium && !['organic', 'social', 'organic_social', 'referral', 'email', 'video', 'cpc', 'paid_social'].includes(medium)) return {};
+      return { campaign_source: sources[source][0], campaign_medium: medium || sources[source][1] };
+    } catch (_) { return {}; }
   }
   function clearAnalyticsCookies() {
     for (const cookie of document.cookie.split(';')) {
@@ -35,6 +98,7 @@
     checkbox.checked = analyticsAllowed();
     if (checkbox.disabled) status.textContent = 'Your browser privacy setting turns off Google Analytics.';
     checkbox.addEventListener('change', () => {
+      retireLegacyPreference();
       if (optedOut()) { checkbox.checked = false; return; }
       const allowed = checkbox.checked;
       try {
@@ -51,6 +115,7 @@
   }
   const pagePath = canonicalPath(location.pathname);
   if (location.origin !== 'https://getpurelabs.com' || !publicPaths.has(pagePath)) return;
+  retireLegacyPreference();
   // Templates and the final publishing pass may both include this loader.
   // Initialize once so one visit never creates two page views or event handlers.
   if (window.__purePublicAnalyticsReady) return;
@@ -79,7 +144,7 @@
   // Keep the storefront GA4 stream independent of the Merchant Center data layer.
   const dataLayer = window.pureGA4Layer = [];
   function gtag() { dataLayer.push(arguments); }
-  const page = { page_location: location.origin + pagePath, page_referrer: '', page_title: pagePath };
+  const page = { page_location: location.origin + pagePath, page_referrer: publicReferrer(), page_title: pagePath };
   gtag('consent', 'default', {
     analytics_storage: 'granted',
     ad_storage: 'denied',
@@ -91,6 +156,7 @@
   gtag('js', new Date());
   gtag('config', googleAnalyticsId, {
     ...page,
+    ...publicCampaignSource(),
     send_page_view: true,
     cookie_prefix: cookiePrefix,
     cookie_domain: 'getpurelabs.com',

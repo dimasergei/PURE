@@ -1,7 +1,7 @@
 /* Original supplier reports: catalog matches are distinct from fulfilled-lot verification. */
 (function(root){
  'use strict';
- const hosts=new Set(['pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev','api.purityanalytics.com','verify.purityanalytics.com','optiq.smpltrax.com','yourpeptidebrand.com','99puritypeptides.com','lifelinkresearch.com']);
+ const hosts=new Set(['pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev','api.purityanalytics.com','verify.purityanalytics.com','optiq.smpltrax.com','yourpeptidebrand.com','99puritypeptides.com','lifelinkresearch.com','becky.wbspeptide.com']);
  function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.has(u.hostname)?u.href:null;}catch{return null;}}
  function validReport(r){return !!(r&&r.scope==='supplier_reference'&&r.inventory_lot_linked===false&&typeof r.id==='string'&&typeof r.product_id==='string'&&typeof r.size==='string'&&r.lot&&r.report_client&&r.lab_name&&r.report_id&&safeUrl(r.document_url)&&(!r.document_pages||(Array.isArray(r.document_pages)&&r.document_pages.length>0&&r.document_pages.every(safeUrl))));}
  function searchText(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-‐‑‒–—]/g,'').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g,'$1').replace(/[^a-z0-9.+/]+/g,' ').trim();}
@@ -87,7 +87,7 @@
     const row=el('article',undefined,'ap-coa-card'),title=el('h2',r.product+' · '+r.size,'pure-coa-row-title');
     row.id='report-'+r.id;
     const body=el('div',undefined,'pure-coa-card-body'),metadata=el('dl',undefined,'pure-coa-row-meta');
-    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id],['Fulfilled-lot match','Not confirmed']]){
+    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id],['Fulfilled-lot match','Not confirmed'],...(r.verification_status==='supplier_original_inspected_lab_confirmation_unavailable'?[['Laboratory verification','Not independently confirmed']]:[])]){
       const field=el('div');
       field.append(el('dt',label),el('dd',value||'—'));
       metadata.append(field);

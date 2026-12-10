@@ -28,7 +28,8 @@ test('report client, lot and laboratory are searchable without changing provenan
  assert.equal(selectReports(data.reports,{query:'149043'}).some(r=>r.id==='pd-bpc-157-10mg'),true);
 });
 test('viewer rejects arbitrary URLs, credentials and non-HTTPS protocols',()=>{
- for(const url of ['javascript:alert(1)','http://api.purityanalytics.com/x','https://api.purityanalytics.com.evil.test/x','https://user:secret@api.purityanalytics.com/x','https://api.purityanalytics.com:444/x'])assert.equal(safeUrl(url),null);
+ for(const url of ['javascript:alert(1)','http://api.purityanalytics.com/x','https://api.purityanalytics.com.evil.test/x','https://user:secret@api.purityanalytics.com/x','https://api.purityanalytics.com:444/x','https://becky.wbspeptide.com.evil.test/report.png','https://user:secret@becky.wbspeptide.com/report.png','https://wbspeptide.com/report.png'])assert.equal(safeUrl(url),null);
+ assert.equal(safeUrl('https://becky.wbspeptide.com/certificates/1235'),'https://becky.wbspeptide.com/certificates/1235');
  assert.equal(validReport({...data.reports[0],document_url:'https://evil.test/a.pdf'}),false);
  assert.equal(validReport({...data.reports[0],inventory_lot_linked:true}),false);
  assert.equal(validReport({...data.reports[0],document_pages:['https://evil.test/a.png']}),false);

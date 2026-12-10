@@ -1,0 +1,42 @@
+name: Public website health
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+      timezone: 'America/Toronto'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/check-public-site.py'
+      - 'tests/test_public_site_health.py'
+      - '.github/workflows/public-site-health.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-site-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify crawler failure handling and public-only scope
+        run: python -m unittest discover -s tests -p 'test_public_site_health.py' -v
+      - name: Inspect the deployed public website
+        if: github.event_name != 'pull_request'
+        run: python scripts/check-public-site.py --output build/public-site-health.json
+      - name: Retain the dated production findings
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-site-health-${{ github.run_id }}
+          path: build/public-site-health.json
+          retention-days: 14
+          if-no-files-found: error

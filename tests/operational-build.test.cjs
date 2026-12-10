@@ -57,7 +57,7 @@ test('repeatable public build publishes restored program routes and assets while
   const output=path.join(tmp,'public-build');
   assert.ok(fs.existsSync(path.join(output,'admin-operations.html')));
   const productHtml=fs.readFileSync(path.join(output,'product','bpc-157.html'),'utf8');
-  assert.match(productHtml,/<title>BPC-157 Research Peptide \| PURE Canada<\/title>/);
+  assert.match(productHtml,/<title>BPC-157 5mg &amp; 10mg Research Peptide \| PURE Canada<\/title>/);
   assert.match(productHtml,/data-product-static/);
   assert.match(productHtml,/<caption>Catalog prices per unit<\/caption>/);
   assert.match(productHtml,/data-usd-cents="2454"[^>]*><span class="pure-price-value">\$34\.94<\/span>/);

@@ -1,5 +1,5 @@
 {
-  "reviewed_at": "2026-11-10",
+  "reviewed_at": "2026-12-09",
   "scope": "Original supplier-published reports matched by product and nominal strength. None is linked to PURE inventory or a fulfilled order.",
   "reports": [
     {
@@ -2067,6 +2067,134 @@
       "scope": "supplier_reference",
       "reviewed_at": "2026-11-10",
       "inventory_lot_linked": false
+    },
+    {
+      "id": "wbs-janoshik-205038",
+      "supplier_id": "wbspeptide",
+      "supplier": "WBS Peptide",
+      "supplier_sku": null,
+      "sample_name": "Tr 30mg",
+      "lot": "WBS410005-8753",
+      "report_date": "2026-07-28",
+      "report_id": "#205038",
+      "lab_name": "Janoshik Analytical",
+      "report_client": "WBS Peptide Manufacturers",
+      "publisher": "WBS Peptide",
+      "document_url": "https://becky.wbspeptide.com/catalog/COA/205038-Tr_30mg_UZMJ2BZU2N7V.png",
+      "document_type": "images",
+      "document_pages": [
+        "https://becky.wbspeptide.com/catalog/COA/205038-Tr_30mg_UZMJ2BZU2N7V.png"
+      ],
+      "verification_url": null,
+      "source_library_url": "https://becky.wbspeptide.com/certificates/1235",
+      "sha256": "969fdf1ccf7a11950bbfab901b87553d104ac5d58acbd173a1f1475cb89b9f74",
+      "match_note": "Original WBS-published report image matches the named compound and nominal strength. The reported batch describes the supplier-submitted sample only; no PURE received stock, inventory lot, fulfilled order or shipment is linked. The laboratory verification service was inaccessible during review, so independent laboratory confirmation is not claimed.",
+      "product_id": "tirzepatide",
+      "size": "30mg",
+      "product": "Tirzepatide",
+      "scope": "supplier_reference",
+      "reviewed_at": "2026-12-09",
+      "inventory_lot_linked": false,
+      "verification_status": "supplier_original_inspected_lab_confirmation_unavailable",
+      "printed_verification_page": "https://www.janoshik.com/verify/",
+      "printed_verification_key": "UZMJ2BZU2N7V",
+      "reported_manufacturer": "WBS-Shanghai Wibson Biotechnology Co., Ltd."
+    },
+    {
+      "id": "wbs-janoshik-205037",
+      "supplier_id": "wbspeptide",
+      "supplier": "WBS Peptide",
+      "supplier_sku": null,
+      "sample_name": "Tr 10 mg",
+      "lot": "WBS410002-9630",
+      "report_date": "2026-07-28",
+      "report_id": "#205037",
+      "lab_name": "Janoshik Analytical",
+      "report_client": "WBS Peptide Manufacturers",
+      "publisher": "WBS Peptide",
+      "document_url": "https://becky.wbspeptide.com/catalog/COA/205037-Tr_10_mg_MDTR34NN18JH.png",
+      "document_type": "images",
+      "document_pages": [
+        "https://becky.wbspeptide.com/catalog/COA/205037-Tr_10_mg_MDTR34NN18JH.png"
+      ],
+      "verification_url": null,
+      "source_library_url": "https://becky.wbspeptide.com/certificates/1234",
+      "sha256": "bc26ae9ddb0e3f3fb33eb53c717493538ab2231c66aeec743d28266ca2dbc366",
+      "match_note": "Original WBS-published report image matches the named compound and nominal strength. The reported batch describes the supplier-submitted sample only; no PURE received stock, inventory lot, fulfilled order or shipment is linked. The laboratory verification service was inaccessible during review, so independent laboratory confirmation is not claimed.",
+      "product_id": "tirzepatide",
+      "size": "10mg",
+      "product": "Tirzepatide",
+      "scope": "supplier_reference",
+      "reviewed_at": "2026-12-09",
+      "inventory_lot_linked": false,
+      "verification_status": "supplier_original_inspected_lab_confirmation_unavailable",
+      "printed_verification_page": "https://www.janoshik.com/verify/",
+      "printed_verification_key": "MDTR34NN18JH",
+      "reported_manufacturer": "WBS-Shanghai Wibson Biotechnology Co., Ltd."
+    },
+    {
+      "id": "wbs-janoshik-70681",
+      "supplier_id": "wbspeptide",
+      "supplier": "WBS Peptide",
+      "supplier_sku": null,
+      "sample_name": "R-20",
+      "lot": "WBS20250708",
+      "report_date": "2025-07-09",
+      "report_id": "#70681",
+      "lab_name": "Janoshik Analytical",
+      "report_client": "WBS Peptide Manufacturers",
+      "publisher": "WBS Peptide",
+      "document_url": "https://becky.wbspeptide.com/catalog/COA/70681-R20_7CCZE6G5K6W8_01.png",
+      "document_type": "images",
+      "document_pages": [
+        "https://becky.wbspeptide.com/catalog/COA/70681-R20_7CCZE6G5K6W8_01.png"
+      ],
+      "verification_url": null,
+      "source_library_url": "https://becky.wbspeptide.com/certificates/1229",
+      "sha256": "cf6ca93da2e552b7d630cf38b90c052c8102ca05c7b708edcc3777757b22d76c",
+      "match_note": "Original WBS-published report image matches the named compound and nominal strength. The reported batch describes the supplier-submitted sample only; no PURE received stock, inventory lot, fulfilled order or shipment is linked. The laboratory verification service was inaccessible during review, so independent laboratory confirmation is not claimed.",
+      "product_id": "retatrutide",
+      "size": "20mg",
+      "product": "Retatrutide",
+      "scope": "supplier_reference",
+      "reviewed_at": "2026-12-09",
+      "inventory_lot_linked": false,
+      "verification_status": "supplier_original_inspected_lab_confirmation_unavailable",
+      "printed_verification_page": "https://www.janoshik.com/verify/",
+      "printed_verification_key": "7CCZE6G5K6W8",
+      "reported_manufacturer": "WBS. Peptid wholesale"
+    },
+    {
+      "id": "wbs-janoshik-102107",
+      "supplier_id": "wbspeptide",
+      "supplier": "WBS Peptide",
+      "supplier_sku": null,
+      "sample_name": "RT 30",
+      "lot": "WBS20260130",
+      "report_date": "2026-01-27",
+      "report_id": "#102107",
+      "lab_name": "Janoshik Analytical",
+      "report_client": "WBS Peptide Manufacturers",
+      "publisher": "WBS Peptide",
+      "document_url": "https://becky.wbspeptide.com/catalog/COA/102107-RT_30_D14D7EHWHFH9_01.png",
+      "document_type": "images",
+      "document_pages": [
+        "https://becky.wbspeptide.com/catalog/COA/102107-RT_30_D14D7EHWHFH9_01.png"
+      ],
+      "verification_url": null,
+      "source_library_url": "https://becky.wbspeptide.com/certificates/1226",
+      "sha256": "642f77b582ef983577c7d2dc2f6fcb6988181661868413db03b4ee4532aa636a",
+      "match_note": "Original WBS-published report image matches the named compound and nominal strength. The reported batch describes the supplier-submitted sample only; no PURE received stock, inventory lot, fulfilled order or shipment is linked. The laboratory verification service was inaccessible during review, so independent laboratory confirmation is not claimed.",
+      "product_id": "retatrutide",
+      "size": "30mg",
+      "product": "Retatrutide",
+      "scope": "supplier_reference",
+      "reviewed_at": "2026-12-09",
+      "inventory_lot_linked": false,
+      "verification_status": "supplier_original_inspected_lab_confirmation_unavailable",
+      "printed_verification_page": "https://www.janoshik.com/verify/",
+      "printed_verification_key": "D14D7EHWHFH9",
+      "reported_manufacturer": "WBS-Shanghai Wibson Biotechnology Co., Ltd."
     }
   ],
   "coverage": [
@@ -2093,7 +2221,8 @@
       "product": "Retatrutide",
       "size": "20mg",
       "report_ids": [
-        "pd-retatrutide-glp-3-20mg"
+        "pd-retatrutide-glp-3-20mg",
+        "wbs-janoshik-70681"
       ],
       "status": "supplier_reference_available"
     },
@@ -2101,8 +2230,10 @@
       "product_id": "retatrutide",
       "product": "Retatrutide",
       "size": "30mg",
-      "report_ids": [],
-      "status": "exact_report_needed"
+      "report_ids": [
+        "wbs-janoshik-102107"
+      ],
+      "status": "supplier_reference_available"
     },
     {
       "product_id": "retatrutide",
@@ -2122,8 +2253,10 @@
       "product_id": "tirzepatide",
       "product": "Tirzepatide",
       "size": "10mg",
-      "report_ids": [],
-      "status": "exact_report_needed"
+      "report_ids": [
+        "wbs-janoshik-205037"
+      ],
+      "status": "supplier_reference_available"
     },
     {
       "product_id": "tirzepatide",
@@ -2136,8 +2269,10 @@
       "product_id": "tirzepatide",
       "product": "Tirzepatide",
       "size": "30mg",
-      "report_ids": [],
-      "status": "exact_report_needed"
+      "report_ids": [
+        "wbs-janoshik-205038"
+      ],
+      "status": "supplier_reference_available"
     },
     {
       "product_id": "tirzepatide",

@@ -130,7 +130,7 @@ const homeShare = {
   width: 1024,
   height: 1024
 };
-const noindex = new Set(['/404', '/spin-and-save']);
+const noindex = new Set(['/404', '/spin-and-save', '/track-order']);
 const pixelRoutes = new Set(['/', '/shop', '/bulk-orders', '/coas', '/about']);
 const pixelPageViewTag = String.raw`<script id="pure-meta-pixel">
 (function () {
@@ -345,6 +345,12 @@ function buildHeadSEO(out, site) {
       const tags = ['<title>' + escape(title) + '</title>', meta('name', 'description', description)];
       if (route === '/' && site.googleSiteVerification && ![...document.head.querySelectorAll('meta[name="google-site-verification"]')].some(tag => tag.content === site.googleSiteVerification)) {
         tags.push(meta('name', 'google-site-verification', site.googleSiteVerification));
+      }
+      if (route === '/' && site.bingSiteVerification && ![...document.head.querySelectorAll('meta[name="msvalidate.01"]')].some(tag => tag.content === site.bingSiteVerification)) {
+        tags.push(meta('name', 'msvalidate.01', site.bingSiteVerification));
+      }
+      if (route === '/' && site.peptidesLookupSiteVerification && ![...document.head.querySelectorAll('meta[name="peptideslookup-site-verification"]')].some(tag => tag.content === site.peptidesLookupSiteVerification)) {
+        tags.push(meta('name', 'peptideslookup-site-verification', site.peptidesLookupSiteVerification));
       }
       if (route !== '/404') tags.push('<link rel="canonical" href="' + escape(canonical) + '">');
       if (noindex.has(route)) tags.push(meta('name', 'robots', 'noindex, follow'));
