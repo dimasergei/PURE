@@ -198,7 +198,7 @@
   [data-pure-page='/'] .hero-stage .vial-light{inset:0;background:radial-gradient(ellipse 33% 61% at var(--pure-vial-x) 46%,#315ba4 0%,#122c52 42%,transparent 94%)}
   [data-pure-page='/'] .hero-stage .vial-floor{width:92%;left:calc(var(--pure-vial-x) - 46%);height:15%;bottom:4%;mask-image:linear-gradient(90deg,transparent 9%,#000 31%,#000 75%,transparent)}
   [data-pure-page='/'] .hero-stage :is(.hero-vial,.hero-vial-reflection){height:94%;width:auto;aspect-ratio:740/1000;object-position:center;bottom:1%;opacity:1}
-  [data-pure-page='/'] .hero-stage .hero-vial{filter:brightness(.95) contrast(1.04)}
+  [data-pure-page='/'] .hero-stage .hero-vial{filter:none}
   [data-pure-page='/'] .hero-stage .hero-vial-reflection{opacity:.26}
   [data-pure-page='/'] .hero-stage #hero-plate:before{content:'';position:absolute;bottom:10.25%;left:var(--pure-vial-x);translate:-50% 0;height:4%;width:34%;background:radial-gradient(ellipse,#000c,transparent 67%);z-index:1}
   [data-pure-page='/'] .hero .hero-inside{z-index:1}
@@ -246,7 +246,8 @@
   [data-pure-page='/'] .hero-stage #hero-plate{inset:-4% 0 0;overflow:hidden}
   [data-pure-page='/'] .hero-stage #hero-plate:before{width:100%}
   [data-pure-page='/'] .hero-stage .vial-light{background:radial-gradient(ellipse 50% 48%,#4972a666,transparent)}
-  [data-pure-page='/'] .hero-stage .hero-vial-reflection{opacity:.14}
+  /* At this size the floor shadow anchors the vial without a second masked image. */
+  [data-pure-page='/'] .hero-stage .hero-vial-reflection{display:none}
   [data-pure-page='/'] .hero .hero-content .eyebrow{margin-bottom:6px}
   .pure-integrated-design .shop-card:not(.cosmetic-card) .product-image img{height:90%;top:13%}
   .pure-integrated-design .pure-home-products .home-filter{mask-image:linear-gradient(90deg,#000 calc(100% - 12px),transparent);padding-inline-end:12px}
@@ -326,7 +327,7 @@
   transform:translate(-50%,-50%) rotate(-13deg);
 }
 .hero-atmosphere::after {
-  inset:0;background:
+  inset:0;opacity:.65;background:
     radial-gradient(2px 2px at 57% 28%,#cfddfa,transparent),
     radial-gradient(1px 1px at 79% 12%,#c3daff,transparent),
     radial-gradient(2px 2px at 68% 66%,#9cdaf2,transparent),
@@ -335,15 +336,7 @@
     radial-gradient(1px 1px at 62% 45%,white,transparent);
 }
 @media screen and (prefers-reduced-motion:no-preference) {
-  .pure-motion-ready .hero-atmosphere::after {animation:pure-dust 8s ease-in-out infinite alternate}
-  .pure-motion-ready .hero-atmosphere::before {animation:pure-halo 9s ease-in-out infinite alternate}
-  .pure-motion-ready [data-pure-page='/'] .hero-vial {animation:pure-vial-swivel 8s ease-in-out infinite,pure-lift 6s ease-in-out infinite alternate}
-  .pure-motion-ready [data-pure-page='/'] .hero-vial-reflection {animation:pure-vial-reflection 8s ease-in-out infinite,pure-reflected-lift 6s ease-in-out infinite alternate}
   .sample-enter {animation:pure-sample-light .85s ease-out both}
-  @keyframes pure-dust {from{translate:0 1%;opacity:.4}to{translate:-1% -2%;opacity:.85}}
-  @keyframes pure-halo {from{opacity:.35}to{opacity:.8}}
-  @keyframes pure-lift {from{translate:0 0}to{translate:0 -5px}}
-  @keyframes pure-reflected-lift {from{translate:0 0}to{translate:0 5px}}
   @keyframes pure-sample-light {from{text-shadow:0 0 .3em #739bdd}to{text-shadow:0 0 0 transparent}}
 }
 [data-pure-page='/'] .hero.hero-resting #hero-plate,

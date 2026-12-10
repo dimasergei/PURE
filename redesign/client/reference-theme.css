@@ -126,10 +126,10 @@
 .pure-integrated-design .hero-checks li:before{color:var(--pure-site-accent)}
 .pure-integrated-design .hero-stage{--pure-vial-x:46.4%;position:absolute;inset:0 -4% 0 35%;z-index:0;overflow:hidden;pointer-events:none;min-height:0}
 .pure-integrated-design .hero-stage:after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,#000e15 0%,rgb(0 14 21 / 72%) 20%,rgb(0 14 21 / 12%) 58%,rgb(0 14 21 / 25%) 100%)}
-.pure-integrated-design .hero-stage #hero-plate{inset:0;perspective:1200px}
+.pure-integrated-design .hero-stage #hero-plate{inset:0;perspective:none}
 .pure-integrated-design :is(.hero-vial,.hero-vial-reflection){position:absolute;height:98%;width:auto;max-width:none;bottom:0;left:var(--pure-vial-x);clip-path:var(--hero-mask);object-fit:contain;transform-origin:50% 88.12%;pointer-events:none;animation:none}
-.pure-integrated-design .hero-vial{opacity:1;filter:brightness(.81) contrast(1.12);transform:translateX(-50%) rotateY(-3deg);z-index:2}
-.pure-integrated-design .hero-vial-reflection{opacity:.22;filter:brightness(.7) contrast(1.12) blur(.7px);transform:translateX(-50%) rotateY(-3deg) scaleY(-1);mask-image:linear-gradient(to bottom,transparent 70%,#000 88%);-webkit-mask-image:linear-gradient(to bottom,transparent 70%,#000 88%);z-index:1}
+.pure-integrated-design .hero-vial{opacity:1;filter:brightness(.81) contrast(1.12);transform:translateX(-50%);z-index:2}
+.pure-integrated-design .hero-vial-reflection{opacity:.22;transform:translateX(-50%) scaleY(-1);mask-image:linear-gradient(to bottom,transparent 70%,#000 88%);-webkit-mask-image:linear-gradient(to bottom,transparent 70%,#000 88%);z-index:1}
 .pure-integrated-design .vial-light{animation:none;background:radial-gradient(ellipse at 48% 45%,rgb(83 127 244 / 29%),transparent 59%);inset:-10%;opacity:.7;z-index:0}
 .pure-integrated-design .vial-floor{left:-14%;bottom:2.5%;width:125%;height:20%;border-radius:50%;border:1.5px solid rgb(116 181 236 / 40%);background:radial-gradient(ellipse at 50% 0%,rgb(83 127 244 / 20%),transparent 58%),linear-gradient(180deg,rgb(9 27 44 / 72%),rgb(7 17 31 / 92%));box-shadow:inset 0 2px 3px rgb(175 215 255 / 24%),inset 0 -7px 6px rgb(1 9 18 / 82%),0 12px 0 rgb(5 13 24 / 94%),0 14px 0 rgb(50 83 113 / 35%);filter:none;z-index:0}
 .pure-integrated-design .vial-floor:before{content:'';position:absolute;inset:4px;border:1px solid rgb(122 185 239 / 16%);border-radius:inherit;box-shadow:0 -1px 4px rgb(121 185 241 / 17%)}
@@ -366,9 +366,6 @@ html:not(.pure-motion-ready) .pure-ticker-group[aria-hidden=true]{display:none}
   .pure-reveal-pending,.pure-reveal-visible{transition:opacity .7s var(--pure-site-ease),translate .7s var(--pure-site-ease);transition-delay:var(--pure-reveal-delay,0ms)}
   .pure-reveal-pending{opacity:0;translate:0 14px}
   .pure-reveal-visible,.pure-reveal-pending:focus-within{opacity:1;translate:0 0}
-  .pure-motion-ready .pure-integrated-design .hero-vial{animation:pure-vial-swivel 8.042s ease-in-out infinite}
-  .pure-motion-ready .pure-integrated-design .hero-vial-reflection{animation:pure-vial-reflection 8.042s ease-in-out infinite}
-  .pure-motion-ready .pure-integrated-design .vial-light{animation:pure-vial-light 8.042s ease-in-out infinite}
   .pure-motion-ready .pure-integrated-design :is(.process-band,.location-slab,.close-cta):before{animation:pure-ambient-drift 24s ease-in-out infinite alternate}
   .pure-integrated-design .pure-motion-paused :is(.hero-vial,.hero-vial-reflection,.vial-light){animation-play-state:paused}
   .pure-motion-ready [data-pure-loop-offscreen] .pure-ticker-track,
@@ -391,16 +388,9 @@ html:not(.pure-motion-ready) .pure-ticker-group[aria-hidden=true]{display:none}
   .pure-integrated-design :is(.pure-reveal-pending,.pure-reveal-visible){transition:opacity .7s var(--pure-site-ease),translate .7s var(--pure-site-ease),transform .35s var(--pure-site-ease),box-shadow .35s var(--pure-site-ease),border-color .35s var(--pure-site-ease);transition-delay:var(--pure-reveal-delay,0ms),var(--pure-reveal-delay,0ms),0ms,0ms,0ms}
   .pure-integrated-design .shop-card:hover{transform:translateY(-3px)}
   @keyframes pure-ticker-move{to{transform:translateX(-50%)}}
-  @keyframes pure-vial-swivel{0%,100%{transform:translateX(-50%) rotateY(-3deg)}50%{transform:translateX(-50%) rotateY(3deg)}}
-  @keyframes pure-vial-reflection{0%,100%{transform:translateX(-50%) rotateY(-3deg) scaleY(-1)}50%{transform:translateX(-50%) rotateY(3deg) scaleY(-1)}}
-  @keyframes pure-vial-light{0%,100%{transform:translateX(-3%);opacity:.62}50%{transform:translateX(5%);opacity:1}}
   @keyframes pure-ambient-drift{from{transform:translate(-2%,-1%) scale(1)}to{transform:translate(2%,1%) scale(1.04)}}
   @keyframes pure-menu-enter{from{opacity:0;translate:0 -8px}to{opacity:1;translate:0 0}}
   @keyframes pure-hero-enter{from{opacity:.3;transform:translateY(.4em)}to{opacity:1;transform:none}}
-}
-@media screen and (max-width:1099px) and (prefers-reduced-motion:no-preference){
-  .pure-motion-ready .pure-integrated-design .hero:not(.pure-motion-paused) #hero-plate{animation:pure-stage-glide 8.042s ease-in-out infinite}
-  @keyframes pure-stage-glide{0%,100%{transform:translate3d(max(-9px,-.75vw),0,0)}50%{transform:translate3d(min(9px,.75vw),0,0)}}
 }
 @media(prefers-reduced-motion:reduce){
   .pure-reveal-pending{opacity:1!important;translate:none!important;transition:none!important}
