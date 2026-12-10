@@ -75,11 +75,13 @@ The [canonical-page table](us-ca-evidence/canonical-pages.csv) includes source t
 
 ## Reproducible build
 
-Two independently installed, pristine checkouts at `7fcb84b` completed the full build and postbuild on Node 22.24.0. Both produced the same 1,510 public files by relative filename and byte content. The routing configuration, release manifest, server-side catalog shell and published site facts also matched. The SHA-256 of the sorted filename-to-content-hash map for all 1,514 files was `bee169a5ad5b2015e14c794c3144e2941f26b8b85a87208e4f141377c9286035`. The structural verifier reported 980 referenced assets, 51,919 internal links and zero errors. The regenerated files are tracked in `cc3b067`.
+Two independently installed, pristine checkouts at `7fcb84b` completed the full build and postbuild on Node 22.24.0. Both produced the same 1,510 public files by relative filename and byte content. The routing configuration, release manifest, server-side catalog shell and published site facts also matched. The SHA-256 of the sorted filename-to-content-hash map for all 1,514 files was `bee169a5ad5b2015e14c794c3144e2941f26b8b85a87208e4f141377c9286035`. The structural verifier reported 980 referenced assets, 51,919 internal links and zero errors. The regenerated files are tracked in `cc3b067`. A third clean build from that commit reproduced all 1,514 filenames and bytes and left the four tracked artifacts unchanged.
 
 The cart recommendation currency label was the last storefront code change. Its new fingerprint affected six public page dependencies and six nonindexable paths. The supplier report library and all 168 regional product documents remained byte-identical to the version used for the full 336-page browser crawl. [Mobile before-and-after screenshots](mobile-journeys/README.md)
 
 ## Functional test coverage
+
+The independent Node 22 `npm test` run passed all 2,808 tests with zero failures, cancellations, skips or TODOs. The account, navigation, published-product, conversion and six startup DOM checks also passed.
 
 The full GitHub build on `cc3b067`, including its checked-in generated artifacts, ran 2,808 Node tests with zero failures, cancellations, skips or TODOs. All three Studio browser jobs passed on that source, including Linux Chromium, Linux WebKit and macOS WebKit. The checkout parity workflow also passed its 12 source contracts and 16 isolated Chromium cases. [Build and test](https://github.com/dimasergei/PURE/actions/runs/48634432777) · [Three Studio jobs](https://github.com/dimasergei/PURE/actions/runs/48634438334) · [Checkout parity](https://github.com/dimasergei/PURE/actions/runs/48634443812)
 
