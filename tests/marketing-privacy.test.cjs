@@ -220,25 +220,12 @@ test('the privacy policy saves a choice and removes only this integration’s co
   assert.match(status.textContent, /browser privacy/);
 });
 
-test('consented local lead events contain only an allowed service and stop after opt-out', () => {
-  const storage = memoryStorage([[permissionKey, 'yes']]);
-  const result = run('/local', {ga4: true, window: {localStorage: storage}});
-  const success = result.handlers['pure:local-inquiry-success'];
-  assert.equal(typeof success, 'function');
-  success({detail:{service:'delivery', email:'private@example.test', reference:'REQ-secret', message:'private message'}});
-  success({detail:{service:'arbitrary customer detail'}});
-  const events = Array.from(result.window.pureGA4Layer, entry => Array.from(entry)).filter(entry => entry[0] === 'event');
-  assert.equal(events.length, 1);
-  assert.equal(events[0][1], 'generate_lead');
-  assert.deepEqual(JSON.parse(JSON.stringify(events[0][2])), {
-    page_location:'https://getpurelabs.com/local', page_referrer:'', page_title:'/local',
-    lead_source:'local_inquiry', service:'delivery'
-  });
-  assert.doesNotMatch(JSON.stringify(events), /private|secret|reference|message/);
-  storage.removeItem(permissionKey);
-  success({detail:{service:'pickup'}});
-  assert.equal(result.window.pureGA4Layer.filter(entry => entry[0] === 'event').length, 1);
-  assert.equal(run('/local', {ga4:true, window:{localStorage:memoryStorage()}}).handlers['pure:local-inquiry-success'], undefined);
+test('shipping-only public pages never register the retired local-inquiry conversion', () => {
+  for (const route of ['/local', '/shop']) {
+    const result = run(route, {ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}});
+    assert.equal(result.handlers['pure:local-inquiry-success'], undefined);
+    assert.equal(Array.from(result.window.pureGA4Layer).some(entry => entry[1] === 'generate_lead'), false);
+  }
 });
 
 test('guide navigation events use only clean known public paths and do not duplicate page views', () => {
