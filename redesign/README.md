@@ -12,6 +12,8 @@ The source package under `redesign/package/` contains all 312 original HTML page
 
 The meaningful integration tests are `node --test tests/redesign-*.test.cjs`. For the original release's one-time protected-source comparison, use `node redesign/verify.cjs --check-baseline`. Ordinary future builds do not freeze business or backend changes to a historical revision.
 
+Vercel Preview builds also include `/__pure_design/review.html`, a protected, noindex viewport for reviewing the actual same-origin pages at 320, 390, 768, 1024 and 1440 pixels. This viewer is generated only when `VERCEL_ENV=preview`; production and local builds remove it. The viewer does not submit orders or alter application settings.
+
 ## Responsibilities
 
 - `integration/shell.cjs` and `client/site.css` provide the shared public navigation, footer, responsive layout and visual identity. Native account and cart DOM hooks remain present.

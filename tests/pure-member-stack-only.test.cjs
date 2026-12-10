@@ -64,7 +64,15 @@ test('public standalone checkout and separate subscription links are removed',()
  for(const url of ['/account/stack','/my-account/stack'])assert.equal(vercel.redirects.find(x=>x.source===url)?.destination,'/account/membership');
  const shell=fs.readFileSync('public-build/index.html','utf8');
  assert.doesNotMatch(shell,/<a href="\/research-builder">/);
- assert.match(shell,/href="\/memberships"/);
+ const homepage=new JSDOM(shell);
+ try{
+  const header=homepage.window.document.querySelector('[data-pure-site-header]');
+  if(header){
+   assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account');
+   assert.ok(vercel.rewrites.some(row=>row.source==='/memberships'),'the public membership page remains available');
+   assert.ok(fs.existsSync('public-build/memberships.html'));
+  }else assert.match(shell,/href="\/memberships"/);
+ }finally{homepage.window.close();}
  const account=fs.readFileSync('public-build/account.js','utf8');
  const tabSource=fs.readFileSync('public-build/account-navigation.js','utf8');
  assert.doesNotMatch(tabSource,/Member Stack|\/account\/stack/);

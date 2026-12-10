@@ -4,14 +4,23 @@ const {JSDOM}=require('jsdom');
 const config=require('../config/conversion.json');
 const read=path=>fs.readFileSync(path,'utf8');
 
-test('the account hover menu has four destinations and the dashboard retains Membership',()=>{
+test('public shells retain the native account entry and the dashboard retains Membership',()=>{
  const homepage=new JSDOM(read('public-build/index.html'));
  const accountPage=new JSDOM(read('public-build/account.html'));
  for(const page of [homepage,accountPage]){
-  const menu=page.window.document.querySelector('#ap-account-menu');
-  assert.ok(menu);
-  const links=Array.from(menu.querySelectorAll('a')).map(x=>[x.textContent.trim(),x.getAttribute('href')]);
-  assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]);
+  const document=page.window.document,header=document.querySelector('[data-pure-site-header]');
+  if(header){
+   assert.equal(document.querySelectorAll('[data-pure-site-header]').length,1);
+   const account=header.querySelector('.pure-site-account');
+   assert.equal(account?.getAttribute('href'),'/my-account');
+   assert.ok(account.getAttribute('aria-label'));
+   assert.equal(header.querySelector('#ap-account-menu'),null,'the integrated shell provides one account entry');
+  }else{
+   const menu=document.querySelector('#ap-account-menu');
+   assert.ok(menu);
+   const links=Array.from(menu.querySelectorAll('a')).map(x=>[x.textContent.trim(),x.getAttribute('href')]);
+   assert.deepEqual(links,[['Overview','/my-account'],['Orders','/account/purchases'],['Track','/track-order'],['Profile','/account/profile']]);
+  }
   page.window.close();
  }
  const {window}=new JSDOM('',{runScripts:'outside-only'});

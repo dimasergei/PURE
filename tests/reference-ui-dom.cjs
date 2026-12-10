@@ -1,5 +1,6 @@
 'use strict';
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=require('node:assert/strict');
+const vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
 const displayPricing=require('../display-pricing');
 const displayCurrencies=require('../config/display-currencies.json').supported_currencies;
@@ -18,6 +19,7 @@ const metadataByPhase={
 };
 assert.ok(Object.hasOwn(metadataByPhase,metadataPhase),'Pass --metadata-phase=pre-seo during the build or --metadata-phase=published after the SEO publisher.');
 const expectedMetadata=metadataByPhase[metadataPhase];
+const integratedHomepage=metadataPhase==='published'&&read('public-build/index.html').includes('data-pure-site-header');
 if (metadataPhase === 'published') require('./published-shop-discovery.cjs').assertPublishedShop();
 const retiredCopy=/\bBOGO\b|\b(?:ALTA|PURE)\s+(?:GOLD|PLATINUM)\b|buy\s*1\s*,?\s*get\s*1/i;
 const retiredRoute=/^\/offers(?:[/.?#]|$)/;
@@ -30,11 +32,66 @@ function assertCurrentView(d,route){
  }
  assert.equal(d.querySelectorAll('#ap-main [data-promo-clock],#ap-main .nl-offer-grid').length,0,route+' has no old sale presentation');
 }
+async function assertIntegratedHomepage(html){
+ const errors=[],requests=[],console=new VirtualConsole();console.on('jsdomError',error=>errors.push(error.message));
+ const dom=new JSDOM(html,{url:'https://getpurelabs.com/',runScripts:'outside-only',virtualConsole:console}),w=dom.window,d=w.document;
+ try{
+  const main=d.getElementById('view'),hero=d.querySelector('.hero');
+  assert.ok(main&&hero,'the actual root file publishes the integrated homepage');
+  assert.equal(d.querySelector('#ap-main'),null,'the native renderer has no replacement target in the integrated page');
+  assert.equal(d.querySelectorAll('main h1').length,1);
+  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides in Canada.');
+  assert.equal(d.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/');
+  assert.ok(hero.querySelector('a[href="/shop/research-peptides"]'));
+  for(const href of ['/research-documentation','/coas','/local'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
+  assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
+  const image=d.querySelector('#hero-plate img');assert.ok(image);
+  assert.ok(fs.existsSync('public-build'+image.getAttribute('src')));
+  const featured=d.getElementById('featured-grid');assert.ok(featured.querySelector('[data-shop-card]'));
+  w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+  w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+  w.fetch=async(url,options={})=>{
+   requests.push({url:String(url),method:options.method||'GET'});
+   if(String(url).includes('display_locale=country'))return{ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:'CA',suggested_currency:'CAD',supported_currencies:displayCurrencies})};
+   if(String(url).includes('display_locale=rates'))return{ok:false,status:503,json:async()=>({error:'Isolated rate outage'})};
+   return{ok:true,json:async()=>String(url).includes('reviews=summary')?{count:0}:[]};
+  };
+  const scripts=[...d.querySelectorAll('script[src]')];
+  const ordered=[...scripts.filter(script=>!script.defer&&!script.async),...scripts.filter(script=>script.defer||script.async)];
+  for(const script of ordered){
+   const url=new URL(script.src,w.location.href);assert.equal(url.origin,w.location.origin,'homepage scripts are local');
+   vm.runInContext(read('public-build'+url.pathname),dom.getInternalVMContext(),{filename:url.pathname});
+  }
+  await w.AltaLocale.ready;await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(d.getElementById('view'),main,'native startup preserves the integrated main');
+  assert.equal(d.querySelector('.hero'),hero,'native startup preserves the approved homepage hero');
+  assert.equal(d.getElementById('featured-grid'),featured);
+  assert.equal(w.AltaStore.catalog.length,require('../lib/catalog.json').length);
+  assert.equal(w.AltaLocale.effectiveCurrency,'CAD');
+  const alternative=d.querySelector('[data-hero-id="ghk-cu"]');alternative.click();
+  assert.equal(alternative.getAttribute('aria-pressed'),'true');
+  assert.match(image.alt,/GHK-Cu/);assert.ok(fs.existsSync('public-build'+new URL(image.src).pathname));
+  const button=featured.querySelector('[data-quick-add]'),card=button.closest('[data-shop-card]');
+  assert.equal(button.disabled,false);button.click();await new Promise(resolve=>setTimeout(resolve,0));
+  const line=w.AltaStore.cart.find(item=>item.id===card.dataset.shopCard);
+  assert.equal(line?.qty,1,'the actual published homepage adds through the native cart');
+  assert.equal(JSON.parse(w.localStorage.getItem('pp-cart'))[0].qty,1);
+  assert.equal(d.getElementById('cart-count').textContent,'1');
+  assert.equal(d.querySelector('.pure-site-cart').getAttribute('href'),'/cart');
+  assert.ok(requests.every(request=>request.method==='GET'),'homepage verification cannot submit an order or payment');
+  assert.deepEqual(errors,[],'integrated root startup has no DOM errors');
+ }finally{dom.window.close();}
+}
 async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  const errors=[],console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));
  const pathname=new URL(route,'https://getpurelabs.com').pathname.replace(/\/$/,'');
  const candidate='public-build'+pathname+'.html';
- const initialPage=pathname&&fs.existsSync(candidate)?candidate:'public-build/index.html';
+ // These fixtures exercise the retained native renderer and pricing behavior.
+ // Its unchanged source shell remains the correct fallback after the public
+ // root is replaced; the actual published root is exercised separately above.
+ const initialPage=pathname&&fs.existsSync(candidate)?candidate:integratedHomepage?'storefront-v2.html':'public-build/index.html';
  const dom=new JSDOM(read(initialPage),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;
  w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');
  if(Observer)w.IntersectionObserver=Observer;
@@ -56,14 +113,17 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  const now=Date.parse('2026-12-09T16:00:00Z');
  {
   const html=read('public-build/index.html');
-  const staticHome=new JSDOM(html);
-  const entry=staticHome.window.document.querySelector('#ap-main > .nl-hero');
-  assert.ok(entry);
-  assert.equal(entry.querySelector('h1').textContent,'CUTTING EDGEPURITY');
-  assert.equal(entry.querySelector('.nl-primary').getAttribute('href'),'/shop');
-  for(const img of entry.querySelectorAll('.nl-vial img'))assert.ok(fs.existsSync('public-build'+img.getAttribute('src')));
-  assert.equal(entry.querySelectorAll('.nl-vial img').length,5);
-  staticHome.window.close();
+  if(integratedHomepage)await assertIntegratedHomepage(html);
+  else{
+   const staticHome=new JSDOM(html);
+   const entry=staticHome.window.document.querySelector('#ap-main > .nl-hero');
+   assert.ok(entry);
+   assert.equal(entry.querySelector('h1').textContent,'CUTTING EDGEPURITY');
+   assert.equal(entry.querySelector('.nl-primary').getAttribute('href'),'/shop');
+   for(const img of entry.querySelectorAll('.nl-vial img'))assert.ok(fs.existsSync('public-build'+img.getAttribute('src')));
+   assert.equal(entry.querySelectorAll('.nl-vial img').length,5);
+   staticHome.window.close();
+  }
   const ends_at='2026-12-25T05:00:00.000Z';
   const campaign={ends_at,server_time:'2026-12-10T16:00:00.000Z',eligible_variants:['bpc-157:10mg','ghk-cu:50mg']};
   const quote={pricing:{bogo_campaign:{ends_at,free_units:[{id:'bpc-157',size:'10mg',qty:1}]}}};

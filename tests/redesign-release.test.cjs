@@ -2,8 +2,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {JSDOM} = require('jsdom');
-const {inspectPage, issueCollector, localUrl, pageFile} = require('../redesign/verify.cjs');
+const {inspectPage, issueCollector, localUrl, pageFile, verifyHomepagePublication} = require('../redesign/verify.cjs');
+const {nativeHomepageInput, publishHomepage} = require('../redesign/build.cjs');
 
 const record = {url: '/research-example', canonical: '/research-example', title: 'Example | PURE', description: 'A published example.', owner: 'integrated', indexable: true};
 const valid = '<!doctype html><html><head><title>Example | PURE</title><meta name="description" content="A published example."><meta name="robots" content="index,follow"><link rel="canonical" href="https://getpurelabs.com/research-example"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage"}</script></head><body><main><h1>Example</h1><section id="method">Method</section></main></body></html>';
@@ -36,7 +40,7 @@ test('release gate accumulates independent metadata and hydration failures acros
 });
 
 test('release resolver uses public namespace output and keeps relative anchors on their page', () => {
-  assert.equal(pageFile('/tmp/release-output', {url: '/', owner: 'integrated'}), '/tmp/release-output/__pure_design/pages/index.html');
+  assert.equal(pageFile('/tmp/release-output', {url: '/', owner: 'integrated'}), '/tmp/release-output/index.html');
   assert.equal(pageFile('/tmp/release-output', {url: '/product/bpc-157', owner: 'integrated'}), '/tmp/release-output/__pure_design/pages/product/bpc-157/index.html');
   assert.equal(pageFile('/tmp/release-output', {url: '/checkout', owner: 'native'}), '/tmp/release-output/account.html');
   assert.equal(localUrl('#method', '/research-example').pathname, '/research-example');
@@ -44,4 +48,31 @@ test('release resolver uses public namespace output and keeps relative anchors o
   assert.equal(localUrl('https://example.org/reference', '/'), null);
   assert.equal(localUrl('mailto:support@getpurelabs.com', '/'), null);
   assert.equal(localUrl('data:image/svg+xml;base64,test', '/'), null);
+});
+
+test('Vercel filesystem homepage matches the integrated output and keeps native input stable', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pure-home-publication-'));
+  const out = path.join(root, 'public-build');
+  const integratedPath = path.join(out, '__pure_design/pages/index.html');
+  fs.mkdirSync(path.dirname(integratedPath), {recursive: true});
+  const native = '<!doctype html><title>Current native metadata</title><main id="ap-main">Native homepage</main>';
+  const integrated = '<!doctype html><title>Integrated homepage</title><main id="view">Approved homepage</main><script id="pure-hero-variants" type="application/json">{}</script>';
+  fs.writeFileSync(path.join(out, 'index.html'), native);
+  fs.writeFileSync(integratedPath, integrated);
+  try {
+    const stale = issueCollector(); verifyHomepagePublication(out, stale.add);
+    assert.equal(stale.values()[0].code, 'homepage-filesystem-shadow');
+    assert.equal(nativeHomepageInput({root, out}), native);
+    publishHomepage(out);
+    assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), integrated);
+    assert.equal(nativeHomepageInput({root, out}), native, 'repeat design builds retain the original native metadata input');
+    publishHomepage(out);
+    const passed = issueCollector(); verifyHomepagePublication(out, passed.add);
+    assert.deepEqual(passed.values(), []);
+    const refreshed = native.replace('Current native metadata', 'Updated native metadata');
+    fs.writeFileSync(path.join(out, 'index.html'), refreshed);
+    assert.equal(nativeHomepageInput({root, out}), refreshed, 'a new native build refreshes the cached input');
+    publishHomepage(out);
+    assert.equal(nativeHomepageInput({root, out}), refreshed);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });

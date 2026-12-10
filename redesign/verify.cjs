@@ -38,10 +38,21 @@ function issueCollector() {
 }
 
 function pageFile(out, row) {
+  if (row.url === '/') return path.join(out, 'index.html');
   if (row.owner === 'integrated') return path.join(out, '__pure_design/pages', row.url.slice(1), 'index.html');
   const route = ['/checkout', '/my-account'].includes(row.url) ? '/account' : row.url;
   const candidates = [path.join(out, route === '/' ? 'index.html' : route.slice(1) + '.html'), path.join(out, route.slice(1), 'index.html')];
   return candidates.find(file => fs.existsSync(file)) || candidates[0];
+}
+
+function verifyHomepagePublication(out, add) {
+  const served = path.join(out, 'index.html');
+  const integrated = path.join(out, '__pure_design/pages/index.html');
+  if (!fs.existsSync(served) || !fs.existsSync(integrated)) {
+    add('homepage-publication', '/', 'Both the filesystem homepage and its integrated output must exist.');
+    return;
+  }
+  if (!fs.readFileSync(served).equals(fs.readFileSync(integrated))) add('homepage-filesystem-shadow', '/', 'The filesystem index.html differs from the integrated homepage and takes precedence over its Vercel rewrite.');
 }
 
 function localUrl(raw, route) {
@@ -129,6 +140,7 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     if (typeof rule.source !== 'string' || rule.source.length > 4096) add('redirect-pattern-limit', null, 'Redirect ' + index + ' must have a source pattern no longer than 4096 characters.');
   }
   const rows = manifest.pages;
+  verifyHomepagePublication(out, add);
   const routes = new Map(rows.map(row => [row.url, row]));
   if (routes.size !== rows.length) add('route-duplicates', null, 'The release manifest contains duplicate routes.');
   if (manifest.sourceArchiveSha256 !== PACKAGE_DIGEST) add('source-package', null, 'The release no longer identifies the approved package archive.');
@@ -378,4 +390,4 @@ if (require.main === module) {
   process.exitCode = report.ok ? 0 : 1;
 }
 
-module.exports = {verifyRelease, inspectPage, issueCollector, localUrl, pageFile};
+module.exports = {verifyRelease, inspectPage, issueCollector, localUrl, pageFile, verifyHomepagePublication};

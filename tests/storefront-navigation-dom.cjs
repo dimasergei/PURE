@@ -83,7 +83,9 @@ function assertIntegratedNavigation(page,file){
  assert.deepEqual(errors,[],file+' navigation has no DOM errors');
  checkedIntegratedPages.add(file);
 }
-const dom=new JSDOM(read('public-build/index.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
+// Keep the retained native disclosure implementation covered on its own shell.
+// The actual published homepage is checked with the integrated contract below.
+const dom=new JSDOM(read('storefront-v2.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
 w.matchMedia=()=>({matches:true});w.eval(read('storefront-navigation.js'));
 const primaryLabels=['Products','Testing','Resources','Local','Bulk Orders'];
 const mobileLabels=[...primaryLabels,'Contact Us','Partner'];
@@ -151,7 +153,7 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
 }
 // The static public storefront and research routes use the same integrated
 // shell as operational pages, but are emitted through canonical rewrites.
-for(const file of ['__pure_design/pages/index.html','__pure_design/pages/shop/index.html','__pure_design/pages/research-documentation/index.html','__pure_design/pages/research-tools/index.html']){
+for(const file of ['index.html','__pure_design/pages/index.html','__pure_design/pages/shop/index.html','__pure_design/pages/research-documentation/index.html','__pure_design/pages/research-tools/index.html']){
  const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'});
  assertIntegratedNavigation(page,file);page.window.close();
 }

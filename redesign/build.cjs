@@ -70,8 +70,24 @@ function applyImageDimensions(doc,dimensions) {
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
   return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||'en-CA'};
 }
+function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
+  const current=read(path.join(output,'index.html'));
+  // Retain the native head when build:design is run repeatedly. A fresh native
+  // build refreshes this ignored cache, whose key is private to this checkout.
+  const snapshot=path.join(projectRoot,'node_modules','.cache','pure-redesign',digest(projectRoot),'native-index.html');
+  const integrated=/\bid=["']pure-hero-variants["']/.test(current);
+  if(integrated&&fs.existsSync(snapshot))return read(snapshot);
+  write(snapshot,current);
+  return current;
+}
+function publishHomepage(output=out) {
+  const html=read(path.join(output,namespace.slice(1),'pages','index.html'));
+  if(!/\bid=["']pure-hero-variants["']/.test(html))throw Error('Refusing to publish an incomplete integrated homepage.');
+  // Vercel serves an existing root index.html before applying a root rewrite.
+  write(path.join(output,'index.html'),html);
+}
 function updateHome(doc,visual) {
-  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides<br>in Canada.';
+  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides <br>in Canada.';
   const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE · Cutting Edge Purity';
   const lede=doc.querySelector('.hero-lede');if(lede)lede.textContent='Explore research compounds, compare vial sizes and read the available supplier evidence. Canadian shipping and local service in Waterloo Region.';
   const title='Research Peptides Canada | Waterloo Pickup & Lab Reports | PURE';const description='Shop PURE research peptides, blends and laboratory supplies in Canada. Compare vial sizes and supplier reports, with arranged Waterloo pickup and local delivery.';
@@ -91,7 +107,7 @@ async function build() {
   const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1]));
   const allNativeRoutes=new Set([...nativeIndexed,...manifest.map(row=>row.clean),'/my-account','/checkout','/cart','/contact','/track-order','/privacy-policy','/corrections-policy']);
   const nativeDocuments=new Map();const nativeDoms=[];
-  for(const route of allNativeRoutes){let file=nativeFile(route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
+  for(const route of allNativeRoutes){let file=nativeFile(route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
   const {createCommerceContext,transformCommerce}=require('./integration/commerce.cjs');
   const {transformResources}=require('./integration/resources.cjs');
   const editorial=require('./integration/editorial.cjs');
@@ -208,6 +224,8 @@ async function build() {
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
   const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
+  publishHomepage();
+  require('./preview-review.cjs')(out);
   const report={sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
   write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
   for(const dom of nativeDoms)dom.window.close();
@@ -215,4 +233,4 @@ async function build() {
   return report;
 }
 if(require.main===module)build().catch(error=>{console.error(error);process.exitCode=1;});
-module.exports={build};
+module.exports={build,nativeHomepageInput,publishHomepage};
