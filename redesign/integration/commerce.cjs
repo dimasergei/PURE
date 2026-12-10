@@ -137,7 +137,10 @@ function updateDetail(document, route, nativeDocument, context, used) {
   const first = product.variants[0];
   const reference = nativeDocument?.querySelector('[data-product-reference]') || context.nativeReferences.get(product.id);
   if (!reference) throw new Error('Product scientific notes are missing for ' + product.id);
-  document.querySelector('#page-title').textContent = product.name;
+  // The two reconstitution supply SKUs share a name but ship in different single-package volumes.
+  const heading = product.form === 'supply' && product.variants.length === 1
+    ? product.name + ' ' + first.size : product.name;
+  document.querySelector('#page-title').textContent = heading;
   document.querySelector('.detail-blurb').textContent = product.blurb;
   document.querySelector('#page-title').insertAdjacentHTML('afterend', '<a class="pure-review-summary" data-product-rating="' + escape(product.id) + '" href="#reviews">Product reviews</a>');
   document.querySelector('.detail-blurb').insertAdjacentHTML('afterend', '<p class="product-availability" data-variant-availability>' + escape(stockText(storefrontStock(product.id, first).stock)) + '</p>');

@@ -12,6 +12,7 @@ const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
 const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
 const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
+const {sitemap, publicResourceIndex} = require('./integration/resource-discovery.cjs');
 const origin = 'https://getpurelabs.com';
 const namespace = '/__pure_design';
 const root = path.resolve(__dirname,'..');
@@ -184,6 +185,7 @@ async function build() {
   const {createCommerceContext,transformCommerce}=require('./integration/commerce.cjs');
   const {transformResources}=require('./integration/resources.cjs');
   const editorial=require('./integration/editorial.cjs');
+  const alternatives = new Map();
   const canonicalOverrides={...legacyCanonicals,...(editorial.canonicalOverrides||{})};
   const context=createCommerceContext({root,nativeDocuments,manifest});
   const dimensions=json(path.join(bundle,'image-dimensions.json'));
@@ -352,6 +354,8 @@ async function build() {
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
+    const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
+    if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
     const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):route==='/volume-pricing'?localFile(route):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
     if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
     else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
@@ -359,7 +363,8 @@ async function build() {
     dom.window.close();
   }
   const canonicalRecords=records.filter(row=>row.indexable);
-  write(path.join(out,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+canonicalRecords.map(row=>'  <url><loc>'+xml(origin+row.url)+'</loc></url>').join('\n')+'\n</urlset>\n');
+  write(path.join(out,'sitemap.xml'), sitemap(canonicalRecords, alternatives, origin, xml));
+  write(path.join(out,'llms.txt'), publicResourceIndex(canonicalRecords, origin));
   const searchIndex=canonicalRecords.map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
   write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
   // Keep the existing consent, event scrubbing and first-party analytics implementation.
