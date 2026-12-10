@@ -55,10 +55,10 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const {pageHeadings} = require('./reference-ui-functions.cjs');
+// The browser audit checks these no-script intros against their hydrated views.
 const staticIntros = {
- '/contact': ['PURE / CONTACT',pageHeadings.contact],
- '/bulk-orders': ['VOLUME PRICING',pageHeadings.volume],
+ '/contact': ['PURE / CONTACT',"LET'S TALK.<br><em>MAKE IT PURE.</em>"],
+ '/bulk-orders': ['VOLUME PRICING','BUY IN BULK. SAVE UP TO <strong>60%</strong>.'],
  '/memberships': ['PURE MEMBERSHIPS',require('./membership-experience.js').heading]
 };
 const {renderHomeHero,renderShopCatalog} = require('./storefront-v2.js');

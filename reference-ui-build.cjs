@@ -8,8 +8,7 @@ for(const [file,anchor,functions] of [['storefront-v2.js',' window.AltaStore=',v
   const view = name === 'contactPage' ? `(${fn}).bind(null, ${JSON.stringify(businessContact)})` : fn.toString();
   return `\n ${name} = ${view};\n`;
  });
- const headingDefinitions = file === 'workspace-v2.js' ? ' const pageHeadings = '+JSON.stringify(views.pageHeadings)+';\n' : '';
- s=s.replace(anchor,() => headingDefinitions+viewAssignments.join('')+anchor);
+ s=s.replace(anchor,() => viewAssignments.join('')+anchor);
  s=s.replace('Documentation,<br>without the search party.','Certificates of Analysis').replace('COA library','COAS').replace('One place for the value<br>you’ve earned.','Rewards & Store Credit').replace('From your account<br>to your shipment.','Track Your Order').replace('Request a bulk quote ↗','View bulk orders ↗');
  s=s.replace('limit:12,','limit:20,').replace(":1;if(!Number.isInteger(qty)",":Number(button.dataset.quantity||1);if(!Number.isInteger(qty)");
  fs.writeFileSync(p,s);
