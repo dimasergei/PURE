@@ -104,15 +104,15 @@ function updateHome(doc,visual) {
   const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides Canada. Purity you can <em>verify,</em> batch by batch.';
   const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='Research & cosmetic peptides in Canada';
   const lede=doc.querySelector('.hero-lede');
-  if(lede)lede.textContent='Buy peptides in Canada with supplier lab results you can check before you order. Search by compound or lot number and open the original report. We ship across Canada and offer pickup in Waterloo, Ontario. Research peptides are for laboratory use only.';
+  if(lede)lede.textContent='Buy peptides in Canada with supplier lab results you can check before you order. Search by compound or lot number and open the original report. We ship across Canada. Research peptides are for laboratory use only.';
   const homeCopy = [
     ['.collection-section .section-title h2','One store. Two collections.'],
     ['.collection-section .section-title h2 + p','Lab-tested research peptides, and peptide skin, body and hair care. Pick where you want to start.'],
     ['.hero .actions .secondary','Shop cosmetic peptides'],
     ['.lookup-block h2','Check the results before you buy.'],
     ['.lookup-block h2 + p','Enter the lot number on your vial, a compound name or a report ID. Open the original document to check which sample the lab tested.'],
-    ['.location-slab h2','Research peptides in Canada, local pickup available.'],
-    ['.location-slab h2 + p','Check delivery options for Waterloo, Kitchener and Cambridge, or get shipping details for the rest of Canada.'],
+    ['.location-slab h2','Shipping across Canada.'],
+    ['.location-slab h2 + p','Enter your address at checkout to compare carrier services and rates before payment.'],
     ['.faq-home h2','Before you order.'],
     ['.close-cta h2','Know exactly what you’re getting.']
   ];
@@ -144,7 +144,7 @@ function updateHome(doc,visual) {
     action.textContent='Shop cosmetic peptides';
   }
   const title='Peptides Canada | Research Peptides & Lab Results | PURE';
-  const description='Shop research peptides and cosmetics in Canada. Compare vial sizes and lab reports. Canada-wide shipping and Waterloo pickup.';
+  const description='Shop research peptides and cosmetics in Canada. Compare vial sizes and lab reports. Shipping available across Canada.';
   const checks=doc.querySelector('.hero-checks');
   const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
   // Verified against the lab PDF. Never carry the result onto another lot.
@@ -168,7 +168,7 @@ function searchPage(doc) {
 }
 
 async function build() {
-  const manifest=json(path.join(bundle,'page-manifest.json'));const aliases=json(path.join(bundle,'redirects.json'));const baseConfig=json(path.join(__dirname,'native-vercel.json'));
+  const manifest=JSON.parse(polishReleaseCopy(read(path.join(bundle,'page-manifest.json'))));const aliases=json(path.join(bundle,'redirects.json'));const baseConfig=json(path.join(__dirname,'native-vercel.json'));
   if(manifest.length!==312||new Set(manifest.map(row=>row.clean)).size!==312)throw Error('Expected every route from the 312-page source package.');
   const sourceSitemap=read(path.join(out,'sitemap.xml'));
   const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1]));
@@ -241,7 +241,6 @@ async function build() {
         for(const source of coreScripts)addScript(document,source);
         addScript(document,assets['commerce.js']);
       }else if(route==='/collections/peptide-blends'||document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
-      if(route==='/local')for(const source of ['/local-inquiry.js?v=20261209','/local-engagement.js?v=20261209'])addScript(document,source);
       if(assets['editorial.js'] && document.querySelector('[data-ed-jump],[data-ed-filter],[data-ed-contact],[data-svc-postal],[data-svc-tier]'))addScript(document,assets['editorial.js']);
       if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
       if(assets['commerce.css'])addCss(document,assets['commerce.css']);

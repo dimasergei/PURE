@@ -66,7 +66,7 @@ test('the blend collection exposes only genuine catalog variants and source-deri
  assert.equal(d.querySelectorAll('.pure-blend-card tbody tr').length,8,'all eight exact blend variants are represented once');
  for(const id of expectedIds.slice(3))assert.match(catalog.find(product=>product.id===id).blurb,/Premixed.*Mass is listed per component\./);
  assert.doesNotMatch(d.querySelector('main').textContent,/in stock|same.day|treats|cures|heals|FDA.approved/i);
- for(const route of ['/research-documentation/glow-vs-klow','/research-documentation/reading-a-coa','/coas','/bulk-orders','/local'])assert.ok(d.querySelector('main a[href="'+route+'"]'),route);
+ for(const route of ['/research-documentation/glow-vs-klow','/research-documentation/reading-a-coa','/coas','/bulk-orders','/shipping-policy'])assert.ok(d.querySelector('main a[href="'+route+'"]'),route);
 });
 
 test('the collection has its own canonical, route, metadata and factual list schema',t=>{

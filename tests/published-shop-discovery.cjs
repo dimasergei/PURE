@@ -77,9 +77,9 @@ function assertPublishedShop() {
   for (const href of ['/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {
     assert.ok(guide.querySelector('a[href="' + href + '"]'), 'National catalog links to ' + href);
   }
-  const localLink = guide.querySelector('a[href="/local"]');
-  assert.match(localLink.textContent, /Waterloo pickup and local delivery/);
-  assert.equal(localLink.closest('details, [hidden]'), null);
+  const shippingLink = guide.querySelector('a[href="/shipping-policy"]');
+  assert.doesNotMatch(guide.textContent, /pick[ -]?up|local delivery/i);
+  assert.equal(shippingLink.closest('details, [hidden]'), null);
   assert.equal(doc.querySelectorAll('#pure-catalog-directory').length, 1);
   assert.ok(doc.querySelector('#pure-catalog-canada + details#pure-catalog-directory a[href^="/product/"]'));
   doc.getElementById('ap-main').replaceChildren();

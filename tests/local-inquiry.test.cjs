@@ -21,6 +21,26 @@ const html = `<a href="#local-request" data-local-service="delivery">Arrange del
 <button type="submit" disabled><span data-local-submit-label>Send request</span><svg aria-hidden="true"></svg></button>
 <p data-local-inquiry-status></p></form>`;
 
+test('a rebuild removes stale local inquiry assets and never reinstates the form', t => {
+  const {buildLocalPresence} = require('../scripts/local-presence-build.cjs');
+  const {site} = require('../config/site.ts');
+  const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pure-shipping-only-'));
+  t.after(() => fs.rmSync(out, {recursive: true, force: true}));
+  fs.writeFileSync(path.join(out, 'shipping-policy.html'), '<main><h1>Shipping</h1></main>');
+  const obsolete = ['local-inquiry.js', 'local-engagement.js'];
+  for (const asset of obsolete) fs.writeFileSync(path.join(out, asset), 'old script');
+  fs.writeFileSync(path.join(out, 'local.html'), html);
+  for (let i = 0; i < 2; i++) {
+    buildLocalPresence(out, site);
+    for (const asset of obsolete) assert.equal(fs.existsSync(path.join(out, asset)), false);
+    const published = fs.readFileSync(path.join(out, 'local.html'), 'utf8');
+    assert.doesNotMatch(published, /local-inquiry|local-engagement\.js|data-local-service|#local-request|pick[ -]?up|local delivery/i);
+    assert.match(published, /href="\/contact"/);
+  }
+});
+
+// The old client is no longer distributed. Keep its privacy and retry checks
+// isolated from the published shipping page for visitors with cached HTML.
 async function fixture(t, fetchImpl) {
   const dom = new JSDOM(html, { url: 'https://getpurelabs.com/local', runScripts: 'outside-only' });
   t.after(() => dom.window.close());

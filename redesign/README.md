@@ -41,6 +41,6 @@ The public analytics allowlist expands to the published canonical pages. The exi
 
 Supplier reports describe the supplier's submitted samples. They are not represented as confirmed matches to fulfilled PURE stock. The four WBS originals retain their separate publisher/client provenance and the limitation on independent laboratory confirmation. Product evidence and source links come from the current application, not the older archive snapshot.
 
-Delivery pages describe shipping from Waterloo and actual local service arrangements. Cosmetic formats and proposed assortments remain labelled as concepts or enquiries where appropriate. The build does not create local storefronts, customer reviews, laboratory attestations, fulfillment promises or scientific reviewers.
+Delivery pages describe carrier shipping from Waterloo. The /local route provides shipping information for Waterloo Region. Cosmetic formats and proposed assortments remain labelled as concepts or enquiries where appropriate. The build does not create local storefronts, customer reviews, laboratory attestations, fulfillment promises or scientific reviewers.
 
 The original production deployment before integration is `dpl_5YNmeHSRUXUeDmi5QYA21BTGNPyZ` at commit `e23b64b444261c567ba161ddb8c20c52dc2d8161`; it remains the deployment-level rollback reference for this release. Git auto-deploy remains disabled, so production deployment is explicit.

@@ -25,7 +25,7 @@ const pages = {
   ],
   '/shop': [
     'Research Peptides in Canada',
-    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, Canadian pricing, shipping rates and Waterloo pickup.'
+    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, Canadian pricing and shipping rates.'
   ],
   '/coas': [
     'Lab Testing & Certificates of Analysis',
@@ -40,8 +40,8 @@ const pages = {
     'Contact PURE about a research compound, supplier documentation, an order or delivery.'
   ],
   '/local': [
-    'Research Peptides in Waterloo – Pickup & Delivery',
-    'Explore research peptides from PURE in Waterloo, Ontario. Check vial sizes, request lot-specific documentation, and arrange pickup or local delivery.'
+    'Research Peptides in Waterloo – Shipping Information',
+    'Review carrier shipping for Waterloo, Ontario. Check sizes and lot documentation, then enter your shipping address at checkout for rates.'
   ],
   '/bulk-orders': [
     'Bulk Research Orders & Volume Pricing',

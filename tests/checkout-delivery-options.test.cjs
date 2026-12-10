@@ -3,6 +3,14 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const delivery=require('../lib/delivery-options');
 
+test('only carrier shipping can be selected for new Canadian orders',async()=>{
+ const retired=['pickup','local_pickup','local_delivery','waterloo_pickup','delivery'];
+ for(const shipping of retired)assert.throws(()=>delivery.price({shipping,extras:[]},false,delivery.defaults,'CA'),/Review the delivery options/);
+ const database={from(){return{select:async()=>({data:[...delivery.defaults,...retired.map(id=>({id,enabled:true,kind:'shipping'}))],error:null})}}};
+ assert.deepEqual(await delivery.load(database),delivery.defaults);
+ for(const shipping of ['economy','standard','express','next_day'])assert.equal(delivery.price({shipping,extras:[]},false,delivery.defaults,'CA').shipping_cents,delivery.zones.CA[shipping]);
+});
+
 test('Cold Chain cannot be selected or charged at checkout',async()=>{
  assert.equal(delivery.defaults.some(option=>option.id==='cold_chain'),false);
  assert.throws(()=>delivery.selection({shipping:'standard',extras:['cold_chain']}),/Review the delivery options/);

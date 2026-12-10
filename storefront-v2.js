@@ -37,7 +37,7 @@
   </section><section class="ap-container pure-home-canada" aria-labelledby="pure-home-canada-title">
    <h2 id="pure-home-canada-title">Research peptides from Waterloo, Ontario.</h2>
    <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">Canadian research catalogue</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
-   <p>Arrange <a href="/local">Waterloo pickup or local delivery in Waterloo, Kitchener and Cambridge</a>, or choose shipping at checkout. Availability and local timing are confirmed before payment.</p>
+   <p>Enter your shipping address at checkout to see available carrier services and rates.</p>
    <nav aria-label="Ordering from PURE"><a href="/bulk-orders">Bulk prices and quantities</a><a href="/shipping-policy">Canadian shipping</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
   </section>`;
  }
@@ -52,7 +52,7 @@
     <span class="pure-shop-watermark" aria-hidden="true">PURE</span>
    </div></section>
    <section class="ap-container nl-shop">
-    <header class="nl-shop-header"><span class="pure-shop-section-label">CURATED RESEARCH CATALOG</span><h2>Find your next compound.</h2><p>Browse research compounds and laboratory supplies by strength.</p><p class="nl-shop-context">Compare <a href="/collections/peptide-blends">research peptide blends</a>, review <a href="/coas">testing reports</a>, or arrange <a href="/local">Waterloo pickup and local delivery</a>.</p></header>
+    <header class="nl-shop-header"><span class="pure-shop-section-label">CURATED RESEARCH CATALOG</span><h2>Find your next compound.</h2><p>Browse research compounds and laboratory supplies by strength.</p><p class="nl-shop-context">Compare <a href="/collections/peptide-blends">research peptide blends</a>, review <a href="/coas">testing reports</a>, or check <a href="/shipping-policy">shipping options</a>.</p></header>
     <div class="ap-toolbar nl-shop-controls"><label class="nl-shop-search"><span class="ap-sr">Search products</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7"></circle><path d="m16 16 5 5"></path></svg><input id="ap-catalog-query" type="search" placeholder="Search products" value="${esc(query)}" maxlength="120"></label><div class="nl-shop-sort"><label class="nl-shop-sort-label" for="ap-catalog-sort">Sort by:</label><select id="ap-catalog-sort"><option value="popular" ${sort==='popular'?'selected':''}>Catalog order</option><option value="low" ${sort==='low'?'selected':''}>Price: Low to High</option><option value="high" ${sort==='high'?'selected':''}>Price: High to Low</option><option value="name" ${sort==='name'?'selected':''}>Name: A–Z</option></select></div></div>
     <div class="nl-filter-pills" role="group" aria-label="Product categories">${shopGroups.map(g=>`<button type="button" data-filter-group="${esc(g)}" aria-pressed="${group===g}">${esc(g==='Mist Applicators'?'Sprays':g)}</button>`).join('')}</div>
     <div class="ap-grid" id="ap-catalog-grid">${cards}</div>
@@ -525,7 +525,7 @@
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],
    ['Testing','/coas','certificate analysis COA lab reports documentation'],
-   ['Waterloo pickup and local delivery','/local','local Waterloo Kitchener Cambridge pickup collection delivery postal code hours'],
+   ['Carrier shipping in Waterloo Region','/local','Waterloo Kitchener Cambridge shipping carrier postal code rates'],
    ['Research resources and guides','/research-documentation','research documentation guides learning comparisons laboratory blog articles education'],
    ['Laboratory calculators','/research-tools','laboratory calculators tools mass volume concentration molar dilution units'],
    ['Mass and volume unit converter','/research-tools/unit-conversion','convert conversion grams milligrams micrograms nanograms litres millilitres microlitres mg ug mL uL'],

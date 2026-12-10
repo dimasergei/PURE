@@ -11,7 +11,7 @@ const {glossary}=require('../lib/research-glossary.cjs');
 const repo=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
 
-test('the live storefront search finds local ordering, blends and every published research guide',async t=>{
+test('the live storefront search finds carrier shipping, blends and every published research guide',async t=>{
   const dom=new JSDOM('<!doctype html><html><body><main id="ap-main"></main><input id="ap-global-search"><div id="ap-search-results"></div></body></html>',{url:'https://getpurelabs.com/shop',runScripts:'outside-only'});
   t.after(()=>dom.window.close());
   const w=dom.window,d=w.document;w.fetch=async()=>({ok:true,json:async()=>[]});
@@ -20,7 +20,7 @@ test('the live storefront search finds local ordering, blends and every publishe
   w.eval(['display-pricing.js','products.js','product-images.js','quantity-pricing.js'].map(read).join('\n')+'\n'+source);
   await new Promise(resolve=>setTimeout(resolve,0));
   const queries=new Map([
-    ['Cambridge pickup','/local'],['Kitchener delivery','/local'],['premixed blends','/collections/peptide-blends'],
+    ['Cambridge shipping','/local'],['Kitchener shipping','/local'],['premixed blends','/collections/peptide-blends'],
     ['research guides','/research-documentation'],['read COA','/research-documentation/reading-a-coa'],
     ['purity assay','/research-documentation/purity-identity-and-assay'],['lot traceability','/research-documentation/report-traceability'],
     ['vial labels','/research-documentation/batch-numbers-and-lot-labels'],['supplier checklist','/research-documentation/supplier-checklist'],

@@ -1,29 +1,6 @@
 {
   "region_name": "Waterloo Region",
   "public_address": null,
-  "customer_hours": "Daily, 9 a.m. to 7 p.m. Eastern",
-  "pickup_instructions": "Pickup is by prior arrangement. Wait for PURE to confirm the meeting location and time before travelling.",
-  "delivery_area": "Free local delivery in Waterloo, Kitchener and Cambridge. Timing and availability are confirmed before payment.",
-  "opening_hours": [
-    {
-      "days": [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday"
-      ],
-      "opens": "09:00",
-      "closes": "19:00"
-    }
-  ],
-  "service_areas": [
-    "Waterloo",
-    "Kitchener",
-    "Cambridge"
-  ],
   "google_maps_url": null,
   "google_review_url": "https://g.page/r/Cdj74W7jwkFxEBI/review"
 }

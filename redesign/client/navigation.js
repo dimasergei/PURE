@@ -136,7 +136,7 @@
   }
   function rank(rows, term) {
     const words = normalize(term).split(/\s+/).filter(Boolean);
-    if (!words.length) return rows.filter(row => ['/shop','/research-documentation','/research-tools','/coas','/local'].includes(row.url));
+    if (!words.length) return rows.filter(row => ['/shop','/research-documentation','/research-tools','/coas','/shipping-policy'].includes(row.url));
     const compact = words.join('');
     const matches = [];
     for (const row of rows) {

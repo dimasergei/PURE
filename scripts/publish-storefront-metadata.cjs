@@ -80,9 +80,9 @@ function canadianCatalogGuide(doc) {
         <p data-catalog-currency></p>
         <p>Your order summary and payment page use the same currency and exact total. Available payment methods appear at checkout.</p>
       </div>
-      <div><h3>Canadian shipping and pickup</h3>
+      <div><h3>Canadian shipping</h3>
         <p data-catalog-shipping></p>
-        <p>Enter your shipping address at checkout for the available services and rates. See the <a href="/shipping-policy">shipping policy</a> for processing and transit estimates, or arrange <a href="/local">Waterloo pickup and local delivery</a>.</p>
+        <p>Enter your shipping address at checkout for the available services and rates. See the <a href="/shipping-policy">shipping policy</a> for processing and transit estimates.</p>
       </div>
     </div>`;
   guide.querySelector('[data-catalog-currency]').textContent = 'Prices are selected automatically for your location. The price shown is the price used at checkout.';

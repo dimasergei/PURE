@@ -50,7 +50,7 @@ function refineCollections(document) {
   const links = [
     ['/testing-process','Third-party testing'], ['/coas','Supplier lab results'],
     ['/research-documentation/batch-numbers-and-lot-labels','Traceable sample IDs'],
-    ['/locations','Canada-wide shipping'], ['/local','Waterloo pickup'],
+    ['/locations','Canada-wide shipping'],
     ['/payment-options','Interac e-Transfer'], ['/volume-pricing','Volume pricing']
   ];
   for (const group of document.querySelectorAll('.spec-strip .pure-ticker-group')) {
@@ -132,7 +132,11 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
   copy('.process-band h2','Four checks before you order.');
   copy('.lookup-block .text-link','See all lab results →');
   copy('.location-slab .eyebrow','Peptides in Canada');
-  select('.location-slab h2').innerHTML='Research peptides in Canada, <em>local pickup available.</em>';
+  select('.location-slab h2').innerHTML='Shipping <em>across Canada.</em>';
+  const shippingLink = select('.location-slab .actions .button');
+  shippingLink.href = '/shipping-policy';
+  shippingLink.textContent = 'Shipping policy';
+  copy('.location-slab .actions .light-link','Explore shipping destinations →');
   const guides = select('.guide-links')?.closest('.home-section');
   if(guides)select('.location-slab').before(guides);
   const stepArt = [
@@ -178,10 +182,8 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
   intro.append(...section.childNodes);
   section.append(intro);
   section.insertAdjacentHTML('beforeend', `<nav class="delivery-routes" aria-label="Delivery information">
-    <a href="/local">Waterloo pickup</a>
-    <a href="/locations/ontario/kitchener">Kitchener</a>
-    <a href="/locations/ontario/cambridge">Cambridge</a>
-    <a href="/shipping-policy">Canadian shipping</a>
+    <a href="/service-directory">Shipping by province</a>
+    <a href="/research-documentation/dispatch-vs-delivery">Processing and transit times</a>
     <a href="/track-order">Track an order</a>
   </nav>`);
   const more = document.querySelector('.faq-home .text-link');

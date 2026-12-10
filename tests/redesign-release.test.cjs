@@ -154,7 +154,7 @@ test('serialized no-script navigation fallback is active only when scripting is 
         assert.equal(document.body.textContent.includes('@media'), false, 'fallback CSS cannot leak into page content');
         assert.equal(document.querySelector('main h1').textContent, 'Example');
         assert.equal(document.title, 'Example | PURE');
-        for (const href of ['/shop', '/research-documentation', '/coas', '/bulk-orders', '/local']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
+        for (const href of ['/shop', '/research-documentation', '/coas', '/bulk-orders', '/shipping-policy']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
       } finally { rendered.window.close(); }
     }
   });

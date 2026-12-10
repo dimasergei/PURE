@@ -16,7 +16,7 @@ const groups = [
   ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/collections/finished-cosmetics','Cosmetic Peptides'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
   ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
-  ['Help', [['/about','About PURE'],['/contact','Contact'],['/local','Waterloo Region service'],['/locations','Canadian delivery'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
+  ['Help', [['/about','About PURE'],['/contact','Contact'],['/locations','Canadian delivery'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
 ];
 
 function megaColumn(title, links) {
@@ -41,7 +41,7 @@ function shopMenu() {
   ])}<div class="pure-mega-care-links">
     <a href="/collections/finished-cosmetics">All cosmetic peptides</a><a href="/volume-pricing">Volume pricing</a><a href="/subscribe-and-save">Subscription</a><a href="/coas">Lab results</a>
   </div></div><a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/vial-still.webp" alt="" width="1280" height="720" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
-  <div class="pure-shop-menu-foot"><a href="/shop">Shop all products</a><a href="/local">Waterloo pickup &amp; delivery</a><a href="/contact">Contact</a></div>`;
+  <div class="pure-shop-menu-foot"><a href="/shop">Shop all products</a><a href="/shipping-policy">Shipping</a><a href="/contact">Contact</a></div>`;
 }
 function resourceMenu() {
   return `<div class="pure-site-mega-grid">${megaColumn('Learn',groups[1][1])}${megaColumn('Evidence',groups[2][1])}${megaColumn('Useful links',[
@@ -63,7 +63,6 @@ function header(route, mainId = 'view') {
     <div class="pure-notice-window"><div class="pure-notice-track"><div class="pure-notice-group">
       <a href="/volume-pricing"><strong>Volume pricing</strong> Up to 60% off bulk list prices <span aria-hidden="true">↗</span></a>
       <a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a>
-      <a href="/local">Waterloo pickup &amp; local delivery <span aria-hidden="true">↗</span></a>
       <span>Research peptides for laboratory use only</span>
     </div></div></div>
     <button type="button" aria-label="Dismiss announcements" data-notice-close hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m4 4 12 12M4 16 16 4" stroke="currentColor" stroke-width="1.6"/></svg></button>
@@ -108,7 +107,7 @@ function footer(showProfiles) {
       <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
     </div>
     <div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
-    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><p>Pickup by arrangement.<br>Waterloo · Kitchener · Cambridge</p><a href="/research-guides.xml">Research RSS feed</a>${social}</section></div>
+    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><a href="/research-guides.xml">Research RSS feed</a>${social}</section></div>
     <div class="pure-site-footer-legal"><p>Research peptides and laboratory supplies are for laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
   </div></footer>`;
 }

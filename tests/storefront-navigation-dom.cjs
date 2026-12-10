@@ -14,7 +14,7 @@ function assertIntegratedNavigation(page,file){
   ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Cosmetic Peptides','/collections/finished-cosmetics'],['Volume Pricing','/volume-pricing'],
   ['Lab Results','/coas'],['Wholesale','/bulk-orders'],['Resources','/research-documentation'],['FAQ','/faq'],['Contact','/contact']
  ],file);
- for(const href of ['/testing-process','/local','/bulk-orders'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);
+ for(const href of ['/testing-process','/shipping-policy','/bulk-orders'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);
  assert.ok(nav.querySelector('a[href="/research-documentation"]'),file+' links to Resources');
  for(const href of ['/research-tools','/research-glossary','/research-documentation#worksheets','/faq'])assert.ok(header.querySelector('#pure-site-resource-menu a[href="'+href+'"]'),file+' links to '+href);
  assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account',file+' retains the native account destination');

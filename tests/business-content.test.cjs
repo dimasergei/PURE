@@ -18,7 +18,7 @@ test('business information is rendered without a router replacement target or in
   assert.equal(d.querySelectorAll('h1').length,1);
   assert.match(main.textContent,/prepare and fulfill orders from Waterloo/);
   assert.match(main.textContent,/not establish which lot/);
-  assert.ok(d.querySelector('a[href="/local"]'));assert.ok(d.querySelector('a[href="/corrections-policy"]'));
+  assert.ok(d.querySelector('a[href="/track-order"]'));assert.ok(d.querySelector('a[href="/corrections-policy"]'));
   assert.equal(d.querySelector('address'),null);
   assert.doesNotMatch(main.textContent,/145 Columbia|191 King|independently certified|medical doctor|in-house lab/i);
   assert.equal(d.querySelector('a[href="#pure-about-main"]').textContent,'Skip');
@@ -39,7 +39,7 @@ test('homepage offers useful Canadian ordering paths while preserving the approv
     assert.equal(d.querySelectorAll('h1').length,1);assert.equal(d.querySelector('h1').textContent,'CUTTING EDGEPURITY');
     assert.equal(d.querySelectorAll('.nl-vial').length,5);
     const intro=d.querySelector('.pure-home-canada');
-    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/local','/bulk-orders','/shipping-policy','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
-    assert.match(intro.textContent,/Kitchener and Cambridge/);assert.doesNotMatch(intro.textContent,/guaranteed|same.day|BOGO/i);
+    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/bulk-orders','/shipping-policy','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
+    assert.match(intro.textContent,/carrier services/);assert.doesNotMatch(intro.textContent,/guaranteed|same.day|BOGO|pick[ -]?up|local delivery/i);
   }finally{dom.window.close();}
 });

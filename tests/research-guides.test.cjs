@@ -45,7 +45,7 @@ test('documentation is readable without JavaScript and connects relevant public 
     assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, page.route === collection.route ? 2 : 1);
     assert.equal(doc.querySelector('script').getAttribute('src'), '/marketing-analytics.js', 'one consent-aware analytics loader per document');
     assert.equal(doc.querySelector('.guide-brand').getAttribute('href'), '/');
-    for (const destination of ['/', '/shop', '/coas', '/local', collection.route]) {
+    for (const destination of ['/', '/shop', '/coas', '/shipping-policy', collection.route]) {
       assert.ok(doc.querySelector('header nav a[href="' + destination + '"]'), page.route + ' has site navigation to ' + destination);
     }
     if (page.published) {

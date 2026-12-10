@@ -155,8 +155,8 @@ function transformEditorial({ document, route, root, manifest }) {
       note.className = 'svc-source';
       note.dataset.editorialOrigin = '';
       note.textContent = french
-        ? 'Les commandes sont préparées et expédiées depuis Waterloo, en Ontario. Cette page décrit une destination de livraison. La collecte se fait uniquement sur rendez-vous à Waterloo; elle ne décrit pas une succursale locale.'
-        : 'Orders are prepared and fulfilled from Waterloo, Ontario. This page describes a shipping destination. Pickup is by prior arrangement in Waterloo; this is not a local branch listing.';
+        ? 'PURE expédie les commandes depuis Waterloo, en Ontario. Les services de transport et les tarifs dépendent de votre adresse de livraison.'
+        : 'PURE ships orders from Waterloo, Ontario. Enter your shipping address at checkout to see available carriers and rates.';
       const hero = main.querySelector('.ed-hero');
       if (hero) hero.after(note); else main.prepend(note);
       changes.push('waterloo-fulfillment-origin');

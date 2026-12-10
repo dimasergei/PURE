@@ -8,7 +8,7 @@ const {JSDOM} = require('jsdom');
 const {buildLocalPresence, localBusinessSchema, googleURL} = require('../scripts/local-presence-build.cjs');
 const confirmed = require('../config/local-presence.json');
 const site = {name:'PURE', origin:'https://getpurelabs.com',company:{phone:'647-792-9074'},support:{email:'support@getpurelabs.com'},minimumAge:21,ruo:'For laboratory research only.'};
-const base = {region_name:'Waterloo Region',public_address:null,customer_hours:null,pickup_instructions:null,delivery_area:null,google_maps_url:null,google_review_url:null};
+const base = {region_name:'Waterloo Region',public_address:null,google_maps_url:null,google_review_url:null};
 
 function fixture(t, config=base) {
   const out=fs.mkdtempSync(path.join(os.tmpdir(),'pure-local-'));
@@ -28,19 +28,16 @@ test('unknown Google and premises details are not fabricated in the public page'
   assert.equal(doc.querySelector('a[href*="g.page"]'),null);
   assert.equal(doc.querySelector('address'),null);
   assert.equal(localBusinessSchema(site,base),null);
-  assert.match(doc.querySelector('main').textContent,/before an order is placed/);
-  assert.match(doc.querySelector('main').textContent,/ask about free local delivery/i);
-  assert.equal(doc.querySelector('form[data-local-inquiry] [name="message"]').maxLength,3600);
-  assert.equal(doc.querySelector('form[data-local-inquiry] [name="consent"]').required,true);
-  assert.equal(doc.querySelector('form[data-local-inquiry]').method,'post');
-  assert.equal(doc.querySelector('form[data-local-inquiry] button[type="submit"]').disabled,true);
-  assert.equal(doc.querySelectorAll('footer a[href="/local"]').length,1);
+  assert.match(doc.querySelector('main').textContent,/shipping address at checkout/i);
+  assert.equal(doc.querySelector('main form'),null);
+  assert.equal(doc.querySelector('footer a[href="/local"]'),null);
+  assert.equal(fs.readFileSync(path.join(out,'shipping-policy.html'),'utf8').includes('/local'),false);
   assert.equal(doc.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
   assert.equal(fs.readFileSync(path.join(out,'admin-orders.html'),'utf8').includes('/local'),false);
-  for(const asset of ['local-inquiry.js','local-engagement.js','local-engagement.css'])assert.ok(fs.existsSync(path.join(out,asset)));
+  assert.ok(fs.existsSync(path.join(out,'local-engagement.css')));
   buildLocalPresence(out,site,base);
   const second=new JSDOM(fs.readFileSync(path.join(out,'local.html'),'utf8'));
-  assert.equal(second.window.document.querySelectorAll('footer a[href="/local"]').length,1);
+  assert.equal(second.window.document.querySelector('footer a[href="/local"]'),null);
   assert.equal(second.window.document.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
   second.window.close();
 });
@@ -71,17 +68,9 @@ test('premises schema requires a complete confirmed address and never invents ra
   assert.equal(schema.areaServed,undefined);
 });
 
-test('service-area schema publishes confirmed availability without a street address',()=>{
-  const schema=localBusinessSchema(site,confirmed);
-  assert.equal(schema['@type'],'Service');
-  assert.equal(schema.provider['@id'],site.origin+'/#organization');
-  assert.equal(schema.address,undefined);
-  assert.deepEqual(schema.hoursAvailable,[
-    {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>'https://schema.org/'+day),opens:'09:00',closes:'19:00'}
-  ]);
-  assert.deepEqual(schema.areaServed,['Waterloo','Kitchener','Cambridge'].map(name=>({'@type':'City',name})));
-  assert.equal(schema.aggregateRating,undefined);
-  assert.equal(schema.hasMap,undefined);
+test('neither shipping origins nor legacy service areas publish a local service',()=>{
+  assert.equal(localBusinessSchema(site,confirmed),null);
+  assert.equal(localBusinessSchema(site,{...confirmed,service_areas:['Waterloo','Kitchener','Cambridge']}),null);
 });
 
 test('invalid or duplicate confirmed hours and service areas fail instead of publishing misleading schema',()=>{
@@ -98,27 +87,19 @@ test('invalid or duplicate confirmed hours and service areas fail instead of pub
     assert.throws(()=>localBusinessSchema(site,{...confirmed,service_areas}),/service area/);
 });
 
-test('confirmed local page offers free discreet delivery, confirmed arrangements and inquiry-before-payment copy',t=>{
+test('Waterloo orders use carrier shipping and keep support and review links',t=>{
   const {doc}=fixture(t,confirmed);
-  const text=doc.querySelector('main').textContent;
-  assert.match(text,/Free local delivery in Waterloo, Kitchener and Cambridge/);
-  assert.match(text,/Timing and availability are confirmed before payment/);
-  assert.match(text,/Discreet packaging/);
-  assert.match(text,/Pickup is by prior arrangement/);
-  assert.match(text,/Daily, 9 a\.m\. to 7 p\.m\. Eastern/);
-  assert.doesNotMatch(text,/walk.ins|street address|visit PURE/i);
-  assert.equal(doc.querySelector('address'),null);
-  assert.equal(doc.querySelector('[data-local-service="delivery"]').textContent,'Arrange free delivery');
-  assert.equal(doc.querySelector('[name="service"] option[value="delivery"]').textContent,'Free local delivery');
-  assert.match(text,/before an order is placed/);
-  assert.match(text,/catalogue listing is not a local stock reservation/i);
-  assert.match(text,/preparation time and the delivery window separately/);
-  assert.match(text,/Sending this form does not reserve stock or collect payment/);
+  const main=doc.querySelector('main');
+  assert.match(main.textContent,/ships orders from Waterloo, Ontario, by carrier/);
+  assert.doesNotMatch(main.textContent,/pick[ -]?up|local delivery|collection time|same.day|guaranteed delivery|walk.ins|street address|visit PURE/i);
+  assert.equal(doc.querySelector('address, [data-local-service], [data-local-inquiry], #local-request'),null);
+  for(const href of ['/shipping-policy','/track-order','/contact','tel:+16477929074','mailto:'+site.support.email]) {
+    assert.ok(main.querySelector('a[href="'+href+'"]'),href);
+  }
   assert.equal(doc.querySelector('.pure-local-review a').href, confirmed.google_review_url);
-  assert.doesNotMatch(text,/same.day|guaranteed delivery|5.star/i);
 });
 
-test('Waterloo catalog, pickup questions and canonical metadata are available without JavaScript', t => {
+test('Waterloo catalog, shipping questions and canonical metadata are available without JavaScript', t => {
   const {out, doc} = fixture(t, confirmed);
   const catalog = require('../lib/catalog.json');
   const table = doc.querySelector('table[aria-labelledby="local-catalog-title"]');
@@ -144,16 +125,16 @@ test('Waterloo catalog, pickup questions and canonical metadata are available wi
   const published = dom.window.document;
   const canonical = publicSite.origin + '/local';
   assert.equal(published.querySelector('link[rel="canonical"]').href, canonical);
-  assert.match(published.title, /Research Peptides in Waterloo/);
-  assert.match(published.querySelector('meta[name="description"]').content, /Waterloo, Ontario/);
+  assert.match(published.title, /Waterloo/i);
+  assert.match(published.querySelector('meta[name="description"]').content, /ship|carrier/i);
+  assert.doesNotMatch(published.head.innerHTML, /pick[ -]?up|local delivery/i);
   const graph = JSON.parse(published.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
-  assert.equal(graph.find(node => node['@type'] === 'Service').url, canonical);
+  assert.equal(graph.some(node => ['Service','LocalBusiness'].includes(node['@type'])),false);
   const questions = [...doc.querySelectorAll('main details summary')].map(summary => summary.textContent);
   assert.deepEqual(questions, [
-    'Can I pick up a peptide order today?',
-    'How do I check delivery for my postal code?',
-    'Can I order research peptides for delivery in Kitchener?',
-    'How do Cambridge orders work?'
+    'How much does shipping cost?',
+    'When does the transit estimate start?',
+    'How do I track my shipment?'
   ]);
   assert.deepEqual(graph.find(node => node['@type'] === 'FAQPage').mainEntity.map(item => item.name), questions);
   const sitemap = new JSDOM(fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8'), {contentType: 'application/xml'});

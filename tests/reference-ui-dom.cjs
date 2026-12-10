@@ -43,7 +43,7 @@ async function assertIntegratedHomepage(html){
   assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides Canada. Purity you can verify, batch by batch.');
   assert.equal(d.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/');
   assert.ok(hero.querySelector('a[href="/shop/research-peptides"]'));
-  for(const href of ['/research-documentation','/coas','/local'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
+  for(const href of ['/research-documentation','/coas','/shipping-policy'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
   assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
   const image=d.querySelector('#hero-plate img');assert.ok(image);
   assert.equal(d.querySelectorAll('video.pure-film').length,2);
@@ -121,7 +121,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');
   return{ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};
  };
- w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/locale.js'));
+ w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/shipping-policye.js'));
  await w.AltaLocale.ready;
  assert.equal(w.AltaLocale.effectiveCurrency,country==='US'?'USD':'CAD');
  w.AltaConversionConfig=require('../config/conversion.json');
@@ -234,7 +234,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
   // Testing and local arrangements are available in the primary navigation.
   assert.equal(d.querySelector('#ap-nav a[href="/coas"]')?.textContent,'Testing');
-  assert.ok(d.querySelector('#ap-nav a[href="/local"]'));
+  assert.ok(d.querySelector('#ap-nav a[href="/shipping-policy"]'));
   assert.equal(d.querySelector('.ap-footer a[href="/coas"]')?.textContent,'Testing');
   assert.equal((read('public-build/storefront-v2.js').match(/coas:'Testing'/g)||[]).length,3);
   const vials=[...d.querySelectorAll('.nl-hero .nl-vial')];

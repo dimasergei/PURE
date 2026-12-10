@@ -89,6 +89,10 @@ function inspectPage(document, row, add) {
     if (/\/(?:store|search)\.js(?:[?#]|$)/i.test(script.getAttribute('src'))) add('legacy-spa', route, 'The old storefront or search SPA is still loaded: ' + script.getAttribute('src'));
   }
   if (document.querySelector('[data-search-policy="private"], [data-original-product]')) add('preview-plumbing', route, 'Private-preview or original-product plumbing remains in the release.');
+  // Include metadata and JSON-LD as well as visible links and JS entry points.
+  const retiredService = /\b(?:pick[ -]?up (?:in|and|or|by|available|today)|(?:local|waterloo|arrange|arranged|offer) pick[ -]?up|local delivery|local service in Waterloo|collecte se fait|livraison locale|local-request|data-local-inquiry|local-inquiry\.js|local-engagement\.js)\b/i;
+  const retired = document.documentElement.outerHTML.match(retiredService);
+  if (retired) add('retired-service',route,'Unexpected local fulfillment offer: '+retired[0]);
   const visibleText = plain(document.body?.textContent);
   if (/private preview|to demo cart|original product page|local review only|not deployed/i.test(visibleText)) add('preview-copy', route, 'Private preview, demo cart, original product page or undeployed copy remains.');
   const ids = new Set();
