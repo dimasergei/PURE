@@ -492,9 +492,14 @@
     const right=node('div');right.className='dc-clean-order-right';right.append(node('strong',isInterac(r)&&!Number.isSafeInteger(r.total_cents)?r.status==='requested'?'Total pending':'Total unavailable':recordMoney(r.total_cents,r.currency)),node('span',orderState(r)));
     head.append(left,right);card.append(head);
     const items=node('div');items.className='dc-clean-items';
+    const reviewable=new Set();
     for(const x of r.pricing?.lines||r.request_data?.items||[]){
      const item=node('div');item.append(node('span',(x.name||'Research item')+' · '+(x.size||'')+' × '+(x.qty||1)));
      if(Number.isSafeInteger(x.line_total_cents))item.append(node('strong',recordMoney(x.line_total_cents,r.currency)));
+     if(r.status==='delivered' && window.AltaStore?.product?.(x.id) && !reviewable.has(x.id)){
+      reviewable.add(x.id);
+      item.append(link('Review '+(x.name||'product'),'/account/purchases?product_review='+encodeURIComponent(x.id)));
+     }
      items.append(item);
     }if(items.childElementCount)card.append(items);
     const reports=shipmentCertificates(r);

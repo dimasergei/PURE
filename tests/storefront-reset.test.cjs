@@ -136,7 +136,7 @@ test('homepage adds verified ratings with the incentive disclosure only when at 
    assert.equal(row.querySelectorAll('.nl-trust-check').length,3);
    const rating=row.querySelector('.nl-trust-rating');
    if(expected){
-    assert.ok(rating.textContent.includes(expected));
+    assert.ok(rating.textContent.includes('Storewide · '+expected));
     assert.equal(rating.querySelector('small').textContent,'Review credit offered');
    }else assert.equal(rating,null);
   }finally{await f.close();}
