@@ -62,7 +62,7 @@ The paired lab test alternated the order of the baseline and final build, with t
 | Early product search and category filter | 180 → 136 ms | 288 → 176 ms | 448 → 312 ms | 5/10 → 2/10 |
 | Menu activation | 244 → 216 ms | 264 → 296 ms | 272 → 304 ms | 8/10 → 5/10 |
 
-The search/filter p75 fell by 112 ms. The menu p75 rose by 32 ms, even as its median fell. These observations describe isolated browser interactions. Production field INP, LCP and CLS require eligible device-level traffic after release.
+The search/filter p75 fell by 112 ms. The menu p75 rose by 32 ms, even as its median fell. These observations describe isolated browser interactions. Production field INP, LCP and CLS require eligible device-level traffic after release. The seven-route profile covers Android Chromium, desktop Chromium and iPhone WebKit. [Screenshots and route results](mobile-journeys/README.md) · [Complete lab distributions](mobile-journeys/route-lab.csv)
 
 ## Owner review and rollback
 
