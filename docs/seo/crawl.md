@@ -43,3 +43,14 @@ node scripts/check-asset-negotiation.cjs https://getpurelabs.com
 ```
 
 For a local server pass its origin in place of the public domain. Keep the explicit production canonical origin for both crawlers. Run the CDN negotiation check against the deployed origin. If the runtime uses a system HTTPS proxy, Node 24 accepts `--use-env-proxy` before the script name. The check requests identity, gzip and Brotli for one fingerprinted CSS and one JavaScript resource. Baseline returned the requested representation in all six cases, equal decoded SHA-256 digests matching the filename, correct MIME types and immutable cache control. The public edge omitted Vary on those responses.
+
+### Profile CSS and JavaScript from built releases
+
+Run the offline profiler against one or two complete checkouts after `npm run build`. Each argument may also point directly to its `public-build` directory with the matching `redesign/release-manifest.json` in the checkout. The command reads the native or integrated page actually served for each indexable manifest entry.
+
+```sh
+node scripts/profile-public-assets.cjs . > /tmp/pure-asset-profile.json
+node scripts/profile-public-assets.cjs /path/to/baseline/public-build /path/to/candidate/public-build > /tmp/pure-asset-comparison.json
+```
+
+The JSON array follows the input order. Each profile includes per-page and aggregate first-party tag counts, distinct cold requests per page, fingerprint counts and byte sizes. The median is calculated across indexable pages. URLs with different query strings count as separate requests. Gzip level 6 and Brotli quality 5 are local transfer-size estimates, verified by decoding each representation. The separate CDN negotiation check above measures actual edge responses. Inline code, third-party responses and resources fetched by running scripts are outside this file-size measurement.
