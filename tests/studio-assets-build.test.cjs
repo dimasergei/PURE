@@ -69,10 +69,18 @@ test('content changes get a new URL while identical builds keep the cache key', 
   assert.ok(html.includes(changed.assets.js.file));
   assert.ok(!html.includes(first.assets.js.file));
   const config = JSON.parse(await fs.readFile(path.join(root, 'vercel.json'), 'utf8'));
-  const immutable = config.headers.filter(rule => rule.headers.some(header => /immutable/.test(header.value)));
-  assert.equal(immutable.length, 1);
-  assert.equal(immutable[0].source, '/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)');
-  assert.match(config.headers.find(rule => rule.source === '/admin-studio.html').headers[0].value, /max-age=0, must-revalidate/);
+  // Other independently hashed assets can also be immutable. Require Studio's
+  // exact rule once, without limiting cache rules for the rest of the site.
+  const studioRules = config.headers.filter(rule => rule.source === '/admin-studio-core.:hash([a-f0-9]{16}).:ext(css|js)');
+  assert.equal(studioRules.length, 1);
+  const studioCache = studioRules[0].headers.filter(header => header.key.toLowerCase() === 'cache-control');
+  assert.equal(studioCache.length, 1);
+  assert.deepEqual(studioCache[0].value.split(',').map(value => value.trim()), ['public', 'max-age=31536000', 'immutable']);
+  const pageRules = config.headers.filter(rule => rule.source === '/admin-studio.html');
+  assert.equal(pageRules.length, 1);
+  const pageCache = pageRules[0].headers.filter(header => header.key.toLowerCase() === 'cache-control');
+  assert.equal(pageCache.length, 1);
+  assert.deepEqual(pageCache[0].value.split(',').map(value => value.trim()), ['public', 'max-age=0', 'must-revalidate']);
 });
 
 test('bundling preserves published branding, font preloads, metadata and labels across rebuilds', async t => {

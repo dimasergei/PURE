@@ -59,7 +59,10 @@ function installShell(document, route, {native = false} = {}) {
   for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
   main.insertAdjacentHTML('afterend',footer());
-  if (native && route === '/cart') {
+  // The retained planner opens the native drawer through this header selector.
+  // Keep its contract on that route without restoring the legacy header layout.
+  if (native && route === '/subscribe-and-save') document.querySelector('.pure-site-header').classList.add('ap-header');
+  if (native && (route === '/cart' || route === '/subscribe-and-save')) {
     const link = document.querySelector('.pure-site-cart');
     const button = document.createElement('button');
     for (const attribute of link.attributes) if (attribute.name !== 'href') button.setAttribute(attribute.name,attribute.value);

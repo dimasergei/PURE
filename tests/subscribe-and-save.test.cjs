@@ -3,7 +3,9 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { JSDOM } = require('jsdom');
+const vm = require('node:vm');
+const { JSDOM, VirtualConsole } = require('jsdom');
+const displayLocaleResponse = require('./display-locale-fixture.cjs');
 const planner = fs.readFileSync('subscribe-and-save.js', 'utf8');
 const publicPage = fs.readFileSync('public-build/subscribe-and-save.html', 'utf8');
 const planKey = 'pure-subscribe-plan-v1';
@@ -38,7 +40,9 @@ function openPlanner(path = '', draft = [], initialCart = [], monthly = false) {
   };
   window.localStorage.setItem(planKey, JSON.stringify(draft));
   let opened = 0;
-  document.querySelector('.ap-header [data-action="cart"]').addEventListener('click', () => { opened += 1; });
+  const nativeCart = document.querySelector('.ap-header button[data-action="cart"]');
+  assert.ok(nativeCart, 'the published planner preserves the native cart-opening contract');
+  nativeCart.addEventListener('click', () => { opened += 1; });
   window.eval(planner);
   document.dispatchEvent(new window.Event('DOMContentLoaded'));
   const get = selector => document.querySelector(selector);
@@ -186,21 +190,56 @@ test('mobile plan review exposes the shared summary and returns to product selec
   } finally { view.close(); }
 });
 
-test('the published storefront router leaves the dedicated plan page mounted', async () => {
-  const dom = new JSDOM(publicPage, { url: 'https://getpurelabs.com/subscribe-and-save', runScripts: 'outside-only' });
+test('the published planner keeps its native router and opens the actual persisted cart', async () => {
+  const errors = [], requests = [];
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM(publicPage, { url: 'https://getpurelabs.com/subscribe-and-save', runScripts: 'outside-only', virtualConsole });
   const { window } = dom;
   try {
-    window.matchMedia = () => ({ matches: false });
-    window.fetch = async () => ({ ok: true, json: async () => [] });
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    window.HTMLElement.prototype.scrollIntoView = function () {};
+    window.localStorage.setItem('ap-shipping-country', 'CA');
+    window.localStorage.setItem('ap-age-verified', JSON.stringify('welcome-2:CA:21'));
+    window.fetch = async (value, init = {}) => {
+      const url = new URL(String(value), window.location.href);
+      requests.push({ url: url.pathname + url.search, method: init.method || 'GET' });
+      assert.equal(init.method || 'GET', 'GET', 'the fixture never submits a checkout or order');
+      const locale = displayLocaleResponse(url.href);
+      if (locale) return locale;
+      return { ok: true, json: async () => ({ available: false }) };
+    };
     window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     window.HTMLDialogElement.prototype.close = function () { this.open = false; };
-    for (const script of ['products.js', 'product-images.js', 'storefront-v2.js']) {
-      window.eval(fs.readFileSync('public-build/' + script, 'utf8'));
+    const runtime = ['products.js', 'product-images.js', 'display-pricing.js', 'locale.js', 'quantity-pricing.js', 'storefront-v2.js', 'subscribe-and-save.js'];
+    const emitted = [...window.document.querySelectorAll('script[src]')]
+      .map(script => new URL(script.src).pathname.slice(1))
+      .filter(script => runtime.includes(script));
+    assert.deepEqual(emitted, runtime, 'the emitted planner loads the native catalogue and store before its client');
+    for (const script of emitted) {
+      vm.runInContext(fs.readFileSync('public-build/' + script, 'utf8'), dom.getInternalVMContext(), { filename: script });
     }
-    await new Promise(resolve => setTimeout(resolve, 0));
+    for (let n = 0; n < 3; n++) await new Promise(resolve => setImmediate(resolve));
     window.AltaStore.render();
     assert.ok(window.document.querySelector('#subscribe-and-save-main [data-pss-planner]'));
-    assert.equal(window.document.querySelector('a.ap-skip').getAttribute('href'), '#subscribe-and-save-main');
+    const skip = window.document.querySelector('a.pure-site-skip, a.ap-skip');
+    assert.ok(skip);
+    assert.equal(skip.getAttribute('href'), '#subscribe-and-save-main');
+    const dialog = window.document.getElementById('ap-cart-dialog');
+    assert.equal(dialog.open, false);
+    const product = window.AltaStore.catalog.find(item => item.category === 'injectables' && item.variants.some(variant => variant.price > 0));
+    for (let n = 0; n < 4; n++) window.document.querySelector('[data-pss-product="' + product.id + '"] [data-pss-pick]').click();
+    const addPlan = window.document.querySelector('[data-pss-cart]');
+    assert.equal(addPlan.disabled, false);
+    addPlan.click();
+    assert.equal(dialog.open, true, 'adding the complete plan opens the native cart without a second click');
+    assert.equal(window.AltaStore.cart.length, 1);
+    assert.equal(window.AltaStore.cart[0].id, product.id);
+    assert.equal(window.AltaStore.cart[0].qty, 4);
+    assert.equal(JSON.parse(window.localStorage.getItem('pp-cart'))[0].qty, 4);
+    assert.ok(dialog.querySelector('a[href="/checkout"]'));
+    assert.ok(requests.every(request => request.method === 'GET'));
+    assert.deepEqual(errors, []);
   } finally {
     window.close();
   }
