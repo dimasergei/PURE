@@ -2,6 +2,8 @@
 
 python tests/storefront-release/verify.py https://PREVIEW --screenshots work/screenshots
 Browser executables may be selected with CHROMIUM_EXECUTABLE or WEBKIT_EXECUTABLE.
+For a protected preview, PURE_PREVIEW_STORAGE_STATE points to a local Playwright
+storage state file containing only its access cookie. The state is never written back.
 """
 import argparse
 import asyncio
@@ -157,6 +159,7 @@ async def inspect_width(browser, engine, width, args, sem, mobile_profile):
     async with sem:
         reduced = width in (320, 768)
         context = await browser.new_context(
+            storage_state=os.getenv("PURE_PREVIEW_STORAGE_STATE"),
             viewport={"width": width, "height": HEIGHTS.get(width, 900)},
             user_agent=mobile_profile["user_agent"] if width < 768 else None,
             is_mobile=width < 768, has_touch=width < 1024,
