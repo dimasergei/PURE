@@ -18,10 +18,14 @@ async def target_state(page, name):
     await expect(target).to_be_attached()
     await expect(page.locator(":target")).to_have_attribute("id", name)
     await expect(target).to_be_focused()
-    await page.wait_for_function("""id => {
-      const t=document.getElementById(id).getBoundingClientRect(), h=document.querySelector('.pure-site-header').getBoundingClientRect();
-      return t.top>=h.bottom-2 && t.top<innerHeight && t.height>0;
-    }""", arg=name, timeout=7000)
+    try:
+        await page.wait_for_function("""id => {
+          const t=document.getElementById(id).getBoundingClientRect(), h=document.querySelector('.pure-site-header').getBoundingClientRect();
+          return t.top>=h.bottom-2 && t.top<innerHeight && t.height>0;
+        }""", arg=name, timeout=7000)
+    except Exception as error:
+        positions = await target.evaluate("""t=>({target:t.getBoundingClientRect().top,header:document.querySelector('.pure-site-header').getBoundingClientRect().bottom,scroll:scrollY})""")
+        raise AssertionError(f"Fragment {name} is obscured or offscreen: {positions}") from error
 
 
 async def run_case(pw, engine, origin, output, baseline):
@@ -88,6 +92,12 @@ async def run_case(pw, engine, origin, output, baseline):
             assert await page.locator("[data-shop-card]:visible").count()==45
             assert await page.locator("#catalog-count").get_attribute("aria-live")=="polite"
             await expect(search).to_be_focused()
+        await page.keyboard.press("Tab")
+        await search.focus()
+        await search.scroll_into_view_if_needed()
+        await page.screenshot(path=output / (engine+"-catalog-focus.png"), animations="disabled")
+        result["search_focus_visible"]=await search.evaluate("e=>e===document.activeElement && e.matches(':focus-visible')")
+        assert result["search_focus_visible"]
         await page.goto(origin + "/product/bpc-157?size=10mg", wait_until="load")
         link=page.locator("#detail-reports")
         await expect(link).to_be_visible()
@@ -112,6 +122,43 @@ async def run_case(pw, engine, origin, output, baseline):
             await target.focus()
             outline=await target.evaluate("e=>getComputedStyle(e).outlineStyle")
             result["keyboard_outline"]=outline
+        if engine == "chromium":
+            desktop = await browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="reduce")
+            await desktop.add_cookies([{"name":"pure_age","value":"21-v1","url":origin}])
+            tab = await desktop.new_page()
+            await tab.goto(origin+"/",wait_until="load")
+            await tab.screenshot(path=output/"desktop-home.png",animations="disabled")
+            if not baseline:
+                jump=tab.locator(".home-section-links details")
+                await jump.locator("summary").click()
+                async with desktop.expect_page() as opening:
+                    await jump.locator('a[href="#coas"]').click(modifiers=["Control"])
+                separate=await opening.value
+                await separate.wait_for_load_state("load")
+                assert urlsplit(separate.url).fragment=="coas" and not urlsplit(tab.url).fragment
+                await separate.close()
+            await tab.goto(origin+"/shop",wait_until="load")
+            await tab.locator("#catalog-search").focus()
+            await tab.screenshot(path=output/"desktop-catalog-focus.png",animations="disabled")
+            await tab.evaluate("document.documentElement.style.zoom='200%'")
+            assert await tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), "200% zoom overflow"
+            metrics = await tab.locator("#catalog-search").evaluate("""e=>{
+              const luminance = color => {
+                const rgb=color.match(/[0-9.]+/g).slice(0,3).map(v=>Number(v)/255)
+                  .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+                return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+              };
+              let bg=null;
+              for(let n=e;n&&!bg;n=n.parentElement) {
+                const c=getComputedStyle(n).backgroundColor;
+                if(c!=='rgba(0, 0, 0, 0)' && c!=='transparent') bg=c;
+              }
+              const a=luminance(getComputedStyle(e).color),b=luminance(bg||'rgb(255,255,255)');
+              return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height};
+            }""")
+            result["search_accessibility"]=metrics
+            assert metrics["contrast"] >= 4.5 and metrics["height"] >= 44
+            await desktop.close()
         assert not errors, errors
         return result
     finally:

@@ -118,8 +118,8 @@
       const url = new URL(reportLink.href, location.href);
       url.searchParams.set('product', product.id);
       url.searchParams.set('size', variant.size);
-      url.hash = record ? 'report-' + encodeURIComponent(record) : '';
-      reportLink.setAttribute('href', url.pathname + url.search + url.hash);
+      const fragment = record ? '#report-' + encodeURIComponent(record) : '';
+      reportLink.setAttribute('href', url.pathname + url.search + fragment);
       const label = $('[data-report-link-label]', reportLink);
       if (label) label.textContent = (record ? 'Supplier sample report · ' : 'No exact supplier report · ') + variant.size;
     }
