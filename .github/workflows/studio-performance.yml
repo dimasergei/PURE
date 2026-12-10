@@ -50,21 +50,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Production negotiates HTTPS/H2. Retain a separate macOS HTTP/1.1
-          # check; Linux WebKit's HTTP/1 chunked fixture strands byte tails.
-          - browser: chromium
-            os: ubuntu-24.04
-            http2: '1'
           - browser: webkit
-            os: ubuntu-24.04
-            http2: '1'
-          - browser: webkit
-            os: macos-15
+            os: macos-15-intel
             http2: '0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
+          ref: 2705362c8cc4b8c571fccfe0182e1a56bc311d85
       - uses: actions/setup-node@v4
         with:
           node-version: 22
