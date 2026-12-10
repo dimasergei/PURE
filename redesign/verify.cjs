@@ -125,6 +125,9 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   const catalog = readJson('lib/catalog.json', 'Current catalog');
   const reportData = readJson('data/supplier-coas.json', 'Current supplier reports');
   if (!manifest?.pages || !packagePages || !config || !catalog || !reportData) return {ok: false, errors: collector.values()};
+  for (const [index, rule] of (config.redirects || []).entries()) {
+    if (typeof rule.source !== 'string' || rule.source.length > 4096) add('redirect-pattern-limit', null, 'Redirect ' + index + ' must have a source pattern no longer than 4096 characters.');
+  }
   const rows = manifest.pages;
   const routes = new Map(rows.map(row => [row.url, row]));
   if (routes.size !== rows.length) add('route-duplicates', null, 'The release manifest contains duplicate routes.');

@@ -197,7 +197,13 @@ async function build() {
   const knownSource=new Set((baseConfig.redirects||[]).map(rule=>rule.source));
   const aliasRules=Object.entries(aliases).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
   const publicGroups=new Map();for(const row of records.filter(row=>row.owner==='integrated'&&row.url!=='/')){const slash=row.url.lastIndexOf('/');const parent=row.url.slice(0,slash);if(!publicGroups.has(parent))publicGroups.set(parent,[]);publicGroups.get(parent).push(row.url.slice(slash+1));}
-  const canonicalRedirects=[];for(const [parent,leaves] of publicGroups){const source=parent+'/:page('+leaves.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')';canonicalRedirects.push({source:source+'/',destination:parent+'/:page',statusCode:301},{source:source+'.html',destination:parent+'/:page',statusCode:301});}
+  const canonicalRedirects=[];
+  for(const [parent,leaves] of publicGroups){
+    let group=[];let length=parent.length+16;
+    const flush=()=>{if(!group.length)return;const source=parent+'/:page('+group.join('|')+')';canonicalRedirects.push({source:source+'/',destination:parent+'/:page',statusCode:301},{source:source+'.html',destination:parent+'/:page',statusCode:301});group=[];length=parent.length+16;};
+    for(const leaf of leaves){const safe=leaf.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');if(length+safe.length+1>3500)flush();group.push(safe);length+=safe.length+1;}
+    flush();
+  }
   const headers=[...(baseConfig.headers||[]),{source:namespace+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]},{source:assetRoot+'/:name([a-z-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]}];
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
   const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
