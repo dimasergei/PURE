@@ -201,10 +201,12 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   }
   dom.window.close();
  }
- {const {dom,d,w}=await setup('/shop?offer=second-unit',offer);
+ for (const market of ['US','CA']) {
+  const {dom,d,w}=await setup('/shop?offer=second-unit',offer,null,null,market);
+  const marketPrefix=market==='CA'?'/ca':'';
   assert.equal(d.querySelector('[data-filter-group="Offers"]').getAttribute('aria-pressed'),'true');
   assert.equal(d.querySelector('[data-pure-collection-title]').textContent,'SECOND-UNIT OFFERS');
-  assert.deepEqual([...d.querySelectorAll('#ap-catalog-grid .ap-product-image')].map(a=>a.getAttribute('href')).sort(),['/product/bpc-157?size=10mg','/product/ghk-cu?size=50mg']);
+  assert.deepEqual([...d.querySelectorAll('#ap-catalog-grid .ap-product-image')].map(a=>a.getAttribute('href')).sort(),[marketPrefix+'/product/bpc-157?size=10mg',marketPrefix+'/product/ghk-cu?size=50mg']);
   d.querySelector('[data-filter-group="Supplies"]').click();
   assert.equal(d.querySelector('.pure-card-sale'),null);
   assert.equal(new URL(w.location.href).searchParams.has('offer'),false);

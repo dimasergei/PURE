@@ -259,13 +259,15 @@ function transformEditorial({ document, route, root, manifest }) {
     if (appendSection(document, main, 'current-shipping-basis', heading, body)) changes.push('current-shipping-eligibility');
   }
 
-  if (route === '/coas' || route === '/product/bpc-157') {
+  if (route === '/coas' || route === '/product/bpc-157' || route === '/ca/product/bpc-157') {
     const location = route === '/coas' ? main.querySelector('.page-intro') : main.querySelector('#product-report-title')?.parentElement;
-    if (location && !location.querySelector('[data-report-reading-path]')) {
+    if (location && !main.querySelector('[data-report-reading-path]')) {
       const details = document.createElement('details');
       details.dataset.reportReadingPath = '';
       details.innerHTML = '<summary>How to interpret a supplier report</summary><p>First <a href="/research-documentation/reading-a-coa">compare the issuer’s result with its acceptance criterion</a>. For a percentage, <a href="/research-documentation/purity-identity-and-assay">check whether the denominator is response area or mass</a>. To assess a particular vial, <a href="/research-documentation/report-traceability">match both the sample and lot identifiers</a>.</p>';
-      location.append(details);
+      const reference = location.closest('[data-product-reference]');
+      if (reference) reference.after(details);
+      else location.append(details);
       changes.push('contextual-guide-links');
     }
   }
