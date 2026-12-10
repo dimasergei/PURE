@@ -19,7 +19,7 @@
   }
   const store = () => window.AltaStore;
   const price = usdCents => window.AltaLocale?.price?.(usdCents, {showCode: false})
-    ?? '<span class="pure-price" data-usd-cents="' + usdCents + '" data-price-code="false"><span class="pure-price-value">' + escape(window.PureDisplayPricing?.formatUsdCents(usdCents) ?? '—') + '</span></span>';
+    ?? '<span class="pure-price" data-usd-cents="' + usdCents + '" data-price-code="false"><span class="pure-price-value">' + escape(window.PureDisplayPricing?.formatUsdCents(usdCents,{currency:document.documentElement.dataset.offerCurrency || window.PureDisplayPricing.defaultCurrency}) ?? '—') + '</span></span>';
   function stockLabel(variant) {
     return variant.stock === 'in_stock' ? 'Available to order' : variant.stock === 'out_of_stock' ? 'Out of stock' : variant.stock ? 'Unavailable' : 'Stock unconfirmed';
   }
@@ -28,7 +28,7 @@
   function retailTotal(variant, quantity) {
     const pricing = window.PureDisplayPricing;
     if (!pricing || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) return '';
-    const currency = window.AltaLocale?.effectiveCurrency || pricing.defaultCurrency;
+    const currency = window.AltaLocale?.effectiveCurrency || document.documentElement.dataset.offerCurrency || pricing.defaultCurrency;
     const unit = currency === 'CAD' ? pricing.cadCents(variant.usdCents) : variant.usdCents;
     return currency === 'CAD' ? pricing.formatCadCents(unit * quantity) : pricing.formatUsdCents(unit * quantity, {currency:'USD'});
   }
@@ -150,7 +150,7 @@
   let lastCardCurrency;
   let lastBridgeReady;
   function updateCurrency() {
-    const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'USD';
+    const currency = window.AltaLocale?.effectiveCurrency || document.documentElement.dataset.offerCurrency || window.PureDisplayPricing?.defaultCurrency || 'USD';
     const ready = bridgeReady();
     if (currency !== lastCardCurrency) {
       for (const node of $$('[data-pure-currency-label]')) {

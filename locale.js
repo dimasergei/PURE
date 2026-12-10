@@ -286,7 +286,10 @@
   const copy = (key, values={}) => (displayCopy[language][key] || displayCopy.en[key]).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
   const validRates = () => rateData && rateData.expires > Date.now() && rateData.fetched <= Date.now()+60000 && Date.now()-rateData.fetched <= 86400000 && Math.floor(Date.now()/86400000)-Math.floor(Date.parse(rateData.date+"T00:00:00Z")/86400000)<=7;
   const published = window.PureDisplayPricing;
-  const reference = published?.version === "pure-display-pricing-v1" && published.base === "USD" && published.defaultCurrency === "USD" ? published.reference : null;
+  const offerPpm=Number(document.documentElement.dataset.offerCadPpm);
+  const pageReference=marketCurrency && Number.isSafeInteger(offerPpm) && offerPpm>0 && offerPpm<100000000
+    ? {usdToCad:offerPpm/1000000,rateDate:document.documentElement.dataset.offerRateDate} : null;
+  const reference = pageReference || (published?.version === "pure-display-pricing-v1" && published.base === "USD" && published.defaultCurrency === "USD" ? published.reference : null);
   const publishedCadRate = reference && Number.isFinite(reference.usdToCad) && reference.usdToCad > 0 && reference.usdToCad < 100 && /^\d{4}-\d{2}-\d{2}$/.test(reference.rateDate) && Number.isFinite(Date.parse(reference.rateDate+"T00:00:00Z")) && Date.parse(reference.rateDate+"T00:00:00Z") <= Date.now() ? reference.usdToCad : null;
   const effectiveCurrency = () => currency;
   // CAD catalog prices share one published reference with static markup,

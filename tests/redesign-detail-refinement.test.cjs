@@ -131,7 +131,7 @@ test('all store sections keep a single set of cards across search, sorting, quan
   assert.ok(all().every((card, i) => initial[i] === card));
   assert.equal(d.querySelector(selector).value, '10mg');
   const card = d.querySelector('[data-shop-card="bpc-157"]');
-  assert.equal(card.querySelector('.product-image').pathname, '/product/bpc-157');
+  assert.equal(card.querySelector('.product-image').pathname, clean);
   card.querySelector('[data-quick-add]').click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(cart.length, 1);

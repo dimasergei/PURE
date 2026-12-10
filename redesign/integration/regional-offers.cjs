@@ -14,6 +14,8 @@ function prepareOffer(document, product, currency, context, origin) {
   const primary = origin + marketPath(product.id, 'USD');
   const canonical = origin + route;
   document.documentElement.dataset.offerCurrency = currency;
+  document.documentElement.dataset.offerCadPpm = String(Math.round(pricing.reference.usdToCad*1000000));
+  document.documentElement.dataset.offerRateDate = pricing.reference.rateDate;
   // Head content originates in the verified native product. Rebase its node
   // IDs and references together; the product data comes from the quote catalog.
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {

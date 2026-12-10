@@ -205,17 +205,20 @@
  function openCart(){renderCart();showDialog('#ap-cart-dialog');}
  function closeDialog(button){button.closest('dialog')?.close();}
  function exportLines(lines,name='PURE-research-list.csv',options={}){
-  const list=normalizeLines(lines,options),currency=window.AltaLocale?.effectiveCurrency||'CAD';
+  const list=normalizeLines(lines,options),currency=window.AltaLocale?.effectiveCurrency||'USD';
   const convert=cents=>{
    const converted=window.AltaLocale?.convertUsdCents?.(cents);
    if(Number.isFinite(converted))return converted;
    if(currency==='CAD')return window.PureDisplayPricing?.cadCents(cents)??null;
-   if(currency==='USD'&&window.AltaLocale?.country==='US')return cents;
+   if(currency==='USD')return cents;
    return null;
   };
-  const rows=list.map(x=>currency==='CAD'&&Number.isSafeInteger(x.cad_cents)
-   ?{item:x,unit:x.cad_cents,total:x.cad_cents*x.qty}
-   :{item:x,unit:convert(Math.round(x.price*100)),total:convert(Math.round(x.qty*x.price*100))});
+  const rows=list.map(item=>{
+   const source=Math.round(item.price*100);
+   const unit=currency==='CAD'&&Number.isSafeInteger(item.cad_cents)?item.cad_cents:convert(source);
+   const total=currency==='USD'||currency==='CAD'?(unit===null?null:unit*item.qty):convert(source*item.qty);
+   return {item,unit,total};
+  });
   if(rows.some(row=>row.unit===null||row.total===null)){toast('Prices are temporarily unavailable. Please try again shortly.');return;}
   const cell=x=>'"'+String(x).replace(/"/g,'""')+'"';
   const csv=['Product,Size,Quantity,Unit price '+currency+',Line total '+currency,...rows.map(({item:x,unit,total})=>[x.name,x.size,x.qty,(unit/100).toFixed(2),(total/100).toFixed(2)].map(cell).join(',')),'','"Planning document only. Shipping, tax, discounts, and payment are not included."'].join('\r\n');

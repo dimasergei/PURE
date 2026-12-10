@@ -64,7 +64,7 @@ function collectionSchema(page,site){
 
 function buildCollections(out,site){
  const shell=fs.readFileSync(path.join(out,'shipping-policy.html'),'utf8');
- const currency=(site.currency?.defaultDisplay||'CAD').toUpperCase();
+ const currency=(site.currency?.defaultDisplay||'USD').toUpperCase();
  for(const page of collectionPages){
   const products=page.productIds.map(id=>catalog.find(product=>product.id===id));
   if(products.length<2||products.some(product=>!product||!isListedBlend(product)))throw Error('The blend collection requires distinct catalogued premixed products.');

@@ -231,3 +231,15 @@ test('English, French, and Spanish language updates stay independent of currency
   assert.equal(w.localStorage.getItem('ap-language'),'es');assert.match(w.document.getElementById('search').placeholder,/Buscar/);assertDocumentIntact(env);
  }finally{env.dom.window.close();}
 });
+
+test('a Canadian offer keeps its signed server unit schedule if the helper is unavailable and the location hint disagrees',async()=>{
+ const html=defaultHTML.replace('<html>','<html data-offer-currency="CAD" data-offer-cad-ppm="1423800" data-offer-rate-date="2026-12-09">');
+ const env=await initialized({html,published:false,countryData:country({country:'US'}),stored:{'ap-currency-mode':'manual','ap-currency':'USD'}});
+ try{
+  assert.equal(env.w.AltaLocale.effectiveCurrency,'CAD');
+  assert.equal(env.w.AltaLocale.convertUsdCents(3436),4892);
+  assert.equal(env.w.AltaLocale.formatMoney(34.36),'$48.92');
+  assert.ok(env.requests.every(request=>!request.url.endsWith('=rates')));
+  assert.equal(env.w.localStorage.getItem('ap-currency'),'USD','direct offer URLs preserve the general catalog preference');
+ }finally{env.dom.window.close();}
+});
