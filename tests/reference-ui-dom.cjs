@@ -32,7 +32,10 @@ function assertCurrentView(d,route){
 }
 async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  const errors=[],console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));
- const dom=new JSDOM(read('public-build/index.html'),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;
+ const pathname=new URL(route,'https://getpurelabs.com').pathname.replace(/\/$/,'');
+ const candidate='public-build'+pathname+'.html';
+ const initialPage=pathname&&fs.existsSync(candidate)?candidate:'public-build/index.html';
+ const dom=new JSDOM(read(initialPage),{url:'https://getpurelabs.com'+route,runScripts:'outside-only',virtualConsole:console}),w=dom.window;
  w.localStorage.setItem('ap-age-verified','true');w.matchMedia=()=>({matches:false});w.Date.now=()=>Date.parse('2026-12-09T16:00:00Z');
  if(Observer)w.IntersectionObserver=Observer;
  w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
@@ -287,12 +290,12 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   dom.window.close();
  }
  {const{dom,d,w}=await setup('/shop');
-  assert.equal(d.querySelector('h1').textContent,'ALL PRODUCTS.');
+  assert.equal(d.querySelector('h1').textContent,'Research Peptides in Canada.');
   assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Exact strengths. Clear prices. One place.');
-  assert.match(d.querySelector('.nl-shop-header p').textContent,/choose the precise strength/);
+  assert.match(d.querySelector('.nl-shop-header p').textContent,/research compounds and laboratory supplies by strength/);
   assert.equal(d.querySelector('.nl-shop-sale'),null);assert.equal(d.querySelector('#ap-result-count'),null);
   assert.deepEqual([...d.querySelectorAll('.nl-filter-pills button')].map(x=>x.textContent),['All','Peptides','Sprays','Supplies']);
-  const cards=[...d.querySelectorAll('#ap-catalog-grid .ap-product-card')];assert.equal(cards.length,20);
+  const cards=[...d.querySelectorAll('#ap-catalog-grid .ap-product-card')];assert.equal(cards.length,w.AltaStore.catalog.length);
   for(const card of cards){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('a.ap-product-image'),url=new URL(photo.href);
    const variant=p.variants.find(v=>v.size===url.searchParams.get('size'));
@@ -310,9 +313,9 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   const input=d.querySelector('#ap-catalog-query'),sort=d.querySelector('#ap-catalog-sort');
   assert.ok(input.closest('.nl-shop-controls')===sort.closest('.nl-shop-controls'));
   assert.equal(input.placeholder,'Search products');
-  assert.equal(sort.querySelector('[value="popular"]').textContent,'Best Selling');
+  assert.equal(sort.querySelector('[value="popular"]').textContent,'Catalog order');
   assert.equal(d.querySelector('label[for="ap-catalog-sort"]').textContent,'Sort by:');
-  d.querySelector('#ap-load-more').click();assert.ok(d.querySelectorAll('#ap-catalog-grid .ap-product-card').length>cards.length);
+  assert.equal(d.querySelector('#ap-load-more').hidden,true,'the complete initial catalogue needs no load-more request');
   input.value='BPC-157';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.ok(d.querySelector('#ap-catalog-grid').textContent.includes('BPC-157'));
   const group=d.querySelectorAll('[data-filter-group]')[1];group.click();assert.equal(group.getAttribute('aria-pressed'),'true');
@@ -452,7 +455,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   for(const [index,row] of rows.entries()){
    const report=sampleReports[index];
    assert.equal(row.querySelector('.pure-coa-row-title').textContent,report.product+' · '+report.size);
-   assert.deepEqual([...row.querySelectorAll('.pure-coa-row-meta dt')].map(term=>term.textContent),['Laboratory','Certificate publisher','Reported lot','Report date','Report ID']);
+   assert.deepEqual([...row.querySelectorAll('.pure-coa-row-meta dt')].map(term=>term.textContent),['Laboratory','Certificate publisher','Reported lot','Report date','Report ID','Fulfilled-lot match']);
+   assert.match(row.querySelector('.pure-coa-row-meta').textContent,/Fulfilled-lot matchNot confirmed/);
    assert.ok(row.querySelector('.pure-coa-row-meta').textContent.includes(report.report_id));
    const actions=row.querySelector('.pure-coa-card-body .ap-actions');
    const primary=actions.querySelector('button.ap-button');

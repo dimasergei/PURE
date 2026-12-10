@@ -1,6 +1,12 @@
 /* Bulk-list ordering, documentation, and account workspaces. */
 (() => {
  'use strict';
+ function renderCoaShell(catalog,params=new URLSearchParams()){
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const selectedProduct=catalog.find(p=>p.id===params.get('product'))?.id||'',selectedSize=params.get('size')||'';
+  return `<div class="pure-coa-page"><section class="ap-coa-hero"><div class="ap-container ap-coa-hero-inner"><div class="pure-coa-hero-copy"><span class="ap-eyebrow">PURE / CERTIFICATES OF ANALYSIS</span><h1>FIND YOUR PRODUCT<br><em>DOCUMENTATION.</em></h1><p>Search original reports by compound, strength, laboratory, lot or report ID. <a href="/research-documentation">Read the laboratory documentation guides</a>.</p></div><div class="pure-coa-hero-art" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><g fill="currentColor" transform="matrix(1 0 -0.3333333333 1 10.6666666667 7)"><rect x="0" y="4" width="4" height="10"/><rect x="6" y="0" width="4" height="18"/><rect x="12" y="2" width="4" height="14"/></g></svg><span class="pure-wordmark">PURE</span></div></div></section><section class="ap-container ap-coa-library" id="coa-library" aria-label="Search certificates of analysis"><div class="ap-coa-search-panel"><label class="ap-coa-search-label" for="ap-coa-query">Search COAs</label><div class="ap-coa-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input class="ap-input" id="ap-coa-query" type="search" maxlength="120" value="${esc(params.get('q')||'')}" placeholder="Product, strength, laboratory, lot or report ID" autocomplete="off" aria-controls="ap-supplier-references"></div><div class="ap-coa-controls"><label for="ap-coa-product">Product<select class="ap-input" id="ap-coa-product" aria-controls="ap-supplier-references"><option value="">All products</option>${[...catalog].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProduct?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label for="ap-coa-size">Strength<select class="ap-input" id="ap-coa-size" data-initial-size="${esc(selectedSize)}" aria-controls="ap-supplier-references"><option value="">All strengths</option></select></label><label for="ap-coa-lab">Laboratory<select class="ap-input" id="ap-coa-lab" aria-controls="ap-supplier-references"><option value="">All laboratories</option></select></label><button id="ap-coa-reset" class="ap-button ap-button-secondary" type="button">Clear filters</button></div></div><div class="ap-coa-results-heading"><p id="ap-coa-count" role="status" aria-live="polite" aria-atomic="true">Loading COA reports…</p><a class="ap-text-link" href="/contact">Request a lot-specific COA ↗</a></div><div id="ap-supplier-references" aria-busy="true"></div></section></div>`;
+ }
+ if(typeof module==='object'&&module.exports){module.exports={renderCoaShell};return;}
  const A=window.AltaStore;if(!A)return;
  let contactPage,partnerPage;
  const {$,$$,esc,t,money,product,image,heading}=A;
@@ -14,12 +20,10 @@
  function supplierReferences(){
   const root=$('#ap-supplier-references');if(!root)return;
   if(window.AltaSupplierCoas)return window.AltaSupplierCoas.render(root,A.catalog);
-  root.textContent='COA report viewer is unavailable. Please reload the page.';
+  if(!root.hasAttribute('data-static-coa-count'))root.textContent='COA report viewer is unavailable. Please reload the page.';
  }
- function coaPage(){
-  const params=new URLSearchParams(location.search),selectedProduct=product(params.get('product'))?.id||'',selectedSize=params.get('size')||'';
-  return `<div class="pure-coa-page"><section class="ap-coa-hero"><div class="ap-container ap-coa-hero-inner"><div class="pure-coa-hero-copy"><span class="ap-eyebrow">PURE / CERTIFICATES OF ANALYSIS</span><h1>FIND YOUR PRODUCT<br><em>DOCUMENTATION.</em></h1><p>Search original reports by compound, strength, laboratory, lot or report ID. <a href="/research-documentation">Read the laboratory documentation guides</a>.</p></div><div class="pure-coa-hero-art" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><g fill="currentColor" transform="matrix(1 0 -0.3333333333 1 10.6666666667 7)"><rect x="0" y="4" width="4" height="10"/><rect x="6" y="0" width="4" height="18"/><rect x="12" y="2" width="4" height="14"/></g></svg><span class="pure-wordmark">PURE</span></div></div></section><section class="ap-container ap-coa-library" id="coa-library" aria-label="Search certificates of analysis"><div class="ap-coa-search-panel"><label class="ap-coa-search-label" for="ap-coa-query">Search COAs</label><div class="ap-coa-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input class="ap-input" id="ap-coa-query" type="search" maxlength="120" value="${esc(params.get('q')||'')}" placeholder="Product, strength, laboratory, lot or report ID" autocomplete="off" aria-controls="ap-supplier-references"></div><div class="ap-coa-controls"><label for="ap-coa-product">Product<select class="ap-input" id="ap-coa-product" aria-controls="ap-supplier-references"><option value="">All products</option>${[...A.catalog].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProduct?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label for="ap-coa-size">Strength<select class="ap-input" id="ap-coa-size" data-initial-size="${esc(selectedSize)}" aria-controls="ap-supplier-references"><option value="">All strengths</option></select></label><label for="ap-coa-lab">Laboratory<select class="ap-input" id="ap-coa-lab" aria-controls="ap-supplier-references"><option value="">All laboratories</option></select></label><button id="ap-coa-reset" class="ap-button ap-button-secondary" type="button">Clear filters</button></div></div><div class="ap-coa-results-heading"><p id="ap-coa-count" role="status" aria-live="polite" aria-atomic="true">Loading COA reports…</p><a class="ap-text-link" href="/contact">Request a lot-specific COA ↗</a></div><div id="ap-supplier-references" aria-busy="true"></div></section></div>`;
- }
+ function coaPage(){return renderCoaShell(A.catalog,new URLSearchParams(location.search));}
+
  const simpleLines=lines=>lines.map(({id,size,qty})=>({id,size,qty}));
  const total=lines=>lines.reduce((n,x)=>n+x.qty*x.price,0);
  function empty(title,body,href,label){return `<div class="ap-empty"><h3>${esc(title)}</h3><p>${esc(body)}</p>${href?`<a class="ap-button ap-button-secondary" href="${href}">${esc(label)} ↗</a>`:''}</div>`;}
@@ -205,7 +209,17 @@
     if(variant)linkedVariant={id:p.id,size:variant.size};
    }
   }
-  const renderPage=routes[path];root.innerHTML=renderPage?renderPage():heading('PURE','This page could not be found.','Explore the current catalog.');
+  const reference=root.querySelector('[data-workspace-reference]');
+  const staticCoas=path==='/coas'&&root.querySelector('[data-coa-static]');
+  const renderPage=routes[path];
+  if(!staticCoas)root.innerHTML=renderPage?renderPage():heading('PURE','This page could not be found.','Explore the current catalog.');
+  if(reference&&!reference.isConnected)root.append(reference);
+  if(staticCoas){
+   const params=new URLSearchParams(location.search),selected=product(params.get('product'))?.id||'';
+   const productSelect=$('#ap-coa-product');if(productSelect)productSelect.value=selected;
+   const sizeSelect=$('#ap-coa-size');if(sizeSelect)sizeSelect.dataset.initialSize=params.get('size')||'';
+   const query=$('#ap-coa-query');if(query)query.value=params.get('q')||'';
+  }
   if(path==='/bulk-orders'){
    bulkResults();bulkSummary();
    const sheet=$('#nl-bulk-sheet'),bar=$('[data-action="bulk-open-summary"]'),layout=$('#ap-bulk-catalog');
@@ -218,7 +232,7 @@
    }
   }
   if(path==='/coas')supplierReferences();
-  document.title=({'/bulk-orders':'Bulk Orders','/rewards':'Points & Credit','/coas':'COA Library','/contact':'Contact','/about':'About','/partner-program':'Partner Program','/track-order':'Track Your Order'}[path]||'PURE')+' | PURE';
+  if(!document.querySelector('link[rel=canonical]'))document.title=({'/bulk-orders':'Bulk Orders','/rewards':'Points & Credit','/coas':'COA Library','/contact':'Contact','/about':'About','/partner-program':'Partner Program','/track-order':'Track Your Order'}[path]||'PURE')+' | PURE';
  }
  async function renderAccountPanel(path,root,auth,user){await window.AltaLocale?.countryReady;root.innerHTML='<p class="ap-muted">Loading your workspace…</p>';let fresh=user;try{const result=await auth.auth.getUser();if(result.data?.user)fresh=result.data.user;}catch{}const commerce=fresh.app_metadata?.alta_commerce;const data=commerce&&typeof commerce==='object'?commerce:{};
   if(path==='/account/points'||path==='/account/store-credit'){const isPoints=path.endsWith('points'),record=isPoints?data.rewards:data.store_credit;const value=isPoints?record?.points:record?.balance_cents;const valid=Number.isSafeInteger(value)&&value>=0;root.innerHTML=`<div class="ap-panel"><span class="ap-eyebrow">${isPoints?'REWARD POINTS':'ISSUED STORE CREDIT'}</span><div class="ap-plan-price">${valid?(isPoints?String(value):new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value/100)+' USD'):'—'}</div><p>${valid?(window.AltaLocale?.country==='US'?'Your existing balance can be applied at eligible checkouts.':'Your existing balance stays on your account. It is currently unavailable for checkout in your location.'):'No issued '+(isPoints?'rewards':'store-credit')+' record is available for your account. A missing record is not displayed as an earned balance.'}</p></div><div class="ap-panel" style="margin-top:20px"><h3>Activity</h3>${Array.isArray(record?.events)&&record.events.length?record.events.slice(0,50).map(e=>`<p>${esc(typeof e.description==='string'?e.description:'Account adjustment')} · ${esc(typeof e.date==='string'?e.date:'')}</p>`).join(''):'<p>No issued activity to display.</p>'}</div>`;return;}

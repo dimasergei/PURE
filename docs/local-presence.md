@@ -37,6 +37,16 @@ Google excludes pharmaceuticals and unapproved supplements from Business Profile
 
 Run `node --test tests/local-presence.test.cjs tests/local-inquiry.test.cjs tests/local-engagement.test.cjs tests/site-inquiry.test.cjs` and the normal production build. Use mocked inquiry submissions: the live handler notifies the business after saving a request.
 
+## Public-page measurement and availability wording
+
+The local page distinguishes listed catalogue sizes from confirmed local stock. It states that an inquiry does not reserve stock or collect payment, and separates preparation time, a confirmed local delivery window and carrier transit after dispatch. The confirmed service-area configuration remains the source for cities, hours and private collection arrangements.
+
+The page includes the shared public analytics loader once. The final metadata publishing pass must regenerate its public-route allowlist after `/local` and all documentation pages have been published. The loader also guards against repeated initialization.
+
+After the inquiry endpoint confirms that the request was saved, `local-inquiry.js` emits `pure:local-inquiry-success` with only the service choice (`pickup`, `delivery` or `question`). If the visitor has opted into the existing GA4 setting, the analytics loader records `generate_lead` with that service and a fixed `local_inquiry` source. Names, email addresses, postal codes, messages and request references are never passed to analytics. Failed or unconfirmed responses do not emit the success event. Existing browser privacy settings and consent withdrawal still suppress measurement.
+
+Documentation navigation uses an opt-in `select_content` event with only the destination's known public pathname. Query strings, fragments, external destinations and private account or payment paths are excluded. Vercel analytics remains limited to public page views.
+
 ## Sources
 
 - https://support.google.com/business/answer/3038177

@@ -36,8 +36,38 @@
    </div>
   </section>`;
  }
+ function renderShopShell(cards = '', options = {}) {
+  const {query = '', sort = 'popular', group = 'All', prerendered = false, more = true} = options;
+  const shopGroups = ['All', 'Peptides', 'Mist Applicators', 'Supplies'];
+  return `<div class="pure-shop-page"${prerendered?' data-pure-shop-static':''}>
+   <section class="pure-shop-hero"><div class="ap-container pure-shop-hero-inner">
+    <span class="pure-shop-kicker">PURE / THE COLLECTION</span>
+    <h1><span data-pure-collection-title>Research Peptides in Canada</span><span class="pure-shop-period">.</span></h1>
+    <p data-pure-collection-intro>Exact strengths. Clear prices. One place.</p>
+    <span class="pure-shop-watermark" aria-hidden="true">PURE</span>
+   </div></section>
+   <section class="ap-container nl-shop">
+    <header class="nl-shop-header"><span class="pure-shop-section-label">CURATED RESEARCH CATALOG</span><h2>Find your next compound.</h2><p>Browse research compounds and laboratory supplies by strength.</p><p class="nl-shop-context">Compare <a href="/collections/peptide-blends">research peptide blends</a>, review <a href="/coas">testing reports</a>, or arrange <a href="/local">Waterloo pickup and local delivery</a>.</p></header>
+    <div class="ap-toolbar nl-shop-controls"><label class="nl-shop-search"><span class="ap-sr">Search products</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7"></circle><path d="m16 16 5 5"></path></svg><input id="ap-catalog-query" type="search" placeholder="Search products" value="${esc(query)}" maxlength="120"></label><div class="nl-shop-sort"><label class="nl-shop-sort-label" for="ap-catalog-sort">Sort by:</label><select id="ap-catalog-sort"><option value="popular" ${sort==='popular'?'selected':''}>Catalog order</option><option value="low" ${sort==='low'?'selected':''}>Price: Low to High</option><option value="high" ${sort==='high'?'selected':''}>Price: High to Low</option><option value="name" ${sort==='name'?'selected':''}>Name: A–Z</option></select></div></div>
+    <div class="nl-filter-pills" role="group" aria-label="Product categories">${shopGroups.map(g=>`<button type="button" data-filter-group="${esc(g)}" aria-pressed="${group===g}">${esc(g==='Mist Applicators'?'Sprays':g)}</button>`).join('')}</div>
+    <div class="ap-grid" id="ap-catalog-grid">${cards}</div>
+    <button class="ap-button ap-button-secondary ap-load-more" id="ap-load-more" data-action="more"${more?'':' hidden'}>Show all products</button>
+   </section>
+  </div>`;
+ }
+ // Shared build/runtime structure keeps the initial catalogue visible while controls load.
+ function renderShopCatalog(catalog, image, priceMarkup) {
+  const cards = catalog.map((p,index) => {
+   const v=p.variants[0];
+   const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
+   const choose=p.variants.length>1;
+   const priority=index===0?'loading="eager" fetchpriority="high"':'loading="lazy"';
+   return `<article class="ap-product-card nl-product nl-featured-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" width="1081" height="1455" ${priority} decoding="async"></a><div class="nl-featured-meta"><h3><a href="${url}">${esc(p.name)}</a></h3><div class="ap-card-price-line"><strong class="nl-featured-price">${priceMarkup(v.price,{trimWhole:true})}</strong></div><div class="ap-catalog-actions"><a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a><button type="button" class="ap-button ap-catalog-action" data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc('Add to cart · '+p.name)}">Add to cart</button></div></div></article>`;
+  }).join('');
+  return renderShopShell(cards,{prerendered:true,more:false});
+ }
  if (typeof module === 'object' && module.exports && typeof document === 'undefined') {
-  module.exports = {renderHomeHero};
+  module.exports = {renderHomeHero,renderShopCatalog};
   return;
  }
  const catalog=typeof CATALOG==='undefined'?[]:CATALOG;
@@ -80,6 +110,8 @@
  const shopCategories=['All','Peptides','Mist Applicators','Supplies'];
  const categoryOf=p=>p.category==='supplies'?'Supplies':'Peptides';
  const state={query:'',group:initialCategory==='Reconstitution Solution & Supplies'?'Supplies':groups.includes(initialCategory)&&initialCategory!=='All'?'Peptides':initialCategory,sort:'popular',limit:12,maxPrice:Math.ceil(Math.max(0,...catalog.flatMap(p=>p.variants.map(v=>v.price)))),savedOnly:false};
+ if(route()==='/shop'&&$('[data-pure-shop-static]'))state.limit=Math.max(state.limit,$$('#ap-catalog-grid > [data-product]').length);
+ const productReferences=new Map();
  let reports=[];
  let reviewSummary=null;
  let toastTimer;
@@ -195,11 +227,12 @@
  }
  function card(p,options={}) {
  const v=cardVariant(p);
+ const imageAttributes='width="1081" height="1455" decoding="async" '+(options.priority?'loading="eager" fetchpriority="high"':'loading="lazy"');
  const url='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
  if(options.featured){
-  return `<article class="ap-product-card nl-product nl-featured-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" loading="lazy"></a><div class="nl-featured-meta"><h3><a href="${url}">${esc(p.name)}</a></h3><strong class="nl-featured-price">${priceMarkup(v.price,{trimWhole:true})}</strong>${options.quickAdd?catalogCardAction(p,v):''}</div></article>`;
+  return `<article class="ap-product-card nl-product nl-featured-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" ${imageAttributes}></a><div class="nl-featured-meta"><h3><a href="${url}">${esc(p.name)}</a></h3><strong class="nl-featured-price">${priceMarkup(v.price,{trimWhole:true})}</strong>${options.quickAdd?catalogCardAction(p,v):''}</div></article>`;
  }
- return `<article class="ap-product-card nl-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" loading="lazy"></a><div class="ap-card-body"><h3><a href="${url}">${esc(p.name)} <span>(${esc(v.size)})</span></a></h3><label class="nl-size-label"><span class="ap-sr">Size for ${esc(p.name)}</span><select class="ap-card-size" data-card-size="${esc(p.id)}">${p.variants.map(x=>`<option value="${esc(x.size)}" ${x.size===v.size?'selected':''}>${esc(x.size)}</option>`).join('')}</select></label><div class="nl-prices"><strong class="ap-card-price">${priceMarkup(v.price)}</strong><small>per unit</small></div><div class="nl-card-actions"><a class="ap-button ap-button-secondary" href="${url}">View More</a><button class="ap-add" data-action="add" data-id="${esc(p.id)}" data-size="${esc(v.size)}" data-quantity="1">Add to Cart</button></div></div></article>`;
+ return `<article class="ap-product-card nl-product" data-product="${esc(p.id)}"><a class="ap-product-image" href="${url}">${cardBadge(p,v)}<img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' product label')}" ${imageAttributes}></a><div class="ap-card-body"><h3><a href="${url}">${esc(p.name)} <span>(${esc(v.size)})</span></a></h3><label class="nl-size-label"><span class="ap-sr">Size for ${esc(p.name)}</span><select class="ap-card-size" data-card-size="${esc(p.id)}">${p.variants.map(x=>`<option value="${esc(x.size)}" ${x.size===v.size?'selected':''}>${esc(x.size)}</option>`).join('')}</select></label><div class="nl-prices"><strong class="ap-card-price">${priceMarkup(v.price)}</strong><small>per unit</small></div><div class="nl-card-actions"><a class="ap-button ap-button-secondary" href="${url}">View More</a><button class="ap-add" data-action="add" data-id="${esc(p.id)}" data-size="${esc(v.size)}" data-quantity="1">Add to Cart</button></div></div></article>`;
 }
  const heading=(eyebrow,title,description='')=>`<div class="ap-container ap-page-intro"><div class="ap-breadcrumbs"><a href="/">PURE</a><span>/</span><span>${esc(eyebrow)}</span></div><span class="ap-eyebrow">${esc(eyebrow)}</span><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>`;
  const featureLinks=()=>'';
@@ -363,7 +396,7 @@
   if(state.sort!=='popular')list.sort((a,b)=>state.sort==='low'?lowest(a)-lowest(b):state.sort==='high'?lowest(b)-lowest(a):a.name.localeCompare(b.name));
   return list;
  }
- function renderCatalogResults(){
+ function renderCatalogResults({preserveInitial=false}={}){
   const grid=$('#ap-catalog-grid');
   if(!grid)return;
   const active=window.PureCampaign?.status==='active',filters=$('.nl-filter-pills');
@@ -383,12 +416,25 @@
    const status=window.PureCampaign?.status;
    const title=status==='loading'?'Loading offers…':status==='inactive'?'No active second-unit offers':'Offers are temporarily unavailable';
    grid.innerHTML='<div class="ap-empty" role="status"><h3>'+title+'</h3><a class="ap-button ap-button-secondary" href="/shop">View all products</a></div>';
+   delete grid.dataset.pureCatalogKey;
   }else{
    const links=state.query.trim()?pageSearchLinks(state.query):'';
-   const cards=list.slice(0,state.limit).map(p=>card(p,{featured:true,quickAdd:true})).join('');
-   grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
+   const visible=list.slice(0,state.limit);
+   const key=JSON.stringify([state.query,window.AltaLocale?.language||'en',visible.map(p=>{const v=cardVariant(p);return [p.id,v.size,v.price,cardBadge(p,v)];})]);
+   if(grid.dataset.pureCatalogKey!==key){
+    const initialCards=$$(':scope > .ap-product-card',grid);
+    const matchesInitial=preserveInitial&&!grid.dataset.pureCatalogKey&&!links&&initialCards.length===visible.length&&visible.every((p,i)=>{
+     const v=cardVariant(p),anchor=$('.ap-product-image',initialCards[i]);
+     return initialCards[i].dataset.product===p.id&&anchor?.getAttribute('href')==='/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size)&&!cardBadge(p,v);
+    });
+    if(!matchesInitial){
+     const cards=visible.map((p,i)=>card(p,{featured:true,quickAdd:true,priority:i===0})).join('');
+     grid.innerHTML=(links?`<section class="ap-catalog-help" aria-label="Pages and help"><h3>Pages &amp; help</h3>${links}</section>`:'')+cards||`<div class="ap-empty"><h3>${t('noResults')}</h3><button class="ap-button ap-button-secondary" data-action="clear-filters">${t('clear')}</button></div>`;
+    }
+    grid.dataset.pureCatalogKey=key;
+   }
   }
-  more.hidden=list.length<=state.limit;
+  if(more)more.hidden=list.length<=state.limit;
   $$('[data-filter-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filterGroup===state.group)));
  }
  window.addEventListener('pure:campaign',()=>{
@@ -398,12 +444,12 @@
    if(p)item.outerHTML=card(p,{featured:true,quickAdd:!!item.querySelector('.ap-catalog-actions')});
   }
  });
- function shop(){const shopGroups=shopCategories;return `<section class="ap-container nl-shop"><header class="nl-shop-header"><h1 data-pure-collection-title>All Products</h1><p data-pure-collection-intro>Exact strengths. Clear prices. One place.</p></header><div class="ap-toolbar nl-shop-controls"><label class="nl-shop-search"><span class="ap-sr">Search products</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7"></circle><path d="m16 16 5 5"></path></svg><input id="ap-catalog-query" type="search" placeholder="Search products" value="${esc(state.query)}" maxlength="120"></label><div class="nl-shop-sort"><label class="nl-shop-sort-label" for="ap-catalog-sort">Sort by:</label><select id="ap-catalog-sort"><option value="popular" ${state.sort==='popular'?'selected':''}>Best Selling</option><option value="low" ${state.sort==='low'?'selected':''}>Price: Low to High</option><option value="high" ${state.sort==='high'?'selected':''}>Price: High to Low</option><option value="name" ${state.sort==='name'?'selected':''}>Name: A–Z</option></select></div></div><div class="nl-filter-pills" role="group" aria-label="Product categories">${shopGroups.map(g=>`<button type="button" data-filter-group="${esc(g)}" aria-pressed="${state.group===g}">${esc(g==='Mist Applicators'?'Sprays':g)}</button>`).join('')}</div><div class="ap-grid" id="ap-catalog-grid"></div><button class="ap-button ap-button-secondary ap-load-more" id="ap-load-more" data-action="more">Load More Products</button></section>`;}
+ function shop(){return renderShopShell('',state);}
  function detail(id) {
  const p=product(id);if(!p)return heading('Product','Product not found','Browse the current catalog.')+'<a href="/shop">View products</a>';
  const v=p.variants.find(x=>x.size===(selections[p.id]||new URLSearchParams(location.search).get('size')))||p.variants[0];
  selections[p.id]=v.size;
- return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options">${p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('')}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="ap-mobile-purchase"><span>${esc(p.name)} · ${esc(v.size)}<strong data-mobile-total></strong></span><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-mini-benefits"><span>✓ Clear unit pricing</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}">▤ View testing reports for ${esc(v.size)}</a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free standard shipping on eligible merchandise totals of <span data-cad-cents="14900" data-price-trim-whole="true">$149</span> or more after discounts and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy.html">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section><section class="ap-container ap-section"><div class="ap-section-head"><h2>Related Products</h2></div><div class="ap-grid">${catalog.filter(x=>x.id!==p.id&&(x.group===p.group||p.premixed_blend&&x.premixed_blend)).sort((a,b)=>p.premixed_blend?Number(!!b.premixed_blend)-Number(!!a.premixed_blend):0).slice(0,5).map(x=>card(x)).join('')}</div></section>`;
+ return `<div class="ap-container nl-product-breadcrumb"><a href="/">Home</a> / <a href="/shop">Products</a> / ${esc(p.name)}</div><section class="ap-container ap-product-layout nl-detail"><div class="ap-detail-image"><img src="${esc(image(p,v.size))}" alt="${esc(p.name+' '+v.size+' label')}" width="1081" height="1455" loading="eager" decoding="async" fetchpriority="high"></div><div class="ap-detail-copy"><span class="ap-eyebrow">${esc(p.group)}</span><h1>${esc(p.name)} <span>(${esc(v.size)})</span></h1><p>${esc(p.blurb)}</p><p data-pure-dispatch-cutoff hidden></p><p data-pure-campaign-countdown data-campaign-product="${esc(p.id+':'+v.size)}" hidden></p><div class="ap-detail-price">${priceMarkup(v.price)} <span class="ap-fine">per unit</span></div><p class="nl-label">Strength: <strong>${esc(v.size)}</strong></p><div class="ap-size-options">${p.variants.map(x=>`<button data-action="detail-size" data-id="${p.id}" data-size="${esc(x.size)}" aria-pressed="${x.size===v.size}">${esc(x.size)}</button>`).join('')}</div><div class="ap-actions nl-purchase" data-unit-price="${v.price}"><label class="ap-quantity"><span class="ap-sr">Quantity</span><button data-action="detail-quantity" data-step="-1" type="button" aria-label="Decrease quantity">−</button><input id="ap-detail-quantity" type="number" min="1" max="100" value="1" aria-label="Quantity"><button data-action="detail-quantity" data-step="1" type="button" aria-label="Increase quantity">+</button></label><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="ap-mobile-purchase"><span>${esc(p.name)} · ${esc(v.size)}<strong data-mobile-total></strong></span><button class="ap-button" data-action="detail-add" data-id="${p.id}" data-size="${esc(v.size)}">Add to Cart</button></div><div class="nl-mini-benefits"><span>✓ Clear unit pricing</span><span>✓ Tracked delivery</span></div><a class="nl-document-link" href="/coas?product=${encodeURIComponent(p.id)}&amp;size=${encodeURIComponent(v.size)}">▤ View testing reports for ${esc(v.size)}</a><div class="ap-detail-tabs"><details open><summary>Description</summary><p>${esc(p.blurb)} ${esc(v.size)}. Laboratory research only. Not for human or animal use.</p></details><details><summary>Shipping & delivery</summary><p>Free standard shipping on eligible merchandise totals of <span data-cad-cents="14900" data-price-trim-whole="true">$149</span> or more after discounts and before points or store credit. Available delivery options and fees are confirmed at checkout. <a href="/shipping-policy">Shipping policy</a></p></details><details><summary>COAS & supplier documentation</summary><p>Original supplier reports are available where matched to this product and strength. They are not proof of the lot you will receive. Request the fulfilled-lot COA with your order.</p></details></div></div></section><section class="ap-container ap-section"><div class="ap-section-head"><h2>Related Products</h2></div><div class="ap-grid">${catalog.filter(x=>x.id!==p.id&&(x.group===p.group||p.premixed_blend&&x.premixed_blend)).sort((a,b)=>p.premixed_blend?Number(!!b.premixed_blend)-Number(!!a.premixed_blend):0).slice(0,5).map(x=>card(x)).join('')}</div></section>`;
 }
  function renderEmptyCart(root){
   const cards=['retatrutide','bpc-157','ghk-cu'].map(product).filter(Boolean).map(p=>{
@@ -465,7 +511,31 @@
  function updateCompare(){const bar=$('#ap-compare-bar');if(!bar)return;bar.hidden=compared.length===0;bar.innerHTML=`${compared.length} selected <button class="ap-button ap-button-small" data-action="compare-open">Compare compounds ↗</button> <button class="ap-text-button" data-action="compare-clear">Clear</button>`;$$('[data-compare]').forEach(x=>x.checked=compared.includes(x.dataset.compare));}
  function renderCompare(){const rows=compared.map(product).filter(Boolean);$('#ap-compare-content').innerHTML=`<div class="ap-compare-grid" style="--cols:${rows.length||1}">${rows.map(p=>`<div><img src="${esc(image(p,selections[p.id]))}" alt="${esc(p.name)}"><h3>${esc(p.name)}</h3><p>${esc(p.group)}</p><p>${esc(p.blurb)}</p><p>${p.variants.map(v=>esc(v.size)+' · '+priceMarkup(v.price)).join('<br>')}</p><a class="ap-button ap-button-small" href="/product/${p.id}">View product ↗</a></div>`).join('')}</div>`;}
  function validReport(r){if(!r||r.status!=='verified'||r.publication_approved!==true||!product(r.product_id)||!r.lot||!r.report_id||!r.lab_name||!r.reviewer||!r.evidence_reference)return false;try{const u=new URL(r.document_url);return u.origin==='https://getpurelabs.com'&&!u.username&&!u.password;}catch{return false;}}
- function render(){const root=$('#ap-main');if(!root)return;const r=route();if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);}else if(r==='/shop'){root.innerHTML=shop();renderCatalogResults();}else if(r.startsWith('/product/')){let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}root.innerHTML=detail(id);window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));}else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);else root.innerHTML=heading('Research workspace','Loading your workspace…');translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));}
+ function render(){
+  const root=$('#ap-main');if(!root)return;
+  const r=route();
+  if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);}
+  else if(r==='/shop'){
+   const prerendered=!!root.querySelector('[data-pure-shop-static]');
+   if(!prerendered)root.innerHTML=shop();
+   const query=$('#ap-catalog-query',root),sort=$('#ap-catalog-sort',root);
+   if(query)query.value=state.query;if(sort)sort.value=state.sort;
+   renderCatalogResults({preserveInitial:prerendered});
+  }else if(r.startsWith('/product/')){
+   let id;try{id=decodeURIComponent(r.slice(9));}catch{id='';}
+   const reference=root.querySelector('[data-product-reference]')||productReferences.get(id);
+   if(reference){reference.remove();productReferences.set(id,reference);}
+   root.innerHTML=detail(id);
+   if(reference&&product(id)){
+    reference.classList.add('ap-container','ap-product-reference');
+    root.querySelector('.nl-detail')?.after(reference);
+   }
+   window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));
+   window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));
+  }else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);
+  else root.innerHTML=heading('Research workspace','Loading your workspace…');
+  translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));
+ }
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
  window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
@@ -555,11 +625,15 @@
  window.addEventListener('storage',e=>{if(e.key==='pp-cart'){cart=normalizeLines(read('pp-cart',[]));syncCart();}});
  window.AltaLocale?.onChange(event=>{if(!event||event.reason==='language'){render();renderCart();translateShell();if(welcomeReady)renderWelcome();}else window.AltaLocale?.refreshPrices?.(document);});
  render();syncCart();translateShell();
- fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{reports=Array.isArray(r)?r.filter(validReport):[];render();});
+ fetch('/data/verified-coas.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(r=>{
+  reports=Array.isArray(r)?r.filter(validReport):[];
+  window.dispatchEvent(new CustomEvent('pure:reports-ready',{detail:{reports:[...reports]}}));
+ });
  if(route()==='/'||route()==='/index')fetch('/api/customer-config?reviews=summary').then(r=>r.ok?r.json():null).then(summary=>{
   if(Number.isSafeInteger(summary?.count)&&summary.count>0&&Number.isFinite(summary.rating)&&summary.rating>=1&&summary.rating<=5){
    reviewSummary=summary;
-   render();
+   const highlights=$('[data-pure-home-hero] .nl-trust');
+   if(highlights)highlights.outerHTML=homeHighlights(reviewSummary);
   }
  }).catch(()=>{});
  function updateAgeText(selector,key,fallback){

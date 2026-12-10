@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/research-documentation', '/privacy-policy']));
+const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/local', '/research-documentation', '/research-documentation/reading-a-coa', '/privacy-policy']));
 function run(pathname = '/shop', extras = {}) {
   const scripts = [];
   const handlers = {};
@@ -43,6 +43,16 @@ test('pageview filter rejects private routes and foreign origins even after navi
   const { hook } = run();
   for (const url of ['https://getpurelabs.com/pay.html?invoice=123', 'https://other.example/shop', 'not-a-url']) assert.equal(hook({ type: 'pageview', url }), null);
   assert.equal(hook({ type: 'pageview', url: 'https://getpurelabs.com/research-documentation.html?token=x' }).url, 'https://getpurelabs.com/research-documentation.html');
+});
+
+test('local and guide pages load public analytics and repeated initialization does not duplicate it', () => {
+  for (const path of ['/local', '/local.html', '/research-documentation/reading-a-coa', '/research-documentation/reading-a-coa.html']) {
+    const first = run(path);
+    assert.equal(first.scripts.length, 1, path);
+    const second = run(path, { window: first.window });
+    assert.equal(second.scripts.length, 0, 'duplicate script inclusion is ignored');
+    assert.equal(first.window.vaq.length, 1, 'one beforeSend hook');
+  }
 });
 
 const permissionKey = 'pure-ga4-analytics-cookies';
@@ -125,4 +135,42 @@ test('the privacy policy saves a choice and removes only this integration’s co
   assert.equal(checkbox.disabled, true);
   assert.equal(checkbox.checked, false);
   assert.match(status.textContent, /browser privacy/);
+});
+
+test('consented local lead events contain only an allowed service and stop after opt-out', () => {
+  const storage = memoryStorage([[permissionKey, 'yes']]);
+  const result = run('/local', {ga4: true, window: {localStorage: storage}});
+  const success = result.handlers['pure:local-inquiry-success'];
+  assert.equal(typeof success, 'function');
+  success({detail:{service:'delivery', email:'private@example.test', reference:'REQ-secret', message:'private message'}});
+  success({detail:{service:'arbitrary customer detail'}});
+  const events = Array.from(result.window.pureGA4Layer, entry => Array.from(entry)).filter(entry => entry[0] === 'event');
+  assert.equal(events.length, 1);
+  assert.equal(events[0][1], 'generate_lead');
+  assert.deepEqual(JSON.parse(JSON.stringify(events[0][2])), {
+    page_location:'https://getpurelabs.com/local', page_referrer:'', page_title:'/local',
+    lead_source:'local_inquiry', service:'delivery'
+  });
+  assert.doesNotMatch(JSON.stringify(events), /private|secret|reference|message/);
+  storage.removeItem(permissionKey);
+  success({detail:{service:'pickup'}});
+  assert.equal(result.window.pureGA4Layer.filter(entry => entry[0] === 'event').length, 1);
+  assert.equal(run('/local', {ga4:true, window:{localStorage:memoryStorage()}}).handlers['pure:local-inquiry-success'], undefined);
+});
+
+test('guide navigation events use only clean known public paths and do not duplicate page views', () => {
+  const result = run('/research-documentation/reading-a-coa', {
+    ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}
+  });
+  const click = href => result.handlers.click({button:0,target:{closest:()=>({getAttribute:()=>href})}});
+  click('/coas?email=private@example.test#secret');
+  click('/product/bpc-157?variant=5mg');
+  for (const href of ['/account?token=secret', '/research-documentation/reading-a-coa#source-q7', 'https://other.example/coas', 'mailto:private@example.test']) click(href);
+  const commands = Array.from(result.window.pureGA4Layer, entry => Array.from(entry));
+  const events = commands.filter(entry => entry[0] === 'event');
+  assert.deepEqual(events.map(entry => [entry[1],entry[2].item_id]), [['select_content','/coas'],['select_content','/product/bpc-157']]);
+  assert.doesNotMatch(JSON.stringify(events), /private|secret|variant/);
+  assert.equal(commands.filter(entry => entry[0] === 'config').length, 1);
+  assert.equal(commands.filter(entry => entry[0] === 'event' && entry[1] === 'page_view').length, 0);
+  assert.equal(run('/research-documentation/reading-a-coa', {ga4:true,window:result.window}).scripts.length,0);
 });

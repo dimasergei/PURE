@@ -34,3 +34,9 @@ test('viewer rejects arbitrary URLs, credentials and non-HTTPS protocols',()=>{
  assert.equal(validReport({...data.reports[0],document_pages:['https://evil.test/a.png']}),false);
 });
 test('supplier reports never enter the verified AltaPure inventory registry',()=>assert.deepEqual(JSON.parse(fs.readFileSync('data/verified-coas.json','utf8')),[]));
+test('the annotated BPC report links to its laboratory verification record',()=>{
+ const record=data.reports.find(r=>r.id==='p99-0292-opt-260727-r1');
+ assert.equal(safeUrl(record.verification_url),'https://optiq.smpltrax.com/api/public/coa/v/MzN4s4aYEtcm2u-dGOTWX-cyka-_mPloYxWSrDKKwFA');
+ assert.equal(record.inventory_lot_linked,false);
+ assert.equal(safeUrl('https://optiq.smpltrax.com.evil.test/coa'),null);
+});

@@ -135,7 +135,7 @@
       "report_client": "Wholesale Peptide Supply",
       "publisher": "Optiq Health Labs, LLC",
       "document_url": "https://pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev/COA/BPC-157%2010mg%201070-TSBN-TSBN-112A.pdf",
-      "verification_url": null,
+      "verification_url": "https://optiq.smpltrax.com/api/public/coa/v/MzN4s4aYEtcm2u-dGOTWX-cyka-_mPloYxWSrDKKwFA",
       "source_library_url": "https://99puritypeptides.com/certificates",
       "sha256": "7d46cc303520ffdd4446cabf108a91d261ddebcad9a9c9eb8fca98f8ec869da4",
       "match_note": "Product and nominal strength match the report sample. Supplier source and report client are shown separately; current fulfillment lot is not assigned.",
@@ -143,7 +143,7 @@
       "size": "10mg",
       "product": "BPC-157",
       "scope": "supplier_reference",
-      "reviewed_at": "2026-11-10",
+      "reviewed_at": "2026-12-09",
       "inventory_lot_linked": false
     },
     {

@@ -108,8 +108,8 @@ function buildLocalPresence(out, site, config = defaults) {
       </div>
     </header>
     <section class="pure-local-grid" aria-label="Local order options">
-      <article class="pure-local-card"><h2>Waterloo pickup</h2><p>Send the compound name, vial size, quantity and preferred pickup time. We’ll reply with the total and collection details.</p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
-      <article class="pure-local-card"><h2>${deliveryConfirmed ? 'Free local delivery' : 'Local delivery'}</h2>${deliveryConfirmed ? '<p>' + escape(config.delivery_area) + '</p><p class="pure-local-note">Discreet packaging. Send your postal code and preferred time so we can confirm your delivery.</p>' : '<p>Send your postal code to ask about free local delivery and discreet packaging. We’ll confirm coverage and timing before payment.</p><p class="pure-local-note">' + escape(config.delivery_area || 'Availability is confirmed for your address with each request.') + '</p>'}</article>
+      <article class="pure-local-card"><h2>Waterloo pickup</h2><p>Send the compound name, vial size, quantity and preferred pickup time. We’ll confirm local availability and the total, then agree on collection details.</p><p>A catalogue listing is not a local stock reservation. Request confirmation for the exact size and quantity you need.</p><p class="pure-local-note">${escape(config.pickup_instructions || 'Wait for your pickup confirmation before travelling.')}</p></article>
+      <article class="pure-local-card"><h2>${deliveryConfirmed ? 'Free local delivery' : 'Local delivery'}</h2>${deliveryConfirmed ? '<p>' + escape(config.delivery_area) + '</p><p class="pure-local-note">Discreet packaging. Send your postal code and preferred time so we can confirm your delivery.</p>' : '<p>Send your postal code to ask about free local delivery and discreet packaging. We’ll confirm coverage and timing before payment.</p><p class="pure-local-note">' + escape(config.delivery_area || 'Availability is confirmed for your address with each request.') + '</p>'}<p>Ask for preparation time and the delivery window separately. <a href="/shipping-policy">Carrier shipping estimates</a> apply after dispatch and do not set a local delivery time.</p></article>
     </section>
     <div class="pure-local-grid">
       <section class="pure-local-card" aria-labelledby="local-catalog-title">
@@ -133,7 +133,7 @@ function buildLocalPresence(out, site, config = defaults) {
         <p class="pure-local-note pure-local-eligibility">${escape(site.ruo)} Purchasers must be ${site.minimumAge}+ and meet applicable requirements. Local arrangements do not change product eligibility.</p>
       </section>
       <section class="pure-local-card" aria-labelledby="local-request-title">
-        <h2 id="local-request-title">Request pickup or delivery</h2><p>Your request goes directly to PURE. We confirm the items, total and timing before an order is placed.</p>
+        <h2 id="local-request-title">Request pickup or delivery</h2><p>Your request goes directly to PURE. We confirm the items, total and timing before an order is placed. Sending this form does not reserve stock or collect payment.</p>
         <form id="local-request" class="pure-local-form" method="post" action="/local" data-local-inquiry>
           <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
           <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
@@ -168,8 +168,13 @@ function buildLocalPresence(out, site, config = defaults) {
   for (const link of doc.querySelectorAll('a[href="#pure-policy-main"],a[href="#ap-main"]')) link.setAttribute('href', '#pure-local-main');
   for (const link of doc.querySelectorAll('link[href^="/pure-policy.css"]')) link.remove();
   const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = '/local-engagement.css?v=20261209'; doc.head.append(css);
+  const analyticsScripts = [...doc.querySelectorAll('script[src]')].filter(script => script.getAttribute('src').split('?')[0] === '/marketing-analytics.js');
+  if (!analyticsScripts.length) {
+    const analytics = doc.createElement('script'); analytics.src = '/marketing-analytics.js'; analytics.defer = true; doc.head.append(analytics);
+  }
+  for (const duplicate of analyticsScripts.slice(1)) duplicate.remove();
   for (const file of ['local-inquiry.js', 'local-engagement.js']) {
-    const script = doc.createElement('script'); script.src = '/' + file + '?v=20261202'; script.defer = true; doc.body.append(script);
+    const script = doc.createElement('script'); script.src = '/' + file + '?v=20261209'; script.defer = true; doc.body.append(script);
   }
   fs.writeFileSync(path.join(out, 'local.html'), dom.serialize());
   dom.window.close();

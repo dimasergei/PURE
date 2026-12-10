@@ -1,0 +1,345 @@
+{
+  "confirmed_on": "2026-12-09",
+  "confirmed_by": "business_owner",
+  "source": "Owner confirmation in the December 9, 2026 Merchant feed conversation: all 84 catalogue variants are available.",
+  "availability": "https://schema.org/InStock",
+  "scope": "Exact product and size pairs below. No quantity, dispatch timing or local pickup stock is asserted. New variants require a separate confirmation.",
+  "variants": [
+    {
+      "product_id": "retatrutide",
+      "size": "10mg"
+    },
+    {
+      "product_id": "retatrutide",
+      "size": "15mg"
+    },
+    {
+      "product_id": "retatrutide",
+      "size": "20mg"
+    },
+    {
+      "product_id": "retatrutide",
+      "size": "30mg"
+    },
+    {
+      "product_id": "retatrutide",
+      "size": "40mg"
+    },
+    {
+      "product_id": "retatrutide",
+      "size": "60mg"
+    },
+    {
+      "product_id": "tirzepatide",
+      "size": "10mg"
+    },
+    {
+      "product_id": "tirzepatide",
+      "size": "20mg"
+    },
+    {
+      "product_id": "tirzepatide",
+      "size": "30mg"
+    },
+    {
+      "product_id": "tirzepatide",
+      "size": "40mg"
+    },
+    {
+      "product_id": "tirzepatide",
+      "size": "60mg"
+    },
+    {
+      "product_id": "semaglutide",
+      "size": "10mg"
+    },
+    {
+      "product_id": "semaglutide",
+      "size": "20mg"
+    },
+    {
+      "product_id": "semaglutide",
+      "size": "30mg"
+    },
+    {
+      "product_id": "5-amino-1mq",
+      "size": "10mg"
+    },
+    {
+      "product_id": "5-amino-1mq",
+      "size": "50mg"
+    },
+    {
+      "product_id": "aod-9604",
+      "size": "5mg"
+    },
+    {
+      "product_id": "aod-9604",
+      "size": "10mg"
+    },
+    {
+      "product_id": "cagrilintide",
+      "size": "5mg"
+    },
+    {
+      "product_id": "cagrilintide",
+      "size": "10mg"
+    },
+    {
+      "product_id": "bpc-157",
+      "size": "5mg"
+    },
+    {
+      "product_id": "bpc-157",
+      "size": "10mg"
+    },
+    {
+      "product_id": "tb-500",
+      "size": "5mg"
+    },
+    {
+      "product_id": "tb-500",
+      "size": "10mg"
+    },
+    {
+      "product_id": "bpc-tb-500",
+      "size": "5mg/5mg"
+    },
+    {
+      "product_id": "bpc-tb-500",
+      "size": "10mg/10mg"
+    },
+    {
+      "product_id": "bpc-tb-500",
+      "size": "15mg/15mg"
+    },
+    {
+      "product_id": "kpv",
+      "size": "5mg"
+    },
+    {
+      "product_id": "kpv",
+      "size": "10mg"
+    },
+    {
+      "product_id": "ara-290",
+      "size": "10mg"
+    },
+    {
+      "product_id": "ll-37",
+      "size": "5mg"
+    },
+    {
+      "product_id": "ll-37",
+      "size": "10mg"
+    },
+    {
+      "product_id": "thymosin-alpha-1",
+      "size": "10mg"
+    },
+    {
+      "product_id": "ghk-cu",
+      "size": "50mg"
+    },
+    {
+      "product_id": "ghk-cu",
+      "size": "100mg"
+    },
+    {
+      "product_id": "ahk-cu",
+      "size": "50mg"
+    },
+    {
+      "product_id": "ahk-cu",
+      "size": "100mg"
+    },
+    {
+      "product_id": "glow",
+      "size": "70mg"
+    },
+    {
+      "product_id": "klow",
+      "size": "80mg"
+    },
+    {
+      "product_id": "snap8",
+      "size": "10mg"
+    },
+    {
+      "product_id": "cjc-1295-no-dac",
+      "size": "5mg"
+    },
+    {
+      "product_id": "cjc-1295-no-dac",
+      "size": "10mg"
+    },
+    {
+      "product_id": "cjc-1295-dac",
+      "size": "5mg"
+    },
+    {
+      "product_id": "cjc-1295-dac",
+      "size": "10mg"
+    },
+    {
+      "product_id": "cjc-ipamorelin",
+      "size": "10mg/10mg"
+    },
+    {
+      "product_id": "ipamorelin",
+      "size": "5mg"
+    },
+    {
+      "product_id": "ipamorelin",
+      "size": "10mg"
+    },
+    {
+      "product_id": "sermorelin",
+      "size": "5mg"
+    },
+    {
+      "product_id": "sermorelin",
+      "size": "10mg"
+    },
+    {
+      "product_id": "tesamorelin",
+      "size": "10mg"
+    },
+    {
+      "product_id": "tesamorelin",
+      "size": "20mg"
+    },
+    {
+      "product_id": "tesa-ipa",
+      "size": "5mg/5mg"
+    },
+    {
+      "product_id": "semax",
+      "size": "5mg"
+    },
+    {
+      "product_id": "semax",
+      "size": "10mg"
+    },
+    {
+      "product_id": "selank",
+      "size": "5mg"
+    },
+    {
+      "product_id": "selank",
+      "size": "10mg"
+    },
+    {
+      "product_id": "semax-selank",
+      "size": "10mg/10mg"
+    },
+    {
+      "product_id": "adamax",
+      "size": "10mg"
+    },
+    {
+      "product_id": "pinealon",
+      "size": "10mg"
+    },
+    {
+      "product_id": "dsip",
+      "size": "5mg"
+    },
+    {
+      "product_id": "dsip",
+      "size": "10mg"
+    },
+    {
+      "product_id": "nad",
+      "size": "500mg"
+    },
+    {
+      "product_id": "nad",
+      "size": "1000mg"
+    },
+    {
+      "product_id": "epithalon",
+      "size": "10mg"
+    },
+    {
+      "product_id": "epithalon",
+      "size": "50mg"
+    },
+    {
+      "product_id": "glutathione",
+      "size": "600mg"
+    },
+    {
+      "product_id": "glutathione",
+      "size": "1500mg"
+    },
+    {
+      "product_id": "ss-31",
+      "size": "10mg"
+    },
+    {
+      "product_id": "ss-31",
+      "size": "50mg"
+    },
+    {
+      "product_id": "mots-c",
+      "size": "10mg"
+    },
+    {
+      "product_id": "mots-c",
+      "size": "20mg"
+    },
+    {
+      "product_id": "mots-c",
+      "size": "40mg"
+    },
+    {
+      "product_id": "b-12",
+      "size": "10mg"
+    },
+    {
+      "product_id": "melanotan-ii",
+      "size": "10mg"
+    },
+    {
+      "product_id": "melanotan-1",
+      "size": "10mg"
+    },
+    {
+      "product_id": "pt-141",
+      "size": "10mg"
+    },
+    {
+      "product_id": "kisspeptin",
+      "size": "5mg"
+    },
+    {
+      "product_id": "kisspeptin",
+      "size": "10mg"
+    },
+    {
+      "product_id": "oxytocin",
+      "size": "5mg"
+    },
+    {
+      "product_id": "oxytocin",
+      "size": "10mg"
+    },
+    {
+      "product_id": "vip",
+      "size": "5mg"
+    },
+    {
+      "product_id": "vip",
+      "size": "10mg"
+    },
+    {
+      "product_id": "bac-3",
+      "size": "3 mL"
+    },
+    {
+      "product_id": "bac-10",
+      "size": "10 mL"
+    }
+  ]
+}

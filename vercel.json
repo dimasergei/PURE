@@ -97,6 +97,10 @@
       "destination": "/shop.html"
     },
     {
+      "source": "/collections/peptide-blends",
+      "destination": "/collections/peptide-blends.html"
+    },
+    {
       "source": "/product/:slug",
       "destination": "/product/:slug.html"
     },

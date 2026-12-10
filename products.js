@@ -1,4 +1,4 @@
-// Regular prices are canonical USD; CAD calibration is recorded in config/canadian-regular-pricing.json.
+// Prices are canonical USD; dated CAD reviews are recorded in config/canadian-regular-pricing*.json.
 // Variant tuples: [size, regular USD price, optional preserved bulk-list USD price].
 const CATALOG = [
   {
@@ -25,7 +25,7 @@ const CATALOG = [
     group: "GLP-1 & Metabolic",
     blurb: "Dual incretin-receptor research peptide in lyophilized vials.",
     variants: [
-      ["10mg", 41.37, 74.95],
+      ["10mg", 31.60, 56.20],
       ["20mg", 62.40, 79.95],
       ["30mg", 76.43, 84.95],
       ["40mg", 90.45, 149.95],
@@ -169,7 +169,7 @@ const CATALOG = [
     group: "Cosmetic & Skin",
     blurb: "Copper-binding tripeptide for extracellular-matrix research.",
     variants: [
-      ["50mg", 27.35, 44.95],
+      ["50mg", 21.07, 35.12],
       ["100mg", 41.37, 50.95],
     ],
   },

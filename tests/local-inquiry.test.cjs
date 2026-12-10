@@ -59,7 +59,9 @@ test('local service controls select, focus and scroll without overriding reduced
 });
 
 test('delivery requires a valid Canadian postal code and sends a normalized saved inquiry only', async t => {
-  const { form, fields, calls, submit, output } = await fixture(t);
+  const { w, form, fields, calls, submit, output } = await fixture(t);
+  const completed = [];
+  w.addEventListener('pure:local-inquiry-success', event => completed.push(JSON.parse(JSON.stringify(event.detail))));
   fields.namedItem('service').value = 'delivery';
   submit(); await tick(); assert.equal(calls.length, 0);
   fields.namedItem('postal_code').value = 'D2L 3G1';
@@ -80,6 +82,7 @@ test('delivery requires a valid Canadian postal code and sends a normalized save
   assert.equal(form.getAttribute('aria-busy'), null);
   assert.equal(form.querySelector('[data-local-submit-label]').textContent, 'Send request');
   assert.ok(form.querySelector('button svg'));
+  assert.deepEqual(completed, [{service:'delivery'}], 'success exposes only the service choice, with no customer or request fields');
 });
 
 test('pending submissions cannot duplicate and a failed response keeps fields and request identity for retry', async t => {
@@ -108,11 +111,14 @@ test('unconfirmed success and malformed server responses never clear customer de
     { ok: true, status: 200, json: async () => { throw Error('HTML response'); } },
     { ok: false, status: 409, json: async () => ({ error: 'Conflict' }) }
   ]) {
-    const { fields, submit, output } = await fixture(t, () => result);
+    const { w, fields, submit, output } = await fixture(t, () => result);
+    const completed = [];
+    w.addEventListener('pure:local-inquiry-success', event => completed.push(event.detail));
     submit(); await tick();
     assert.equal(output.dataset.state, 'error');
     assert.equal(fields.namedItem('name').value, 'Local customer');
     assert.match(output.textContent, /Reference: REQ-/);
+    assert.equal(completed.length, 0, 'unconfirmed responses never count as leads');
   }
 });
 

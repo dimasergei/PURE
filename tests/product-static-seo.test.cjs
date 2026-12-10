@@ -27,9 +27,27 @@ test('every static product starts with converted CAD prices, preserved USD input
     });
     assert.ok(doc.querySelector('img').alt.includes(product.name));assert.ok(doc.querySelector('img').alt.includes(product.variants[0].size));
     assert.equal(doc.querySelector('caption').textContent,'Catalog prices per unit');
+    assert.ok(doc.querySelector('[data-product-reference]'),product.id+' reference content has a stable hydration boundary');
+    const availability=doc.querySelector('[data-product-reference] [data-product-availability]');
+    assert.ok(availability,product.id+' shows the confirmed availability inside the preserved content');
+    assert.equal(availability.dataset.availabilityConfirmed,'2026-12-09');
+    assert.match(availability.textContent,/^Available to order:/);
+    assert.deepEqual([...availability.querySelectorAll('[data-available-size]')].map(node=>node.dataset.availableSize),product.variants.map(variant=>variant.size));
     assert.equal(doc.querySelectorAll('h1').length,1);assert.ok(doc.querySelector('a[href="/shop"]'));assert.ok(doc.querySelector('a[href^="/coas?product="]'));
     assert.doesNotMatch(doc.body.textContent,/in stock|ready to ship|treats|cures/i);dom.window.close();
   }
+});
+
+test('visible availability excludes unknown products and newly added sizes',()=>{
+  const product=catalog.find(item=>item.id==='bpc-157');
+  const extended={...product,variants:[...product.variants,{size:'999mg',price:1}]};
+  const known=new JSDOM(productIntro(extended)),unknown=new JSDOM(productIntro({...product,id:'new-research-material'}));
+  try{
+    const availability=known.window.document.querySelector('[data-product-availability]');
+    assert.deepEqual([...availability.querySelectorAll('[data-available-size]')].map(node=>node.textContent),product.variants.map(variant=>variant.size));
+    assert.doesNotMatch(availability.textContent,/999mg|same.day|pickup|ready to ship|quantity/i);
+    assert.equal(unknown.window.document.querySelector('[data-product-availability]'),null);
+  }finally{known.window.close();unknown.window.close();}
 });
 
 test('compound reference sections add factual depth without commerce or medical claims',()=>{
@@ -114,16 +132,28 @@ test('published product metadata matches visible static prices and remains the t
   fs.mkdirSync(path.join(out,'assets'),{recursive:true});fs.mkdirSync(path.join(out,'product'),{recursive:true});
   for(const name of ['pure-packaging-studio.webp','pure-link-preview.jpeg'])fs.copyFileSync(path.join(root,'assets',name),path.join(out,'assets',name));
   const product=catalog.find(item=>item.id==='bpc-157');
+  for(const variant of product.variants){
+    const image=images.get(product.id+':'+variant.size),target=path.join(out,image);
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,image),target);
+  }
   fs.writeFileSync(path.join(out,'product/bpc-157.html'),'<!doctype html><html><head><title>Initial title</title></head><body><main>'+productIntro(product)+'</main></body></html>');
   await buildHeadSEO(out,site);
   const dom=new JSDOM(fs.readFileSync(path.join(out,'product/bpc-157.html'),'utf8'),{url:site.origin+'/product/bpc-157?size=10mg'}),doc=dom.window.document;t.after(()=>dom.window.close());
   assert.equal(doc.title,productTitle(product,site.name));assert.equal(doc.querySelector('meta[property="og:title"]').content,doc.title);
   assert.equal(doc.querySelector('link[rel=canonical]').href,site.origin+'/product/bpc-157');
-  const graph=JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'],schema=graph.find(item=>item['@type']==='Product');
-  assert.deepEqual(schema.offers.map(item=>Number(item.price)),product.variants.map(item=>Math.round(Math.round(item.price*100)*pricing.reference.usdToCad)/100));
-  assert.ok(schema.offers.every(item=>item.priceCurrency==='CAD'));
+  const graph=JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'],schema=graph.find(item=>item['@type']==='ProductGroup');
+  const offers=schema.hasVariant.map(item=>item.offers);
+  assert.deepEqual(schema.variesBy,['https://schema.org/size']);
+  assert.equal(new Set(schema.hasVariant.map(item=>item.sku)).size,product.variants.length);
+  assert.deepEqual(schema.hasVariant.map(item=>item.size),product.variants.map(item=>item.size));
+  assert.deepEqual(schema.hasVariant.map(item=>item.image),product.variants.map(item=>site.origin+'/'+images.get(product.id+':'+item.size)));
+  assert.deepEqual(offers.map(item=>Number(item.price)),product.variants.map(item=>Math.round(Math.round(item.price*100)*pricing.reference.usdToCad)/100));
+  assert.ok(offers.every(item=>item.priceCurrency==='CAD'));
+  assert.ok(offers.every(item=>item.availability==='https://schema.org/InStock'));
   const visiblePrices=[...doc.querySelectorAll('tbody td')].map(node=>Number(node.textContent.replace(/[^\d.]/g,'')));
-  assert.deepEqual(schema.offers.map(item=>Number(item.price)),visiblePrices);
+  assert.deepEqual(offers.map(item=>Number(item.price)),visiblePrices);
+  assert.deepEqual(JSON.parse(doc.querySelector('[data-pure-offer-source-usd]').dataset.pureOfferSourceUsd),Object.fromEntries(product.variants.map(variant=>[site.origin+'/product/'+product.id+'?size='+encodeURIComponent(variant.size),Math.round(variant.price*100)])));
+  assert.equal(doc.querySelectorAll('script[src="/product-schema.js"]').length,1);
   const expectedTitle=doc.title,detail=require('../reference-ui-functions.cjs').store.detail;
   const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
   assert.match(rendered,/10mg/);assert.equal(doc.title,expectedTitle);

@@ -4,6 +4,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const root=process.cwd(),out=path.join(root,'public-build'),base='https://getpurelabs.com';
 const catalog=JSON.parse(fs.readFileSync('lib/catalog.json','utf8'));
 const {productIntro,productTitle}=require('./lib/product-static-content.cjs');
+const {publicPriceMarkup}=require('./lib/public-price-markup.cjs');
+const {coaStaticContent}=require('./lib/coa-static-content.cjs');
 const productImageManifest=require('./assets/products-pure/manifest.json');
 const productImages=new Map(productImageManifest.map(item=>[item.product_id+':'+item.size,item.file]));
 const catalogCurrency=require('./config/site.ts').site.currency.defaultDisplay;
@@ -53,13 +55,19 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
-const {renderHomeHero} = require('./storefront-v2.js');
+const {renderHomeHero,renderShopCatalog} = require('./storefront-v2.js');
+const shopEntry = renderShopCatalog(catalog,
+ (product,size) => '/' + (productImages.get(product.id + ':' + size) || 'assets/research-vials-pure.webp'),
+ amount => publicPriceMarkup(Math.round(amount * 100), {currency:catalogCurrency,trimWhole:true}));
+const coaEntry = coaStaticContent(catalog,require('./data/supplier-coas.json'));
+const quantityTiers=require('./quantity-pricing.js').TIERS.filter(tier=>tier.min>=10).sort((a,b)=>a.min-b.min);
+const bulkReference='<section class="ap-container ap-section" data-workspace-reference aria-labelledby="bulk-order-details"><h2 id="bulk-order-details">Bulk research orders in Canada</h2><p>Combine strengths of the same compound to reach its quantity tier. Units from different compounds are counted separately. Select each strength and quantity in the builder to see its bulk-list price and final merchandise total.</p><table><caption>Quantity tiers per compound</caption><thead><tr><th scope="col">Units</th><th scope="col">Discount from bulk list</th></tr></thead><tbody>'+quantityTiers.map(tier=>'<tr><th scope="row">'+tier.min+' or more</th><td>'+tier.bps/100+'%</td></tr>').join('')+'</tbody></table><p>The minimum is 10 units per compound. These percentages apply to the bulk list shown in the builder. Review the actual per-unit total when comparing it with a regular cart. Bulk orders do not combine with other merchandise promotions.</p><p>Confirm the material, strength and available <a href="/coas">lot documentation</a> before ordering. <a href="/local">Waterloo pickup and local delivery</a> depend on confirmed availability. Shipping services and transit estimates are shown in the <a href="/shipping-policy">shipping policy</a>; processing and carrier transit are separate.</p><p><a href="/research-documentation/supplier-checklist">Compare supplier documentation</a> · <a href="/shop">Browse individual products</a> · <a href="/contact">Ask about a bulk order</a></p></section>';
 const homeEntry = renderHomeHero(catalog, (product, size) => '/' + (productImages.get(product.id + ':' + size) || 'assets/research-vials-pure.webp'));
 fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge Purity','Research compounds, product documentation, and straightforward ordering for laboratories and research teams.',homeEntry));
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':url==='/coas'?'<a href="/research-documentation">Read the laboratory documentation guides</a>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
- const body='<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+(url==='/shop'?'<a href="/shop/browse">Search the catalog</a>':links)+'</section>';
+ const body=url==='/shop'?shopEntry:url==='/coas'?coaEntry:'<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>'+(url==='/bulk-orders'?bulkReference:'');
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});

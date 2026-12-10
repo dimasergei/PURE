@@ -7,8 +7,12 @@ const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
 const { productTitle } = require('./lib/product-static-content.cjs');
 const { documentationPages } = require('./lib/research-guides.cjs');
 const { documentationSchema } = require('./scripts/research-guides-build.cjs');
+const { collectionPages, collectionSchema } = require('./scripts/catalog-collections-build.cjs');
+const { skuKey } = require('./lib/commerce-eligibility.js');
+const { availabilityFor } = require('./lib/product-availability.cjs');
 const pricing = require('./display-pricing.js');
 const documentation = new Map(documentationPages.map(page => [page.route, page]));
+const collections = new Map(collectionPages.map(page => [page.route, page]));
 
 const pages = {
   '/': [
@@ -17,7 +21,7 @@ const pages = {
   ],
   '/shop': [
     'Research Peptides in Canada',
-    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, CAD display pricing, shipping rates and Waterloo pickup.'
+    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, Canadian pricing, shipping rates and Waterloo pickup.'
   ],
   '/coas': [
     'Lab Testing & Certificates of Analysis',
@@ -64,6 +68,7 @@ const pages = {
     'Find answers about research-use-only orders, product documentation, account features, shipping policies and where to contact PURE support.'
   ],
   ...Object.fromEntries(documentationPages.map(page => [page.route, [page.title, page.description]])),
+  ...Object.fromEntries(collectionPages.map(page => [page.route, [page.title, page.description]])),
   '/commercial-terms': [
     'Commercial Order Terms',
     'Read the payment, ordering and fulfillment terms that apply to PURE research orders.'
@@ -187,7 +192,7 @@ function visibleFAQs(main, canonical) {
 
 function breadcrumbs(route, name, origin) {
   const chain = [['Home', '/']];
-  if (route.startsWith('/product/')) chain.push(['Research Catalog', '/shop']);
+  if (route.startsWith('/product/') || route.startsWith('/collections/')) chain.push(['Research Catalog', '/shop']);
   chain.push([name, route]);
   return {
     '@type': 'BreadcrumbList', '@id': origin + route + '#breadcrumbs',
@@ -197,24 +202,40 @@ function breadcrumbs(route, name, origin) {
   };
 }
 
-function productSchema(product, canonical, currency, image, brand) {
-  const sku = product.sku_code && !/\p{White_Space}/u.test(product.sku_code)
+function productSchema(product, canonical, currency, imageForVariant, brand) {
+  const groupID = product.sku_code && !/\p{White_Space}/u.test(product.sku_code)
     ? product.sku_code
     : product.id;
-  const offers = product.variants.map(variant => {
+  const seen = new Set();
+  const variants = product.variants.map(variant => {
     if (!variant.size || !Number.isFinite(variant.price) || variant.price < 0) {
       throw new Error('Invalid catalog variant for ' + product.id);
     }
+    const sku = skuKey(product.id, variant.size);
+    if (!sku || seen.has(sku)) throw new Error('Invalid or duplicate variant SKU for ' + product.id);
+    seen.add(sku);
+    const url = canonical + '?size=' + encodeURIComponent(variant.size);
     const usdCents = Math.round(variant.price * 100);
     const displayCents = currency === 'CAD' ? pricing.cadCents(usdCents) : usdCents;
+    const image = typeof imageForVariant === 'function' ? imageForVariant(variant) : imageForVariant;
+    const availability = availabilityFor(product.id, variant.size);
     return {
-      '@type': 'Offer', name: product.name + ' ' + variant.size, price: (displayCents / 100).toFixed(2),
-      priceCurrency: currency, url: canonical + '?size=' + encodeURIComponent(variant.size)
+      '@type': 'Product', '@id': url + '#product', name: product.name + ' ' + variant.size,
+      sku, size: variant.size, description: product.blurb, brand: {'@type': 'Brand', name: brand},
+      url, ...(image ? {image} : {}), offers: {
+        '@type': 'Offer', '@id': url + '#offer', name: product.name + ' ' + variant.size,
+        price: (displayCents / 100).toFixed(2), priceCurrency: currency, url,
+        ...(availability ? {availability} : {})
+      }
     };
   });
+  if (!variants.length) throw new Error('Missing catalog variants for ' + product.id);
+  if (variants.length === 1) return variants[0];
   return {
-    '@type': 'Product', '@id': canonical + '#product', name: product.name, sku,
-    description: product.blurb, brand: {'@type': 'Brand', name: brand}, url: canonical, offers, ...(image ? {image} : {})
+    '@type': 'ProductGroup', '@id': canonical + '#product-group', name: product.name,
+    productGroupID: groupID, variesBy: ['https://schema.org/size'],
+    description: product.blurb, brand: {'@type': 'Brand', name: brand}, url: canonical,
+    hasVariant: variants
   };
 }
 
@@ -260,7 +281,7 @@ function applyHead(source, dom, markup) {
 
 function buildHeadSEO(out, site) {
   const origin = new URL(site.origin).origin;
-  for (const name of ['pure-google-tag.js', 'merchant-landing.html']) {
+  for (const name of ['pure-google-tag.js', 'merchant-landing.html', 'product-schema.js']) {
     fs.copyFileSync(path.join(__dirname, name), path.join(out, name));
   }
   const currency = (site.currency.defaultDisplay || pricing.defaultCurrency).toUpperCase();
@@ -287,6 +308,7 @@ function buildHeadSEO(out, site) {
       const main = document.querySelector('main');
       const canonical = origin + route;
       const guide = documentation.get(route);
+      const collection = collections.get(route);
       const label = product
         ? product.name + (product.variants.length === 1 ? ' ' + product.variants[0].size : '')
         : pages[route][0];
@@ -298,6 +320,7 @@ function buildHeadSEO(out, site) {
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
       else if (guide) graph.push(...documentationSchema(guide, site));
       else if (!noindex.has(route)) graph.push(breadcrumbs(route, label, origin));
+      if (collection) graph.push(...collectionSchema(collection, site));
       if (route === '/shop') graph.push({
         '@type': 'CollectionPage', '@id': canonical + '#catalog', url: canonical,
         name: label, description, inLanguage: 'en-CA',
@@ -313,9 +336,11 @@ function buildHeadSEO(out, site) {
         if (business) graph.push(business);
       }
       if (product) {
-        const productImage = images.get(product.id + ':' + product.variants[0].size);
-        const image = productImage && fs.existsSync(path.join(out, productImage)) ? origin + productImage : null;
-        graph.push(productSchema(product, canonical, currency, image, site.name));
+        const imageForVariant = variant => {
+          const image = images.get(product.id + ':' + variant.size);
+          return image && fs.existsSync(path.join(out, image)) ? origin + image : null;
+        };
+        graph.push(productSchema(product, canonical, currency, imageForVariant, site.name));
       }
       const faq = visibleFAQs(main, canonical);
       if (faq && !noindex.has(route)) graph.push(faq);
@@ -348,7 +373,13 @@ function buildHeadSEO(out, site) {
       })) tags.push(meta('name', key, value));
       if (graph.length) {
         const schema = JSON.stringify({'@context': schemaContext, '@graph': graph}).replace(/</g, '\\u003c');
-        tags.push('<script type="application/ld+json">' + schema + '</script>');
+        const offerSources = product ? Object.fromEntries(product.variants.map(variant => [
+          canonical + '?size=' + encodeURIComponent(variant.size), Math.round(variant.price * 100)
+        ])) : null;
+        tags.push('<script type="application/ld+json"' + (offerSources ? ' data-pure-offer-source-usd="' + escape(JSON.stringify(offerSources)) + '"' : '') + '>' + schema + '</script>');
+      }
+      if (product && !document.head.querySelector('script[src="/product-schema.js"]')) {
+        tags.push('<script src="/product-schema.js" defer></script>');
       }
       // Reserve the first viewport while the report browser loads.
       if (route === '/coas' && !document.head.querySelector('style[data-pure-coa-space]')) {
@@ -379,4 +410,4 @@ function buildHeadSEO(out, site) {
   return urls;
 }
 
-module.exports = {buildHeadSEO};
+module.exports = {buildHeadSEO, productSchema};

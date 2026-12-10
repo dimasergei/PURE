@@ -51,6 +51,10 @@
   }
   const pagePath = canonicalPath(location.pathname);
   if (location.origin !== 'https://getpurelabs.com' || !publicPaths.has(pagePath)) return;
+  // Templates and the final publishing pass may both include this loader.
+  // Initialize once so one visit never creates two page views or event handlers.
+  if (window.__purePublicAnalyticsReady) return;
+  window.__purePublicAnalyticsReady = true;
   const isPrivacyPage = pagePath === '/privacy-policy';
   if (googleAnalyticsId && isPrivacyPage && window.top === window) showAnalyticsPreference();
   if (optedOut()) return;
@@ -101,6 +105,33 @@
       gtag('consent', 'update', {analytics_storage: 'denied'});
     }
   });
+
+  function recordPublicEvent(name, values) {
+    if (!analyticsAllowed() || window['ga-disable-' + googleAnalyticsId]) return;
+    gtag('event', name, { ...page, ...values });
+  }
+  if (pagePath === '/local') {
+    window.addEventListener('pure:local-inquiry-success', event => {
+      const service = event.detail?.service;
+      if (!['pickup', 'delivery', 'question'].includes(service)) return;
+      // This event is emitted only after the contact endpoint confirms a saved
+      // request. Do not attach its identifier or any form fields.
+      recordPublicEvent('generate_lead', { lead_source: 'local_inquiry', service });
+    });
+  }
+  if (pagePath === '/research-documentation' || pagePath.startsWith('/research-documentation/')) {
+    window.addEventListener('click', event => {
+      if (event.button && event.button !== 0) return;
+      const link = event.target?.closest?.('a[href]');
+      if (!link) return;
+      try {
+        const destination = new URL(link.getAttribute('href'), location.origin + pagePath);
+        const destinationPath = canonicalPath(destination.pathname);
+        if (destination.origin !== location.origin || !publicPaths.has(destinationPath) || destinationPath === pagePath) return;
+        recordPublicEvent('select_content', { content_type: 'documentation_navigation', item_id: destinationPath });
+      } catch (_) { /* Non-HTTP or invalid links do not create analytics data. */ }
+    });
+  }
 
   const googleScript = document.createElement('script');
   googleScript.async = true;

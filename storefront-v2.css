@@ -807,3 +807,22 @@ body.ap-site:has(#ap-compare-bar:not([hidden])) .pure-floating-shop { inset-bloc
 .pure-catalog-vial-prices th:first-child { padding-inline-start: 0; text-align: start; }
 .pure-catalog-vial-prices tbody th { font-weight: 500; }
 #pure-catalog-directory { margin-block: 1rem 3rem; }
+
+/* Reference text stays in the document when the purchase controls change size. */
+.ap-site .ap-product-reference {
+  padding-block: clamp(2rem, 5vw, 4rem);
+  border-top: 1px solid #e5e5e5;
+  overflow-wrap: anywhere;
+}
+.ap-product-reference > :is(p, details) { max-width: 78ch; }
+.ap-product-reference h2 { margin: 2rem 0 .7rem; font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.ap-product-reference h2:first-child { margin-top: 0; }
+.ap-product-reference p { line-height: 1.65; }
+.ap-product-reference a, .nl-shop-context a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
+.ap-product-reference details { border-bottom: 1px solid #e5e5e5; padding: .9rem 0; }
+.ap-product-reference summary { cursor: pointer; font-weight: 650; }
+.ap-product-reference table { border-collapse: collapse; width: min(100%, 40rem); margin-block: 1rem 1.5rem; font-variant-numeric: tabular-nums; }
+.ap-product-reference :is(th, td) { padding: .6rem .4rem; border-bottom: 1px solid #e5e5e5; text-align: start; }
+.ap-product-reference caption { text-align: start; margin-bottom: .6rem; }
+.ap-site .nl-shop-context { margin-top: .65rem; }
+.ap-site [data-pure-shop-static] .pure-shop-hero h1 { max-width: 16ch; font-size: clamp(2.2rem, 5.6vw, 5.3rem); text-wrap: balance; }

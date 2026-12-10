@@ -99,6 +99,9 @@
           throw new Error('We could not confirm your request. Retry with the same details, or contact support@getpurelabs.com.');
         }
         announce('Request received. Reference: ' + result.reference + '. PURE will reply to confirm availability and arrangements. No order has been placed.', 'success');
+        // Only the public service choice is exposed to optional analytics. No
+        // request reference, customer details or message leaves this handler.
+        window.dispatchEvent(new CustomEvent('pure:local-inquiry-success', { detail: { service } }));
         requestId = '';
         form.reset();
         updatePostal();

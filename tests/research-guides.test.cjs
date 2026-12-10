@@ -22,13 +22,13 @@ function fixture(t) {
   return out;
 }
 
-test('documentation is useful without JavaScript and keeps all onward paths informational', t => {
+test('documentation is readable without JavaScript and connects relevant public records and products', t => {
   const out = fixture(t);
   const unrelated = '<!doctype html><html><body>Existing storefront content</body></html>';
   fs.writeFileSync(path.join(out, 'shop.html'), unrelated);
   buildResearchGuides(out, site);
   assert.equal(fs.readFileSync(path.join(out, 'shop.html'), 'utf8'), unrelated);
-  const routes = new Set(documentationPages.map(page => page.route));
+  const routes = new Set([...documentationPages.map(page => page.route), '/', '/shop', '/coas', '/local', '/privacy-policy', '/shipping-policy', ...guides.flatMap(guide => (guide.productIds || []).map(id => '/product/' + id))]);
   const references = new Set(Object.values(sources).map(source => source.url));
   for (const page of documentationPages) {
     const dom = new JSDOM(fs.readFileSync(path.join(out, page.route.slice(1) + '.html'), 'utf8'), {url: site.origin + page.route});
@@ -38,15 +38,23 @@ test('documentation is useful without JavaScript and keeps all onward paths info
     assert.equal(doc.querySelector('h1').textContent, page.title);
     assert.ok(doc.querySelector('article').textContent.trim().split(/\s+/).length > 280, page.route);
     assert.equal(doc.querySelectorAll('form, button, iframe, [data-product], [data-action]').length, 0);
-    assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, page.published ? 0 : 1);
-    if (!page.published) assert.equal(doc.querySelector('script').getAttribute('src'), '/marketing-analytics.js', 'existing hub analytics retained');
+    assert.equal(doc.querySelectorAll('script:not([type="application/ld+json"])').length, 1);
+    assert.equal(doc.querySelector('script').getAttribute('src'), '/marketing-analytics.js', 'one consent-aware analytics loader per document');
+    assert.equal(doc.querySelector('.guide-brand').getAttribute('href'), '/');
+    for (const destination of ['/', '/shop', '/coas', '/local', collection.route]) {
+      assert.ok(doc.querySelector('header nav a[href="' + destination + '"]'), page.route + ' has site navigation to ' + destination);
+    }
+    if (page.published) {
+      assert.ok(doc.querySelector('article .guide-practical a[href="/coas"]'), 'guide links to available report records');
+      for (const id of page.productIds || []) assert.ok(doc.querySelector('article .guide-practical a[href="/product/' + id + '"]'), 'comparison links to the relevant product');
+    }
     for (const link of doc.querySelectorAll('a[href]')) {
       const href = new URL(link.href);
       if (href.protocol === 'mailto:') {
         assert.equal(href.pathname, site.support.email);
         assert.equal(href.searchParams.get('subject'), 'Documentation correction');
       } else if (href.origin === new URL(site.origin).origin) {
-        assert.ok(routes.has(href.pathname), 'no commerce path: ' + href.href);
+        assert.ok(routes.has(href.pathname), 'known public destination: ' + href.href);
         if (href.hash) assert.ok(doc.getElementById(href.hash.slice(1)), 'fragment target exists: ' + href.href);
       } else assert.ok(references.has(href.href), 'only primary references leave the documentation section');
     }
@@ -136,6 +144,29 @@ test('content dates drive visible dates without inventing a fresh date on each b
   const html = renderDocumentationPage({...guides[0], modified: '2026-12-09'}, site);
   assert.match(html, /datetime="2026-12-09">December 9, 2026<\/time>/);
   assert.match(html, /Published <time datetime="2026-12-08">December 8, 2026<\/time>/);
+});
+
+test('the worked COA example preserves the public report identifiers and sample-only scope', t => {
+  const guide = guides.find(page => page.route.endsWith('/reading-a-coa'));
+  const sourceRecord = require('../data/supplier-coas.json').reports.find(report => report.id === 'p99-0292-opt-260727-r1');
+  const dom = new JSDOM(renderDocumentationPage(guide, site), {url: site.origin + guide.route});
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  const example = doc.querySelector('.guide-report-example');
+  for (const value of [sourceRecord.report_id, sourceRecord.sample_name, sourceRecord.lot, sourceRecord.lab_name, sourceRecord.report_client]) {
+    assert.ok(example.textContent.includes(value), 'example retains the supplier-reference field: ' + value);
+  }
+  assert.equal(sourceRecord.inventory_lot_linked, false);
+  assert.equal(sourceRecord.report_date, '2026-07-29');
+  assert.equal(guide.modified, '2026-12-09');
+  assert.ok(example.querySelector('a[href="' + sources.bpcExample.url + '"]'));
+  assert.ok(example.querySelector('a[href="' + sources.bpcExampleRecord.url + '"]'));
+  assert.match(example.textContent, /RP-HPLC: 99\.64%, compared with a ≥98\.0% specification/);
+  assert.match(example.textContent, /no measured milligram content, sterility or endotoxin result/);
+  assert.match(example.textContent, /no documented link to PURE inventory or a fulfilled order/);
+  assert.ok(example.querySelector('a[href="/coas"]'));
+  assert.ok(example.querySelector('a[href="/product/bpc-157"]'));
+  assert.match(doc.querySelector('.guide-footer').textContent, /published report example describes its named sample only/);
 });
 
 test('existing hub canonical aliases survive and only the known guide routes are published', () => {

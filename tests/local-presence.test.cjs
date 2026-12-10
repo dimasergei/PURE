@@ -35,11 +35,13 @@ test('unknown Google and premises details are not fabricated in the public page'
   assert.equal(doc.querySelector('form[data-local-inquiry]').method,'post');
   assert.equal(doc.querySelector('form[data-local-inquiry] button[type="submit"]').disabled,true);
   assert.equal(doc.querySelectorAll('footer a[href="/local"]').length,1);
+  assert.equal(doc.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
   assert.equal(fs.readFileSync(path.join(out,'admin-orders.html'),'utf8').includes('/local'),false);
   for(const asset of ['local-inquiry.js','local-engagement.js','local-engagement.css'])assert.ok(fs.existsSync(path.join(out,asset)));
   buildLocalPresence(out,site,base);
   const second=new JSDOM(fs.readFileSync(path.join(out,'local.html'),'utf8'));
   assert.equal(second.window.document.querySelectorAll('footer a[href="/local"]').length,1);
+  assert.equal(second.window.document.querySelectorAll('script[src="/marketing-analytics.js"]').length,1);
   second.window.close();
 });
 
@@ -109,6 +111,9 @@ test('confirmed local page offers free discreet delivery, confirmed arrangements
   assert.equal(doc.querySelector('[data-local-service="delivery"]').textContent,'Arrange free delivery');
   assert.equal(doc.querySelector('[name="service"] option[value="delivery"]').textContent,'Free local delivery');
   assert.match(text,/before an order is placed/);
+  assert.match(text,/catalogue listing is not a local stock reservation/i);
+  assert.match(text,/preparation time and the delivery window separately/);
+  assert.match(text,/Sending this form does not reserve stock or collect payment/);
   assert.equal(doc.querySelector('.pure-local-review a').href, confirmed.google_review_url);
   assert.doesNotMatch(text,/same.day|guaranteed delivery|5.star/i);
 });

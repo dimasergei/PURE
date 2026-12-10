@@ -1,7 +1,7 @@
 /* Original supplier reports: catalog matches are distinct from fulfilled-lot verification. */
 (function(root){
  'use strict';
- const hosts=new Set(['pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev','api.purityanalytics.com','verify.purityanalytics.com','yourpeptidebrand.com','99puritypeptides.com','lifelinkresearch.com']);
+ const hosts=new Set(['pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev','api.purityanalytics.com','verify.purityanalytics.com','optiq.smpltrax.com','yourpeptidebrand.com','99puritypeptides.com','lifelinkresearch.com']);
  function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.has(u.hostname)?u.href:null;}catch{return null;}}
  function validReport(r){return !!(r&&r.scope==='supplier_reference'&&r.inventory_lot_linked===false&&typeof r.id==='string'&&typeof r.product_id==='string'&&typeof r.size==='string'&&r.lot&&r.report_client&&r.lab_name&&r.report_id&&safeUrl(r.document_url)&&(!r.document_pages||(Array.isArray(r.document_pages)&&r.document_pages.length>0&&r.document_pages.every(safeUrl))));}
  function searchText(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-‐‑‒–—]/g,'').replace(/(\d)\s+(?=mg\b|mcg\b|ml\b|iu\b)/g,'$1').replace(/[^a-z0-9.+/]+/g,' ').trim();}
@@ -17,6 +17,10 @@
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(!root.document)return;
  let promise,dialog,returnFocus;
+ function loadReports(){
+  if(!promise)promise=fetch('/data/supplier-coas.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(!Array.isArray(d.reports)||!Array.isArray(d.coverage))throw Error();return d;}).catch(e=>{promise=null;throw e;});
+  return promise;
+ }
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  function link(url,label){const a=el('a',label,'ap-text-link');a.href=safeUrl(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
  // Consistent secondary action; never change where the source report points.
@@ -56,8 +60,7 @@
  }
  async function render(container,catalog){
   try{
-   if(!promise)promise=fetch('/data/supplier-coas.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(!Array.isArray(d.reports)||!Array.isArray(d.coverage))throw Error();return d;}).catch(e=>{promise=null;throw e;});
-   const data=await promise;if(!container.isConnected)return;
+   const data=await loadReports();if(!container.isConnected)return;
    const product=document.getElementById('ap-coa-product')?.value||'',supplier=document.getElementById('ap-coa-supplier')?.value||'',query=document.getElementById('ap-coa-query')?.value||'';
    const labSelect=document.getElementById('ap-coa-lab');
    if(labSelect&&!labSelect.dataset.loaded){const labs=[...new Set(data.reports.filter(validReport).map(r=>r.lab_name))].sort((a,b)=>a.localeCompare(b));labSelect.replaceChildren(new Option('All laboratories',''),...labs.map(lab=>new Option(lab,lab)));labSelect.dataset.loaded='true';}
@@ -67,12 +70,14 @@
    const size=sizeSelect?.value||'',records=selectReports(data.reports,{product,size,supplier,laboratory,query});
    const coverage=data.coverage.filter(c=>(!product||c.product_id===product)&&(!size||c.size===size));
    const count=document.getElementById('ap-coa-count');if(count)count.textContent=records.length+' COA report'+(records.length===1?'':'s')+' found'+(query.trim()?' for “'+query.trim()+'”':'');
+   if(!product&&!size&&!supplier&&!laboratory&&!query.trim()&&Number(container.dataset.staticCoaCount)===records.length&&container.querySelector('[data-coa-report-id]'))return;
+   delete container.dataset.staticCoaCount;
    container.replaceChildren();
    const grid=el('div',undefined,'ap-supplier-coa-grid');
    for(const r of records){
     const row=el('article',undefined,'ap-coa-card'),title=el('h2',r.product+' · '+r.size,'pure-coa-row-title');
     const body=el('div',undefined,'pure-coa-card-body'),metadata=el('dl',undefined,'pure-coa-row-meta');
-    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id]]){
+    for(const [label,value] of [['Laboratory',r.lab_name],['Certificate publisher',r.publisher],['Reported lot',r.lot],['Report date',r.report_date],['Report ID',r.report_id],['Fulfilled-lot match','Not confirmed']]){
       const field=el('div');
       field.append(el('dt',label),el('dd',value||'—'));
       metadata.append(field);
@@ -92,10 +97,17 @@
    const missing=coverage.filter(c=>!data.reports.some(r=>validReport(r)&&r.product_id===c.product_id&&r.size===c.size&&(!supplier||r.supplier_id===supplier)));
    if(missing.length&&!query.trim()&&!laboratory){const details=el('details',undefined,'ap-coa-missing');details.append(el('summary',missing.length+' selected variants still need an exact COA report'));const list=el('ul');for(const c of missing)list.append(el('li',c.product+' · '+c.size));details.append(list);container.append(details);}
    const note=el('p','These reports describe the submitted samples. A matching product name does not confirm the lot supplied with your order; request the exact fulfilled-lot COA when ordering. The original report sheets are unchanged.','ap-fine');container.append(note);
-  }catch{if(container.isConnected){container.textContent='COA reports are temporarily unavailable. Please contact support@getpurelabs.com for the exact product, strength and lot.';const count=document.getElementById('ap-coa-count');if(count)count.textContent='COA reports could not be loaded.';}}
+  }catch{if(container.isConnected){const saved=container.hasAttribute('data-static-coa-count')&&container.querySelector('[data-coa-report-id]');if(!saved)container.textContent='COA reports are temporarily unavailable. Please contact support@getpurelabs.com for the exact product, strength and lot.';const count=document.getElementById('ap-coa-count');if(count)count.textContent=saved?'Published reports are shown below. Filters are temporarily unavailable; original report links still work.':'COA reports could not be loaded.';}}
   finally{if(container.isConnected)container.setAttribute('aria-busy','false');}
  }
  api.render=render;root.AltaSupplierCoas=api;
+ document.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-coa-report-id]');if(!button)return;
+  button.disabled=true;
+  try{const data=await loadReports(),report=data.reports.find(r=>r.id===button.dataset.coaReportId&&validReport(r));if(report)viewReport(report,button);}
+  catch{const count=document.getElementById('ap-coa-count');if(count)count.textContent='The report viewer could not load. Use the original report link.';}
+  finally{button.disabled=false;}
+ });
  document.addEventListener('input',e=>{if(e.target.id==='ap-coa-query'){const c=document.getElementById('ap-supplier-references');if(c)render(c,root.AltaStore?.catalog||[]);}});
  document.addEventListener('change',e=>{if(['ap-coa-product','ap-coa-size','ap-coa-supplier','ap-coa-lab'].includes(e.target.id)){const c=document.getElementById('ap-supplier-references');if(c)render(c,root.AltaStore?.catalog||[]);}});
  document.addEventListener('click',e=>{if(e.target.closest('#ap-coa-reset')){for(const id of ['ap-coa-query','ap-coa-product','ap-coa-size','ap-coa-supplier','ap-coa-lab']){const input=document.getElementById(id);if(input)input.value='';}const c=document.getElementById('ap-supplier-references');if(c)render(c,root.AltaStore?.catalog||[]);document.getElementById('ap-coa-query')?.focus();}});

@@ -1,0 +1,57 @@
+{
+  "version": "canadian-regular-pricing-2026-12-09-v1",
+  "review_date": "2026-12-09",
+  "review_timezone": "America/Toronto",
+  "supersedes_rows_in": "canadian-regular-pricing-2026-12-v1",
+  "canonical_currency": "USD",
+  "display_target_currency": "CAD",
+  "reference_fx": {
+    "rate_cad_per_usd": 1.4238,
+    "rate_date": "2026-12-09",
+    "source": "ECB reference currencies via Frankfurter",
+    "source_url": "https://api.frankfurter.dev/v2/providers/ecb/rates?base=usd&quotes=cad"
+  },
+  "scope": "Only the two exact variants below override the December 8 review. Every other regular and bulk-list price remains unchanged. Existing invoice snapshots are not repriced.",
+  "rounding": "Regular USD prices are stored to the cent. CAD display is rounded to cents at the reference rate; live validated FX and exact checkout currency can differ. Bulk discounts are rounded on each line total, so an average per-vial amount can have fractional cents.",
+  "bulk_policy": "The two bulk-list prices are lowered with retail so bulk remains less expensive per vial. Existing 50% at 10 units and 60% at 50 units per compound, including mixed strengths, remain unchanged.",
+  "decisions": "Commercial price targets informed by public single-vial listings. They do not establish identical products, laboratory quality, supplier availability or guaranteed profit. Promotions, coupons, shipping and taxes are excluded from the competitor observations.",
+  "changes": [
+    {
+      "id": "tirzepatide",
+      "size": "10mg",
+      "previous_regular_usd_cents": 4137,
+      "regular_usd_cents": 3160,
+      "target_cad_cents": 4499,
+      "reference_display_cad_cents": 4499,
+      "previous_bulk_list_usd_cents": 7495,
+      "bulk_list_usd_cents": 5620,
+      "basis": "exact_size_market_review_with_bulk_adjustment",
+      "competitor_observation": {
+        "supplier": "VPeptide",
+        "product": "Tirzepatide 10 mg single vial",
+        "regular_price_cad_cents": 4499,
+        "checked_on": "2026-12-09",
+        "source_url": "https://vpeptide.com/product/tirzepatide-10mg-canada/"
+      }
+    },
+    {
+      "id": "ghk-cu",
+      "size": "50mg",
+      "previous_regular_usd_cents": 2735,
+      "regular_usd_cents": 2107,
+      "target_cad_cents": 3000,
+      "reference_display_cad_cents": 3000,
+      "previous_bulk_list_usd_cents": 4495,
+      "bulk_list_usd_cents": 3512,
+      "basis": "exact_size_market_review_with_bulk_adjustment",
+      "competitor_observation": {
+        "supplier": "Growth Guys Canada",
+        "product": "GHK-Cu 50mg single vial",
+        "regular_price_cad_cents": 3000,
+        "checked_on": "2026-12-09",
+        "source_url": "https://growthguys.com/shop/ghk-cu-70mg/",
+        "scope_note": "The page heading and vial description state 50mg despite the older 70mg URL slug. Conflicting stock text prevents an availability claim."
+      }
+    }
+  ]
+}

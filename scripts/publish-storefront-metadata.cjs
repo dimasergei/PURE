@@ -9,6 +9,7 @@ const {buildQueries} = require('../restore-query-build.cjs');
 const {buildTrybe} = require('../trybe-build.cjs');
 const {buildLocalPresence} = require('./local-presence-build.cjs');
 const {buildResearchGuides} = require('./research-guides-build.cjs');
+const {buildCollections} = require('./catalog-collections-build.cjs');
 const {JSDOM} = require('jsdom');
 const catalog = require('../lib/catalog.json');
 const pricing = require('../display-pricing.js');
@@ -121,6 +122,48 @@ function publishCatalogDirectory(out) {
   dom.window.close();
 }
 
+function publishPublicAnalytics(out, indexedRoutes, env = process.env) {
+  const privateRoute = /^\/(?:track-order|account|my-account|admin|api|pay|invoice|checkout)(?:[-/.]|$)/;
+  const publicPaths = [...new Set([...indexedRoutes, '/privacy-policy'].map(route => {
+    const normalized = route.replace(/\/+$/, '').replace(/\.html$/, '') || '/';
+    return normalized === '/index' ? '/' : normalized;
+  }).filter(route => !privateRoute.test(route)))].sort();
+  const googleAnalyticsId = env.GOOGLE_ANALYTICS_MEASUREMENT_ID?.trim() || '';
+  if (googleAnalyticsId && !/^G-[A-Z0-9]+$/.test(googleAnalyticsId)) {
+    throw Error('GOOGLE_ANALYTICS_MEASUREMENT_ID must be a GA4 web measurement ID (G-…).');
+  }
+  const source = fs.readFileSync(path.join(__dirname, '..', 'marketing-analytics.js'), 'utf8');
+  for (const marker of ['/* PUBLIC_PATHS */ []', '/* GA4_MEASUREMENT_ID */ null']) {
+    if (!source.includes(marker)) throw Error('Missing public analytics build marker: ' + marker);
+  }
+  const loader = source
+    .replace('/* PUBLIC_PATHS */ []', JSON.stringify(publicPaths))
+    .replace('/* GA4_MEASUREMENT_ID */ null', JSON.stringify(googleAnalyticsId || null));
+  const files = publicPaths.map(route => {
+    const file = path.join(out, route === '/' ? 'index.html' : route.slice(1) + '.html');
+    const fallback = path.join(out, route.slice(1), 'index.html');
+    if (fs.existsSync(file)) return file;
+    if (fs.existsSync(fallback)) return fallback;
+    throw Error('Public marketing page missing: ' + route);
+  });
+  fs.writeFileSync(path.join(out, 'marketing-analytics.js'), loader);
+  for (const file of files) {
+    const html = fs.readFileSync(file, 'utf8');
+    let found = false;
+    let updated = html.replace(/<script\b[^>]*\bsrc=["']\/marketing-analytics\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>/gi, tag => {
+      if (found) return '';
+      found = true;
+      return tag;
+    });
+    if (!found) {
+      if (!/<\/head>/i.test(updated)) throw Error('Public marketing page has no head: ' + file);
+      updated = updated.replace(/<\/head>/i, '<script defer src="/marketing-analytics.js"></script></head>');
+    }
+    if (updated !== html) fs.writeFileSync(file, updated);
+  }
+  return publicPaths;
+}
+
 async function publish(out = path.resolve('public-build')) {
   // Use the same verified facts in public documents and serverless form/search handlers.
   fs.writeFileSync(path.resolve('lib/public-site-facts.json'), JSON.stringify(site) + '\n');
@@ -136,7 +179,9 @@ async function publish(out = path.resolve('public-build')) {
   await buildAddedPages(out, site);
   buildLocalPresence(out, site);
   buildResearchGuides(out, site);
-  await buildHeadSEO(out, site);
+  buildCollections(out, site);
+  const indexedRoutes = await buildHeadSEO(out, site);
+  publishPublicAnalytics(out, indexedRoutes);
   buildTrybe(out);
   await buildQueries(out, site);
   publishCatalogDirectory(out);
@@ -147,4 +192,4 @@ if (require.main === module) publish().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });
-module.exports = {publish, appendVialPriceComparison};
+module.exports = {publish, appendVialPriceComparison, publishPublicAnalytics};
