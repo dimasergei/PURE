@@ -77,7 +77,7 @@ The [canonical-page table](us-ca-evidence/canonical-pages.csv) includes source t
 
 Two independently installed, pristine checkouts at `7fcb84b` completed the full build and postbuild on Node 22.24.0. Both produced the same 1,510 public files by relative filename and byte content. The routing configuration, release manifest, server-side catalog shell and published site facts also matched. The SHA-256 of the sorted filename-to-content-hash map for all 1,514 files was `bee169a5ad5b2015e14c794c3144e2941f26b8b85a87208e4f141377c9286035`. The structural verifier reported 980 referenced assets, 51,919 internal links and zero errors. The regenerated files are tracked in `cc3b067`.
 
-The cart recommendation currency label was the last storefront code change. Its new fingerprint affected six public page dependencies and six nonindexable paths. Both submitted sample records and all regional product documents remained byte-identical to the full 336-page browser crawl. [Mobile before-and-after screenshots](mobile-journeys/README.md)
+The cart recommendation currency label was the last storefront code change. Its new fingerprint affected six public page dependencies and six nonindexable paths. The supplier report library and all 168 regional product documents remained byte-identical to the version used for the full 336-page browser crawl. [Mobile before-and-after screenshots](mobile-journeys/README.md)
 
 ## Functional test coverage
 
