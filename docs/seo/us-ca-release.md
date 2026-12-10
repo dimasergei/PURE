@@ -26,6 +26,27 @@ Three priority guides now lead through distinct analytical examples with issuer 
 
 The 46 new canonicals are the US buying guide and 45 Canadian product pages. The four earlier English/French locale relationships remain reciprocal. The buying group now includes US English, Canadian English and Canadian French. The Canadian product counterparts add 45 US/Canadian pairs. Shared pages and locale variants are listed in the [route map](market-locales.md). Each of the four proposed Google device/market lists has 29 distinct phrases. The mapping file assigns a destination, family and observed or unknown position to all 116 rows. [Keyword mapping](position-tracking/owners.csv) · [Search review plan](search-review.md)
 
+## Crawl and price verification
+
+| Isolated HTTP and source checks | Reference | Candidate |
+| --- | ---: | ---: |
+| Self-canonical HTTP 200s | 290 / 290 | 336 / 336 |
+| First-party HTTP URLs checked | 1,345 | 1,475 |
+| Internal link pairs | 16,608 | 20,216 |
+| Fragment targets / assets | 1,076 / 516 | 1,186 / 517 |
+| Localized URLs with reciprocal HTML and sitemap alternates | 8 | 99 |
+| Maximum click depth from home | 4 | 3 |
+| HTTP crawl errors | 0 | 0 |
+| US English / Canadian English / Canadian French | 0 / 280 / 4, plus 6 generic English | 246 / 86 / 4 |
+| Titles mentioning Canada, Canadian or CAD | 75 | 63 |
+| Shop source HTML bytes / visible main-content words | 114,184 / 1,200 | 115,206 / 1,199 |
+
+The crawler checked all 219 literal redirect rules in both releases. All 336 candidate canonicals have structured data and revalidating HTML. On the dispatch guide, the WebPage identifies its breadcrumb and links reciprocally to the Article. The size-specific CJC-1295 DAC URL remains outside the sitemap and returns noindex with the appropriate regional base canonical. The tracking and account pages remain private; the former finished-cosmetics collection returns 404.
+
+The COA-reading, purity-and-identity, and traceability guides are respectively one, two and one clicks from home. Their distinct main-content inbound source counts grew from 71, 22 and 18 to 116, 27 and 22. All three are linked from the COA library, testing-process page, a relevant product and the public resource index. The source and rendered versions use the new examples. The sitemap review dates for edited guides match visible and structured dates.
+
+The 27 storefront/API checks, 14 US/Canadian retail and volume estimates and the retired-item rejection produced the same results on both offline builds. The 54-scenario settlement comparison matched byte for byte. Baseline and candidate covered trusted and missing geo, display preferences, different shipping addresses, payment method choices and post-discount thresholds. The production baseline also received 27 read-only GET checks. All quote and checkout interactions used isolated fixtures.
+
 ## Owner review and rollback
 
 After an independently approved production release, inspect the sitemap against all 336 canonicals within the available crawl quota. Compare the declared and Google-selected canonical and last crawl for the three priority guides, a collection, each market version of a product and the three buying guides. Collect complete 28-day market/device windows and available field vitals. Item-level Merchant diagnostics require an authorized private item-by-market export. The two flagged referring pages require manual contextual review. [30/60/90-day owner checklist](search-review.md) · [Consent and aggregate funnel](aggregate-measurement.md)
