@@ -42,11 +42,10 @@ function prepareOffer(document, product, currency, context, origin) {
       if (context.byId.has(id)) link.setAttribute('href', '/ca' + href);
     }
   }
-  const row = document.createElement('p');
+  const row = document.createElement('nav');
   row.className = 'pure-offer-markets';
-  row.append('Regional prices ');
-  ['USD','CAD'].forEach((code,index) => {
-    if(index)row.append(' · ');
+  row.setAttribute('aria-label', 'Regional prices');
+  ['USD','CAD'].forEach(code => {
     const link = document.createElement('a');
     link.dataset.marketOffer=code;
     link.textContent = code==='CAD'?'Canada (CAD)':'United States (USD)';

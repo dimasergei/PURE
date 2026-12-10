@@ -72,7 +72,7 @@ function publishMarket(document, route, indexableRoutes) {
   main.querySelector('.pure-market-guides')?.remove();
   const french = route === frGuide;
   const nav = document.createElement('nav');
-  nav.className = 'ed-crumbs pure-market-guides';
+  nav.className = 'pure-market-guides';
   nav.setAttribute('aria-label', french ? 'Guides d’achat par pays' : 'Buying guides by destination');
   const guides = [[usGuide, french ? 'États-Unis (anglais)' : 'US buying guide'], [caGuide, french ? 'Canada (anglais)' : 'Canadian buying guide'], [frGuide, 'Guide canadien en français']];
   for (const [path, label] of guides.filter(([path]) => path !== route)) {
@@ -81,7 +81,6 @@ function publishMarket(document, route, indexableRoutes) {
     link.textContent = label;
     link.hreflang = languageForRoute(path);
     if (path === frGuide) link.lang = 'fr-CA';
-    if (nav.children.length) nav.append(' · ');
     nav.append(link);
   }
   const intro = main.querySelector('.shop-intro,.ed-hero,.pure-policy-intro');

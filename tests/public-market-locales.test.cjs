@@ -126,6 +126,25 @@ test('shared market links are crawlable and the US guide explains cross-border r
   assert.doesNotMatch(llms, /\]\(https:\/\/getpurelabs\.com\/(?:checkout|account|track-order|collections\/finished-cosmetics)|\?size=/);
 });
 
+test('market choices are ordinary keyboard-accessible links in named navigation landmarks', () => {
+  const {prepareOffer} = require('../redesign/integration/regional-offers.cjs');
+  const fixture = new JSDOM('<main><p class="retail-currency">CAD</p></main>');
+  try {
+    const doc = fixture.window.document;
+    prepareOffer(doc, {id:'bpc-157'}, 'CAD', {}, origin);
+    const nav = doc.querySelector('nav[aria-label="Regional prices"]');
+    assert.deepEqual([...nav.querySelectorAll('a')].map(el => el.textContent), ['United States (USD)', 'Canada (CAD)']);
+    assert.equal(nav.querySelector('[aria-current="page"]').dataset.marketOffer, 'CAD');
+    assert.equal(nav.querySelectorAll('[aria-current="page"]').length, 1);
+  } finally { fixture.window.close(); }
+  const guide = new JSDOM('<main><header class="ed-hero"></header></main>');
+  try {
+    publishMarket(guide.window.document, usGuide, new Set(Object.values(buyingGuides)));
+    const nav = guide.window.document.querySelector('nav[aria-label="Buying guides by destination"]');
+    assert.deepEqual([...nav.querySelectorAll('a[href]')].map(el => el.getAttribute('href')), [caGuide, frGuide]);
+  } finally { guide.window.close(); }
+});
+
 test('translating an account control preserves the document’s published language, title and heading', () => {
   for (const lang of ['en-US','en-CA','fr-CA']) {
     const dom = new JSDOM('<html lang="' + lang + '" data-public-language="' + lang + '"><head><title>Original title</title></head><body><h1>Original heading</h1><button data-i18n="catalog">Catalog</button></body></html>', {url: origin, runScripts: 'outside-only'});
