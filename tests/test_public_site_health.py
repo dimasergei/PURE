@@ -46,6 +46,28 @@ class PublicSiteHealthTests(unittest.TestCase):
         codes = {issue['code'] for issue in report['issues']}
         self.assertTrue({'canonical_mismatch','noindex_in_sitemap','invalid_schema_json','missing_image_alt','public_resource_unavailable','public_variant_redirect','missing_page_status'} <= codes)
 
+    def test_only_document_head_titles_count(self):
+        diagram = '<svg role="img" aria-labelledby="trace-title"><title id="trace-title">Chromatogram</title></svg>'
+        for head, titles, valid in [
+            ('<title>Peptide report</title>', ['Peptide report'], True),
+            ('', [], False),
+            ('<title> </title>', [''], False),
+            ('<title>Peptide report</title><title>Duplicate</title>', ['Peptide report', 'Duplicate'], False),
+        ]:
+            with self.subTest(head=head):
+                source = ('<html><head><template><title>Template</title></template>' + head +
+                          '<meta name="description" content="Documentation">' +
+                          '<link rel="canonical" href="' + health.ORIGIN + '/"></head>' +
+                          '<body><h1>Report</h1>' + diagram + '</body></html>')
+                fetcher, _ = self.fixture(page=source)
+                report = health.run(fetcher, workers=1)
+                self.assertEqual(report['pages'][0]['title'], titles)
+                self.assertEqual('title_count' not in {issue['code'] for issue in report['issues']}, valid)
+
+    def test_implied_head_ends_before_body_elements_or_text(self):
+        self.assertEqual(health.Page('<title>Report</title><main><title>Body</title></main>').titles, ['Report'])
+        self.assertEqual(health.Page('Body text<title>Body</title>').titles, [])
+
     def test_robots_sitewide_block_is_detected(self):
         fetcher, calls = self.fixture(robots='User-agent: *\nDisallow: /\nSitemap: ' + health.ORIGIN + '/sitemap.xml\n')
         report = health.run(fetcher, workers=1)

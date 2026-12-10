@@ -65,13 +65,23 @@ class Page(HTMLParser):
         self.titles, self.h1, self.descriptions, self.canonicals, self.robots = [], [], [], [], []
         self.links, self.images, self.assets, self.schema_errors = [], [], [], []
         self._title = self._h1 = self._schema = None
+        # HTML permits omitted head tags. A body element or body text ends the
+        # implicit head, and a title inside template content is not document metadata.
+        self._in_head = True
+        self._head_containers = []
         self.feed(source)
         self.close()
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
-        if tag == 'title': self._title = []
-        elif tag == 'h1': self._h1 = []
+        if self._in_head:
+            if tag in ('title', 'script', 'style', 'template', 'noscript', 'noframes'):
+                if tag == 'title' and not self._head_containers:
+                    self._title = []
+                self._head_containers.append(tag)
+            elif not self._head_containers and tag not in ('html', 'head', 'base', 'basefont', 'bgsound', 'link', 'meta'):
+                self._in_head = False
+        if tag == 'h1': self._h1 = []
         elif tag == 'meta':
             name = values.get('name', '').lower()
             if name == 'description': self.descriptions.append(values.get('content', ''))
@@ -89,11 +99,18 @@ class Page(HTMLParser):
             if values.get('type', '').lower() == 'application/ld+json': self._schema = []
 
     def handle_data(self, data):
+        if self._in_head and not self._head_containers and data.strip():
+            self._in_head = False
         if self._title is not None: self._title.append(data)
         if self._h1 is not None: self._h1.append(data)
         if self._schema is not None: self._schema.append(data)
 
     def handle_endtag(self, tag):
+        if self._in_head:
+            if self._head_containers and tag == self._head_containers[-1]:
+                self._head_containers.pop()
+            elif not self._head_containers and tag in ('head', 'body', 'html'):
+                self._in_head = False
         if tag == 'title' and self._title is not None:
             self.titles.append(' '.join(''.join(self._title).split())); self._title = None
         elif tag == 'h1' and self._h1 is not None:
