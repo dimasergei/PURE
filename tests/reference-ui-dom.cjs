@@ -68,12 +68,7 @@ async function assertIntegratedHomepage(html){
   };
   const scripts=[...d.querySelectorAll('script[src]')];
   const ordered=[...scripts.filter(script=>!script.defer&&!script.async),...scripts.filter(script=>script.defer||script.async)];
-  assert.equal(d.querySelectorAll('#sa-dynamic-optimization').length,1);
-  const otto=d.head.querySelector('script#sa-dynamic-optimization');
-  assert.equal(otto.dataset.uuid,'6bcb40f9-e8ad-46dc-99ce-cb5aa4db21b1');
-  assert.equal(otto.src,'https://dashboard.searchatlas.com/scripts/dynamic_optimization.js');
   for(const script of ordered){
-   if(script===otto)continue;
    const url=new URL(script.src,w.location.href);assert.equal(url.origin,w.location.origin,'homepage scripts are local');
    vm.runInContext(read('public-build'+url.pathname),dom.getInternalVMContext(),{filename:url.pathname});
   }

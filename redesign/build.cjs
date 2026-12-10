@@ -36,7 +36,6 @@ function addScript(doc,src,{defer=true}={}) {
 }
 function addCss(doc,href) { if([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.getAttribute('href')===href))return; const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link); }
 function stripDesignAssets(doc) {
-  doc.head.querySelector('script#sa-dynamic-optimization')?.remove();
   // Operational documents may already contain a previous design build. Replace
   // this layer as a unit so native handlers run once after repeated builds.
   for (const node of doc.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
@@ -300,9 +299,8 @@ async function build() {
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
     const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
-    const html = '<!doctype html>\n' + document.documentElement.outerHTML.replace('</head>', '<script nowprocket nitro-exclude type="text/javascript" id="sa-dynamic-optimization" data-uuid="6bcb40f9-e8ad-46dc-99ce-cb5aa4db21b1" src="https://dashboard.searchatlas.com/scripts/dynamic_optimization.js"></script></head>') + '\n';
-    if(operational){if(!nativeOutput.has(target)){write(target,html);nativeOutput.add(target);}}
-    else {write(target,html);rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
+    if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
+    else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
     records.push({...pageRecord(route,document,{indexable:eligible,canonical}),kind:row.kind||'WebPage',owner:operational?'native':'integrated',sourcePackage:manifest.some(page=>page.clean===route)});
     dom.window.close();
   }
