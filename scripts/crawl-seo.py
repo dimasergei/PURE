@@ -83,6 +83,7 @@ class Reader:
         self.origins = {origin, canonical}
         self.failures = []
         self.meta = {}
+        self.last_modified = {}
 
     def internal(self, url):
         return origin_of(url) in self.origins
@@ -176,6 +177,18 @@ def read_sitemaps(reader, robots):
             route = path_of(location)
             if route in pages:
                 reader.issue('sitemap-duplicate', route)
+            last_modified = entry.findtext(SITEMAP_NS + 'lastmod')
+            if last_modified is not None:
+                try:
+                    value = last_modified.strip()
+                    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}(?:T.+)?', value):
+                        raise ValueError('Invalid sitemap date')
+                    when = datetime.datetime.fromisoformat(value.replace('Z', '+00:00'))
+                    if when.date() > datetime.datetime.now(datetime.timezone.utc).date():
+                        raise ValueError('Future sitemap date')
+                    reader.last_modified[route] = value
+                except ValueError:
+                    reader.issue('sitemap-lastmod-invalid', route, last_modified)
             pages[route] = {(node.get('hreflang'), node.get('href')) for node in entry.findall(LANG_NS + 'link') if node.get('rel') == 'alternate'}
     return pages, sorted(seen)
 
@@ -295,6 +308,20 @@ def extract(reader, path, body, indexable):
     summary['embeddedReportSheets'] = len(report_images)
     ids = set(document.xpath('//*[@id]/@id|//a[@name]/@name'))
     if indexable:
+        duplicates = [value for value, count in collections.Counter(document.xpath('//*[@id and not(ancestor::template)]/@id')).items() if count > 1]
+        if duplicates:
+            reader.issue('duplicate-dom-ids', path, sorted(duplicates))
+        social = {}
+        for field in ('og:locale', 'og:title', 'og:description', 'og:url', 'og:image', 'twitter:title', 'twitter:description', 'twitter:image'):
+            values = document.xpath('//head/meta[@name=$key or @property=$key]/@content', key=field)
+            if len(values) != 1 or not values[0].strip():
+                reader.issue('missing-or-duplicate-social', path, field)
+            social[field] = values[0].strip() if values else ''
+        summary['social'] = social
+        if social['og:url'] != reader.canonical + path:
+            reader.issue('social-canonical', path, social['og:url'])
+        if '-' in (summary['lang'] or '') and summary['lang'].replace('-', '_').lower() != social['og:locale'].lower():
+            reader.issue('social-locale-mismatch', path, social['og:locale'])
         titles = document.xpath('//head/title')
         desc = document.xpath('//meta[@name="description"]/@content')
         headings = document.xpath('//h1')
@@ -302,6 +329,12 @@ def extract(reader, path, body, indexable):
             summary[name] = clean(values[0]) if values else ''
             if len(values) != 1 or not summary[name]:
                 reader.issue(name + '-missing-or-multiple', path, len(values))
+        for name in ('og:title', 'twitter:title'):
+            if clean(social[name]) != summary['title']:
+                reader.issue('social-title-mismatch', path, name)
+        for name in ('og:description', 'twitter:description'):
+            if clean(social[name]) != summary['description']:
+                reader.issue('social-description-mismatch', path, name)
         main = document.xpath('//main')
         if len(main) != 1:
             reader.issue('main-missing-or-multiple', path, len(main))
@@ -331,6 +364,23 @@ def depth_from_home(graph):
     return depth
 
 
+def static_redirects(routing):
+    """Literal first-party rules can be verified against their actual HTTP first hop."""
+    if not routing:
+        return {}
+    redirects = {}
+    for rule in json.loads(routing.read_text()).get('redirects', []):
+        source, destination = rule['source'], rule['destination']
+        if not source.startswith('/') or not destination.startswith('/'):
+            continue
+        if any(c in source + destination for c in (':', '*', '(', ')')) or PRIVATE.match(source) or PRIVATE.match(destination):
+            continue
+        if rule.get('has') or rule.get('missing'):
+            continue
+        redirects[source] = (destination, rule.get('statusCode', 308 if rule.get('permanent') else 307))
+    return redirects
+
+
 def run(args):
     reader = Reader(args.origin.rstrip('/'), args.canonical_origin.rstrip('/'), args.workers)
     _, robots_meta, robot_data = reader.get('/robots.txt')
@@ -346,7 +396,8 @@ def run(args):
         for link in re.findall(r'\]\((https?://[^)]+)\)', text.decode()):
             if not reader.internal(link) or (path_of(link) not in sitemap and path_of(link) not in {'/research-guides.xml', '/sitemap.xml'}):
                 reader.issue('llms-noncanonical-link', '/llms.txt', link)
-    pending = set(sitemap) | CONTROLS | REDIRECT_PROBES
+    aliases = static_redirects(args.routing)
+    pending = set(sitemap) | CONTROLS | REDIRECT_PROBES | set(aliases)
     seen, blocked, external = set(), set(), set()
     pages, graph, ids = {}, {}, {}
     anchors = collections.defaultdict(set)
@@ -362,6 +413,11 @@ def run(args):
         next_pages = set()
         for path, meta, body in reader.batch(eligible):
             status = meta['status']
+            if path in aliases:
+                target, expected_status = aliases[path]
+                hops = meta['redirects']
+                if not hops or hops[0]['status'] != expected_status or path_of(hops[0]['target']) != target:
+                    reader.issue('declared-redirect-mismatch', path, target)
             if path == '/collections/finished-cosmetics':
                 if status not in (404, 410):
                     reader.issue('retired-page-status', path, status)
@@ -429,6 +485,8 @@ def run(args):
                 reader.issue('duplicate-' + key, routes[0], routes)
     depth = depth_from_home(graph)
     for route in sitemap:
+        if route in pages:
+            pages[route]['homeClickDepth'] = depth.get(route)
         if route not in depth:
             reader.issue('orphan', route)
     completed = set()
@@ -452,13 +510,13 @@ def run(args):
                'assetUrlsChecked': len(assets), 'linkedDocumentUrls': len(annexes), 'externalReferenceUrlsInventoried': len(external),
                'internalLinkPairs': sum(map(len, graph.values())), 'fragmentTargets': len(anchors),
                'redirectedLinkDestinations': sorted({target for links in graph.values() for target in links if reader.meta.get(target, {}).get('redirects')}),
-               'redirectProbeCount': len(REDIRECT_PROBES),
+               'redirectProbeCount': len(REDIRECT_PROBES), 'declaredRedirectsChecked': len(aliases),
                'linkedReportSheetOccurrences': sum(pages.get(u, {}).get('linkedReportSheets', 0) for u in sitemap),
                'embeddedReportSheetOccurrences': sum(pages.get(u, {}).get('embeddedReportSheets', 0) for u in sitemap), 'homepageClickDepth': dict(sorted(collections.Counter(depth[u] for u in sitemap if u in depth).items())),
                'hreflangHtmlPages': sum(bool(pages.get(u, {}).get('alternates')) for u in sitemap), 'hreflangSitemapPages': sum(map(bool, sitemap.values())),
                'errorsByCode': counts}
     report = {'timestampUTC': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'origin': reader.origin, 'canonicalOrigin': reader.canonical,
-              'summary': summary, 'sitemaps': sitemap_files, 'robots': robot_data.decode('utf-8', 'replace'), 'issues': reader.failures,
+              'summary': summary, 'sitemaps': sitemap_files, 'sitemapLastModified': reader.last_modified, 'robots': robot_data.decode('utf-8', 'replace'), 'issues': reader.failures,
               'pages': pages, 'http': reader.meta, 'assets': {k: sorted(v) for k, v in assets.items()}, 'linkedDocuments': {k: sorted(v) for k, v in annexes.items()},
               'blocked': sorted(blocked), 'externalReferences': sorted(external), 'externalAssets': sorted(external_assets), 'links': graph}
     args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -471,6 +529,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('origin')
     parser.add_argument('--canonical-origin', default='https://getpurelabs.com')
+    parser.add_argument('--routing', type=Path, help='Check all public literal redirects from this built vercel.json')
     parser.add_argument('--workers', type=int, choices=range(1, 25), default=7)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--strict', action='store_true')

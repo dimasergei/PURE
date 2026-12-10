@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from playwright.async_api import async_playwright
 
@@ -88,7 +88,14 @@ INSPECT = """() => {
     const box = el => el.getBoundingClientRect();
     const visible = el => box(el).width > 0 && box(el).height > 0 && getComputedStyle(el).visibility !== 'hidden';
     const main = document.querySelector('main');
+    const seen = new Set();
+    const duplicateIds = [];
+    for (const el of document.querySelectorAll('[id]')) {
+        if (seen.has(el.id)) duplicateIds.push(el.id);
+        seen.add(el.id);
+    }
     return {
+        duplicateIds,
         meta: {
             title: select('head title', text), h1: select('h1', text),
             canonical: select('head link[rel~="canonical" i]', attr('href')),
@@ -264,7 +271,13 @@ async def inspect_page(ctx, base, canonical, path, semaphore):
             stage = "metadata comparison"
             parser = Metadata()
             parser.feed((await response.body()).decode("utf-8", errors="replace"))
+            # Locale.ready resolves after the country hint and any required FX request.
+            # Compare the hydrated page after those asynchronous adjustments as well as load.
+            await asyncio.wait_for(page.evaluate("async () => { await window.AltaLocale?.ready; }"), timeout=15)
             snapshot = await page.evaluate(INSPECT)
+            if snapshot["duplicateIds"]:
+                row["errors"].append("duplicate DOM IDs")
+                row["duplicateIds"] = snapshot["duplicateIds"]
             meta = snapshot["meta"]
             row["changed"] = [key for key, values in parser.values.items() if values != meta[key]]
             if row["changed"]:
@@ -351,7 +364,7 @@ async def crawl(args):
             is_mobile=True,
             has_touch=True,
             user_agent=profile["user_agent"],
-            locale="en-CA",
+            locale=args.locale,
             service_workers="block",
             storage_state=args.state,
             extra_http_headers={"DNT": "1", "Sec-GPC": "1"},
@@ -367,6 +380,11 @@ async def crawl(args):
                 return await route.abort("blockedbyclient")
             if route.request.method not in ("GET", "HEAD", "OPTIONS"):
                 return await route.abort("blockedbyclient")
+            url = urlsplit(route.request.url)
+            if args.delay_data_ms and origin_of(route.request.url) == base and (
+                "/catalog-data." in url.path or ("display_locale" in parse_qs(url.query) and url.path == "/api/customer-config")
+            ):
+                await asyncio.sleep(args.delay_data_ms / 1000)
             await route.continue_()
 
         await ctx.route("**/*", only_reads)
@@ -419,6 +437,8 @@ if __name__ == "__main__":
     cli.add_argument("--state", type=Path, help="Optional private Playwright storage state for an authorized protected preview")
     cli.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
     cli.add_argument("--executable", help="System browser path (defaults to Playwright-managed browser)")
+    cli.add_argument("--locale", default="en-CA", help="Browser locale for the release check")
+    cli.add_argument("--delay-data-ms", type=int, choices=range(0, 5001), default=0, metavar="0–5000", help="Delay first-party catalog and locale reads to exercise hydration")
     cli.add_argument("--workers", type=int, choices=range(1, 9), default=4)
     cli.add_argument("--paths", nargs="+", help="Optional sitemap routes for a spot check")
     raise SystemExit(asyncio.run(crawl(cli.parse_args())))
