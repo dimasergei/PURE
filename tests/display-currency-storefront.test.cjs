@@ -98,8 +98,9 @@ for(const country of ['CA','US'])test('automatic '+country+' display refresh pre
   assert.ok(input);input.value='10';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   const before=w.localStorage.getItem('ap-bulk-draft-v2');
   const variant=w.AltaStore.product('bpc-157').variants.find(v=>v.size===input.dataset.bulkSize);
-  const usd=Math.round((variant.bulk_price??variant.price)*100),expected=(currency==='CAD'?pricing.cadCents(usd):usd)*10;
-  const assertBulkPrice=()=>{
+  const usd=Math.round((variant.bulk_price??variant.price)*100);
+  const assertBulkPrice=currency=>{
+   const expected=(currency==='CAD'?pricing.cadCents(usd):usd)*10;
    const price=d.querySelector('.nl-bulk-estimate-total [data-bulk-cents]');
    assert.equal(Number(price.dataset.bulkCents),expected);assert.equal(price.dataset.bulkCurrency,currency);
    assert.equal(price.textContent,new Intl.NumberFormat(currency==='CAD'?'en-CA':'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(expected/100));
@@ -109,12 +110,13 @@ for(const country of ['CA','US'])test('automatic '+country+' display refresh pre
   assert.equal(d.getElementById('ap-bulk-query'),search);assert.equal(search.value,'BPC');
   assert.equal(d.querySelector('[data-bulk-id="bpc-157"]'),input);assert.equal(input.value,'10');
   assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),before);
-  assertBulkPrice();
-  await w.AltaLocale.setCurrency(country==='US'?'CAD':'USD');await settle();
-  assert.equal(w.AltaLocale.effectiveCurrency,currency);
-  assertBulkPrice();
+  assertBulkPrice(currency);
+  const override=currency==='USD'?'CAD':'USD';
+  await w.AltaLocale.setCurrency(override);await settle();
+  assert.equal(w.AltaLocale.effectiveCurrency,override);
+  assertBulkPrice(override);
   assert.equal(input.value,'10');assert.equal(w.localStorage.getItem('ap-bulk-draft-v2'),before);
-  assert.doesNotMatch(d.querySelector('.nl-bulk-estimate-total').textContent,/CAD|≈/);
+  assert.equal(w.AltaLocale.preference,'manual');
  }finally{await f.close();}
 });
 
@@ -157,9 +159,11 @@ for(const country of ['CA','US'])test('homepage preserves the fixed CAD shipping
   await w.AltaLocale.setCurrency('auto');await settle();
   assert.equal(threshold.textContent,expected);
   assert.doesNotMatch(trust.textContent,/≈|US shipping|CA\$|C\$/);
-  await w.AltaLocale.setCurrency(country==='US'?'CAD':'USD');await settle();
-  assert.equal(w.AltaLocale.effectiveCurrency,currency);
-  assert.equal(threshold.textContent,expected);
+  const override=currency==='USD'?'CAD':'USD';
+  await w.AltaLocale.setCurrency(override);await settle();
+  assert.equal(w.AltaLocale.effectiveCurrency,override);
+  assert.equal(threshold.textContent,override==='CAD'?'$149':'$104.65');
+  assert.equal(trust.querySelector('[data-display-currency="code"]').textContent,override);
   assert.equal(threshold.dataset.cadCents,String(cadCents));
  }finally{await f.close();}
 });

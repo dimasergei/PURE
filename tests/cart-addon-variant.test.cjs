@@ -80,17 +80,23 @@ for(const [description,options] of [
  assert.equal(f.root.querySelector('[data-action="add"]'),null);
 });
 
-test('default Canadian add-on prices convert the catalog USD basis without changing the item sent to checkout',async t=>{
- const f=fixture(t,{displayCountry:null});
+for (const [displayCountry,display,settlement] of [
+ ['US','USD','USD'], ['CA','CAD','CAD'], [null,'USD','CAD']
+])test('optional supply prices and payable quote remain separate for '+(displayCountry||'unknown')+' visits',async t=>{
+ const f=fixture(t,{displayCountry});
  await f.render();
  const panel=f.root.querySelector('[data-nlc-add-on]');
- assert.match(panel.textContent,/Reconstitution SolutionExtra 3 mL vial \$21\.29/);
- assert.match(panel.textContent,/Extra 10 mL vial \$31\.25/);
- assert.doesNotMatch(panel.textContent,/CA\$|USD/);
- assert.equal(solution.variants[0].price,14.95);assert.equal(largerSolution.variants[0].price,21.95);
+ for(const product of [solution,largerSolution]){
+  const variant=product.variants[0],cents=Math.round(variant.price*100);
+  const expected=pricing.formatUsdCents(cents,{currency:display});
+  assert.ok(panel.textContent.includes('Extra '+variant.size+' vial '+expected));
+  assert.ok(panel.querySelector('[data-action="add"][data-id="'+product.id+'"][data-size="'+variant.size+'"]'));
+ }
+ assert.equal(solution.variants[0].price,14.95);
+ assert.equal(largerSolution.variants[0].price,21.95);
  assert.deepEqual(f.requests[0].items,[{id:'compound',size:'5mg',qty:1}]);
- assert.equal(f.requests[0].country,'CA');
+ assert.equal(f.requests[0].country,displayCountry==='US'?'US':'CA');
  const total=f.root.querySelector('.nlc-proceed [data-cart-quote-currency]');
- assert.equal(total.dataset.cartQuoteCurrency,'CAD');
- assert.equal(total.textContent,'$83.14','the native CAD quote is shown once, without another FX conversion');
+ assert.equal(total.dataset.cartQuoteCurrency,settlement);
+ assert.equal(total.textContent,settlement==='CAD'?'$83.14':'$61.95','quote payable amount is never reconverted');
 });
