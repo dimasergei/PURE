@@ -303,7 +303,7 @@
    for(const x of fees)counts.push([x.label,x.amount_cents]);
    if(!p&&ships&&!fees.length)counts.push(['Shipping and add-ons',ships]);
    if(p?.tax_cents)counts.push(['Tax',p.tax_cents]);
-   counts.push([displayCurrency()==='USD'?'Total (USD)':'Total',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
+   counts.push(['Total ('+displayCurrency()+')',p?.total_cents??(subtotal-savings-cryptoSavings+ships)]);
    return counts;
   }
   function wireDisclosures(scope){

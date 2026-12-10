@@ -46,8 +46,8 @@ test('guest checkout takes an email, reprices and saves before an exact-origin c
  assert.equal(root.querySelector('.nlx-heading a').pathname,'/account/login');
  assert.equal(root.querySelector('[name=country]').value,'CA');
  assert.equal(root.querySelector('[data-nlx-cad-estimate]'),null);
- assert.match(root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$88\.20.*Total\$100\.80/);
- assert.doesNotMatch(root.querySelector('[data-nlx-totals]').textContent,/USD|CAD|CA\$|Estimated/);
+ assert.match(root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$88\.20.*Total \(CAD\)\$100\.80/);
+ assert.doesNotMatch(root.querySelector('[data-nlx-totals]').textContent,/USD|CA\$|Estimated/);
  assert.equal(root.querySelector('[data-nlx-quote-note]').textContent,'');
  assert.equal(root.querySelector('[data-nlx-points]').hidden,true);
  assert.equal(w.localStorage.getItem('ap-checkout-coupon'),null);
@@ -171,7 +171,7 @@ test('Canadian guests place a network-specific USD order without card collection
  w.fetch=async(url,init)=>{
   const body=init.body&&JSON.parse(init.body);
   requests.push({url,init,body});
-  if(url.endsWith('checkout=public'))return response({config,delivery_options,shipping_zones,methods:[card,...networks],guest_methods:[card.id,'polygon','base']});
+  if(url.endsWith('checkout=public'))return response({config:{...config,currency:'CAD'},delivery_options,shipping_zones,methods:[card,...networks],guest_methods:[card.id,'polygon','base']});
   if(body.action==='place')return response({id:body.id,status:'accepted',currency:'USD',total_cents:6885});
   return response(body.method_id==='base'?{...cryptoPreview,...(body.action==='quote'?{quote:'signed-wallet-quote'}:{})}:preview);
  };

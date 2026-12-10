@@ -4,7 +4,6 @@
  const draftKey='pure-member-stack-v1',endpoint='/api/customer-config?research_builder=1';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=c=>window.AltaLocale?.price?window.AltaLocale.price(c,{compact:true,showCode:false}):esc(window.PureDisplayPricing?.formatUsdCents(c)||'—');
- const visitorCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
  const quoteMoney=(c,quote)=>esc(new Intl.NumberFormat(quote.currency==='CAD'?'en-CA':'en-US',{style:'currency',currency:quote.currency,currencyDisplay:quote.currency==='CAD'?'narrowSymbol':'symbol'}).format(c/100));
  const readDraft=()=>{try{const v=JSON.parse(localStorage.getItem(draftKey)||'{}');return Array.isArray(v.lines)?v.lines.slice(0,4).map(x=>({id:x.id,size:x.size,qty:1})):[];}catch{return [];}};
  async function mount(root,options={}){
@@ -22,7 +21,7 @@
   try{await window.AltaLocale?.countryReady;data=await request();}
   catch(error){root.innerHTML='<section class="ap-container nl-builder-loading"><h2>Member Stack</h2><p role="alert">'+esc(error.message)+'</p><a class="ap-button" href="/memberships">View PURE memberships</a></section>';return;}
   const benefit=data.terms?.tier_benefits?.[data.member_plan];
-  if(!benefit||![2000,4000].includes(benefit.discount_bps)||!['standard','express'].includes(benefit.shipping)){
+  if(!['USD','CAD'].includes(data.terms?.currency)||!benefit||![2000,4000].includes(benefit.discount_bps)||!['standard','express'].includes(benefit.shipping)){
    root.innerHTML='<section class="ap-container nl-builder-loading"><h2>Member Stack</h2><p role="alert">Your membership benefits could not be verified. Please refresh.</p></section>';return;
   }
   const discountPercent=benefit.discount_bps/100,shippingName=benefit.shipping==='standard'?'Standard':'Express';
@@ -56,13 +55,13 @@
    root.querySelector('#pure-member-stack-summary').innerHTML='<div class="nl-builder-summary-heading"><h2>Your Member Stack</h2><span class="nl-builder-selected">'+lines.length+' of 4 selected</span></div><div class="nl-builder-slots">'+Array.from({length:4},(_,i)=>{
     const x=lines[i],p=x&&get(x.id);
     return '<div class="nl-builder-slot'+(x?' is-selected':'')+'"><span class="nl-builder-slot-copy">'+(x?'<strong>'+esc(p?.name||x.id)+'</strong><small>'+esc(x.size)+' · Qty 1</small>':'<strong>Choose a compound</strong>')+'</span>'+(x?'<button type="button" data-remove="'+esc(x.id)+'" aria-label="Remove '+esc(p?.name||x.id)+'">×</button>':'')+'</div>';
-   }).join('')+'</div><div class="nl-price-list"><div><span>Product subtotal</span><span>'+summaryMoney(subtotal)+'</span></div><div class="nl-builder-savings"><span>Member Stack savings · '+discountPercent+'%</span><strong>−'+summaryMoney(savings)+'</strong></div><div><span>Reconstitution Solution 3mL</span><span>Included</span></div><div><span>US '+benefit.shipping+' shipping</span><span>Included</span></div><div class="nl-price-total"><span>Stack subtotal</span><strong>'+summaryMoney(amount)+'</strong></div></div>'+(error?'<p class="nl-builder-availability" role="alert">'+esc(error)+'</p>':'')+'<div class="ap-summary-actions"><button type="button" class="ap-button" data-checkout '+(!complete?'disabled':'')+'>'+(lines.length!==4?'Choose '+(4-lines.length)+' more':pending?'Checking prices…':'Checkout Member Stack')+'</button></div><p class="nl-builder-terms">Your member benefit applies to this individual purchase. Final payment is confirmed at checkout. Your PURE membership is the only membership plan.</p><div class="nl-builder-secondary-actions"><button type="button" data-clear '+(!lines.length?'disabled':'')+'>Clear selections</button><a href="/account/membership">Your membership</a></div>';
+   }).join('')+'</div><div class="nl-price-list"><div><span>Product subtotal</span><span>'+summaryMoney(subtotal)+'</span></div><div class="nl-builder-savings"><span>Member Stack savings · '+discountPercent+'%</span><strong>−'+summaryMoney(savings)+'</strong></div><div><span>Reconstitution Solution 3mL</span><span>Included</span></div><div><span>US '+benefit.shipping+' shipping</span><span>Included</span></div><div class="nl-price-total"><span>Stack subtotal'+(quote?' ('+quote.currency+')':'')+'</span><strong>'+summaryMoney(amount)+'</strong></div></div>'+(error?'<p class="nl-builder-availability" role="alert">'+esc(error)+'</p>':'')+'<div class="ap-summary-actions"><button type="button" class="ap-button" data-checkout '+(!complete?'disabled':'')+'>'+(lines.length!==4?'Choose '+(4-lines.length)+' more':pending?'Checking prices…':'Checkout Member Stack')+'</button></div><p class="nl-builder-terms">Your member benefit applies to this individual purchase. Final payment is confirmed at checkout. Your PURE membership is the only membership plan.</p><div class="nl-builder-secondary-actions"><button type="button" data-clear '+(!lines.length?'disabled':'')+'>Clear selections</button><a href="/account/membership">Your membership</a></div>';
   }
   async function refresh(){
    const generation=++serial;pending=lines.length===4;quote=null;error='';renderProducts();renderSummary();if(!pending)return;
    try{const result=await request({action:'quote',mode:'member_stack',items:selection()});
     if(generation!==serial)return;
-    if(result.currency!==visitorCurrency()||!Number.isSafeInteger(result.total_cents)||result.total_cents<=0||!Number.isSafeInteger(result.subtotal_cents)||!Number.isSafeInteger(result.discount_cents)||result.discount_cents<0||result.total_cents!==result.subtotal_cents-result.discount_cents||result.mode!=='member_stack'||result.discount_bps!==benefit.discount_bps||result.shipping_speed!==benefit.shipping||result.member_plan!==data.member_plan)throw Error('Current member pricing could not be confirmed.');
+    if(result.currency!==data.terms.currency||!Number.isSafeInteger(result.total_cents)||result.total_cents<=0||!Number.isSafeInteger(result.subtotal_cents)||!Number.isSafeInteger(result.discount_cents)||result.discount_cents<0||result.total_cents!==result.subtotal_cents-result.discount_cents||result.mode!=='member_stack'||result.discount_bps!==benefit.discount_bps||result.shipping_speed!==benefit.shipping||result.member_plan!==data.member_plan)throw Error('Current member pricing could not be confirmed.');
     quote=result;
    }catch(e){if(generation===serial)error=e.message;}
    finally{if(generation===serial){pending=false;renderSummary();}}

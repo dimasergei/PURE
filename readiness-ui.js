@@ -128,7 +128,7 @@
     if(q.pricing?.coupon_discount_cents>0)rows.push([q.pricing.affiliate_code?'Partner savings':'Coupon savings',-q.pricing.coupon_discount_cents]);
     if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
     const displayCurrency=window.DirectCheckout.displayCurrency(q),cadEstimate=false;
-    rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push([displayCurrency==='USD'?'Total (USD)':'Total',q.total_cents]);
+    rows.push(['Delivery & options',q.shipping_cents]);if(q.tax_cents)rows.push(['Tax',q.tax_cents]);rows.push(['Total ('+displayCurrency+')',q.total_cents]);
     const disclosure=window.DirectCheckout.paymentDisclosure(q,method);
     estimate.innerHTML=rows.map(([label,v],index)=>{const total=index===rows.length-1;return `<div class="dc-total-row"${total&&cadEstimate?' data-dc-cad-estimate':''}><span>${label}</span><strong>${window.DirectCheckout.displayMoney(v,q,{total,method})}</strong></div>`;}).join('')+(disclosure?'<p class="dc-note">'+esc(disclosure)+'</p>':'')+(q.pricing?.discount_source==='coupon_crypto'?'<p class="dc-note">Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.</p>':'')+(interac?'<p class="dc-note">Interac receiving details appear after you place the order. Points and store credit are unavailable for this payment.</p>':currency==='CAD'?'':bulk?'<p class="dc-note">Any selected points or store credit appear in your final total.</p>':'<p class="dc-note">Existing points and store credit are applied when you review the final total.</p>');
     syncDelivery(q);

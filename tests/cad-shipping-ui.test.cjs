@@ -41,14 +41,14 @@ test('cart renders the exact Canadian $149 goal and the final CAD cent without c
 
 test('legacy manual currency events cannot alter native Canadian cart totals',async t=>{
  const f=await cartFixture(t,10000);
- assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00)');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00 CAD)');
  const calls=f.requests.length;
  f.setCurrency('USD');
- assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00)');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00 CAD)');
  assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $9.00 for free standard shipping.');
  assert.equal(f.root.querySelector('.nlc-reward-tip').textContent,'$149.00+ · Free standard shipping');
  f.setCurrency('CAD');
- assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00)');
+ assert.equal(f.root.querySelector('.nlc-proceed').textContent,'Proceed to Checkout ($140.00 CAD)');
  assert.equal(f.requests.length,calls);
  assert.equal(f.w.AltaStore.cart[0].price,100);
  assert.equal(f.w.AltaStore.cart[0].qty,1);

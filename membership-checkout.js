@@ -52,7 +52,7 @@
    function invalidate(){if(savedId)return;revision++;if(busy)return;quote=null;request=null;quotedRevision=null;quotedFingerprint=null;review.replaceChildren();status.textContent='';termPrice();}
    function lock(){busy=true;for(const element of form.elements)element.disabled=true;}
    function unlock(){busy=false;for(const element of form.elements)element.disabled=false;paymentAvailability();termPrice();}
-   function showQuote(){const currency=window.DirectCheckout.displayCurrency(quote),disclosure=window.DirectCheckout.paymentDisclosure(quote);review.innerHTML='<div class="pm-final"><span>Total due'+(currency==='USD'?' · USD':'')+'</span><strong>'+esc(displayMoney(quote.total_cents,quote,{total:true}))+'</strong><p>'+esc(disclosure||'Pay the exact total shown above.')+'</p><button type="button" class="ap-button'+(plan==='elite'?' ap-button-light':'')+'" data-pm-place>Purchase '+esc(tier.name)+'</button></div>';review.querySelector('[data-pm-place]').onclick=place;}
+   function showQuote(){const currency=window.DirectCheckout.displayCurrency(quote),disclosure=window.DirectCheckout.paymentDisclosure(quote);review.innerHTML='<div class="pm-final"><span>Total due · '+esc(currency)+'</span><strong>'+esc(displayMoney(quote.total_cents,quote,{total:true}))+'</strong><p>'+esc(disclosure||'Pay the exact total shown above.')+'</p><button type="button" class="ap-button'+(plan==='elite'?' ap-button-light':'')+'" data-pm-place>Purchase '+esc(tier.name)+'</button></div>';review.querySelector('[data-pm-place]').onclick=place;}
    async function place(){
     if(busy||savedId||!quote||!request)return;
     if(quotedRevision!==revision||quotedFingerprint!==JSON.stringify(capture())){invalidate();status.textContent='Your details changed. Review your membership total again before purchasing.';return;}
@@ -97,7 +97,7 @@
      try{sessionStorage.setItem('pure-membership-purchase',JSON.stringify({id:requestId,fingerprint}));}catch{}
      const result=await api(auth,pendingRequest),method=methods.find(method=>method.id===body.method_id);
      if(requestRevision!==revision||fingerprint!==JSON.stringify(capture())){status.textContent='Your details changed. Review your membership total again.';return;}
-     if(!result.quote||!Number.isSafeInteger(result.total_cents)||result.total_cents<=0||!['USD','CAD'].includes(result.currency)||result.currency!==method.currency||result.currency!==(kind(method)==='interac'?'CAD':window.AltaLocale?.country==='US'?'USD':'CAD')||(result.currency==='CAD'&&!result.fx_quote))throw Error('The final membership total could not be verified.');
+     if(!result.quote||!Number.isSafeInteger(result.total_cents)||result.total_cents<=0||!['USD','CAD'].includes(result.currency)||result.currency!==method.currency||result.currency!==(kind(method)==='interac'?'CAD':data.config.currency)||(result.currency==='CAD'&&!result.fx_quote))throw Error('The final membership total could not be verified.');
      quote=result;request={...pendingRequest,...(result.currency==='CAD'?{fx_quote:result.fx_quote}:{})};quotedRevision=requestRevision;quotedFingerprint=fingerprint;
      showQuote();status.textContent='Review the total above. Your membership starts after payment is confirmed.';review.scrollIntoView?.({block:'nearest',behavior:'auto'});
     }catch(error){quote=null;request=null;quotedRevision=null;quotedFingerprint=null;review.replaceChildren();status.textContent=error.message;}finally{unlock();}

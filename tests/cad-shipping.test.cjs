@@ -30,6 +30,19 @@ test('USD equivalent uses the verified CAD rate and exposes the same minimum use
  assert.equal(at.total_cad_cents,Math.round(at.total_cents*rate/1000000));
  assert.equal(at.pricing.fx_ppm,1000000,'CAD shipping must not relabel the USD payment');
 });
+test('the signed catalog schedule uses exact post-discount cents on either side of the shipping boundary',()=>{
+ const signed=require('../lib/storefront-fx');
+ const exchange={...fx,fx_ppm:signed.FX_PPM,source:signed.SOURCE,series:signed.SERIES,rate_date:require('../display-pricing').reference.rateDate};
+ for(const [currency,minimum] of [['USD',10465],['CAD',14900]])for(const delta of [-1,0,1]){
+  const merchandise=minimum+delta;
+  const pricing={subtotal_cents:merchandise+2000,discount_cents:2000};
+  pricing.shipping_policy=shipping.policy(pricing,currency,exchange);
+  const fields=shipping.quoteFields(pricing,currency,merchandise,exchange);
+  assert.equal(fields.free_shipping_threshold_cents,minimum);
+  assert.equal(fields.free_shipping_remaining_cents,Math.max(0,-delta));
+  assert.equal(pricing.shipping_policy.merchandise_cents>=14900,delta>=0);
+ }
+});
 test('redemptions do not reduce merchandise shipping eligibility and extras remain paid',()=>{
  const q=quote(14900,{points:100,credit:500});
  assert.equal(q.shipping_cents,0);assert.equal(q.total_cents,14300);

@@ -24,9 +24,9 @@ function database({methods=[card,interac,...networks],balance={points:0,credit_c
  },async rpc(name,args){if(name==='commerce_referral_email_context')return {data:{has_paid_history:false,partner:null}};if(name.startsWith('commerce_place_')){calls.push({name,args});const p=args.p_data;saved.set(p.id,{...p,request_data:p.request,request_digest:p.digest,status:'accepted'});return {data:{id:p.id,status:'accepted',currency:p.currency,total_cents:p.total_cents,manual_transfer:p.manual_transfer===true}};}return{data:[]};}};
 }
 function response(){return{code:200,headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(value){this.body=value;return this}};}
-async function call(b,{country,db=database(),params='',guest=false,headers={},now=Date.now()}={}){
+async function call(b,{country,db=database(),params='',guest=false,headers={},now=Date.now(),catalogSource=catalog}={}){
  const req={method:b?'POST':'GET',headers:{origin:env.SITE_URL,'content-type':'application/json',...(guest?{}:{authorization:'Bearer fixture-authorization-token-valid'}),...(country?{'x-vercel-ip-country':country}:{}),...headers},body:b};
- const res=response();await checkout.handle(req,res,new URLSearchParams(params),{db,env,catalog,rateLimit:async()=>{},now});return{res,db};
+ const res=response();await checkout.handle(req,res,new URLSearchParams(params),{db,env,catalog:catalogSource,rateLimit:async()=>{},now});return{res,db};
 }
 
 test('non-US visitors get CAD card and Interac alongside configured native USD crypto networks',async()=>{
@@ -55,6 +55,33 @@ test('homepage units, Canadian card cart, quote and saved invoice use the exact 
  const {res:replayed}=await call({...locked,action:'place',quote:quote.body.quote},{country:'US',db,now});assert.equal(replayed.code,200);assert.equal(db.calls.length,1);
 });
 
+test('every purchasable catalog strength matches the real CAD card unit schedule and the USD base',async t=>{
+ const catalogSource=require('../lib/catalog.json'),db=database();
+ let verified=0;
+ for(const product of catalogSource)for(const variant of product.variants){
+  const pair=[];
+  for(const country of ['US','CA']){
+   const items=[{id:product.id,size:variant.size,qty:1}];
+   const {res}=await call({items,country,delivery:{shipping:'economy',extras:[]}},{country,db,catalogSource,params:'checkout=cart'});
+   if(variant.stock_status && variant.stock_status!=='in_stock'){
+    assert.equal(res.code,409);assert.match(res.body.error,/unavailable/);pair.push('unavailable');continue;
+   }
+   assert.equal(res.code,200,product.id+' '+variant.size+' '+JSON.stringify(res.body.error));
+   const target=Math.round(variant.price*100),expected=country==='US'?target:display.cadCents(target);
+   assert.equal(res.body.currency,country==='US'?'USD':'CAD');
+   assert.equal(res.body.subtotal_cents,expected,product.id+' '+variant.size+' '+country);
+   if(country==='CA'){
+    assert.equal(res.body.pricing.fx_ppm,fx.FX_PPM);
+    assert.match(res.body.fx_quote,/^cfx1\./);
+   }
+   pair.push('quoted');
+  }
+  assert.equal(pair[0],pair[1],product.id+' '+variant.size);
+  if(pair[0]==='quoted')verified++;
+ }
+ assert.ok(verified>0);
+ t.diagnostic(verified+' product/size pairs verified in two currencies');
+});
 test('shipping address and browser request fields cannot turn a Canadian or unknown visitor into USD',async()=>{
  for(const country of [undefined,'CA','GB']){
   const b={...body(),action:'quote',currency:'USD',country:'US',locale:'en-US',address:{...body().address,country:'US'}};

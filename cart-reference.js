@@ -2,10 +2,10 @@
  'use strict';
  const usdMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((Number(n)||0)/100);
  const cadMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format((Number(n)||0)/100);
- const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):window.PureDisplayPricing?.formatUsdCents(n,{currency:'CAD'})||'—';
+ const money=n=>window.AltaLocale?.price?window.AltaLocale.price(n,{compact:true}):window.PureDisplayPricing?.formatUsdCents(n,{currency:'USD'})||'—';
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const currencyBindings=new WeakMap();
- const visitCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
+ const visitCurrency=()=>['USD','CAD'].includes(config?.config?.currency)?config.config.currency:window.AltaLocale?.country==='US'?'USD':'CAD';
  const isCosmetic=item=>!!window.PureCosmetics?.product(item.id);
  const lineMoney=item=>visitCurrency()==='CAD'&&Number.isSafeInteger(item.cad_cents)
   ?cadMoney(item.cad_cents*item.qty):money(Math.round(item.price*100)*item.qty);
@@ -229,7 +229,7 @@
      '<div class="nlc-included-gift"><strong>'+html(gift.name)+' <span>'+html(gift.size)+'</span></strong><b>Free gift</b></div>'
     ).join('');
     renderAddOn(root,items,data);
-    const shippingLabel=['US','CA'].includes(country)?'Domestic shipping estimate':'International shipping estimate';
+    const shippingLabel=country==='US'?'US shipping estimate':country==='CA'?'Canadian shipping estimate':'International shipping estimate';
     nodes.push([shippingLabel,shipping]);
     for(const feature of features)nodes.push([feature.label,feature.amount_cents]);
     if(data.tax_cents>0)nodes.push(['Tax',data.tax_cents]);
@@ -240,7 +240,7 @@
      if(item)target.innerHTML=Number.isSafeInteger(line?.gross_cents)?quoteMoney(line.gross_cents,data):lineMoney(item);
     }
     renderRewards(root,data,country,research);
-    proceed.innerHTML='Proceed to Checkout ('+quoteMoney(data.total_cents,data)+')';
+    proceed.innerHTML='Proceed to Checkout ('+quoteMoney(data.total_cents,data)+' '+data.currency+')';
     const hostedCard=!cosmetics&&(settings.methods||[]).find(method=>method.native_provider==='rampex'&&method.rampex_provider==='hosted'&&method.active!==false&&method.countries?.includes(country));
     root.querySelector('.nlc-express').hidden=!hostedCard;
     root.querySelectorAll('[data-nlc-wallet]').forEach(link=>{

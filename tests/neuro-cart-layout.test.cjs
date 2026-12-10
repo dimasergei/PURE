@@ -40,7 +40,7 @@ test('cart has editable rows, coupon, protection and wallet shortcuts to reviewe
   assert.ok(f.cart.querySelector('.nlc-protection-static'),'Shipping protection must appear as a fixed line item');
   assert.doesNotMatch(f.cart.textContent,/OR PAY INSTANTLY/);
   assert.equal(f.cart.querySelector('.nlc-express').hidden,false);
-  assert.match(f.cart.querySelector('[data-nlc-cart-totals]').textContent,/Domestic shipping estimate/);
+  assert.match(f.cart.querySelector('[data-nlc-cart-totals]').textContent,/US shipping estimate/);
   assert.equal(f.cart.querySelector('[data-nlc-wallet-note]'),null);
   assert.match(f.cart.textContent,/Shipping Protection/);
   assert.match(f.cart.textContent,/Proceed to Checkout/);

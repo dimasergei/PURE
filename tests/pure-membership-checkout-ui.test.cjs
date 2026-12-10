@@ -14,7 +14,7 @@ async function setup({query='?plan=vip&period=monthly',respond,membership=null,p
  const cart=[{id:'kept-compound',size:'5 mg',qty:2}];w.localStorage.setItem('pp-cart',JSON.stringify(cart));
  if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCountry==='US'?'USD':'CAD',countryReady:Promise.resolve()};
  w.eval(fs.readFileSync('display-pricing.js','utf8'));w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));
- w.DirectCheckout={...w.DirectCheckout,api:async(auth,body)=>{calls.push(body?clone(body):null);if(!body)return {config:{version:'fixture-checkout',shipping_countries:['US','CA','GB']},terms:{conversion:config},membership,membership_pending:pending,methods:available};if(respond){const result=await respond(body,calls);if(result)return result;}if(body.action==='quote')return price(body);if(body.action==='place')return {id:body.id,currency:body.method_id==='fixture-interac'?'CAD':'USD',total_cents:price(body).total_cents,manual_transfer:body.method_id==='fixture-interac'};throw Error('Unexpected action');},paymentKind:method=>method.id==='fixture-interac'?'interac':'card',openHostedPayment:async(...args)=>{payments.push(args);return paid?{paid:true}:{url:'https://payment.example.test/fixture',paid:false};}};
+ w.DirectCheckout={...w.DirectCheckout,api:async(auth,body)=>{calls.push(body?clone(body):null);if(!body)return {config:{version:'fixture-checkout',currency:displayCountry==='US'?'USD':'CAD',shipping_countries:['US','CA','GB']},terms:{conversion:config},membership,membership_pending:pending,methods:available};if(respond){const result=await respond(body,calls);if(result)return result;}if(body.action==='quote')return price(body);if(body.action==='place')return {id:body.id,currency:body.method_id==='fixture-interac'?'CAD':'USD',total_cents:price(body).total_cents,manual_transfer:body.method_id==='fixture-interac'};throw Error('Unexpected action');},paymentKind:method=>method.id==='fixture-interac'?'interac':'card',openHostedPayment:async(...args)=>{payments.push(args);return paid?{paid:true}:{url:'https://payment.example.test/fixture',paid:false};}};
  w.eval(fs.readFileSync('membership-experience.js','utf8'));w.eval(fs.readFileSync('membership-checkout.js','utf8'));
  await w.PureMembershipCheckout.checkout(root,{},clone(user),{navigate:href=>navigated.push(href)});
  const form=root.querySelector('form');if(form)form.elements.consent.checked=true;
@@ -124,7 +124,7 @@ test('expired and legacy pending membership purchases require review instead of 
  }
 });
 
-test('Canadian membership card payment uses the exact native total without currency labels',async()=>{
+test('Canadian membership card payment labels the exact native total with its settlement currency',async()=>{
  for(const displayCountry of [null,'CA','GB']){
   const available=methods.map(method=>({...method,currency:method.id==='fixture-card'?'CAD':method.currency,native_provider:method.id==='fixture-card'?'pure_gateway':undefined}));
   const env=await setup({displayCountry,available,paid:true,respond:body=>body.action==='quote'?{currency:'CAD',total_cents:2846,quote:'cad-membership',pricing:{fx_ppm:1423800},fx_quote:'signed-cad'}:body.action==='place'?{id:body.id,currency:'CAD',total_cents:2846}:null});
@@ -132,8 +132,8 @@ test('Canadian membership card payment uses the exact native total without curre
    assert.match(env.root.querySelector('[data-pm-term-price]').textContent,/\$28\.46/);
    assert.doesNotMatch(env.root.querySelector('.pm-terms').textContent,/CA\$|USD|CAD/);
    await env.submit();
-   assert.match(env.root.querySelector('.pm-final').textContent,/Total due\$28\.46/);
-   assert.doesNotMatch(env.root.querySelector('.pm-final').textContent,/USD|CAD|estimate|exchange rate/i);
+   assert.match(env.root.querySelector('.pm-final').textContent,/Total due · CAD\$28\.46/);
+   assert.doesNotMatch(env.root.querySelector('.pm-final').textContent,/USD|estimate|exchange rate/i);
    await env.root.querySelector('[data-pm-place]').onclick();
    assert.equal(env.calls.filter(body=>body?.action==='place').length,1);
    assert.equal(env.calls.find(body=>body?.action==='place').fx_quote,'signed-cad');

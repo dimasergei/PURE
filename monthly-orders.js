@@ -226,7 +226,7 @@
           priceLine(kind==='builder'?'Monthly savings (40%)':'Monthly savings',p.discount_cents,'monthly-savings',true)+
           (giftValue?priceLine('Bundled reconstitution solution',giftValue,'monthly-savings',true):'')+
           (p.delivery.shipping_cents?priceLine(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping',p.delivery.shipping_cents):line(p.delivery.selection.shipping==='express'?'Express shipping':'Economy shipping','Free','monthly-savings'))+
-          (p.delivery.extras_cents?priceLine('Shipment protection',p.delivery.extras_cents):'')+priceLine('Per month',q.total_cents,'total');
+          (p.delivery.extras_cents?priceLine('Shipment protection',p.delivery.extras_cents):'')+priceLine('Per month ('+invoiceCurrency+')',q.total_cents,'total');
         displayed=q.total_cents;if(confirm)confirm.disabled=!methods.length;
       }catch(e){if(revision===current)review.textContent=e.message;}
     }

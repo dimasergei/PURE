@@ -8,17 +8,18 @@ const cryptoMethod={...card,id:'22222222-2222-4222-8222-222222222222',native_pro
 const baseMethod={...cryptoMethod,id:'44444444-4444-4444-8444-444444444444',native_provider:'base_usdc',network_label:'Base'};
 const ethereumMethod={...cryptoMethod,id:'55555555-5555-4555-8555-555555555555',native_provider:'ethereum_usdc',network_label:'Ethereum',countries:['US']};
 const interacMethod={id:'33333333-3333-4333-8333-333333333333',kind:'interac',provider_key:'interac',payment_kind:'interac',currency:'CAD',countries:['CA'],version:3,sale_scope:'goods',label:'Interac e-Transfer'};
-function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={state:'unknown'},country='US',displayCountry='US',mobile=false,wallet=null,query='',balances={points:0,credit_cents:0},placeResult=null,finalQuotePatch=null,fxPpm=1400000,cadPreviewDelay=0,shippingCad=false,nativeCard=false}={}){
+function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={state:'unknown'},country='US',displayCountry='US',ingressCountry=displayCountry,displayCurrency=displayCountry==='US'?'USD':'CAD',mobile=false,wallet=null,query='',balances={points:0,credit_cents:0},placeResult=null,finalQuotePatch=null,fxPpm=1400000,cadPreviewDelay=0,shippingCad=false,nativeCard=false}={}){
  const dom=new JSDOM('<main id="root"></main>',{url:'https://getpurelabs.test/checkout'+(query|| (wallet?'?wallet='+wallet:'')),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window;
- if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCountry==='US'?'USD':'CAD',countryReady:Promise.resolve()};
+ const currency=checkout.settlementCurrency({headers:{'x-vercel-ip-country':ingressCountry}});
+ if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCurrency,countryReady:Promise.resolve()};
  const media={matches:mobile,listeners:new Set(),addEventListener(_event,callback){this.listeners.add(callback);},removeEventListener(_event,callback){this.listeners.delete(callback);}};w.matchMedia=()=>media;
  Object.defineProperty(w,'crypto',{value:webcrypto});w.TextEncoder=TextEncoder;w.HTMLElement.prototype.scrollIntoView=()=>{};
- const activeCard=nativeCard?{...card,native_provider:'pure_gateway',rampex_provider:null,currency:displayCountry==='US'?'USD':'CAD',gateway_origin:'https://payments.example.test'}:card;
+ const activeCard=nativeCard?{...card,native_provider:'pure_gateway',rampex_provider:null,currency,gateway_origin:'https://payments.example.test'}:card;
  const cart=[{id:'compound',key:'compound:10mg',name:'Compound',size:'10mg',qty:2,price:100}],methods=[activeCard,...(cryptoReady?[cryptoMethod]:[]),...otherMethods,...(interacReady?[interacMethod]:[])];
  w.localStorage.setItem('pp-cart',JSON.stringify(cart));
  w.localStorage.setItem('ap-bulk-draft-v2',JSON.stringify(cart.map(item=>({...item,qty:10}))));
  w.AltaStore={cart,catalog:[],product:()=>({}),image:()=>'/fixture.webp',normalizeLines:items=>items,read:(key,fallback)=>JSON.parse(w.localStorage.getItem(key)||JSON.stringify(fallback))};
- const data={config,delivery_options:delivery,shipping_zones:zones,methods,balances,events:[]};
+ const data={config:{...config,currency},delivery_options:delivery,shipping_zones:zones,methods,balances,events:[]};
  const fx={fx_ppm:fxPpm,source:'Bank of Canada',series:'FXUSDCAD',rate_date:'2026-11-18',quoted_at:'2026-11-18T12:00:00Z',expires_at:'2026-11-18T12:30:00Z',token:'fixture-fx-'+fxPpm};
  const requests=[];
  const quote=(body,rate=fx)=>{
@@ -353,7 +354,7 @@ test('balance and bulk checkout disable USD redemptions and show every amount in
    assert.match(form.querySelector('[data-dc-balance-note]').textContent,/Points and store credit are unavailable/);
    await new Promise(resolve=>setTimeout(resolve,230));
    const expected=mode==='bulk'?'$707.00':'$307.93';
-   assert.ok(f.root.querySelector('.dc-totals').textContent.includes('Total'+expected));
+   assert.ok(f.root.querySelector('.dc-totals').textContent.includes('Total (CAD)'+expected));
    assert.equal(f.root.querySelector('[data-dc-line-price]').textContent,mode==='bulk'?'$1,400.00 $700.00':'$280.00');
    assert.equal(form.querySelector('[data-rd-shipping-price=standard]').textContent,mode==='bulk'?'FREE':'$34.93');
    assert.equal(form.querySelector('[data-rd-extra-price=protection]').textContent,'$7.00');
@@ -508,8 +509,8 @@ test('Canadian bulk card totals are charged in CAD and retain the verified rate 
   await f.open();const form=f.root.querySelector('form');
   const initial=f.quote(f.requests.at(-1).body),total='$'+(initial.total_cents/100).toFixed(2);
   assert.equal(f.root.querySelector('.dc-summary h2').textContent,'Bulk order summary');
-  assert.ok(f.root.querySelector('.dc-totals').textContent.includes('Total'+total));
-  assert.doesNotMatch(f.root.textContent,/\bCAD\b|\bUSD\b|CA\$|Canadian total is an estimate/);
+  assert.ok(f.root.querySelector('.dc-totals').textContent.includes('Total (CAD)'+total));
+  assert.doesNotMatch(f.root.textContent,/\bUSD\b|CA\$|Canadian total is an estimate/);
   form.elements.research_use.checked=true;form.elements.consent.checked=true;
   await form.onsubmit({preventDefault(){}});await tick();
   const placed=f.requests.find(r=>r.body.action==='place').body,pay=f.requests.find(r=>r.body.action==='pay').body;
@@ -541,9 +542,9 @@ test('non-US card checkout uses actual CAD through the payment confirmation rega
    const q=f.quote(f.requests.at(-1).body),amount='$'+(q.total_cents/100).toFixed(2);
    assert.equal(q.currency,'CAD');assert.equal(f.root.querySelector('.nlx-summary-head h2').textContent,'Order Summary');
    assert.equal(f.root.querySelector('.nlx-product-price').textContent,'$280.00');
-   assert.ok(f.root.querySelector('[data-nlx-totals]').textContent.endsWith('Total'+amount));
+   assert.ok(f.root.querySelector('[data-nlx-totals]').textContent.endsWith('Total (CAD)'+amount));
    assert.equal(f.root.querySelector('[data-nlx-cad-estimate]'),null);
-   assert.doesNotMatch(f.root.textContent,/\bCAD\b|\bUSD\b|CA\$|Canadian total is an estimate/);
+   assert.doesNotMatch(f.root.textContent,/\bUSD\b|CA\$|Canadian total is an estimate/);
    assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
    assert.ok(f.root.querySelector('[data-nlx-place]').textContent.endsWith(amount));
    consent(f);f.root.querySelector('[data-nlx-place]').click();await tick();await tick();
@@ -561,7 +562,7 @@ test('Canadian card checkout also offers verified native USDC while preserving C
   assert.deepEqual([...f.root.querySelectorAll('[name=payment_choice]')].map(row=>row.value),['card','crypto','interac']);
   assert.match(f.root.querySelector('[data-nlx-points]').textContent,/unavailable for this payment/);
   assert.equal(f.root.querySelector('[data-nlx-points] a'),null);
-  assert.doesNotMatch(f.root.textContent,/\bCAD\b|\bUSD\b|CA\$/);
+  assert.doesNotMatch(f.root.textContent,/\bUSD\b|CA\$/);
  }finally{f.dom.window.close();}
 });
 
@@ -576,6 +577,35 @@ test('a stale USD quote cannot be relabeled or sent to payment for a Canadian vi
   assert.match(f.w.DirectCheckout.paymentDisclosure(old),/could not be verified/);
  }finally{f.dom.window.close();}
 });
+test('server config binds the quoted currency across conflicting display choices, address edits and payment changes',async()=>{
+ for(const [ingressCountry,displayCountry,displayCurrency,expected] of [
+  ['US','CA','CAD','USD'],['US',null,null,'USD'],['CA','US','USD','CAD'],[null,'US','USD','CAD']
+ ]){
+  const f=fixture({nativeCard:true,ingressCountry,displayCountry,displayCurrency,country:'US',shippingCad:true,interacReady:true});
+  try{
+   await f.open();
+   assert.equal(f.w.DirectCheckout.visitorCurrency(),expected);
+   const totals=()=>f.root.querySelector('[data-nlx-totals]').textContent;
+   const amount=q=>'$'+(q.total_cents/100).toFixed(2);
+   let preview=f.requests.at(-1).body;
+   assert.equal(preview.country,'US');
+   assert.ok(totals().endsWith('Total ('+expected+')'+amount(f.quote(preview))));
+   change(f,f.root.querySelector('[name=country]'),'CA');
+   await new Promise(resolve=>setTimeout(resolve,300));
+   preview=f.requests.at(-1).body;
+   assert.equal(preview.country,'CA');
+   assert.ok(totals().endsWith('Total ('+expected+')'+amount(f.quote(preview))));
+   await f.paymentStep();
+   change(f,f.root.querySelector('[name=payment_choice][value=interac]'),true);
+   await tick();
+   preview=f.requests.at(-1).body;
+   assert.equal(preview.method_id,interacMethod.id);
+   assert.ok(totals().endsWith('Total (CAD)'+amount(f.quote(preview))));
+   assert.equal(f.requests.some(r=>r.body.action==='place'||r.body.action==='pay'),false);
+  }finally{f.dom.window.close();}
+ }
+});
+
 test('detected US visitors retain USD display when the shipping country is Canada',async()=>{
  const f=fixture({displayCountry:'US',country:'CA',shippingCad:true});
  try{
@@ -617,7 +647,7 @@ test('Canadian mobile checkout quotes each active USDC network in USD and restor
   }
   for(const kind of ['interac','card']){
    choose(kind);await tick();
-   assert.equal(find('[data-nlx-action-currency]').textContent,'');
+   assert.equal(find('[data-nlx-action-currency]').textContent,'CAD');
    assert.equal(find('.nlx-product-price').textContent,'$280.00');
    assert.doesNotMatch(find('[data-nlx-totals]').textContent,/USD|Crypto/);
    assert.equal(find('[data-nlx-quote-note]').textContent,'');

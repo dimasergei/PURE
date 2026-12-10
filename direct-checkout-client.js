@@ -3,10 +3,13 @@
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
  const money=(v,c='USD',currencyDisplay='symbol')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c,currencyDisplay:c==='CAD'?'narrowSymbol':currencyDisplay}).format(v/100);
  const checkoutMoney=(v,c)=>money(v,c,'symbol');
- const visitorCurrency=()=>window.AltaLocale?.country==='US'?'USD':'CAD';
+ // Checkout configuration comes from the trusted server even when the separate
+ // storefront country lookup is unavailable or the shopper selects another display currency.
+ let configuredCurrency;
+ const visitorCurrency=()=>configuredCurrency||(window.AltaLocale?.country==='US'?'USD':'CAD');
  const usdNetwork=method=>method?.currency==='USD'&&paymentKind(method)==='crypto'&&method.sale_scope!=='membership'?usdcNetwork(method.native_provider):null;
  const expectedCurrency=method=>usdNetwork(method)?'USD':paymentKind(method)==='interac'?'CAD':visitorCurrency();
- const currencyLabel=currency=>currency==='USD'?'USD':'';
+ const currencyLabel=currency=>['USD','CAD'].includes(currency)?currency:'';
  const displayCurrency=q=>q?.currency==='CAD'||q?.currency==='USD'?q.currency:visitorCurrency();
  function displayMoney(value,quote,{fromUsd=false,method}={}){
   if(!Number.isSafeInteger(value))return 'Calculating…';
@@ -45,7 +48,9 @@
   if(!guest&&!token)throw Error('Sign in to continue.');
   const url=mode==='orders'?'/api/customer-config?commerce=customer'+(id?'&id='+encodeURIComponent(id):''):'/api/customer-config?checkout='+(guest?(body?'customer':'public'):mode);
   const r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(guest?{...body,guest:true}:body)}:{})});
-  const data=await r.json();if(!r.ok)throw Error(data.error||'The request could not be confirmed.');return data;
+  const data=await r.json();if(!r.ok)throw Error(data.error||'The request could not be confirmed.');
+  if(!body && ['guest','customer','public'].includes(mode) && ['USD','CAD'].includes(data.config?.currency))configuredCurrency=data.config.currency;
+  return data;
  }
  function paymentKind(method){
   if(method?.kind==='interac'||method?.provider_key==='interac')return method.kind==='interac'&&method.currency==='CAD'&&!method.native_provider&&method.provider_key==='interac'?'interac':null;
@@ -139,14 +144,14 @@
   return{url:url.href};
  }
  function link(label,url){const a=node('a',label);a.href=url;a.className='ap-button ap-button-secondary';return a;}
- function summary(q,kind,method){const box=node('section');box.className='dc-review-summary';box.append(node('span','ORDER TOTAL'+(currencyLabel(displayCurrency(q))?' · USD':'')));const totals=node('div');totals.className='dc-totals';
+ function summary(q,kind,method){const box=node('section');box.className='dc-review-summary';box.append(node('span','ORDER TOTAL · '+displayCurrency(q)));const totals=node('div');totals.className='dc-totals';
   const rows=[['Subtotal',q.subtotal_cents]];
   if(q.pricing?.bulk_unit_count&&q.pricing.quantity_discount_cents>0)rows.push(['Bulk savings',-q.pricing.quantity_discount_cents]);
   if(q.pricing?.discount_source==='member_stack')rows.push(['Member Stack savings ('+(q.pricing.lines?.[0]?.discount_bps===2000?'20%':'40%')+')',-q.pricing.discount_cents]);
    if(q.pricing?.membership_discount_cents>0)rows.push([(q.pricing.membership_name||'Membership')+' savings',-q.pricing.membership_discount_cents]);
   if(q.pricing?.coupon_discount_cents>0)rows.push([q.pricing.affiliate_code?'Partner savings':'Coupon savings',-q.pricing.coupon_discount_cents]);
   if(q.pricing?.crypto_discount_cents>0)rows.push(['Crypto discount (5%)',-q.pricing.crypto_discount_cents]);
-  const cadEstimate=false,totalLabel=displayCurrency(q)==='USD'?'Total (USD)':'Total';
+  const cadEstimate=false,totalLabel='Total ('+displayCurrency(q)+')';
   rows.push(['Delivery',q.shipping_cents],['Tax',q.tax_cents],['Points redeemed',-q.points_redeemed],['Store credit',-q.credit_redeemed_cents],[totalLabel,q.total_cents]);
   for(const [label,value] of rows){if(!value&&['Points redeemed','Store credit'].includes(label))continue;const total=label===totalLabel,row=node('div');row.className='dc-total-row'+(total?' dc-due':'');if(total&&cadEstimate)row.dataset.dcCadEstimate='';row.append(node('span',label),node('strong',displayMoney(value,q,{total,method})));totals.append(row);}
   box.append(totals);const disclosure=paymentDisclosure(q,method);if(disclosure)box.append(node('p',disclosure));if(kind==='interac')box.append(node('p','Send the total above by Interac using the receiving details shown after you place your order.'));if(q.pricing?.crypto_discount_suppressed_for_balance)box.append(node('p','The extra 5% Crypto discount requires a remaining Crypto payment. Your selected account balance covers the discounted total, so the Crypto discount is removed. Any applied coupon is kept.'));if(q.pricing?.discount_source==='coupon_crypto')box.append(node('p','Your coupon is applied first, then an extra 5% Crypto discount on the remaining merchandise.'));if(q.pricing?.shipping_note)box.append(node('p',q.pricing.shipping_note));return box;

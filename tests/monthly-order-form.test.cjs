@@ -20,7 +20,7 @@ const d=w.document,form=d.querySelector('form');assert.ok(form,d.body.textConten
 for(const [key,value] of Object.entries({name:'Tester',line1:'123 Main Street',city:'Example',region:'NY',postal_code:'10001'}))form.elements[key].value=value;
 assert.equal(d.querySelector('[data-review] .total .pure-price').textContent,displayPricing.formatCadCents(2595));
 assert.equal(d.querySelector('.monthly-payment-disclosure'),null);
-assert.doesNotMatch(d.querySelector('.monthly-checkout-summary').textContent,/USD|CAD|CA\$|C\$/);
+assert.match(d.querySelector('.monthly-checkout-summary').textContent,/Per month \(CAD\)\$25\.95/);
 await form.onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='enroll').length,0);
 d.querySelector('[data-agree]').checked=true;d.querySelector('[data-use]').checked=true;
 await form.onsubmit({preventDefault(){}});await form.onsubmit({preventDefault(){}});
@@ -94,7 +94,7 @@ await w.eval(src);
     assert.ok(review.includes('Shipment protection'+displayPricing.formatCadCents(500)));
     assert.equal(checkout.querySelector('.total .pure-price').textContent,displayPricing.formatCadCents(2900));
     assert.equal(checkout.querySelector('.monthly-payment-disclosure'),null);
-    assert.doesNotMatch(checkout.textContent,/USD|CAD|CA\$|C\$/);
+    assert.match(checkout.textContent,/Per month \(CAD\)/);
     assert.match(checkout.querySelector('[data-agree]').parentElement.textContent, /three-delivery plan/);
   } finally {
     w.close();

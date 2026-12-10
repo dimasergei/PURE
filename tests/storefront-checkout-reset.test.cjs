@@ -15,7 +15,7 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  const products=[{id:'fixture',name:'Fixture compound',variants:[{size:'5mg',price:80}]},{id:'addon',name:'Research add-on',variants:[{size:'10mg',price:30}]}];
  const activeCard=nativeCad?{...card,currency:'CAD',native_provider:'pure_gateway',gateway_origin:'https://payments.example.test'}:card;
  const fx={fx_ppm:1423800,source:'Bank of Canada',series:'FXUSDCAD',rate_date:'2026-12-09',quoted_at:'2026-12-09T20:00:00Z',expires_at:'2026-12-10T20:00:00Z',token:'fixture-cad-quote'};
- const data={config,delivery_options:delivery,shipping_zones:zones,methods:[activeCard,bank],nmi:null,balances,events:[],terms:{conversion}};
+ const data={config:{...config,currency:activeCard.currency},delivery_options:delivery,shipping_zones:zones,methods:[activeCard,bank],nmi:null,balances,events:[],terms:{conversion}};
  // Existing USD server-total cases explicitly represent detected US visitors.
  // Location cases independently control detection and clear the saved destination.
  w.localStorage.setItem('ap-shipping-country','US');
@@ -26,7 +26,7 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
   return {...q,membership_offer:body.membership_addon?null:membershipOffer,free_shipping_threshold_cents:25000,free_shipping_remaining_cents:Math.max(0,25000-q.subtotal_cents+q.discount_cents)};
  }
  w.fetch=async(url,options={})=>{
-  if(String(url).includes('display_locale=country'))return {ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:displayCountry,suggested_currency:displayCountry==='US'?'USD':'CAD',supported_currencies:['USD','CAD','EUR','GBP','AUD']})};
+  if(String(url).includes('display_locale=country'))return {ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:displayCountry,suggested_currency:require('../display-pricing').currencyForCountry(displayCountry),supported_currencies:['USD','CAD','EUR','GBP','AUD']})};
   const localeResponse=displayLocaleResponse(url);if(localeResponse)return localeResponse;
   if(String(url).includes('checkout=public'))return {ok:true,json:async()=>data};
   const body=JSON.parse(options.body);requests.push(body);
@@ -203,8 +203,8 @@ test('a temporarily unavailable quote keeps the saved coupon and allows retrying
 });
 
 for(const example of [
- {country:'US',currency:'USD',rate:1,zone:'Domestic',shipping:'$7.95',total:'$172.95',cents:17295},
- {country:'CA',currency:'CAD',rate:1.4,zone:'Domestic',shipping:'$21.29',total:'$256.21',cents:17995},
+ {country:'US',currency:'USD',rate:1,zone:'US',shipping:'$7.95',total:'$172.95',cents:17295},
+ {country:'CA',currency:'CAD',rate:1.4,zone:'Canadian',shipping:'$21.29',total:'$256.21',cents:17995},
  {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'$56.88',total:'$291.81',cents:20495}
 ])test('cart uses the detected '+example.country+' location without a destination picker',async()=>{
  const f=fixture('cart',{displayCountry:example.country,initializeLocale:false,nativeCad:example.currency==='CAD'});
@@ -215,7 +215,7 @@ for(const example of [
   f.w.localStorage.removeItem('ap-shipping-country');
   f.w.fetch=(url,options)=>{
    if(String(url).includes('display_locale=country'))return Promise.resolve({ok:true,json:async()=>({
-    version:'display-locale-v1',base:'USD',country:example.country,suggested_currency:example.currency,supported_currencies:supported
+    version:'display-locale-v1',base:'USD',country:example.country,suggested_currency:require('../display-pricing').currencyForCountry(example.country),supported_currencies:supported
    })});
    if(String(url).includes('display_locale=rates'))return Promise.resolve({ok:true,json:async()=>({
     version:'display-fx-v1',base:'USD',source:'European Central Bank',provider:'frankfurter-ecb-v2',status:'fresh',
@@ -229,13 +229,13 @@ for(const example of [
   const button=f.root.querySelector('.nlc-proceed');
   assert.equal(f.root.querySelector('select'),null);
   assert.equal(f.requests[0].country,example.country);
-  assert.equal(f.w.AltaLocale.effectiveCurrency,example.currency);
+  assert.equal(f.w.AltaLocale.effectiveCurrency,example.country==='CA'?'CAD':'USD');
   assert.doesNotMatch(button.textContent,/CA\$/);
   assert.equal(f.requests[0].delivery.shipping,'economy');
   const q=f.quote(f.requests.at(-1)),format=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:q.currency,currencyDisplay:'narrowSymbol'}).format(value/100);
   const shipping=q.pricing.delivery.shipping_cents===0?'FREE':format(q.pricing.delivery.shipping_cents);
   assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+shipping));
-  assert.equal(button.textContent,'Proceed to Checkout ('+format(q.total_cents)+')');
+  assert.equal(button.textContent,'Proceed to Checkout ('+format(q.total_cents)+' '+q.currency+')');
   assert.equal(button.querySelector('[data-cart-quote-cents]').dataset.cartQuoteCents,String(q.total_cents));
   assert.equal(button.querySelector('[data-cart-quote-currency]').dataset.cartQuoteCurrency,example.currency);
  }finally{f.dom.window.close();}
@@ -303,10 +303,10 @@ test('default and non-US checkout shows and confirms the same native Canadian ca
   try{
    await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
    const quote=f.quote(f.requests.at(-1)),money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format(n/100);
-   assert.equal(f.w.AltaLocale.effectiveCurrency,'CAD');assert.equal(quote.currency,'CAD');
+   assert.equal(f.w.AltaLocale.effectiveCurrency,displayCountry==='CA'?'CAD':'USD');assert.equal(quote.currency,'CAD');
    assert.equal(f.root.querySelector('.nlx-product-price').textContent,money(quote.pricing.lines[0].gross_cents));
-   assert.ok(f.root.querySelector('[data-nlx-totals]').textContent.endsWith('Total'+money(quote.total_cents)));
-   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/CA\$|CAD|USD|Estimated/);
+   assert.ok(f.root.querySelector('[data-nlx-totals]').textContent.endsWith('Total (CAD)'+money(quote.total_cents)));
+   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/CA\$|USD|Estimated/);
    assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
    assert.equal(f.root.querySelector('[name=country]').value,'US','Shipping address does not choose payment currency');
    f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
