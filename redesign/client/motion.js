@@ -49,12 +49,14 @@
       observer = new window.IntersectionObserver(entries => {
         for (const entry of entries) if (entry.isIntersecting) reveal(entry.target);
       }, {rootMargin: '0px 0px 40px 0px', threshold: 0.01});
-      for (const element of document.querySelectorAll(selectors)) {
+      // Read rectangles together so adding a reveal class never forces layout
+      // for the next card during the first catalogue interaction.
+      const measured = [...document.querySelectorAll(selectors)].map(element => [element, element.getBoundingClientRect()]);
+      for (const [element, bounds] of measured) {
         // ambient-motion owns these headings. Never slide a second layer
         // behind the individual word reveal.
         if (element.matches('.section-title') && element.querySelector('h2')) continue;
         if (element.closest('.hero, .pure-reveal-pending, [hidden], [inert], [aria-hidden="true"]') || element.matches('h1') || element.querySelector('h1') || element.contains(document.activeElement)) continue;
-        const bounds = element.getBoundingClientRect();
         if (bounds.top < viewport || bounds.width <= 0 || bounds.height <= 0) continue;
         const position = groups.get(element.parentElement) || 0;
         groups.set(element.parentElement, position + 1);

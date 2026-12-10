@@ -16,6 +16,7 @@ TARGETS = {
 async def target_state(page, name):
     target = page.locator("#" + name)
     await expect(target).to_be_attached()
+    await page.evaluate("() => window.AltaLocale?.ready")
     await expect(page.locator(":target")).to_have_attribute("id", name)
     await expect(target).to_be_focused()
     try:
@@ -63,10 +64,12 @@ async def run_case(pw, engine, origin, output, baseline):
             await target_state(page,name)
             dest = target if await target.evaluate("n=>n.matches('a')") else target.locator("xpath=ancestor::section[1]").locator('a[href$="'+destination+'"]').first
             await dest.click()
+            await page.evaluate("() => window.AltaLocale?.ready")
             assert urlsplit(page.url).path.endswith(destination)
             await page.go_back(wait_until="load")
             await target_state(page,name)
             await page.go_forward(wait_until="load")
+            await page.evaluate("() => window.AltaLocale?.ready")
             assert urlsplit(page.url).path.endswith(destination)
         await page.goto(origin + "/shop", wait_until="load")
         await page.screenshot(path=output / (engine+"-shop.png"), animations="disabled")

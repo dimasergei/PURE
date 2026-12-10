@@ -147,10 +147,27 @@
       } else subtotal.innerHTML = price(cart.reduce((sum, line) => sum + Math.round(line.price * 100) * line.qty, 0));
     }
   }
+  let lastCardCurrency;
+  let lastBridgeReady;
   function updateCurrency() {
     const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'USD';
-    $$('[data-pure-currency-label]').forEach(node => { node.textContent = currency; });
-    for (const card of $$('[data-shop-card]')) updateCard(card);
+    const ready = bridgeReady();
+    if (currency !== lastCardCurrency) {
+      for (const node of $$('[data-pure-currency-label]')) {
+        if (node.textContent !== currency) node.textContent = currency;
+      }
+      for (const card of $$('[data-shop-card]')) updateCard(card);
+    } else if (ready !== lastBridgeReady) {
+      for (const card of $$('[data-shop-card]')) {
+        const add = $('[data-quick-add]', card);
+        const variant = variantFor(products.get(card.dataset.shopCard), card.dataset.pureSize);
+        if (add && variant && !add.hasAttribute('aria-busy')) add.disabled = !ready || !orderable(variant);
+      }
+    }
+    // The locale layer already refreshed tagged prices on this notification.
+    // Only a new market needs new catalog links, or a new bridge new controls.
+    lastCardCurrency = currency;
+    lastBridgeReady = ready;
     if (detail) {
       const product = products.get(detail.dataset.detailProduct);
       const variant = variantFor(product, $('#detail-size')?.value);
@@ -502,5 +519,5 @@
   }
   window.addEventListener('alta:cart', syncCount);
   window.AltaLocale?.onChange?.(updateCurrency);
-  syncCount(); updateCurrency();
+  updateCurrency();
 })();
