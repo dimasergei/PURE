@@ -85,3 +85,17 @@
 @media screen and (min-width:1024px) and (max-width:1099px) {
   #catalog-results .shop-card { contain-intrinsic-block-size:auto calc(25cqi + 17.5rem); }
 }
+
+@supports (content-visibility:hidden) and (contain-intrinsic-block-size:auto 1cqi) {
+  @media screen and (max-width:30rem) {
+    /* The opaque, full-width sheet covers every card. Keep their existing
+       intrinsic sizes while the native dialog makes the catalog inert. */
+    html.pure-sheet-open body[data-pure-page="/shop"] #catalog-results .shop-card {
+      content-visibility:hidden;
+    }
+    body[data-pure-page="/shop"] .pure-shop-sheet[open] {
+      animation:none;
+      box-shadow:none;
+    }
+  }
+}

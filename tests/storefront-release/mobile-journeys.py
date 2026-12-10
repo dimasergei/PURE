@@ -69,6 +69,30 @@ async def target_state(page, name):
         raise AssertionError(f"Fragment {name} is obscured or offscreen: {positions}") from error
 
 
+async def check_catalog_menu(page):
+    """Opening the phone sheet deep in a long catalog must preserve the underlying page."""
+    toggle = page.locator(".pure-site-menu-toggle")
+    sheet = page.locator("dialog.pure-shop-sheet")
+    # Scrolling to an existing card also waits for its content-visibility layout.
+    await page.locator("[data-shop-card]").nth(25).scroll_into_view_if_needed()
+    await toggle.evaluate("e => e.focus({preventScroll: true})")
+    position = await page.evaluate("scrollY")
+    assert position > 0
+    await page.keyboard.press("Enter")
+    await expect(sheet).to_be_visible()
+    assert await sheet.evaluate("e => e.matches(':modal')")
+    close = sheet.locator("[data-mobile-menu-close]")
+    await expect(close).to_be_focused()
+    assert abs(await page.evaluate("scrollY") - position) <= 1
+    await sheet.locator("a").last.focus()
+    await page.keyboard.press("Tab")
+    await expect(sheet.locator("a").first).to_be_focused()
+    await page.keyboard.press("Escape")
+    await expect(sheet).to_be_hidden()
+    await expect(toggle).to_be_focused()
+    assert abs(await page.evaluate("scrollY") - position) <= 1
+
+
 async def run_case(pw, engine, origin, output, baseline):
     opts = {"executable_path": os.getenv(engine.upper() + "_EXECUTABLE")}
     browser = await getattr(pw, engine).launch(**opts)
@@ -131,6 +155,8 @@ async def run_case(pw, engine, origin, output, baseline):
             assert urlsplit(page.url).path.endswith(destination)
         await page.goto(origin + "/shop", wait_until="load")
         await page.screenshot(path=output / (engine + "-shop.png"), animations="disabled")
+        if not baseline:
+            await check_catalog_menu(page)
         search = page.locator("#catalog-search")
         await search.fill("BPC.157 5 mg")
         card = page.locator('[data-shop-card="bpc-157"]')
