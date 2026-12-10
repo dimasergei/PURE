@@ -45,7 +45,13 @@ The crawler checked all 219 literal redirect rules in both releases. All 336 can
 
 The COA-reading, purity-and-identity, and traceability guides are respectively one, two and one clicks from home. Their distinct main-content inbound source counts grew from 71, 22 and 18 to 116, 27 and 22. All three are linked from the COA library, testing-process page, a relevant product and the public resource index. The source and rendered versions use the new examples. The sitemap review dates for edited guides match visible and structured dates.
 
+The 3,261 public CSS and JavaScript references resolve to 59 unique delivered files. Each referenced fingerprint matched its bytes. Identity, gzip and Brotli negotiation returned the same decoded asset for all six local probes. Median cold CSS and JavaScript per indexable page increased from 315,266 to 319,076 uncompressed bytes and from 63,974 to 64,697 Brotli bytes; the median request count stayed at seven. The separate browser profiles measure complete page loads, including images. Shared search and mobile controls account for additional delivered code. The resource index and report library retain their original external destinations.
+
+All 358 external destinations remained in the inventory. A fresh read-only pass reached 330 and left 28 unverified. A focused retry of the 29 historically unverified targets reached two; 24 returned HTTP 403, one returned 503 and two gave no usable response. None returned 404 or 410. Keep unresolved records for manual inspection.
+
 The 27 storefront/API checks, 14 US/Canadian retail and volume estimates and the retired-item rejection produced the same results on both offline builds. The 54-scenario settlement comparison matched byte for byte. Baseline and candidate covered trusted and missing geo, display preferences, different shipping addresses, payment method choices and post-discount thresholds. The production baseline also received 27 read-only GET checks. All quote and checkout interactions used isolated fixtures.
+
+The independent browser offer verifier opened 168 size-specific URLs. All 84 variants matched initial and hydrated selection, displayed currency and price, declared availability, canonical and JSON-LD in both markets. A second suite requested the signed estimate for every variant and market from the real cart handler on loopback. All 168 matched. For example, BPC-157 10 mg rendered and quoted US$34.36 and CA$48.92. Forty mobile regional navigation and reload checks also passed across Chromium and WebKit.
 
 ## Owner review and rollback
 
