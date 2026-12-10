@@ -570,7 +570,7 @@
    window.PureCampaign?.mountDispatch(root.querySelector('[data-pure-dispatch-cutoff]'));
    window.PureCampaign?.mountCountdown(root.querySelector('[data-pure-campaign-countdown]'));
   }else if(window.AltaWorkspace)window.AltaWorkspace.render(r,root);
-  else root.innerHTML=heading('Research workspace','Loading your workspace…');
+  else if(!root.querySelector('[data-workspace-reference], [data-coa-static]'))root.innerHTML=heading('Research workspace','Loading your workspace…');
   translateShell();updateCompare();window.dispatchEvent(new CustomEvent('pure:storefront-view'));
  }
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
