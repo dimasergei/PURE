@@ -78,8 +78,32 @@ function cleanLinks(doc,aliases,routeSet) {
   }
   for(const link of doc.querySelectorAll('a[target="_blank"]'))link.rel=[...new Set((link.rel+' noopener noreferrer').trim().split(/\s+/))].join(' ');
 }
-function applyImageDimensions(doc,dimensions) {
-  for(const img of doc.images){let source=img.getAttribute('src')||'';const filename=source.split('/').at(-1)?.split('?')[0];if(/^\/assets\/[^/]+$/.test(source)&&dimensions[filename]){source=assetRoot+'/'+filename;img.setAttribute('src',source);}const size=source.startsWith(assetRoot+'/')?dimensions[filename]:null;if(size){if(!img.hasAttribute('width'))img.width=size[0];if(!img.hasAttribute('height'))img.height=size[1];}if(!img.hasAttribute('decoding'))img.decoding='async';}
+function productArtwork() {
+  const records=new Map();
+  for(const {file} of json(path.join(root,'assets/products-pure/manifest.json'))){
+    const image='/assets/merchant-center/2026-12-09/'+path.basename(file,'.svg')+'.png';
+    const bytes=fs.readFileSync(path.join(out,image));
+    if(bytes.toString('ascii',1,4)!=='PNG'||bytes.toString('ascii',12,16)!=='IHDR')throw Error('Missing product preview dimensions for '+file);
+    records.set('/'+file,{image,width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)});
+  }
+  return records;
+}
+function applyImageDimensions(doc,dimensions,artwork) {
+  for(const img of doc.images){
+    let source=img.getAttribute('src')||'';
+    const filename=source.split('/').at(-1)?.split('?')[0];
+    if(/^\/assets\/[^/]+$/.test(source)&&dimensions[filename]){
+      source=assetRoot+'/'+filename;
+      img.setAttribute('src',source);
+    }
+    const product=artwork.get(source);
+    const size=product?[product.width,product.height]:source.startsWith(assetRoot+'/')?dimensions[filename]:null;
+    if(size){
+      if(!img.hasAttribute('width'))img.width=size[0];
+      if(!img.hasAttribute('height'))img.height=size[1];
+    }
+    if(!img.hasAttribute('decoding'))img.decoding='async';
+  }
 }
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
   return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||'en-CA'};
@@ -164,6 +188,7 @@ async function build() {
   const canonicalOverrides={...legacyCanonicals,...(editorial.canonicalOverrides||{})};
   const context=createCommerceContext({root,nativeDocuments,manifest});
   const dimensions=json(path.join(bundle,'image-dimensions.json'));
+  const artwork=productArtwork();
   const visual=JSON.parse(read(path.join(bundle,'site/assets/store.js')).match(/^const VISUAL = (.*);$/m)[1]);
   const routes=new Map(manifest.map(row=>[row.clean,row]));
   for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:'en-CA'});
@@ -247,14 +272,14 @@ async function build() {
       refineDetail(document,route,native);
     }
     if(operational)transformNativePresentation({document,route});
-    addCss(document,assets['site.css']);
-    addCss(document,assets['reference-theme.css']);
-    if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
-    addCss(document,assets['ambient-motion.css']);
     if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
       addCss(document,assets['product-reviews.css']);
       addScript(document,assets['product-reviews.js']);
     }
+    addCss(document,assets['site.css']);
+    addCss(document,assets['reference-theme.css']);
+    if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
+    addCss(document,assets['ambient-motion.css']);
     addScript(document,assets['navigation.js']);
     addScript(document,assets['motion.js']);
     addScript(document,assets['ambient-motion.js']);
@@ -273,7 +298,7 @@ async function build() {
       link.removeAttribute('target');
       if(/^(?:wholesale|bulk orders?|bulk ordering|build a bulk order|open (?:the )?bulk (?:ordering|builder))(?:\s*[↗→])?$/i.test(link.textContent.trim()))link.textContent='Volume Pricing';
     }
-    applyImageDimensions(document,dimensions);
+    applyImageDimensions(document,dimensions,artwork);
     setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
@@ -287,14 +312,16 @@ async function build() {
     if (eligible) {
       setMeta(document,'og:locale',document.documentElement.lang.toLowerCase().startsWith('fr') ? 'fr_CA' : 'en_CA');
       const photo = route.startsWith('/product/') && document.querySelector('.detail-image img');
-      if (photo?.src && photo.alt && photo.width && photo.height && /^\/assets\/pure-design\/[^/]+\.webp$/.test(photo.getAttribute('src'))) {
-        for (const prefix of ['og','twitter']) {
-          setMeta(document,prefix+':image',new URL(photo.getAttribute('src'),origin).href);
+      const preview=artwork.get(photo?.getAttribute?.('src'));
+      if(photo && !preview)throw Error('Missing catalog artwork for '+route);
+      if(preview && photo.alt){
+        for(const prefix of ['og','twitter']){
+          setMeta(document,prefix+':image',new URL(preview.image,origin).href);
           setMeta(document,prefix+':image:alt',photo.alt);
         }
-        setMeta(document,'og:image:type','image/webp');
-        setMeta(document,'og:image:width',String(photo.width));
-        setMeta(document,'og:image:height',String(photo.height));
+        setMeta(document,'og:image:type','image/png');
+        setMeta(document,'og:image:width',String(preview.width));
+        setMeta(document,'og:image:height',String(preview.height));
         setMeta(document,'twitter:card','summary');
       }
     }

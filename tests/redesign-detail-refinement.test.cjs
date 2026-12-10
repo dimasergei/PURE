@@ -26,12 +26,13 @@ test('blend comparison keeps the native variants, prices, links and images in th
   const list = d => Array.from(d.querySelectorAll('main [data-collection-product]'), card => ({
     id: card.dataset.collectionProduct,
     image: card.querySelector('img').getAttribute('src'),
-    prices: Array.from(card.querySelectorAll('[data-usd-cents]'), price => price.dataset.usdCents),
-    links: Array.from(card.querySelectorAll('a'), link => link.getAttribute('href'))
+    prices: Array.from(card.querySelectorAll('table [data-usd-cents]'), price => price.dataset.usdCents),
+    links: Array.from(card.querySelectorAll('table a,.pure-blend-links a'), link => link.getAttribute('href'))
   }));
   const expected = list(native);
   assert.ok(expected.length && expected.every(row => row.prices.length && row.links.length));
   assert.deepEqual(list(doc), expected);
+  assert.equal(main.querySelectorAll('[data-collection-product][data-shop-card] [data-quick-add]').length, expected.length);
   for (const client of ['display-pricing.js', 'locale.js']) {
     assert.equal(Array.from(doc.scripts).filter(s => s.getAttribute('src')?.split('?')[0] === '/' + client).length, 1);
   }
@@ -178,7 +179,15 @@ test('public homepage has clean default links, nested card headings and linked b
 test('shared product previews use the actual main image and its alt text', t => {
   const d = page(t,'product/bpc-157');
   const image = d.querySelector('.detail-image img');
-  const url = new URL(image.getAttribute('src'), d.querySelector('link[rel=canonical]').href).href;
+  const foreground = image.getAttribute('src');
+  const variant = require('../assets/products-pure/manifest.json').find(row => row.product_id === 'bpc-157' && row.size === '5mg');
+  assert.equal(foreground, '/' + variant.file);
+  const raster = '/assets/merchant-center/2026-12-09/' + path.basename(variant.file, '.svg') + '.png';
+  const url = new URL(raster, d.querySelector('link[rel=canonical]').href).href;
+  assert.ok(fs.existsSync(path.join(output, raster)));
+  assert.equal(d.querySelector('meta[property="og:image:type"]').content, 'image/png');
+  assert.equal(Number(d.querySelector('meta[property="og:image:width"]').content), image.width);
+  assert.equal(Number(d.querySelector('meta[property="og:image:height"]').content), image.height);
   for (const attr of ['property="og:image"', 'name="twitter:image"']) {
     assert.equal(d.querySelector('meta[' + attr + ']').content, url);
     assert.equal(d.querySelector('meta[' + attr.replace('image"', 'image:alt"') + ']').content, image.alt);
