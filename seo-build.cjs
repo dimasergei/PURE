@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { localBusinessSchema } = require('./scripts/local-presence-build.cjs');
-const { productTitle } = require('./lib/product-static-content.cjs');
+const { productTitle, catalogDescription } = require('./lib/product-static-content.cjs');
 const { documentationPages } = require('./lib/research-guides.cjs');
 const { glossary } = require('./lib/research-glossary.cjs');
 const { toolPages } = require('./lib/research-tools.cjs');
@@ -14,26 +14,27 @@ const { skuKey } = require('./lib/commerce-eligibility.js');
 const {storefrontStock} = require('./lib/product-availability.cjs');
 const { organizationSchema } = require('./lib/business-profile.cjs');
 const pricing = require('./display-pricing.js');
+const {languageForRoute} = require('./lib/public-markets.cjs');
 const resourcePages = [...documentationPages, glossary, ...toolPages];
 const documentation = new Map(resourcePages.map(page => [page.route, page]));
 const collections = new Map(collectionPages.map(page => [page.route, page]));
 
 const pages = {
   '/': [
-    'Research Peptides & Lab Supplies in Waterloo',
-    'PURE is a research peptide supplier in Waterloo, Ontario. Explore laboratory compounds, compare vial sizes and review supplier certificates of analysis.'
+    'Research Peptides & Lab Reports',
+    'Compare research peptides by vial size and check supplier lab reports. See shipping options for the United States and Canada.'
   ],
   '/shop': [
-    'Research Peptides in Canada',
-    'Compare research peptides, blends and vial sizes for Canadian laboratories. Check lot documentation, Canadian pricing and shipping rates.'
+    'Research Catalog for Peptides, Blends & Laboratory Supplies',
+    'Browse the complete PURE catalog of research peptides, premixed blends and laboratory supplies. Check strengths, documentation and ordering options.'
   ],
   '/coas': [
     'Lab Testing & Certificates of Analysis',
     'Find supplier certificates of analysis for laboratory research products, match the reported sample and lot, and open available original documents.'
   ],
   '/about': [
-    'About PURE — Research Materials in Canada',
-    'Meet PURE in Waterloo, Ontario. Explore our research-material catalog, documentation approach, Canadian pricing and customer support.'
+    'About PURE and Its Research Materials',
+    'Meet PURE in Waterloo, Ontario. Explore our research-material catalog, documentation approach, US and Canadian carrier shipping, and customer support.'
   ],
   '/contact': [
     'Contact Support',
@@ -316,7 +317,7 @@ function buildHeadSEO(out, site) {
         : pages[route][0];
       const title = product ? productTitle(product,site.name) : route === '/' ? site.name + ' — ' + label : label + ' | ' + site.name;
       const description = product
-        ? product.name + ' in PURE’s laboratory research catalog. ' + product.blurb + ' Sizes: ' + product.variants.map(v => v.size).join(', ') + '.'
+        ? catalogDescription(product)
         : pages[route][1];
       const graph = [];
       if (route === '/') graph.push(...siteSchema(site, origin + '/', searchRoute));
@@ -325,7 +326,7 @@ function buildHeadSEO(out, site) {
       if (collection) graph.push(...collectionSchema(collection, site));
       if (route === '/shop') graph.push({
         '@type': 'CollectionPage', '@id': canonical + '#catalog', url: canonical,
-        name: label, description, inLanguage: 'en-CA',
+        name: label, description, inLanguage: languageForRoute(route),
         isPartOf: {'@id': origin + '/#website'}, breadcrumb: {'@id': canonical + '#breadcrumbs'}
       });
       if (route === '/about') graph.push({

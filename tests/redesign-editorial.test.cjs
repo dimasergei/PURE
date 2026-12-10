@@ -20,7 +20,7 @@ const submit = (dom, form) => form.dispatchEvent(new dom.window.Event('submit', 
 test('production prose replaces preview currency statements without changing currency data hooks', () => {
   const dom = make('<p>Catalogue prices in this preview are in US dollars. Each vial size displays its own price.</p><span data-pure-currency-label="">USD</span><button aria-label="Add material to demo cart">+</button>');
   apply(dom, '/');
-  assert.match(dom.window.document.querySelector('main p').textContent, /same currency and exact total/);
+  assert.match(dom.window.document.querySelector('main p').textContent, /payable amount and currency in the order summary/);
   assert.equal(dom.window.document.querySelector('[data-pure-currency-label]').textContent, 'USD');
   assert.equal(dom.window.document.querySelector('button').getAttribute('aria-label'), 'Add material to cart');
   dom.window.close();
@@ -280,14 +280,14 @@ test('material scientific editions retain original records, named authorship, pr
 test('collection and order guidance compare eligible destinations and preserve dynamic currency labels', () => {
   const {country} = require('../lib/display-locale');
   const config = require('../config/checkout.json');
-  for (const [code, expected] of [['CA', 'CAD'], ['US', 'USD'], [undefined, 'CAD']]) {
+  for (const [code, expected] of [['CA', 'CAD'], ['US', 'USD'], [undefined, 'USD']]) {
     assert.equal(country({headers: {'x-vercel-ip-country': code}}).suggested_currency, expected);
     if (code) assert.ok(config.shipping_countries.includes(code));
   }
   const route = '/research-documentation/currency-and-order-totals';
   const currency = page(route); apply(currency, route);
   const note = currency.window.document.querySelector('[data-editorial-section="practical-review"]');
-  assert.match(note.textContent, /Canadian visits normally display CAD.*United States display USD/);
+  assert.match(note.textContent, /shared catalog starts in USD.*Canadian pricing is available in CAD.*explicit currency selection takes precedence/);
   assert.match(note.textContent, /payment method’s currency/);
   assert.ok(note.querySelector('a[href="/shipping-policy"]'));
   currency.window.close();
@@ -296,6 +296,7 @@ test('collection and order guidance compare eligible destinations and preserve d
     const intro = dom.window.document.querySelector('.shop-intro');
     assert.ok(intro.querySelector('a[href="/research-documentation/currency-and-order-totals"]'));
     assert.equal(intro.querySelectorAll('[data-pure-currency-label]').length, 1);
+    assert.equal(intro.querySelector('[data-pure-currency-label]').textContent, 'USD');
     const links = slug === 'supplies' ? ['/product/bac-3', '/product/bac-10', '/research-documentation/reference-material-certificate-values'] : ['/research-documentation/reading-a-coa'];
     for (const href of links) assert.ok(intro.querySelector('a[href="' + href + '"]'));
     dom.window.close();

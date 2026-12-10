@@ -13,7 +13,7 @@ const isListedBlend=product=>product.premixed_blend===true||documentedPairBlends
 
 const collectionPages=[{
  route:'/collections/peptide-blends',
- title:'Research Peptide Blends in Canada',
+ title:'Premixed Research Peptide Blends',
  description:'Compare PURE premixed research blends by listed components, total vial mass, strength and price, with product details and available testing documents.',
  productIds:catalog.filter(isListedBlend).map(product=>product.id)
 }];

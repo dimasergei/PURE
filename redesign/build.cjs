@@ -7,6 +7,8 @@ const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asse
 const {JSDOM} = require('jsdom');
 const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
 const {createPublicAssetPublisher, restoreDelivery, prefix:deliveryPrefix} = require('./integration/public-assets.cjs');
+const {usGuide, languageForRoute} = require('../lib/public-markets.cjs');
+const {renderUSGuide, publishMarket} = require('./integration/market-publication.cjs');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
@@ -110,7 +112,7 @@ function applyImageDimensions(doc,dimensions,artwork) {
   }
 }
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
-  return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||'en-CA'};
+  return {url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||languageForRoute(route)};
 }
 function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
   const current=read(path.join(output,'index.html'));
@@ -132,14 +134,14 @@ function updateHome(doc,visual) {
   const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides. Start with the <em>evidence.</em>';
   const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE research catalog';
   const lede=doc.querySelector('.hero-lede');
-  if(lede)lede.textContent='Buy peptides in Canada with supplier lab results you can check before you order. Search by compound or lot number and open the original report. We ship across Canada. Research peptides are for laboratory use only.';
+  if(lede)lede.textContent='Compare research peptides by compound and vial size. Read the original supplier lab report for the submitted sample. Check carrier shipping options for the United States and Canada.';
   const homeCopy = [
     ['.collection-section .section-title h2','Explore the catalog.'],
     ['.collection-section .section-title h2 + p','Explore research peptides, reference blends and laboratory supplies.'],
     ['.hero .actions .secondary','View lab reports'],
     ['.lookup-block h2','Check the results before you buy.'],
     ['.lookup-block h2 + p','Enter the lot number on your vial, a compound name or a report ID. Open the original document to check which sample the lab tested.'],
-    ['.location-slab h2','Shipping across Canada.'],
+    ['.location-slab h2','Shipping to the US and Canada.'],
     ['.location-slab h2 + p','Enter your address at checkout to compare carrier services and rates before payment.'],
     ['.faq-home h2','Before you order.'],
     ['.close-cta h2','Know exactly what you’re getting.']
@@ -152,8 +154,8 @@ function updateHome(doc,visual) {
   if(featured)featured.textContent='Our most popular research peptides.';
   const secondary=doc.querySelector('.hero .actions .secondary');
   if(secondary)secondary.href='/coas';
-  const title='Peptides Canada | Research Peptides & Lab Results | PURE';
-  const description='Shop research peptides, research blends and laboratory supplies. Compare vial sizes and open the original supplier lab reports.';
+  const title='Research Peptides & Lab Reports | PURE';
+  const description='Compare research peptides by vial size and check supplier lab reports. See shipping options for the United States and Canada.';
   const checks=doc.querySelector('.hero-checks');
   const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
   // Verified against the lab PDF. Never carry the result onto another lot.
@@ -173,7 +175,7 @@ function updateHome(doc,visual) {
 }
 function searchPage(doc) {
   const main=doc.querySelector('main');main.innerHTML=`<section class="pure-full-search"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Search</span></nav><header class="page-intro"><p class="eyebrow">Find your next step</p><h1>Search PURE</h1><p class="lede">Find a research material, read a guide, or open a laboratory tool.</p></header><form action="/search" method="get" data-pure-full-search><label class="commerce-sr" for="full-search-query">Search products and resources</label><input id="full-search-query" name="q" type="search" placeholder="Compound, topic or calculator" autocomplete="off"><button class="button" type="submit">Search</button></form><p role="status" data-pure-full-count></p><ul data-pure-full-results></ul><p><a href="/shop">Browse all products</a> · <a href="/research-documentation">Open the research library</a> · <a href="/research-tools">Use a calculator</a></p></section>`;
-  doc.title='Search Products & Research Resources | PURE';setMeta(doc,'description','Search PURE products, research guides, laboratory calculators, testing references and Canadian delivery information.');
+  doc.title='Search Products & Research Resources | PURE';setMeta(doc,'description','Search PURE products, research guides, laboratory calculators, testing references and US and Canadian shipping information.');
 }
 
 async function build() {
@@ -199,8 +201,9 @@ async function build() {
   const artwork=productArtwork();
   const visual=JSON.parse(read(path.join(bundle,'site/assets/store.js')).match(/^const VISUAL = (.*);$/m)[1]);
   const routes=new Map(manifest.map(row=>[row.clean,row]));
-  for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:'en-CA'});
-  for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:'en-CA'});
+  for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:languageForRoute(route)});
+  for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:languageForRoute(route)});
+  routes.set(usGuide,{clean:usGuide,indexable:true,kind:'WebPage',lang:'en-US'});
   for (const product of context.catalog) {
     const ca = marketPath(product.id,'CAD');
     routes.set(ca,{clean:ca,indexable:true,kind:'Product',lang:'en-CA'});
@@ -279,10 +282,11 @@ async function build() {
     }
     if(!operational){
       for(const script of document.querySelectorAll('script[src]'))script.remove();
-      document.documentElement.lang=row.lang||native?.documentElement.lang||'en-CA';
+      document.documentElement.lang=languageForRoute(route);
       if(native||nativeDocuments.get(canonicalOverrides[route]))copyHead(document,native||nativeDocuments.get(canonicalOverrides[route]));
       if(native&&infoPage(route))cloneMain(document,native);
       if(route==='/search')searchPage(document);
+      if(route===usGuide)renderUSGuide(document);
       transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
       if(route==='/')prepareFeatured(document,context);
       transformCommerce({document,route:sourceRoute,nativeDocument:native,context});
@@ -341,6 +345,7 @@ async function build() {
     }
     applyImageDimensions(document,dimensions,artwork);
     optimizeImages(document,imageCandidates,assetDir);
+    publishMarket(document,route,eligibleRoutes);
     setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
@@ -352,7 +357,7 @@ async function build() {
     for(const key of ['description','og:description','twitter:description'])setMeta(document,key,finalDescription);
     for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
     if (eligible) {
-      setMeta(document,'og:locale',document.documentElement.lang.toLowerCase().startsWith('fr') ? 'fr_CA' : 'en_CA');
+      setMeta(document,'og:locale',document.documentElement.lang.replace('-', '_'));
       const photo = regional && document.querySelector('.detail-image img');
       const preview=artwork.get(photo?.getAttribute?.('src'));
       if(photo && !preview)throw Error('Missing catalog artwork for '+route);
@@ -377,6 +382,8 @@ async function build() {
       }
       for(const node of nodes){
         const types=[node['@type']].flat();
+        if(types.includes('WebSite')) node.inLanguage=['en-US','en-CA','fr-CA'];
+        else if(types.some(type => ['WebPage','ItemPage','AboutPage','ContactPage','CollectionPage','Article','FAQPage','TechArticle','MedicalWebPage'].includes(type)) || Object.hasOwn(node,'inLanguage')) node.inLanguage=document.documentElement.lang;
         if(types.some(type=>['WebPage','CollectionPage','Article','FAQPage'].includes(type))&&(node.url===origin+route||String(node['@id']||'').startsWith(origin+route+'#'))){
           node.description=finalDescription;
           if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE$/,'');

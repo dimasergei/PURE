@@ -64,14 +64,14 @@ function appendVialPriceComparison(guide, products) {
   guide.append(table, basis);
 }
 
-function canadianCatalogGuide(doc) {
+function catalogBuyingGuide(doc) {
   const guide = doc.createElement('section');
   guide.id = 'pure-catalog-canada';
   guide.className = 'ap-container';
   guide.setAttribute('aria-labelledby', 'canada-catalog-heading');
   guide.innerHTML = `
-    <h2 id="canada-catalog-heading">Research peptides in Canada</h2>
-    <p>PURE fulfills orders for Canadian laboratories. Use the <a href="/shop/browse">catalog search</a> to find a material by name, or browse all products below. For definitions and examples, read <a href="/research-documentation/what-are-peptides">What are peptides?</a></p>
+    <h2 id="canada-catalog-heading">Compare laboratory research materials</h2>
+    <p>PURE ships eligible laboratory research orders from Waterloo, Ontario. Read the <a href="/buying-in-the-united-states">US buying guide</a> or <a href="/buying-in-canada">Canadian buying guide</a>. Use the <a href="/shop/browse">catalog search</a> to find a material by name, or browse all products below. For definitions and examples, read <a href="/research-documentation/what-are-peptides">What are peptides?</a></p>
     <div class="pure-catalog-guide-columns">
       <div><h3>Match the material and lot</h3>
         <p>For a single compound such as <a href="/product/ghk-cu">GHK-Cu</a>, check the amount listed for each vial size. For blends such as <a href="/product/glow">GLOW</a> and <a href="/product/klow">KLOW</a>, <a href="/research-documentation/glow-vs-klow">compare the individual ingredients</a> as well as the total weight.</p>
@@ -81,20 +81,13 @@ function canadianCatalogGuide(doc) {
         <p data-catalog-currency></p>
         <p>Your order summary and payment page use the same currency and exact total. Available payment methods appear at checkout.</p>
       </div>
-      <div><h3>Canadian shipping</h3>
+      <div><h3>Shipping from Waterloo</h3>
         <p data-catalog-shipping></p>
         <p>Enter your shipping address at checkout for the available services and rates. See the <a href="/shipping-policy">shipping policy</a> for processing and transit estimates.</p>
       </div>
     </div>`;
-  guide.querySelector('[data-catalog-currency]').textContent = 'Prices are selected automatically for your location. The price shown is the price used at checkout.';
-  const services = site.shipping.freeServices.CA.map(service => service.replaceAll('_', ' '));
-  const shipping = guide.querySelector('[data-catalog-shipping]');
-  if (services.length) {
-    const serviceList = new Intl.ListFormat('en-CA').format(services);
-    shipping.textContent = `Canadian orders qualify for free ${serviceList} shipping from ${site.shipping.freeThresholdLabel} in eligible merchandise after discounts, before points or store credit.`;
-  } else {
-    shipping.remove();
-  }
+  guide.querySelector('[data-catalog-currency]').textContent = 'Check the selected currency beside the catalog price. Confirm the payable currency and exact total at checkout.';
+  guide.querySelector('[data-catalog-shipping]').textContent = site.shipping.freeSummary;
   appendVialPriceComparison(guide, catalog);
   return guide;
 }
@@ -121,7 +114,7 @@ function publishCatalogDirectory(out) {
   }
   directory.append(summary, list);
   if (!source.includes('</main>')) throw Error('Shop page is missing its main element.');
-  const guide = canadianCatalogGuide(doc);
+  const guide = catalogBuyingGuide(doc);
   fs.writeFileSync(file, source.replace('</main>', () => '</main>' + guide.outerHTML + directory.outerHTML));
   dom.window.close();
 }

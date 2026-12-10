@@ -36,12 +36,14 @@ function sitemap(records, alternatives, origin, xml) {
 function publicResourceIndex(records, origin) {
   const groups = [
     ['Research documentation', ['/research-documentation', '/research-glossary', '/research-tools', ...records.map(row => row.url).filter(route => route.startsWith('/research-tools/')).sort()]],
-    ['Reports and traceability', ['/coas', '/testing-process', '/research-documentation/report-traceability', '/research-documentation/batch-numbers-and-lot-labels']],
-    ['Catalog and policies', ['/shop', '/collection-directory', '/research-use-policy', '/shipping-policy', '/buying-in-canada', '/fr/guide-achat-canada']],
+    ['Reports, citations and traceability', ['/coas', '/testing-process','/research-documentation/reading-a-coa','/research-documentation/purity-identity-and-assay', '/research-documentation/report-traceability', '/research-documentation/batch-numbers-and-lot-labels']],
+    ['Catalog', ['/shop', '/shop/research-peptides', '/shop/supplies', '/collection-directory', '/volume-pricing']],
+    ['US and Canadian receiving', ['/buying-in-the-united-states', '/buying-in-canada', '/fr/guide-achat-canada', '/locations']],
+    ['Policies', ['/research-use-policy', '/shipping-policy', '/refund-policy', '/privacy-policy']],
     ['About PURE', ['/about', '/corrections-policy', '/contact']]
   ];
   const pages = new Map(records.map(row => [row.url, row]));
-  const lines = ['# PURE', '', '> Public research-use catalog, laboratory documentation, reference reports, calculators and shipping policies from PURE. Supplier reports describe the submitted sample. Confirm the applicable lot with PURE.', ''];
+  const lines = ['# PURE', '', '> PURE publishes a research catalog for eligible US and Canadian destinations. Orders ship from Waterloo, Ontario. Check the item and address at checkout. Laboratory research only. Not for human or animal use.', '', 'Supplier reports describe the submitted sample. Check the issuer’s original document and confirm the fulfilled lot. Scientific guides cite their sources. Laboratory calculators document their assumptions, units and limits.', ''];
   for (const [section, routes] of groups) {
     lines.push('## ' + section, '');
     for (const route of routes) {

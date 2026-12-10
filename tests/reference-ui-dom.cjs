@@ -365,7 +365,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   dom.window.close();
  }
  {const{dom,d,w}=await setup('/shop');
-  assert.equal(d.querySelector('h1').textContent,'Research Peptides in Canada.');
+  assert.equal(d.querySelector('h1').textContent,'Research Materials Catalog.');
   assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Exact strengths. Clear prices. One place.');
   assert.match(d.querySelector('.nl-shop-header p').textContent,/research compounds and laboratory supplies by strength/);
   assert.equal(d.querySelector('.nl-shop-sale'),null);assert.equal(d.querySelector('#ap-result-count'),null);

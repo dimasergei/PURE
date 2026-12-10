@@ -77,7 +77,7 @@ const guideEnhancements = Object.freeze({
   },
   'currency-and-order-totals': {
     heading: 'Keep a dated comparison record',
-    body: () => `<p>Canadian visits normally display CAD and visits identified in the United States display USD. CAD is the fallback when the visitor’s location is unknown. A dollar sign alone leaves the currency ambiguous. Record the currency code, exact labelled size, quantity, merchandise subtotal after discounts, shipping and any optional charges. The destination determines which carrier services can be quoted. Check the selected payment method’s currency and final payable amount before payment.</p><p>PURE ships from Waterloo, Ontario. When comparing an order delivered in Canada with one delivered to the United States, keep each destination, quote date and currency beside its total. A conversion cannot make different package sizes or shipping services equivalent. The <a href="/shipping-policy">shipping policy</a> explains current terms for carrier delivery.</p>${resourceLinks([[resources.supplierWorksheet, 'Supplier comparison worksheet'], ['/commercial-terms', 'Current checkout terms']])}`
+    body: () => `<p>The shared catalog starts in USD. Canadian pricing is available in CAD. An explicit currency selection takes precedence over a location hint. A dollar sign alone leaves the currency ambiguous. Record the currency code, exact labelled size, quantity, merchandise subtotal after discounts, shipping and any optional charges. The destination determines which carrier services can be quoted. Check the selected payment method’s currency and final payable amount before payment.</p><p>PURE ships from Waterloo, Ontario. When comparing an order delivered in Canada with one delivered to the United States, keep each destination, quote date and currency beside its total. A conversion cannot make different package sizes or shipping services equivalent. The <a href="/shipping-policy">shipping policy</a> explains current terms for carrier delivery.</p>${resourceLinks([[resources.supplierWorksheet, 'Supplier comparison worksheet'], ['/commercial-terms', 'Current checkout terms']])}`
   },
   'compare-price-per-milligram': {
     heading: 'Keep the numerator and denominator visible',
@@ -176,7 +176,7 @@ function applyCollectionCopy(document, main, copy) {
   document.title = copy.title;
   document.head.querySelector('meta[name="description"]').content = copy.description;
   intro.querySelector('h1 + p').textContent = copy.intro;
-  intro.querySelector('details p').innerHTML = copy.detail + ' Prices are shown in <span data-pure-currency-label>CAD</span> for your location. See <a href="/research-documentation/currency-and-order-totals">Canadian and US currency and shipping comparisons</a>.';
+  intro.querySelector('details p').innerHTML = copy.detail + ' The current display currency is <span data-pure-currency-label>USD</span>. Check the payable currency with your checkout quote. See <a href="/research-documentation/currency-and-order-totals">Canadian and US currency and shipping comparisons</a>.';
   return true;
 }
 
@@ -223,9 +223,9 @@ function transformEditorial({ document, route, root, manifest }) {
   const { site, quantity } = currentFacts(root);
   const entry = findEntry(manifest, route);
   const replacements = [
-    ['Catalogue prices in this preview are in US dollars. Each vial size displays its own price.', 'Prices are selected for your location. Each vial size shows its price; the order summary and payment page use the same currency and exact total.'],
-    ['This preview catalog displays US dollars. On a real order, check the final total, payment currency, delivery charge and taxes at checkout.', 'Canadian prices default to CAD. Check the final total, payment currency, delivery charge and taxes at checkout; the order summary and payment page use the same currency and exact total.'],
-    ['Prices displayed in this private catalog use USD. The live checkout identifies the actual payment currency.', 'Canadian prices default to CAD. The order summary and payment page use the same currency and exact total.'],
+    ['Catalogue prices in this preview are in US dollars. Each vial size displays its own price.', 'Each vial size shows its price in the selected display currency. Confirm the payable amount and currency in the order summary.'],
+    ['This preview catalog displays US dollars. On a real order, check the final total, payment currency, delivery charge and taxes at checkout.', 'Select USD or CAD to view catalog prices. The order summary and payment page use the same currency and exact total. Check shipping and applicable tax before payment.'],
+    ['Prices displayed in this private catalog use USD. The live checkout identifies the actual payment currency.', 'Check the selected display currency, then confirm the amount and currency payable for your order at checkout.'],
     ['Ce catalogue de démonstration affiche les prix en dollars américains. Pour une commande réelle, vérifiez le montant, la devise de paiement, les frais de livraison et les taxes à la caisse.', 'Les prix au Canada sont affichés par défaut en dollars canadiens. Le récapitulatif de la commande et la page de paiement utilisent la même devise et le même montant. Vérifiez aussi les frais de livraison et les taxes à la caisse.'],
     ['There is no size-matched supplier record in this preview.', 'No supplier report is published here for this labelled size.'],
     ['to demo cart', 'to cart']

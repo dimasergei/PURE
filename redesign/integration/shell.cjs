@@ -3,7 +3,7 @@
 const assetRoot = '/assets/pure-design';
 // Full-resolution counterpart of the catalog's black-label BPC-157 5 mg bottle.
 const brandedVial = assetRoot + '/c3742c5dd04a786d.webp';
-const {site} = require('../../config/site.ts');
+const {caGuide, usGuide, languageForRoute} = require('../../lib/public-markets.cjs');
 const {profiles} = require('../../config/business-profile.json');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 // Use the master mark's three original rectangles and transformation directly.
@@ -18,7 +18,7 @@ const groups = [
   ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/volume-pricing','Volume Pricing'],['/gift-cards','Gift Cards'],['/subscribe-and-save','Subscribe & Save'],['/memberships','Memberships'],['/partner-program','Partner Program'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
   ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
-  ['Help', [['/about','About PURE'],['/contact','Contact'],['/locations','Canadian delivery'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
+  ['Help', [['/about','About PURE'],['/contact','Contact'],[usGuide,'US buying guide'],[caGuide,'Canadian buying guide'],['/locations','Canadian delivery areas'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
 ];
 
 function megaColumn(title, links) {
@@ -47,15 +47,15 @@ function header(route, mainId = 'view') {
   else if (/^\/research-(?:documentation|tools|glossary)/.test(route)) section='/research-documentation';
   const current = value => route === value ? ' aria-current="page"' : section===value ? ' aria-current="location"' : '';
   return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
-  <div class="pure-site-announcement" lang="en-CA">
+  <div class="pure-site-announcement" lang="${languageForRoute(route) === 'en-US' ? 'en-US' : 'en-CA'}">
     <div class="pure-notice-window"><div class="pure-notice-track"><div class="pure-notice-group">
       <a href="/volume-pricing"><strong>Volume pricing</strong> Up to 60% off bulk list prices <span aria-hidden="true">↗</span></a>
-      <a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a>
+      <a href="/shipping-policy">Shipping to the United States and Canada <span aria-hidden="true">↗</span></a>
       <span>Research peptides for laboratory use only</span>
     </div></div></div>
     <button type="button" aria-label="Dismiss announcements" data-notice-close hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m4 4 12 12M4 16 16 4" stroke="currentColor" stroke-width="1.6"/></svg></button>
   </div>
-  <header class="pure-site-header" data-pure-site-header lang="en-CA">
+  <header class="pure-site-header" data-pure-site-header lang="${languageForRoute(route) === 'en-US' ? 'en-US' : 'en-CA'}">
     <div class="pure-site-container pure-site-header-row">${brand}
       <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-mobile-menu" aria-haspopup="dialog" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
@@ -85,10 +85,10 @@ function header(route, mainId = 'view') {
   </header>`;
 }
 
-function footer(showProfiles) {
+function footer(showProfiles, route) {
   const social = showProfiles ? profiles.map(({name,url})=>
     `<a href="${esc(url)}" rel="me noopener noreferrer" target="_blank">${esc(name)}</a>`).join('') : '';
-  return `<footer class="pure-site-footer" lang="en-CA"><div class="pure-site-container">
+  return `<footer class="pure-site-footer" lang="${languageForRoute(route) === 'en-US' ? 'en-US' : 'en-CA'}"><div class="pure-site-container">
     <div class="pure-footer-tools">
       <div><h2>Research updates</h2><p>Follow new guides and revisions in your feed reader.</p><a href="/research-guides.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a></div>
       <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
@@ -112,7 +112,7 @@ function installShell(document, route, {native = false} = {}) {
   document.querySelectorAll('#ap-mobile-menu,dialog.pure-shop-sheet').forEach(sheet=>sheet.remove());
   for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
-  main.insertAdjacentHTML('afterend',footer(!native));
+  main.insertAdjacentHTML('afterend',footer(!native,route));
   for (const [selector, markup] of [
     ['link[href^="/storefront-navigation.css"]', '<link rel="stylesheet" href="/storefront-navigation.css">'],
     ['script[src^="/storefront-navigation.js"]', '<script defer src="/storefront-navigation.js"></script>']

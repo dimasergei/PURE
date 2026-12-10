@@ -99,15 +99,15 @@ test('titles remain unique, concise and faithful to actual listed units', () => 
   assert.equal(new Set(titles).size, catalog.length);
   for (const [index, product] of catalog.entries()) {
     const title = titles[index];
-    assert.ok(title.startsWith(product.name + ' '));
-    assert.ok(title.endsWith(' | PURE Canada'));
+    assert.ok(title.startsWith(product.name));
+    assert.ok(title.endsWith(' | PURE'));
     assert.ok(title.length <= 65, title);
-    for (const amount of title.match(/\d+(?:mg(?:\/\d+mg)?| mL)/g) || []) {
-      assert.ok(product.variants.some(variant => variant.size === amount), title + ' uses listed units');
+    for (const amount of title.match(/\d+(?: mg(?:\/\d+ mg)?| mL)/g) || []) {
+      assert.ok(product.variants.some(variant => variant.size.replaceAll(' ', '') === amount.replaceAll(' ', '')), title + ' uses listed units');
     }
   }
-  assert.match(productTitle(byId.get('bpc-157')), /5mg & 10mg/);
-  assert.match(productTitle(byId.get('ghk-cu')), /50mg & 100mg/);
-  assert.doesNotMatch(productTitle(byId.get('tirzepatide')), /10mg/);
+  assert.match(productTitle(byId.get('bpc-157')), /5 mg & 10 mg/);
+  assert.match(productTitle(byId.get('ghk-cu')), /50 mg & 100 mg/);
+  assert.doesNotMatch(productTitle(byId.get('tirzepatide')), /10 mg/);
   assert.notEqual(productTitle(byId.get('bac-3')), productTitle(byId.get('bac-10')));
 });

@@ -400,7 +400,14 @@
     for(const listener of listeners)listener(event);
   };
   const apply = () => {
-    document.documentElement.lang=language;
+    // The account language translates eligible controls, not an entire research article.
+    const authoredLanguage = document.documentElement.dataset.publicLanguage;
+    document.documentElement.lang = authoredLanguage || language;
+    if (authoredLanguage) {
+      for (const node of document.querySelectorAll('[data-i18n],[data-i18n-placeholder]')) {
+        node.lang = language === 'en' && authoredLanguage.startsWith('en-') ? authoredLanguage : language;
+      }
+    }
     document.querySelectorAll("[data-i18n]").forEach(node=>{node.textContent=t(node.dataset.i18n,node.textContent);});
     document.querySelectorAll("[data-i18n-placeholder]").forEach(node=>{node.placeholder=t(node.dataset.i18nPlaceholder,node.placeholder);});
     document.querySelectorAll("[data-i18n-aria]").forEach(node=>node.setAttribute("aria-label",t(node.dataset.i18nAria,node.getAttribute("aria-label"))));

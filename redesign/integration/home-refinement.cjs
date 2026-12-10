@@ -59,8 +59,8 @@ function refineCollections(document) {
   const links = [
     ['/testing-process','Third-party testing'], ['/coas','Supplier lab results'],
     ['/research-documentation/batch-numbers-and-lot-labels','Traceable sample IDs'],
-    ['/locations','Canada-wide shipping'],
-    ['/payment-options','Interac e-Transfer'], ['/volume-pricing','Volume pricing']
+    ['/buying-in-the-united-states','US buying guide'],
+    ['/buying-in-canada','Canadian buying guide'], ['/volume-pricing','Volume pricing']
   ];
   for (const group of document.querySelectorAll('.spec-strip .pure-ticker-group')) {
     group.innerHTML = links.map(([href,label])=>'<a href="'+href+'"'+(group.hasAttribute('aria-hidden')?' tabindex="-1"':'')+'>'+label+'</a>').join('');
@@ -98,7 +98,7 @@ function refineHome(document) {
     if(title.childNodes.length)title.append(' ');
     title.append(run);
   }
-  copy('.hero-lede','Explore research compounds by strength and read the original supplier report for the submitted sample.');
+  copy('.hero-lede','Compare research compounds by vial strength. Read the original supplier report for the submitted sample and check shipping to your US or Canadian address.');
   select('.hero-links').innerHTML='<a href="/testing-process">How to read a lab report</a> <span aria-hidden="true">↗</span>';
   stage.querySelector('#hero-plate').insertAdjacentHTML('afterbegin','<div class="hero-atmosphere" aria-hidden="true"></div>');
   const film = name => '<video class="pure-film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" poster="'+assetRoot+'/'+name+'-still.webp" data-film="'+assetRoot+'/'+name+'-loop.mp4"></video>';
@@ -140,12 +140,15 @@ function refineHome(document) {
   copy('.process-band .eyebrow','The PURE standard');
   copy('.process-band h2','Four checks before you order.');
   copy('.lookup-block .text-link','See all lab results →');
-  copy('.location-slab .eyebrow','Peptides in Canada');
-  select('.location-slab h2').innerHTML='Shipping <em>across Canada.</em>';
+  copy('.location-slab .eyebrow','Delivery from Waterloo, Ontario');
+  select('.location-slab h2').innerHTML='Shipping to the <em>US and Canada.</em>';
   const shippingLink = select('.location-slab .actions .button');
   shippingLink.href = '/shipping-policy';
   shippingLink.textContent = 'Shipping policy';
-  copy('.location-slab .actions .light-link','Explore shipping destinations →');
+  const actions = select('.location-slab .actions');
+  actions.querySelector('.light-link')?.remove();
+  actions.insertAdjacentHTML('beforeend','<a class="light-link" href="/buying-in-the-united-states">US buying guide</a> <a class="light-link" href="/buying-in-canada">Canadian buying guide</a>');
+  copy('.location-slab h2 + p','Eligible orders ship from Waterloo, Ontario. Check carrier options, charges and delivery estimates for your items and receiving address.');
   const guides = select('.guide-links')?.closest('.home-section');
   if(guides)select('.location-slab').before(guides);
   // Each still life uses the approved catalog vial and information from the same

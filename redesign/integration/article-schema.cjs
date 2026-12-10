@@ -24,7 +24,7 @@ function normalizeGuideGraph(nodes, canonical, origin) {
     nodes.push({'@type':'Organization', '@id':publisher, name:'PURE', url:origin + '/'});
   }
   if (!nodes.some(node => node['@id'] === website)) {
-    nodes.push({'@type':'WebSite', '@id':website, name:'PURE', url:origin + '/', publisher:{'@id':publisher}});
+    nodes.push({'@type':'WebSite', '@id':website, name:'PURE', url:origin + '/', inLanguage:['en-US','en-CA','fr-CA'], publisher:{'@id':publisher}});
   }
 }
 module.exports = {normalizeGuideGraph};

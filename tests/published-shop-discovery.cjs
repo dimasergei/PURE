@@ -59,22 +59,22 @@ function assertPublishedShop() {
   const read = file => fs.readFileSync(file, 'utf8');
   const shop = new JSDOM(read('public-build/shop.html'));
   const doc = shop.window.document;
-  assert.equal(doc.title, 'Research Peptides in Canada | PURE');
+  assert.equal(doc.title, 'Research Catalog for Peptides, Blends & Laboratory Supplies | PURE');
   assert.equal(doc.querySelector('link[rel="canonical"]').href, site.origin + '/shop');
   const graph = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
   assert.equal(graph.find(node => node['@type'] === 'CollectionPage').url, site.origin + '/shop');
   assert.equal(doc.querySelectorAll('#pure-catalog-canada').length, 1);
   const guide = doc.querySelector('#ap-main + #pure-catalog-canada');
-  assert.equal(guide.querySelector('h2').textContent, 'Research peptides in Canada');
+  assert.equal(guide.querySelector('h2').textContent, 'Compare laboratory research materials');
   assert.equal(guide.closest('details, [hidden]'), null);
   assertVialPrices(guide);
   assertVialPriceEligibility(doc);
   assert.ok(guide.querySelector('[data-catalog-shipping]').textContent.includes(site.shipping.freeThresholdLabel));
-  assert.match(guide.querySelector('[data-catalog-currency]').textContent,/selected automatically/);
+  assert.match(guide.querySelector('[data-catalog-currency]').textContent,/selected currency/);
   assert.doesNotMatch(guide.textContent,/\b(?:USD|CAD)\b|CA\$/);
   assert.match(guide.textContent, /same currency and exact total/);
   assert.match(guide.textContent, /Available payment methods appear at checkout/);
-  for (const href of ['/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {
+  for (const href of ['/buying-in-the-united-states', '/buying-in-canada', '/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {
     assert.ok(guide.querySelector('a[href="' + href + '"]'), 'National catalog links to ' + href);
   }
   const shippingLink = guide.querySelector('a[href="/shipping-policy"]');

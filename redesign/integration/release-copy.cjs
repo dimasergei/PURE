@@ -3,6 +3,8 @@
 // The portable demo keeps its own explanatory copy. Only the integrated
 // storefront uses these phrases, where the native PURE cart is available.
 const releaseText = new Map([
+  [' research | Canadian Research Catalog | PURE', ' Research Materials | PURE'],
+  ['Research blends | Canadian Research Catalog | PURE', 'Research Blends by Component | PURE'],
   // ChEBI publishes oxidized NAD under its primary accession, with a literal colon.
   ['https://www.ebi.ac.uk/chebi/CHEBI%3A7422', 'https://www.ebi.ac.uk/chebi/CHEBI:15846'],
   ['© 2026 PURE · Private preview', '© 2026 PURE'],

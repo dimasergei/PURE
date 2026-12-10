@@ -52,7 +52,7 @@ test('the prerendered catalogue is retained, with all product links and a priori
   assert.equal(f.d.querySelector('#ap-catalog-query'),input);
   assert.equal(grid.children.length,catalog.length);
   assert.equal(f.d.querySelector('#ap-load-more').hidden,true);
-  assert.match(f.d.querySelector('h1').textContent,/Research Peptides in Canada/);
+  assert.match(f.d.querySelector('h1').textContent,/Research Materials Catalog/);
   assert.ok(f.d.querySelector('.nl-shop-context a[href="/collections/peptide-blends"]'));
   f.w.dispatchEvent(new f.w.CustomEvent('pure:campaign'));
   assert.equal(grid.firstElementChild,first,'an inactive campaign event does not rebuild the grid');

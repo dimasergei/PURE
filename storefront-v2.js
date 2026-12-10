@@ -55,7 +55,7 @@
   return `<div class="pure-shop-page"${prerendered?' data-pure-shop-static':''}>
    <section class="pure-shop-hero"><div class="ap-container pure-shop-hero-inner">
     <span class="pure-shop-kicker">PURE / THE COLLECTION</span>
-    <h1><span data-pure-collection-title>Research Peptides in Canada</span><span class="pure-shop-period">.</span></h1>
+    <h1><span data-pure-collection-title>Research Materials Catalog</span><span class="pure-shop-period">.</span></h1>
     <p data-pure-collection-intro>Exact strengths. Clear prices. One place.</p>
     <span class="pure-shop-watermark" aria-hidden="true">PURE</span>
    </div></section>
