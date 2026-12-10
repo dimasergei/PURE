@@ -23,7 +23,8 @@ ROUTES = (
 )
 RETIRED = ("/collections/finished-cosmetics", "/collections/face-care",
            "/collections/body-care", "/collections/hair-care")
-WIDTHS = (320, 375, 390, 430, 768, 1440)
+HEIGHTS = {320: 568, 375: 667, 390: 844, 430: 932, 768: 1024, 1440: 900}
+WIDTHS = tuple(HEIGHTS)
 CAPTURES = {"/": "home", "/shop": "shop", "/product/cagrilintide": "cagrilintide",
             "/volume-pricing": "volume-pricing", "/cart": "cart"}
 
@@ -135,11 +136,12 @@ async def exercise_detail(page):
     await expect(page.get_by_role("tab").first).to_have_attribute("aria-selected", "true")
 
 
-async def inspect_width(browser, engine, width, args, sem):
+async def inspect_width(browser, engine, width, args, sem, mobile_profile):
     async with sem:
         reduced = width in (320, 768)
         context = await browser.new_context(
-            viewport={"width": width, "height": 900 if width >= 768 else 844},
+            viewport={"width": width, "height": HEIGHTS.get(width, 900)},
+            user_agent=mobile_profile["user_agent"] if width < 768 else None,
             is_mobile=width < 768, has_touch=width < 1024,
             reduced_motion="reduce" if reduced else "no-preference", locale="en-CA",
         )
@@ -199,7 +201,8 @@ async def main(args):
             executable = os.getenv(engine.upper() + "_EXECUTABLE")
             browser = await getattr(pw, engine).launch(executable_path=executable)
             try:
-                batches = await asyncio.gather(*(inspect_width(browser, engine, width, args, sem)
+                mobile = pw.devices["iPhone 13" if engine == "webkit" else "Pixel 7"]
+                batches = await asyncio.gather(*(inspect_width(browser, engine, width, args, sem, mobile)
                                                  for width in args.widths))
                 results.extend(result for batch in batches for result in batch)
             finally:
