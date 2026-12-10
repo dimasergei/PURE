@@ -60,6 +60,11 @@ async def run(args):
                 pid = row['id']
                 if pid not in expected:
                     continue
+                # Reload the source document for each visit, avoiding browser-dependent
+                # Back/Forward Cache restoration of the prior keyboard focus.
+                if result['visited']:
+                    await page.goto(base + '/shop', wait_until='load')
+                await asyncio.wait_for(page.evaluate('async () => { await window.AltaLocale?.ready; }'), 15)
                 card = page.locator('#catalog-results [data-shop-card="' + pid + '"]')
                 result['lastAttempted'] = pid
                 link = card.locator('h2 a, h3 a').first
@@ -73,7 +78,6 @@ async def run(args):
                 if response.status != 200 or urlsplit(page.url).path != expected[pid]:
                     result['errors'].append('Failed product navigation: ' + pid)
                 result['visited'][pid] = response.status
-                await page.go_back(wait_until='domcontentloaded')
             if len(result['visited']) != len(expected):
                 result['errors'].append('Did not visit every catalog product.')
         except Exception as exc:
