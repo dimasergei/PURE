@@ -6,7 +6,7 @@ The supplied December 10, 2026 Semrush snapshot for project **32327256** predate
 
 | Source and period | Observed values | Interpretation |
 | --- | --- | --- |
-| Semrush US desktop, user-supplied snapshot | 11 ranking entries, none in the first 20, estimated traffic 0 | Modeled traffic estimate. Preserve the export date, database and device when comparing later. |
+| Semrush US organic report, user-supplied snapshot | 11 ranking entries, none in the first 20, estimated traffic 0 | Modeled traffic estimate. Preserve the export date, database and device when comparing later. |
 | Semrush Canada and mobile, user-supplied snapshot | No rows returned | Missing observations. Record each country and device independently. |
 | Semrush link profile, user-supplied snapshot | Authority Score 0, 243 backlinks, 182 referring domains and 49 followed links | Track relevant editorial domains and citations individually. A new link can appear before an authority score moves. |
 | Search Console query table, November 11–December 8 | 48 visible queries, 87 impressions, one click. Derived visible-query CTR **1.15%** | Historical observation from the connected Google reporting session on December 9. It covers all available countries and devices in that table. Anonymized queries and aggregation can change property totals. Average position and market-level splits were not recorded. |
