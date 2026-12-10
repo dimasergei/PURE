@@ -25,6 +25,7 @@ RETIRED = ("/collections/finished-cosmetics", "/collections/face-care",
            "/collections/body-care", "/collections/hair-care")
 HEIGHTS = {320: 568, 375: 667, 390: 844, 430: 932, 768: 1024, 1440: 900}
 WIDTHS = tuple(HEIGHTS)
+RATING = re.compile(r"No reviews yet|[1-5]\.\d/5 · [1-9]\d* reviews?")
 CAPTURES = {"/": "home", "/shop": "shop", "/product/cagrilintide": "cagrilintide",
             "/volume-pricing": "volume-pricing", "/cart": "cart"}
 
@@ -71,13 +72,17 @@ async def inspect_page(page, route, reduced):
         detail = page.locator("[data-detail-product]").first
         await expect(detail).to_be_visible()
         await expect(page.get_by_role("tab", name=re.compile("reviews", re.I))).to_have_count(1)
-        await expect(detail.locator("[data-product-rating]").first).to_be_visible()
+        rating = detail.locator("[data-product-rating]").first
+        await expect(rating).to_be_visible()
+        await expect(rating).to_have_text(RATING)
     if route == "/volume-pricing":
         await expect(page.locator("main [data-bulk-id]").first).to_be_attached()
     if route == "/shop":
         card = page.locator("[data-shop-card]:visible").first
         await expect(card).to_be_visible()
-        await expect(card.locator("[data-product-rating]")).to_be_visible()
+        rating = card.locator("[data-product-rating]")
+        await expect(rating).to_be_visible()
+        await expect(rating).to_have_text(RATING)
         await expect(card.locator("[data-quick-add]")).to_be_visible()
 
 
