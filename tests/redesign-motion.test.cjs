@@ -7,7 +7,7 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const client = fs.readFileSync(path.join(__dirname, '../redesign/client/motion.js'), 'utf8');
 
-function fixture(t, {reduced = false, observer = true, failObserve = false} = {}) {
+function fixture(t, {reduced = false, observer = true, failObserve = false, failMutationObserve = false, initialize = true} = {}) {
   const dom = new JSDOM(`<!doctype html><main>
     <section class="hero"><h1>Research peptides in Canada.</h1><div class="shop-card" id="hero-card"></div><button type="button" data-pure-motion-toggle><span data-pure-motion-label>Pause motion</span></button></section>
     <section class="home-section"><header class="section-title" id="heading"><h1>Accessible heading</h1></header></section>
@@ -30,9 +30,33 @@ function fixture(t, {reduced = false, observer = true, failObserve = false} = {}
     unobserve(element) { this.observed.delete(element); }
     disconnect() { this.disconnected = true; this.observed.clear(); }
   };
-  w.eval(client);
+  if (failMutationObserve) w.MutationObserver = class {
+    observe() { throw Error('Mutation observer unavailable'); }
+    disconnect() {}
+  };
+  if (initialize) w.eval(client);
   return {w, d, io, preference(value) { for (const fn of mediaListeners) fn({matches: value}); }};
 }
+
+test('perpetual motion becomes eligible only after its pause control is working', t => {
+  const {d, w} = fixture(t, {initialize: false});
+  assert.equal(d.documentElement.classList.contains('pure-motion-ready'), false);
+  assert.equal(d.querySelectorAll('.pure-reveal-pending').length, 0);
+  w.eval(client);
+  assert.equal(d.documentElement.classList.contains('pure-motion-ready'), true);
+  const button = d.querySelector('[data-pure-motion-toggle]');
+  button.click();
+  assert.equal(d.querySelector('.hero').classList.contains('pure-motion-paused'), true);
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+});
+
+test('a failed control initialization cannot opt the page into perpetual motion', t => {
+  const {d, w} = fixture(t, {initialize: false});
+  d.querySelector('[data-pure-motion-toggle]').addEventListener = () => { throw Error('Control unavailable'); };
+  assert.throws(() => w.eval(client), /Control unavailable/);
+  assert.equal(d.documentElement.classList.contains('pure-motion-ready'), false);
+  assert.equal(d.querySelectorAll('.pure-reveal-pending').length, 0);
+});
 
 test('motion leaves primary content and current viewport visible; only eligible offscreen cards get bounded stagger', t => {
   const {d, io} = fixture(t);
@@ -74,9 +98,10 @@ test('programmatic filtering clears pending state before hidden cards return', a
 });
 
 test('reduced motion and unsupported or failing observers leave content visible', async t => {
-  for (const options of [{reduced: true}, {observer: false}, {failObserve: true}]) await t.test(JSON.stringify(options), st => {
+  for (const options of [{reduced: true}, {observer: false}, {failObserve: true}, {failMutationObserve: true}]) await t.test(JSON.stringify(options), st => {
     const {d} = fixture(st, options);
     assert.equal(d.querySelectorAll('.pure-reveal-pending').length, 0);
+    assert.equal(d.documentElement.classList.contains('pure-motion-ready'), true, 'working controls permit animation independently of optional scroll APIs');
     if (options.reduced) {
       assert.equal(d.querySelector('.hero').classList.contains('pure-motion-paused'), true);
       assert.equal(d.querySelector('[data-pure-motion-toggle]').disabled, true);

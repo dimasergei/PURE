@@ -10,6 +10,18 @@ function transformPresentation(document, route) {
   }
 
   if (route === '/') {
+    for (const [selector, className] of [['.featured-grid', 'pure-home-products--research'], ['.skin-grid', 'pure-home-products--skin']]) {
+      const section = document.querySelector(selector)?.closest('.home-section');
+      if (section) section.classList.add('full-band', 'pure-home-products', className);
+    }
+    document.querySelector('.area-grid')?.closest('.home-section')?.classList.add('pure-home-areas');
+    const featured = document.querySelector('#featured-grid');
+    if (featured && !document.querySelector('[data-pure-featured-toggle]')) {
+      const actions = document.createElement('div');
+      actions.className = 'pure-featured-actions';
+      actions.innerHTML = '<button class="button secondary" type="button" data-pure-featured-toggle aria-controls="featured-grid" aria-expanded="false" hidden>Show all products</button>';
+      featured.after(actions);
+    }
     const heading = document.querySelector('.hero h1');
     if (heading && heading.textContent.replace(/\s+/g, ' ').trim() === 'Research peptides in Canada.') {
       heading.innerHTML = 'Research peptides <br><em>in Canada.</em>';

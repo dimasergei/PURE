@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {createCommerceContext, transformCommerce} = require('../redesign/integration/commerce.cjs');
+const {transformPresentation} = require('../redesign/integration/presentation.cjs');
 const {productIntro} = require('../lib/product-static-content.cjs');
 const catalog = require('../lib/catalog.json');
 const pricing = require('../display-pricing.js');
@@ -19,6 +20,7 @@ const client = fs.readFileSync(path.join(root, 'redesign/client/commerce.js'), '
 function page(route, query = '') {
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'redesign/package/site', route === '/' ? '' : route.slice(1), 'index.html'), 'utf8'), {url: 'https://getpurelabs.com' + route + query, runScripts: 'outside-only', pretendToBeVisual: true});
   transformCommerce({document: dom.window.document, route, nativeDocument: nativeDocuments.get(route), context});
+  transformPresentation(dom.window.document, route);
   return dom;
 }
 
@@ -256,6 +258,116 @@ test('each featured filter has a current product and report lookup submits a cle
     assert.equal(button.getAttribute('aria-pressed'), 'true');
   }
   dom.window.close();
+});
+
+test('featured products stay fully available without JavaScript or valid commerce data', async t => {
+  for (const scenario of ['no script', 'missing payload', 'invalid JSON', 'null payload', 'unsupported version']) await t.test(scenario, st => {
+    const dom = page('/'); st.after(() => dom.window.close());
+    const document = dom.window.document;
+    const payload = document.getElementById('pure-commerce-data');
+    if (scenario === 'missing payload') payload.remove();
+    if (scenario === 'invalid JSON') payload.textContent = '{';
+    if (scenario === 'null payload') payload.textContent = 'null';
+    if (scenario === 'unsupported version') payload.textContent = JSON.stringify({version: 999, products: []});
+    if (scenario !== 'no script') enhance(dom);
+    assert.equal(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length, 9);
+    const toggle = document.querySelector('[data-pure-featured-toggle]');
+    assert.equal(toggle.hidden, true);
+    assert.equal(toggle.getAttribute('aria-controls'), 'featured-grid');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  });
+});
+
+test('featured disclosure starts at four and keeps size selection and native quick add intact', async t => {
+  const dom = page('/'); t.after(() => dom.window.close());
+  const api = enhance(dom), document = api.document;
+  const cards = [...document.querySelectorAll('#featured-grid [data-shop-card]')];
+  const toggle = document.querySelector('[data-pure-featured-toggle]');
+  assert.deepEqual(cards.filter(card => !card.hidden), cards.slice(0, 4));
+  assert.equal(toggle.hidden, false);
+  assert.equal(toggle.textContent, 'Show all products');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.querySelector('[data-feature-count]').textContent, '4 of 9 featured products shown.');
+  const card = document.querySelector('#featured-grid [data-shop-card="retatrutide"]');
+  change(dom, '#featured-grid [data-shop-card="retatrutide"] [data-pure-card-size]', '30mg');
+  assert.match(card.querySelector('.product-image').getAttribute('href'), /size=30mg$/);
+  card.querySelector('[data-quick-add]').click(); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(api.additions)), [{id: 'retatrutide', size: '30mg', qty: 1}]);
+  assert.equal(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length, 4);
+  toggle.dispatchEvent(new api.window.MouseEvent('click', {bubbles: true, detail: 1}));
+  assert.equal(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length, 9);
+  assert.equal(toggle.textContent, 'Show fewer products');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(document.querySelector('[data-feature-count]').textContent, '9 of 9 featured products shown.');
+});
+
+test('featured limit applies to current filter matches and a filter change resets disclosure', t => {
+  const dom = page('/'); t.after(() => dom.window.close());
+  const document = dom.window.document;
+  const cards = [...document.querySelectorAll('#featured-grid [data-shop-card]')];
+  for (const card of cards.slice(0, 6)) card.dataset.pureGroup = 'Tissue research';
+  enhance(dom);
+  const toggle = document.querySelector('[data-pure-featured-toggle]');
+  document.querySelector('[data-feature-group="Tissue research"]').click();
+  assert.deepEqual(cards.filter(card => !card.hidden), cards.slice(0, 4));
+  assert.equal(document.querySelector('[data-feature-count]').textContent, '4 of 6 featured products shown in Tissue research.');
+  toggle.click();
+  assert.deepEqual(cards.filter(card => !card.hidden), cards.slice(0, 6));
+  assert.equal(document.querySelector('[data-feature-count]').textContent, '6 of 6 featured products shown in Tissue research.');
+  document.querySelector('[data-feature-group=""]').click();
+  assert.deepEqual(cards.filter(card => !card.hidden), cards.slice(0, 4));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  document.querySelector('[data-feature-group="Neuroscience research"]').click();
+  assert.equal(cards.filter(card => !card.hidden).length, 1);
+  assert.equal(toggle.hidden, true);
+});
+
+test('featured keyboard disclosure and filters do not leave focus or scroll-reveal state on hidden cards', t => {
+  const dom = page('/'); t.after(() => dom.window.close());
+  const api = enhance(dom), document = api.document;
+  const cards = [...document.querySelectorAll('#featured-grid [data-shop-card]')];
+  api.window.matchMedia = () => ({matches: false, addEventListener() {}});
+  api.window.MutationObserver = undefined;
+  api.window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  for (const card of cards) card.getBoundingClientRect = () => ({top: 1400, width: 300, height: 500});
+  api.window.eval(fs.readFileSync(path.join(root, 'redesign/client/motion.js'), 'utf8'));
+  assert.equal(document.querySelectorAll('#featured-grid .pure-reveal-pending').length, 4);
+  const toggle = document.querySelector('[data-pure-featured-toggle]');
+  toggle.focus(); toggle.click();
+  assert.equal(document.activeElement, cards[4].querySelector('a[href]'));
+  assert.equal(document.querySelectorAll('#featured-grid .pure-reveal-pending').length, 0);
+  cards[8].querySelector('a[href]').focus(); toggle.click();
+  assert.equal(document.activeElement, toggle);
+  assert.equal(cards[8].hidden, true);
+  toggle.click();
+  const focused = document.activeElement.closest('[data-shop-card]');
+  const filter = [...document.querySelectorAll('[data-feature-group]')].find(button => button.dataset.featureGroup && button.dataset.featureGroup !== focused.dataset.pureGroup);
+  filter.click();
+  assert.equal(document.activeElement, filter);
+  assert.equal(focused.hidden, true);
+  assert.equal(document.querySelectorAll('#featured-grid .pure-reveal-pending').length, 0);
+});
+
+test('featured enhancement preserves existing product focus and fails open without a disclosure control', async t => {
+  await t.test('focused later product stays visible during initialization', st => {
+    const dom = page('/'); st.after(() => dom.window.close());
+    const document = dom.window.document;
+    const link = document.querySelectorAll('#featured-grid [data-shop-card]')[8].querySelector('a[href]');
+    link.focus(); enhance(dom);
+    assert.equal(document.activeElement, link);
+    assert.equal(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length, 9);
+    assert.equal(document.querySelector('[data-pure-featured-toggle]').getAttribute('aria-expanded'), 'true');
+  });
+  await t.test('absent toggle never truncates the list', st => {
+    const dom = page('/'); st.after(() => dom.window.close());
+    const document = dom.window.document;
+    document.querySelector('[data-pure-featured-toggle]').remove(); enhance(dom);
+    assert.equal(document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])').length, 9);
+    document.querySelector('[data-feature-group="Cellular research"]').click();
+    const visible = [...document.querySelectorAll('#featured-grid [data-shop-card]:not([hidden])')];
+    assert.ok(visible.length > 0);
+    assert.ok(visible.every(card => card.dataset.pureGroup === 'Cellular research'));
+  });
 });
 
 test('client does not invoke old routing, perform checkout writes or fetch a replacement catalog', () => {
