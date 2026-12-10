@@ -210,9 +210,11 @@ test('saved currency overrides cannot change native Canadian quotes or member se
   assert.equal(find('.nl-price-total strong'),total);
   assert.equal(total.textContent,expected);
   await w.AltaLocale.setCurrency('USD');
+  assert.equal(w.AltaLocale.effectiveCurrency,'USD');
   assert.equal(find('.nl-price-total strong'),total);
   assert.equal(total.textContent,expected);
-  assert.doesNotMatch(env.root.textContent,/CAD|USD|CA\$|C\$/);
+  assert.equal(find('.nl-price-total').textContent,'Stack subtotal (CAD)'+expected);
+  assert.equal(w.document.activeElement,search);
   assert.equal(w.localStorage.getItem(draftKey),draft);
   assert.equal(calls.filter(call=>call.body).length,quoteCount);
   assert.equal(find('[data-checkout]').disabled,false);
