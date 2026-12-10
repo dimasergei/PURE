@@ -57,9 +57,11 @@ The revised application recorded three valid cold loads for every route and prof
 
 ## Functional verification
 
-The hosted build passed all 2,812 Node tests at `ba933a6`, including the 2,808 existing tests and four new regression tests. Two independent production builds produced 1,514 byte-identical files, including 1,510 public storefront files. The Studio suites passed on Linux Chromium, Linux WebKit and macOS WebKit. Checkout parity passed. [Build and tests](https://github.com/dimasergei/PURE/actions/runs/48651457620) · [Studio suites](https://github.com/dimasergei/PURE/actions/runs/48650935482) · [Checkout parity](https://github.com/dimasergei/PURE/actions/runs/48651457900)
+The local and hosted runs passed all 2,812 Node tests, including the 2,808 existing tests and four new regression tests. Neither run skipped a test. Two independent production builds produced 1,514 byte-identical files, including 1,510 public storefront files. The Studio suites passed on Linux Chromium, Linux WebKit and macOS WebKit. Checkout parity passed. [Build and tests](https://github.com/dimasergei/PURE/actions/runs/48651457620) · [Studio suites](https://github.com/dimasergei/PURE/actions/runs/48650935482) · [Checkout parity](https://github.com/dimasergei/PURE/actions/runs/48651457900)
 
-On the intermediate application, the release suite passed 188/188 route cases and all 96 unique responsive commerce checks. The eight-row WebKit width replay passed after one browser process closed. All 336 canonical URLs and 168 signed USD/CAD offers matched. The synthetic checkout fixture at `f3c16f1` explicitly enables goods for the guest checkout test.
+The final build passed all 188 route cases and 96 responsive commerce cases on the first run across Chromium and WebKit. Both engines passed the keyboard, reduced-motion and deep-scroll menu checks. Both also completed all six homepage bookmarks through reload and browser Back. The original branch and the first candidate both exposed a WebKit scroll restoration race. The final build realigns the focused bookmark if the browser restores it behind the header and yields to user input.
+
+All 336 canonical URLs, 168 signed USD/CAD offers and settlement results matched the baseline. Chromium rendered all 336 canonical pages and WebKit rendered its 21-page sample. The HTTP crawl checked 1,475 URLs without errors. Guest checkout used the existing synthetic card with its goods eligibility set explicitly. All 29 commands in the six isolated database verification groups passed.
 
 ## Reproduce
 
