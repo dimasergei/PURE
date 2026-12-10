@@ -10,6 +10,12 @@
   const results = document.getElementById('pure-site-search-results');
   let indexRequest;
   let searchRevision = 0;
+  let menuCloseTimer;
+  const desktopMenu = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1100px) and (hover: hover)') : null;
+
+  function refreshHeader() { header.classList.toggle('is-scrolled', (window.scrollY || 0) > 20); }
+  refreshHeader();
+  window.addEventListener('scroll', refreshHeader, {passive: true});
 
   function closeSubmenus() {
     header.querySelectorAll('.pure-site-sub-toggle').forEach(button => {
@@ -32,6 +38,28 @@
     const open = button.getAttribute('aria-expanded') !== 'true'; closeSubmenus();
     button.setAttribute('aria-expanded',String(open)); document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
   }));
+  for (const group of header.querySelectorAll('.pure-site-nav-group')) {
+    group.addEventListener('pointerenter', () => {
+      if (!desktopMenu?.matches) return;
+      clearTimeout(menuCloseTimer); closeSubmenus();
+      const button = group.querySelector('.pure-site-sub-toggle');
+      if (!button) return;
+      setSearch(false); button.setAttribute('aria-expanded','true');
+      document.getElementById(button.getAttribute('aria-controls')).hidden = false;
+    });
+    group.addEventListener('pointerleave', () => {
+      if (desktopMenu?.matches) menuCloseTimer = setTimeout(closeSubmenus,160);
+    });
+    group.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (group.contains(document.activeElement) || group.matches(':hover')) return;
+        const button = group.querySelector('.pure-site-sub-toggle');
+        if (!button) return;
+        button.setAttribute('aria-expanded','false');
+        document.getElementById(button.getAttribute('aria-controls')).hidden = true;
+      }, 0);
+    });
+  }
   searchToggle.addEventListener('click',()=>setSearch(search.hidden));
   header.querySelector('[data-pure-search-close]').addEventListener('click',()=>setSearch(false,true));
   document.addEventListener('click',event=>{

@@ -6,6 +6,8 @@ const crypto = require('node:crypto');
 const {JSDOM} = require('jsdom');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
+const {transformPresentation} = require('./integration/presentation.cjs');
+const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const origin = 'https://getpurelabs.com';
 const namespace = '/__pure_design';
 const root = path.resolve(__dirname,'..');
@@ -29,6 +31,14 @@ function addScript(doc,src,{defer=true}={}) {
   const script=doc.createElement('script');script.src=src;if(defer)script.defer=true;doc.body.append(script);
 }
 function addCss(doc,href) { if([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.getAttribute('href')===href))return; const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link); }
+function stripDesignAssets(doc) {
+  // Operational documents may already contain a previous design build. Replace
+  // this layer as a unit so native handlers run once after repeated builds.
+  for (const node of doc.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
+    const value = node.getAttribute(node.tagName === 'SCRIPT' ? 'src' : 'href') || '';
+    if (/^\/assets\/pure-design\/(?:navigation|motion|site|reference-theme|native-theme)\.[a-f0-9]{16}\.(?:js|css)(?:\?|$)/.test(value)) node.remove();
+  }
+}
 function setMeta(doc,key,value) { let node=doc.head.querySelector(`meta[${key.startsWith('og:')?'property':'name'}="${key}"]`);if(!node){node=doc.createElement('meta');node.setAttribute(key.startsWith('og:')?'property':'name',key);doc.head.append(node);}node.content=value; }
 function copyHead(doc,native) {
   if(!native)return;
@@ -133,6 +143,7 @@ async function build() {
     const operational=protectedPage(route)&&!!native;
     const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',route.slice(1),'index.html'))?read(path.join(bundle,'site',route.slice(1),'index.html')):template);
     const dom=new JSDOM(source);const document=dom.window.document;
+    if(operational)stripDesignAssets(document);
     if(!operational){
       for(const script of document.querySelectorAll('script[src]'))script.remove();
       document.documentElement.lang=row.lang||native?.documentElement.lang||'en-CA';
@@ -156,10 +167,16 @@ async function build() {
       if(assets['resources.css'])addCss(document,assets['resources.css']);
     }
     installShell(document,route,{native:operational});
-    addCss(document,assets['site.css']);addScript(document,assets['navigation.js']);
+    transformPresentation(document,route);
+    if(operational)transformNativePresentation({document,route});
+    addCss(document,assets['site.css']);
+    addCss(document,assets['reference-theme.css']);
+    if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
+    addScript(document,assets['navigation.js']);
+    addScript(document,assets['motion.js']);
     if(!operational)cleanLinks(document,aliases,routeSet);
     applyImageDimensions(document,dimensions);
-    setMeta(document,'theme-color','#10171c');
+    setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
@@ -233,4 +250,4 @@ async function build() {
   return report;
 }
 if(require.main===module)build().catch(error=>{console.error(error);process.exitCode=1;});
-module.exports={build,nativeHomepageInput,publishHomepage};
+module.exports={build,nativeHomepageInput,publishHomepage,stripDesignAssets};

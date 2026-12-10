@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {inspectPage, issueCollector, localUrl, pageFile, verifyHomepagePublication} = require('../redesign/verify.cjs');
-const {nativeHomepageInput, publishHomepage} = require('../redesign/build.cjs');
+const {nativeHomepageInput, publishHomepage, stripDesignAssets} = require('../redesign/build.cjs');
+const {installShell} = require('../redesign/integration/shell.cjs');
 
 const record = {url: '/research-example', canonical: '/research-example', title: 'Example | PURE', description: 'A published example.', owner: 'integrated', indexable: true};
 const valid = '<!doctype html><html><head><title>Example | PURE</title><meta name="description" content="A published example."><meta name="robots" content="index,follow"><link rel="canonical" href="https://getpurelabs.com/research-example"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage"}</script></head><body><main><h1>Example</h1><section id="method">Method</section></main></body></html>';
@@ -75,4 +76,76 @@ test('Vercel filesystem homepage matches the integrated output and keeps native 
     publishHomepage(out);
     assert.equal(nativeHomepageInput({root, out}), refreshed);
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('repeated operational integration replaces old shell clients without duplicating navigation handlers', t => {
+  const old = '0000000000000000';
+  const styles = ['site', 'reference-theme', 'native-theme'];
+  const scripts = ['navigation', 'motion'];
+  let dom = new JSDOM(`<!doctype html><html><head><title>Your account | PURE</title>
+    <meta name="description" content="Your account and checkout."><link rel="canonical" href="https://getpurelabs.com/my-account">
+    <link rel="stylesheet" href="/account-experience.css?v=20261210">
+    ${styles.map(name => `<link rel="stylesheet" href="/assets/pure-design/${name}.${old}.css">`).join('')}
+    <script type="application/ld+json">{"@type":"WebPage","url":"https://getpurelabs.com/my-account"}</script>
+    </head><body class="ap-site"><main id="account-main"><h1>Your account</h1><form id="native-account"><input name="email"></form></main>
+    <script src="/account.js?v=20261210"></script>
+    ${scripts.map(name => `<script defer src="/assets/pure-design/${name}.${old}.js"></script>`).join('')}
+    </body></html>`, {url: 'https://getpurelabs.com/my-account', runScripts: 'outside-only'});
+  t.after(() => dom.window.close());
+  for (const version of ['1111111111111111', '2222222222222222']) {
+    const document = dom.window.document;
+    stripDesignAssets(document);
+    installShell(document, '/my-account', {native: true});
+    for (const name of styles) document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="/assets/pure-design/${name}.${version}.css">`);
+    for (const name of scripts) document.body.insertAdjacentHTML('beforeend', `<script defer src="/assets/pure-design/${name}.${version}.js"></script>`);
+    assert.deepEqual([...document.querySelectorAll('script[src^="/assets/pure-design/"]')].map(node => node.getAttribute('src')), scripts.map(name => `/assets/pure-design/${name}.${version}.js`));
+    assert.deepEqual([...document.querySelectorAll('link[rel="stylesheet"][href^="/assets/pure-design/"]')].map(node => node.getAttribute('href')), styles.map(name => `/assets/pure-design/${name}.${version}.css`));
+    assert.equal(document.querySelectorAll('[data-pure-site-header]').length, 1);
+    assert.equal(document.querySelectorAll('script[src="/account.js?v=20261210"]').length, 1);
+    assert.equal(document.querySelectorAll('link[href="/account-experience.css?v=20261210"]').length, 1);
+    assert.ok(document.querySelector('#native-account input[name="email"]'));
+    assert.equal(document.title, 'Your account | PURE');
+    assert.equal(document.querySelector('link[rel="canonical"]').href, 'https://getpurelabs.com/my-account');
+    assert.deepEqual(JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent), {'@type': 'WebPage', url: 'https://getpurelabs.com/my-account'});
+    const serialized = dom.serialize();
+    dom.window.close();
+    dom = new JSDOM(serialized, {url: 'https://getpurelabs.com/my-account', runScripts: 'outside-only'});
+  }
+  const {window} = dom, document = window.document;
+  window.matchMedia = () => ({matches: false});
+  window.fetch = async () => ({ok: true, json: async () => []});
+  for (const script of document.querySelectorAll('script[src^="/assets/pure-design/"]')) {
+    const name = script.getAttribute('src').includes('/navigation.') ? 'navigation' : 'motion';
+    window.eval(fs.readFileSync(path.join(__dirname, '../redesign/client', name + '.js'), 'utf8'));
+  }
+  const toggle = document.querySelector('.pure-site-menu-toggle');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'one click must open the native page navigation');
+  assert.equal(document.getElementById('pure-site-nav').classList.contains('is-open'), true);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+});
+
+test('keyboard movement between mega menus cannot let a departed group close the newly opened group', async t => {
+  const dom = new JSDOM(valid, {url: 'https://getpurelabs.com/shop', runScripts: 'outside-only', pretendToBeVisual: true});
+  t.after(() => dom.window.close());
+  const {window} = dom, document = window.document;
+  installShell(document, '/shop');
+  window.matchMedia = () => ({matches: false});
+  window.fetch = async () => ({ok: true, json: async () => []});
+  window.eval(fs.readFileSync(path.join(__dirname, '../redesign/client/navigation.js'), 'utf8'));
+  const resources = document.querySelector('[aria-controls="pure-site-resource-menu"]');
+  const shop = document.querySelector('[aria-controls="pure-site-shop-menu"]');
+  resources.click();
+  document.querySelector('#pure-site-resource-menu a').focus();
+  shop.focus();
+  shop.click();
+  await new Promise(resolve => window.setTimeout(resolve, 10));
+  assert.equal(resources.getAttribute('aria-expanded'), 'false');
+  assert.equal(shop.getAttribute('aria-expanded'), 'true');
+  assert.equal(document.getElementById('pure-site-shop-menu').hidden, false);
+  document.querySelector('.pure-site-account').focus();
+  await new Promise(resolve => window.setTimeout(resolve, 10));
+  assert.equal(shop.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.getElementById('pure-site-shop-menu').hidden, true);
 });
