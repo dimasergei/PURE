@@ -193,7 +193,7 @@ function updateDetail(document, route, nativeDocument, context, used) {
     + '<p><a href="/coas?product=' + encodeURIComponent(product.id) + '">Browse the report archive for ' + escape(product.name) + '</a>.</p>';
   const tabsRoot = document.querySelector('.detail-tabs');
   tabsRoot.insertAdjacentHTML('beforeend','<button role="tab" type="button" data-product-tab="reviews" id="tab-reviews" aria-selected="false" aria-controls="reviews" tabindex="-1">Reviews</button>');
-  document.querySelector('#panel-documents').insertAdjacentHTML('afterend','<section id="reviews" role="tabpanel" aria-labelledby="tab-reviews"><h2>Product reviews</h2><div data-product-reviews="' + escape(product.id) + '"><p>Loading product reviews…</p></div></section>');
+  document.querySelector('#panel-documents').insertAdjacentHTML('afterend','<section id="reviews" role="tabpanel" aria-labelledby="tab-reviews"><h2>Product reviews</h2><div data-product-reviews="' + escape(product.id) + '"><p>Product ratings and feedback load here.</p><noscript><p>Enable JavaScript to view published reviews or <a href="/account/purchases?product_review=' + encodeURIComponent(product.id) + '">open your purchases</a> to check review eligibility.</p></noscript></div></section>');
   // Tabs enhance a complete document. No-JavaScript visitors can read every panel.
   for (const panel of document.querySelectorAll('[role="tabpanel"]')) { panel.hidden = false; panel.tabIndex = 0; }
   const tabs = document.querySelector('.detail-tabs');
