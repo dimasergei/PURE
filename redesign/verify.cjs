@@ -147,9 +147,7 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   const packagePages = readJson('redesign/package/page-manifest.json', 'Source package manifest');
   const config = readJson('vercel.json', 'Deployment routing');
   const catalog = readJson('lib/catalog.json', 'Current catalog');
-  const cosmetics = readJson('data/pure-cosmetics.json', 'Cosmetics catalog') || [];
-  const retail = new Map(cosmetics.map(product=>['/assortment/'+product.id,product]));
-  if(retail.size!==12 || cosmetics.length!==12)add('cosmetic-catalog', '/shop', 'Expect 12 distinct cosmetic products.');
+  const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
   const reportData = readJson('data/supplier-coas.json', 'Current supplier reports');
   if (!manifest?.pages || !packagePages || !config || !catalog || !reportData) return {ok: false, errors: collector.values()};
   for (const [index, rule] of (config.redirects || []).entries()) {
@@ -160,10 +158,17 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   const routes = new Map(rows.map(row => [row.url, row]));
   if (routes.size !== rows.length) add('route-duplicates', null, 'The release manifest contains duplicate routes.');
   if (manifest.sourceArchiveSha256 !== PACKAGE_DIGEST) add('source-package', null, 'The release no longer identifies the approved package archive.');
-  if (packagePages.length !== 312 || manifest.preservedPackageRoutes !== 312) add('package-count', null, 'All 312 approved package routes are required.');
-  for (const page of packagePages) {
+  const activePackage = packagePages.filter(page => !retiredRoutes.has(page.clean));
+  if (packagePages.length !== 312 || manifest.preservedPackageRoutes !== activePackage.length) add('package-count', null, 'Preserve every source route except the retired cosmetic range.');
+  for (const page of activePackage) {
     if (!routes.has(page.clean)) add('package-route-missing', page.clean, 'Approved package route missing from release.');
     if (!fs.existsSync(path.join(root, 'redesign/package/site', page.clean.slice(1), 'index.html'))) add('package-source-missing', page.clean, 'Approved source HTML is absent from the package.');
+  }
+  for (const route of retiredRoutes) {
+    if (routes.has(route) || config.redirects?.some(rule => rule.source === route) ||
+        fs.existsSync(path.join(out, '__pure_design/pages', route.slice(1), 'index.html'))) {
+      add('retired-route', route, 'Retired storefront URL is still published.');
+    }
   }
   for (const route of RESOURCE_ROUTES) if (!routes.has(route)) add('resource-route-missing', route, 'Current resource release route missing from merged release.');
   if (manifest.totalRoutes !== rows.length) add('manifest-count', null, 'totalRoutes disagrees with the page records.');
@@ -268,19 +273,9 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
         if (Number(document.querySelector('#detail-price [data-usd-cents]')?.dataset.usdCents) !== Math.round(product.variants[0].price * 100)) add('product-price', row.url, 'Initial product price differs from authoritative catalog pricing.');
       }
     }
-    if (retail.has(row.url)) {
-      const item = retail.get(row.url);
-      const sizes = [...document.querySelectorAll('#detail-size option')].map(o=>o.value);
-      totals.products++;
-      totals.variants += sizes.length;
-      if (!row.indexable || item.name !== plain(document.querySelector('main h1')?.textContent) ||
-          JSON.stringify(sizes) !== JSON.stringify(item.variants.map(v=>v.size)) ||
-          Number(document.querySelector('#detail-price [data-cad-cents]')?.dataset.cadCents) !== item.variants[0].cad_cents)
-        add('cosmetic-detail',row.url,'Cosmetic title, indexability, sizes or exact CAD unit price differs from the retail catalog.');
-    }
     if (row.url === '/shop') {
       const cards = [...document.querySelectorAll('#catalog-results [data-shop-card]')];
-      const ids = catalog.concat(cosmetics).map(p=>p.id).sort();
+      const ids = catalog.map(p=>p.id).sort();
       if (new Set(ids).size !== ids.length || JSON.stringify(cards.map(c=>c.dataset.shopCard).sort()) !== JSON.stringify(ids)) add('catalog-coverage', row.url, 'The static catalog must include every current product exactly once.');
     }
     if (row.url === '/coas') {
@@ -366,8 +361,8 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     }
   }
   const requiredTotals = {
-    products: catalog.length + cosmetics.length,
-    variants: catalog.concat(cosmetics).reduce((count, product) => count + product.variants.length, 0),
+    products: catalog.length,
+    variants: catalog.reduce((count, product) => count + product.variants.length, 0),
     supplierReports: reportData.reports.length,
     wbsLabels: reportData.reports.filter(report => report.supplier_id === 'wbspeptide' && report.verification_status === 'supplier_original_inspected_lab_confirmation_unavailable').length,
     glossaryTerms: terms.length,

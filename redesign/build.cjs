@@ -8,8 +8,8 @@ const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
 const {refineReading} = require('./integration/reading-refinement.cjs');
-const {cosmeticsCatalog,publishCosmetics} = require('../lib/cosmetics-catalog.js');
-const {refineDetail,prepareCosmetics,makeCosmeticCard} = require('./integration/detail-refinement.cjs');
+const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
+const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
 const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const origin = 'https://getpurelabs.com';
@@ -101,14 +101,14 @@ function publishHomepage(output=out) {
   write(path.join(output,'index.html'),html);
 }
 function updateHome(doc,visual) {
-  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides Canada. Purity you can <em>verify,</em> batch by batch.';
-  const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='Research & cosmetic peptides in Canada';
+  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides. Start with the <em>evidence.</em>';
+  const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE research catalog';
   const lede=doc.querySelector('.hero-lede');
   if(lede)lede.textContent='Buy peptides in Canada with supplier lab results you can check before you order. Search by compound or lot number and open the original report. We ship across Canada. Research peptides are for laboratory use only.';
   const homeCopy = [
-    ['.collection-section .section-title h2','One store. Two collections.'],
-    ['.collection-section .section-title h2 + p','Lab-tested research peptides, and peptide skin, body and hair care. Pick where you want to start.'],
-    ['.hero .actions .secondary','Shop cosmetic peptides'],
+    ['.collection-section .section-title h2','Explore the catalog.'],
+    ['.collection-section .section-title h2 + p','Explore research peptides, reference blends and laboratory supplies.'],
+    ['.hero .actions .secondary','View lab reports'],
     ['.lookup-block h2','Check the results before you buy.'],
     ['.lookup-block h2 + p','Enter the lot number on your vial, a compound name or a report ID. Open the original document to check which sample the lab tested.'],
     ['.location-slab h2','Shipping across Canada.'],
@@ -122,29 +122,10 @@ function updateHome(doc,visual) {
   }
   const featured=doc.querySelector('.featured-grid')?.closest('.home-section')?.querySelector('.section-title h2');
   if(featured)featured.textContent='Our most popular research peptides.';
-  // Both collection paths mirror the hero. Keep lab materials in their own
-  // grid and use the existing group photograph for the cosmetics collection.
-  const tile=doc.querySelector('.collection-pair .skin-art')?.closest('.collection-tile');
-  const formats=[...doc.querySelectorAll('.format-gallery a')];
-  if(tile && formats.length && formats[0].querySelector('img')){
-    const art=tile.querySelector('.collection-art');
-    art.classList.remove('skin-art');
-    art.replaceChildren(formats[0].querySelector('img').cloneNode(true));
-    art.querySelector('img').alt='PURE face care collection';
-    tile.querySelector('h3').textContent='Cosmetic Peptides';
-    tile.querySelector('p').textContent='Peptide skin, body and hair care, available individually or in sets.';
-    tile.querySelector('.small-links').replaceChildren(...formats.map(source=>{
-      const link=doc.createElement('a');
-      link.href=source.getAttribute('href');
-      link.textContent=source.textContent.replace('↗','').trim();
-      return link;
-    }));
-    const action=tile.querySelector('.button');
-    action.href='/collections/finished-cosmetics';
-    action.textContent='Shop cosmetic peptides';
-  }
+  const secondary=doc.querySelector('.hero .actions .secondary');
+  if(secondary)secondary.href='/coas';
   const title='Peptides Canada | Research Peptides & Lab Results | PURE';
-  const description='Shop research peptides and cosmetics in Canada. Compare vial sizes and lab reports. Shipping available across Canada.';
+  const description='Shop research peptides, research blends and laboratory supplies. Compare vial sizes and open the original supplier lab reports.';
   const checks=doc.querySelector('.hero-checks');
   const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
   // Verified against the lab PDF. Never carry the result onto another lot.
@@ -152,7 +133,7 @@ function updateHome(doc,visual) {
      sample.sha256!=='4fd76c3d4917e3d33eccc9037997aba5bd5b6aa1cfdd602454a0216d53774e3f')
     throw Error('Review the featured supplier sample before publishing its lab result.');
   checks.setAttribute('aria-labelledby','hero-lab-sample');
-  checks.innerHTML='<li>Third-Party Tested</li><li>Verified ≥99% Purity</li>';
+  checks.innerHTML='<li>Supplier report</li><li>Lot KIZN072426</li>';
   const scope=doc.createElement('div');
   scope.className='pure-sample-result';
   scope.innerHTML='<a id="hero-lab-sample" href="'+esc(sample.document_url)+'" target="_blank" rel="noopener noreferrer" aria-label="BPC-157 5 mg supplier sample, lot KIZN072426. Open the 99.23% lab report (PDF)">BPC-157 supplier sample · 99.23% <span aria-hidden="true">↗</span></a>';
@@ -168,10 +149,12 @@ function searchPage(doc) {
 }
 
 async function build() {
-  const manifest=JSON.parse(polishReleaseCopy(read(path.join(bundle,'page-manifest.json'))));const aliases=json(path.join(bundle,'redirects.json'));const baseConfig=json(path.join(__dirname,'native-vercel.json'));
-  if(manifest.length!==312||new Set(manifest.map(row=>row.clean)).size!==312)throw Error('Expected every route from the 312-page source package.');
+  const sourceManifest=JSON.parse(polishReleaseCopy(read(path.join(bundle,'page-manifest.json'))));
+  const manifest=sourceManifest.filter(row=>!retiredRoutes.has(row.clean));
+  const aliases=Object.fromEntries(Object.entries(json(path.join(bundle,'redirects.json'))).filter(([from,to])=>!retiredRoutes.has(from)&&!retiredRoutes.has(to)));const baseConfig=json(path.join(__dirname,'native-vercel.json'));
+  if(sourceManifest.length!==312||new Set(sourceManifest.map(row=>row.clean)).size!==312)throw Error('Expected every route from the 312-page source package.');
   const sourceSitemap=read(path.join(out,'sitemap.xml'));
-  const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1]));
+  const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1])).filter(route=>!retiredRoutes.has(route));
   const allNativeRoutes=new Set([...nativeIndexed,...manifest.map(row=>row.clean),'/my-account','/checkout','/cart','/contact','/track-order','/privacy-policy','/corrections-policy']);
   const nativeDocuments=new Map();const nativeDoms=[];
   for(const route of allNativeRoutes){let file=nativeFile(route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
@@ -188,11 +171,13 @@ async function build() {
   const routeSet=new Set(routes.keys());
   const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
   for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/'):data);}
-  publishCosmetics(out);
-  const retailRoutes = new Set([
-    ...cosmeticsCatalog().map(item=>'/assortment/'+item.id),
-    ...['finished-cosmetics','face-care','body-care','hair-care'].map(slug=>'/collections/'+slug)
-  ]);
+  // Design-only rebuilds may start with output from a release that sold these SKUs.
+  // Restore the unaugmented browser catalog and remove only obsolete generated pages.
+  fs.copyFileSync(path.join(root,'products.js'),path.join(out,'products.js'));
+  for(const route of retiredRoutes){
+    const previous=path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
+    if(fs.existsSync(previous))fs.unlinkSync(previous);
+  }
   for(const file of ['glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
@@ -234,8 +219,8 @@ async function build() {
       transformCommerce({document,route,nativeDocument:native,context});
       editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
       if(route==='/')updateHome(document,visual);
-      prepareCosmetics(document,route,context);
-      const needsStore=!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
+      prepareCatalog(document,route);
+      const needsStore=route==='/search'||!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
       if(needsStore){
         for(const selector of ['#ap-age-dialog','#ap-toast']){const node=nativeShop.querySelector(selector);if(!node)throw Error('Native store entry missing '+selector);if(!document.querySelector(selector))document.body.append(document.importNode(node,true));}
         for(const source of coreScripts)addScript(document,source);
@@ -249,7 +234,7 @@ async function build() {
     installShell(document,route,{native:operational});
     transformPresentation(document,route);
     if (!operational) {
-      if (route === '/') refineHome(document,cosmeticsCatalog(),makeCosmeticCard);
+      if (route === '/') refineHome(document,context);
       refineReading(document,route);
       refineDetail(document,route,native);
     }
@@ -258,6 +243,10 @@ async function build() {
     addCss(document,assets['reference-theme.css']);
     if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
     addCss(document,assets['ambient-motion.css']);
+    if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
+      addCss(document,assets['product-reviews.css']);
+      addScript(document,assets['product-reviews.js']);
+    }
     addScript(document,assets['navigation.js']);
     addScript(document,assets['motion.js']);
     addScript(document,assets['ambient-motion.js']);
@@ -273,7 +262,7 @@ async function build() {
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
-    const eligible=(row.indexable!==false || retailRoutes.has(route)) && (!operational||nativeIndexed.includes(route));
+    const eligible=(row.indexable!==false) && (!operational||nativeIndexed.includes(route));
     setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
     setMeta(document,'og:url',origin+canonical);
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');

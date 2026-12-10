@@ -115,9 +115,9 @@
  const memory=new Map();
  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return memory.get(key)??fallback;}};
  const write=(key,value)=>{memory.set(key,value);try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
- const product=id=>catalog.find(p=>p.id===id)||window.PureCosmetics?.product(id);
+ const product=id=>catalog.find(p=>p.id===id);
  const searchText=p=>[p.name,p.group,...p.variants.map(v=>v.size)].filter(Boolean).join(' ').toLowerCase();
- const image=(p,size)=>{if(p?.category==='cosmetics')return p.image;const v=p?.variants.find(v=>v.size===size)||p?.variants[0];const raw=typeof PRODUCT_IMAGES!=='undefined'?PRODUCT_IMAGES[p?.id]?.[v?.size]:null;const fallback=typeof PRODUCT_IMAGE_FALLBACKS!=='undefined'?PRODUCT_IMAGE_FALLBACKS[p?.id]:null;const src=raw||fallback||'/assets/research-vials-pure.webp';return src.startsWith('https://')||src.startsWith('/')?src:'/'+src;};
+ const image=(p,size)=>{const v=p?.variants.find(v=>v.size===size)||p?.variants[0];const raw=typeof PRODUCT_IMAGES!=='undefined'?PRODUCT_IMAGES[p?.id]?.[v?.size]:null;const fallback=typeof PRODUCT_IMAGE_FALLBACKS!=='undefined'?PRODUCT_IMAGE_FALLBACKS[p?.id]:null;const src=raw||fallback||'/assets/research-vials-pure.webp';return src.startsWith('https://')||src.startsWith('/')?src:'/'+src;};
  function normalizeLines(input,{bulk=false}={}){
   const lines=new Map();
   if(!Array.isArray(input))return[];
@@ -125,11 +125,7 @@
    const p=product(x?.id),v=p?.variants.find(v=>v.size===x.size);
    if(!v||!Number.isSafeInteger(x.qty)||x.qty<1||x.qty>100)continue;
    const key=p.id+':'+v.size,qty=Math.min(100,(lines.get(key)?.qty||0)+x.qty);
-   if(p.category==='cosmetics'){
-    if(bulk)continue;
-    const unit=window.PureCosmetics.unit(p,v,qty);
-    lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:unit.usd_cents/100,cad_cents:unit.cad_cents,qty});
-   }else lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:bulk?(v.bulk_price??v.price):v.price,qty});
+   lines.set(key,{key,id:p.id,name:p.name,size:v.size,price:bulk?(v.bulk_price??v.price):v.price,qty});
   }
   return [...lines.values()];
  }
