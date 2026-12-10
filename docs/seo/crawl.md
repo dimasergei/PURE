@@ -31,6 +31,32 @@ The shop ratio divides the byte length of normalized UTF-8 main text by the deco
 
 All 289 canonical documents also rendered in Chromium at mobile width without missing H1/main, visible broken images or horizontal overflow. Account and checkout were excluded from that sitemap pass and have separate transaction regression tests. The contact page and Volume Pricing changed headings after hydration. Memberships changed title and H1. Catalog filters, product quantity and variant controls, research filters and calculators were exercised.
 
+## Verified release candidate
+
+The clean release build and repeated redesign verification each produced 313 routes, 290 indexable canonical pages and 160 research feed items. The loopback server read the built Vercel redirects, rewrites and conditional headers. Filtered catalog endpoints ran the candidate handler, public service configuration and reviews used allowlisted anonymous GETs, and cart estimates ran the candidate calculation against isolated checkout fixtures.
+
+| Measurement | Baseline production | Verified candidate |
+| --- | ---: | ---: |
+| Canonicals returning 200 with one H1 and a self-canonical | 289 / 289 | 290 / 290 |
+| First-party HTTP URLs / first-party assets | 879 / 265 | 1,128 / 516 |
+| Broken public pages or assets / broken public fragments | 0 / 0 | 0 / 0 |
+| Direct internal destinations with a redirect / multiple-hop redirects | 3 / 0 | 0 / 0 |
+| Duplicate H1 groups / Articles with invalid breadcrumb properties | 1 / 150 | 0 / 0 |
+| Orphans / maximum homepage click depth | 0 / 4 | 0 / 4 |
+| Page-to-destination links / distinct fragment destinations inventoried | 16,545 / 1,066 | 16,608 / 1,076 |
+| Documents with reciprocal language alternatives in HTML / XML | 8 / 0 | 8 / 8 |
+| Report-image links / embedded supplier report sheets | 48 / 0 | 0 / 48 |
+| Shop main text / HTML size, decoded UTF-8 bytes | 8,031 / 119,966 | 8,534 / 114,196 |
+| Shop main words / main text-to-HTML ratio | 1,123 / 6.69% | 1,200 / 7.47% |
+| External links and assets / confirmed missing | 355 / 1 | 358 / 0 |
+| Machine-readable public index at `/llms.txt` | 404 | 200 |
+
+The crawler checked 609 candidate page, variant, alias and anonymous private-shell URLs. It found no duplicate titles, descriptions or normalized main content. Click depth for the 290 canonicals was one homepage, 95 pages one click away, 190 two clicks away, three at depth three and one at depth four. Of 1,076 unique fragment targets, 1,075 were confirmed in public HTML. One pointed into the intentionally untraversed account route. Responsive image candidates and route-specific fingerprints increase the number of distinct asset URLs checked across the site. Route-level transfer metrics count the assets a visitor actually requests.
+
+The external verifier reached 328 of 358 URLs. The remaining 30 were access-restricted, throttled, temporarily unavailable or could not be reached from the test network. The ChEBI replacement returned 200. All 24 distinct supplier report images appear as embedded documents on the archive and relevant product pages. The reference index includes the new molecular-weight calculator and each listed public page points to a published canonical.
+
+At mobile width, choosing a 15 mg catalog variant led to the preselected 15 mg product view and the matching supplier report. Raw and rendered headings and titles agreed on the contact, membership, Volume Pricing and both reconstitution supply pages. Mobile Chromium completed an uninterrupted pass on all 290 canonicals with 5,400 observed responses and zero rendering, hydration or resource errors. Mobile WebKit passed all nine representative routes. Local CSS and JavaScript passed identity, gzip and Brotli negotiation, immutable caching and decoded content fingerprints in all six checks.
+
 ## Reproduce the checks
 
 Install the repository dependencies and use Python 3.10+ with `lxml`, plus Python Playwright and a matching Chromium binary for the separate rendered check. The HTTP tool reads sitemaps, recursively follows public links, and probes the four anonymous private shells without submitting a form. It records each response’s MIME type, cache controls, content encoding, redirects, body size and transferred size. The external reference verifier probes HEAD and retries failures with a bounded GET. Use an output directory outside the checkout for crawl JSON.
