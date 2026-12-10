@@ -61,9 +61,10 @@
   </div>`;
  }
  // One card frame for rendered HTML, filtered search results and legacy cart surfaces.
- function renderProductCard(p, v, {image, price, group=p.group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass=''}) {
+ function renderProductCard(p, v, {image, price, group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass=''}) {
   const url=href || '/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
   const summary=url.split('#')[0]+'#reviews';
+  group ||= p.category === 'supplies' ? 'Laboratory supplies' : p.premixed_blend ? 'Research blend' : 'Research compound';
   const label=groupUrl ? '<a class="product-type" href="'+esc(groupUrl)+'">'+esc(group)+'</a>' : '<span class="product-type">'+esc(group)+'</span>';
   const level=heading==='h2'?'h2':'h3';
   return `<article class="product-card shop-card pure-item-card ${esc(extraClass)}" data-product="${esc(p.id)}" ${integrated?'data-shop-card="'+esc(p.id)+'"':''}>
