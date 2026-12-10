@@ -161,10 +161,13 @@ CONTROLS = """() => {
     if (calculator) {
         for (const input of calculator.querySelectorAll('input[type="number"]'))
             input.value = input.name === 'stockConcentration' ? '10' : '2';
+        const sequence = calculator.querySelector('input[name="sequence"]');
+        if (sequence) sequence.value = 'GA'; // Use the published, two-residue worked example.
         // The local calculator handles submit in JS. Never fall back to an HTTP submission.
         const event = new Event('submit', {bubbles:true, cancelable:true});
         const handled = !calculator.dispatchEvent(event);
-        checks.calculator = handled && !!calculator.querySelector('[data-lab-result] .lab-result-value');
+        const result = calculator.querySelector('[data-lab-result] .lab-result-value');
+        checks.calculator = handled && !!result && (!sequence || result.textContent === '146.1445 g/mol');
     }
     if (location.pathname === '/volume-pricing')
         checks.volumeBuilder = !!document.querySelector('main [data-bulk-id]');
@@ -306,6 +309,7 @@ async def inspect_page(ctx, base, canonical, path, semaphore):
                 "/research-tools/molar-concentration": "calculator",
                 "/research-tools/mass-concentration": "calculator",
                 "/research-tools/dilution": "calculator",
+                "/research-tools/peptide-molecular-weight": "calculator",
             }.get(path)
             if path == "/shop" or path.startswith("/shop/"):
                 expected = "catalogFilter"
