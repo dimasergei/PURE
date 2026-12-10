@@ -56,3 +56,41 @@ test('the homepage FAQ heading leads directly into the accordion', () => {
   assert.match(storefront, /id="faq">\s*<h2 id="pure-home-faq-title">FAQs<\/h2>\s*<div class="ap-faq pure-faq-list">/);
   assert.match(storefront, /<a href="\/track-order">Track Order/);
 });
+
+test('opening the mobile sheet batches state before native autofocus and preserves a clean reopen', () => {
+  const {shopSheet} = require('../shop-navigation.cjs');
+  const dom = new JSDOM('<button aria-controls="ap-mobile-menu">Menu</button>' + shopSheet('ap-mobile-menu'), {
+    runScripts: 'outside-only'
+  });
+  try {
+    const {document} = dom.window;
+    const sheet = document.getElementById('ap-mobile-menu');
+    const toggle = document.querySelector('[aria-controls="ap-mobile-menu"]');
+    const close = sheet.querySelector('[data-mobile-menu-close]');
+    const area = sheet.querySelector('.pure-shop-sheet-scroll');
+    const nativeFocus = close.focus.bind(close);
+    let focusCalls = 0;
+    close.focus = () => { focusCalls++; nativeFocus(); };
+    sheet.showModal = () => {
+      assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+      assert.ok(document.documentElement.classList.contains('pure-sheet-open'));
+      sheet.open = true;
+      close.focus();
+    };
+    sheet.close = () => { sheet.open = false; toggle.focus(); };
+    dom.window.eval(read('storefront-navigation.js'));
+
+    toggle.click();
+    assert.equal(document.activeElement, close);
+    assert.equal(focusCalls, 1);
+    area.scrollTop = 350;
+    close.click();
+    assert.equal(document.activeElement, toggle);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    toggle.click();
+    assert.equal(area.scrollTop, 0);
+    assert.equal(focusCalls, 2);
+  } finally {
+    dom.window.close();
+  }
+});

@@ -70,3 +70,18 @@
 .coa-image-sheets summary { cursor: pointer; text-decoration: underline; padding-block: .5rem; }
 .coa-image-sheets figure { margin: .75rem 0; }
 .coa-image-sheets img { display: block; width: 100%; height: auto; }
+
+
+/* Native modal focus makes the page behind the sheet inert. Unpainted catalog
+   rows can keep their sizes without restyling every price and size control. */
+@media screen and (max-width:1099px) {
+  #catalog-results .shop-grid { container-type:inline-size; }
+  #catalog-results .shop-card {
+    content-visibility:auto;
+    /* Two columns with a 4:3 photo, followed by the controls and label. */
+    contain-intrinsic-block-size:auto calc(37.5cqi + 16.5rem);
+  }
+}
+@media screen and (min-width:1024px) and (max-width:1099px) {
+  #catalog-results .shop-card { contain-intrinsic-block-size:auto calc(25cqi + 17.5rem); }
+}

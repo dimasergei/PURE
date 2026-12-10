@@ -42,7 +42,7 @@
   window.addEventListener('scroll', refreshHeader, {passive: true});
 
   function closeSubmenus() {
-    header.querySelectorAll('.pure-site-sub-toggle').forEach(button => {
+    header.querySelectorAll('.pure-site-sub-toggle[aria-expanded="true"]').forEach(button => {
       button.setAttribute('aria-expanded','false');
       document.getElementById(button.getAttribute('aria-controls')).hidden = true;
     });
@@ -73,7 +73,14 @@
     else { searchRevision += 1; if (focusBack) searchToggle.focus(); }
   }
   menuToggle.addEventListener('click',()=>{
-    setSearch(false); closeSubmenus();
+    if (!search.hidden) setSearch(false);
+    // The modal owns focus immediately. Disclosures in the hidden desktop nav
+    // can be tidied on the next frame; a breakpoint change resets them itself.
+    if (nav.querySelector('.pure-site-sub-toggle[aria-expanded="true"]')) {
+      const finish = () => { if (!desktopLayout?.matches) closeSubmenus(); };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(finish);
+      else finish();
+    }
   });
   header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
     clearTimeout(menuCloseTimer);

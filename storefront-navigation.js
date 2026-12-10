@@ -54,18 +54,22 @@
   }
   function close(restore=true) {
    if (!sheet.open) return;
+   // Reset while the box still exists. Reopening can then focus without a
+   // scroll write (and a second layout) after the modal enters the top layer.
+   scrollArea.scrollTop=0;
    if (sheet.close) sheet.close();
    else sheet.removeAttribute('open');
    sync(false);
-   if (restore) toggle.focus({preventScroll:true});
+   if (restore && document.activeElement!==toggle) toggle.focus({preventScroll:true});
   }
   toggle.addEventListener('click',()=>{
    if (sheet.open) return close();
+   // Batch scroll locking and accessible toggle state before showModal's
+   // native focus/layout step. The close button carries autofocus in the HTML.
+   sync(true);
    if (sheet.showModal) sheet.showModal();
    else sheet.setAttribute('open','');
-   sync(true);
-   scrollArea.scrollTop=0;
-   closeButton.focus({preventScroll:true});
+   if (document.activeElement!==closeButton) closeButton.focus({preventScroll:true});
   });
   closeButton.addEventListener('click',()=>close());
   sheet.addEventListener('cancel',event=>{ event.preventDefault(); close(); });
