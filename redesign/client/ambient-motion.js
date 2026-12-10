@@ -28,7 +28,9 @@
 
   function showHeadings() {
     observer?.disconnect();
-    for (const heading of document.querySelectorAll('.pure-heading-enter')) heading.classList.remove('pure-heading-enter');
+    for (const heading of document.querySelectorAll('.pure-heading-enter,.pure-heading-waiting')) {
+      heading.classList.remove('pure-heading-enter','pure-heading-waiting');
+    }
   }
 
   function revealHeading(heading) {
@@ -37,12 +39,9 @@
     if (paused() || heading.hasAttribute('data-pure-words') || heading.closest('[hidden],[inert],[aria-hidden="true"]')) return;
     const words = heading.textContent.match(/\S+/g) || [];
     if (words.length < 2 || words.length > 24 || heading.querySelector('a,button,input,select,textarea,svg,code,kbd,abbr,[aria-hidden]')) return;
-    // Keep balanced lines intact on narrow and touch screens. Splitting text
-    // during scrolling changes line breaks and creates a filtered layer per word.
-    if (!pointer?.matches || window.innerWidth < 1024) {
-      if (!heading.closest('.pure-reveal-pending,.pure-reveal-visible')) heading.classList.add('pure-heading-enter');
-      return;
-    }
+    // Keep a single copy of each text node. On touch screens the spans stay
+    // inline and the heading moves as one, preserving the original line breaks.
+    if (heading.closest('.pure-reveal-pending,.pure-reveal-visible')) return;
     const walker = document.createTreeWalker(heading, window.NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -63,6 +62,14 @@
       node.replaceWith(fragment);
     }
     heading.setAttribute('data-pure-words', '');
+    const last = heading.querySelectorAll('.pure-heading-word')[index - 1];
+    const finish = () => {
+      heading.classList.remove('pure-heading-enter');
+      last.removeEventListener('animationend', finish);
+      last.removeEventListener('animationcancel', finish);
+    };
+    last.addEventListener('animationend', finish);
+    last.addEventListener('animationcancel', finish);
     heading.classList.add('pure-heading-enter');
   }
 
@@ -71,16 +78,20 @@
       observer = new window.IntersectionObserver(entries => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
+          entry.target.classList.remove('pure-heading-waiting');
           observer.unobserve(entry.target);
           try { revealHeading(entry.target); } catch { entry.target.classList.remove('pure-heading-enter'); }
         }
-      }, {rootMargin: '0px 0px 40px 0px', threshold: 0.01});
+      }, {rootMargin: '0px 0px 2px 0px', threshold: 0.01});
       const viewport = window.innerHeight || document.documentElement.clientHeight || 0;
       for (const heading of document.querySelectorAll(headings)) {
         if (heading.closest('.hero,[hidden],[inert],[aria-hidden="true"]')) continue;
         const bounds = heading.getBoundingClientRect();
         if (bounds.top < viewport || bounds.width <= 0 || bounds.height <= 0) continue;
         observer.observe(heading);
+        // WebKit may paint a scrolled frame before delivering the callback.
+        // Only hold offscreen, non-interactive titles after registration succeeds.
+        if (!heading.querySelector('a,button,input,select,textarea,[tabindex]')) heading.classList.add('pure-heading-waiting');
       }
     } catch { showHeadings(); }
   }

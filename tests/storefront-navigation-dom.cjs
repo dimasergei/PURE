@@ -10,7 +10,11 @@ function assertIntegratedNavigation(page,file){
  assert.equal(d.querySelectorAll('[data-pure-site-header]').length,1,file);
  const nav=header.querySelector('#pure-site-nav');
  assert.ok(nav,file+' has its primary navigation');
- assert.deepEqual([...nav.querySelectorAll(':scope > a,:scope > .pure-site-nav-group > a')].map(a=>a.textContent),['Shop','Resources','Testing','Bulk ordering','Local service'],file);
+ assert.deepEqual([...nav.querySelectorAll(':scope > a,:scope > .pure-site-nav-group > a')].map(a=>[a.textContent,a.getAttribute('href')]),[
+  ['Shop','/shop'],['Research Peptides','/shop/research-peptides'],['Volume Pricing','/volume-pricing'],
+  ['Lab Results','/coas'],['Wholesale','/bulk-orders'],['Resources','/research-documentation'],['FAQ','/faq'],['Contact','/contact']
+ ],file);
+ for(const href of ['/testing-process','/local','/bulk-orders'])assert.ok(nav.querySelector('a[href="'+href+'"]'),file+' keeps access to '+href);
  assert.ok(nav.querySelector('a[href="/research-documentation"]'),file+' links to Resources');
  for(const href of ['/research-tools','/research-glossary','/research-documentation#worksheets','/faq'])assert.ok(header.querySelector('#pure-site-resource-menu a[href="'+href+'"]'),file+' links to '+href);
  assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account',file+' retains the native account destination');
@@ -43,6 +47,7 @@ function assertIntegratedNavigation(page,file){
  assert.equal(search.hidden,true,file);
  menuToggle.click();
  assert.equal(nav.classList.contains('is-open'),true,file+' opens the mobile navigation');
+ assert.equal(menuToggle.getAttribute('aria-label'),'Close navigation',file);
  assert.equal(menuToggle.getAttribute('aria-expanded'),'true',file);
  resourceToggle.click();
  assert.equal(resourceMenu.hidden,false,file+' expands learning resources');
@@ -52,6 +57,7 @@ function assertIntegratedNavigation(page,file){
  assert.equal(resourceMenu.hidden,true,file+' allows one submenu at a time');
  shopMenu.querySelector('a').focus();escape();
  assert.equal(nav.classList.contains('is-open'),false,file+' Escape closes mobile navigation');
+ assert.equal(menuToggle.getAttribute('aria-label'),'Open navigation',file);
  assert.equal(menuToggle.getAttribute('aria-expanded'),'false',file);
  assert.equal(shopMenu.hidden,true,file);
  assert.equal(d.activeElement,menuToggle,file+' Escape restores mobile-toggle focus');

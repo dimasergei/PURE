@@ -1,10 +1,17 @@
 /* Optional motion only: unenhanced markup and all primary headings stay visible. */
 @media screen and (prefers-reduced-motion:no-preference){
-  .pure-heading-enter:not([data-pure-words]){animation:pure-heading-fade .55s cubic-bezier(.25,1,.5,1)}
+  .pure-heading-waiting:not(:focus-within){opacity:0}
+  .pure-heading-enter{animation:pure-heading-rise .7s cubic-bezier(.25,1,.5,1) backwards}
+  .pure-heading-word{display:inline}
+  .pure-heading-enter .pure-heading-word{animation:pure-heading-fade .7s cubic-bezier(.25,1,.5,1) var(--pure-word-delay,0ms) backwards}
 }
+@media screen and (prefers-reduced-motion:no-preference) and (min-width:1024px) and (hover:hover) and (pointer:fine){
+  .pure-heading-enter{animation:none}
+  .pure-heading-word{display:inline-block}
+  .pure-heading-enter .pure-heading-word{animation-name:pure-supporting-word}
+}
+@keyframes pure-heading-rise{from{transform:translate3d(0,.45em,0)}to{transform:none}}
 @keyframes pure-heading-fade{from{opacity:0}to{opacity:1}}
-.pure-heading-word{display:inline-block}
-.pure-heading-enter .pure-heading-word{animation:pure-supporting-word .7s cubic-bezier(.25,1,.5,1) var(--pure-word-delay,0ms) both}
 @keyframes pure-supporting-word{from{opacity:0;transform:translateY(.45em);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 .pure-spotlight-card{position:relative}
 .pure-spotlight-surface{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;background:radial-gradient(260px circle at var(--pure-spotlight-x,50%) var(--pure-spotlight-y,50%),rgb(83 127 244 / 14%),transparent 65%);opacity:0;transition:opacity .4s cubic-bezier(.25,1,.5,1)}

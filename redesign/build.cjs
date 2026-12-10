@@ -100,7 +100,44 @@ function updateHome(doc,visual) {
   const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides <br>in Canada.';
   const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE · Cutting Edge Purity';
   const lede=doc.querySelector('.hero-lede');
-  if(lede)lede.textContent='Shop research peptides in Canada. Compare vial sizes, check supplier lab results and choose shipping across Canada or pickup in Waterloo.';
+  if(lede)lede.textContent='Compare vial sizes and review supplier test results before you order. Canada-wide shipping or Waterloo pickup. For laboratory research only.';
+  const homeCopy = [
+    ['.collection-section .section-title h2','Two ways to browse PURE.'],
+    ['.collection-section .section-title h2 + p','Shop research peptides or explore our cosmetic concepts for face, body and hair.'],
+    ['.hero .actions .secondary','Explore cosmetics'],
+    ['.lookup-block h2','Find a lab report by lot.'],
+    ['.lookup-block h2 + p','Enter the lot number on your vial, a compound name or a report ID. Open the original document to check which sample the lab tested.'],
+    ['.location-slab h2','Canada-wide shipping. Waterloo pickup.'],
+    ['.location-slab h2 + p','Check delivery options for Waterloo, Kitchener and Cambridge, or get shipping details for the rest of Canada.'],
+    ['.faq-home h2','Ordering from PURE.'],
+    ['.close-cta h2','Explore the full catalogue.']
+  ];
+  for (const [selector, copy] of homeCopy) {
+    const element=doc.querySelector(selector);
+    if (element) element.textContent=copy;
+  }
+  const featured=doc.querySelector('.featured-grid')?.closest('.home-section')?.querySelector('.section-title h2');
+  if(featured)featured.textContent='Featured research peptides.';
+  // Both collection paths mirror the hero. Keep lab materials in their own
+  // grid and use the existing concept artwork for the cosmetics guide.
+  const tile=doc.querySelector('.collection-pair .skin-art')?.closest('.collection-tile');
+  const formats=[...doc.querySelectorAll('.format-gallery a')];
+  if(tile && formats.length && formats[0].querySelector('img')){
+    const art=tile.querySelector('.collection-art');
+    art.classList.remove('skin-art');
+    art.replaceChildren(formats[0].querySelector('img').cloneNode(true));
+    tile.querySelector('h3').textContent='Cosmetic concepts';
+    tile.querySelector('p').textContent='Explore proposed formats and packaging for face, body and hair care.';
+    tile.querySelector('.small-links').replaceChildren(...formats.map(source=>{
+      const link=doc.createElement('a');
+      link.href=source.getAttribute('href');
+      link.textContent=source.textContent.replace('↗','').trim();
+      return link;
+    }));
+    const action=tile.querySelector('.button');
+    action.href='/collections/finished-cosmetics';
+    action.textContent='Explore cosmetics';
+  }
   const title='Peptides Canada | Research Peptides & Lab Results | PURE';
   const description='Shop research peptides in Canada, including BPC-157, TB-500 and GHK-Cu. Compare vial sizes and supplier lab results. Canada-wide shipping and Waterloo pickup.';
   const checks=doc.querySelector('.hero-checks');

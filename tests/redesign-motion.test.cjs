@@ -11,6 +11,7 @@ function fixture(t, {reduced = false, observer = true, failObserve = false, fail
   const dom = new JSDOM(`<!doctype html><main>
     <section class="hero"><h1>Research peptides in Canada.</h1><div class="shop-card" id="hero-card"></div></section>
     <section class="home-section"><header class="section-title" id="heading"><h1>Accessible heading</h1></header></section>
+    <section class="home-section"><header class="section-title" id="animated-heading"><h2>Featured research peptides.</h2></header></section>
     <div class="shop-toolbar"><input id="filter"><button id="reset" type="button">Reset filters</button></div>
     <div class="grid"><article class="shop-card" id="above"><a href="/shop">Visible card</a></article>
     ${Array.from({length: 6}, (_, index) => `<article class="shop-card" id="card-${index}"><a href="/product/bpc-157">Product ${index}</a></article>`).join('')}
@@ -50,7 +51,7 @@ test('the published hero keeps its animation and never adds a pause button', t =
 
 test('motion leaves primary content and current viewport visible; only eligible offscreen cards get bounded stagger', t => {
   const {d, io} = fixture(t);
-  for (const id of ['above', 'hero-card', 'heading', 'initially-hidden', 'hidden-child']) assert.equal(d.getElementById(id).classList.contains('pure-reveal-pending'), false, id);
+  for (const id of ['above', 'hero-card', 'heading', 'animated-heading', 'initially-hidden', 'hidden-child']) assert.equal(d.getElementById(id).classList.contains('pure-reveal-pending'), false, id);
   assert.equal(io.observed.size, 6);
   assert.deepEqual([...io.observed].map(node => node.style.getPropertyValue('--pure-reveal-delay')), ['0ms', '55ms', '110ms', '165ms', '0ms', '55ms']);
   const card = d.getElementById('card-1');

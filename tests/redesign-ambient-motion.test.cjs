@@ -29,41 +29,56 @@ function fixture(t, {reduced = false, fine = true, failObserver = false} = {}) {
 test('only offscreen supporting headings animate and word wrapping retains exact text and emphasis', t => {
   const {d,io}=fixture(t);
   const before=d.getElementById('below').textContent;
-  assert.equal(d.querySelectorAll('.pure-heading-word').length,0,'no text is hidden or wrapped while waiting for the observer');
+  assert.equal(d.querySelectorAll('.pure-heading-word').length,0,'no words are wrapped before intersection');
+  assert.equal(d.querySelectorAll('.pure-heading-waiting').length,1);
+  assert.ok(d.getElementById('below').classList.contains('pure-heading-waiting'));
   assert.equal(io.items.has(d.getElementById('above')),false);
   io.callback([{target:d.getElementById('below'),isIntersecting:true},{target:d.getElementById('linked'),isIntersecting:true}]);
   assert.equal(d.getElementById('below').textContent,before);
+  assert.equal(d.querySelectorAll('.pure-heading-waiting').length,0);
   assert.equal(d.querySelector('h1').innerHTML,'Primary title stays visible');
   assert.equal(d.querySelector('#below em').textContent,'available');
   assert.equal(d.querySelectorAll('#below .pure-heading-word').length,4);
   assert.equal(d.querySelectorAll('#linked .pure-heading-word').length,0,'interactive heading content is untouched');
 });
 
-test('narrow screens and touch devices fade intact headings without stacking a second reveal', async t => {
+test('narrow screens and touch devices stagger each word once without duplicating or replacing emphasis', async t => {
   for (const [width, fine] of [[320,true],[390,false],[768,true],[1024,false]]) await t.test(String(width), st => {
     const {w,d,io}=fixture(st,{fine});
     Object.defineProperty(w,'innerWidth',{value:width});
-    const heading=d.getElementById('below'), original=heading.innerHTML;
+    const heading=d.getElementById('below'), original=heading.textContent, emphasis=heading.querySelector('em');
     io.callback([{target:heading,isIntersecting:true}]);
-    assert.equal(heading.innerHTML,original);
-    assert.equal(heading.hasAttribute('data-pure-words'),false);
+    assert.equal(heading.textContent,original);
+    assert.equal(heading.querySelector('em'),emphasis);
+    const spans=[...heading.querySelectorAll('.pure-heading-word')];
+    assert.deepEqual(spans.map(word=>word.style.getPropertyValue('--pure-word-delay')),['0ms','55ms','110ms','165ms']);
+    assert.equal(heading.hasAttribute('data-pure-words'),true);
     assert.equal(heading.classList.contains('pure-heading-enter'),true);
     assert.equal(io.items.has(heading),false);
-    w.dispatchEvent(new w.Event('beforeprint'));
+    spans.at(-1).dispatchEvent(new w.Event('animationend'));
     assert.equal(heading.classList.contains('pure-heading-enter'),false);
-    for (const state of ['pure-reveal-pending','pure-reveal-visible']) {
-      heading.parentElement.className='section-title '+state;
-      io.callback([{target:heading,isIntersecting:true}]);
-      assert.equal(heading.classList.contains('pure-heading-enter'),false);
-      assert.equal(heading.innerHTML,original);
-    }
+    io.callback([{target:heading,isIntersecting:true}]);
+    assert.equal(heading.classList.contains('pure-heading-enter'),false);
+    assert.equal(heading.querySelectorAll('.pure-heading-word').length,4);
+    assert.equal(heading.textContent,original);
+  });
+});
+
+test('a pending or visible parent owns its own reveal', async t => {
+  for (const state of ['pure-reveal-pending','pure-reveal-visible']) await t.test(state, st => {
+    const {d,io}=fixture(st,{fine:false});
+    const heading=d.getElementById('below'), original=heading.innerHTML;
+    heading.parentElement.className='section-title '+state;
+    io.callback([{target:heading,isIntersecting:true}]);
+    assert.equal(heading.classList.contains('pure-heading-enter'),false);
+    assert.equal(heading.innerHTML,original);
   });
 });
 
 test('observer failures and reduced motion retain the original readable heading markup', async t => {
   for (const options of [{reduced:true},{failObserver:true}]) await t.test(JSON.stringify(options), st => {
     const {d}=fixture(st,options);
-    assert.equal(d.querySelectorAll('.pure-heading-enter,.pure-heading-word').length,0);
+    assert.equal(d.querySelectorAll('.pure-heading-waiting,.pure-heading-enter,.pure-heading-word').length,0);
     assert.equal(d.getElementById('below').innerHTML,'Read  the <em>available</em> evidence.');
   });
 });

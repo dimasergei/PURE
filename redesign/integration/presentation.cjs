@@ -24,7 +24,13 @@ function transformPresentation(document, route) {
     }
     const heading = document.querySelector('.hero h1');
     if (heading && heading.textContent.replace(/\s+/g, ' ').trim() === 'Research peptides in Canada.') {
-      heading.innerHTML = 'Research peptides <br><em>in Canada.</em>';
+      heading.innerHTML = 'Research peptides <br>in Canada.';
+      if (!document.querySelector('.hero-promise')) {
+        const promise = document.createElement('p');
+        promise.className = 'hero-promise';
+        promise.textContent = 'See the lab results.';
+        heading.after(promise);
+      }
     }
     const hero = document.querySelector('.hero');
     const vial = hero && hero.querySelector('.hero-vial');
@@ -49,7 +55,7 @@ function transformPresentation(document, route) {
       while (strip.firstChild) group.append(strip.firstChild);
       const copy = group.cloneNode(true);
       copy.setAttribute('aria-hidden', 'true');
-      copy.setAttribute('inert', '');
+      // Keep the visible repeat tappable while exposing one set to assistive technology.
       for (const link of copy.querySelectorAll('a')) link.tabIndex = -1;
       track.append(group, copy); strip.append(track);
     }
