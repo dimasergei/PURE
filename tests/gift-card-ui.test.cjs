@@ -106,7 +106,7 @@ test('Canadian gift inquiries preserve the typed native amount without offering 
  const dom=new JSDOM(read('lib/templates/gift-cards.html'),{runScripts:'outside-only',url:'https://example.test/gift-cards'}),w=dom.window,d=w.document;
  try{
   const calls=[];let inquiry;
-  w.AltaLocale={country:'CA'};
+  w.AltaLocale={country:'CA',effectiveCurrency:'USD'};
   w.AltaWorkspace={authClient:async()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'demo'}}})}})};
   w.fetch=async(url,options)=>{
    calls.push(url);
@@ -122,7 +122,8 @@ test('Canadian gift inquiries preserve the typed native amount without offering 
   assert.match(d.querySelector('[data-gift-intro]').textContent,/request availability/);
   assert.match(d.querySelector('[data-gift-submit]').textContent,/Request availability/);
   assert.equal(d.querySelector('[data-gift-date-label]').textContent,'Preferred date');
-  assert.doesNotMatch(d.body.textContent,/CAD|USD|CA\$|bank transfer|Continue to payment/);
+  assert.equal(d.querySelector('[data-gift-currency]').textContent,'(CAD)');
+  assert.doesNotMatch(d.body.textContent,/USD|CA\$|bank transfer|Continue to payment/);
   assert.equal(fields.amount.dataset.currency,'CAD');
   fields.amount.value='35.75';form.querySelector('[value="self"]').click();fields.consent.checked=true;
   form.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -140,7 +141,7 @@ test('Canadian gift pages keep existing dollar-denominated gift claims in their 
  const dom=new JSDOM(read('lib/templates/gift-cards.html'),{runScripts:'outside-only',url:'https://example.test/gift-cards'}),w=dom.window,d=w.document;
  try{
   let claimed=false;
-  w.AltaLocale={country:'CA'};
+  w.AltaLocale={country:'CA',effectiveCurrency:'USD'};
   w.AltaWorkspace={authClient:async()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'demo'}}})}})};
   w.fetch=async(url,options)=>{
    if(url.endsWith('=availability'))return reply({available:false,currency:'CAD'});
@@ -148,7 +149,8 @@ test('Canadian gift pages keep existing dollar-denominated gift claims in their 
    return reply({purchases:[],received:[{...gift,status:claimed?'claimed':'funded'}]});
   };
   w.eval(read('gift-cards.js'));await tick();await tick();
-  assert.doesNotMatch(d.querySelector('form').textContent,/CAD|USD|CA\$/);
+  assert.equal(d.querySelector('[data-gift-currency]').textContent,'(CAD)');
+  assert.doesNotMatch(d.querySelector('form').textContent,/USD|CA\$/);
   const history=d.querySelector('[data-gift-account-list]');
   assert.match(history.textContent,/\$35\.75 USD/);
   history.querySelector('button').click();await tick();

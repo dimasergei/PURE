@@ -12,7 +12,7 @@
   field.sendDate.min = dateUTC(today);
   field.sendDate.value = dateUTC(today);
   field.sendDate.max = dateUTC(new Date(today.getTime() + 28 * 86400000));
-  let token = '', accountId = '', sale = null, currency = 'CAD', pending = false, completed = false, draft;
+  let token = '', accountId = '', sale = null, currency = 'CAD', currencyConfirmed = false, pending = false, completed = false, draft;
   let generation = 0, accountRequest = 0, accountOffset = 0;
 
   function el(tag, value, className) {
@@ -37,7 +37,7 @@
     find('preview').textContent = label;
     find('preview').dataset.currency = currency;
     field.amount.dataset.currency = currency;
-    find('currency').textContent = currency === 'USD' ? '(USD)' : '';
+    find('currency').textContent = currencyConfirmed ? '(' + currency + ')' : '';
     if (Number.isFinite(amount)) field.range.value = String(Math.round(amount));
     for (const button of form.querySelectorAll('[data-value]')) button.setAttribute('aria-pressed', String(Number(button.dataset.value) === amount));
     const gift = field.mode.value === 'gift';
@@ -204,6 +204,7 @@
   });
   refresh();
   void request('gift_order=availability', null, false).then(data => {
+    currencyConfirmed = ['USD', 'CAD'].includes(data.currency);
     currency = data.currency === 'USD' ? 'USD' : 'CAD';
     sale = data.available === true && data.currency === 'USD';
   }, () => {sale = false;}).finally(refresh);
