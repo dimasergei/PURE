@@ -55,6 +55,12 @@ const routes={
  '/partner-program':['Partner Program','Explore PURE’s referral program for laboratory research organizations, review commission and payout terms, and join through your account.'],
  '/track-order':['Track Your Order','Use your PURE order number and checkout email to request a private order status update.']
 };
+const {pageHeadings} = require('./reference-ui-functions.cjs');
+const staticIntros = {
+ '/contact': ['PURE / CONTACT',pageHeadings.contact],
+ '/bulk-orders': ['VOLUME PRICING',pageHeadings.volume],
+ '/memberships': ['PURE MEMBERSHIPS',require('./membership-experience.js').heading]
+};
 const {renderHomeHero,renderShopCatalog} = require('./storefront-v2.js');
 const shopEntry = renderShopCatalog(catalog,
  (product,size) => '/' + (productImages.get(product.id + ':' + size) || 'assets/research-vials-pure.webp'),
@@ -67,7 +73,9 @@ fs.writeFileSync(path.join(out,'index.html'),page(shell,'/','PURE | Cutting Edge
 for(const [url,[title,description]] of Object.entries(routes)){
  const links=url==='/track-order'?'<a href="/account/purchases">Sign in to view account orders</a><p>Enable JavaScript to request order status by email. For help with a guest order, <a href="/contact">contact support</a> with your order number and checkout email.</p>':url==='/coas'?'<a href="/research-documentation">Read the laboratory documentation guides</a>':'<a href="/shop">Explore the catalog</a>';
  const contact = url === '/contact' ? '<!-- business-contact -->' : '';
- const body=url==='/shop'?shopEntry:url==='/coas'?coaEntry:'<section class="ap-container ap-page-intro"><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+contact+links+'</section>'+(url==='/bulk-orders'?bulkReference:'');
+ const intro=staticIntros[url];
+ const heading=intro?'<span class="ap-eyebrow">'+esc(intro[0])+'</span><h1>'+intro[1]+'</h1>':'<h1>'+esc(title)+'</h1>';
+ const body=url==='/shop'?shopEntry:url==='/coas'?coaEntry:'<section class="ap-container ap-page-intro">'+heading+'<p>'+esc(description)+'</p>'+contact+links+'</section>'+(url==='/bulk-orders'?bulkReference:'');
  fs.writeFileSync(path.join(out,url.slice(1)+'.html'),page(shell,url,title+' | PURE',description,body));
 }
 fs.mkdirSync(path.join(out,'product'),{recursive:true});

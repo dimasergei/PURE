@@ -239,7 +239,6 @@ async function build() {
         // The native input is the historical /bulk-orders document.
         script.textContent=script.textContent.replaceAll(origin+'/bulk-orders',origin+'/volume-pricing');
       }
-      const title=document.querySelector('main h1');if(title)title.textContent='Volume Pricing';
     }
     if(!operational){
       for(const script of document.querySelectorAll('script[src]'))script.remove();

@@ -1,6 +1,11 @@
 /* Shared PURE membership presentation. Prices and entitlements come from the server-aligned configuration. */
 (() => {
   'use strict';
+  const heading = 'MORE FROM<br>EVERY ORDER.';
+  if (typeof window === 'undefined' && typeof module !== 'undefined') {
+    module.exports = {heading};
+    return;
+  }
   const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   const money = cents => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(cents / 100);
   const price = cents => window.AltaLocale?.price ? window.AltaLocale.price(cents,{showCode:false}) : esc(window.PureDisplayPricing?.formatUsdCents(cents) ?? '—');
@@ -106,7 +111,7 @@
   }
 
   function page(root, config, embedded) {
-    root.innerHTML = `<section class="mx-membership-page${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-intro"><div><span class="mx-kicker">PURE MEMBERSHIPS</span><${embedded ? 'h2' : 'h1'} id="mx-title">MORE FROM<br>EVERY ORDER.</${embedded ? 'h2' : 'h1'}></div><div class="mx-intro-copy"><p>Compare prices, shipping and rewards for each PURE membership.</p>${embedded ? '<a href="/memberships">Explore memberships <span aria-hidden="true">↗</span></a>' : '<span class="mx-intro-detail">Monthly or annual access</span>'}</div></header><div data-mx-comparison></div>${embedded ? '' : faq(config)}</section>`;
+    root.innerHTML = `<section class="mx-membership-page${embedded ? ' mx-membership-embedded' : ''}" aria-labelledby="mx-title"><header class="mx-intro"><div><span class="mx-kicker">PURE MEMBERSHIPS</span><${embedded ? 'h2' : 'h1'} id="mx-title">${heading}</${embedded ? 'h2' : 'h1'}></div><div class="mx-intro-copy"><p>Compare prices, shipping and rewards for each PURE membership.</p>${embedded ? '<a href="/memberships">Explore memberships <span aria-hidden="true">↗</span></a>' : '<span class="mx-intro-detail">Monthly or annual access</span>'}</div></header><div data-mx-comparison></div>${embedded ? '' : faq(config)}</section>`;
     mount(root.querySelector('[data-mx-comparison]'),config);
     void Promise.resolve(window.AltaLocale?.countryReady).then(()=>syncMarketCopy(root,config));
   }
@@ -122,7 +127,6 @@
       if (root && !root.querySelector('.mx-membership-page')) page(root,config,!fullPage);
     };
     render();
-    if (fullPage) document.title = 'PURE Memberships | PURE';
     if (homePage) new MutationObserver(render).observe(main,{childList:true,subtree:true});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',boot,{once:true});
