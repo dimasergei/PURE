@@ -549,6 +549,9 @@ html:root body.pure-integrated-native.ap-site .nl-bulk-benefits>.nl-bulk-benefit
   color: var(--pure-site-white, #fff) !important;
   border-color: var(--pure-site-accent) !important;
 }
+html:root body.pure-integrated-native.ap-site .nl-bulk-benefits>.nl-bulk-benefit-best .nl-bulk-best-value {
+  color: var(--pure-site-ink) !important;
+}
 html:root body.pure-integrated-native.ap-site :is(.pss-card img,.nl-bulk-product .nl-bulk-image,.ap-product-image) {
   background: var(--pure-site-stone, var(--pure-site-paper));
 }
@@ -661,7 +664,10 @@ html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-rate-bad
   border-color: var(--pure-site-accent);
 }
 html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-totals>div {
-  color: var(--pure-site-white, #fff);
+  color: var(--pure-site-white, #fff) !important;
+}
+html:root body.pure-integrated-native.ap-site .nl-bulk-summary .nl-bulk-menu-empty {
+  color: var(--pure-site-paper);
 }
 
 /* The measured volume page is a compact, light order builder. Its existing
