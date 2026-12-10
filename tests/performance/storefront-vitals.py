@@ -101,27 +101,39 @@ def summarize(rows):
     return summary
 
 async def main(args):
-    rows=[]
-    args.output.parent.mkdir(parents=True,exist_ok=True)
-    versions={}
-    def save():
-        args.output.write_text(json.dumps({"origin":args.origin,"interaction":args.interaction,"browser_versions":versions,"runs":rows,"summary":summarize(rows)},indent=2)+"\n")
-    async with async_playwright() as p:
+    releases = [(args.origin, args.output)]
+    if args.compare_origin:
+        releases.append((args.compare_origin.rstrip("/"), args.compare_output))
+    rows = {origin: [] for origin, _ in releases}
+    versions = {}
+    for _, output in releases:
+        output.parent.mkdir(parents=True, exist_ok=True)
+
+    async with async_playwright() as pw:
         for profile in args.profiles:
-            engine="chromium" if profile.endswith("chromium") else "webkit"
-            executable=os.getenv(engine.upper()+"_EXECUTABLE")
-            browser=await getattr(p,engine).launch(executable_path=executable)
-            versions[profile]=browser.version
+            engine = "chromium" if profile.endswith("chromium") else "webkit"
+            browser = await getattr(pw, engine).launch(executable_path=os.getenv(engine.upper() + "_EXECUTABLE"))
+            versions[profile] = browser.version
+            device = pw.devices["iPhone 13" if engine == "webkit" else "Pixel 7"]
             try:
-                for run in range(args.runs):
-                    for path in args.routes:
-                        try: result=await navigate(browser,profile,p.devices["iPhone 13" if engine=="webkit" else "Pixel 7"],args.origin,path,args.interaction)
-                        except Exception as exc: result={"failure":type(exc).__name__}
-                        rows.append(dict(profile=profile,path=path,run=run+1,**result))
-                        save()
-                        print(profile,path,run+1,result.get("lcp_ms"),result.get("cls"),result.get("interaction_ms"),result.get("failure",""),flush=True)
-            finally: await browser.close()
-    return int(any("failure" in row for row in rows))
+                for run in range(1, args.runs + 1):
+                    for index, path in enumerate(args.routes):
+                        # Alternate which build is measured first on every route and repetition.
+                        order = releases if (run + index) % 2 else reversed(releases)
+                        for origin, output in order:
+                            try:
+                                result = await navigate(browser, profile, device, origin, path, args.interaction)
+                            except Exception as exc:
+                                result = {"failure": type(exc).__name__}
+                            rows[origin].append(dict(profile=profile, path=path, run=run, **result))
+                            report = {"origin": origin, "interaction": args.interaction, "browser_versions": versions,
+                                      "runs": rows[origin], "summary": summarize(rows[origin])}
+                            output.write_text(json.dumps(report, indent=2) + "\n")
+                            print(origin, profile, path, run, result.get("lcp_ms"), result.get("cls"),
+                                  result.get("interaction_ms"), result.get("failure", ""), flush=True)
+            finally:
+                await browser.close()
+    return int(any("failure" in row for values in rows.values() for row in values))
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
@@ -130,7 +142,16 @@ if __name__=="__main__":
     ap.add_argument("--profiles",nargs="+",choices=PROFILES,default=list(PROFILES))
     ap.add_argument("--routes",nargs="+",choices=ROUTES,default=list(ROUTES))
     ap.add_argument("--interaction",choices=("menu","catalog"),default="menu")
+    ap.add_argument("--compare-origin", help="Alternate the baseline with a second isolated storefront")
+    ap.add_argument("--compare-output", type=Path, help="Write the second storefront's measurements here")
     options=ap.parse_args();options.origin=options.origin.rstrip("/")
+    if bool(options.compare_origin) != bool(options.compare_output):
+        ap.error("Use --compare-origin and --compare-output together")
+    if options.compare_origin:
+        if any(urlsplit(url).hostname not in ("127.0.0.1", "localhost", "::1") for url in (options.origin, options.compare_origin)):
+            ap.error("Paired comparisons use the two isolated storefronts on loopback")
+        if options.compare_origin.rstrip("/") == options.origin or options.output.resolve() == options.compare_output.resolve():
+            ap.error("The two storefronts must have distinct origins and report paths")
     if options.interaction=="catalog" and options.routes!=["/shop"]:ap.error("Use --routes /shop with --interaction catalog")
     if urlsplit(options.origin).scheme not in ("http","https") or not 1<=options.runs<=20:ap.error("Invalid origin or run count")
     raise SystemExit(asyncio.run(main(options)))
