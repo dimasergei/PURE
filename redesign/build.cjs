@@ -26,9 +26,9 @@ const asRoute = value => new URL(value,origin).pathname.replace(/\/$/,'') || '/'
 const localFile = route => path.join(out,route==='/'?'index.html':route.slice(1)+'.html');
 const fallbackFile = route => path.join(out,route.slice(1),'index.html');
 const nativeFile = route => fs.existsSync(localFile(route)) ? localFile(route) : fs.existsSync(fallbackFile(route)) ? fallbackFile(route) : null;
-const protectedPage = route => /^\/(?:cart|checkout|account|my-account|track-order|bulk-orders|gift-cards|partner-program|memberships|monthly-orders|subscribe-and-save|spin-and-save|contact)(?:\/|$)/.test(route);
+const protectedPage = route => /^\/(?:cart|checkout|account|my-account|track-order|bulk-orders|volume-pricing|gift-cards|partner-program|memberships|monthly-orders|subscribe-and-save|spin-and-save|contact)(?:\/|$)/.test(route);
 const infoPage = route => route==='/about'||route==='/local'||/(?:-policy|-terms|-disclaimer|-conditions|-options|-protection)$/.test(route);
-const legacyCanonicals = {'/checkout':'/my-account','/account':'/my-account','/research-documentation/unit-converter':'/research-tools/unit-conversion','/tools/mass-concentration':'/research-tools/mass-concentration'};
+const legacyCanonicals = {'/bulk-orders':'/volume-pricing','/checkout':'/my-account','/account':'/my-account','/research-documentation/unit-converter':'/research-tools/unit-conversion','/tools/mass-concentration':'/research-tools/mass-concentration'};
 
 function addScript(doc,src,{defer=true}={}) {
   if([...doc.scripts].some(script=>script.getAttribute('src')===src))return;
@@ -157,7 +157,7 @@ async function build() {
   const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1])).filter(route=>!retiredRoutes.has(route));
   const allNativeRoutes=new Set([...nativeIndexed,...manifest.map(row=>row.clean),'/my-account','/checkout','/cart','/contact','/track-order','/privacy-policy','/corrections-policy']);
   const nativeDocuments=new Map();const nativeDoms=[];
-  for(const route of allNativeRoutes){let file=nativeFile(route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
+  for(const route of allNativeRoutes){let file=nativeFile(route==='/volume-pricing'?'/bulk-orders':route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
   const {createCommerceContext,transformCommerce}=require('./integration/commerce.cjs');
   const {transformResources}=require('./integration/resources.cjs');
   const editorial=require('./integration/editorial.cjs');
@@ -198,7 +198,7 @@ async function build() {
   const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
-  const scriptVersions = new Map(['products.js','storefront-v2.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']
+  const scriptVersions = new Map(['products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']
     .map(file=>['/'+file,digest(fs.readFileSync(path.join(out,file)))]));
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
   const template=read(path.join(bundle,'site/support/index.html'));
@@ -208,6 +208,14 @@ async function build() {
     const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',route.slice(1),'index.html'))?read(path.join(bundle,'site',route.slice(1),'index.html')):template);
     const dom=new JSDOM(source);const document=dom.window.document;
     if(operational)stripDesignAssets(document);
+    if(route==='/volume-pricing'){
+      document.title='Volume Pricing | PURE';
+      for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
+        // The native input is the historical /bulk-orders document.
+        script.textContent=script.textContent.replaceAll(origin+'/bulk-orders',origin+'/volume-pricing');
+      }
+      const title=document.querySelector('main h1');if(title)title.textContent='Volume Pricing';
+    }
     if(!operational){
       for(const script of document.querySelectorAll('script[src]'))script.remove();
       document.documentElement.lang=row.lang||native?.documentElement.lang||'en-CA';
@@ -257,12 +265,20 @@ async function build() {
       if(scriptVersions.has(file))script.src=file+'?v='+scriptVersions.get(file);
     }
     if(!operational)cleanLinks(document,aliases,routeSet);
+    // Archived pages and native templates can contain older absolute or preview links.
+    for(const link of document.querySelectorAll('a[href]')){
+      const url=new URL(link.getAttribute('href'),origin);
+      if(url.origin!==origin || !/^\/(?:bulk-orders|wholesale(?:-bulk-orders)?|volume-pricing)(?:\.html|\/)?$/.test(url.pathname))continue;
+      link.setAttribute('href','/volume-pricing'+url.search+url.hash);
+      link.removeAttribute('target');
+      if(/^(?:wholesale|bulk orders?|bulk ordering|build a bulk order|open (?:the )?bulk (?:ordering|builder))(?:\s*[↗→])?$/i.test(link.textContent.trim()))link.textContent='Volume Pricing';
+    }
     applyImageDimensions(document,dimensions);
     setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
-    const eligible=(row.indexable!==false) && (!operational||nativeIndexed.includes(route));
+    const eligible=route!=='/bulk-orders' && (row.indexable!==false) && (!operational||route==='/volume-pricing'||nativeIndexed.includes(route));
     setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
     setMeta(document,'og:url',origin+canonical);
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
@@ -306,7 +322,7 @@ async function build() {
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
-    const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
+    const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):route==='/volume-pricing'?localFile(route):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
     if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
     else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
     records.push({...pageRecord(route,document,{indexable:eligible,canonical}),kind:row.kind||'WebPage',owner:operational?'native':'integrated',sourcePackage:manifest.some(page=>page.clean===route)});
@@ -329,7 +345,7 @@ async function build() {
   const extraItems=newArticles.map(row=>`<item><title>${xml(row.heading||row.title)}</title><link>${origin+row.url}</link><guid isPermaLink="true">${origin+row.url}</guid><description>${xml(row.description)}</description></item>`);
   write(path.join(out,'research-guides.xml'),existingRss.replace('</channel>',extraItems.join('\n')+'\n</channel>'));
   const knownSource=new Set((baseConfig.redirects||[]).map(rule=>rule.source));
-  const aliasRules=Object.entries(aliases).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
+  const aliasRules=Object.entries(aliases).map(([from,to])=>[from,to==='/bulk-orders'?'/volume-pricing':to]).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
   const publicGroups=new Map();for(const row of records.filter(row=>row.owner==='integrated'&&row.url!=='/')){const slash=row.url.lastIndexOf('/');const parent=row.url.slice(0,slash);if(!publicGroups.has(parent))publicGroups.set(parent,[]);publicGroups.get(parent).push(row.url.slice(slash+1));}
   const canonicalRedirects=[];
   for(const [parent,leaves] of publicGroups){

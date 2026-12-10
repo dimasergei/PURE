@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const owner = document.currentScript;
-  const publicPages = new Set(['/', '/shop', '/shop/browse', '/cart', '/bulk-orders', '/subscribe-and-save', '/coas', '/coas/search', '/about', '/partner-program']);
+  const publicPages = new Set(['/', '/shop', '/shop/browse', '/cart', '/bulk-orders', '/volume-pricing', '/subscribe-and-save', '/coas', '/coas/search', '/about', '/partner-program']);
   const route = () => location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
   const optedOut = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   const eligible = () => location.origin === 'https://getpurelabs.com' && !optedOut() &&

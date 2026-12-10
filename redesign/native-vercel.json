@@ -113,8 +113,8 @@
       "destination": "/monthly-orders.html"
     },
     {
-      "source": "/bulk-orders",
-      "destination": "/bulk-orders.html"
+      "source": "/volume-pricing",
+      "destination": "/volume-pricing.html"
     },
     {
       "source": "/coas",
@@ -186,7 +186,12 @@
   },
   "redirects": [
     {
-      "source": "/:publicPage(about|bulk-orders|coas|contact|faq|gift-cards|local|memberships|partner-program|shop|subscribe-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)/",
+      "source": "/bulk-orders",
+      "destination": "/volume-pricing",
+      "statusCode": 301
+    },
+    {
+      "source": "/:publicPage(about|volume-pricing|bulk-orders|coas|contact|faq|gift-cards|local|memberships|partner-program|shop|subscribe-and-save|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions)/",
       "destination": "/:publicPage",
       "statusCode": 301
     },
@@ -336,7 +341,7 @@
       "statusCode": 301
     },
     {
-      "source": "/:page(about|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
+      "source": "/:page(about|volume-pricing|bulk-orders|cart|checkout|coas|contact|faq|gift-cards|memberships|monthly-orders|partner-program|shop|spin-and-save|subscribe-and-save|track-order|commercial-terms|corrections-policy|medical-disclaimer|membership-terms|partner-terms|payment-options|privacy-policy|refund-policy|research-documentation|research-use-policy|shipping-policy|shipping-protection|terms-and-conditions).html",
       "destination": "/:page",
       "statusCode": 301
     },

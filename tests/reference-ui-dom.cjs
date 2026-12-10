@@ -40,13 +40,14 @@ async function assertIntegratedHomepage(html){
   assert.ok(main&&hero,'the actual root file publishes the integrated homepage');
   assert.equal(d.querySelector('#ap-main'),null,'the native renderer has no replacement target in the integrated page');
   assert.equal(d.querySelectorAll('main h1').length,1);
-  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides Canada. Purity you can verify, batch by batch.');
+  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides. Trace the lot.');
   assert.equal(d.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/');
   assert.ok(hero.querySelector('a[href="/shop/research-peptides"]'));
   for(const href of ['/research-documentation','/coas','/shipping-policy'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
   assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
   const image=d.querySelector('#hero-plate img');assert.ok(image);
-  assert.equal(d.querySelectorAll('video.pure-film').length,2);
+  assert.equal(d.querySelectorAll('.close-cta video.pure-film').length,1);
+  assert.equal(hero.querySelector('video'),null);
   for (const video of d.querySelectorAll('video.pure-film')) {
    assert.ok(video.hasAttribute('playsinline') && video.hasAttribute('muted') && video.loop);
    assert.ok(fs.existsSync('public-build'+video.dataset.film));
@@ -78,17 +79,9 @@ async function assertIntegratedHomepage(html){
   assert.equal(d.getElementById('featured-grid'),featured);
   assert.equal(w.AltaStore.catalog.length,require('../lib/catalog.json').length);
   assert.equal(w.AltaLocale.effectiveCurrency,'CAD');
-  const care=d.querySelector('#cosmetic-grid');
-  assert.equal(care.querySelectorAll('[data-cosmetic-product]').length,12);
-  assert.equal(care.querySelectorAll('[data-cosmetic-product]:not([hidden])').length,4);
-  d.querySelector('[data-care-expand]').click();
-  assert.equal(care.querySelectorAll('[data-cosmetic-product]:not([hidden])').length,12);
-  for (const group of ['Face care','Body care','Hair care']) {
-   d.querySelector('[data-care-group="'+group+'"]').click();
-   const shown=[...care.querySelectorAll('[data-cosmetic-product]:not([hidden])')];
-   assert.equal(shown.length,4);
-   assert.ok(shown.every(card=>card.dataset.pureGroup===group));
-  }
+  assert.equal(d.querySelector('#cosmetic-grid, [data-cosmetic-product], [data-care-expand]'),null);
+  assert.ok(d.querySelector('.collection-pair .button[href="/shop/supplies"]'));
+  assert.equal(d.querySelectorAll('.process-picture[role="img"][aria-label]').length,4);
   const alternative=d.querySelector('[data-hero-id="ghk-cu"]');alternative.click();
   assert.equal(alternative.getAttribute('aria-pressed'),'true');
   assert.match(image.alt,/GHK-Cu/);assert.ok(fs.existsSync('public-build'+new URL(image.src).pathname));
@@ -258,7 +251,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   }
   const bulk=d.querySelector('.pure-home-volume');
   assert.equal(d.querySelector('.pure-home-subscribe').nextElementSibling,bulk.parentElement,'bulk savings follow Subscribe & Save');
-  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
+  assert.equal(bulk.previousElementSibling.querySelector('.pure-glow-pill').textContent,'VOLUME PRICING');
   assert.equal(d.querySelector('[data-mx-membership-home]'),null);
   const testing=d.querySelector('.nl-editorial');
   assert.equal(testing.querySelector('.nl-capsule.pure-glow-pill').textContent,'PURE DOCUMENTATION');
@@ -281,12 +274,12 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.deepEqual([...testing.querySelectorAll('a[href="/coas"]')], [
    testing.querySelector('.nl-doc-bottom > a')
   ], 'Explore Testing appears only inside the documentation card');
-  assert.equal(bulk.querySelector('h2').textContent,'Bulk Orders');
+  assert.equal(bulk.querySelector('h2').textContent,'Volume Pricing');
   assert.doesNotMatch(bulk.textContent,/BOGO|monthly auto.?billing/i);
   const form=bulk.querySelector('form[data-home-bulk]');
   const tiers=[...form.querySelectorAll('[data-home-bulk-tier]')];
   assert.deepEqual(tiers.map(tier=>[tier.value,tier.labels[0].querySelector('strong').textContent,tier.labels[0].querySelector('small').textContent,tier.checked]),[['10','10 units','50% off bulk list',true],['50','50 units','60% off bulk list',false]]);
-  assert.equal(bulk.querySelector('header a.pure-home-express-more[href="/bulk-orders"]').getAttribute('aria-label'),'View all bulk products');
+  assert.equal(bulk.querySelector('header a.pure-home-express-more[href="/volume-pricing"]').getAttribute('aria-label'),'View all bulk products');
   assert.equal(form.querySelector('img,article,details,[data-home-bulk-step],[data-home-bulk-remove]'),null);
   assert.equal(form.querySelectorAll('button').length,1);
   const checkout=form.querySelector('[data-home-bulk-checkout]');
@@ -419,7 +412,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.match(paths[0].getAttribute('href'),/^\/subscribe-and-save\?product=/);
   assert.match(paths[0].textContent,/SUBSCRIBE & SAVE/);
   assert.match(paths[1].textContent,/Save up to 60%/);
-  assert.match(paths[1].getAttribute('href'),/^\/bulk-orders\?product=/);
+  assert.match(paths[1].getAttribute('href'),/^\/volume-pricing\?product=/);
   assert.equal(d.querySelector('[data-bundle-quantity]'),null);
   assert.equal(d.querySelector('#ap-detail-quantity').value,'1');d.querySelector('[data-action="detail-add"]').click();assert.equal(w.AltaStore.cart[0].qty,1);const options=d.querySelectorAll('[data-action="detail-size"]');options[1].click();assert.ok(d.querySelector('h1').textContent.includes(options[1].dataset.size));dom.window.close();}
  {const{dom,d,w}=await setup('/bulk-orders');
@@ -428,7 +421,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.deepEqual(benefits.map(benefit=>benefit.querySelector('.nl-bulk-benefit-rate').textContent),['50%','60%']);
   assert.deepEqual(benefits.map(benefit=>benefit.querySelector('.nl-bulk-benefit-copy').textContent),['Off bulk list at 10+','Off bulk list at 50+']);
   const hero=d.querySelector('.nl-bulk-hero');
-  assert.equal(hero.querySelector('.nl-capsule.pure-glow-pill').textContent,'BULK ORDERS · SALE PRICING');
+  assert.equal(hero.querySelector('.nl-capsule.pure-glow-pill').textContent,'VOLUME PRICING');
   assert.equal(hero.querySelector('h1').textContent,'BUY IN BULK. SAVE UP TO 60%.');
   assert.doesNotMatch(hero.textContent,/Start with 10 units per compound/);
   assert.match(hero.querySelector('p').textContent,/50% on every unit at 10\+ or 60% at 50\+, based on bulk list prices/);

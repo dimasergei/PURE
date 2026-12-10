@@ -9,7 +9,7 @@ const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 test('new storefront scripts parse without errors',()=>{for(const file of ['storefront-v2.js','workspace-v2.js','site-build.cjs'])assert.doesNotThrow(()=>new vm.Script(read(file)),file);});
-test('public routes restore PURE programs and preserve the shared storefront and account routes',()=>{const conf=JSON.parse(read('vercel.json'));for(const route of ['/shop','/bulk-orders','/coas','/contact','/about','/partner-program','/my-account','/product/:slug','/research-builder','/memberships','/research-checkout'])assert.ok(conf.rewrites.some(r=>r.source===route),route);assert.ok(!conf.rewrites.some(r=>r.source==='/offers'),'The old offers page remains retired.');assert.equal(conf.git.deploymentEnabled,false);});
+test('public routes restore PURE programs and preserve the shared storefront and account routes',()=>{const conf=JSON.parse(read('vercel.json'));for(const route of ['/shop','/volume-pricing','/coas','/contact','/about','/partner-program','/my-account','/product/:slug','/research-builder','/memberships','/research-checkout'])assert.ok(conf.rewrites.some(r=>r.source===route),route);assert.ok(!conf.rewrites.some(r=>r.source==='/offers'),'The old offers page remains retired.');assert.equal(conf.git.deploymentEnabled,false);});
 test('production build creates the actual unified site and account integration without changing catalog prices',()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'altapure-overhaul-'));
  try{
@@ -19,7 +19,7 @@ test('production build creates the actual unified site and account integration w
   const source=fs.readFileSync(path.join(temp,'products.js'),'utf8');
   let run=spawnSync(process.execPath,['site-build.cjs'],{cwd:temp,encoding:'utf8'});assert.equal(run.status,0,run.stderr);
   const html=fs.readFileSync(path.join(temp,'index.html'),'utf8');
-  for(const marker of ['ap-header','ap-account-menu','ap-search-dialog','ap-cart-dialog','ap-age-dialog','storefront-v2.js','workspace-v2.js','/bulk-orders','/coas','href="/subscribe-and-save"','href="/memberships"'])assert.ok(html.includes(marker),marker);assert.doesNotMatch(html,/href="\/offers(?:["?#/])|\bBOGO\b/);
+  for(const marker of ['ap-header','ap-account-menu','ap-search-dialog','ap-cart-dialog','ap-age-dialog','storefront-v2.js','workspace-v2.js','/volume-pricing','/coas','href="/subscribe-and-save"','href="/memberships"'])assert.ok(html.includes(marker),marker);assert.doesNotMatch(html,/href="\/offers(?:["?#/])|\bBOGO\b/);
   assert.ok(fs.existsSync(path.join(temp,'storefront-v2.html')));
   const account=fs.readFileSync(path.join(temp,'account.html'),'utf8');assert.match(account,/storefront-v2\.css/);assert.match(account,/workspace-v2\.js/);
   assert.match(account,/<link rel="stylesheet" href="\/cart-reference\.css">/);

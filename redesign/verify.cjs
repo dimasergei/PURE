@@ -224,6 +224,19 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     const document = dom.window.document;
     totals.routes += 1;
     const inspection = inspectPage(document, row, add);
+    if (row.url === '/volume-pricing') {
+      const route = config.rewrites.find(rule => rule.source === row.url);
+      if (row.owner !== 'native' || route?.destination !== '/volume-pricing.html'
+          || !document.querySelector('#ap-main [data-workspace-reference]')
+          || !document.querySelector('script[src^="/workspace-v2.js"]')) {
+        add('volume-builder',row.url,'Volume Pricing must serve the native bulk builder with its catalog runtime and tier reference.');
+      }
+      const alias = config.redirects.find(rule => rule.source === '/bulk-orders');
+      const checkout = config.rewrites.find(rule => rule.source === '/bulk-orders/checkout');
+      if (alias?.destination !== row.url || ![301,308].includes(alias.statusCode) || checkout?.destination !== '/account.html') {
+        add('volume-routing',row.url,'Preserve the historical bulk URL and its checkout.');
+      }
+    }
     // Account and checkout render authenticated sections after sign-in. Accept
     // anchors explicitly declared in their shipped scripts, not arbitrary hashes.
     if (row.owner === 'native') for (const script of document.querySelectorAll('script[src]')) {

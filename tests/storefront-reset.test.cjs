@@ -294,7 +294,7 @@ test('product page shows only Subscribe & Save and bulk savings paths, with regu
   assert.equal(offers.length,2);
   assert.match(offers[0].getAttribute('href'),/^\/subscribe-and-save\?product=/);
   assert.match(offers[0].textContent,/SUBSCRIBE & SAVE/);
-  assert.match(offers[1].getAttribute('href'),/^\/bulk-orders\?product=retatrutide/);
+  assert.match(offers[1].getAttribute('href'),/^\/volume-pricing\?product=retatrutide/);
   assert.match(offers[1].textContent,/Save up to 60%/);
   const price=product.variants[0].price;
   const input=d.querySelector('#ap-detail-quantity');
@@ -364,11 +364,11 @@ test('bulk ordering grows and clears its summary while preserving exact prices, 
   assert.equal(d.querySelector('[data-action="bulk-checkout"]').disabled,true,'one unit is below the bulk minimum');
   card.querySelector('[data-action="bulk-qty"][data-delta="10"]').click();
   assert.equal(draft()[0].qty,11);assert.equal(summary(),format(unit(first)*11));assert.match(summaryNode().querySelector('.nl-bulk-tier-savings').textContent,/Bulk savings/);
-  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Total');
+  assert.equal(summaryNode().querySelector('.nl-bulk-net span').textContent,'Merchandise total');
   assert.deepEqual([...summaryNode().querySelectorAll('.nl-bulk-tier-key > span')].map(x=>x.textContent),['10+ units · 50%','50+ units · 60%']);
   assert.match(summaryNode().querySelector('.nl-bulk-tier-help').textContent,/Combine strengths of the same compound/);
-  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Free 2-Day Express Shipping');
-  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'FREE');
+  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping span').textContent,'Carrier shipping');
+  assert.equal(summaryNode().querySelector('.nl-bulk-included-shipping strong').textContent,'Calculated at checkout');
   assert.doesNotMatch(summaryNode().textContent,/Your regular cart stays saved separately|U\.S\. orders after dispatch|Strengths of each product count together/);
   let input=card.querySelector('[data-bulk-id]');input.value='100';input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(draft()[0].qty,100);assert.equal(summary(),format(unit(first)*100));

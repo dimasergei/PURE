@@ -38,7 +38,7 @@
    <h2 id="pure-home-canada-title">Research peptides from Waterloo, Ontario.</h2>
    <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">Canadian research catalogue</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
    <p>Enter your shipping address at checkout to see available carrier services and rates.</p>
-   <nav aria-label="Ordering from PURE"><a href="/bulk-orders">Bulk prices and quantities</a><a href="/shipping-policy">Canadian shipping</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
+   <nav aria-label="Ordering from PURE"><a href="/volume-pricing">Volume Pricing</a><a href="/shipping-policy">Canadian shipping</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
   </section>`;
  }
  function renderShopShell(cards = '', options = {}) {
@@ -295,11 +295,11 @@
   const products=featured.filter(p=>p.category!=='supplies'&&p.variants.length).slice(0,3);
   const active=products.find(p=>p.id===activeHomeBulkProduct)||products[0];
   const quantity=tiers.find(tier=>tier.min===homeBulkQuantity)?.min??tiers[0]?.min;
-  const browse='<a class="pure-home-express-more" href="/bulk-orders" aria-label="View all bulk products">View all <span aria-hidden="true">→</span></a>';
+  const browse='<a class="pure-home-express-more" href="/volume-pricing" aria-label="View all bulk products">View all <span aria-hidden="true">→</span></a>';
   return `<div class="pure-home-volume-section">
-  <div class="pure-home-volume-kicker"><span class="nl-capsule pure-glow-pill pure-home-dark-pill">BULK ORDERS · SALE PRICING</span></div>
+  <div class="pure-home-volume-kicker"><span class="nl-capsule pure-glow-pill pure-home-dark-pill">VOLUME PRICING</span></div>
   <section class="ap-container pure-home-volume" aria-labelledby="pure-home-volume-title">
-    <header class="pure-home-volume-header"><h2 id="pure-home-volume-title">Bulk Orders</h2>${browse}</header>
+    <header class="pure-home-volume-header"><h2 id="pure-home-volume-title">Volume Pricing</h2>${browse}</header>
     ${active&&quantity?`<form class="pure-home-express" data-home-bulk>
       <div class="pure-home-express-fields">
         <label>Compound<select name="compound" data-home-bulk-compound>${products.map(p=>`<option value="${esc(p.id)}"${p===active?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -550,7 +550,7 @@
    ['Privacy policy','/privacy-policy.html','policy policies privacy data'],
    ['Terms and conditions','/terms-and-conditions.html','policy policies terms conditions'],
    ['Subscribe & Save','/subscribe-and-save','subscription monthly four compounds'],
-   ['Bulk orders','/bulk-orders',''],['Partner Program','/partner-program',''],['Rewards & Credit','/rewards','']
+   ['Volume Pricing','/volume-pricing',''],['Partner Program','/partner-program',''],['Rewards & Credit','/rewards','']
   ];
   return pages.filter(([name,,keywords])=>terms.every(term=>(name+' '+keywords).toLowerCase().includes(term)))
    .map(([name,url])=>`<a class="ap-search-result ap-page-search-result" href="${url}"><strong>${esc(name)}</strong><span aria-hidden="true">↗</span></a>`).join('');
