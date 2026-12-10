@@ -1,7 +1,7 @@
 /* Shared PURE membership presentation. Prices and entitlements come from the server-aligned configuration. */
 (() => {
   'use strict';
-  const heading = 'MORE FROM<br>EVERY ORDER.';
+  const heading = 'MORE FROM <br>EVERY ORDER.';
   if (typeof window === 'undefined' && typeof module !== 'undefined') {
     module.exports = {heading};
     return;

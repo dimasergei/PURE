@@ -57,7 +57,7 @@ const routes={
 };
 // The browser audit checks these no-script intros against their hydrated views.
 const staticIntros = {
- '/contact': ['PURE / CONTACT',"LET'S TALK.<br><em>MAKE IT PURE.</em>"],
+ '/contact': ['PURE / CONTACT',"LET'S TALK. <br><em>MAKE IT PURE.</em>"],
  '/bulk-orders': ['VOLUME PRICING','BUY IN BULK. SAVE UP TO <strong>60%</strong>.'],
  '/memberships': ['PURE MEMBERSHIPS',require('./membership-experience.js').heading]
 };
