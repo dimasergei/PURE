@@ -96,7 +96,7 @@ async function assertIntegratedHomepage(html){
   assert.deepEqual(errors,[],'integrated root startup has no DOM errors');
  }finally{dom.window.close();}
 }
-async function setup(route,campaign=null,quote=null,Observer=null,country=null){
+async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
  const errors=[],console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));
  const pathname=new URL(route,'https://getpurelabs.com').pathname.replace(/\/$/,'');
  const candidate='public-build'+pathname+'.html';
@@ -109,14 +109,14 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
  if(Observer)w.IntersectionObserver=Observer;
  w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  w.fetch=async(url,options)=>{
-  if(String(url).includes('display_locale=country'))return{ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country,suggested_currency:country==='US'?'USD':'CAD',supported_currencies:displayCurrencies,welcome:{version:1,minimum_age:21}})};
+  if(String(url).includes('display_locale=country'))return{ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country,suggested_currency:displayPricing.currencyForCountry(country),supported_currencies:displayCurrencies,welcome:{version:1,minimum_age:21}})};
   if(String(url).includes('display_locale=rates'))return{ok:false,status:503,json:async()=>({error:'Isolated live-rate outage'})};
   if(String(url).includes('checkout=cart'))assert.ok(!JSON.parse(options.body).coupon,'Christmas verification must price the cart without a coupon');
   return{ok:true,json:async()=>String(url).includes('campaign=window')?(campaign||{}):String(url).includes('checkout=cart')?quote:[]};
  };
  w.eval(read('public-build/display-pricing.js')+'\n'+read('public-build/locale.js'));
  await w.AltaLocale.ready;
- assert.equal(w.AltaLocale.effectiveCurrency,country==='US'?'USD':'CAD');
+ assert.equal(w.AltaLocale.effectiveCurrency,country==='CA'?'CAD':'USD');
  w.AltaConversionConfig=require('../config/conversion.json');
  w.eval(read('public-build/quantity-pricing.js')+'\n'+read('public-build/membership-experience.js')+'\n'+read('public-build/conversion-ui.js')+'\n'+read('public-build/products.js')+'\n'+read('public-build/product-images.js')+'\n'+read('public-build/storefront-v2.js')+'\n'+read('public-build/workspace-v2.js'));
  await new Promise(r=>setTimeout(r,0));assert.deepEqual(errors,[],route);assertCurrentView(w.document,route);return{dom,w,d:w.document};
@@ -552,7 +552,9 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   dom.window.close();
  }
  {
-  const {dom,d}=await setup('/partner-program');
+  const {dom,d,w}=await setup('/partner-program',null,null,null,null);
+  assert.equal(w.AltaLocale.country,null);
+  assert.equal(w.AltaLocale.effectiveCurrency,'USD');
   const hero=d.querySelector('.nl-partner-hero'),h1=hero?.querySelector('h1');
   assert.ok(hero,'Partner page retains the original high-contrast black hero');
   assert.ok(h1);
@@ -574,10 +576,17 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(raw.querySelector('meta[property="og:description"]').content,expectedMetadata.partnerDescription,metadataPhase+' partner description');
   assert.equal(raw.querySelector('meta[name="description"]').content,raw.querySelector('meta[property="og:description"]').content);
   assert.equal(raw.querySelector('#ap-main').innerHTML,d.querySelector('#ap-main').innerHTML,'the public landing page is identical before and after JavaScript');
-  const threshold=displayPricing.formatUsdCents(10000,{currency:'CAD'});
+  const affiliateMinimum=require('../lib/order-thresholds').affiliateMinimum;
+  const threshold=displayPricing.formatUsdCents(affiliateMinimum,{currency:'USD',trimWhole:true});
+  const payout=displayPricing.formatUsdCents(require('../config/conversion.json').partner.minimum_payout_cents,{currency:'USD',trimWhole:true});
   assert.ok(raw.querySelector('main').textContent.includes('at least '+threshold+' in merchandise after discounts'));
-  assert.ok(raw.querySelector('main').textContent.includes('eligible balance reaches '+threshold));
-  assert.doesNotMatch(raw.querySelector('main').textContent,/\b(?:USD|CAD)\b|CA\$/);
+  assert.ok(raw.querySelector('main').textContent.includes('eligible balance reaches '+payout));
+  function nativeMinimums(doc){
+   const money=[...doc.querySelectorAll('main [data-usd-cents]')];
+   assert.ok(money.length>0);
+   for(const span of money)assert.equal(span.textContent,displayPricing.formatUsdCents(Number(span.dataset.usdCents),{currency:'USD',trimWhole:span.dataset.priceTrimWhole==='true'}));
+  }
+  nativeMinimums(raw);
   assert.match(raw.querySelector('main').textContent,/recorded chargebacks reverse/);
   assert.match(raw.querySelector('main').textContent,/first valid referral link is remembered for 30 days/);
   assert.match(read('public-build/sitemap.xml'),/<loc>https:\/\/getpurelabs\.com\/partner-program<\/loc>/);
@@ -587,7 +596,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country=null){
   assert.equal(policy.querySelector('link[rel="canonical"]').href,expectedMetadata.termsCanonical,metadataPhase+' partner terms canonical');
   assert.equal(policy.querySelector('meta[property="og:url"]').content,policy.querySelector('link[rel="canonical"]').href);
   assert.ok(policy.querySelector('main').textContent.includes('discounted merchandise subtotal must be at least '+threshold));
-  assert.doesNotMatch(policy.querySelector('main').textContent,/\b(?:USD|CAD)\b|CA\$/);
+  nativeMinimums(policy);
   rawPage.window.close();termsPage.window.close();
   dom.window.close();
  }
