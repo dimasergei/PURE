@@ -202,6 +202,10 @@
   .pure-integrated-design #view[data-reading-layout=faq] .reading-intro :is(.pr-search-reset,.pr-filter){padding-inline:12px;font-size:12px}
   .pure-integrated-design #view[data-reading-layout=faq] .pure-policy-content :is(.pr-faq-group,#learning-questions)>h2{font-size:26px;line-height:1.12}
 }
+@media(max-width:359px){
+  .pure-integrated-design #view[data-reading-layout=faq] .reading-intro .pr-search-row input{padding-inline:10px}
+  .pure-integrated-design #view[data-reading-layout=faq] .reading-intro .pr-search-reset{padding-inline:8px}
+}
 /* Research directory and support. Search remains progressively enhanced. */
 .pure-integrated-design #view[data-reading-layout=library] :is(.guide-cards,.pr-library-grid){gap:20px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .pure-integrated-design #view[data-reading-layout=library] :is(.pr-library-card,.resource-card){padding:24px;border-radius:20px}

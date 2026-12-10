@@ -41,7 +41,11 @@ function refineReading(document, route) {
       // Keep a single search form inside the original filter controller.
       const intro = main.querySelector('.reading-intro');
       const search = intro?.nextElementSibling;
-      if (search?.matches('[data-pr-controls]')) intro.append(search);
+      if (search?.matches('[data-pr-controls]')) {
+        const query = search.querySelector('#pr-faq-query');
+        if (query) query.placeholder = 'Search questions';
+        intro.append(search);
+      }
     }
   } else if (main.matches('.pure-resource-view')) {
     // Two old calculator URLs use the same tools as their canonical pages.

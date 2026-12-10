@@ -10,7 +10,7 @@ const {transformPresentation} = require('./integration/presentation.cjs');
 const {refineReading} = require('./integration/reading-refinement.cjs');
 const {cosmeticsCatalog,publishCosmetics} = require('../lib/cosmetics-catalog.js');
 const {refineDetail,prepareCosmetics,makeCosmeticCard} = require('./integration/detail-refinement.cjs');
-const {refineHome} = require('./integration/home-refinement.cjs');
+const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const origin = 'https://getpurelabs.com';
 const namespace = '/__pure_design';
@@ -193,14 +193,14 @@ async function build() {
     ...cosmeticsCatalog().map(item=>'/assortment/'+item.id),
     ...['finished-cosmetics','face-care','body-care','hair-care'].map(slug=>'/collections/'+slug)
   ]);
-  for(const file of ['vial-loop.mp4','vial-still.webp','glass-loop.mp4','glass-still.webp']){
+  for(const file of ['vial-loop.mp4','vial-still.webp','glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
   const assets={};
   // Fingerprint the related styles as one resource. Native pages can be rebuilt
   // from an earlier release and must never accumulate stale stylesheet links.
   const client=path.join(__dirname,'client');
-  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css'];
+  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css','parity.css'];
   for(const file of fs.readdirSync(client)){
     if(!/\.(css|js)$/.test(file) || layers.includes(file))continue;
     const inputs=file==='ambient-motion.css'?[file,...layers]:[file];
@@ -230,6 +230,7 @@ async function build() {
       if(native&&infoPage(route))cloneMain(document,native);
       if(route==='/search')searchPage(document);
       transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+      if(route==='/')prepareFeatured(document,context);
       transformCommerce({document,route,nativeDocument:native,context});
       editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
       if(route==='/')updateHome(document,visual);

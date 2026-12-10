@@ -3,7 +3,14 @@
 const assetRoot = '/assets/pure-design';
 const {site} = require('../../config/site.ts');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home"><span class="pure-site-mark" aria-hidden="true"><i></i><i></i><i></i></span><img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
+// Use the master mark's three original rectangles and transformation directly.
+// Only the transparent padding is cropped. Keep one scale for both axes.
+const logoSource = require('node:fs').readFileSync(require('node:path').join(__dirname,'../../assets/pure-studio-mark.svg'),'utf8');
+const logoBars = logoSource.match(/<g\s[^>]+>[\s\S]+?<\/g>/)?.[0];
+if (!logoBars || (logoBars.match(/<rect /g)||[]).length !== 3) throw Error('PURE master mark must contain three bars.');
+const mark = '<svg class="pure-site-mark" viewBox="6 7 20 18" width="20" height="18" aria-hidden="true" focusable="false">'+logoBars.replace('fill="#fff"','fill="currentColor"')+'</svg>';
+const cosmeticPaths = new Set(require('../../data/pure-cosmetics.json').map(item=>'/assortment/'+item.id));
+const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home">${mark}<img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
 const groups = [
   ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/collections/finished-cosmetics','Cosmetic Peptides'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/bulk-orders','Wholesale'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
@@ -15,20 +22,25 @@ function megaColumn(title, links) {
   return `<div><p class="pure-site-mega-heading">${esc(title)}</p>${links.map(([href,label,note,image])=>`<a href="${href}"${image?' class="pure-site-mega-category"':''}>${image?`<img src="${assetRoot}/${image}" alt="" width="56" height="56" loading="lazy"><span>`:''}${esc(label)}${note?`<small>${esc(note)}</small>`:''}${image?'</span>':''}</a>`).join('')}</div>`;
 }
 function shopMenu() {
-  return `<div class="pure-site-mega-grid">${megaColumn('Research areas',[
-    ['/shop/tissue-research','Tissue research','BPC-157, TB-500 and related compounds','78b6be2cda8d3928.webp'],
-    ['/shop/metabolic-research','Metabolic research','Receptor and signalling research','a4f6874688ce5332.webp'],
-    ['/shop/cellular-research','Cellular research','NAD+, MOTS-C, SS-31 and more','b68cb8d61d1fad0c.webp'],
-    ['/shop/neuroscience-research','Neuroscience','Selank, Semax and related materials','3c788ab823f5f876.webp']
+  return `<div class="pure-site-mega-grid">${megaColumn('Research Peptides',[
+    ['/shop/tissue-research','Recovery','BPC-157, TB-500 and blends','area-1.webp'],
+    ['/shop/metabolic-research','Metabolic & Endocrine','Metabolic signalling research','area-2.webp'],
+    ['/collections/cellular-ageing-research','Longevity','Cellular ageing research','area-3.webp'],
+    ['/shop/cellular-research','Cellular Repair','NAD+, MOTS-C and SS-31','area-4.webp'],
+    ['/shop/neuroscience-research','Neurobiology','Selank, Semax and DSIP','area-5.webp']
   ])}${megaColumn('Collections',[
-    ['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],
+    ['/shop/research-peptides','All research peptides'],['/shop/blends','Research blends'],
     ['/shop/growth-hormone-research','Growth hormone research'],['/shop/endocrine-research','Endocrine research'],
-    ['/collections/finished-cosmetics','Cosmetic Peptides'],['/skin-research','Skin research'],['/shop/supplies','Laboratory supplies'],['/collection-directory','Collection directory']
-  ])}${megaColumn('Ordering',[
-    ['/shop','All products'],['/volume-pricing','Volume Pricing'],['/bulk-orders','Wholesale'],
-    ['/subscribe-and-save','Subscription'],['/partner-program','Partner program'],['/local','Waterloo pickup & delivery'],
-    ['/coas','Lab Results'],['/contact','Contact']
-  ])}<a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/c3742c5dd04a786d.webp" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>`;
+    ['/skin-research','Skin research'],['/shop/supplies','Laboratory supplies'],['/collection-directory','Collection directory'],
+    ['/bulk-orders','Wholesale'],['/partner-program','Partner program']
+  ])}<div class="pure-mega-care">${megaColumn('Cosmetic Peptides',[
+    ['/collections/face-care','Face','Serums and moisturizer','7368e610a91ccbe0.webp'],
+    ['/collections/body-care','Body','Lotion, balm and cream','9ebcdbcb821234fb.webp'],
+    ['/collections/hair-care','Hair & scalp','Shampoo, conditioner and serum','d5f42c9260aee701.webp']
+  ])}<div class="pure-mega-care-links">
+    <a href="/collections/finished-cosmetics">All cosmetic peptides</a><a href="/volume-pricing">Volume pricing</a><a href="/subscribe-and-save">Subscription</a><a href="/coas">Lab results</a>
+  </div></div><a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/vial-still.webp" alt="" width="1280" height="720" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
+  <div class="pure-shop-menu-foot"><a href="/shop">Shop all products</a><a href="/local">Waterloo pickup &amp; delivery</a><a href="/contact">Contact</a></div>`;
 }
 function resourceMenu() {
   return `<div class="pure-site-mega-grid">${megaColumn('Learn',groups[1][1])}${megaColumn('Evidence',groups[2][1])}${megaColumn('Useful links',[
@@ -39,11 +51,16 @@ function resourceMenu() {
 }
 
 function header(route, mainId = 'view') {
-  const current = value => (route === value || (value === '/shop' && route.startsWith('/product/')) || (value === '/research-documentation' && /^\/research-(?:documentation|tools|glossary)/.test(route))) ? ' aria-current="page"' : '';
+  let section=route;
+  if (cosmeticPaths.has(route) || /^\/collections\/(?:face-care|body-care|hair-care|skincare-assortment|cosmetic-appearance|scalp-care|skin-care-formats)$/.test(route)) section='/collections/finished-cosmetics';
+  else if (/^\/shop\/(?:.*-research|research-peptides)$/.test(route) || route==='/skin-research') section='/shop/research-peptides';
+  else if (/^\/(?:product|shop|assortment|collections)\//.test(route) && route!=='/collections/finished-cosmetics') section='/shop';
+  else if (/^\/research-(?:documentation|tools|glossary)/.test(route)) section='/research-documentation';
+  const current = value => route === value ? ' aria-current="page"' : section===value ? ' aria-current="location"' : '';
   return `<a class="pure-site-skip" href="#${esc(mainId)}">Skip to content</a>
   <div class="pure-site-announcement" lang="en-CA">
     <div class="pure-notice-window"><div class="pure-notice-track"><div class="pure-notice-group">
-      <a href="/volume-pricing"><strong>Volume pricing</strong> Compare quantity tiers <span aria-hidden="true">↗</span></a>
+      <a href="/volume-pricing"><strong>Volume pricing</strong> Up to 60% off bulk list prices <span aria-hidden="true">↗</span></a>
       <a href="/shipping-policy">Free Canadian standard shipping from CA${esc(site.shipping.freeThresholdLabel)} <span aria-hidden="true">↗</span></a>
       <a href="/local">Waterloo pickup &amp; local delivery <span aria-hidden="true">↗</span></a>
       <span>Research peptides for laboratory use only</span>
@@ -54,14 +71,14 @@ function header(route, mainId = 'view') {
     <div class="pure-site-container pure-site-header-row">${brand}
       <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-nav" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
-        <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false">⌄</button>
+        <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
           <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
         <a href="/shop/research-peptides"${current('/shop/research-peptides')}>Research Peptides</a>
         <a href="/collections/finished-cosmetics"${current('/collections/finished-cosmetics')}>Cosmetic Peptides</a>
-        <a href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
+        <a class="pure-pricing-link" data-saving="60%" aria-label="Volume Pricing, up to 60% off the bulk list" href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
         <a href="/coas"${current('/coas')}>Lab Results</a>
         <a href="/bulk-orders"${current('/bulk-orders')}>Wholesale</a>
-        <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false">⌄</button>
+        <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
           <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${resourceMenu()}</div></div>
         <a href="/faq"${current('/faq')}>FAQ</a>
         <a href="/contact"${current('/contact')}>Contact</a>

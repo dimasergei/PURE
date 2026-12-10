@@ -22,7 +22,13 @@
     }
   }
   function revealAll() { for (const element of [...pending]) reveal(element, true); }
+  const title = hero?.querySelector('h1');
+  const finish = () => title?.setAttribute('data-hero-settled','');
+  const finalWord = title?.querySelector('.hero-line:last-child .hero-word:last-child');
+  finalWord?.addEventListener('animationend',finish,{once:true});
+  finalWord?.addEventListener('animationcancel',finish,{once:true});
   function syncHero() {
+    if (reduced) finish();
     hero?.classList.toggle('pure-motion-paused', reduced);
   }
   syncHero();
@@ -146,7 +152,7 @@
     buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.careGroup===group)));
     toggle.hidden = count <= 4;
     toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent = expanded ? 'Show fewer products' : 'Show all cosmetic peptides';
+    toggle.textContent = expanded ? 'Show less' : 'Show all ' + count;
   }
   for(const button of buttons) {
     button.parentElement.hidden = false;

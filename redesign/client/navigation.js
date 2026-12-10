@@ -12,6 +12,7 @@
   let searchRevision = 0;
   let menuCloseTimer;
   const desktopMenu = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1100px) and (hover: hover)') : null;
+  const desktopLayout = window.matchMedia?.('(min-width: 1100px)');
 
   const notice = document.querySelector('.pure-site-announcement');
   const dismiss = notice?.querySelector('[data-notice-close]');
@@ -53,6 +54,19 @@
     if (!open) closeSubmenus();
   }
   function closeMenu() { setMenu(false); }
+  function resetNavigation(event) {
+    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement);
+    clearTimeout(menuCloseTimer);
+    closeMenu();
+    // Keep focus on a visible control if the old layout just hid its menu.
+    // The same search form is used in both layouts. Leave its query intact.
+    if (focusInNavigation) {
+      const target = event.matches ? nav.querySelector('a') : menuToggle;
+      target?.focus({preventScroll: true});
+    }
+  }
+  if (desktopLayout?.addEventListener) desktopLayout.addEventListener('change', resetNavigation);
+  else desktopLayout?.addListener?.(resetNavigation);
   function setSearch(open, focusBack = false) {
     search.hidden = !open;
     searchToggle.setAttribute('aria-expanded',String(open));
@@ -65,23 +79,27 @@
   });
   header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
     clearTimeout(menuCloseTimer);
+    setSearch(false);
     const open = button.getAttribute('aria-expanded') !== 'true'; closeSubmenus();
     button.setAttribute('aria-expanded',String(open)); document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
   }));
   for (const group of header.querySelectorAll('.pure-site-nav-group')) {
+    const button = group.querySelector('.pure-site-sub-toggle');
+    if (!button) continue;
+    // Only hovering the label opens the panel. Entering the adjacent arrow
+    // before a click must not run the same toggle twice.
     group.addEventListener('pointerenter', () => {
-      if (!desktopMenu?.matches) return;
+      if (button.getAttribute('aria-expanded') === 'true') clearTimeout(menuCloseTimer);
+    });
+    group.querySelector(':scope > a')?.addEventListener('pointerenter', event => {
+      if (!desktopMenu?.matches || event.pointerType === 'touch') return;
       clearTimeout(menuCloseTimer); closeSubmenus();
-      const button = group.querySelector('.pure-site-sub-toggle');
-      if (!button) return;
       setSearch(false); button.setAttribute('aria-expanded','true');
       document.getElementById(button.getAttribute('aria-controls')).hidden = false;
     });
     group.addEventListener('pointerleave', () => {
       if (desktopMenu?.matches) menuCloseTimer = setTimeout(() => {
         if (group.contains(document.activeElement)) return;
-        const button = group.querySelector('.pure-site-sub-toggle');
-        if (!button) return;
         button.setAttribute('aria-expanded','false');
         document.getElementById(button.getAttribute('aria-controls')).hidden = true;
       },160);
@@ -89,8 +107,6 @@
     group.addEventListener('focusout', () => {
       setTimeout(() => {
         if (group.contains(document.activeElement) || group.matches(':hover')) return;
-        const button = group.querySelector('.pure-site-sub-toggle');
-        if (!button) return;
         button.setAttribute('aria-expanded','false');
         document.getElementById(button.getAttribute('aria-controls')).hidden = true;
       }, 0);
@@ -108,7 +124,10 @@
     else if (nav.classList.contains('is-open')) { event.preventDefault();closeMenu();menuToggle.focus(); }
     else { const button=header.querySelector('.pure-site-sub-toggle[aria-expanded="true"]'); if(button){event.preventDefault();closeSubmenus();button.focus();} }
   });
-  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[‐‑‒–—]/g,'-');
+  // Treat compound identifiers with and without a hyphen alike. Keep '+' in NAD+
+  // and keep word boundaries so a search can match multiple fields.
+  const normalize = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/([a-z0-9])[-‐‑‒–—−](?=[a-z0-9])/g, '$1').trim();
   function loadIndex() {
     if (!indexRequest) indexRequest=fetch('/assets/pure-design/search-index.json',{credentials:'same-origin'}).then(response=>{
       if(!response.ok)throw Error('Search unavailable');return response.json();
@@ -116,9 +135,20 @@
     return indexRequest;
   }
   function rank(rows, term) {
-    const words=normalize(term).trim().split(/\s+/).filter(Boolean);
-    if(!words.length)return rows.filter(row=>['/shop','/research-documentation','/research-tools','/coas','/local'].includes(row.url));
-    return rows.map(row=>{const title=normalize(row.title),all=title+' '+normalize(row.description)+' '+normalize(row.keywords);return {row,score:words.every(word=>all.includes(word))?words.reduce((sum,word)=>sum+(title===word?50:title.startsWith(word)?20:title.includes(word)?10:1),0):0};}).filter(x=>x.score).sort((a,b)=>b.score-a.score||a.row.title.localeCompare(b.row.title)).map(x=>x.row);
+    const words = normalize(term).split(/\s+/).filter(Boolean);
+    if (!words.length) return rows.filter(row => ['/shop','/research-documentation','/research-tools','/coas','/local'].includes(row.url));
+    const compact = words.join('');
+    const matches = [];
+    for (const row of rows) {
+      const title = normalize(row.title);
+      const all = title + ' ' + normalize(row.description) + ' ' + normalize(row.keywords);
+      const exact = title.replace(/\s+/g, '') === compact;
+      if (!exact && !words.every(word => all.includes(word))) continue;
+      const score = exact ? 50 * words.length : words.reduce((sum, word) =>
+        sum + (title.startsWith(word) ? 20 : title.includes(word) ? 10 : 1), 0);
+      matches.push({row, score});
+    }
+    return matches.sort((a, b) => b.score - a.score || a.row.title.localeCompare(b.row.title)).map(hit => hit.row);
   }
   function resultItem(row) {
     const a=document.createElement('a');a.href=row.url;

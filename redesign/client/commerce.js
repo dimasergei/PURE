@@ -312,7 +312,9 @@
       if (toggle) {
         toggle.hidden = hideToggle;
         toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.textContent = expanded ? 'Show fewer products' : 'Show all products';
+        toggle.textContent = featured.hasAttribute('data-full-range')
+          ? (expanded ? 'Show less' : 'Show all ' + matching.length)
+          : (expanded ? 'Show fewer products' : 'Show all products');
       }
       const status = $('[data-feature-count]');
       if (status) status.textContent = shown.length + ' of ' + matching.length + ' featured products shown' + (group ? ' in ' + group : '') + '.';
@@ -329,6 +331,7 @@
       const previous = new Set(cards.filter(card => !card.hidden));
       expanded = !expanded;
       const shown = showFeatured(toggle);
+      if (!expanded) featured.scrollIntoView?.({block:'start',behavior:'instant'});
       // Keyboard users can continue into the newly disclosed cards, which are
       // before the toggle in reading order. Pointer activation keeps its focus.
       if (expanded && event.detail === 0) shown.find(card => !previous.has(card))?.querySelector('a[href], button:not(:disabled), select:not(:disabled)')?.focus();

@@ -2,6 +2,62 @@
 
 const {assetRoot} = require('./shell.cjs');
 
+const areas = [
+  ['Recovery', '/shop/tissue-research', 'BPC-157, TB-500 and blends'],
+  ['Metabolic & Endocrine', '/shop/metabolic-research', 'GLP-1, GIP/GLP-1 and GLP-3 research compounds'],
+  ['Longevity', '/collections/cellular-ageing-research', 'Epithalon, GHK-Cu and more'],
+  ['Cellular Repair', '/shop/cellular-research', 'MOTS-C, NAD+ and more'],
+  ['Neurobiology', '/shop/neuroscience-research', 'Selank, Semax, DSIP and more']
+];
+
+// Reuse the catalog templates before the regular variant and pricing pass.
+function prepareFeatured(document,context) {
+  const grid = document.getElementById('featured-grid');
+  if (!grid) return;
+  const ids = new Set(['retatrutide','bpc-tb-500','bpc-157','ghk-cu']);
+  for (const product of context.catalog) if (product.category !== 'supplies') ids.add(product.id);
+  grid.innerHTML = [...ids].map(id=>{
+    if (!context.cardTemplates.has(id)) throw Error('Missing homepage card '+id);
+    return context.cardTemplates.get(id);
+  }).join('');
+  grid.dataset.fullRange = '';
+}
+
+function refineCollections(document) {
+  const select = selector => document.querySelector(selector);
+  const filter = select('.pure-home-products--research .home-filter');
+  const groups = ['Tissue research','Metabolic research','Skin research','Cellular research','Neuroscience research'];
+  filter.setAttribute('role','group');
+  filter.innerHTML = ['',...areas.map(area=>area[0])].map(label=>'<button type="button" data-feature-group="'+label+'" aria-pressed="'+(!label)+'" aria-controls="featured-grid">'+(label||'All')+'</button>').join('');
+  for (const card of document.querySelectorAll('#featured-grid [data-shop-card]')) {
+    const {pureGroup,shopCard} = card.dataset;
+    const index = shopCard==='epithalon' ? 2 : shopCard==='kpv' ? 3 :
+      ['Growth hormone research','Endocrine research'].includes(pureGroup) ? 1 : groups.indexOf(pureGroup);
+    if (index < 0) throw Error('Missing research area for '+shopCard);
+    card.dataset.pureGroup = areas[index][0];
+  }
+  select('.area-grid').innerHTML = areas.map(([label,href,note],i)=>{
+    const art = assetRoot+'/area-'+(i+1);
+    return `<a href="${href}"><img alt="" src="${art}.webp" loading="lazy" decoding="async" width="720" height="540">
+      <video class="area-film" muted playsinline loop preload="none" data-film="${art}.mp4" aria-hidden="true" tabindex="-1"></video>
+      <div><strong>${label}</strong><small>${note}</small></div>
+      <b aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></b></a>`;
+  }).join('');
+  select('.collection-tile:first-child .small-links').innerHTML = [...areas,['Research blends','/shop/blends']].map(([label,href])=>'<a href="'+href+'">'+label+'</a>').join('');
+  document.querySelectorAll('.collection-tile:last-child .small-links a').forEach((a,i)=>a.textContent=['Face','Body','Hair & scalp'][i]);
+  const art = select('.research-art img');
+  Object.assign(art,{src:assetRoot+'/vial-still.webp',width:1280,height:720,alt:'PURE BPC-157 research vial'});
+  const links = [
+    ['/testing-process','Third-party testing'], ['/coas','Supplier lab results'],
+    ['/research-documentation/batch-numbers-and-lot-labels','Traceable sample IDs'],
+    ['/locations','Canada-wide shipping'], ['/local','Waterloo pickup'],
+    ['/payment-options','Interac e-Transfer'], ['/volume-pricing','Volume pricing']
+  ];
+  for (const group of document.querySelectorAll('.spec-strip .pure-ticker-group')) {
+    group.innerHTML = links.map(([href,label])=>'<a href="'+href+'"'+(group.hasAttribute('aria-hidden')?' tabindex="-1"':'')+'>'+label+'</a>').join('');
+  }
+}
+
 // Render from the same sample as the hero. The build validates its compound,
 // strength, lot and PDF hash before making the sample-specific claim.
 function refineHome(document, cosmetics, makeCosmeticCard) {
@@ -11,6 +67,7 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
   if (!sample || !process || !lookup || document.querySelector('.sample-evidence')) return;
   const select = selector => document.querySelector(selector);
   const copy = (selector, text) => { const node = select(selector); if(node)node.textContent = text; };
+  refineCollections(document);
   const hero = select('.hero');
   const stage = select('.hero-stage');
   const title = select('.hero h1');
@@ -32,7 +89,7 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
     if(title.childNodes.length)title.append(' ');
     title.append(run);
   }
-  select('.hero-links').innerHTML='Start with <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, or <a href="/product/retatrutide">RTA</a>. Read <a href="/testing-process">how we test</a> or explore our <a href="/research-documentation">research peptides Canada guide</a>.';
+  select('.hero-links').innerHTML='Start with <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, or <a href="/product/retatrutide">RTA</a>. Read <a href="/testing-process">how we test</a> and our <a href="/research-documentation">research peptides Canada guide</a>.';
   const film = name => '<video class="pure-film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" poster="'+assetRoot+'/'+name+'-still.webp" data-film="'+assetRoot+'/'+name+'-loop.mp4"></video>';
   hero.prepend(stage);
   stage.insertAdjacentHTML('afterbegin', film('vial'));
@@ -138,4 +195,4 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
 
 }
 
-module.exports = {refineHome};
+module.exports = {refineHome,prepareFeatured};
