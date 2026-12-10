@@ -57,10 +57,11 @@ test('repeatable public build publishes restored program routes and assets while
   const output=path.join(tmp,'public-build');
   assert.ok(fs.existsSync(path.join(output,'admin-operations.html')));
   const productHtml=fs.readFileSync(path.join(output,'product','bpc-157.html'),'utf8');
+  assert.match(productHtml,/<html lang="en-US"/);
   assert.match(productHtml,/<title>BPC-157 Research Peptide, 5 mg &amp; 10 mg \| PURE<\/title>/);
   assert.match(productHtml,/data-product-static/);
   assert.match(productHtml,/<caption>Catalog prices per unit<\/caption>/);
-  assert.match(productHtml,/data-usd-cents="2454"[^>]*><span class="pure-price-value">\$34\.94<\/span>/);
+  assert.match(productHtml,/data-usd-cents="2454"[^>]*><span class="pure-price-value">\$24\.54<\/span>/);
   assert.match(productHtml,/rel="canonical" href="https:\/\/getpurelabs.com\/product\/bpc-157"/);
   assert.match(productHtml,/application\/ld\+json/);assert.doesNotMatch(productHtml,/AggregateRating/);
   for(const dir of ['lib','api','supabase','tests','config','docs','.github','node_modules'])assert.equal(fs.existsSync(path.join(output,dir)),false,dir+' must not be public');

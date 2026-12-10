@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{randomBytes,randomUUID}=require('node:crypto');
-let ganache,ethers;try{ganache=require('ganache');ethers=require('ethers');}catch{}
+const ganache=require('ganache'),ethers=require('ethers');
 const fixture=require('./fixtures/circle-fiat-token-v2_2.json');
 const polygon=require('../lib/polygon-usdc');
 const hash=()=> '0x'+randomBytes(32).toString('hex');
@@ -29,7 +29,7 @@ function fakeDb(intent){
  const db={from(table){let many=false;const q={select(){return q},eq(){return q},in(){many=true;return q},order(){return q},limit(){return q},single:async()=>({data:table==='commerce_invoices'?state.invoice:state.account}),maybeSingle:async()=>({data:state.intent}),then(resolve){return Promise.resolve({data:many?[state.intent]:[]}).then(resolve)}};return q},async rpc(name,p){if(name==='commerce_note_polygon_usdc_submission'){if(p.p_hash){state.intent.candidate_tx_hash=p.p_hash;state.intent.status='submitted';}return{data:state.intent};}if(name==='commerce_finish_polygon_usdc_payment'){state.finishes++;state.proof=p.p_proof;state.intent.status='paid';return{data:{state:'paid',invoice_id:intent.invoice_id}};}if(name==='commerce_release_polygon_usdc_intent'){state.intent.status='expired';return{data:{confirmed_unpaid:true}};}throw Error(name);}};
  return{db,state};
 }
-test('Circle native USDC EIP-3009 execution and receipt verifier on disposable Polygon EVM',{skip:!ganache,timeout:60000},async t=>{
+test('Circle native USDC EIP-3009 execution and receipt verifier on disposable Polygon EVM',{timeout:60000},async t=>{
  const c=await chain();try{
   const i=await c.intent(),configuration=env(c.recipient),ready=await polygon.readiness(configuration,c.rpc);assert.equal(ready.ready,true);assert.equal(ready.operational,true);assert.equal(JSON.stringify(ready).includes('fixture.test'),false);assert.equal(JSON.stringify(ready).includes(c.recipient),false);
   const before=await c.token.balanceOf(c.recipient),data=await c.data(i),sent=await c.send(i,data);assert.equal(await c.token.balanceOf(c.recipient)-before,9500000n);

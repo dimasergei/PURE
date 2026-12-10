@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const {createHash} = require('node:crypto');
 const {profilePublicAssets} = require('../scripts/profile-public-assets.cjs');
 
 test('offline profiles count actual native and integrated files, duplicate tags and distinct requests', t => {
@@ -18,7 +19,8 @@ test('offline profiles count actual native and integrated files, duplicate tags 
   }
   const js = 'window.okay = true;\n'.repeat(100);
   const css = 'body { color: green; }\n'.repeat(100);
-  const asset = '/assets/app.0123456789abcdef.js';
+  const fingerprint = createHash('sha256').update(js).digest('hex').slice(0, 16);
+  const asset = '/assets/app.' + fingerprint + '.js';
   write('public-build' + asset, js);
   write('public-build/static.css', css);
   write('public-build/__pure_design/pages/example/index.html',
@@ -48,6 +50,9 @@ test('offline profiles count actual native and integrated files, duplicate tags 
     assert.equal(profile.pages['/example'][key], cssBytes + 2 * bytes);
     assert.equal(profile.medians[key], cssBytes + bytes);
   }
+  write('public-build' + asset, js + '// altered');
+  assert.throws(() => profilePublicAssets(root), /Content hash differs/);
+  write('public-build' + asset, js);
   fs.unlinkSync(path.join(root, 'public-build/static.css'));
   assert.throws(() => profilePublicAssets(root), /static\.css/);
 });
