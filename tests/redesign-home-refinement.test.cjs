@@ -1,4 +1,6 @@
 'use strict';
+const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
+const {deliveryAssets} = require('../redesign/release-manifest.json');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -35,8 +37,11 @@ test('announcement repeats are excluded from tab order and dismissal preserves n
   const close=notice.querySelector('button[data-notice-close]');
   assert.equal(close.hidden,true);
   assert.equal(notice.querySelectorAll('.pure-notice-group').length,1);
-  const clients = [...d.scripts].map(script=>script.getAttribute('src'))
-    .filter(src=>src && (src.startsWith('/storefront-navigation.js') || src.includes('/navigation.')));
+  w.HTMLMediaElement.prototype.pause=()=>{};
+  w.HTMLMediaElement.prototype.play=async()=>{};
+  const clients = [...d.querySelectorAll('script[src]')].filter(script => deliveryInputs(script, deliveryAssets)
+    .some(src => src.startsWith('/storefront-navigation.js') || src.includes('/navigation.')))
+    .map(script => script.getAttribute('src'));
   assert.equal(clients.length,2);
   for (const src of clients) w.eval(fs.readFileSync(path.join(__dirname,'../public-build',src.split('?')[0]),'utf8'));
   assert.equal(close.hidden,false);

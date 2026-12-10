@@ -1,4 +1,6 @@
 'use strict';
+const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
+const {deliveryAssets} = require('../redesign/release-manifest.json');
 
 // Exercises the assembled pages and their actual emitted native/static clients.
 // All HTTP, auth and browser navigation are isolated in JSDOM; this suite never
@@ -243,7 +245,8 @@ test('assembled laboratory calculator loads its engine before its client and kee
   const page = await assembled(t, '/research-tools/mass-concentration');
   const {w, d} = page;
   assert.deepEqual(page.errors, []);
-  const scripts = [...d.scripts].map(script => script.getAttribute('src'));
+  const scripts = [...d.querySelectorAll('script[src]')].flatMap(node => deliveryInputs(node, deliveryAssets));
+  assert.ok(scripts.includes('/laboratory-calculations.js'));
   assert.ok(scripts.indexOf('/laboratory-calculations.js') < scripts.indexOf('/research-tools.js'));
   assert.equal(scripts.some(src => /\/storefront-v2\.js/.test(src || '')), false);
   const form = d.querySelector('[data-lab-tool]');

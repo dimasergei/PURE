@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
 const {JSDOM} = require('jsdom');
+const {canOptimize, deliveryInputs, prefix: deliveryPrefix} = require('./integration/public-assets.cjs');
 
 const ORIGIN = 'https://getpurelabs.com';
 const BASELINE = 'e23b64b444261c567ba161ddb8c20c52dc2d8161';
@@ -153,6 +154,14 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   for (const [index, rule] of (config.redirects || []).entries()) {
     if (typeof rule.source !== 'string' || rule.source.length > 4096) add('redirect-pattern-limit', null, 'Redirect ' + index + ' must have a source pattern no longer than 4096 characters.');
   }
+  for (const url of Object.keys(manifest.deliveryAssets || {})) {
+    const fingerprint = url.match(/\.([a-f0-9]{16})\.(?:js|css)$/)?.[1];
+    const file = path.join(out, url);
+    if (!url.startsWith(deliveryPrefix) || !fingerprint || !fs.existsSync(file) ||
+        crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16) !== fingerprint) {
+      add('asset-digest', null, 'Invalid content fingerprint: ' + url);
+    }
+  }
   const rows = manifest.pages;
   verifyHomepagePublication(out, add);
   const routes = new Map(rows.map(row => [row.url, row]));
@@ -222,13 +231,22 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     try { dom = new JSDOM(fs.readFileSync(file, 'utf8')); }
     catch (error) { add('page-parse', row.url, error.message); continue; }
     const document = dom.window.document;
+    if (row.indexable) {
+      for (const node of document.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
+        const url = node.getAttribute(node.tagName === 'SCRIPT' ? 'src' : 'href');
+        if (canOptimize(node) && !manifest.deliveryAssets?.[url]?.length) {
+          add('asset-delivery', row.url, 'Missing published CSS/JS asset mapping: ' + url);
+        }
+      }
+    }
     totals.routes += 1;
     const inspection = inspectPage(document, row, add);
     if (row.url === '/volume-pricing') {
       const route = config.rewrites.find(rule => rule.source === row.url);
       if (row.owner !== 'native' || route?.destination !== '/volume-pricing.html'
           || !document.querySelector('#ap-main [data-workspace-reference]')
-          || !document.querySelector('script[src^="/workspace-v2.js"]')) {
+          || ![...document.querySelectorAll('script[src]')].some(node =>
+            deliveryInputs(node, manifest.deliveryAssets).some(url => url.split('?')[0] === '/workspace-v2.js'))) {
         add('volume-builder',row.url,'Volume Pricing must serve the native bulk builder with its catalog runtime and tier reference.');
       }
       const alias = config.redirects.find(rule => rule.source === '/bulk-orders');

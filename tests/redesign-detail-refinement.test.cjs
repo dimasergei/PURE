@@ -1,4 +1,6 @@
 'use strict';
+const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
+const {deliveryAssets} = require('../redesign/release-manifest.json');
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +36,7 @@ test('blend comparison keeps the native variants, prices, links and images in th
   assert.deepEqual(list(doc), expected);
   assert.equal(main.querySelectorAll('[data-collection-product][data-shop-card] [data-quick-add]').length, expected.length);
   for (const client of ['display-pricing.js', 'locale.js']) {
-    assert.equal(Array.from(doc.scripts).filter(s => s.getAttribute('src')?.split('?')[0] === '/' + client).length, 1);
+    assert.equal(Array.from(doc.querySelectorAll('script[src]')).flatMap(s => deliveryInputs(s, deliveryAssets)).filter(src => src.split('?')[0] === '/' + client).length, 1);
   }
   refineDetail(doc, '/collections/peptide-blends', native);
   assert.deepEqual(list(doc), expected);

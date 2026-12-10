@@ -5,6 +5,7 @@ const path = require('node:path');
 const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
 const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
+const {createPublicAssetPublisher, restoreDelivery, prefix:deliveryPrefix} = require('./integration/public-assets.cjs');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
 const {transformPresentation} = require('./integration/presentation.cjs');
@@ -181,8 +182,11 @@ async function build() {
   const sourceSitemap=read(path.join(out,'sitemap.xml'));
   const nativeIndexed=[...sourceSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>asRoute(match[1])).filter(route=>!retiredRoutes.has(route));
   const allNativeRoutes=new Set([...nativeIndexed,...manifest.map(row=>row.clean),'/my-account','/checkout','/cart','/contact','/track-order','/privacy-policy','/corrections-policy']);
+  const previousRelease = path.join(__dirname,'release-manifest.json');
+  const previousAssets = fs.existsSync(previousRelease) ? json(previousRelease).deliveryAssets : null;
+  const publisher = createPublicAssetPublisher(out);
   const nativeDocuments=new Map();const nativeDoms=[];
-  for(const route of allNativeRoutes){let file=nativeFile(route==='/volume-pricing'?'/bulk-orders':route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
+  for(const route of allNativeRoutes){let file=nativeFile(route==='/volume-pricing'?'/bulk-orders':route);if(['/my-account','/checkout'].includes(route))file=path.join(out,'account.html');if(file&&fs.existsSync(file)){const dom=new JSDOM(route==='/'?nativeHomepageInput():read(file));restoreDelivery(dom.window.document,previousAssets);nativeDoms.push(dom);nativeDocuments.set(route,dom.window.document);}}
   const {createCommerceContext,transformCommerce}=require('./integration/commerce.cjs');
   const {transformResources}=require('./integration/resources.cjs');
   const editorial=require('./integration/editorial.cjs');
@@ -196,6 +200,20 @@ async function build() {
   for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:'en-CA'});
   for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:'en-CA'});
   const routeSet=new Set(routes.keys());
+  const eligibleRoutes = new Set();
+  for (const [route, row] of routes) {
+    const operational = protectedPage(route) && nativeDocuments.has(route);
+    if (route !== '/bulk-orders' && row.indexable !== false &&
+        (!operational || route === '/volume-pricing' || nativeIndexed.includes(route))) eligibleRoutes.add(route);
+  }
+  // Keep the existing consent, event scrubbing and first-party analytics implementation.
+  // Only its explicit public-path allowlist expands to the newly published pages.
+  const analyticsSource=read(path.join(out,'marketing-analytics.js'));
+  const canonicalPaths = [...eligibleRoutes].filter(route => !canonicalOverrides[route] || canonicalOverrides[route] === route);
+  const allowlist = [...new Set([...canonicalPaths, '/privacy-policy'])].sort();
+  const patchedAnalytics=analyticsSource.replace(/const publicPaths = new Set\(\[[^\n]*?\]\);/,'const publicPaths = new Set('+JSON.stringify(allowlist)+');');
+  if(patchedAnalytics===analyticsSource&&!analyticsSource.includes(JSON.stringify(allowlist)))throw Error('Public analytics allowlist build marker changed.');
+  write(path.join(out,'marketing-analytics.js'),patchedAnalytics);
   const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
   for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/')
       .replace('7b59b332d90f1d1b.woff) format("woff")','fonts/archivo.e07a7a1ac6cd7e26.woff2) format("woff2")'):data);}
@@ -224,6 +242,13 @@ async function build() {
     write(path.join(assetDir,output),data);
     assets[file]=assetRoot+'/'+output;
   }
+  // Reading styles are scoped to this server-rendered layout. Keep the cascade
+  // order intact for reading pages and omit those bytes everywhere else.
+  const generalMotion = ['ambient-motion.css', ...layers.filter(name => name !== 'reading-refinement.css')]
+    .map(file => read(path.join(client, file))).join('\n');
+  const generalFilename = 'ambient-motion.' + digest(generalMotion) + '.css';
+  write(path.join(assetDir, generalFilename), generalMotion);
+  assets['general-motion.css'] = assetRoot + '/' + generalFilename;
   const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
@@ -264,7 +289,7 @@ async function build() {
       if(assets['editorial.js'] && document.querySelector('[data-ed-jump],[data-ed-filter],[data-ed-contact],[data-svc-postal],[data-svc-tier]'))addScript(document,assets['editorial.js']);
       if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
       if(assets['commerce.css'])addCss(document,assets['commerce.css']);
-      if(assets['resources.css'] && route !== '/')addCss(document,assets['resources.css']);
+      if(assets['resources.css'] && document.querySelector('#view.pure-resource-view'))addCss(document,assets['resources.css']);
     }
     installShell(document,route,{native:operational});
     transformPresentation(document,route);
@@ -281,7 +306,7 @@ async function build() {
     addCss(document,assets['site.css']);
     addCss(document,assets['reference-theme.css']);
     if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
-    addCss(document,assets['ambient-motion.css']);
+    addCss(document,assets[document.querySelector('#view[data-reading-layout]') ? 'ambient-motion.css' : 'general-motion.css']);
     addScript(document,assets['navigation.js']);
     addScript(document,assets['motion.js']);
     addScript(document,assets['ambient-motion.js']);
@@ -311,7 +336,7 @@ async function build() {
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
-    const eligible=route!=='/bulk-orders' && (row.indexable!==false) && (!operational||route==='/volume-pricing'||nativeIndexed.includes(route));
+    const eligible=eligibleRoutes.has(route);
     setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
     setMeta(document,'og:url',origin+canonical);
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
@@ -359,6 +384,8 @@ async function build() {
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
     const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
     if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
+    // Only the public document delivery changes. Private native flows keep their dedicated clients.
+    if (!operational || eligible) await publisher.publish(document);
     const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):route==='/volume-pricing'?localFile(route):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
     if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
     else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
@@ -370,13 +397,6 @@ async function build() {
   write(path.join(out,'llms.txt'), publicResourceIndex(canonicalRecords, origin));
   const searchIndex=canonicalRecords.map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
   write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
-  // Keep the existing consent, event scrubbing and first-party analytics implementation.
-  // Only its explicit public-path allowlist expands to the newly published pages.
-  const analyticsSource=read(path.join(out,'marketing-analytics.js'));
-  const allowlist=[...new Set([...canonicalRecords.map(row=>row.url),'/privacy-policy'])].sort();
-  const patchedAnalytics=analyticsSource.replace(/const publicPaths = new Set\(\[[^\n]*?\]\);/,'const publicPaths = new Set('+JSON.stringify(allowlist)+');');
-  if(patchedAnalytics===analyticsSource&&!analyticsSource.includes(JSON.stringify(allowlist)))throw Error('Public analytics allowlist build marker changed.');
-  write(path.join(out,'marketing-analytics.js'),patchedAnalytics);
   const existingRss=read(path.join(out,'research-guides.xml'));
   const existingItems=[...existingRss.matchAll(/<item>[\s\S]*?<\/item>/g)].map(match=>match[0]);const rssLinks=new Set(existingItems.map(item=>item.match(/<link>([^<]+)<\/link>/)?.[1]));
   const newArticles=canonicalRecords.filter(row=>row.url.startsWith('/research-documentation/')&&!rssLinks.has(origin+row.url));
@@ -394,12 +414,14 @@ async function build() {
   }
   const immutable = [{key:'Cache-Control',value:'public, max-age=31536000, immutable'}];
   const headers=[...(baseConfig.headers||[]),{source:assetRoot+'/media/:revision([a-f0-9]{16})/:file',headers:immutable},{source:assetRoot+'/fonts/:file([a-z-]+\\.[a-f0-9]{16}\\.woff2)',headers:immutable},{source:namespace+'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]},{source:assetRoot+'/:name([a-z-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]}];
+  // Static delivery negotiates Brotli/gzip at the CDN; the digest covers decoded bytes.
+  headers.push({source:deliveryPrefix+':name([a-zA-Z0-9_-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'},{key:'Vary',value:'Accept-Encoding'}]});
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
   const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
   publishHomepage();
   require('./preview-review.cjs')(out);
-  const report={sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
+  const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
   write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
   for(const dom of nativeDoms)dom.window.close();
   console.log(JSON.stringify({preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:report.rssItems,aliases:aliasRules.length}));

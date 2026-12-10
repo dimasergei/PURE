@@ -1,4 +1,6 @@
 'use strict';
+const {deliveryInputs} = require('../redesign/integration/public-assets.cjs');
+const {deliveryAssets} = require('../redesign/release-manifest.json');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM}=require('jsdom');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
@@ -8,9 +10,9 @@ const expectedAssets=assetVersions(path.join(__dirname,'../public-build'),naviga
 function assertNavigationAssets(document,file){
  for(const [url,hash] of expectedAssets){
   const attribute=url.endsWith('.css')?'href':'src';
-  const tags=document.querySelectorAll('['+attribute+'^="'+url+'"]');
-  assert.equal(tags.length,1,file+' emits one '+url);
-  assert.equal(tags[0].getAttribute(attribute),url+'?v='+hash,file+' fingerprints actual published '+url);
+  const inputs = [...document.querySelectorAll('['+attribute+']')].flatMap(node => deliveryInputs(node, deliveryAssets));
+  const matches = inputs.filter(source => source?.split('?')[0] === url);
+  assert.deepEqual(matches,[url+'?v='+hash],file+' includes exactly one version matching published '+url);
  }
 }
 for(const file of ['public-build/storefront-v2.html','lib/public-catalog-shell.html']){
@@ -35,15 +37,20 @@ function assertIntegratedNavigation(page,file){
  assert.equal(header.querySelector('.pure-site-account')?.getAttribute('href'),'/my-account',file+' retains the native account destination');
  assert.ok(header.querySelector('.pure-site-account')?.getAttribute('aria-label'),file+' labels the account icon');
  assert.equal(header.querySelector('#ap-nav,#ap-account-menu,#ap-more-menu'),null,file+' uses one header contract');
- const source=[...d.scripts].map(script=>script.getAttribute('src')).find(src=>/^\/assets\/pure-design\/navigation\.[a-f0-9]+\.js(?:\?|$)/.test(src||''));
+ const scripts = [...d.querySelectorAll('script[src]')];
+ const source = scripts.find(node => deliveryInputs(node, deliveryAssets)
+   .some(src => /^\/assets\/pure-design\/navigation\.[a-f0-9]+\.js$/.test(src)))?.getAttribute('src');
  assert.ok(source,file+' includes its emitted navigation client');
  const errors=[],requests=[];
  w.addEventListener('error',event=>errors.push(event.error?.message||event.message));
  w.matchMedia=()=>({matches:false});
+ w.HTMLMediaElement.prototype.pause=()=>{};
+ w.HTMLMediaElement.prototype.play=async()=>{};
  w.fetch=async(url,options)=>{requests.push({url:String(url),credentials:options?.credentials});return{ok:true,json:async()=>[]};};
  // Operational pages still load the guarded legacy client before their new
  // shared shell client. Exercise that coexistence without invoking app APIs.
- if([...d.scripts].some(script=>script.getAttribute('src')?.startsWith('/storefront-navigation.js')))w.eval(read('public-build/storefront-navigation.js'));
+ const legacy = scripts.find(node => deliveryInputs(node, deliveryAssets).some(src => src.startsWith('/storefront-navigation.js')));
+ if(legacy)w.eval(read('public-build'+new URL(legacy.src).pathname));
  w.eval(read('public-build'+new URL(source,'https://getpurelabs.com').pathname));
  const menuToggle=header.querySelector('.pure-site-menu-toggle');
  const resourceToggle=header.querySelector('[aria-controls="pure-site-resource-menu"]');
@@ -156,6 +163,7 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
  const w=page.window,d=w.document;
  if(d.querySelector('[data-pure-site-header]')){assertIntegratedNavigation(page,file);page.window.close();continue;}
  w.matchMedia=()=>({matches:false});
+ w.HTMLMediaElement.prototype.pause=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;this.querySelector('[autofocus]').focus();};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  w.eval(read('storefront-navigation.js'));
