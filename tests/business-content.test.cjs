@@ -26,6 +26,7 @@ test('business information is rendered without a router replacement target or in
   const schema=organizationSchema(site);
   assert.equal(schema.telephone,'+16477929074');
   assert.equal(schema.location.address.streetAddress,undefined);assert.equal(schema.aggregateRating,undefined);
+  assert.equal(schema.hasMerchantReturnPolicy.applicableCountry,'CA');
   assert.equal(schema.hasMerchantReturnPolicy.merchantReturnLink,'https://getpurelabs.com/refund-policy');
   assert.equal(schema.hasMerchantReturnPolicy.returnPolicyCategory,undefined,'policy exceptions remain in the linked authoritative policy');
   for(const url of schema.sameAs)assert.ok(d.querySelector('a[href="'+url+'"]'),'identity links are visible');

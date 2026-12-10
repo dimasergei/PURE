@@ -108,7 +108,7 @@ function updateCard(card, context, used) {
   const amount = card.querySelector('.card-money');
   if (!amount) throw new Error('Product card price missing for ' + product.id);
   amount.innerHTML = price(context, first);
-  for (const link of card.querySelectorAll('.product-image, .product-body h2 a, .product-body h3 a')) link.setAttribute('href', '/product/' + encodeURIComponent(product.id) + '?size=' + encodeURIComponent(first.size));
+  for (const link of card.querySelectorAll('.product-image, .product-body h2 a, .product-body h3 a')) link.setAttribute('href', '/product/' + encodeURIComponent(product.id));
   const image = card.querySelector('.product-image img');
   if (image) {
     image.dataset.pureDefaultImage = image.getAttribute('src');

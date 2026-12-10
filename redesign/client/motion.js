@@ -165,7 +165,7 @@
   toggle.addEventListener('click', () => {
     expanded = !expanded;
     update();
-    if (expanded) cards[4]?.querySelector('h2 a')?.focus({preventScroll:true});
+    if (expanded) cards[4]?.querySelector('.product-body a')?.focus({preventScroll:true});
     else grid.scrollIntoView({block:'start'});
   });
   update();

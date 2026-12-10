@@ -2,6 +2,7 @@
 
 const assetRoot = '/assets/pure-design';
 const {site} = require('../../config/site.ts');
+const {profiles} = require('../../config/business-profile.json');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 // Use the master mark's three original rectangles and transformation directly.
 // Only the transparent padding is cropped. Keep one scale for both axes.
@@ -98,14 +99,16 @@ function header(route, mainId = 'view') {
   </header>`;
 }
 
-function footer() {
+function footer(showProfiles) {
+  const social = showProfiles ? profiles.map(({name,url})=>
+    `<a href="${esc(url)}" rel="me noopener noreferrer" target="_blank">${esc(name)}</a>`).join('') : '';
   return `<footer class="pure-site-footer" lang="en-CA"><div class="pure-site-container">
     <div class="pure-footer-tools">
       <div><h2>Research updates</h2><p>Follow new guides and revisions in your feed reader.</p><a href="/research-guides.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a></div>
       <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
     </div>
     <div class="pure-site-footer-intro">${brand}<p>Canadian research supply.<br>Based in Waterloo, Ontario.</p></div>
-    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><p>Pickup by arrangement.<br>Waterloo · Kitchener · Cambridge</p><a href="/research-guides.xml">Research RSS feed</a></section></div>
+    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><p>Pickup by arrangement.<br>Waterloo · Kitchener · Cambridge</p><a href="/research-guides.xml">Research RSS feed</a>${social}</section></div>
     <div class="pure-site-footer-legal"><p>Research peptides and laboratory supplies are for laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
   </div></footer>`;
 }
@@ -122,7 +125,7 @@ function installShell(document, route, {native = false} = {}) {
   }
   for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
-  main.insertAdjacentHTML('afterend',footer());
+  main.insertAdjacentHTML('afterend',footer(!native));
   // The retained planner opens the native drawer through this header selector.
   // Keep its contract on that route without restoring the legacy header layout.
   if (native && route === '/subscribe-and-save') document.querySelector('.pure-site-header').classList.add('ap-header');

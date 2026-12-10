@@ -43,7 +43,8 @@
     card.dataset.pureSize = variant.size;
     card.dataset.purePrice = String(variant.usdCents);
     $('.card-money', card).innerHTML = priceFor(variant);
-    const href = (product.path || '/product/' + encodeURIComponent(product.id)) + '?size=' + encodeURIComponent(variant.size);
+    const path = product.path || '/product/' + encodeURIComponent(product.id);
+    const href = variant.size === product.variants[0].size ? path : path + '?size=' + encodeURIComponent(variant.size);
     $$('.product-image, .product-body h2 a, .product-body h3 a', card).forEach(link => link.setAttribute('href', href));
     updateImage($('.product-image img', card), product, variant);
     $('[data-quick-add]', card)?.setAttribute('aria-label', 'Add ' + product.name + ' ' + variant.size + ' to cart');

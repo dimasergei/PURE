@@ -96,6 +96,13 @@ test('all store sections keep a single set of cards across search, sorting, quan
   assert.equal(new Set(initial.map(card => card.dataset.shopCard)).size, 57);
   for (const section of sections) assert.ok(d.querySelector('[data-catalog-jump][href="#' + section.id + '"]'));
   const selector = '[data-shop-card="bpc-157"] [data-pure-card-size]';
+  const links = () => Array.from(d.querySelectorAll('[data-shop-card="bpc-157"] .product-image,[data-shop-card="bpc-157"] .product-body :is(h2,h3) a'), a => a.getAttribute('href'));
+  const clean = '/product/bpc-157';
+  assert.deepEqual(links(), [clean, clean]);
+  change(selector, '10mg');
+  assert.deepEqual(links(), [clean + '?size=10mg', clean + '?size=10mg']);
+  change(selector, '5mg');
+  assert.deepEqual(links(), [clean, clean]);
   change(selector, '10mg');
   change('#catalog-search', 'BPC 157', 'input');
   assert.deepEqual(sections.map(s => s.querySelector('[data-catalog-subtotal]').textContent), ['1','1','0','0']);
@@ -178,5 +185,39 @@ test('shop and care collections expose current names without duplicate product o
     assert.equal(nodes.filter(node => node['@type'] === 'CollectionPage').length, 1);
     assert.equal(nodes.filter(node => node['@type'] === 'Product').length, 0);
     assert.doesNotMatch(JSON.stringify(nodes), /cosmetic concept|finished cosmetic enquiry|proposed |packaging concept/i);
+  }
+});
+
+test('public homepage has clean default links, nested card headings and linked business identity', t => {
+  const d = read(t, 'index.html');
+  const meta = d.querySelector('meta[name="description"]').content;
+  assert.ok(meta.length >= 100 && meta.length <= 130);
+  assert.equal(d.querySelector('meta[property="og:description"]').content, meta);
+  assert.equal(d.querySelector('meta[name="twitter:description"]').content, meta);
+  const cards = Array.from(d.querySelectorAll('[data-shop-card]'));
+  assert.ok(cards.length > 0);
+  for (const card of cards) {
+    const href = card.querySelector('.product-body h3 a').getAttribute('href');
+    assert.match(href, /^\/(product|assortment)\/[\w-]+$/);
+    assert.equal(card.querySelector('.product-image').getAttribute('href'), href);
+  }
+  const graph = JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+  const org = graph.find(n => n['@type'] === 'Organization');
+  const home = graph.find(n => n['@type'] === 'WebPage');
+  assert.equal(home.description, meta);
+  assert.equal(home.about['@id'], org['@id']);
+  assert.equal(home.isPartOf['@id'], graph.find(n => n['@type'] === 'WebSite')['@id']);
+  for (const url of org.sameAs) assert.equal(d.querySelectorAll('footer a[href="' + url + '"]').length, 1);
+  assert.equal(d.querySelectorAll('img:not([alt])').length, 0);
+  assert.ok(page(t, 'shop/blends').querySelector('main a[href="/collections/peptide-blends"]'));
+});
+
+test('shared product previews use the actual main image and its alt text', t => {
+  const d = page(t,'product/bpc-157');
+  const image = d.querySelector('.detail-image img');
+  const url = new URL(image.getAttribute('src'), d.querySelector('link[rel=canonical]').href).href;
+  for (const attr of ['property="og:image"', 'name="twitter:image"']) {
+    assert.equal(d.querySelector('meta[' + attr + ']').content, url);
+    assert.equal(d.querySelector('meta[' + attr.replace('image"', 'image:alt"') + ']').content, image.alt);
   }
 });

@@ -91,6 +91,12 @@ function refineDetail(document, route, native) {
   if (route === '/collections/peptide-blends') restoreBlendComparison(document, main, native);
   main.classList.add('pure-catalog-page');
   if (route === '/shop') sectionCatalog(document, main);
+  if (route === '/shop/blends') {
+    const intro = main.querySelector('.shop-intro details p');
+    if (intro && !intro.querySelector('a[href="/collections/peptide-blends"]')) {
+      intro.insertAdjacentHTML('beforeend', ' <a href="/collections/peptide-blends">Compare blend ingredients, strengths and prices</a>.');
+    }
+  }
   if (route === '/coas') {
     const filters = main.querySelector('.report-filters');
     filters?.setAttribute('role', 'search');
@@ -144,7 +150,7 @@ function carePath(product) {
 function makeCosmeticCard(document, product) {
   const item = registerCosmetic(document, product);
   const first = item.variants[0];
-  const href = esc(item.path) + '?size=' + encodeURIComponent(first.size);
+  const href = esc(item.path);
   const card = document.createElement('article');
   card.className = 'product-card shop-card cosmetic-card';
   const search = [product.name, product.id, product.tagline, 'cosmetics', product.group, product.blurb, ...item.variants.map(v => v.size)].join(' ');
@@ -298,9 +304,22 @@ function refreshDirectory(document) {
     intro.textContent = 'Browse research materials, finished cosmetics and laboratory supplies by collection.';
     updateCosmeticHead(document, 'Collection directory', intro.textContent);
   }
+  const destinations = new Map([
+    ['/collections/metabolic-signalling', '/shop/metabolic-research'],
+    ['/collections/laboratory-support', '/shop/supplies'],
+    ['/collections/tissue-reference', '/shop/tissue-research'],
+    ['/collections/skincare-assortment', '/collections/finished-cosmetics'],
+    ['/collections/cosmetic-appearance', '/collections/face-care'],
+    ['/collections/scalp-care', '/collections/hair-care'],
+    ['/collections/skin-care-formats', '/collections/finished-cosmetics']
+  ]);
   for (const tile of main.querySelectorAll('.merch-tile')) {
     const link = tile.querySelector('h3 a');
     const target = link?.getAttribute('href') || '';
+    for (const a of tile.querySelectorAll('a[href]')) {
+      const destination = destinations.get(a.getAttribute('href'));
+      if (destination) a.setAttribute('href', destination);
+    }
     const copy = target.startsWith('/collections/') && cosmeticCollections[target.split('/').at(-1)];
     if (!copy) continue;
     const [title, description] = copy;
@@ -378,7 +397,7 @@ function prepareCosmetics(document, route) {
     const copy = link?.closest('.ed-box')?.querySelector('p');
     if (link && copy) {
       copy.textContent = 'For finished skin care products, browse our face and body collections. The peptide materials on this research page are for in-vitro laboratory research only.';
-      link.href = '/collections/skincare-assortment';
+      link.href = '/collections/finished-cosmetics';
       link.textContent = 'Shop face and body care';
     }
     return;
@@ -406,7 +425,7 @@ function prepareCosmetics(document, route) {
     main.querySelector('.shop-intro .eyebrow').textContent = 'PURE catalog';
     const intro = main.querySelector('.shop-intro h1 + p');
     intro.textContent = 'Shop research peptides, blends, lab supplies and finished cosmetics.';
-    const description = 'Explore research peptides in Canada, compare lab supplies and browse face, body and hair care. See prices, sizes and available laboratory records.';
+    const description = 'Compare research peptides, lab supplies and cosmetics in Canada. Browse sizes, prices and available lab reports.';
     for (const tag of document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]')) tag.content = description;
     const note = main.querySelector('.shop-intro details p');
     if (note) note.innerHTML = 'Prices are displayed in <span data-pure-currency-label>CAD</span> and adjust to the checkout currency for your location.';

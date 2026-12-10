@@ -120,6 +120,12 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
   const groups = [['','All'],['Face care','Face'],['Body care','Body'],['Hair care','Hair & scalp']];
   grid.id='cosmetic-grid';
   grid.replaceChildren(...cosmetics.map(item=>makeCosmeticCard(document,item)));
+  // Each grid already has a section H2. Keep the original product links.
+  for (const heading of document.querySelectorAll('.pure-home-products .shop-card .product-body > h2')) {
+    const name = document.createElement('h3');
+    name.append(...heading.childNodes);
+    heading.replaceWith(name);
+  }
   grid.insertAdjacentHTML('beforebegin','<div class="home-filter" role="group" aria-label="Filter cosmetic peptides" hidden>'+groups.map(([group,label])=>'<button type="button" aria-pressed="'+(!group)+'" aria-controls="cosmetic-grid" data-care-group="'+group+'">'+label+'</button>').join('')+'</div>');
   grid.insertAdjacentHTML('afterend','<div class="pure-featured-actions"><button type="button" class="button secondary" data-care-expand aria-expanded="false" aria-controls="cosmetic-grid" hidden>Show all cosmetic peptides</button></div>');
   copy('.process-band .eyebrow','The PURE standard');

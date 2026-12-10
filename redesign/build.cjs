@@ -144,7 +144,7 @@ function updateHome(doc,visual) {
     action.textContent='Shop cosmetic peptides';
   }
   const title='Peptides Canada | Research Peptides & Lab Results | PURE';
-  const description='Shop research peptides and peptide cosmetics in Canada. Compare vial sizes and supplier lab results, with Canada-wide shipping and Waterloo pickup.';
+  const description='Shop research peptides and cosmetics in Canada. Compare vial sizes and lab reports. Canada-wide shipping and Waterloo pickup.';
   const checks=doc.querySelector('.hero-checks');
   const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
   // Verified against the lab PDF. Never carry the result onto another lot.
@@ -242,10 +242,10 @@ async function build() {
         addScript(document,assets['commerce.js']);
       }else if(route==='/collections/peptide-blends'||document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
       if(route==='/local')for(const source of ['/local-inquiry.js?v=20261209','/local-engagement.js?v=20261209'])addScript(document,source);
-      if(assets['editorial.js'])addScript(document,assets['editorial.js']);
+      if(assets['editorial.js'] && document.querySelector('[data-ed-jump],[data-ed-filter],[data-ed-contact],[data-svc-postal],[data-svc-tier]'))addScript(document,assets['editorial.js']);
       if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
       if(assets['commerce.css'])addCss(document,assets['commerce.css']);
-      if(assets['resources.css'])addCss(document,assets['resources.css']);
+      if(assets['resources.css'] && route !== '/')addCss(document,assets['resources.css']);
     }
     installShell(document,route,{native:operational});
     transformPresentation(document,route);
@@ -280,9 +280,28 @@ async function build() {
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
     for(const key of ['description','og:description','twitter:description'])setMeta(document,key,finalDescription);
     for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
+    if (eligible) {
+      setMeta(document,'og:locale',document.documentElement.lang.toLowerCase().startsWith('fr') ? 'fr_CA' : 'en_CA');
+      const photo = route.startsWith('/product/') && document.querySelector('.detail-image img');
+      if (photo?.src && photo.alt && photo.width && photo.height && /^\/assets\/pure-design\/[^/]+\.webp$/.test(photo.getAttribute('src'))) {
+        for (const prefix of ['og','twitter']) {
+          setMeta(document,prefix+':image',new URL(photo.getAttribute('src'),origin).href);
+          setMeta(document,prefix+':image:alt',photo.alt);
+        }
+        setMeta(document,'og:image:type','image/webp');
+        setMeta(document,'og:image:width',String(photo.width));
+        setMeta(document,'og:image:height',String(photo.height));
+        setMeta(document,'twitter:card','summary');
+      }
+    }
     for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
       const graph=JSON.parse(script.textContent);
       const nodes=Array.isArray(graph)?graph:graph['@graph']||[graph];
+      if (route === '/' && graph['@graph'] && !nodes.some(node=>node['@type']==='WebPage')) {
+        nodes.push({'@type':'WebPage','@id':origin+'/#webpage',url:origin+'/',name:document.title,
+          description:finalDescription,inLanguage:document.documentElement.lang,
+          isPartOf:{'@id':origin+'/#website'},about:{'@id':origin+'/#organization'}});
+      }
       for(const node of nodes){
         const types=[node['@type']].flat();
         if(types.some(type=>['WebPage','CollectionPage','Article','FAQPage'].includes(type))&&(node.url===origin+route||String(node['@id']||'').startsWith(origin+route+'#'))){
