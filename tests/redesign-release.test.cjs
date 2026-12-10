@@ -101,6 +101,7 @@ test('repeated operational integration replaces old shell clients without duplic
     assert.deepEqual([...document.querySelectorAll('script[src^="/assets/pure-design/"]')].map(node => node.getAttribute('src')), scripts.map(name => `/assets/pure-design/${name}.${version}.js`));
     assert.deepEqual([...document.querySelectorAll('link[rel="stylesheet"][href^="/assets/pure-design/"]')].map(node => node.getAttribute('href')), styles.map(name => `/assets/pure-design/${name}.${version}.css`));
     assert.equal(document.querySelectorAll('[data-pure-site-header]').length, 1);
+    assert.equal(document.querySelector('link[data-pure-font-preload]').getAttribute('as'),'font');
     assert.equal(document.querySelectorAll('script[src="/account.js?v=20261210"]').length, 1);
     assert.equal(document.querySelectorAll('link[href="/account-experience.css?v=20261210"]').length, 1);
     assert.ok(document.querySelector('#native-account input[name="email"]'));

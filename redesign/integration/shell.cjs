@@ -134,9 +134,11 @@ function installShell(document, route, {native = false} = {}) {
     link.replaceWith(button);
   }
   document.body.classList.add(native ? 'pure-integrated-native' : 'pure-integrated-design');
-  if (!document.querySelector('link[data-pure-font-preload]')) {
+  const existingFontPreload=document.querySelector('link[data-pure-font-preload]');
+  if (existingFontPreload) existingFontPreload.setAttribute('as','font');
+  else {
     const preload = document.createElement('link');
-    preload.rel = 'preload'; preload.as = 'font'; preload.type = 'font/woff2';
+    preload.rel = 'preload'; preload.setAttribute('as','font'); preload.type = 'font/woff2';
     preload.href = assetRoot + '/geist-latin.woff2'; preload.crossOrigin = 'anonymous';
     preload.setAttribute('data-pure-font-preload',''); document.head.append(preload);
   }
