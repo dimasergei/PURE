@@ -8,13 +8,13 @@ Started December 10, 2026 from main `f1a271045ffa50f0b3e6d08b0fcd32dbc0344def`. 
 - [x] Correct the dispatch article and 149 other Article graphs that placed breadcrumbs on the creative work. Publish the breadcrumb on the associated WebPage. Repair the broken NAD citation and direct internal policy links.
 - [x] Align the prerendered contact, membership and Volume Pricing headings with their interactive views. Preserve the membership document title during hydration and distinguish the two reconstitution solution headings.
 - [x] Verify private route exclusions, size-query canonicalization, retired cosmetics, public XML resources and four reciprocal English/French page pairs. Publish a resource index generated from the canonical manifest at `/llms.txt`.
-- [ ] Recrawl the final release for HTTP status, canonicals, directives, duplicate metadata, click depth, links, orphans, assets, schema and browser rendering.
+- [x] Recrawl the released custom domain. All 290 indexable pages and their structured data passed the HTTP and rendered mobile checks. The anonymous crawl inspected 1,129 first-party URLs, with zero first-party HTTP, schema, canonical, duplicate-heading or orphan findings. [Production record](docs/seo/release.md)
 
 ## P1 · Architecture and performance
 
 - [x] Assign the seven supplied Canada/US search estimates to individual primary destinations. Document Canadian and US price display, the established dispatch origin, and address-specific shipping eligibility. [Search architecture](docs/seo/search-architecture.md)
 - [x] Build route-specific CSS and JavaScript, fingerprint the delivered bytes, publish responsive versions of the approved artwork, preserve original zoom images and pause offscreen decorations.
-- [ ] Verify the final shop markup and text ratio, actual CDN compression and caching. Repeat the mobile and desktop performance samples and record the available field evidence.
+- [x] Verify the final shop markup, text ratio, actual CDN compression and caching. Repeat 27 matched production samples across Android Chromium, iPhone WebKit and desktop Chromium, and expand the Android shop interaction sample to ten runs. Document field-data access and limitations. [Before/after measurements](docs/seo/release.md)
 
 ## P2 · Research and authority
 
@@ -26,7 +26,7 @@ Started December 10, 2026 from main `f1a271045ffa50f0b3e6d08b0fcd32dbc0344def`. 
 ## P3 · Measurement and release
 
 - [x] Record the dated Semrush and Search Console baselines, current reporting access and consent-aware conversion scope. Prepare four national English tracking profiles and measurable 30-, 60- and 90-day reviews. [Measurement and account-side actions](docs/seo/measurement.md) · [Semrush keyword import](docs/seo/position-tracking-keywords.txt)
-- [ ] Complete the npm build, full test suite, redesign verifier, database/commerce CI and browser checks for the final source. Exercise checkout, unsigned accounts, navigation, product variants, Volume Pricing and animations.
-- [ ] Confirm the production commit, custom-domain assignment, live recrawl, buyer-flow smoke checks and before/after measurements.
+- [x] Complete the npm build, redesign verifier, all 2,775 tests and all nine GitHub checks. Exercise checkout, unsigned accounts, navigation, product variants, Volume Pricing and animations. [Source and CI](https://github.com/dimasergei/PURE/pull/173)
+- [x] Confirm the production commit and custom-domain assignment. Production serves `d513deb283ee10b2193733ffb697edecb3d0e1c5`. The live crawl, 96 browser flows, 27 public endpoint checks and 15 carrier checks passed. [Release and measurements](docs/seo/release.md)
 
 Account-side follow-up is tracked separately. Search Console submission status, current index coverage, GA4 outcomes, Semrush target activation and field Web Vitals require authorized reports or sufficient production data. The supplied historical metrics remain the baseline until those observations are available.
