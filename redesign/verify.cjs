@@ -231,7 +231,7 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   for (const row of rows) {
     const file = pageFile(out, row);
     if (row.owner === 'integrated') {
-      const rewrite = (config.rewrites || []).find(rule => rule.source === row.url);
+      const rewrite = (config.rewrites || []).find(rule => rule.source === row.url && !rule.has?.length);
       const expected = '/__pure_design/pages' + (row.url === '/' ? '' : row.url) + '/index.html';
       if (rewrite?.destination !== expected) add('page-routing', row.url, 'The public route does not rewrite to its integrated HTML output.');
     }

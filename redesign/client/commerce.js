@@ -54,7 +54,7 @@
     card.dataset.pureSize = variant.size;
     card.dataset.purePrice = String(variant.usdCents);
     $('.card-money', card).innerHTML = price(variant.usdCents);
-    const path = product.path || '/product/' + encodeURIComponent(product.id);
+    const path = (window.AltaLocale?.effectiveCurrency === 'CAD' ? '/ca' : '') + (product.path || '/product/' + encodeURIComponent(product.id));
     const href = variant.size === product.variants[0].size ? path : path + '?size=' + encodeURIComponent(variant.size);
     $$('.product-image, .product-body h2 a, .product-body h3 a', card).forEach(link => link.setAttribute('href', href));
     updateImage($('.product-image img', card), product, variant);
@@ -69,6 +69,10 @@
     $('[data-quick-add]', card)?.setAttribute('aria-label', 'Add ' + product.name + ' ' + variant.size + ' to cart');
   }
   const detail = $('[data-detail-product]');
+  if(detail){
+    const requested = Number(new URLSearchParams(location.search).get('qty'));
+    if(Number.isSafeInteger(requested) && requested>=1 && requested<=100) $('#detail-quantity').value=String(requested);
+  }
   function updateBulk(variant) {
     if (!variant || !store()?.bulkAmounts || !store()?.bulkMoney) return;
     $$('[data-pure-bulk-estimate]').forEach(node => {
@@ -91,6 +95,11 @@
     if (sticky) sticky.textContent = variant.size + (total ? ' · Qty ' + quantity : '');
     for (const button of $$('[data-size-choice], [data-gallery-choice]')) {
       button.setAttribute('aria-pressed', String((button.dataset.sizeChoice || button.dataset.galleryChoice) === variant.size));
+    }
+    const selectedQuery = new URLSearchParams({size:variant.size});
+    if (Number.isSafeInteger(quantity) && quantity>1 && quantity<=100) selectedQuery.set('qty',String(quantity));
+    for(const link of $$('[data-market-offer]')) {
+      link.href=(link.dataset.marketOffer==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(product.id)+'?'+selectedQuery+location.hash;
     }
     const monthly = $('[data-monthly-selection]');
     if (monthly) monthly.href = '/subscribe-and-save?product=' + encodeURIComponent(product.id) + '&size=' + encodeURIComponent(variant.size) + (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 100 ? '&qty=' + quantity : '');
@@ -139,7 +148,7 @@
     }
   }
   function updateCurrency() {
-    const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'CAD';
+    const currency = window.AltaLocale?.effectiveCurrency || window.PureDisplayPricing?.defaultCurrency || 'USD';
     $$('[data-pure-currency-label]').forEach(node => { node.textContent = currency; });
     for (const card of $$('[data-shop-card]')) updateCard(card);
     if (detail) {

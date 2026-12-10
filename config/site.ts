@@ -74,8 +74,8 @@ const site = {
   support: { email: 'support@getpurelabs.com', hours: null, responseTime: null, bulkResponseTime: null },
   currency: {
     base: checkout.currency,
-    defaultDisplay: 'CAD',
-    disclosure: 'Prices are selected automatically for your location and use a plain dollar sign. The order summary and payment page use the same currency and exact total.'
+    defaultDisplay: 'USD',
+    disclosure: 'Choose USD or CAD for display. Checkout confirms the payable currency and total for the available payment method.'
   },
   shipping: {
     countries: checkout.shipping_countries.filter(code => !zones.unavailable_countries.includes(code)),

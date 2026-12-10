@@ -159,7 +159,7 @@ test('catalog photo cards preserve product navigation, converted CAD display, ex
     assert.equal(photo.querySelector('img').getAttribute('src'),w.AltaStore.image(p,variant.size),'photo matches the linked strength');
     assert.equal(name.getAttribute('href'),photo.getAttribute('href'));assert.equal(name.textContent,p.name);
     const price=card.querySelector('.nl-featured-price');assert.ok(price);
-    assert.equal(price.textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{trimWhole:true}));
+    assert.equal(price.textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{trimWhole:true,currency:"CAD"}));
     assert.equal(price.querySelector('[data-usd-cents]').dataset.usdCents,String(Math.round(variant.price*100)),'display conversion preserves the catalog unit price');
     assert.equal(photo.contains(name),false,'name remains separate from the product photo');
     assert.equal(photo.contains(price),false,'price remains separate from the product photo');

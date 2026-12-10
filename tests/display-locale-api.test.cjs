@@ -24,7 +24,7 @@ function setEnvironment(values) {
 test('the display currency allowlist covers the verified ECB currencies without adding settlement currencies', () => {
   assert.deepEqual(config.supported_currencies, 'USD CAD EUR GBP AUD BRL CHF CNY CZK DKK HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY ZAR'.split(' '));
   assert.equal(config.base, 'USD');
-  assert.equal(config.default_display_currency, 'CAD');
+  assert.equal(config.default_display_currency, 'USD');
   const codes = config.country_codes.split(' ');
   assert.equal(new Set(codes).size, codes.length);
   for (const [country,currency] of Object.entries(config.country_currencies)) {
@@ -33,10 +33,10 @@ test('the display currency allowlist covers the verified ECB currencies without 
   }
 });
 
-test('coarse country hints select USD only for the US and keep every other market in CAD', async () => {
-  const expected = {US:'USD',CA:'CAD',GB:'CAD',AU:'CAD',BG:'CAD',HR:'CAD',DE:'CAD',MC:'CAD',ME:'CAD',
-    PL:'CAD',HU:'CAD',RO:'CAD',DK:'CAD',SE:'CAD',CH:'CAD',LI:'CAD',JP:'CAD',KR:'CAD',NZ:'CAD',
-    HK:'CAD',CN:'CAD',IN:'CAD',MX:'CAD',BR:'CAD',AE:'CAD',TZ:'CAD'};
+test('coarse country hints select CAD in Canada and USD for other display markets', async () => {
+  const expected = {US:'USD',CA:'CAD',GB:'USD',AU:'USD',BG:'USD',HR:'USD',DE:'USD',MC:'USD',ME:'USD',
+    PL:'USD',HU:'USD',RO:'USD',DK:'USD',SE:'USD',CH:'USD',LI:'USD',JP:'USD',KR:'USD',NZ:'USD',
+    HK:'USD',CN:'USD',IN:'USD',MX:'USD',BR:'USD',AE:'USD',TZ:'USD'};
   for (const [country,currency] of Object.entries(expected)) {
     const res = await call(undefined, {headers: {'x-vercel-ip-country': country, 'x-forwarded-for': '192.0.2.10', 'x-vercel-ip-city': 'Sensitive city', cookie: 'private', authorization: 'Bearer fixture'}});
     assert.equal(res.code, 200);
@@ -55,11 +55,11 @@ test('the storefront entry gate is required only for detected US visitors', asyn
   }
 });
 
-test('missing, unknown and malformed country signals fall back to CAD without IP, browser or address inference', async () => {
+test('missing, unknown and malformed country signals fall back to USD without IP, browser or address inference', async () => {
   for (const value of [undefined, null, '', 'XX', 'ZZ', 'QQ', 'EU', 'UK', 'USA', 'CA,US', ' CA', ['CA'], {}, 1]) {
     const res = await call(undefined, {headers: {'x-vercel-ip-country': value, 'cf-ipcountry':'CA', 'x-forwarded-for':'192.0.2.10', 'accept-language':'fr-CA'}, body: {address:{country:'CA'},country:'CA'}});
     assert.equal(res.body.country, null);
-    assert.equal(res.body.suggested_currency, 'CAD');
+    assert.equal(res.body.suggested_currency, 'USD');
     assert.equal(res.headers['cache-control'], 'private, no-store');
   }
 });

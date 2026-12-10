@@ -64,9 +64,9 @@ function bulkMarkup(context, product, variant) {
   const href = '/volume-pricing?product=' + encodeURIComponent(product.id) + '&amp;size=' + encodeURIComponent(variant.size);
   const usdCents = cents(variant.bulk_price ?? variant.price);
   const rows = [10, 50].map(units => {
-    const gross = context.pricing.cadCents(usdCents) * units;
+    const gross = usdCents * units;
     const net = gross - context.quantity.bulkDiscountCents(gross, units);
-    const unit = context.pricing.formatCadCents(net / units);
+    const unit = context.pricing.formatUsdCents(net / units, {currency:"USD"});
     return '<tr><th scope="row">' + (units === 10 ? '10–49' : '50+') + '</th><td>' + (context.quantity.bulkRate(units) / 100) + '% off</td><td data-pure-bulk-estimate data-bulk-usd-cents="' + usdCents + '" data-bulk-units="' + units + '">' + escape(unit) + '</td></tr>';
   }).join('');
   return '<details class="bulk-table"><summary>Volume pricing <span>10+ units</span></summary><p>Bulk rates apply to the bulk list price in <a data-volume-link href="' + href + '">Volume Pricing</a>. Sizes of one compound count together. Regular cart purchases use the displayed retail unit price.</p><table class="shop-specs"><caption>Bulk order estimates per unit</caption><thead><tr><th scope="col">Units per compound</th><th scope="col">Bulk rate</th><th scope="col">Unit estimate</th></tr></thead><tbody>' + rows + '</tbody></table><p>Shipping, applicable taxes and final totals are confirmed at checkout.</p><a data-volume-link href="' + href + '">Open Volume Pricing →</a></details>';
@@ -152,7 +152,7 @@ function updateDetail(document, route, nativeDocument, context, used) {
   sizeField.insertAdjacentHTML('afterend', '<div class="size-picker" role="group" aria-label="Select size" hidden><span>Size</span>' + buttons + '</div>');
   const unitPrice = document.querySelector('#detail-price');
   sizeField.nextElementSibling.after(unitPrice);
-  unitPrice.insertAdjacentHTML('afterend', '<p class="retail-currency">Retail unit price · <span data-pure-currency-label>CAD</span></p>');
+  unitPrice.insertAdjacentHTML('afterend', '<p class="retail-currency">Retail unit price · <span data-pure-currency-label>USD</span></p>');
   const quantity = document.querySelector('#detail-quantity');
   quantity.setAttribute('min', '1'); quantity.setAttribute('max', '100'); quantity.setAttribute('step', '1');
   const add = document.querySelector('[data-add-product]');
@@ -186,7 +186,7 @@ function updateDetail(document, route, nativeDocument, context, used) {
   overview.replaceChildren(document.importNode(reference, true));
   overview.firstElementChild.classList.add('pure-product-reference');
   const specs = document.querySelector('#panel-specs');
-  specs.innerHTML = '<h2>Catalog specifications</h2><table class="shop-specs"><tbody><tr><th scope="row">Material</th><td>' + escape(product.name) + '</td></tr><tr><th scope="row">Research group</th><td>' + escape(context.groupById.get(product.id) || product.group) + '</td></tr><tr><th scope="row">Selected size</th><td data-selected-size>' + escape(first.size) + '</td></tr><tr><th scope="row">Available sizes</th><td>' + product.variants.map(variant => escape(variant.size)).join(' · ') + '</td></tr><tr><th scope="row">Display currency</th><td data-pure-currency-label>CAD</td></tr></tbody></table>';
+  specs.innerHTML = '<h2>Catalog specifications</h2><table class="shop-specs"><tbody><tr><th scope="row">Material</th><td>' + escape(product.name) + '</td></tr><tr><th scope="row">Research group</th><td>' + escape(context.groupById.get(product.id) || product.group) + '</td></tr><tr><th scope="row">Selected size</th><td data-selected-size>' + escape(first.size) + '</td></tr><tr><th scope="row">Available sizes</th><td>' + product.variants.map(variant => escape(variant.size)).join(' · ') + '</td></tr><tr><th scope="row">Display currency</th><td data-pure-currency-label>USD</td></tr></tbody></table>';
   document.querySelector('#panel-shipping').innerHTML = '<h2>Shipping</h2><p>Enter your delivery address at checkout to see available carrier services, rates and applicable taxes. Review our <a href="/shipping-policy">shipping policy</a> for destination and order requirements.</p>';
   const relatedReports = context.reports.filter(report => report.product_id === product.id);
   const reportLink = document.getElementById('detail-reports');
@@ -307,7 +307,7 @@ function transformCommerce({document, route, nativeDocument, context}) {
       groups.innerHTML = '<option value="">All research groups</option>' + choices.map(group => '<option' + (group === initial ? ' selected' : '') + '>' + escape(group) + '</option>').join('');
     }
     for (const paragraph of document.querySelectorAll('.shop-intro p')) {
-      if (/Prices are shown in USD\./.test(paragraph.textContent)) paragraph.innerHTML = 'Prices are displayed in <span data-pure-currency-label>CAD</span> and adjust to the checkout currency for your location. Open a product to compare its sizes and review the supplier’s original records.';
+      if (/Prices are shown in USD\./.test(paragraph.textContent)) paragraph.innerHTML = 'Prices are displayed in <span data-pure-currency-label>USD</span>. Checkout confirms the payable currency and total. Open a product to compare its sizes and review the supplier’s original records.';
     }
     if (route === '/shop') {
       const lead = document.querySelector('.shop-intro h1 + p');

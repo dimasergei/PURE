@@ -8,15 +8,15 @@ const pricing = require('../display-pricing.js');
 test('published CAD amounts convert the USD basis and use a plain dollar sign', () => {
   assert.equal(pricing.reference.rateDate, '2026-12-09');
   assert.equal(pricing.cadCents(2454), 3494);
-  assert.equal(pricing.formatUsdCents(2454), '$34.94');
+  assert.equal(pricing.formatUsdCents(2454,{currency:'CAD'}), '$34.94');
   assert.equal(pricing.formatCadCents(14900, {trimWhole:true}), '$149');
   assert.equal(pricing.formatUsdCents(2454, {currency:'USD'}), '$24.54');
   assert.throws(() => pricing.cadCents(NaN), TypeError);
 });
 
-test('only a detected US country selects USD', () => {
-  for (const country of ['CA','GB','AU',null,undefined,'','ZZ']) assert.equal(pricing.currencyForCountry(country),'CAD');
-  assert.equal(pricing.currencyForCountry('US'),'USD');
+test('USD is the public fallback and Canada selects the published schedule', () => {
+  for (const country of ['US','GB','AU',null,undefined,'','ZZ']) assert.equal(pricing.currencyForCountry(country),'USD');
+  assert.equal(pricing.currencyForCountry('CA'),'CAD');
 });
 
 test('browser and static builders share the same published Canadian conversion', () => {

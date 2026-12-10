@@ -262,21 +262,19 @@
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
   const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
   const currencyPattern = /^[A-Z]{3}$/;
-  const defaultCurrency = "CAD";
-  // Request-rendered catalog pages may seed the same verified ingress country
-  // used by the API. Static pages have no seed and always begin in CAD.
+  const defaultCurrency = "USD";
+  const offerCurrency = document.documentElement.dataset.offerCurrency;
+  const marketCurrency = ["USD","CAD"].includes(offerCurrency) ? offerCurrency : null;
   const countrySeed=document.documentElement.getAttribute("data-pure-display-country");
   let detectedCountry=typeof countrySeed==="string"&&/^[A-Z]{2}$/.test(countrySeed)?countrySeed:null;
-  let suggestedCurrency=detectedCountry==="US"?"USD":defaultCurrency,welcome=null;
-  // Currency is automatic for every visit. A stale preference, browser language,
-  // shipping address, or cross-tab event cannot override the detected country.
-  let preference = "auto";
-  let currency = suggestedCurrency;
-  write("ap-currency-mode", "auto");
-  write("ap-currency", currency);
+  const suggested = () => detectedCountry==="CA" ? "CAD" : defaultCurrency;
+  const savedCurrency = () => read("ap-currency-mode","auto")==="manual" && ["USD","CAD"].includes(read("ap-currency","")) ? read("ap-currency","") : null;
+  let suggestedCurrency=suggested(), welcome=null;
+  let preference=savedCurrency() ? "manual" : "auto";
+  let currency=marketCurrency || savedCurrency() || suggestedCurrency;
   let language = languages.includes(read("ap-language", "en")) ? read("ap-language", "en") : "en";
   let rateData = null, rateRequest = null, loadingRates = false, expiryTimer = 0;
-  const listeners = new Set(), boundControls = new WeakSet(), controlOptions = new WeakMap();
+  const listeners = new Set(), boundControls = new WeakSet();
   const t = (key, fallback) => extendedTranslations[language]?.[key] || translations[language][key] || translations.en[key] || fallback || key;
   const displayCopy = {
     en:{automatic:"Automatic",label:"Display currency",base:"Base price",usd:"Prices in USD.",estimate:"Prices in {code}.",loading:"Loading {code} prices.",unavailable:"{code} prices are temporarily unavailable.",dated:"ECB rates dated {date}.",cached:"Last verified ECB rates dated {date}.",reference:"Published Canadian reference dated {date}.",saved:"saved preference"},
@@ -286,14 +284,14 @@
   const copy = (key, values={}) => (displayCopy[language][key] || displayCopy.en[key]).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
   const validRates = () => rateData && rateData.expires > Date.now() && rateData.fetched <= Date.now()+60000 && Date.now()-rateData.fetched <= 86400000 && Math.floor(Date.now()/86400000)-Math.floor(Date.parse(rateData.date+"T00:00:00Z")/86400000)<=7;
   const published = window.PureDisplayPricing;
-  const reference = published?.version === "pure-display-pricing-v1" && published.base === "USD" && published.defaultCurrency === "CAD" ? published.reference : null;
+  const reference = published?.version === "pure-display-pricing-v1" && published.base === "USD" && published.defaultCurrency === "USD" ? published.reference : null;
   const publishedCadRate = reference && Number.isFinite(reference.usdToCad) && reference.usdToCad > 0 && reference.usdToCad < 100 && /^\d{4}-\d{2}-\d{2}$/.test(reference.rateDate) && Number.isFinite(Date.parse(reference.rateDate+"T00:00:00Z")) && Date.parse(reference.rateDate+"T00:00:00Z") <= Date.now() ? reference.usdToCad : null;
-  const effectiveCurrency = () => detectedCountry === "US" ? "USD" : defaultCurrency;
+  const effectiveCurrency = () => currency;
   // CAD catalog prices share one published reference with static markup,
   // search filters and structured data. Live rates remain available for other
   // selected currencies, or when the published Canadian reference is absent.
   const rateFor = code => code === "USD" ? 1 : code === "CAD" && publishedCadRate ? publishedCadRate : validRates() && Number.isFinite(rateData.rates[code]) && rateData.rates[code] > 0 ? rateData.rates[code] : null;
-  const noteText = () => effectiveCurrency() === "USD" ? copy("usd") : "";
+  const noteText = () => copy("estimate",{code:effectiveCurrency()});
   const statusText = () => {
     let text=noteText();
     if(effectiveCurrency()==="CAD")return text;
@@ -353,7 +351,7 @@
   }
   const price=(usdCents,options={})=>markedPrice(usdCents,options,"USD");
   const priceFromCad=(cadCents,options={})=>markedPrice(cadCents,options,"CAD");
-  const currencyCode = () => '<span class="pure-currency-code" data-display-currency="code">'+(effectiveCurrency()==='USD'?'USD':'')+'</span>';
+  const currencyCode = () => '<span class="pure-currency-code" data-display-currency="code">'+effectiveCurrency()+'</span>';
   const estimateNote = () => '<span class="pure-currency-note" data-display-currency="note">'+escape(noteText())+'</span>';
   const priceSelector = '[data-usd-cents],[data-cad-cents],[data-display-currency="code"],[data-display-currency="note"]';
   function updatePrice(node){
@@ -368,7 +366,7 @@
       if(parts.title){if(node.title!==parts.title)node.title=parts.title;if(node.getAttribute("aria-label")!==parts.label)node.setAttribute("aria-label",parts.label);}
       else{node.removeAttribute("title");node.removeAttribute("aria-label");}
     }else{
-      const text=node.dataset.displayCurrency==="code"?(effectiveCurrency()==="USD"?"USD":""):noteText();
+      const text=node.dataset.displayCurrency==="code"?effectiveCurrency():noteText();
       if(node.textContent!==text)node.textContent=text;
     }
   }
@@ -383,13 +381,16 @@
     root?.querySelectorAll?.(priceSelector).forEach(updatePrice);
   }
   function updateControls(){
-    // Retired controls may remain in an older cached page shell. Keep them from
-    // offering a currency that cannot be used for this visitor's checkout.
     document.querySelectorAll('[data-currency-select],#currency-select').forEach(select=>{
-      select.disabled=true;
       const host=select.closest('.ap-mobile-menu-currency,.pure-currency-control');
-      if(host)host.hidden=true;
-      else select.hidden=true;
+      if(host)host.hidden=false;
+      select.disabled=false;select.hidden=false;
+      if (!boundControls.has(select)) {
+        select.replaceChildren(...[["auto",copy("automatic")],["USD","USD"],["CAD","CAD"]].map(([value,label])=>new Option(label,value)));
+        select.addEventListener("change",()=>setCurrency(select.value));
+        boundControls.add(select);
+      }
+      select.value=marketCurrency || (preference==="manual"?currency:"auto");
     });
     document.querySelectorAll('[data-currency-status],#currency-status:not([data-display-currency])').forEach(node=>{const text=noteText();if(node.textContent!==text)node.textContent=text;});
   }
@@ -418,7 +419,7 @@
   function scheduleExpiry(){
     clearTimeout(expiryTimer);expiryTimer=0;
     if(!rateData)return;
-    expiryTimer=setTimeout(()=>{notify("rates");if(currency!=="USD")loadRates(true);},Math.max(1,rateData.expires-Date.now()+1));
+    expiryTimer=setTimeout(()=>{notify("rates");if(currency!=="USD"&&!publishedCadRate)loadRates(true);},Math.max(1,rateData.expires-Date.now()+1));
   }
   function loadRates(force=false){
     if(rateRequest)return rateRequest;
@@ -437,13 +438,23 @@
     return rateRequest;
   }
   async function setCurrency(next){
-    // Kept for older consumers, but location is the sole currency selector.
-    if(next!=="auto")return;
-    preference="auto";currency=suggestedCurrency;
-    write("ap-currency-mode","auto");write("ap-currency",currency);
+    if (!["auto","CAD","USD"].includes(next))return;
+    preference=next==="auto"?"auto":"manual";
+    const selected=preference==="manual"?next:suggestedCurrency;
+    write("ap-currency",selected);write("ap-currency-mode",preference);
+    if(marketCurrency && selected!==marketCurrency){
+      const link=document.querySelector('[data-market-offer="'+selected+'"]');
+      if(link){location.assign(link.href);return;}
+    }
+    currency=marketCurrency || selected;
     notify("currency");
-    if(currency!=="USD")await loadRates();
+    if(currency==="CAD"&&!publishedCadRate&&!validRates())await loadRates();
   }
+  document.addEventListener("click",event=>{
+    const link=event.target.closest?.("a[data-market-offer]");
+    if (!link || !["USD","CAD"].includes(link.dataset.marketOffer)) return;
+    write("ap-currency",link.dataset.marketOffer);write("ap-currency-mode","manual");
+  });
   const setLanguage=next=>{if(!languages.includes(next))return;language=next;write("ap-language",language);apply();notify("language");};
   async function loadCountry(){
     try{
@@ -454,10 +465,9 @@
       if(Number.isSafeInteger(policy?.version)&&policy.version>0&&Number.isSafeInteger(policy.minimum_age)&&policy.minimum_age>=18&&policy.minimum_age<=30){
         welcome={version:policy.version,minimum_age:policy.minimum_age,required:detectedCountry==='US'};
       }
-      suggestedCurrency=detectedCountry==="US"?"USD":defaultCurrency;
+      suggestedCurrency=suggested();
       currencies=supported;
-      preference="auto";currency=suggestedCurrency;
-      write("ap-currency-mode","auto");write("ap-currency",currency);
+      if(preference==="auto")currency=marketCurrency || suggestedCurrency;
       notify("currency");
     }catch{updateControls();refreshPrices();}
   }
@@ -489,16 +499,16 @@
       if(controls)updateControls();
     }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-usd-cents","data-cad-cents","data-price-code","data-price-base","data-price-trim-whole","data-trim-whole","data-price-divisor"]});
   }
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currency!=="USD"&&!validRates()){notify("rates");loadRates(true);}});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currency==="CAD"&&!publishedCadRate&&!validRates()){notify("rates");loadRates(true);}});
   window.addEventListener("storage",event=>{
     if(!["ap-currency","ap-currency-mode"].includes(event.key))return;
-    preference="auto";currency=suggestedCurrency;
-    write("ap-currency-mode","auto");write("ap-currency",currency);
+    const saved=savedCurrency();
+    preference=saved?"manual":"auto";currency=marketCurrency || saved || suggestedCurrency;
     notify("currency");
   });
   const countryReady=loadCountry();
   window.AltaLocale.countryReady=countryReady;
   Object.defineProperty(window.AltaLocale,"welcome",{get:()=>welcome});
   // Wait for the location hint; US visitors need no conversion request.
-  window.AltaLocale.ready=countryReady.then(()=>currency!=="USD"?loadRates():false);
+  window.AltaLocale.ready=countryReady.then(()=>currency==="CAD"&&!publishedCadRate?loadRates():false);
 })();

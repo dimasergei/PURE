@@ -19,9 +19,9 @@ const variants=schema=>schema.hasVariant||[schema];
 test('all product schemas identify exact catalog variants, unique SKUs, images and factual prices',()=>{
   const allSKUs=new Set(),allURLs=new Set();
   for(const product of catalog){
-    const canonical=site.origin+'/product/'+product.id;
     const imageForVariant=variant=>site.origin+images.get(product.id+':'+variant.size);
     for(const currency of ['CAD','USD']){
+      const canonical=site.origin+(currency==='CAD'?'/ca':'')+'/product/'+product.id;
       const schema=productSchema(product,canonical,currency,imageForVariant,site.name);
       assert.equal(schema['@type'],product.variants.length>1?'ProductGroup':'Product',product.id);
       if(product.variants.length>1){
@@ -72,36 +72,27 @@ test('owner confirmation covers exactly the 84 named variants and never infers a
   const extended={...product,variants:[...product.variants,{size:'999mg',price:1}]};
   const schema=productSchema(extended,site.origin+'/product/'+product.id,'CAD',null,site.name);
   assert.ok(schema.hasVariant.slice(0,-1).every(item=>item.offers.availability==='https://schema.org/InStock'));
-  assert.equal(schema.hasVariant.at(-1).offers.availability,undefined);
+  assert.equal(schema.hasVariant.at(-1).offers,undefined);
   const unknown=productSchema({...product,id:'new-research-material'},site.origin+'/product/new-research-material','CAD',null,site.name);
-  assert.ok(variants(unknown).every(item=>item.offers.availability===undefined));
+  assert.ok(variants(unknown).every(item=>item.offers===undefined));
 });
 
-test('structured offers follow displayed regional prices and recover after unavailable rates',async t=>{
-  const product=catalog.find(item=>item.id==='bpc-157'),canonical=site.origin+'/product/'+product.id;
-  const schema=productSchema(product,canonical,'CAD',variant=>site.origin+images.get(product.id+':'+variant.size),site.name);
-  const unrelated={'@type':'BreadcrumbList',name:'Unchanged catalogue breadcrumb'};
-  const dom=new JSDOM('<!doctype html><html><head></head><body><p>Unchanged product content</p></body></html>',{runScripts:'outside-only',url:canonical});
-  t.after(()=>dom.window.close());
-  const {window:w}=dom,d=w.document,node=d.createElement('script');
-  node.type='application/ld+json';node.textContent=JSON.stringify({'@context':'https://schema.org','@graph':[schema,unrelated]});
-  node.dataset.pureOfferSourceUsd=JSON.stringify(Object.fromEntries(product.variants.map(variant=>[canonical+'?size='+encodeURIComponent(variant.size),Math.round(variant.price*100)])));
-  d.head.append(node);
-  let currency='CAD',rate=pricing.reference.usdToCad,listener;
-  w.AltaLocale={get effectiveCurrency(){return currency;},convertUsdCents:cents=>rate===null?null:Math.round(cents*rate),onChange:callback=>{listener=callback;},ready:Promise.resolve()};
-  w.eval(fs.readFileSync(path.join(__dirname,'../product-schema.js'),'utf8'));
-  await Promise.resolve();
-  const read=()=>JSON.parse(node.textContent)['@graph'];
-  assert.deepEqual(read(),[schema,unrelated],'initial CAD source remains intact');
-  currency='USD';rate=1;listener({reason:'currency'});
-  assert.deepEqual(variants(read()[0]).map(item=>item.offers.price),product.variants.map(variant=>variant.price.toFixed(2)));
-  assert.ok(variants(read()[0]).every(item=>item.offers.priceCurrency==='USD'));
-  currency='EUR';rate=null;listener({reason:'rates'});
-  assert.ok(variants(read()[0]).every(item=>!item.offers),'unavailable prices are not advertised as CAD');
-  rate=0.92;listener({reason:'rates'});
-  assert.deepEqual(variants(read()[0]).map(item=>item.offers.price),product.variants.map(variant=>(Math.round(Math.round(variant.price*100)*rate)/100).toFixed(2)));
-  assert.ok(variants(read()[0]).every(item=>item.offers.priceCurrency==='EUR'));
-  currency='CAD';rate=pricing.reference.usdToCad;listener({reason:'currency'});
-  assert.deepEqual(read(),[schema,unrelated],'the original offer data restores without accumulating conversions');
-  assert.equal(d.body.textContent,'Unchanged product content');
+test('explicit regional offers survive incidental display changes and unsupported display currencies cannot create offers',async t=>{
+  const product=catalog.find(item=>item.id==='bpc-157');
+  for(const currency of ['USD','CAD']){
+    const canonical=site.origin+(currency==='CAD'?'/ca':'')+'/product/'+product.id;
+    const schema=productSchema(product,canonical,currency,variant=>site.origin+images.get(product.id+':'+variant.size),site.name);
+    const unrelated={'@type':'BreadcrumbList',name:'Catalog breadcrumb'};
+    const source=JSON.stringify({'@context':'https://schema.org','@graph':[schema,unrelated]});
+    const dom=new JSDOM('<!doctype html><script type="application/ld+json">'+source+'</script><p>Product details</p>',{url:canonical,runScripts:'outside-only'});
+    t.after(()=>dom.window.close());
+    for(const incidental of ['EUR','USD','CAD']){
+      dom.window.AltaLocale={effectiveCurrency:incidental,convertUsdCents:()=>null,ready:Promise.resolve()};
+      dom.window.eval(fs.readFileSync(path.join(__dirname,'../product-schema.js'),'utf8'));
+      await Promise.resolve();
+      assert.equal(dom.window.document.querySelector('script').textContent,source);
+      assert.equal(dom.window.document.body.textContent,'Product details');
+    }
+    assert.throws(()=>productSchema(product,canonical,'EUR',null,site.name),/Unsupported offer currency/);
+  }
 });

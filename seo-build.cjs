@@ -11,7 +11,7 @@ const { toolPages } = require('./lib/research-tools.cjs');
 const { documentationSchema } = require('./scripts/research-guides-build.cjs');
 const { collectionPages, collectionSchema } = require('./scripts/catalog-collections-build.cjs');
 const { skuKey } = require('./lib/commerce-eligibility.js');
-const { availabilityFor } = require('./lib/product-availability.cjs');
+const {storefrontStock} = require('./lib/product-availability.cjs');
 const { organizationSchema } = require('./lib/business-profile.cjs');
 const pricing = require('./display-pricing.js');
 const resourcePages = [...documentationPages, glossary, ...toolPages];
@@ -207,6 +207,7 @@ function breadcrumbs(route, name, origin) {
 }
 
 function productSchema(product, canonical, currency, imageForVariant, brand) {
+  if(!['USD','CAD'].includes(currency))throw Error('Unsupported offer currency');
   const groupID = product.sku_code && !/\p{White_Space}/u.test(product.sku_code)
     ? product.sku_code
     : product.id;
@@ -222,15 +223,16 @@ function productSchema(product, canonical, currency, imageForVariant, brand) {
     const usdCents = Math.round(variant.price * 100);
     const displayCents = currency === 'CAD' ? pricing.cadCents(usdCents) : usdCents;
     const image = typeof imageForVariant === 'function' ? imageForVariant(variant) : imageForVariant;
-    const availability = availabilityFor(product.id, variant.size);
+    const stock = storefrontStock(product.id,variant).stock;
+    const availability = {in_stock:'https://schema.org/InStock',out_of_stock:'https://schema.org/OutOfStock'}[stock];
     return {
       '@type': 'Product', '@id': url + '#product', name: product.name + ' ' + variant.size,
       sku, size: variant.size, description: product.blurb, brand: {'@type': 'Brand', name: brand},
-      url, ...(image ? {image} : {}), offers: {
+      url, ...(image ? {image} : {}), ...(availability ? {offers: {
         '@type': 'Offer', '@id': url + '#offer', name: product.name + ' ' + variant.size,
         price: (displayCents / 100).toFixed(2), priceCurrency: currency, url,
-        ...(availability ? {availability} : {})
-      }
+        availability
+      }} : {})
     };
   });
   if (!variants.length) throw new Error('Missing catalog variants for ' + product.id);
@@ -380,13 +382,7 @@ function buildHeadSEO(out, site) {
       })) tags.push(meta('name', key, value));
       if (graph.length) {
         const schema = JSON.stringify({'@context': schemaContext, '@graph': graph}).replace(/</g, '\\u003c');
-        const offerSources = product ? Object.fromEntries(product.variants.map(variant => [
-          canonical + '?size=' + encodeURIComponent(variant.size), Math.round(variant.price * 100)
-        ])) : null;
-        tags.push('<script type="application/ld+json"' + (offerSources ? ' data-pure-offer-source-usd="' + escape(JSON.stringify(offerSources)) + '"' : '') + '>' + schema + '</script>');
-      }
-      if (product && !document.head.querySelector('script[src="/product-schema.js"]')) {
-        tags.push('<script src="/product-schema.js" defer></script>');
+        tags.push('<script type="application/ld+json">' + schema + '</script>');
       }
       // Reserve the first viewport while the report browser loads.
       if (route === '/coas' && !document.head.querySelector('style[data-pure-coa-space]')) {

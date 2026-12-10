@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const {marketPath,prepareOffer,selectOffer}=require('./integration/regional-offers.cjs');
 const path = require('node:path');
 const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
@@ -200,6 +201,10 @@ async function build() {
   const routes=new Map(manifest.map(row=>[row.clean,row]));
   for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:'en-CA'});
   for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:'en-CA'});
+  for (const product of context.catalog) {
+    const ca = marketPath(product.id,'CAD');
+    routes.set(ca,{clean:ca,indexable:true,kind:'Product',lang:'en-CA'});
+  }
   const routeSet=new Set(routes.keys());
   const eligibleRoutes = new Set();
   for (const [route, row] of routes) {
@@ -257,9 +262,12 @@ async function build() {
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
   const template=read(path.join(bundle,'site/support/index.html'));
   for(const [route,row] of routes){
-    const native=nativeDocuments.get(route);
+    const sourceRoute=route.startsWith('/ca/product/')?route.slice(3):route;
+    const regional=sourceRoute.startsWith('/product/')?context.byId.get(sourceRoute.slice('/product/'.length)):null;
+    const currency=route.startsWith('/ca/product/')?'CAD':'USD';
+    const native=nativeDocuments.get(sourceRoute);
     const operational=protectedPage(route)&&!!native;
-    const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',route.slice(1),'index.html'))?read(path.join(bundle,'site',route.slice(1),'index.html')):template);
+    const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',sourceRoute.slice(1),'index.html'))?read(path.join(bundle,'site',sourceRoute.slice(1),'index.html')):template);
     const dom=new JSDOM(source);const document=dom.window.document;
     if(operational)stripDesignAssets(document);
     if(route==='/volume-pricing'){
@@ -277,7 +285,7 @@ async function build() {
       if(route==='/search')searchPage(document);
       transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
       if(route==='/')prepareFeatured(document,context);
-      transformCommerce({document,route,nativeDocument:native,context});
+      transformCommerce({document,route:sourceRoute,nativeDocument:native,context});
       editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
       if(route==='/')updateHome(document,visual);
       prepareCatalog(document,route);
@@ -293,11 +301,11 @@ async function build() {
       if(assets['resources.css'] && document.querySelector('#view.pure-resource-view'))addCss(document,assets['resources.css']);
     }
     installShell(document,route,{native:operational});
-    transformPresentation(document,route);
+    transformPresentation(document,sourceRoute);
     if (!operational) {
       if (route === '/') refineHome(document,context);
       refineReading(document,route);
-      refineDetail(document,route,native);
+      refineDetail(document,sourceRoute,native);
     }
     if(operational)transformNativePresentation({document,route});
     if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
@@ -345,7 +353,7 @@ async function build() {
     for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
     if (eligible) {
       setMeta(document,'og:locale',document.documentElement.lang.toLowerCase().startsWith('fr') ? 'fr_CA' : 'en_CA');
-      const photo = route.startsWith('/product/') && document.querySelector('.detail-image img');
+      const photo = regional && document.querySelector('.detail-image img');
       const preview=artwork.get(photo?.getAttribute?.('src'));
       if(photo && !preview)throw Error('Missing catalog artwork for '+route);
       if(preview && photo.alt){
@@ -381,13 +389,31 @@ async function build() {
       if(Array.isArray(graph['@graph']))normalizeGuideGraph(nodes,canonical,origin);
       script.textContent=JSON.stringify(graph).replaceAll('<','\\u003c');
     }
+    if(regional){
+      prepareOffer(document,regional,currency,context,origin);
+      selectOffer(document,regional,regional.variants[0],currency,{...context,artwork});
+    }
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
     const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
     if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
+    if(document.querySelector('script[src^="/locale.js"]')) {
+      const tools=document.querySelector('.pure-footer-tools');
+      if(tools && !tools.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
+    }
     // Only the public document delivery changes. Private native flows keep their dedicated clients.
     if (!operational || eligible) await publisher.publish(document);
+    if(regional) {
+      for (const [i,variant] of regional.variants.entries()){
+        if(!i)continue;
+        selectOffer(document,regional,variant,currency,{...context,artwork});
+        const destination=namespace+'/variants'+route+'/'+i+'.html';
+        write(path.join(out,destination),'<!doctype html>\n'+document.documentElement.outerHTML+'\n');
+        rewriteRules.push({source:route,has:[{type:'query',key:'size',value:variant.size.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}],destination});
+      }
+      selectOffer(document,regional,regional.variants[0],currency,{...context,artwork});
+    }
     const target=operational?(route==='/my-account'||route==='/checkout'?path.join(out,'account.html'):route==='/volume-pricing'?localFile(route):nativeFile(route)):path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html');
     if(operational){if(!nativeOutput.has(target)){write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');nativeOutput.add(target);}}
     else {write(target,'<!doctype html>\n'+document.documentElement.outerHTML+'\n');rewriteRules.push({source:route,destination:namespace+'/pages'+(route==='/'?'':route)+'/index.html'});}
@@ -397,7 +423,7 @@ async function build() {
   const canonicalRecords=records.filter(row=>row.indexable);
   write(path.join(out,'sitemap.xml'), sitemap(canonicalRecords, alternatives, origin, xml));
   write(path.join(out,'llms.txt'), publicResourceIndex(canonicalRecords, origin));
-  const searchIndex=canonicalRecords.map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
+  const searchIndex=canonicalRecords.filter(row=>!row.url.startsWith('/ca/product/')).map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
   write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
   const existingRss=read(path.join(out,'research-guides.xml'));
   const existingItems=[...existingRss.matchAll(/<item>[\s\S]*?<\/item>/g)].map(match=>match[0]);const rssLinks=new Set(existingItems.map(item=>item.match(/<link>([^<]+)<\/link>/)?.[1]));

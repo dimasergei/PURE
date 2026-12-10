@@ -12,7 +12,7 @@ const catalog=require('../lib/catalog.json'),manifest=require('../assets/product
 const images=new Map(manifest.map(item=>[item.product_id+':'+item.size,item.file]));
 const root=path.join(__dirname,'..');
 
-test('every static product starts with converted CAD prices, preserved USD inputs and a real descriptive image',()=>{
+test('every static product starts with USD prices, preserved unit inputs and a descriptive variant image',()=>{
   for(const product of catalog){
     const image=images.get(product.id+':'+product.variants[0].size);
     assert.ok(image,product.id+' has a manifest image');assert.ok(fs.existsSync(path.join(root,image)),product.id+' image exists');
@@ -20,8 +20,8 @@ test('every static product starts with converted CAD prices, preserved USD input
     const rows=[...doc.querySelectorAll('tbody tr')];assert.equal(rows.length,product.variants.length);
     product.variants.forEach((variant,index)=>{
       assert.equal(rows[index].querySelector('th').textContent,variant.size);
-      const usdCents=Math.round(variant.price*100),cadAmount=Math.round(usdCents*pricing.reference.usdToCad)/100;
-      assert.equal(rows[index].querySelector('td').textContent,new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',currencyDisplay:'narrowSymbol'}).format(cadAmount));
+      const usdCents=Math.round(variant.price*100),usdAmount=usdCents/100;
+      assert.equal(rows[index].querySelector('td').textContent,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol'}).format(usdAmount));
       assert.equal(rows[index].querySelector('[data-usd-cents]').dataset.usdCents,String(usdCents));
       assert.doesNotMatch(rows[index].querySelector('td').textContent,/CA\$|USD/);
       assert.equal(new URL(rows[index].querySelector('a').href,'https://getpurelabs.com').searchParams.get('size'),variant.size);
@@ -177,13 +177,13 @@ test('published product metadata matches visible static prices and remains the t
   assert.equal(new Set(schema.hasVariant.map(item=>item.sku)).size,product.variants.length);
   assert.deepEqual(schema.hasVariant.map(item=>item.size),product.variants.map(item=>item.size));
   assert.deepEqual(schema.hasVariant.map(item=>item.image),product.variants.map(item=>site.origin+'/'+images.get(product.id+':'+item.size)));
-  assert.deepEqual(offers.map(item=>Number(item.price)),product.variants.map(item=>Math.round(Math.round(item.price*100)*pricing.reference.usdToCad)/100));
-  assert.ok(offers.every(item=>item.priceCurrency==='CAD'));
+  assert.deepEqual(offers.map(item=>Number(item.price)),product.variants.map(item=>item.price));
+  assert.ok(offers.every(item=>item.priceCurrency==='USD'));
   assert.ok(offers.every(item=>item.availability==='https://schema.org/InStock'));
   const visiblePrices=[...doc.querySelectorAll('tbody td')].map(node=>Number(node.textContent.replace(/[^\d.]/g,'')));
   assert.deepEqual(offers.map(item=>Number(item.price)),visiblePrices);
-  assert.deepEqual(JSON.parse(doc.querySelector('[data-pure-offer-source-usd]').dataset.pureOfferSourceUsd),Object.fromEntries(product.variants.map(variant=>[site.origin+'/product/'+product.id+'?size='+encodeURIComponent(variant.size),Math.round(variant.price*100)])));
-  assert.equal(doc.querySelectorAll('script[src="/product-schema.js"]').length,1);
+  assert.equal(doc.querySelector('[data-pure-offer-source-usd]'),null);
+  assert.equal(doc.querySelector('script[src="/product-schema.js"]'),null);
   const expectedTitle=doc.title,detail=require('../reference-ui-functions.cjs').store.detail;
   const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
   assert.match(rendered,/10mg/);assert.equal(doc.title,expectedTitle);

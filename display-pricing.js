@@ -15,7 +15,7 @@
     rateDate: '2026-12-09',
     usdToCad: 1.4238
   });
-  const currencyForCountry = country => country === 'US' ? 'USD' : 'CAD';
+  const currencyForCountry = country => country === 'CA' ? 'CAD' : 'USD';
   function cadCents(usdCents) {
     const value = Number(usdCents);
     if (!Number.isFinite(value)) throw new TypeError('A finite price is required.');
@@ -31,11 +31,11 @@
     }).format(value / 100);
   }
   const formatCadCents = (cents, options) => formatCents(cents, 'CAD', options);
-  function formatUsdCents(cents, {currency = 'CAD', ...options} = {}) {
+  function formatUsdCents(cents, {currency = 'USD', ...options} = {}) {
     return formatCents(currency === 'CAD' ? cadCents(cents) : cents, currency, options);
   }
   return Object.freeze({
-    version: 'pure-display-pricing-v1', base: 'USD', defaultCurrency: 'CAD',
+    version: 'pure-display-pricing-v1', base: 'USD', defaultCurrency: 'USD',
     reference, currencyForCountry, cadCents, formatCadCents, formatUsdCents
   });
 });

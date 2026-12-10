@@ -25,11 +25,11 @@ function browse(country, extra = '') {
   return {...result, dom, doc: dom.window.document};
 }
 
-test('catalog search renders CAD before JavaScript and uses USD only for a detected US country', () => {
+test('catalog search serves the correct USD or CAD amount, link and filter before JavaScript', () => {
   for (const country of [undefined, null, '', 'CA', 'ca', 'GB', 'AU', 'US', 'us', 'USA', ['US']]) {
     const result = browse(country);
     try {
-      const currency = country === 'US' || country === 'us' ? 'USD' : 'CAD';
+      const currency = country === 'CA' || country === 'ca' ? 'CAD' : 'USD';
       const expected = new Intl.NumberFormat(currency === 'CAD' ? 'en-CA' : 'en-US', {
         style: 'currency', currency, currencyDisplay: 'narrowSymbol'
       }).format((currency === 'CAD' ? cadCents : usdCents) / 100);
@@ -41,9 +41,9 @@ test('catalog search renders CAD before JavaScript and uses USD only for a detec
       assert.equal(card.querySelector('.pure-price').textContent, expected);
       assert.equal(card.querySelector('.pure-price').dataset.usdCents, String(usdCents));
       assert.doesNotMatch(card.querySelector('strong').textContent, /CA\$/);
-      if (currency === 'USD') assert.match(result.doc.querySelector('.pc-result-count').textContent, /Prices in USD/);
-      else assert.doesNotMatch(result.doc.querySelector('main').textContent, /\b(?:CAD|USD)\b|CA\$/);
-      assert.equal(result.doc.querySelector('[name="max"]').closest('label').textContent, currency === 'USD' ? 'Maximum price (USD)' : 'Maximum price');
+      assert.ok(result.doc.querySelector('.pc-result-count').textContent.includes('Prices in '+currency));
+      assert.equal(card.querySelector('.ap-product-image').getAttribute('href'),(currency === 'CAD' ? '/ca' : '')+'/product/bpc-157?size=5mg');
+      assert.equal(result.doc.querySelector('[name="max"]').closest('label').textContent, 'Maximum price ('+currency+')');
     } finally { result.dom.window.close(); }
   }
 });
@@ -56,7 +56,7 @@ function initializeLocale(html, fetcher) {
 }
 
 function countryResponse(country) {
-  return {version: 'display-locale-v1', base: 'USD', country, suggested_currency: country === 'US' ? 'USD' : 'CAD', supported_currencies: supported};
+  return {version: 'display-locale-v1', base: 'USD', country, suggested_currency: country === 'CA' ? 'CAD' : 'USD', supported_currencies: supported};
 }
 
 test('a trusted US server render stays in USD while the browser country request is pending', async () => {
@@ -96,7 +96,7 @@ test('a divergent live CAD rate cannot invalidate the published maximum-price fi
 });
 
 test('catalog maximum-price filtering uses the displayed rounded currency amount', () => {
-  for (const [country, cents] of [['CA', cadCents], [undefined, cadCents], ['US', usdCents]]) {
+  for (const [country, cents] of [['CA', cadCents], [undefined, usdCents], ['US', usdCents]]) {
     for (const [maximum, included] of [[cents - 1, false], [cents, true]]) {
       const result = browse(country, '&max=' + (maximum / 100).toFixed(2));
       try {
