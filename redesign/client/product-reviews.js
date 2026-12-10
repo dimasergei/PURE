@@ -170,5 +170,12 @@
     loadPage(0);
   }
   hydrateCards();
+  // Native size changes, sorting and pagination can replace entire card nodes.
+  const cardUpdates = new MutationObserver(records => {
+    const hasNewRatings = records.some(record => Array.from(record.addedNodes).some(node =>
+      node.nodeType === 1 && (node.matches('[data-product-rating]') || node.querySelector('[data-product-rating]'))));
+    if (hasNewRatings) hydrateCards();
+  });
+  cardUpdates.observe(document.querySelector('main') || document.body, {childList:true, subtree:true});
   document.addEventListener('pure:products-rendered', hydrateCards);
 })();

@@ -129,7 +129,6 @@ test('public rating links and review section distinguish empty, approved and una
         assert.equal(doc.querySelector('#pure-product-rating-schema'),null);
       }
       const next=doc.createElement('a');next.dataset.productRating='bpc-157';doc.body.append(next);
-      doc.dispatchEvent(new window.Event('pure:products-rendered'));
       await new Promise(resolve=>setImmediate(resolve));
       assert.equal(next.textContent,link.textContent);
     }finally{dom.window.close();}
