@@ -53,6 +53,17 @@ The 27 storefront/API checks, 14 US/Canadian retail and volume estimates and the
 
 The independent browser offer verifier opened 168 size-specific URLs. All 84 variants matched initial and hydrated selection, displayed currency and price, declared availability, canonical and JSON-LD in both markets. A second suite requested the signed estimate for every variant and market from the real cart handler on loopback. All 168 matched. For example, BPC-157 10 mg rendered and quoted US$34.36 and CA$48.92. Forty mobile regional navigation and reload checks also passed across Chromium and WebKit.
 
+## Cold Android shop interactions
+
+The paired lab test alternated the order of the baseline and final build, with ten fresh browser contexts per build for each action. It used the documented 3× CPU slowdown and a 4 Mbps down / 1.5 Mbps up connection with 100 ms latency.
+
+| Shop interaction | Median, before → after | p75, before → after | Worst, before → after | Trials above 200 ms, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Early product search and category filter | 180 → 136 ms | 288 → 176 ms | 448 → 312 ms | 5/10 → 2/10 |
+| Menu activation | 244 → 216 ms | 264 → 296 ms | 272 → 304 ms | 8/10 → 5/10 |
+
+The search/filter p75 fell by 112 ms. The menu p75 rose by 32 ms, even as its median fell. These observations describe isolated browser interactions. Production field INP, LCP and CLS require eligible device-level traffic after release.
+
 ## Owner review and rollback
 
 After an independently approved production release, inspect the sitemap against all 336 canonicals within the available crawl quota. Compare the declared and Google-selected canonical and last crawl for the three priority guides, a collection, each market version of a product and the three buying guides. Collect complete 28-day market/device windows and available field vitals. Item-level Merchant diagnostics require an authorized private item-by-market export. The two flagged referring pages require manual contextual review. [30/60/90-day owner checklist](search-review.md) · [Consent and aggregate funnel](aggregate-measurement.md)
