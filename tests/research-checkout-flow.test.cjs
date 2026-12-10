@@ -53,7 +53,7 @@ function setup(t,{draft=items,draftOrder,signedIn=true,respond,withLocale=false,
       }catch(error){return response({error:error.message},false);}
     }
     if(body.action==='enroll')return response({invoice_id:invoiceId});
-    if(body.action==='select_payment')return response({id:invoiceId,reference:'FIXTURE-1',total_cents:body.total_cents,closed:true});
+    if(body.action==='select_payment')return response({id:invoiceId,reference:'FIXTURE-1',total_cents:body.total_cents,currency:'USD',closed:true});
     throw Error('Unexpected action: '+body.action);
   };
   displayLocaleResponse.install(w);
@@ -161,7 +161,7 @@ test('accepting the three-delivery terms creates one invoice before choosing how
   assert.deepEqual(payment,{action:'select_payment',id:invoiceId,total_cents:16800+protection,method_id:'card'});
   assert.equal(env.w.location.search,'?invoice='+invoiceId);
   assert.ok(env.find('a[href="/account/purchases?id='+invoiceId+'"]'));
-  assert.equal(env.find('.total').textContent,'Invoice total'+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((16800+protection)/100));
+  assert.equal(env.find('.total').textContent,'Invoice total (USD)'+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((16800+protection)/100));
   assert.equal(env.find('.total [data-usd-cents]'),null,'issued invoice amounts are never selected for display conversion');
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
@@ -195,14 +195,14 @@ test('US invoices keep their native amounts when destination, protection and dis
   assert.ok(form.querySelector('[name="method"][value="interac"]'));
   assert.match(review.textContent,/\$168\.00/);
   assert.doesNotMatch(review.textContent,/Shipment protection/);
-  assert.doesNotMatch(review.textContent,/USD|CAD/);
+  assert.equal(review.querySelector('.total').textContent,'Per month (USD)$168.00');
   const latest=env.actions().at(-1);
   assert.deepEqual({country:latest.country,protection:latest.protection},{country:'CA',protection:false});
   const calls=env.actions().length;
   await w.AltaLocale.setCurrency('CAD');
   assert.equal(review.querySelector('.total .pure-price').textContent,displayPricing.formatUsdCents(16800,{currency:'USD'}));
   assert.equal(review.querySelector('.monthly-payment-disclosure'),null);
-  assert.doesNotMatch(review.textContent,/USD|CAD/);
+  assert.equal(review.querySelector('.total').textContent,'Per month (USD)$168.00');
   assert.equal(env.actions().length,calls);
   assert.equal(env.w.localStorage.getItem('pp-cart'),regularCart);
 });
