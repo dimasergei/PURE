@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
+const {digest} = require('../../lib/storefront-asset-versions.cjs');
 
 const mediaRoot = '/assets/pure-design';
 // The labelled image occupies only part of the card or detail photograph frame.
@@ -53,25 +54,49 @@ async function publishResponsiveMedia({out, assetDir, artwork, visual}) {
   return candidates;
 }
 
-function optimizeImages(document, candidates) {
-  function setImage(image, sizes) {
-    const srcset = candidates.get(image.getAttribute('src'));
+// Keep the complete catalog available to deferred controls while the browser parses
+// server-rendered product names, prices and image candidates from the smaller page.
+const catalogAssignment = 'document.getElementById("pure-commerce-data").textContent=';
+
+function readCatalogAsset(source) {
+  if (!source.startsWith(catalogAssignment) || !source.endsWith(';\n')) throw Error('Invalid generated catalog asset');
+  return JSON.parse(JSON.parse(source.slice(catalogAssignment.length, -2)));
+}
+
+function publishCatalogPayload(document, node, json, assetDir) {
+  const source = catalogAssignment + JSON.stringify(json) + ';\n';
+  const name = 'catalog-data.' + digest(source) + '.js';
+  const url = mediaRoot + '/' + name;
+  fs.writeFileSync(path.join(assetDir, name), source);
+  node.textContent = JSON.stringify({version: 1, products: [], source: url});
+  const script = document.createElement('script');
+  script.defer = true;
+  script.src = url;
+  node.after(script);
+}
+
+function optimizeImages(document, candidates, assetDir) {
+  function setImage(image, sizes, widths) {
+    let srcset = candidates.get(image.getAttribute('src'));
+    if (srcset && widths) srcset = srcset.split(', ').filter(candidate => widths.has(candidate.split(' ').at(-1))).join(', ');
     if (!srcset) return;
     image.setAttribute('sizes', sizes);
     image.setAttribute('srcset', srcset);
   }
+  const cardWidths = new Set(['240w', '480w', '800w']);
+  const thumbnailWidths = new Set(['96w', '240w']);
   const roots = [document, ...Array.from(document.querySelectorAll('template#search-product-cards'), node => node.content)];
   for (const root of roots) {
     for (const image of root.querySelectorAll('.product-image img')) {
-      setImage(image, image.getAttribute('loading') === 'lazy' ? 'auto, ' + catalogSizes : catalogSizes);
+      setImage(image, image.getAttribute('loading') === 'lazy' ? 'auto, ' + catalogSizes : catalogSizes, cardWidths);
     }
-    for (const image of root.querySelectorAll('.size-gallery img')) setImage(image, '48px');
+    for (const image of root.querySelectorAll('.size-gallery img')) setImage(image, '48px', thumbnailWidths);
     for (const image of root.querySelectorAll('.detail-image img')) {
       setImage(image, detailSizes);
       image.setAttribute('loading', 'eager');
       image.setAttribute('fetchpriority', 'high');
     }
-    for (const image of root.querySelectorAll('.pure-shop-sheet-grid img, .pure-sheet-volume img, .pure-site-mega-category img')) setImage(image, '90px');
+    for (const image of root.querySelectorAll('.pure-shop-sheet-grid img, .pure-sheet-volume img, .pure-site-mega-category img')) setImage(image, '90px', thumbnailWidths);
   }
   const commerce = document.getElementById('pure-commerce-data');
   if (commerce) {
@@ -79,7 +104,12 @@ function optimizeImages(document, candidates) {
     for (const product of payload.products) {
       for (const variant of product.variants) variant.srcset = candidates.get(variant.image);
     }
-    commerce.textContent = JSON.stringify(payload).replaceAll('<', '\\u003c');
+    const json = JSON.stringify(payload).replaceAll('<', '\\u003c');
+    if (assetDir && payload.products.length && document.querySelector('#catalog-results,template#search-product-cards')) {
+      publishCatalogPayload(document, commerce, json, assetDir);
+    } else {
+      commerce.textContent = json;
+    }
   }
 
   const hero = document.querySelector('.hero .hero-vial');
@@ -101,4 +131,4 @@ function optimizeImages(document, candidates) {
   }
 }
 
-module.exports = {publishResponsiveMedia, optimizeImages};
+module.exports = {publishResponsiveMedia, optimizeImages, readCatalogAsset};

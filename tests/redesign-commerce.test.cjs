@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const {createCommerceContext, transformCommerce} = require('../redesign/integration/commerce.cjs');
-const {optimizeImages} = require('../redesign/integration/responsive-media.cjs');
+const {optimizeImages, readCatalogAsset} = require('../redesign/integration/responsive-media.cjs');
 const {transformPresentation} = require('../redesign/integration/presentation.cjs');
 const {productIntro} = require('../lib/product-static-content.cjs');
 const catalog = require('../lib/catalog.json');
@@ -202,6 +202,35 @@ test('responsive detail, gallery and zoom images follow the selected SKU', () =>
     document.querySelector('.pure-zoom-close').click();
   }
   dom.window.close();
+});
+
+test('shop hydration loads a content-addressed catalog before its client while retaining every static product', t => {
+  const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pure-responsive-'));
+  t.after(() => fs.rmSync(directory, {recursive:true, force:true}));
+  const dom = page('/shop');
+  t.after(() => dom.window.close());
+  const document = dom.window.document;
+  const node = document.getElementById('pure-commerce-data');
+  const original = JSON.parse(node.textContent);
+  const sku = original.products[0].variants[0];
+  const candidates = new Map([[sku.image, '/small.webp 96w, /card.webp 240w, /retina.webp 480w, /large.webp 800w, ' + sku.image + ' 1081w']]);
+  optimizeImages(document, candidates, directory);
+  assert.equal(document.querySelectorAll('[data-shop-card]').length, 45);
+  const image = document.querySelector('.product-image img');
+  assert.equal(image.srcset, '/card.webp 240w, /retina.webp 480w, /large.webp 800w');
+  const marker = JSON.parse(node.textContent);
+  assert.ok(node.textContent.length < 130);
+  assert.equal(node.nextElementSibling.getAttribute('src'), marker.source);
+  assert.equal(node.nextElementSibling.hasAttribute('defer'), true);
+  const source = fs.readFileSync(path.join(directory, path.basename(marker.source)), 'utf8');
+  assert.ok(marker.source.includes(require('../lib/storefront-asset-versions.cjs').digest(source)));
+  assert.equal(readCatalogAsset(source).products.length, 45);
+  dom.window.eval(source);
+  enhance(dom);
+  const card = document.querySelector('[data-shop-card="retatrutide"]');
+  assert.equal(card.querySelector('[data-quick-add]').disabled, false);
+  change(dom, '[data-shop-card="retatrutide"] [data-pure-card-size]', '15mg');
+  assert.match(card.querySelector('.product-image img').src, /15mg/);
 });
 
 test('hero preload, reflection and selector use the matching responsive artwork', () => {

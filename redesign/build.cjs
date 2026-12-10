@@ -332,7 +332,7 @@ async function build() {
       }
     }
     applyImageDimensions(document,dimensions,artwork);
-    optimizeImages(document,imageCandidates);
+    optimizeImages(document,imageCandidates,assetDir);
     setMeta(document,'theme-color','#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;

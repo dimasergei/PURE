@@ -1,6 +1,8 @@
 'use strict';
 
 const fs = require('node:fs');
+const {digest} = require('../lib/storefront-asset-versions.cjs');
+const {readCatalogAsset} = require('./integration/responsive-media.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
@@ -360,7 +362,18 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     const payload = document.getElementById('pure-commerce-data');
     if (payload) {
       try {
-        for (const product of JSON.parse(payload.textContent).products || []) for (const variant of product.variants || []) if (variant.image) asset(variant.image, row.url, row.url);
+        let data = JSON.parse(payload.textContent);
+        if (data.source) {
+          const match = /^\/assets\/pure-design\/catalog-data\.([a-f0-9]{16})\.js$/.exec(data.source);
+          if (!match) throw Error('Invalid catalog location');
+          const source = fs.readFileSync(path.join(out, data.source), 'utf8');
+          if (digest(source) !== match[1]) throw Error('Catalog content differs from its fingerprint');
+          data = readCatalogAsset(source);
+        }
+        for (const product of data.products || []) for (const variant of product.variants || []) {
+          if (variant.image) asset(variant.image, row.url, row.url);
+          for (const candidate of (variant.srcset || '').split(', ').filter(Boolean)) asset(candidate.split(' ')[0], row.url, row.url);
+        }
       } catch { add('commerce-payload', row.url, 'The commerce JSON payload is invalid.'); }
     }
     dom.window.close();
