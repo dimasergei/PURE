@@ -26,6 +26,11 @@
 .pure-integrated-design .view{padding-block:32px 72px;min-height:58vh}
 .pure-integrated-design .view:has(.hero){padding-block:0}
 .pure-integrated-design .full-band{width:100vw;max-width:none;margin-left:calc((100% - 100vw)/2)}
+/* Full-width sections use their page width, so visible scrollbars do not add
+   half a scrollbar of horizontal overflow or shift the mobile gutter. */
+.pure-integrated-design:is([data-pure-page='/'],[data-pure-page='/shop'],[data-pure-page='/coas']) .view{width:100%;max-width:none}
+.pure-integrated-design:is([data-pure-page='/'],[data-pure-page='/shop'],[data-pure-page='/coas']) .view>:not(.full-band,.shop-intro,.page-intro){width:min(1280px,calc(100% - var(--pure-site-gutter)*2));margin-inline:auto}
+.pure-integrated-design[data-pure-page='/'] .view>.full-band{width:100%;margin-left:0}
 .pure-integrated-design :is(.eyebrow,.ap-eyebrow,.pure-policy-kicker,.merch-kicker,.ed-topic){font-family:var(--pure-site-mono)!important;font-size:11.2px;line-height:1.5;font-weight:500;letter-spacing:.11em;color:var(--pure-site-subtle);text-transform:uppercase}
 .pure-integrated-design :is(.page-intro,.page-heading) h1{font-size:clamp(2.5rem,1.5rem + 4vw,5.25rem);line-height:.98;letter-spacing:-.045em;font-weight:600}
 .pure-integrated-design :is(.page-intro .lede,.page-heading .lede){font-size:17px;line-height:1.65;color:var(--pure-site-muted);max-width:65ch}
@@ -100,6 +105,8 @@
 .pure-integrated-design .hero .button:not(.secondary){background:#fff;border-color:#fff;color:var(--pure-site-ink)}
 .pure-integrated-design .hero .button.secondary{border-color:rgb(255 255 255 / 28%);background:transparent;color:#fff}
 .pure-integrated-design .hero .button:hover{background:var(--pure-site-accent);border-color:var(--pure-site-accent);color:#fff}
+.pure-integrated-design :is(.hero,.process-band,.location-slab,.close-cta) .button:not(.secondary){background:#fff!important;border-color:#fff!important;color:var(--pure-site-ink)!important}
+.pure-integrated-design :is(.hero,.process-band,.location-slab,.close-cta) .button:hover{background:var(--pure-site-accent)!important;border-color:var(--pure-site-accent)!important;color:#fff!important}
 .pure-integrated-design .hero-checks{font-size:11px;color:#d2dce8;line-height:1.5;gap:16px;margin-top:24px}
 .pure-integrated-design .hero-checks li:before{color:var(--pure-site-accent)}
 .pure-integrated-design .hero-stage{position:absolute;inset:0 -4% 0 35%;z-index:0;overflow:hidden;pointer-events:none;min-height:0}
@@ -204,6 +211,7 @@
 [data-pure-page='/shop'].pure-integrated-design .view>.breadcrumbs,[data-pure-page='/coas'].pure-integrated-design .view>.breadcrumbs{margin-top:0}
 [data-pure-page='/shop'].pure-integrated-design .shop-intro,[data-pure-page='/coas'].pure-integrated-design .page-intro{color:#fff;background:var(--pure-site-ink);border:0;border-radius:0;width:100vw;max-width:none;margin-left:calc((100% - 100vw)/2);padding:clamp(52px,8vw,104px) max(var(--pure-site-gutter),calc((100vw - 1280px)/2)) 64px;margin-bottom:28px;position:relative}
 [data-pure-page='/shop'].pure-integrated-design .shop-intro :is(.eyebrow,p,summary),[data-pure-page='/coas'].pure-integrated-design .page-intro :is(.eyebrow,.lede){color:#b9c3d1}
+[data-pure-page='/shop'].pure-integrated-design .view>.shop-intro,[data-pure-page='/coas'].pure-integrated-design .view>.page-intro{width:100%;margin-left:0;padding-inline:max(var(--pure-site-gutter),calc((100% - 1280px)/2))}
 [data-pure-page='/shop'].pure-integrated-design .collection-report-link{color:#fff}
 .pure-integrated-design .shop-detail{grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:48px;align-items:start}
 .pure-integrated-design .shop-detail .detail-image{height:480px;border-radius:24px;background:radial-gradient(ellipse at 50% 35%,#fff,#f1f4fb 55%,#e2e8f6);border:1px solid rgb(11 15 25 / 8%);overflow:hidden}
@@ -399,6 +407,7 @@
   :root{--pure-site-gutter:16px}
   .pure-site-announcement>.pure-site-container{min-height:32px;justify-content:center}
   .pure-site-announcement>.pure-site-container>:not(:last-child){display:none}
+  .pure-site-announcement>.pure-site-container>a:last-child{display:inline-flex;align-items:center;gap:6px}
   .pure-site-announcement{font-size:10px;letter-spacing:.015em}
   .pure-site-header-row{min-height:64px;gap:8px}
   .pure-site-header .pure-site-brand img{width:74px;height:auto}

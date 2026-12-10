@@ -36,7 +36,7 @@ function stripDesignAssets(doc) {
   // this layer as a unit so native handlers run once after repeated builds.
   for (const node of doc.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
     const value = node.getAttribute(node.tagName === 'SCRIPT' ? 'src' : 'href') || '';
-    if (/^\/assets\/pure-design\/(?:navigation|motion|site|reference-theme|native-theme)\.[a-f0-9]{16}\.(?:js|css)(?:\?|$)/.test(value)) node.remove();
+    if (/^\/assets\/pure-design\/(?:navigation|motion|ambient-motion|site|reference-theme|native-theme)\.[a-f0-9]{16}\.(?:js|css)(?:\?|$)/.test(value)) node.remove();
   }
 }
 function setMeta(doc,key,value) { let node=doc.head.querySelector(`meta[${key.startsWith('og:')?'property':'name'}="${key}"]`);if(!node){node=doc.createElement('meta');node.setAttribute(key.startsWith('og:')?'property':'name',key);doc.head.append(node);}node.content=value; }
@@ -172,8 +172,10 @@ async function build() {
     addCss(document,assets['site.css']);
     addCss(document,assets['reference-theme.css']);
     if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
+    addCss(document,assets['ambient-motion.css']);
     addScript(document,assets['navigation.js']);
     addScript(document,assets['motion.js']);
+    addScript(document,assets['ambient-motion.js']);
     if(!operational)cleanLinks(document,aliases,routeSet);
     applyImageDimensions(document,dimensions);
     setMeta(document,'theme-color','#000e15');

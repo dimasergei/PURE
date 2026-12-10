@@ -35,6 +35,7 @@
     setSearch(false); menuToggle.setAttribute('aria-expanded',String(open)); nav.classList.toggle('is-open',open);
   });
   header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
+    clearTimeout(menuCloseTimer);
     const open = button.getAttribute('aria-expanded') !== 'true'; closeSubmenus();
     button.setAttribute('aria-expanded',String(open)); document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
   }));
@@ -48,7 +49,13 @@
       document.getElementById(button.getAttribute('aria-controls')).hidden = false;
     });
     group.addEventListener('pointerleave', () => {
-      if (desktopMenu?.matches) menuCloseTimer = setTimeout(closeSubmenus,160);
+      if (desktopMenu?.matches) menuCloseTimer = setTimeout(() => {
+        if (group.contains(document.activeElement)) return;
+        const button = group.querySelector('.pure-site-sub-toggle');
+        if (!button) return;
+        button.setAttribute('aria-expanded','false');
+        document.getElementById(button.getAttribute('aria-controls')).hidden = true;
+      },160);
     });
     group.addEventListener('focusout', () => {
       setTimeout(() => {
