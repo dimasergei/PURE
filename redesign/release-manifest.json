@@ -13,10 +13,10 @@
     "/assets/pure-static/product-reviews.1ef6b5c00b2ade43.css": [
       "/assets/pure-design/product-reviews.c10d0563ff99f0f3.css"
     ],
-    "/assets/pure-static/theme.f0ab9246cd1b6f18.css": [
+    "/assets/pure-static/theme.3286a508163322c2.css": [
       "/assets/pure-design/site.82dec2f4b0862535.css",
       "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
-      "/assets/pure-design/ambient-motion.d88d67a8881d7df9.css"
+      "/assets/pure-design/ambient-motion.cee80bae0549c5d9.css"
     ],
     "/assets/pure-static/marketing-analytics.4d782cfa0bed7b3f.js": [
       "/marketing-analytics.js"
@@ -42,10 +42,10 @@
     "/assets/pure-static/product-reviews.a0e52110a798005a.js": [
       "/assets/pure-design/product-reviews.663ac85b74cc3cff.js"
     ],
-    "/assets/pure-static/shell.dc04e1741c0c5450.js": [
+    "/assets/pure-static/shell.ce5dd568008d243b.js": [
       "/assets/pure-design/navigation.24e00d4c54bcf62f.js",
-      "/assets/pure-design/motion.a3755fd14dfc83f6.js",
-      "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js"
+      "/assets/pure-design/motion.06773dc8454e3547.js",
+      "/assets/pure-design/ambient-motion.62d2436155028509.js"
     ],
     "/assets/pure-static/catalog-data.f25249d300ce9a02.js": [
       "/assets/pure-design/catalog-data.82fd7a0626307f1b.js"
@@ -55,10 +55,10 @@
       "/assets/pure-design/resources.a1fc1a01be24aa90.css",
       "/storefront-navigation.css?v=2d6e108fe49f204c"
     ],
-    "/assets/pure-static/theme.a73295766a5b1609.css": [
+    "/assets/pure-static/theme.2f63c1e7afa376f4.css": [
       "/assets/pure-design/site.82dec2f4b0862535.css",
       "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
-      "/assets/pure-design/ambient-motion.89f48c4a41657cd5.css"
+      "/assets/pure-design/ambient-motion.fe3340e945c3f515.css"
     ],
     "/assets/pure-static/resources.0df794da968d2ecb.js": [
       "/assets/pure-design/resources.5a89df89c61ffe28.js"
@@ -93,11 +93,11 @@
       "/pure-bulk-layout.css?v=20261127-storefront-polish",
       "/pure-coa.css?v=20261126-builder-polish"
     ],
-    "/assets/pure-static/theme.432207ea0b58c5e9.css": [
+    "/assets/pure-static/theme.17cf59ed2d19f234.css": [
       "/assets/pure-design/site.82dec2f4b0862535.css",
       "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
       "/assets/pure-design/native-theme.26d13de3d58e0832.css",
-      "/assets/pure-design/ambient-motion.d88d67a8881d7df9.css"
+      "/assets/pure-design/ambient-motion.cee80bae0549c5d9.css"
     ],
     "/assets/pure-static/product-images.600db01eacadcc63.js": [
       "/product-images.js"
@@ -242,12 +242,12 @@
     "/collections/tissue-reference": "/shop/tissue-research"
   },
   "assets": {
-    "ambient-motion.css": "/assets/pure-design/ambient-motion.89f48c4a41657cd5.css",
-    "ambient-motion.js": "/assets/pure-design/ambient-motion.fe84f6af0a0111e4.js",
+    "ambient-motion.css": "/assets/pure-design/ambient-motion.fe3340e945c3f515.css",
+    "ambient-motion.js": "/assets/pure-design/ambient-motion.62d2436155028509.js",
     "commerce.css": "/assets/pure-design/commerce.1a61e39acfcd4649.css",
     "commerce.js": "/assets/pure-design/commerce.e37016b205b22fc6.js",
     "editorial.js": "/assets/pure-design/editorial.f1beffb9a2e51630.js",
-    "motion.js": "/assets/pure-design/motion.a3755fd14dfc83f6.js",
+    "motion.js": "/assets/pure-design/motion.06773dc8454e3547.js",
     "native-theme.css": "/assets/pure-design/native-theme.26d13de3d58e0832.css",
     "navigation.js": "/assets/pure-design/navigation.24e00d4c54bcf62f.js",
     "product-reviews.css": "/assets/pure-design/product-reviews.c10d0563ff99f0f3.css",
@@ -256,7 +256,7 @@
     "resources.css": "/assets/pure-design/resources.a1fc1a01be24aa90.css",
     "resources.js": "/assets/pure-design/resources.5a89df89c61ffe28.js",
     "site.css": "/assets/pure-design/site.82dec2f4b0862535.css",
-    "general-motion.css": "/assets/pure-design/ambient-motion.d88d67a8881d7df9.css"
+    "general-motion.css": "/assets/pure-design/ambient-motion.cee80bae0549c5d9.css"
   },
   "pages": [
     {
