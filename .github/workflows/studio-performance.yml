@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-          ref: 2705362c8cc4b8c571fccfe0182e1a56bc311d85
+          ref: 7a249bee1b00e06338a69ad115fd22011feae648
       - uses: actions/setup-node@v4
         with:
           node-version: 22
