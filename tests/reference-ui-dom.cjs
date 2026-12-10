@@ -244,7 +244,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
    assert.doesNotMatch(card.querySelector('.ap-card-price-line').textContent,/\bfrom\b/i);
    assert.match(card.querySelector('.nl-featured-price').textContent,/^\$[\d,]+(?:\.\d{2})?$/);
-   assert.equal(new URL(photo.href).pathname,'/product/'+p.id);
+   assert.equal(new URL(photo.href).pathname,'/ca/product/'+p.id);
    assert.equal(card.querySelector('select,.nl-size-label'),null);
    assert.ok(card.querySelector('.ap-catalog-action'));
    assert.equal(card.querySelector('.ap-catalog-view').href,photo.href);
@@ -366,7 +366,9 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   assert.equal(dialog.querySelectorAll('.nlc-empty-add').length,3);
   dom.window.close();
  }
- {const{dom,d,w}=await setup('/shop');
+ for (const market of ['US','CA']) {
+  const {dom,d,w}=await setup('/shop',null,null,null,market);
+  const canadian=market==='CA';
   assert.equal(d.querySelector('h1').textContent,'Research Materials Catalog.');
   assert.equal(d.querySelector('[data-pure-collection-intro]').textContent,'Exact strengths. Clear prices. One place.');
   assert.match(d.querySelector('.nl-shop-header p').textContent,/research compounds and laboratory supplies by strength/);
@@ -377,10 +379,10 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('a.ap-product-image'),url=new URL(photo.href);
    const variant=p.variants.find(v=>v.size===url.searchParams.get('size'));
    assert.ok(variant,'catalog photo links to an available strength');
-   assert.equal(url.pathname,'/product/'+p.id);
+   assert.equal(url.pathname,(canadian?'/ca/product/':'/product/')+p.id);
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
    assert.equal(card.querySelector('.nl-featured-meta h3 a').href,photo.href);
-   assert.equal(card.querySelector('.nl-featured-price').textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{trimWhole:true}));
+   assert.equal(card.querySelector('.nl-featured-price').textContent,displayPricing.formatUsdCents(Math.round(variant.price*100),{currency:canadian?'CAD':'USD',trimWhole:true}));
    assert.equal(card.querySelector('.nl-featured-price [data-usd-cents]').dataset.usdCents,String(Math.round(variant.price*100)));
    assert.equal(card.querySelector('select,.nl-card-actions,.nl-size-label,.ap-card-body'),null);
    assert.equal(card.querySelector('button.ap-catalog-action')?.dataset.action,p.variants.length>1?'catalog-options':'add');
