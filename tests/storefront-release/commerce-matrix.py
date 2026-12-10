@@ -24,7 +24,7 @@ routes = [
 ]
 
 
-async def inspect_case(browser, pw, engine, width, origin):
+async def inspect_case(browser, pw, engine, width, origin, selected_routes):
     result = []
     mobile = width < 768
     profile = pw.devices["Pixel 7" if engine == "chromium" else "iPhone 13"]
@@ -56,7 +56,7 @@ async def inspect_case(browser, pw, engine, width, origin):
         await route.abort()
 
     await context.route("**/*", guard)
-    for path in routes:
+    for path in selected_routes:
         page = await context.new_page()
         page.set_default_timeout(11000)
         faults = []
@@ -122,6 +122,10 @@ async def inspect_case(browser, pw, engine, width, origin):
                 await expect(page.locator(".nlc-cart-lines")).to_contain_text("Cagrilintide")
                 await expect(page.locator(".nlc-cart-lines")).to_contain_text("Retatrutide")
                 await expect(page.locator('a.nlc-proceed[href="/checkout"]')).to_be_visible()
+                display_code = await page.evaluate("() => window.AltaLocale.effectiveCurrency")
+                recommendation = page.locator(".nlc-rec-prices").first
+                await expect(recommendation.locator("b")).to_contain_text(re.compile(r"\d+[.]\d{2}"))
+                await expect(recommendation.locator("[data-display-currency]")).to_have_text(display_code)
                 proceed = page.locator("a.nlc-proceed")
                 await expect(proceed).to_contain_text(re.compile(r"\d+[.]\d{2}"))
 
@@ -231,13 +235,14 @@ async def run(args):
         raise ValueError("Run commerce acceptance against the isolated loopback fixture")
     rows = []
     blocked = []
+    selected_routes = ["/shop", "/product/cagrilintide", "/cart"] if args.cart_recheck else routes
     async with async_playwright() as pw:
         for engine in args.engines:
             opts = {"executable_path": os.getenv(engine.upper() + "_EXECUTABLE")}
             browser = await getattr(pw, engine).launch(**opts)
             for i in range(0, len(args.widths), 2):
                 cases = await asyncio.gather(
-                    *(inspect_case(browser, pw, engine, w, origin) for w in args.widths[i : i + 2])
+                    *(inspect_case(browser, pw, engine, w, origin, selected_routes) for w in args.widths[i : i + 2])
                 )
                 for case in cases:
                     rows += case["rows"]
@@ -260,6 +265,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("origin")
     p.add_argument("report", type=Path)
+    p.add_argument("--cart-recheck", action="store_true", help="Run the cart setup and edit/recovery flow only")
     p.add_argument("--widths", type=int, nargs="+", default=[320, 375, 390, 430, 768, 1440])
     p.add_argument("--engines", nargs="+", default=["chromium", "webkit"])
     sys.exit(asyncio.run(run(p.parse_args())))
