@@ -13,6 +13,25 @@ TARGETS = {
 }
 
 
+async def check_control(control):
+    metrics = await control.evaluate("""e=>{
+              const luminance = color => {
+                const rgb=color.match(/[0-9.]+/g).slice(0,3).map(v=>Number(v)/255)
+                  .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+                return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+              };
+              let bg=null;
+              for(let n=e;n&&!bg;n=n.parentElement) {
+                const c=getComputedStyle(n).backgroundColor;
+                if(c!=='rgba(0, 0, 0, 0)' && c!=='transparent') bg=c;
+              }
+              const a=luminance(getComputedStyle(e).color),b=luminance(bg||'rgb(255,255,255)');
+              return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height};
+            }""")
+    assert metrics["contrast"] >= 4.5 and metrics["height"] >= 44, metrics
+    return metrics
+
+
 async def target_state(page, name):
     target = page.locator("#" + name)
     await expect(target).to_be_attached()
@@ -44,6 +63,8 @@ async def run_case(pw, engine, origin, output, baseline):
         await page.goto(origin + "/", wait_until="load")
         result["hero"]=await page.locator(".hero h1").inner_text()
         result["sample"]=await page.locator(".sample-evidence").inner_text()
+        if not baseline:
+            result["program_controls"]={name:await check_control(page.locator("#"+name)) for name in ("bulk","memberships","subscribe")}
         assert "99.23%" in result["sample"] and "KIZN072426" in result["sample"]
         await page.screenshot(path=output / (engine+"-home.png"), animations="disabled")
         for name, destination in TARGETS.items():
@@ -105,6 +126,8 @@ async def run_case(pw, engine, origin, output, baseline):
         link=page.locator("#detail-reports")
         await expect(link).to_be_visible()
         result["report_href"]=await link.get_attribute("href")
+        if not baseline:
+            result["report_control"]=await check_control(link)
         await page.screenshot(path=output / (engine+"-product.png"), animations="disabled")
         if not baseline:
             await link.click()
@@ -145,20 +168,7 @@ async def run_case(pw, engine, origin, output, baseline):
             await tab.screenshot(path=output/"desktop-catalog-focus.png",animations="disabled")
             await tab.evaluate("document.documentElement.style.zoom='200%'")
             assert await tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), "200% zoom overflow"
-            metrics = await tab.locator("#catalog-search").evaluate("""e=>{
-              const luminance = color => {
-                const rgb=color.match(/[0-9.]+/g).slice(0,3).map(v=>Number(v)/255)
-                  .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-                return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
-              };
-              let bg=null;
-              for(let n=e;n&&!bg;n=n.parentElement) {
-                const c=getComputedStyle(n).backgroundColor;
-                if(c!=='rgba(0, 0, 0, 0)' && c!=='transparent') bg=c;
-              }
-              const a=luminance(getComputedStyle(e).color),b=luminance(bg||'rgb(255,255,255)');
-              return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height};
-            }""")
+            metrics=await check_control(tab.locator("#catalog-search"))
             result["search_accessibility"]=metrics
             assert metrics["contrast"] >= 4.5 and metrics["height"] >= 44
             await desktop.close()

@@ -315,3 +315,6 @@ body.pure-integrated-design .shop-detail .detail-visual .detail-image img {
 .pure-item-card .blend-strengths :is(th,td) {padding:6px 1px;vertical-align:top;overflow-wrap:anywhere}
 .pure-item-card .blend-strengths small {display:block;font-size:11px;color:var(--pure-site-muted)}
 .pure-item-card .blend-strengths .pure-blend-links {display:flex;flex-wrap:wrap;font-size:12px}
+
+/* Keep the selected report and its neighboring shipping link usable by touch. */
+.detail-copy .purchase-facts a { display:inline-flex; align-items:center; min-height:44px; }
