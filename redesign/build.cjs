@@ -296,7 +296,11 @@ async function build() {
       if(url.origin!==origin || !/^\/(?:bulk-orders|wholesale(?:-bulk-orders)?|volume-pricing)(?:\.html|\/)?$/.test(url.pathname))continue;
       link.setAttribute('href','/volume-pricing'+url.search+url.hash);
       link.removeAttribute('target');
-      if(/^(?:wholesale|bulk orders?|bulk ordering|build a bulk order|open (?:the )?bulk (?:ordering|builder))(?:\s*[↗→])?$/i.test(link.textContent.trim()))link.textContent='Volume Pricing';
+      if(url.searchParams.has('product') || !link.closest('main'))continue;
+      const label=link.querySelector('strong') || link;
+      if(label.childElementCount===0){
+        label.textContent=route.startsWith('/fr/')?'Tarification au volume (en anglais)':'Volume Pricing';
+      }
     }
     applyImageDimensions(document,dimensions,artwork);
     setMeta(document,'theme-color','#000e15');
