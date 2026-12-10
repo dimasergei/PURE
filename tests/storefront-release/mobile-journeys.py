@@ -21,18 +21,26 @@ TARGETS = {
 async def check_control(control):
     metrics = await control.evaluate(
         """e=>{
-              const luminance = color => {
-                const rgb=color.match(/[0-9.]+/g).slice(0,3).map(v=>Number(v)/255)
-                  .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+              // The browser computes color-mix() as color(srgb ...), whose channels are 0–1.
+              // Resolve all CSS color syntaxes and translucent ancestor fills in the browser.
+              const canvas=document.createElement('canvas');
+              canvas.width=canvas.height=1;
+              const ctx=canvas.getContext('2d',{willReadFrequently:true});
+              const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1);};
+              const luminance=()=>{
+                const rgb=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3)
+                  .map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
                 return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
               };
-              let bg=null;
-              for(let n=e;n&&!bg;n=n.parentElement) {
-                const c=getComputedStyle(n).backgroundColor;
-                if(c!=='rgba(0, 0, 0, 0)' && c!=='transparent') bg=c;
-              }
-              const a=luminance(getComputedStyle(e).color),b=luminance(bg||'rgb(255,255,255)');
-              return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height};
+              const layers=[];
+              for(let n=e;n;n=n.parentElement) layers.unshift(getComputedStyle(n).backgroundColor);
+              paint('#fff');
+              layers.forEach(paint);
+              const b=luminance();
+              paint(getComputedStyle(e).color);
+              const a=luminance();
+              return {control:e.id||e.className,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),
+                height:e.getBoundingClientRect().height};
             }"""
     )
     assert metrics["contrast"] >= 4.5 and metrics["height"] >= 44, metrics
