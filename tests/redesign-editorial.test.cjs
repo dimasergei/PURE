@@ -313,3 +313,21 @@ test('report lookup and testing context connect each priority guide through stat
     dom.window.close();
   }
 });
+
+test('new scientific record examples include a contextual primary source, dated attribution and an accessible original trace', () => {
+  for (const slug of ['reading-peptide-hplc-area-percent','reading-a-peptide-mass-spectrum','reading-peptide-solubility-statements','storage-records-for-research-peptides']) {
+    const route='/research-documentation/'+slug, dom=page(route); apply(dom,route); apply(dom,route);
+    const d=dom.window.document, example=d.querySelector('[data-editorial-section="practical-review"]');
+    const primary=example.querySelector('p > a[href^="https://"]');
+    const article=JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent)['@graph'].find(node=>node['@type']==='Article');
+    assert.ok(article.citation.includes(primary.href));
+    assert.equal(example.querySelector('time').dateTime,article.dateModified);
+    assert.ok(example.querySelector('a[href="/corrections-policy"]'));
+    if(slug==='reading-peptide-hplc-area-percent'){
+      const svg=example.querySelector('figure svg[role=img]');
+      for(const id of svg.getAttribute('aria-labelledby').split(' '))assert.ok(d.getElementById(id));
+      assert.match(example.querySelector('figcaption').textContent,/schematic.*no laboratory sample/);
+    }
+    dom.window.close();
+  }
+});

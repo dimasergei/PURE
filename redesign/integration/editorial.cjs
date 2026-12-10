@@ -46,18 +46,32 @@ const resourceLinks = list => `<nav class="ed-links" aria-label="Related practic
 
 const guideEnhancements = Object.freeze({
   'storage-records-for-research-peptides': {
+    reviewed: '2026-12-10',
+    reference: {title: 'FDA and ICH Q1A(R2), scope of stability evidence', url: 'https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q1ar2-stability-testing-new-drug-substances-and-products'},
     heading: 'Worked case: a gap in a shipment temperature record',
     body: () => '<p>Suppose the supplier document gives a condition for an unopened container, but the carrier record has a four-hour gap. Enter the recorded interval, the missing interval, the container condition and the document revision separately. The adjacent readings cannot tell you the temperature during that gap. Ask the issuer which stability record covers the specific material and condition before recording a suitability decision. Use the linked stability references to identify the evidence a material-specific decision needs.</p>' + resourceLinks([[resources.traceability, 'Trace the material and document identifiers'], [resources.coaWorksheet, 'Record unresolved evidence']])
   },
   'reading-peptide-hplc-area-percent': {
+    reviewed: '2026-12-10',
+    reference: {title: 'Agilent OpenLab CDS, area-percent calculation', url: 'https://www.agilent.com/cs/library/usermanuals/public/CDS_v2.8_DataAnalysisReferenceGuide_en.pdf'},
     heading: 'Worked case: two peak areas and an omitted signal',
-    body: () => '<p>In an illustrative trace, the main peak contributes 950 response units and the only other integrated peak contributes 50. The main peak accounts for 95% of the included response. An unintegrated shoulder is visible, but the report gives no area for it. Its contribution cannot be recovered from the two recorded values. Mark the denominator and integration uncertainty on a copy of the report; the arithmetic alone cannot determine a mass fraction.</p>' + resourceLinks([[resources.purity, 'Compare detector area with a measured assay'], [resources.coaWorksheet, 'Record the integration basis']])
+    body: () => `<figure><svg viewBox="0 0 400 140" width="400" height="140" style="max-width:100%;height:auto" role="img" aria-labelledby="trace-diagram-title trace-diagram-description">
+      <title id="trace-diagram-title">Illustrative chromatogram showing a main peak, a shoulder and a smaller peak</title>
+      <desc id="trace-diagram-description">Detector response is shown against time. The main peak has a shoulder on its descending side. A small resolved peak appears later. This schematic has no numerical area scale.</desc>
+      <g fill="none" stroke="currentColor" stroke-width="2"><path d="M16 12 V110 H390"/><path d="M16 107 H61 C72 107 80 96 87 58 S106 18 112 34 S120 67 129 69 S140 93 150 101 S167 107 189 107 H235 C250 107 254 85 263 85 S277 107 293 107 H386"/>
+      <path stroke-dasharray="3 3" d="M103 25 L124 14 M131 69 L159 50 M263 85 L274 64"/></g>
+      <g fill="currentColor" font-family="sans-serif" font-size="16"><text x="127" y="17">Main peak</text><text x="162" y="53">Shoulder</text><text x="277" y="65">Smaller peak</text><text x="166" y="133">Time →</text></g></svg>
+      <figcaption>Illustrative detector response over time. PURE drew this schematic to show how an unresolved shoulder differs from a separately integrated peak. It depicts no laboratory sample or measured peak areas.</figcaption></figure>` + '<p>In an illustrative trace, the main peak contributes 950 response units and the only other integrated peak contributes 50. The main peak accounts for 95% of the included response. An unintegrated shoulder is visible, but the report gives no area for it. Its contribution cannot be recovered from the two recorded values. Mark the denominator and integration uncertainty on a copy of the report; the arithmetic alone cannot determine a mass fraction.</p>' + resourceLinks([[resources.purity, 'Compare detector area with a measured assay'], [resources.coaWorksheet, 'Record the integration basis']])
   },
   'reading-a-peptide-mass-spectrum': {
+    reviewed: '2026-12-10',
+    reference: {title: 'IUPAC Gold Book, mass-to-charge ratio', url: 'https://goldbook.iupac.org/terms/view/M03752'},
     heading: 'Worked case: a neutral calculation and an ion signal',
     body: () => '<p>Gly–Ala and Ala–Gly both have a calculated average neutral molar mass of 146.1445 g/mol. The reversed sequence preserves elemental composition. A mass-spectrum axis instead reports mass-to-charge ratio for detected ions. Before comparing a reported peak with a calculation, check its charge assignment, adduct and isotope convention. A number compatible with one composition cannot resolve residue order on its own.</p>' + resourceLinks([['/research-tools/peptide-molecular-weight', 'Check the neutral Gly–Ala example and its mass constants'], [resources.purity, 'Separate a mass observation from identity']])
   },
   'reading-peptide-solubility-statements': {
+    reviewed: '2026-12-10',
+    reference: {title: 'IUPAC Gold Book, solubility', url: 'https://goldbook.iupac.org/terms/view/S05740'},
     heading: 'Worked case: two statements use different bases',
     body: () => '<p>One hypothetical record says “soluble” without reporting a solvent or temperature. A second gives a measured solubility in g/L for a named form under specified conditions. The first statement supplies no numerical value for ranking these records. Copy the form, solvent, temperature, unit and measurement basis before deciding whether the second record can answer the first question. A calculated sequence mass cannot fill in those missing observations.</p>' + resourceLinks([[resources.glossary, 'Scientific terms used in measurement records'], [resources.research, 'Check what a study measured']])
   },
@@ -113,26 +127,30 @@ function appendSection(document, main, id, title, body, className = 'ed-box') {
   return true;
 }
 
-function applyScientificEdition(document, main, edition) {
-  if (!appendSection(document, main, 'scientific-case-study', edition.heading, edition.body)) return false;
-  document.title = edition.title;
-  document.head.querySelector('meta[name="description"]').content = edition.description;
+function recordScientificReview(document, section, edition) {
   const credit = document.createElement('p');
   credit.className = 'ed-topic';
   credit.dataset.editorialReview = '';
   credit.innerHTML = `Materially reviewed <time datetime="${edition.reviewed}">${edition.reviewed}</time> by PURE editorial. <a href="/corrections-policy">Corrections and source updates</a>.`;
-  main.querySelector('[data-editorial-section="scientific-case-study"]').append(credit);
+  section.append(credit);
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
     const data = JSON.parse(script.textContent);
     const nodes = Array.isArray(data) ? data : data['@graph'] || [data];
     for (const node of nodes.filter(item => [item['@type']].flat().includes('Article'))) {
       node.dateModified = edition.reviewed;
-      node.description = edition.description;
+      if (edition.description) node.description = edition.description;
       node.citation = [...new Set([...(node.citation || []), ...edition.citations])];
       node.author = { '@type': 'Organization', name: 'PURE', url: 'https://getpurelabs.com/about' };
     }
     script.textContent = JSON.stringify(data);
   }
+}
+
+function applyScientificEdition(document, main, edition) {
+  if (!appendSection(document, main, 'scientific-case-study', edition.heading, edition.body)) return false;
+  document.title = edition.title;
+  document.head.querySelector('meta[name="description"]').content = edition.description;
+  recordScientificReview(document, main.querySelector('[data-editorial-section="scientific-case-study"]'), edition);
   return true;
 }
 
@@ -259,7 +277,16 @@ function transformEditorial({ document, route, root, manifest }) {
   if (editions[slug] && main.querySelector('.ed-article') && applyScientificEdition(document, main, editions[slug])) changes.push('material-scientific-review');
   if (guideEnhancements[slug] && main.querySelector('.ed-article')) {
     const addition = guideEnhancements[slug];
-    if (appendSection(document, main, 'practical-review', addition.heading, addition.body())) changes.push('specific-evidence-review-addition');
+    if (appendSection(document, main, 'practical-review', addition.heading, addition.body())) {
+      changes.push('specific-evidence-review-addition');
+      if (addition.reference) {
+        const section = main.querySelector('[data-editorial-section="practical-review"]');
+        const citation = document.createElement('p');
+        citation.innerHTML = source(addition.reference.url, addition.reference.title);
+        section.append(citation);
+        recordScientificReview(document, section, {reviewed: addition.reviewed, citations: [addition.reference.url]});
+      }
+    }
   }
   if (relatedResources[slug] && main.querySelector('.ed-article')) {
     if (appendSection(document, main, 'related-practical-resources', 'Practical reference resources', resourceLinks(relatedResources[slug]))) changes.push('related-current-resource-links');
