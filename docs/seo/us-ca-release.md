@@ -72,3 +72,9 @@ Screenshots were captured from the compiled storefront in Chromium at 390 CSS pi
 ## Per-page and per-offer evidence
 
 The [canonical-page table](us-ca-evidence/canonical-pages.csv) includes source titles and headings, HTTP status, locale, homepage click depth and the mobile browser comparison for every canonical. The [signed-offer table](us-ca-evidence/regional-offers.csv) shows initial, hydrated and signed unit prices in minor currency units for all 168 size URLs. The stock field describes the published catalog record. Eligibility for a particular shipment is determined separately at checkout.
+
+## Functional test coverage
+
+The full GitHub build on `d3e5180` ran 2,808 Node tests with zero failures, cancellations, skips or TODOs. All three Studio browser jobs passed on that source, including Linux Chromium, Linux WebKit and macOS WebKit. The checkout parity workflow also passed its 12 source contracts and 16 isolated Chromium cases. [Build and test](https://github.com/dimasergei/PURE/actions/runs/48631599161) · [Three Studio jobs](https://github.com/dimasergei/PURE/actions/runs/48631610699) · [Checkout parity](https://github.com/dimasergei/PURE/actions/runs/48632840448)
+
+The 96-case commerce matrix covered two engines at six widths. It exercised sample evidence, product selection and cart merging, regional visibility, guest estimates, recovery after a failed estimate, subscription and membership paths. All 96 passed. Both engines followed every one of the 45 shop product links with catalog data deliberately blocked. The 336-page mobile Chromium crawl passed, as did all 21 routes in the expanded mobile WebKit sample. The local PostgreSQL 16/17 and catalog-export fixtures passed the database steps from build-test, manual invoice, operations, native gateway, invoice notification and payment-option CI.
