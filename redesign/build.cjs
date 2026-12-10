@@ -193,7 +193,7 @@ async function build() {
     ...cosmeticsCatalog().map(item=>'/assortment/'+item.id),
     ...['finished-cosmetics','face-care','body-care','hair-care'].map(slug=>'/collections/'+slug)
   ]);
-  for(const file of ['vial-loop.mp4','vial-still.webp','glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
+  for(const file of ['glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
   const assets={};

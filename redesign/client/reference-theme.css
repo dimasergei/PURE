@@ -397,7 +397,7 @@ html:not(.pure-motion-ready) .pure-ticker-group[aria-hidden=true]{display:none}
 }
 @media screen and (max-width:1099px) and (prefers-reduced-motion:no-preference){
   .pure-motion-ready .pure-integrated-design .hero:not(.pure-motion-paused) #hero-plate{animation:pure-stage-glide 8.042s ease-in-out infinite}
-  @keyframes pure-stage-glide{0%,100%{transform:translate3d(-9px,0,0)}50%{transform:translate3d(9px,0,0)}}
+  @keyframes pure-stage-glide{0%,100%{transform:translate3d(max(-9px,-.75vw),0,0)}50%{transform:translate3d(min(9px,.75vw),0,0)}}
 }
 @media(prefers-reduced-motion:reduce){
   .pure-reveal-pending{opacity:1!important;translate:none!important;transition:none!important}

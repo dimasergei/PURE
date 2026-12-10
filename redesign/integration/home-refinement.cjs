@@ -1,6 +1,6 @@
 'use strict';
 
-const {assetRoot} = require('./shell.cjs');
+const {assetRoot, brandedVial} = require('./shell.cjs');
 
 const areas = [
   ['Recovery', '/shop/tissue-research', 'BPC-157, TB-500 and blends'],
@@ -46,7 +46,7 @@ function refineCollections(document) {
   select('.collection-tile:first-child .small-links').innerHTML = [...areas,['Research blends','/shop/blends']].map(([label,href])=>'<a href="'+href+'">'+label+'</a>').join('');
   document.querySelectorAll('.collection-tile:last-child .small-links a').forEach((a,i)=>a.textContent=['Face','Body','Hair & scalp'][i]);
   const art = select('.research-art img');
-  Object.assign(art,{src:assetRoot+'/vial-still.webp',width:1280,height:720,alt:'PURE BPC-157 research vial'});
+  Object.assign(art,{src:brandedVial,width:740,height:1000,alt:'PURE BPC-157 5 mg research vial',decoding:'async'});
   const links = [
     ['/testing-process','Third-party testing'], ['/coas','Supplier lab results'],
     ['/research-documentation/batch-numbers-and-lot-labels','Traceable sample IDs'],
@@ -92,13 +92,17 @@ function refineHome(document, cosmetics, makeCosmeticCard) {
   select('.hero-links').innerHTML='Start with <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, or <a href="/product/retatrutide">RTA</a>. Read <a href="/testing-process">how we test</a> and our <a href="/research-documentation">research peptides Canada guide</a>.';
   const film = name => '<video class="pure-film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" poster="'+assetRoot+'/'+name+'-still.webp" data-film="'+assetRoot+'/'+name+'-loop.mp4"></video>';
   hero.prepend(stage);
-  stage.insertAdjacentHTML('afterbegin', film('vial'));
+  // Use the same catalog photograph for all motion and static states.
+  const bottle = stage.querySelector('.hero-vial');
+  Object.assign(bottle,{src:brandedVial,width:740,height:1000,alt:'PURE BPC-157 5 mg research vial'});
+  bottle.setAttribute('fetchpriority','high');
+  stage.querySelector('[data-pure-hero-reflection]').src = brandedVial;
   const preload = document.createElement('link');
   preload.rel = 'preload';
   preload.setAttribute('as','image');
-  preload.href = assetRoot+'/vial-still.webp';
+  preload.href = brandedVial;
+  preload.setAttribute('fetchpriority','high');
   document.head.append(preload);
-  stage.querySelector('.hero-vial')?.removeAttribute('fetchpriority');
   const selector = stage.querySelector('.hero-selector');
   if(selector)selector.hidden = true;
   const end = select('.close-cta');

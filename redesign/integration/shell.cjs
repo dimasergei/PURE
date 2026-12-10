@@ -1,6 +1,8 @@
 'use strict';
 
 const assetRoot = '/assets/pure-design';
+// Full-resolution counterpart of the catalog's black-label BPC-157 5 mg bottle.
+const brandedVial = assetRoot + '/c3742c5dd04a786d.webp';
 const {site} = require('../../config/site.ts');
 const {profiles} = require('../../config/business-profile.json');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -40,7 +42,7 @@ function shopMenu() {
     ['/collections/hair-care','Hair & scalp','Shampoo, conditioner and serum','d5f42c9260aee701.webp']
   ])}<div class="pure-mega-care-links">
     <a href="/collections/finished-cosmetics">All cosmetic peptides</a><a href="/volume-pricing">Volume pricing</a><a href="/subscribe-and-save">Subscription</a><a href="/coas">Lab results</a>
-  </div></div><a class="pure-site-mega-feature" href="/research-documentation"><img src="${assetRoot}/vial-still.webp" alt="" width="1280" height="720" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
+  </div></div><a class="pure-site-mega-feature" href="/research-documentation"><img src="${brandedVial}" alt="" width="740" height="1000" loading="lazy"><span>Explore the research library<small>Guides, laboratory tools and supplier documentation.</small></span></a></div>
   <div class="pure-shop-menu-foot"><a href="/shop">Shop all products</a><a href="/shipping-policy">Shipping</a><a href="/contact">Contact</a></div>`;
 }
 function resourceMenu() {
@@ -160,4 +162,4 @@ function installShell(document, route, {native = false} = {}) {
   document.documentElement.removeAttribute('data-search-route');
 }
 
-module.exports = {assetRoot, esc, installShell};
+module.exports = {assetRoot, brandedVial, esc, installShell};

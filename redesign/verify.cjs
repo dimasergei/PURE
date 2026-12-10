@@ -89,6 +89,15 @@ function inspectPage(document, row, add) {
     if (/\/(?:store|search)\.js(?:[?#]|$)/i.test(script.getAttribute('src'))) add('legacy-spa', route, 'The old storefront or search SPA is still loaded: ' + script.getAttribute('src'));
   }
   if (document.querySelector('[data-search-policy="private"], [data-original-product]')) add('preview-plumbing', route, 'Private-preview or original-product plumbing remains in the release.');
+  if (route === '/' && document.querySelector('#pure-hero-variants')) {
+    const reference = JSON.parse(document.getElementById('pure-hero-variants').textContent)['bpc-157']?.image;
+    const placements = ['.hero-vial','.hero-vial-reflection','.collection-pair .research-art img','link[rel="preload"][as="image"]'];
+    for (const selector of placements) {
+      const node = document.querySelector(selector);
+      if (!reference || (node?.getAttribute('src') || node?.getAttribute('href')) !== reference) add('vial-brand',route,'Catalog vial missing at '+selector);
+    }
+    if (document.querySelector('.hero-stage video,[src$="/vial-still.webp"]')) add('vial-brand',route,'Superseded packaging is still present.');
+  }
   // Include metadata and JSON-LD as well as visible links and JS entry points.
   const retiredService = /\b(?:pick[ -]?up (?:in|and|or|by|available|today)|(?:local|waterloo|arrange|arranged|offer) pick[ -]?up|local delivery|local service in Waterloo|collecte se fait|livraison locale|local-request|data-local-inquiry|local-inquiry\.js|local-engagement\.js)\b/i;
   const retired = document.documentElement.outerHTML.match(retiredService);
