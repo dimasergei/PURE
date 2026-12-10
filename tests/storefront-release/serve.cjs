@@ -39,7 +39,7 @@ const env = {
   PURE_GATEWAY_CURRENCIES:'USD,CAD'
 };
 const card = {id:'00000000-0000-4000-8000-000000000001', kind:'hosted_link', currency:'USD',
-  native_provider:'pure_gateway', label:'Fixture card', active:true, countries:['CA','US'], version:1, display_order:10};
+  native_provider:'pure_gateway', sale_scope:'goods', label:'Fixture card', active:true, countries:['CA','US'], version:1, display_order:10};
 const tables = {
   commerce_payment_methods:[card], commerce_delivery_options:load('lib/delivery-options').defaults,
   commerce_second_unit_variants:[], commerce_gateway_accounts:[{method_id:card.id, provider:'pure_gateway',
