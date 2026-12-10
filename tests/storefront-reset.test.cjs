@@ -12,7 +12,7 @@ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const retired=/additional free|5%.*bank/i;
 const shells=new Map();
 require('node:vm').runInNewContext(read('site-build.cjs'),{
- require:name=>name==='node:fs'?{readFileSync:file=>shells.get(file)??read(file),writeFileSync:(file,value)=>shells.set(file,value)}:require(name),
+ require:name=>name==='node:fs'?{readFileSync:file=>shells.get(file)??read(file),writeFileSync:(file,value)=>shells.set(file,value)}:require('node:module').createRequire(require.resolve('../site-build.cjs'))(name),
  console:{log(){}}
 },{filename:'site-build.cjs',timeout:1000});
 function referenceSource(file,scope,anchor){

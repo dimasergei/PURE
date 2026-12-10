@@ -35,6 +35,7 @@ function searchPage(t, desktop = false) {
     requests.push(url);
     return {ok: true, json: async () => index};
   };
+  w.eval(fs.readFileSync(require.resolve('../storefront-navigation.js'),'utf8'));
   w.eval(navigation);
   return {w, d, resize, requests};
 }

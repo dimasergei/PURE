@@ -118,10 +118,11 @@ test('repeated operational integration replaces old shell clients without duplic
     const name = script.getAttribute('src').includes('/navigation.') ? 'navigation' : 'motion';
     window.eval(fs.readFileSync(path.join(__dirname, '../redesign/client', name + '.js'), 'utf8'));
   }
+  window.eval(fs.readFileSync(require.resolve('../storefront-navigation.js'),'utf8'));
   const toggle = document.querySelector('.pure-site-menu-toggle');
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'one click must open the native page navigation');
-  assert.equal(document.getElementById('pure-site-nav').classList.contains('is-open'), true);
+  assert.equal(document.getElementById('pure-site-mobile-menu').open, true);
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 });
@@ -154,7 +155,7 @@ test('serialized no-script navigation fallback is active only when scripting is 
         assert.equal(document.body.textContent.includes('@media'), false, 'fallback CSS cannot leak into page content');
         assert.equal(document.querySelector('main h1').textContent, 'Example');
         assert.equal(document.title, 'Example | PURE');
-        for (const href of ['/shop', '/research-documentation', '/coas', '/bulk-orders', '/shipping-policy']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
+        for (const href of ['/shop', '/research-documentation', '/coas', '/volume-pricing', '/shipping-policy']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
       } finally { rendered.window.close(); }
     }
   });

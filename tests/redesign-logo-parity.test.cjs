@@ -11,7 +11,7 @@ test('shared logo uses the original transformation and all three bars on storefr
     return [svg.querySelector('g').getAttribute('transform'),...[...svg.querySelectorAll('rect')].map(rect=>
       ['x','y','width','height'].map(name=>rect.getAttribute(name)))];
   }
-  for (const [route,section] of [['/',null],['/product/bpc-157','/shop'],['/shop/neuroscience-research','/shop/research-peptides'],['/assortment/copper-peptide-scalp-serum','/collections/finished-cosmetics'],['/my-account',null]]) {
+  for (const [route,section] of [['/',null],['/product/bpc-157','/shop'],['/shop/neuroscience-research','/shop/research-peptides'],['/collections/solution-formats','/shop'],['/my-account',null]]) {
     const dom = new JSDOM('<!doctype html><main id="view"></main>');
     const document = dom.window.document;
     installShell(document,route,{native:route==='/my-account'});

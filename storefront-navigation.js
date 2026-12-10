@@ -42,20 +42,56 @@
    return;
   }
  });
- const mobileMenu=document.getElementById('ap-mobile-menu');
- const mobileToggle=document.querySelector('[aria-controls="ap-mobile-menu"]');
- if(mobileMenu&&mobileToggle){
-  mobileToggle.addEventListener('click',()=>{
-   if(mobileMenu.open)return;
-   mobileMenu.showModal();
-   mobileToggle.setAttribute('aria-expanded','true');
+ const sheet=document.querySelector('dialog.pure-shop-sheet');
+ const toggle=sheet && document.querySelector('button[aria-controls="'+sheet.id+'"]');
+ if (toggle) {
+  const scrollArea=sheet.querySelector('.pure-shop-sheet-scroll');
+  const closeButton=sheet.querySelector('[data-mobile-menu-close]');
+  function sync(open) {
+   toggle.setAttribute('aria-expanded',String(open));
+   toggle.setAttribute('aria-label',open ? 'Close navigation' : 'Open navigation');
+   document.documentElement.classList.toggle('pure-sheet-open',open);
+  }
+  function close(restore=true) {
+   if (!sheet.open) return;
+   if (sheet.close) sheet.close();
+   else sheet.removeAttribute('open');
+   sync(false);
+   if (restore) toggle.focus({preventScroll:true});
+  }
+  toggle.addEventListener('click',()=>{
+   if (sheet.open) return close();
+   if (sheet.showModal) sheet.showModal();
+   else sheet.setAttribute('open','');
+   sync(true);
+   scrollArea.scrollTop=0;
+   closeButton.focus({preventScroll:true});
   });
-  mobileMenu.querySelector('[data-mobile-menu-close]').addEventListener('click',()=>mobileMenu.close());
-  mobileMenu.querySelector('[data-mobile-menu-cart]')?.addEventListener('click',()=>{
-   mobileMenu.close();
-   document.querySelector('.ap-header-actions [data-action="cart"]')?.click();
+  closeButton.addEventListener('click',()=>close());
+  sheet.addEventListener('cancel',event=>{ event.preventDefault(); close(); });
+  sheet.addEventListener('close',()=>sync(sheet.open));
+  sheet.addEventListener('click',event=>{
+   if (event.target.closest('a')) return close(false);
+   if (event.target!==sheet) return;
+   const rect=sheet.getBoundingClientRect();
+   if (event.clientX<rect.left || event.clientX>=rect.right || event.clientY<rect.top || event.clientY>=rect.bottom) close();
   });
-  mobileMenu.addEventListener('close',()=>mobileToggle.setAttribute('aria-expanded','false'));
+  document.addEventListener('keydown',event=>{
+   if (!sheet.open) return;
+   if (event.key==='Escape') { event.preventDefault(); close(); return; }
+   if (event.key!=='Tab') return;
+   const controls=sheet.querySelectorAll('a[href],button');
+   const first=controls[0],last=controls[controls.length-1];
+   if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last.focus(); }
+   else if (!event.shiftKey && document.activeElement===last) { event.preventDefault(); first.focus(); }
+  });
+  const breakpoint=window.matchMedia?.(sheet.id==='ap-mobile-menu'?'(min-width:1191px)':'(min-width: 1100px)');
+  breakpoint?.addEventListener?.('change',event=>{
+   if (!event.matches || !sheet.open) return;
+   close(false);
+   document.querySelector('#pure-site-nav a,#ap-nav a')?.focus({preventScroll:true});
+  });
+  window.addEventListener('pagehide',()=>close(false));
  }
  const footerSections = document.querySelectorAll('.pure-footer-links');
  if(footerSections.length){

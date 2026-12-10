@@ -13,7 +13,7 @@ test('public routes restore PURE programs and preserve the shared storefront and
 test('production build creates the actual unified site and account integration without changing catalog prices',()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'altapure-overhaul-'));
  try{
-  for(const file of ['site-build.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
+  for(const file of ['site-build.cjs','shop-navigation.cjs','products.js','account.html','account.js'])fs.copyFileSync(path.join(root,file),path.join(temp,file));
   fs.mkdirSync(path.join(temp,'config'),{recursive:true});
   for(const file of ['display-currencies.json','checkout.json'])fs.copyFileSync(path.join(root,'config',file),path.join(temp,'config',file));
   const source=fs.readFileSync(path.join(temp,'products.js'),'utf8');

@@ -47,15 +47,14 @@
       document.getElementById(button.getAttribute('aria-controls')).hidden = true;
     });
   }
-  function setMenu(open) {
-    menuToggle.setAttribute('aria-expanded',String(open));
-    menuToggle.setAttribute('aria-label',open ? 'Close navigation' : 'Open navigation');
-    nav.classList.toggle('is-open',open);
-    if (!open) closeSubmenus();
+  function closeMenu() {
+    closeSubmenus();
+    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
+    if (sheet?.open) sheet.querySelector('[data-mobile-menu-close]').click();
   }
-  function closeMenu() { setMenu(false); }
   function resetNavigation(event) {
-    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement);
+    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
+    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement) || sheet?.contains(document.activeElement);
     clearTimeout(menuCloseTimer);
     closeMenu();
     // Keep focus on a visible control if the old layout just hid its menu.
@@ -74,8 +73,7 @@
     else { searchRevision += 1; if (focusBack) searchToggle.focus(); }
   }
   menuToggle.addEventListener('click',()=>{
-    const open = menuToggle.getAttribute('aria-expanded') !== 'true';
-    setSearch(false); setMenu(open);
+    setSearch(false); closeSubmenus();
   });
   header.querySelectorAll('.pure-site-sub-toggle').forEach(button=>button.addEventListener('click',()=>{
     clearTimeout(menuCloseTimer);
@@ -121,7 +119,6 @@
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Escape') return;
     if (!search.hidden) { event.preventDefault();setSearch(false,true); }
-    else if (nav.classList.contains('is-open')) { event.preventDefault();closeMenu();menuToggle.focus(); }
     else { const button=header.querySelector('.pure-site-sub-toggle[aria-expanded="true"]'); if(button){event.preventDefault();closeSubmenus();button.focus();} }
   });
   // Treat compound identifiers with and without a hyphen alike. Keep '+' in NAD+

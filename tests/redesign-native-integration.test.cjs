@@ -232,9 +232,9 @@ test('assembled account sign-in preserves safe checkout return and header contro
   assert.equal(w.sessionStorage.getItem('ap-account-return'), '/checkout');
   assert.equal(d.querySelector('.pure-site-cart').getAttribute('href'), '/cart');
   const menu = d.querySelector('.pure-site-menu-toggle'); menu.click();
-  assert.equal(d.getElementById('pure-site-nav').classList.contains('is-open'), true);
+  assert.equal(d.getElementById('pure-site-mobile-menu').open, true);
   d.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-  assert.equal(d.getElementById('pure-site-nav').classList.contains('is-open'), false);
+  assert.equal(d.getElementById('pure-site-mobile-menu').open, false);
   assert.equal(d.activeElement, menu);
   noMutation(page);
 });
@@ -286,7 +286,8 @@ test('published homepage ties exactly two hero checks to the named sample and om
   assert.match(report.textContent,/BPC-157 supplier sample.*99[.]23%/);
   assert.match(report.href,/KIZN072426[.]pdf$/);
   assert.equal(d.querySelectorAll('.hero [data-hero-id]').length,3);
-  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/bulk-orders','/faq','/contact'])
-   assert.ok(d.querySelector('#pure-site-nav > a[href="'+href+'"]'));
+  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/faq','/contact'])
+   assert.ok(d.querySelector('.pure-site-header a[href="'+href+'"]'),href);
+  assert.equal(d.querySelector('.pure-site-header a[href="/bulk-orders"]'),null);
  } finally {dom.window.close();}
 });
