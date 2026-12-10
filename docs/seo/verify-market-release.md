@@ -4,7 +4,13 @@ Use separate clean worktrees for the reference commit `67fca673` and the candida
 
 ## Reproduce the release crawl
 
-In the candidate checkout, set `BASELINE` and `CANDIDATE` to the compiled checkout directories, `PREVIEW` to the candidate loopback origin and `OUT` to a private report directory. Give the release server anonymous public-service fixtures. Route checkout estimates through the real application handler with isolated tables and signing configuration. Keep the public-service snapshots and full browser recordings outside version control.
+In the candidate checkout, set `BASELINE` and `CANDIDATE` to the compiled checkout directories, `PREVIEW` to the candidate loopback origin and `OUT` to a private report directory. Start the offline fixture in a separate terminal. It serves the compiled checkout’s public routing rules and uses empty synthetic reviews, isolated payment-method rows, the real cart estimate implementation and a new signing key per launch. Unknown API calls fail locally. The display-rate feed deliberately exercises the unavailable-rate fallback.
+
+```sh
+node tests/storefront-release/serve.cjs "$CANDIDATE" 43911
+```
+
+Set `PREVIEW=http://127.0.0.1:43911` in the verification terminal. Keep any operational snapshots and full browser recordings outside version control.
 
 ```sh
 mkdir -p "$OUT"

@@ -68,6 +68,8 @@ async def run(args):
                     await link.press('Enter')
                 response = await event.value
                 await page.locator('main h1').wait_for(state='visible')
+                await page.wait_for_load_state('load')
+                await asyncio.wait_for(page.evaluate('async () => { await window.AltaLocale?.ready; }'), 15)
                 if response.status != 200 or urlsplit(page.url).path != expected[pid]:
                     result['errors'].append('Failed product navigation: ' + pid)
                 result['visited'][pid] = response.status
