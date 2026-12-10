@@ -18,7 +18,7 @@ const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-con
   <span class="nl-capsule pure-glow-pill">PURE PARTNER PROGRAM</span>
   <h1>GOOD RESEARCH GROWS<br><em>THROUGH GOOD CONNECTIONS.</em></h1>
   <p>Introduce new research teams to PURE. Earn a commission on their first qualifying order and each qualifying order that follows.</p>
-  <div class="nl-partner-actions"><a class="ap-button nl-primary" href="/account/partner">Join the partner program</a><a class="ap-button ap-button-secondary" href="/partner-terms.html">Read partner terms</a></div>
+  <div class="nl-partner-actions"><a class="ap-button nl-primary" href="/account/partner">Join the partner program</a><a class="ap-button ap-button-secondary" href="/partner-terms">Read partner terms</a></div>
 </div></section>
 <section class="ap-container nl-partner-rates">
   <article><span>FIRST ELIGIBLE ORDER</span><strong>${firstRate}</strong><small>Partner commission</small></article>
@@ -34,7 +34,7 @@ const markup = `<section class="nl-wide-hero nl-partner-hero"><div class="ap-con
   </div>
 </section>
 <section class="ap-container nl-partner-details">
-  <div><span class="ap-eyebrow">COMMISSION BASIS</span><h2>What earns commission?</h2><p>Commission is calculated on paid merchandise after discounts, points and store credit. Shipping, tax, membership fees and self-referrals are excluded. Refunds, voids and recorded chargebacks reverse the associated commission.</p><a class="ap-text-link" href="/partner-terms.html">Review the full partner terms</a></div>
+  <div><span class="ap-eyebrow">COMMISSION BASIS</span><h2>What earns commission?</h2><p>Commission is calculated on paid merchandise after discounts, points and store credit. Shipping, tax, membership fees and self-referrals are excluded. Refunds, voids and recorded chargebacks reverse the associated commission.</p><a class="ap-text-link" href="/partner-terms">Review the full partner terms</a></div>
   <div class="nl-partner-callout"><strong>${customerRate} off</strong><span>Your customer’s first qualifying order</span><p>New customers can follow your link or enter your code. To claim the discount, they need to sign in and have at least ${codeMinimum} in merchandise after discounts on their first eligible order. Checkout applies one merchandise offer. Eligible Crypto savings can apply after that offer.</p></div>
 </section>`;
 

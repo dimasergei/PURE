@@ -48,7 +48,7 @@ const content = `<div data-pss-planner>
       </ol>
       <button type="button" class="ap-button pss-continue" data-pss-monthly disabled>Choose four products</button>
       <button type="button" class="ap-button pss-continue" data-pss-cart hidden disabled>Add plan to cart</button>
-      <p class="pss-plan-note">Change future selections after your first delivery ships. Your plan ends after delivery three and you can start another. Any applicable payment fees are shown before you pay. <a href="/commercial-terms.html#subscribe-and-save-plan">Plan terms</a> · <a href="/refund-policy.html">Refund policy</a></p>
+      <p class="pss-plan-note">Change future selections after your first delivery ships. Your plan ends after delivery three and you can start another. Any applicable payment fees are shown before you pay. <a href="/commercial-terms#subscribe-and-save-plan">Plan terms</a> · <a href="/refund-policy">Refund policy</a></p>
       <p role="status" data-pss-review-status></p>
     </aside>
     <dialog id="pss-plan-drawer" class="pss-plan-drawer" aria-labelledby="pss-plan-title" data-pss-drawer></dialog>
