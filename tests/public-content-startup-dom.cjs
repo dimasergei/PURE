@@ -15,6 +15,7 @@ function setup(route,country='US'){
   fetch(value){
    const url=new URL(value);
    if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.includes('supabase'))return Promise.resolve(Buffer.from('window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};'));
+   if(url.href==='https://dashboard.searchatlas.com/scripts/dynamic_optimization.js')return null;
    if(url.origin!=='https://getpurelabs.com')throw Error('Unexpected external resource: '+url.origin+url.pathname);
    if(!url.pathname.endsWith('.js'))return Promise.resolve(Buffer.from(''));
    scripts.push(url.pathname);return Promise.resolve(fs.readFileSync(path.join(output,url.pathname.slice(1))));
