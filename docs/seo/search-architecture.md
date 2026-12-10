@@ -12,7 +12,9 @@ The December 10, 2026 Semrush brief supplied the estimated monthly searches belo
 | Laboratory supplies | 320 | 3,600 | `/shop/supplies` | Compare the actual laboratory reconstitution solutions in the catalog. Separate product URLs distinguish the 3 mL and 10 mL listings. Keep apparatus, general consumables and certified reference standards outside this catalog claim. |
 | Peptide certificate of analysis | 40 | 50 | `/research-documentation/reading-a-coa` | Learn to read one document using a named original laboratory report. Readers who already have an identifier can search the separate report library at `/coas`. |
 
-## Regional publication rules
+## Regional publication rules at the December 10 production baseline
+
+These rules describe the earlier release. The US-first candidate has a separate [query and locale map](position-tracking/owners.csv) and [review schedule](search-review.md).
 
 - Publish the same material and educational canonical in both markets. Country detection changes the displayed price currency. Canadian visitors normally see CAD and identified US visitors see USD. The fallback is CAD. Display currency does not identify the delivery address. The confirmed method, payable amount and currency shown before payment govern the order.
 - The public shipping origin is Waterloo, Ontario, Canada. The store serves Canadian and US shipping destinations through eligible carrier services quoted for the address and available items. Establish no US manufacturing site, fulfillment center, customer pickup, universal customs clearance, or guaranteed arrival from this fact.

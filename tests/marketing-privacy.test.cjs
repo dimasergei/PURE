@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/local', '/research-documentation', '/research-documentation/reading-a-coa', '/privacy-policy']));
+const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/ca/product/bpc-157', '/shop/research-peptides', '/research-tools/dilution', '/local', '/research-documentation', '/research-documentation/reading-a-coa', '/privacy-policy']));
 function run(pathname = '/shop', extras = {}) {
   const scripts = [];
   const handlers = {};
@@ -42,7 +42,7 @@ test('privacy preferences prevent script loading and suppress later events', () 
 test('pageview filter rejects private routes and foreign origins even after navigation', () => {
   const { hook } = run();
   for (const url of ['https://getpurelabs.com/pay.html?invoice=123', 'https://other.example/shop', 'not-a-url']) assert.equal(hook({ type: 'pageview', url }), null);
-  assert.equal(hook({ type: 'pageview', url: 'https://getpurelabs.com/research-documentation.html?token=x' }).url, 'https://getpurelabs.com/research-documentation.html');
+  assert.equal(hook({ type: 'pageview', url: 'https://getpurelabs.com/research-documentation.html?token=x' }).url, 'https://getpurelabs.com/research-documentation');
 });
 
 test('local and guide pages load public analytics and repeated initialization does not duplicate it', () => {
@@ -77,7 +77,7 @@ test('GA4 is opt-in and never runs on account, payment, privacy, embedded or opt
 test('consented GA4 configures one clean canonical page view and leaves the merchant layer alone', () => {
   const storage = memoryStorage([[permissionKey, 'yes']]);
   const dataLayer = [{ event: 'merchant' }];
-  const result = run('/product/bpc-157.html', {
+  const result = run('/shop/research-peptides.html', {
     ga4: true,
     window: { localStorage: storage, dataLayer },
     location: { search: '?email=private@example.com&token=secret', hash: '#secret' },
@@ -94,9 +94,10 @@ test('consented GA4 configures one clean canonical page view and leaves the merc
   const [, destination, config] = configs[0];
   assert.equal(destination, 'G-TEST123');
   assert.equal(config.send_page_view, true);
-  assert.equal(config.page_location, 'https://getpurelabs.com/product/bpc-157');
+  assert.equal(config.page_location, 'https://getpurelabs.com/shop/research-peptides');
+  assert.equal(config.content_group, 'collection');
   assert.equal(config.page_referrer, '');
-  assert.equal(config.page_title, '/product/bpc-157');
+  assert.equal(config.page_title, '/shop/research-peptides');
   assert.equal(config.allow_google_signals, false);
   assert.equal(config.allow_ad_personalization_signals, false);
   assert.equal(result.ga4.some(command => command[0] === 'event' && command[1] === 'page_view'), false);
@@ -234,13 +235,35 @@ test('guide navigation events use only clean known public paths and do not dupli
   });
   const click = href => result.handlers.click({button:0,target:{closest:()=>({getAttribute:()=>href})}});
   click('/coas?email=private@example.test#secret');
+  click('/coas#sample-123');
   click('/product/bpc-157?variant=5mg');
+  click('/ca/product/bpc-157?size=10mg');
+  click('/research-tools/dilution#secret');
   for (const href of ['/account?token=secret', '/research-documentation/reading-a-coa#source-q7', 'https://other.example/coas', 'mailto:private@example.test']) click(href);
   const commands = Array.from(result.window.pureGA4Layer, entry => Array.from(entry));
   const events = commands.filter(entry => entry[0] === 'event');
-  assert.deepEqual(events.map(entry => [entry[1],entry[2].item_id]), [['select_content','/coas'],['select_content','/product/bpc-157']]);
-  assert.doesNotMatch(JSON.stringify(events), /private|secret|variant/);
+  assert.deepEqual(events.map(entry => [entry[1],entry[2].item_id]), [['select_content','/coas'],['select_content','/research-tools/dilution']]);
+  assert.doesNotMatch(JSON.stringify(events), /private|secret|variant|bpc-157|sample-123/);
   assert.equal(commands.filter(entry => entry[0] === 'config').length, 1);
   assert.equal(commands.filter(entry => entry[0] === 'event' && entry[1] === 'page_view').length, 0);
   assert.equal(run('/research-documentation/reading-a-coa', {ga4:true,window:result.window}).scripts.length,0);
+});
+
+test('both markets exclude specific product interest even with permission and a recognized public URL', () => {
+  for (const path of ['/product/bpc-157', '/ca/product/bpc-157']) {
+    const result = run(path, { ga4: true, window: { localStorage: memoryStorage([[permissionKey, 'yes']]) } });
+    assert.deepEqual(result.scripts, []);
+    assert.equal(result.ga4, undefined);
+    const { hook } = run('/shop');
+    assert.equal(hook({type:'pageview', url:'https://getpurelabs.com' + path + '?size=5mg'}), null);
+  }
+});
+test('hash or query transitions never multiply a public view or carry custom data', () => {
+  const { hook } = run('/');
+  const visit = path => hook({type:'pageview', url:'https://getpurelabs.com' + path, data:{sample:'private'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(visit('/#catalog'))), {type:'pageview',url:'https://getpurelabs.com/'});
+  assert.equal(visit('/?q=private#coas'), null);
+  assert.equal(visit('/index.html#subscribe'), null);
+  assert.equal(visit('/shop').url, 'https://getpurelabs.com/shop');
+  assert.equal(visit('/#catalog').url, 'https://getpurelabs.com/');
 });

@@ -1,5 +1,7 @@
 # Search measurement and owner actions
 
+The US-first change set adds an [aggregate measurement specification](aggregate-measurement.md) and [market and device inspection checklist](search-review.md). Historical figures and operating assumptions below describe the previously deployed release.
+
 ## Audited baseline
 
 The supplied December 10, 2026 Semrush snapshot for project **32327256** predates the storefront rebuild. Site Health was **97/100 across 100 crawled pages**. The rebuilt public site had 289 indexable sitemap entries at the start of this release. Different crawl scopes and different checking software prevent a like-for-like Site Health comparison.

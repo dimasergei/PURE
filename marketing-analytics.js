@@ -11,6 +11,16 @@
     const path = value.replace(/\.html$/, '').replace(/\/$/, '') || '/';
     return path === '/index' ? '/' : path;
   }
+  function measurablePath(path) {
+    // A public product record can still reveal a visitor's interest in a compound.
+    return publicPaths.has(path) && !/^\/(?:ca\/)?product\//.test(path);
+  }
+  function contentGroup(path) {
+    if (path.startsWith('/shop/') || path.startsWith('/collections/')) return 'collection';
+    if (path === '/coas' || path === '/research-documentation' || path.startsWith('/research-documentation/')) return 'documentation';
+    if (path.startsWith('/research-tools/')) return 'research_tool';
+    return '';
+  }
   function optedOut() {
     return navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   }
@@ -114,7 +124,7 @@
     });
   }
   const pagePath = canonicalPath(location.pathname);
-  if (location.origin !== 'https://getpurelabs.com' || !publicPaths.has(pagePath)) return;
+  if (location.origin !== 'https://getpurelabs.com' || !measurablePath(pagePath)) return;
   retireLegacyPreference();
   // Templates and the final publishing pass may both include this loader.
   // Initialize once so one visit never creates two page views or event handlers.
@@ -124,15 +134,16 @@
   if (googleAnalyticsId && isPrivacyPage && window.top === window) showAnalyticsPreference();
   if (optedOut()) return;
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  let lastView;
   window.va('beforeSend', function (event) {
     // No custom events, form contents, campaign identifiers or private pages.
     if (optedOut() || event.type !== 'pageview') return null;
     try {
       const url = new URL(event.url);
-      if (url.origin !== location.origin || !publicPaths.has(canonicalPath(url.pathname))) return null;
-      url.search = '';
-      url.hash = '';
-      return { ...event, url: url.toString() };
+      const path = canonicalPath(url.pathname);
+      if (url.origin !== location.origin || !measurablePath(path) || lastView === path) return null;
+      lastView = path;
+      return { type: 'pageview', url: url.origin + path };
     } catch (_) { return null; }
   });
   const script = document.createElement('script');
@@ -157,6 +168,7 @@
   gtag('config', googleAnalyticsId, {
     ...page,
     ...publicCampaignSource(),
+    ...(contentGroup(pagePath) ? { content_group: contentGroup(pagePath) } : {}),
     send_page_view: true,
     cookie_prefix: cookiePrefix,
     cookie_domain: 'getpurelabs.com',
@@ -177,14 +189,17 @@
     gtag('event', name, { ...page, ...values });
   }
   if (pagePath === '/research-documentation' || pagePath.startsWith('/research-documentation/')) {
+    const selected = new Set();
     window.addEventListener('click', event => {
-      if (event.button && event.button !== 0) return;
+      if (event.defaultPrevented || (event.button && event.button !== 0)) return;
       const link = event.target?.closest?.('a[href]');
       if (!link) return;
       try {
         const destination = new URL(link.getAttribute('href'), location.origin + pagePath);
         const destinationPath = canonicalPath(destination.pathname);
-        if (destination.origin !== location.origin || !publicPaths.has(destinationPath) || destinationPath === pagePath) return;
+        if (destination.origin !== location.origin || !measurablePath(destinationPath) || destinationPath === pagePath) return;
+        if (!contentGroup(destinationPath) || selected.has(destinationPath) || !analyticsAllowed()) return;
+        selected.add(destinationPath);
         recordPublicEvent('select_content', { content_type: 'documentation_navigation', item_id: destinationPath });
       } catch (_) { /* Non-HTTP or invalid links do not create analytics data. */ }
     });
