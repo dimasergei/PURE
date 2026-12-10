@@ -124,7 +124,7 @@ async def main(args):
                             try:
                                 result = await navigate(browser, profile, device, origin, path, args.interaction)
                             except Exception as exc:
-                                result = {"failure": type(exc).__name__}
+                                result = {"failure": type(exc).__name__, "detail": str(exc).splitlines()[0]}
                             rows[origin].append(dict(profile=profile, path=path, run=run, **result))
                             report = {"origin": origin, "interaction": args.interaction, "browser_versions": versions,
                                       "runs": rows[origin], "summary": summarize(rows[origin])}
