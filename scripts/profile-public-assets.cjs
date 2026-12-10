@@ -1,6 +1,7 @@
 'use strict';
 
 // Offline CSS/JS delivery measurement for complete, already-built releases.
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -27,6 +28,10 @@ function profilePublicAssets(directory) {
       const filename = path.resolve(out, '.' + decodeURIComponent(pathname));
       if (!filename.startsWith(out + path.sep)) throw Error('Asset outside release: ' + pathname);
       const bytes = fs.readFileSync(filename);
+      const fingerprint = /\.([a-f0-9]{16})\.(?:js|css)$/.exec(pathname);
+      if (fingerprint && !createHash('sha256').update(bytes).digest('hex').startsWith(fingerprint[1])) {
+        throw Error('Content hash differs from the published asset URL: ' + pathname);
+      }
       const gzip = zlib.gzipSync(bytes, {level:6});
       const brotli = zlib.brotliCompressSync(bytes, {params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5}});
       if (!bytes.equals(zlib.gunzipSync(gzip)) || !bytes.equals(zlib.brotliDecompressSync(brotli))) {
