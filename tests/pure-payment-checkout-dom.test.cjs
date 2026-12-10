@@ -433,6 +433,75 @@ test('a failed final CAD quote keeps bulk checkout editable without a nonexisten
 });
 
 
+test('only accepted, payable card orders matching the reviewed quote pass the shared check',()=>{
+ const f=fixture({nativeCard:true});
+ try{
+  const {verifyCardOrder}=f.w.DirectCheckout;
+  const method={...card,native_provider:'pure_gateway'},q={currency:'CAD',total_cents:10500,method_id:method.id};
+  const order={status:'accepted',...q},message=/Check your saved order before paying. No new card payment was requested/;
+  assert.doesNotThrow(()=>verifyCardOrder({status:'accepted'},q,method));
+  assert.doesNotThrow(()=>verifyCardOrder({...order,cancellation_status:null,cancellation_requested_at:null},q,method));
+  for(const changes of [
+   ...[undefined,'paid','processing','shipped','delivered','void','refunded','issued'].map(status=>({status})),
+   {replayed:true},{cancellation_status:'pending'},{cancellation_status:'review'},{cancellation_requested_at:'2026-12-10'},
+   {card_payment_unconfirmed:true},{manual_transfer:true},{request_only:true},{currency:'USD'},
+   {total_cents:10501},{total_cents:null},{method_id:'another-method'}
+  ])assert.throws(()=>verifyCardOrder({...order,...changes},q,method),message);
+  assert.throws(()=>verifyCardOrder(order,{...q,method_id:'another-method'},method),message);
+ }finally{f.dom.window.close();}
+});
+
+test('bulk and balance retain a held or completed saved order without trying a new card payment',async()=>{
+ for(const query of ['?bulk=1','?balance=1']){
+  const f=fixture({nativeCard:true,query,placeResult:(_body,_w,result)=>({...result,replayed:true,
+   ...(query==='?bulk=1'?{cancellation_status:'pending'}:{status:'paid'})})});
+  try{
+   await f.open();
+   const form=f.root.querySelector('form');
+   if(query==='?balance=1'){
+    form.querySelector('[data-step-next="0"]').click();form.querySelector('[data-step-next="1"]').click();
+   }
+   form.elements.research_use.checked=true;form.elements.consent.checked=true;
+   await form.onsubmit({preventDefault(){}});
+   if(query==='?balance=1')await f.root.querySelector('.dc-summary button').onclick();
+   assert.equal(f.requests.filter(r=>r.body.action==='place').length,1);
+   assert.equal(f.requests.some(r=>r.body.action==='pay'),false);
+   assert.match(f.root.querySelector('.dc-confirm-status').textContent,/No new card payment was requested/);
+   assert.ok(f.root.querySelector('.dc-confirm-status a[href^="/account/purchases?id="]'));
+   assert.ok(f.w.localStorage.getItem(query==='?bulk=1'?'ap-bulk-draft-v2':'pp-cart'));
+  }finally{f.dom.window.close();}
+ }
+});
+
+test('bulk and balance describe the selected card provider and disclose the PURE payment handoff before placement',async()=>{
+ for(const nativeCard of [true,false])for(const query of ['?bulk=1','?balance=1']){
+  const f=fixture({nativeCard,query});
+  try{
+   await f.open();
+   const form=f.root.querySelector('form');
+   const row=form.querySelector('[data-payment-kind=card]').closest('.dc-method').querySelector('[data-dc-method-description]');
+   function checkCopy(node){
+    if(nativeCard){
+     assert.match(node.textContent,/Get Pure Skin/);
+     assert.match(node.textContent,/PURE is the seller/);
+     assert.doesNotMatch(node.textContent,/card-to-crypto|conversion rate/i);
+    }else{
+     assert.match(node.textContent,/conversion rate/);
+     assert.doesNotMatch(node.textContent,/Get Pure Skin/);
+    }
+   }
+   checkCopy(row);
+   if(query==='?balance=1'){
+    form.querySelector('[data-step-next="0"]').click();form.querySelector('[data-step-next="1"]').click();
+    form.elements.research_use.checked=true;form.elements.consent.checked=true;
+    await form.onsubmit({preventDefault(){}});
+    checkCopy(f.root.querySelector('.dc-summary .dc-review-summary ~ .dc-note'));
+   }
+   assert.equal(f.requests.some(r=>r.body.action==='place'||r.body.action==='pay'),false);
+  }finally{f.dom.window.close();}
+ }
+});
+
 test('Canadian bulk card totals are charged in CAD and retain the verified rate through placement',async()=>{
  const f=fixture({nativeCard:true,country:'CA',displayCountry:'CA',query:'?bulk=1',shippingCad:true});
  try{

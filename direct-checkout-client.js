@@ -82,14 +82,28 @@
   const gas=count>1?'the gas token for your selected network':network.gas+' for gas';
   return 'Pay USDC directly '+destination+' with a compatible browser wallet. You need '+gas+'; verify the exact authorization before signing. Save an extra 5% on merchandise after any applied coupon. Shipping, tax and fees are excluded.';
  }
+ const cardPageNotice='PURE is the seller. The external Get Pure Skin payment page collects card payments for PURE orders. Check your order and total there before entering your card details.';
  function directPaymentRows(methods,bulk){
   return ['card',...(visitorCurrency()==='USD'||methods.some(usdNetwork)?['crypto']:[]),...(methods.some(item=>paymentKind(item)==='interac')?['interac']:[])].map(kind=>{
    const matching=methods.filter(item=>paymentKind(item)===kind),method=matching[0],isCrypto=kind==='crypto';
-   const copy=kind==='interac'?interacNote:kind==='card'?'Secure card-to-crypto checkout. The provider displays fees, conversion rate and final charge before you pay. Cards and digital wallets depend on country, device and eligibility.':directCryptoDescription(method,matching.length,bulk);
+   const copy=kind==='interac'?interacNote:isCrypto?directCryptoDescription(method,matching.length,bulk):
+    method?.native_provider==='pure_gateway'?cardPageNotice:
+    method?.native_provider==='rampex'?'Secure card-to-crypto checkout. The provider displays fees, conversion rate and final charge before you pay. Cards and digital wallets depend on country, device and eligibility.':
+    'Card payment is currently unavailable.';
    const picker=isCrypto&&matching.length>1?'<label data-dc-crypto-networks hidden>USDC network<select data-dc-crypto-network disabled></select></label>':'';
    const unavailable=bulk?'<small id="dc-'+kind+'-unavailable" data-dc-method-unavailable hidden>Unavailable for this destination.</small>':'';
    return '<label class="dc-method"><input type="radio" name="method_id" data-payment-kind="'+kind+'" value="'+esc(!isCrypto?method?.id||'':'')+'" '+(method?'':'disabled data-unavailable="true"')+(bulk?' aria-labelledby="dc-'+kind+'-label"':'')+' required><span><strong'+(bulk?' id="dc-'+kind+'-label"':'')+'>'+paymentLabel(kind)+'</strong><small data-dc-method-description'+(isCrypto?' data-dc-crypto-description':'')+(bulk?' id="dc-'+kind+'-description" hidden':'')+'>'+copy+'</small>'+unavailable+'</span></label>'+picker;
   }).join('');
+ }
+ function verifyCardOrder(result,q,method){
+  // Replays belong in saved orders, where an existing session can be resumed safely.
+  if(result?.status!=='accepted'||result.replayed||result.cancellation_status!=null||result.cancellation_requested_at!=null||
+   result.card_payment_unconfirmed||result.manual_transfer||result.request_only||
+   (result.currency!==undefined&&result.currency!==q.currency)||
+   (result.total_cents!==undefined&&result.total_cents!==q.total_cents)||
+   (result.method_id!==undefined&&result.method_id!==method.id)||
+   (q.method_id!==undefined&&q.method_id!==method.id))
+   throw Error('Check your saved order before paying. No new card payment was requested.');
  }
  function gatewayPaymentUrl(value,origin){
   let url;try{url=new URL(value);}catch{throw Error('The provider returned an invalid payment destination.');}
@@ -299,7 +313,10 @@
      if(!bulk){
       review.scrollIntoView({behavior:'auto',block:'nearest'});status.textContent=kind==='interac'?'Place your order to see the Interac payment details.':'Review the final total, then place your order.';
       place.type='button';place.className='ap-button';review.append(place);
-      if(kind==='card'){const note=node('p','The payment provider displays its fees, conversion rate and final charge before you pay. Identity verification and country or device restrictions may apply.');note.className='dc-note';review.append(note);}
+      if(kind==='card'&&q.total_cents>0){
+       const note=node('p',selected.native_provider==='pure_gateway'?cardPageNotice:'The payment provider displays its fees, conversion rate and final charge before you pay. Identity verification and country or device restrictions may apply.');
+       note.className='dc-note';review.append(note);
+      }
      }
      const placeOrder=async()=>{busy=true;place.disabled=true;button.disabled=true;for(const x of form.elements)x.disabled=true;status.textContent='Saving your order. Please wait…';
       let savedOrder;
@@ -318,6 +335,7 @@
         }
        }
        savedOrder=body.id;const result=await api(auth,{...body,action:'place',quote:q.quote});if(result.id!==savedOrder)throw Error('The saved order reference could not be verified.');
+       if(selected.native_provider==='pure_gateway'&&q.total_cents>0)verifyCardOrder(result,q,selected);
        if(kind==='crypto'&&(result.currency!=null&&result.currency!=='USD'||result.total_cents!=null&&result.total_cents!==q.total_cents||
           result.method_id!=null&&result.method_id!==selected.id||result.request_only===true||result.manual_transfer===true))
         throw Error('The saved order does not match the USDC quote. Check its status before trying again.');
@@ -509,5 +527,5 @@
  }
  async function balance(root,auth,path){return window.ReadinessUI.balance(root,auth,path);}
  async function overview(root,auth,user){return window.ReadinessUI.overview(root,auth,user);}
- window.DirectCheckout={visitorCurrency,expectedCurrency,currencyLabel,methodForVisit,api,checkout,orders,balance,overview,openHostedPayment,paymentKind,methodAvailable,gatewayPaymentUrl,usdcNetwork,usdcNetworkOptions,displayCurrency,displayMoney,paymentDisclosure,confirmationMoney};
+ window.DirectCheckout={visitorCurrency,expectedCurrency,currencyLabel,methodForVisit,api,checkout,orders,balance,overview,openHostedPayment,paymentKind,methodAvailable,gatewayPaymentUrl,usdcNetwork,usdcNetworkOptions,displayCurrency,displayMoney,paymentDisclosure,confirmationMoney,cardPageNotice,verifyCardOrder};
 })();

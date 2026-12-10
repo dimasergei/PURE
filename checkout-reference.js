@@ -559,7 +559,7 @@
     const network=key==='crypto'?usdcNetwork(method?.native_provider):null;
     const networkChoice=network&&eligible.length>1?'<label>USDC network<select data-nlx-crypto-network>'+usdcNetworkOptions(eligible,state.cryptoMethodId)+'</select></label>':'';
     const description=key==='interac'?'Pay by Interac e-Transfer. Your final total is shown before you place the order. Receiving details and your payment reference appear immediately afterward.':key==='card'&&method?.native_provider==='pure_gateway'
-     ? 'Pay securely by card on our encrypted payment page. Your order is confirmed once the payment clears.'
+     ? esc(window.DirectCheckout.cardPageNotice)
      : key==='card'
      ? 'Secure card-to-crypto checkout. The provider displays its fees, conversion rate and final charge before you pay. Available cards and digital wallets depend on your country, device and provider eligibility.'
      : networkChoice?'Pay native USDC from a compatible browser wallet. Use USDC and the gas token for your selected network.'
@@ -687,6 +687,8 @@
       const cohort=window.PureFunnel?.cohort();
       const result=await checkoutApi({...body,action:'place',quote:q.quote,...(cohort?{funnel_day:cohort}:{})});
       if(result?.id!==lastPlaced)throw Error('The saved order reference could not be verified.');
+      if(method.native_provider==='pure_gateway'&&q.total_cents>0)
+       window.DirectCheckout.verifyCardOrder(result,q,method);
       if(state.paymentKind==='crypto'&&(result.currency!=null&&result.currency!=='USD'||result.total_cents!=null&&result.total_cents!==q.total_cents||
         result.method_id!=null&&result.method_id!==method.id||result.request_only===true||result.manual_transfer===true))
        throw Error('The saved order does not match the USDC quote. Check its status before trying again.');
@@ -697,7 +699,14 @@
       else if(q.total_cents>0){
        note(state.paymentKind==='card'?'Opening secure card payment…':'Opening USDC wallet payment…');
        if(typeof window.DirectCheckout.openHostedPayment!=='function')throw Error('Open your saved order to continue payment.');
-       const payment=await window.DirectCheckout.openHostedPayment(auth,lastPlaced,q.total_cents,q.currency,method,{country:(state.billingData||state.shippingData||formatAddress()).country},guest);
+       let payment;
+       try{
+        payment=await window.DirectCheckout.openHostedPayment(auth,lastPlaced,q.total_cents,q.currency,method,{country:(state.billingData||state.shippingData||formatAddress()).country},guest);
+       }catch(cause){
+        if(method.native_provider==='pure_gateway'&&['AbortError','TypeError','TimeoutError'].includes(cause?.name))
+         throw Error('The connection was interrupted. Do not pay again. Check the saved order for payment or cancellation options.');
+        throw cause;
+       }
        destination=payment.paid?'/pay.html?invoice='+encodeURIComponent(lastPlaced)+(guest?'&guest=1':''):payment.url;
       }
       const current=snapshotCart().map(({id,size,qty})=>({id,size,qty}));
@@ -706,7 +715,8 @@
       location.assign(destination);
      }catch(error){
       if(lastPlaced){
-       note('Your order reference is '+lastPlaced+'. '+error.message+' Check its status before starting another order.',true);
+       const explanation=error?.message||'Check the saved order before continuing.';
+       note('Order reference '+lastPlaced+'. '+explanation+(state.paymentKind==='card'?'':' Check its status before starting another order.'),true);
        const link=el('a','nlx-view-order','CHECK SAVED ORDER');link.href=savedOrderPath(lastPlaced,state.paymentKind);status().append(document.createTextNode(' '),link);
       }else{
        onePayment=false;all('input,select,textarea,button',div).forEach(control=>control.disabled=false);

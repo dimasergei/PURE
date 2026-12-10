@@ -38,7 +38,7 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  if(initializeLocale){if(displayCountry)w.document.documentElement.dataset.pureDisplayCountry=displayCountry;w.eval(fs.readFileSync('locale.js','utf8'));}
  w.eval(fs.readFileSync('direct-checkout-client.js','utf8'));
  w.eval(fs.readFileSync('membership-checkout.js','utf8'));
- w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async(...args)=>{payments.push(args);return {paid:true};},api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id};throw Error('Unexpected checkout action');}};
+ w.DirectCheckout={...w.DirectCheckout,checkout:async()=>{},openHostedPayment:async(...args)=>{payments.push(args);return {paid:true};},api:async(_auth,body)=>{if(!body)return data;orderRequests.push(body);if(body.action==='quote')return {...quote(body),quote:'fixture-signed-quote'};if(body.action==='place')return {id:body.id,status:'accepted',currency:quote(body).currency,total_cents:quote(body).total_cents,manual_transfer:false};throw Error('Unexpected checkout action');}};
  if(legacyCoupon){w.localStorage.setItem('ap-checkout-coupon','BLACKFRIDAY10');w.localStorage.setItem('ap-cart-coupon','BOGO');}
  w.eval(fs.readFileSync(surface==='cart'?'cart-reference.js':'checkout-reference.js','utf8'));
  return {dom,w,root:w.document.querySelector('main'),requests,orderRequests,payments,auth,user,quote};
@@ -315,6 +315,32 @@ test('default and non-US checkout shows and confirms the same native Canadian ca
    assert.equal(f.orderRequests.filter(body=>body.action==='place').length,1);
    assert.equal(f.payments[0][2],quote.total_cents);assert.equal(f.payments[0][3],'CAD');
    assert.equal(f.orderRequests.find(body=>body.action==='place').fx_quote,quote.fx_quote);
+  }finally{f.dom.window.close();}
+ }
+});
+
+test('saved Canadian card orders require a matching accepted invoice and never repeat an uncertain handoff',async()=>{
+ for(const change of [{status:'void',replayed:true},{status:'paid',replayed:true},{cancellation_status:'pending'},{currency:'USD'},{total_cents:1},{disconnect:true}]){
+  const f=fixture('checkout',{displayCountry:'CA',nativeCad:true});
+  try{
+   const route=f.w.DirectCheckout, api=route.api;
+   route.api=async(auth,body,...rest)=>{
+    const reply=await api(auth,body,...rest);
+    return body?.action==='place'?{...reply,...change}:reply;
+   };
+   if(change.disconnect)route.openHostedPayment=async()=>{f.payments.push('attempt');throw new TypeError('private connection details');};
+   await route.checkout(f.root,f.auth,f.user);await tick();
+   f.root.querySelector('[data-nlx-next]').click();f.root.querySelector('[data-nlx-next]').click();await tick();
+   assert.match(f.root.querySelector('.nlx-payment-choice-body').textContent,/PURE is the seller.*Get Pure Skin/);
+   for(const name of ['ruo','responsibility']){const input=f.root.querySelector('[name='+name+']');input.checked=true;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));}
+   const submit=f.root.querySelector('[data-nlx-place]');submit.click();await tick();submit.click();await tick();
+   assert.equal(f.orderRequests.filter(body=>body.action==='place').length,1);
+   assert.equal(f.payments.length,change.disconnect?1:0);
+   assert.equal(submit.disabled,true);
+   assert.ok(f.root.querySelector('a[href^="/account/purchases?id="]'));
+   const message=f.root.querySelector('[data-nlx-status]').textContent;
+   assert.match(message,change.disconnect?/Do not pay again/:/Check your saved order/);
+   assert.doesNotMatch(message,/private connection details|TypeError/);
   }finally{f.dom.window.close();}
  }
 });

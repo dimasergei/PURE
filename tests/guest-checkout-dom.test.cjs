@@ -199,7 +199,7 @@ test('Canadian guests place a network-specific USD order without card collection
  assert.equal(handoff[2],6885);assert.equal(handoff[3],'USD');assert.equal(handoff[4].id,'base');assert.equal(handoff[6],true);
 });
 
-async function guestCardPage(t,{invoice={},attempts,post,refresh,search=''}={}){
+async function guestCardPage(t,{invoice={},attempts,post,refresh,search='',timers}={}){
  const id='80000000-0000-4000-8000-000000000005',w=fixture(t,'/pay.html?invoice='+id+'&guest=1'+search,read('pay.html'));
  const data={
   invoice:{id,order_number:'P00001043',kind:'goods',guest:true,status:'accepted',currency:'CAD',amount_cents:10080,expires_at:'2099-01-01',can_request_card_hold:true,...invoice},
@@ -208,6 +208,10 @@ async function guestCardPage(t,{invoice={},attempts,post,refresh,search=''}={}){
   attempts:attempts||[{operation:'sale',state:'unknown',redirect_url:null,error_code:'pure_gateway_session_uncertain'}]
  };
  const requests=[],find=id=>w.document.getElementById(id);
+ if(timers){
+  w.setInterval=callback=>{timers.add(callback);return callback;};
+  w.clearInterval=callback=>timers.delete(callback);
+ }
  w.fetch=async(url,init)=>{
   const body=init.body&&JSON.parse(init.body);
   requests.push({url,init,body});
@@ -218,6 +222,85 @@ async function guestCardPage(t,{invoice={},attempts,post,refresh,search=''}={}){
  w.eval(read('native-pay.js'));await settle();
  return {id,w,requests,status:find('native-status'),button:()=>find('native-request-cancellation'),refresh:find('native-refresh'),form:find('native-form'),pay:find('native-crypto'),reference:find('native-reference')};
 }
+
+test('an ambiguous saved card request stays locked through stale and failed reads, then offers the eligible hold',async t=>{
+ for(const post of [
+  ()=>{throw Error('connection lost');},
+  ()=>response({error:'provider error'},503),
+  ()=>response(null),
+  ()=>response({state:'redirected',redirect_url:'https://wrong.example.test/pay?pi=pi_fixture1234'}),
+  ()=>response({state:'unknown'})
+ ]){
+  const timers=new Set();
+  let state='stale';
+  const f=await guestCardPage(t,{
+   invoice:{can_request_card_hold:false},attempts:[],timers,post,
+   refresh:data=>state==='outage'?response({error:'status unavailable'},503):state==='stale'?response(data):response({
+    ...data,invoice:{...data.invoice,can_request_card_hold:true},
+    attempts:[{operation:'sale',state:'unknown',redirect_url:null,error_code:'pure_gateway_session_uncertain'}]
+   })
+  });
+  assert.equal(f.form.hidden,false);
+  assert.match(f.status.textContent,/PURE is the seller.*Get Pure Skin/);
+  f.pay.click();f.pay.click();await settle();
+  assert.equal(f.requests[1].body.crypto_conversion_consent,false);
+  assert.equal(f.requests[1].body.redirect_notice_ack,true);
+  assert.equal(f.form.hidden,true);assert.match(f.status.textContent,/Do not pay again/);
+  assert.equal(f.button(),null);assert.equal(timers.size,1);
+  f.pay.click();f.refresh.click();await settle();
+  assert.equal(f.form.hidden,true);assert.match(f.status.textContent,/Do not pay again/);
+  state='outage';f.refresh.click();await settle();
+  assert.equal(f.form.hidden,true);assert.match(f.status.textContent,/Do not pay again/);
+  state='eligible';await [...timers][0]();await settle();
+  assert.equal(f.button().textContent,'Request cancellation');assert.equal(timers.size,0);
+  assert.equal(f.form.hidden,true);f.pay.click();await settle();
+  assert.equal(f.requests.filter(r=>r.init.method==='POST').length,1);
+ }
+});
+
+test('a definitive card decline leaves an explicit retry available and starts no polling',async t=>{
+ const timers=new Set();
+ const f=await guestCardPage(t,{invoice:{can_request_card_hold:false},attempts:[],timers,post:()=>response({state:'declined'})});
+ f.pay.click();await settle();
+ assert.equal(f.form.hidden,false);assert.match(f.status.textContent,/card was declined/);
+ assert.equal(timers.size,0);assert.equal(f.requests.filter(r=>r.init.method==='POST').length,1);
+});
+
+test('guest review and timestamp-only holds block both a stale payment link and return confirmation',async t=>{
+ for(const hold of [{cancellation_status:'review'},{cancellation_requested_at:'2026-12-10T09:00:00Z'}]){
+  const f=await guestCardPage(t,{
+   invoice:hold,search:'&payment_intent=untrusted',
+   attempts:[{state:'redirected',operation:'sale',redirect_url:card.gateway_origin+'/pay?pi=pi_fixture1234'}],
+   refresh:data=>response({...data,invoice:{...data.invoice,...Object.fromEntries(Object.keys(hold).map(k=>[k,null]))}})
+  });
+  assert.equal(f.form.hidden,true);assert.equal(f.status.querySelector('a'),null);
+  assert.match(f.status.textContent,/on hold.*Do not send payment/);
+  if(hold.cancellation_status==='review')assert.match(f.status.textContent,/payment review/);
+  f.refresh.click();await settle();f.pay.click();await settle();
+  assert.equal(f.form.hidden,true);assert.equal(f.status.querySelector('a'),null);
+  assert.deepEqual(f.requests.map(r=>r.init.method),['GET','GET']);
+ }
+});
+
+test('signed-in saved card page blocks a reviewed order even when the gateway reports ready',async t=>{
+ const id='80000000-0000-4000-8000-000000000006',w=fixture(t,'/pay.html?invoice='+id,read('pay.html'));
+ const requests=[];
+ w.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}})};
+ w.fetch=async(url,init)=>{
+  requests.push(init.method||'GET');
+  if(url==='/api/customer-config')return response({supabaseUrl:'fixture',anonKey:'fixture'});
+  return response({
+   invoice:{id,status:'accepted',kind:'goods',currency:'CAD',amount_cents:10080,cancellation_status:'review',expires_at:'2099-01-01'},
+   gateway:{provider:'pure_gateway',origin:card.gateway_origin,ready:true,countries:['CA']},attempts:[],
+   customer:{name:'Test Customer',address:{country:'CA'}}
+  });
+ };
+ w.eval(read('native-pay.js'));await settle();
+ assert.match(w.document.getElementById('native-status').textContent,/on hold for payment review.*Do not send payment/);
+ assert.equal(w.document.getElementById('native-form').hidden,true);
+ w.document.getElementById('native-crypto').click();await settle();
+ assert.deepEqual(requests,['GET','GET']);
+});
 
 test('eligible guest can confirm an unpaid order hold once, refresh safely and see final cancellation',async t=>{
  let done,stage='stale';
