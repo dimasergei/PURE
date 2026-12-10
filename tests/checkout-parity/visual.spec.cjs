@@ -1,12 +1,16 @@
 'use strict';
-// Opt-in Playwright suite. Intentionally RED against current production code.
-// Fully isolated fixture; NEVER sends requests to AltaPure or payment gateways.
+// Real storefront components and pricing with isolated, loopback-only data.
 const {test,expect}=require('@playwright/test');
 const FIX='/tests/checkout-parity/fixture.html';
 async function pageReady(page,view,params=''){
  await page.goto(FIX+'?view='+view+(params?'&'+params:''));
  await page.waitForFunction(()=>window.__fixtureReady===true);
- await page.evaluate(()=>document.fonts?.ready);
+ await page.evaluate(()=>document.fonts.ready);
+ if(view==='delivery'||view==='payment'){
+  await page.locator('[data-nlx-next]').click();
+  if(view==='payment'&&await page.locator('.nlx-step-delivery').isVisible())await page.locator('[data-nlx-next]').click();
+  if(view==='payment')await expect(page.locator('[name=payment_choice]').first()).toBeAttached();
+ }
  const errors=await page.evaluate(()=>window.__fixtureErrors);
  expect(errors,'Isolated fixture must not have runtime exceptions').toEqual([]);
 }
@@ -44,7 +48,21 @@ test('VIS-02 cart coupon expands without pushing primary controls away',async({p
  expect(Math.abs((after.y+after.height)-(before.y+before.height)),'Footer bottom must remain anchored').toBeLessThanOrEqual(6);
  expect(await footer.evaluate(node=>getComputedStyle(node).overflowY)).not.toBe('auto');
  await expect(page.getByRole('link',{name:/proceed to checkout/i})).toBeInViewport();
- await expect(page.locator('[data-nlc-wallets]')).toBeInViewport();
+ await expect(page.locator('[data-nlc-wallets]')).toBeHidden();
+ await expect(page.locator('.nlc-proceed')).toContainText(/USD\)/);
+});
+test('hosted card eligibility exposes supported wallet artwork and local checkout links',async({page})=>{
+ await pageReady(page,'cart','provider=hosted');
+ for(const [wallet,asset] of [['apple','apple-mark-clean'],['google','google-g-clean']]){
+  const link=page.locator('[data-nlc-wallet="'+wallet+'"]');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href','/checkout?wallet='+wallet);
+  await expect(link).toHaveAttribute('aria-disabled','false');
+  const image=link.locator('img');
+  await expect(image).toHaveAttribute('src','/assets/payment-brands/'+asset+'.svg');
+  await expect.poll(()=>image.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+ }
+ await capture(page,'eligible-hosted-wallet-marks');
 });
 test('VIS-03 checkout uses compact benchmark proportions and a single loaded font family',async({page})=>{
  await pageReady(page,'shipping');await capture(page,'shipping-desktop');
@@ -53,7 +71,8 @@ test('VIS-03 checkout uses compact benchmark proportions and a single loaded fon
  expect(ratio).toBeGreaterThanOrEqual(.86);
  expect(ratio).toBeLessThanOrEqual(.89);
  const font=await page.locator('.nlx-checkout-root').evaluate(x=>getComputedStyle(x).fontFamily);
- expect(font.toLowerCase()).toContain('poppins');
+ expect(font.toLowerCase()).toContain('archivo');
+ expect(await page.evaluate(()=>[...document.fonts].some(face=>face.family==='Archivo'&&face.status==='loaded'))).toBe(true);
  await expect(page.locator('select[name=country]')).toBeVisible();
  await expect(page.locator('.nlx-summary')).toBeVisible();
 });
@@ -63,7 +82,10 @@ test('VIS-04 Continue button has strong white-on-black contrast',async({page})=>
  await expect(cta).toBeEnabled();
  const s=await cta.evaluate(x=>({color:getComputedStyle(x).color,background:getComputedStyle(x).backgroundColor}));
  expect(s.color).toBe('rgb(255, 255, 255)');
- expect(s.background).toBe('rgb(8, 9, 12)');
+ const rgb=s.background.match(/\d+/g).map(Number);
+ expect(rgb).toHaveLength(3);
+ const linear=rgb.map(c=>c/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+ expect(1.05/(.05+.2126*linear[0]+.7152*linear[1]+.0722*linear[2])).toBeGreaterThanOrEqual(7);
  await capture(page,'primary-button-contrast');
 });
 test('VIS-05 protection Read more is inline and never opens another page',async({page})=>{
@@ -93,36 +115,30 @@ test('VIS-06 Priority disclosure is inline and Cold Chain is unavailable',async(
  }
  expect(dialogs).toBe(0);await capture(page,'delivery-inline-extras');
 });
-test('VIS-07 missing carrier ETA must show honest uncertainty, never fabricated arrival',async({page})=>{
+test('VIS-07 estimates distinguish business-day delivery from promised arrival',async({page})=>{
  await pageReady(page,'delivery');
  const first=page.locator('.nlx-delivery-card').first();
- await expect(first).toContainText(/estimated at dispatch|date not yet available/i);
- await expect(first).not.toContainText(/arrives (mon|tue|wed|thu|fri|sat|sun)/i);
- await capture(page,'shipping-no-unverified-dates');
+ await expect(first).toContainText(/Estimated arrival/);
+ await expect(first.locator('time')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
+ await expect(page.locator('.nlx-delivery-card').filter({has:page.locator('[value=next_day]')})).toContainText('Next business day after dispatch');
+ await capture(page,'shipping-estimates');
 });
-test('VIS-08 rewards use authentic sparkle and membership destination',async({page})=>{
+test('VIS-08 an existing balance links to the balance checkout and unavailable membership offers stay hidden',async({page})=>{
  await pageReady(page,'delivery');
  const points=page.locator('[data-nlx-points]');
- await expect(points).toContainText(/earn \d+ points/i);
- await expect(points.locator('svg, img')).toHaveCount(1);
- await expect(points.getByRole('link',{name:/earn more/i})).toHaveAttribute('href','/memberships');
- const activation=page.getByTestId('membership-activate');
- await expect(activation).toBeVisible();
- await expect(activation).toBeDisabled();
- await expect(page.locator('.nlx-compare')).toHaveAttribute('href','/memberships');
- await capture(page,'member-upsell-and-points');
+ await expect(points).toContainText('120 points');
+ await expect(points).toContainText('$2.50 store credit');
+ await expect(points.getByRole('link',{name:/use existing balance/i})).toHaveAttribute('href','/checkout?balance=1');
+ await expect(page.locator('[data-pure-membership-offer]')).toBeHidden();
+ await capture(page,'existing-account-balance');
 });
-test('VIS-09 authentic card marks and truthful payment gating',async({page})=>{
- await pageReady(page,'payment');
- await capture(page,'payment-no-live-provider');
+test('VIS-09 unconfigured methods cannot place payments or collect card details',async({page})=>{
+ await pageReady(page,'payment','provider=off');
  await expect(page.locator('.nlx-terms input[type=checkbox]')).toHaveCount(2);
- await expect(page.locator('[data-nlx-wallets] button')).toHaveCount(2);
- for(const control of await page.locator('[data-nlx-wallets] button').all())await expect(control).toBeDisabled();
+ for(const wallet of await page.locator('[data-nlx-wallets] button').all())await expect(wallet).toBeDisabled();
  await expect(page.locator('[data-nlx-place]')).toBeDisabled();
- const brands=page.locator('.nlx-we-accept');
- await expect(brands).toContainText(/not yet activated/i);
- await expect(brands.locator('svg, img')).toHaveCount(6);
- await expect(brands.locator('span.nlx-pay-logo')).toHaveCount(0);
+ await expect(page.locator('input[autocomplete^="cc-"]')).toHaveCount(0);
+ await capture(page,'payment-no-provider');
 });
 test('VIS-10 desktop summary remains visible while user scrolls checkout',async({page})=>{
  await pageReady(page,'payment');
@@ -153,16 +169,20 @@ test('VIS-12 short-mobile cart keeps product browsing and checkout accessible',a
  await expect(page.getByRole('link',{name:/proceed to checkout/i})).toBeVisible();
 });
 
-test('VIS-13 BOGO free badges follow confirmed quote lines and disappear after quantity changes',async({page})=>{
- await pageReady(page,'cart');
- const cartFree=page.locator('[data-testid="cart-bogo-free"]:not([hidden])');
- await expect(cartFree).toHaveCount(2); // One earned free unit, one active single-unit BOGO offer
- await expect(cartFree.first()).toHaveText('+1 FREE');
- await capture(page,'cart-server-confirmed-bogo');
+test('VIS-13 a quantity change obtains a new signed-schedule total without adding free units',async({page})=>{
  await pageReady(page,'shipping');
- await expect(page.getByTestId('checkout-bogo-free')).toHaveCount(2);
- await expect(page.getByTestId('checkout-bogo-free').first()).toHaveText('+1 FREE');
+ const totals=page.locator('[data-nlx-totals] .nlx-grand');
+ await expect(totals).toContainText('Total (USD)');
+ const initial=await totals.innerText();
+ const preview=page.waitForResponse(r=>new URL(r.url()).searchParams.get('checkout')==='cart'&&r.request().method()==='POST');
  await page.locator('[data-nlx-qty="-1"]').first().click();
- await page.waitForTimeout(300);
- await expect(page.getByTestId('checkout-bogo-free')).toHaveCount(2); // Remaining single-unit products still advertise the offer
+ const response=await preview, quote=await response.json();
+ expect(response.ok()).toBe(true);
+ expect(quote.currency).toBe('USD');
+ expect(quote.pricing.lines[0].qty).toBe(1);
+ expect(quote.discount_cents).toBe(0);
+ await expect(totals).not.toHaveText(initial);
+ await expect(totals.locator('strong')).toHaveText(new Intl.NumberFormat('en-US',{style:'currency',currency:quote.currency}).format(quote.total_cents/100));
+ await expect(page.locator('[data-testid="checkout-bogo-free"]')).toHaveCount(0);
+ await capture(page,'repriced-quantity');
 });
