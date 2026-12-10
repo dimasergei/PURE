@@ -198,3 +198,101 @@ test('Canadian guests place a network-specific USD order without card collection
  assert.equal(requests.at(-1).body.quote,'signed-wallet-quote');
  assert.equal(handoff[2],6885);assert.equal(handoff[3],'USD');assert.equal(handoff[4].id,'base');assert.equal(handoff[6],true);
 });
+
+async function guestCardPage(t,{invoice={},attempts,post,refresh,search=''}={}){
+ const id='80000000-0000-4000-8000-000000000005',w=fixture(t,'/pay.html?invoice='+id+'&guest=1'+search,read('pay.html'));
+ const data={
+  invoice:{id,order_number:'P00001043',kind:'goods',guest:true,status:'accepted',currency:'CAD',amount_cents:10080,expires_at:'2099-01-01',can_request_card_hold:true,...invoice},
+  gateway:{provider:'pure_gateway',origin:card.gateway_origin,ready:true,countries:['CA']},
+  customer:{name:'Test Guest',address:{country:'CA'}},
+  attempts:attempts||[{operation:'sale',state:'unknown',redirect_url:null,error_code:'pure_gateway_session_uncertain'}]
+ };
+ const requests=[],find=id=>w.document.getElementById(id);
+ w.fetch=async(url,init)=>{
+  const body=init.body&&JSON.parse(init.body);
+  requests.push({url,init,body});
+  if(body)return post?post(id):response({id,status:'accepted',cancellation_status:'pending'});
+  if(requests.length>1&&refresh)return refresh(data);
+  return response(data);
+ };
+ w.eval(read('native-pay.js'));await settle();
+ return {id,w,requests,status:find('native-status'),button:()=>find('native-request-cancellation'),refresh:find('native-refresh'),form:find('native-form'),pay:find('native-crypto'),reference:find('native-reference')};
+}
+
+test('eligible guest can confirm an unpaid order hold once, refresh safely and see final cancellation',async t=>{
+ let done,stage='stale';
+ const f=await guestCardPage(t,{
+  search:'&payment_intent=untrusted',
+  post:id=>new Promise(resolve=>{done=()=>resolve(response({id,status:'accepted',cancellation_status:'pending'}));}),
+  refresh:data=>response(stage==='stale'?data:{...data,invoice:{...data.invoice,status:'void',can_request_card_hold:false,cancellation_status:'pending'}})
+ });
+ const initial=f.w.location.href,button=f.button();
+ assert.equal(button.textContent,'Request cancellation');
+ assert.equal(f.form.hidden,true);assert.equal(f.status.querySelector('a'),null);
+ let prompt;
+ f.w.confirm=message=>{prompt=message;return false;};
+ button.click();await settle();
+ assert.match(prompt,/P00001043.*not sent any payment.*on hold.*not final/);
+ assert.equal(f.requests.length,1);
+ f.w.confirm=()=>true;
+ button.click();button.click();f.refresh.click();f.pay.click();
+ assert.equal(button.disabled,true);assert.equal(f.refresh.disabled,true);
+ assert.equal(f.requests.length,2);
+ assert.deepEqual(f.requests[1].body,{action:'guest_card_hold',invoice_id:f.id,no_payment_sent:true});
+ done();await settle();
+ assert.equal(f.button(),null);
+ assert.match(f.status.textContent,/Cancellation requested.*on hold.*not final.*Do not send payment/);
+ assert.match(f.reference.textContent,/Cancellation pending/);
+ assert.equal(f.refresh.disabled,false);
+ assert.equal(f.form.hidden,true);assert.equal(f.status.querySelector('a'),null);
+ stage='final';f.refresh.click();f.refresh.click();await settle();
+ assert.match(f.status.textContent,/Order status: Canceled/);
+ assert.equal(f.button(),null);assert.equal(f.form.hidden,true);
+ assert.equal(f.w.location.href,initial);
+ assert.deepEqual(f.requests.map(x=>x.init.method),['GET','POST','GET','GET']);
+ for(const {url,init} of f.requests){
+  assert.equal(url,'/api/checkout?native=customer&invoice='+f.id);
+  assert.equal(init.credentials,'same-origin');assert.equal(init.headers.Authorization,undefined);
+ }
+});
+
+test('guest holds require exact eligibility, and pending holds never reopen a payment session',async t=>{
+ for(const options of [
+  {invoice:{can_request_card_hold:false}},
+  {invoice:{can_request_card_hold:'true'}},
+  {invoice:{kind:'membership'}},
+  {invoice:{status:'paid'}},
+  {invoice:{cancellation_status:'pending'},search:'&payment_intent=untrusted',attempts:[{state:'redirected',operation:'sale',redirect_url:card.gateway_origin+'/pay?pi=pi_fixture1234'}]},
+  {invoice:{can_request_card_hold:false},attempts:[]}
+ ]){
+  const f=await guestCardPage(t,options);
+  assert.equal(f.button(),null);assert.equal(f.status.querySelector('a'),null);
+  if(options.attempts?.length===0){
+   assert.equal(f.form.hidden,false);assert.match(f.status.textContent,/Pay securely by card/);
+  }else assert.equal(f.form.hidden,true);
+  if(options.invoice.cancellation_status)assert.match(f.status.textContent,/on hold/);
+  assert.deepEqual(f.requests.map(r=>r.init.method),['GET']);
+ }
+});
+
+test('guest hold request fails closed for a rejected or mismatched response',async t=>{
+ for(const post of [()=>response({error:'Not authorized'},403),()=>response({id:'different',status:'accepted',cancellation_status:'pending'}),id=>response({id,status:'void'})]){
+  const f=await guestCardPage(t,{post});
+  f.w.confirm=()=>true;
+  f.button().click();await settle();f.pay.click();
+  assert.match(f.status.textContent,/could not verify.*Do not send payment/);
+  assert.equal(f.form.hidden,true);assert.equal(f.button(),null);assert.equal(f.refresh.disabled,false);
+  assert.deepEqual(f.requests.map(r=>r.init.method),['GET','POST']);
+ }
+});
+
+test('a confirmed guest hold remains visible if the status check is unavailable',async t=>{
+ const f=await guestCardPage(t,{refresh:()=>response({error:'Unavailable'},503)});
+ f.w.confirm=()=>true;
+ f.button().click();await settle();
+ assert.match(f.status.textContent,/Cancellation requested.*on hold/);
+ assert.equal(f.button(),null);assert.equal(f.form.hidden,true);assert.equal(f.refresh.disabled,false);
+ f.refresh.click();await settle();
+ assert.match(f.status.textContent,/Cancellation requested.*Do not send payment/);
+ assert.deepEqual(f.requests.map(r=>r.init.method),['GET','POST','GET','GET']);
+});

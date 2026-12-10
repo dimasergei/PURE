@@ -320,3 +320,23 @@ test('an uncertain card cancellation shows a hold and never implies a refund or 
  assert.doesNotMatch(ctx.w.document.querySelector('dialog').textContent,/wallet authorization|order canceled/i);
  assert.equal(ctx.button('Issue full card refund'),undefined);
 });
+
+test('unknown card links warn the owner and offer a confirmed cancellation request only',async t=>{
+ const f=fixture('accepted',{card_gateway:true,card_reversals:true,card_attempt:{state:'unknown',error_code:'pure_gateway_session_uncertain'}});
+ const ctx=await setup(t,f,()=>{
+  f.detail.order.cancellation_status='pending';
+  return {status:'accepted',cancellation_status:'pending',payment_state:'cancellation_pending'};
+ });
+ const dialog=ctx.w.document.querySelector('dialog');
+ assert.match(dialog.textContent,/Do not collect a second payment/);
+ assert.equal(ctx.button('Issue full card refund'),undefined);
+ assert.equal(ctx.button('Cancel unpaid order'),undefined);
+ ctx.w.confirm=()=>false;
+ await ctx.button('Request cancellation').onclick();
+ assert.deepEqual(ctx.writes(),[]);
+ ctx.w.confirm=message=>/placed on hold for review/.test(message);
+ await ctx.button('Request cancellation').onclick();
+ assert.deepEqual(ctx.writes(),[{action:'cancel_order',id,confirm_unpaid:true}]);
+ assert.ok(ctx.button('Check cancellation'));
+ assert.doesNotMatch(dialog.textContent,/order canceled/i);
+});

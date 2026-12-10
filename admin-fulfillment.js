@@ -773,13 +773,16 @@ function cardActions(pay,row,data){
   session.notice(statusMessages[status]||'Payment record refreshed.');
  };
  const testPayment=attempt?.state==='review'&&attempt.error_code==='pure_gateway_test_payment';
+ const uncertain=order.status==='accepted'&&attempt?.state==='unknown'&&attempt.error_code==='pure_gateway_session_uncertain';
+ if(uncertain&&!order.cancellation_status)
+  pay.append(el('p','The card page did not return a payment reference. Do not collect a second payment or ship this order. Request cancellation to hold it for review.','uc-hint'));
  if(testPayment)
   pay.append(el('p','Stripe previously verified this as a test payment. You can close the test order here; no live refund is needed.','uc-hint'));
  if(attempt&&['accepted','paid','processing','shipped','delivered'].includes(order.status))
   pay.append(btn('Sync Stripe status',()=>run({action:'reconcile_card_order',id,version})));
  const pending=order.cancellation_status==='pending';
- if(order.status==='accepted')pay.append(btn(pending?'Check cancellation':testPayment?'Cancel test order':'Cancel unpaid order',async()=>{
-  if(!pending&&!window.confirm(testPayment?`Cancel test order ${ref(row)}? No live payment or refund will be recorded.`:`Cancel ${ref(row)}? Stripe will be checked automatically before its unpaid payment is closed.`))return;
+ if(order.status==='accepted')pay.append(btn(pending?'Check cancellation':uncertain?'Request cancellation':testPayment?'Cancel test order':'Cancel unpaid order',async()=>{
+  if(!pending&&!window.confirm(uncertain?`Request cancellation for ${ref(row)}? If payment cannot be verified, this order will be placed on hold for review.`:testPayment?`Cancel test order ${ref(row)}? No live payment or refund will be recorded.`:`Cancel ${ref(row)}? Stripe will be checked automatically before its unpaid payment is closed.`))return;
   await run({action:'cancel_order',id,confirm_unpaid:true});
  },'uc-danger'));
  if(['paid','processing','shipped','delivered'].includes(order.status)&&order.total_cents>0&&attempt)

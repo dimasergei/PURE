@@ -615,3 +615,18 @@ test('a failed hold never indicates that the order was canceled or that a reques
   await assert.rejects(cancel(db,reversalOrder,{customerId:reversalOrder.customer_id,env:reversalsEnv,fetchImpl:reply(lookupFacts(null))}),/could not be confirmed/);
  }
 });
+
+test('missing lookup reports an unavailable service to the owner without recording an outcome',async()=>{
+ const db=reversalDb({attempts:[{...attempt,provider_session_id:null,redirect_url:null,state:'unknown',error_code:'pure_gateway_session_uncertain'}]});
+ let reads=0;
+ const outcome=await require('../lib/unified-admin-actions').execute(db,{action:'reconcile_card_order',version:reversalOrder.version,id:invoice.id},{
+  env:reversalsEnv,fetchImpl:async url=>{
+   reads++;assert.equal(url,'https://pay.example.test/api/payments/lookup');
+   return new Response('missing',{status:404});
+  }
+ });
+ assert.equal(reads,1);assert.equal(outcome.status,503);
+ assert.match(outcome.error,/lookup is unavailable.*Payment is unconfirmed/);
+ assert.doesNotMatch(outcome.error,/No matching payment/);
+ assert.deepEqual(db.calls,[]);
+});

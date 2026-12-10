@@ -114,7 +114,7 @@
   if(!response.ok)throw Error(payment.error||'The provider could not confirm a payment link. Check your saved order before retrying.');
   if(payment.state==='paid')return{paid:true};
   if(method.native_provider==='pure_gateway'&&payment.state==='unknown')
-   throw Error(guest?'The card page did not open. Do not pay again. Contact support@getpurelabs.com with your order reference.':'The card page did not open. Do not pay again. Open your saved order to check its status or request cancellation.');
+   throw Error('The card page did not open. Do not pay again. Open your saved order to check its status or request cancellation.'+(guest?' For help, contact support@getpurelabs.com with your order reference.':''));
   if(payment.state!=='redirected'||!payment.redirect_url)throw Error('The payment link needs review. No second payment link will be created automatically.');
   if(method.native_provider==='pure_gateway')return{url:gatewayPaymentUrl(payment.redirect_url,method.gateway_origin)};
   let url;try{url=new URL(payment.redirect_url);}catch{throw Error('The provider returned an invalid payment destination.');}
@@ -402,7 +402,8 @@
   const compact=id=>'AP'+String(id||'').replace(/-/g,'').slice(0,10).toUpperCase();
   const state=s=>({accepted:'Awaiting payment',paid:'Paid',processing:'Processing',shipped:'Shipped',delivered:'Delivered',refunded:'Refunded',void:'Canceled',issued:'Payment pending',requested:'Under review'}[s]||String(s||'Pending'));
   const isInterac=r=>r.request_data?.preferred_payment?.provider_key==='interac'||r.payment_snapshot?.kind==='interac';
-  const orderState=r=>r.cancellation_status==='pending'?'Cancellation pending':r.cancellation_status==='review'?'Cancellation needs payment review':isInterac(r)?({requested:'Order under review',issued:'Order total ready',accepted:'Awaiting Interac payment'}[r.status]||state(r.status)):state(r.status);
+  const unconfirmedCard=r=>r.status==='accepted'&&!r.cancellation_status&&r.card_payment_unconfirmed===true;
+  const orderState=r=>r.cancellation_status==='pending'?'Cancellation pending':r.cancellation_status==='review'?'Cancellation needs payment review':unconfirmedCard(r)?'Card payment unconfirmed':isInterac(r)?({requested:'Order under review',issued:'Order total ready',accepted:'Awaiting Interac payment'}[r.status]||state(r.status)):state(r.status);
   function interacDetails(r){
    const box=node('section');box.className='dc-interac-invoice';box.setAttribute('aria-label','Interac payment');
    if(r.status==='requested'){
@@ -473,7 +474,7 @@
     if(reports)card.append(reports);
     const detail=node('div');detail.className='dc-clean-meta';detail.append(node('span','Payment: '+orderState(r)));
     if(r.tracking_number)detail.append(node('span','Tracking: '+r.tracking_carrier+' '+r.tracking_number));
-    if(r.status==='accepted'&&!r.cancellation_status)detail.append(node('span','Payment required before fulfillment'));
+    if(r.status==='accepted'&&!r.cancellation_status&&!unconfirmedCard(r))detail.append(node('span','Payment required before fulfillment'));
     card.append(detail);
     const actions=node('div');actions.className='dc-clean-actions';
     if(r.status==='delivered' && reviewURL){
@@ -482,7 +483,9 @@
      review.rel='noopener noreferrer';
      actions.append(review);
     }
-    if(r.request_data?.payment_choice==='per_invoice' && r.status==='accepted' && !r.cancellation_status && Date.parse(r.expires_at)>Date.now()){
+    if(unconfirmedCard(r)){
+     actions.append(node('p','We could not confirm your card payment. Do not pay again. If you have not paid, you can request cancellation. For help, contact support@getpurelabs.com with your order number.'));
+    }else if(r.request_data?.payment_choice==='per_invoice' && r.status==='accepted' && !r.cancellation_status && Date.parse(r.expires_at)>Date.now()){
      actions.append(link('Pay monthly invoice','/monthly-orders?invoice='+encodeURIComponent(r.id)));
     }else if(isInterac(r))actions.append(interacDetails(r));
     else if(r.status==='accepted'&&!r.cancellation_status&&r.payable&&r.payment_snapshot){

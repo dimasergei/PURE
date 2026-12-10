@@ -1,5 +1,6 @@
 (() => {
  'use strict';const $=id=>document.getElementById(id);let auth,model,widget,three,guest=false,processing=false,poll=null;
+ let guestHoldPending=false;
  const query=new URLSearchParams(location.search),invoice=query.get('invoice');
  const refresh=$('native-refresh');refresh.hidden=true;refresh.disabled=true;
  const money=(n,c)=>new Intl.NumberFormat(c==='CAD'?'en-CA':'en-US',{style:'currency',currency:c,currencyDisplay:c==='CAD'?'narrowSymbol':'symbol'}).format(n/100);
@@ -53,24 +54,58 @@
  async function pay(token){if(processing)return 'A payment is already being checked.';processing=true;$('native-status').textContent='Checking the one-time payment. Do not close the page or submit another charge.';try{const rampex=['rampex','pure_gateway'].includes(model.gateway.provider),bill=rampex?undefined:billing(),authData=token?await authenticate(token,bill):undefined;const result=await api({action:'pay',invoice_id:invoice,attempt_id:crypto.randomUUID(),payment_token:token,billing:bill,cardholder_auth:authData,confirm_amount_cents:model.invoice.amount_cents,confirm_currency:model.invoice.currency,consent:rampex||$('native-consent').checked,crypto_conversion_consent:rampex||$('native-conversion-consent').checked,redirect_notice_ack:model.gateway.provider==='pure_gateway'?true:undefined});if(result.redirect_url&&result.state==='redirected'){location.assign(paymentDestination(result.redirect_url,model.gateway));return true;}if(result.state==='paid'){void api().then(render).catch(()=>{});$('native-status').textContent='Payment confirmed. Your invoice has been updated.';$('native-form').hidden=true;return true;}if(result.state==='declined'){$('native-status').textContent='The card was declined. No paid order was created.';return 'Card declined. Review your details or choose another card.';}$('native-form').hidden=true;$('native-status').textContent='Payment is awaiting confirmation or review. Do not pay again. Refresh this invoice to see the result.';schedulePoll();return 'Confirmation pending—do not submit another payment.';}catch(e){$('native-status').textContent=e.message;return e.message;}finally{processing=false;three?.destroy();three=null;}}
  function schedulePoll(){clearInterval(poll);let count=0;poll=setInterval(async()=>{try{const fresh=await api();if((fresh.gateway?.provider==='pure_gateway'&&fresh.invoice.cancellation_status==='pending')||['paid','processing','shipped','delivered','refunded','void'].includes(fresh.invoice.status)){clearInterval(poll);await render(fresh);}}catch{}if(++count>=20)clearInterval(poll);},5000);}
  const orderStatuses={paid:'Paid',processing:'Processing',shipped:'Shipped',delivered:'Delivered',refunded:'Refunded',void:'Canceled'};
+ function canRequestGuestHold(data){
+  const i=data.invoice,a=data.attempts?.[0];
+  return guest&&i.guest===true&&i.id===invoice&&i.kind==='goods'&&i.status==='accepted'&&
+   data.gateway.provider==='pure_gateway'&&i.can_request_card_hold===true&&!i.cancellation_requested_at&&!i.cancellation_status&&
+   data.attempts?.length===1&&a.operation==='sale'&&a.state==='unknown'&&!a.redirect_url;
+ }
+ function offerGuestHold(data){
+  const status=$('native-status'),button=document.createElement('button'),i=data.invoice;
+  clearInterval(poll);
+  status.textContent='We could not confirm a card payment link. Do not pay again. If you have not paid, you can request cancellation. Your order will be on hold while we check the payment.';
+  button.type='button';button.id='native-request-cancellation';button.className='ap-button ap-button-secondary';button.textContent='Request cancellation';
+  status.append(document.createElement('br'),button);
+  button.onclick=async()=>{
+   if(processing||refresh.disabled||button.disabled||!button.isConnected||model!==data)return;
+   if(!window.confirm('Request cancellation for '+(i.order_number||invoice)+'? Confirm you have not sent any payment. This puts your order on hold while we check the payment. Cancellation is not final.'))return;
+   processing=true;refresh.disabled=true;button.disabled=true;
+   status.textContent='Requesting cancellation. Do not send payment.';
+   try{
+    const result=await api({action:'guest_card_hold',invoice_id:invoice,no_payment_sent:true});
+    if(result.id!==invoice||result.status!=='accepted'||result.cancellation_status!=='pending')throw Error('Unexpected cancellation response.');
+    guestHoldPending=true;
+    // A delayed or unavailable refresh cannot reopen payment after a confirmed hold.
+    await render(data);
+    refresh.disabled=true;
+    const fresh=await guestInvoice().catch(()=>null);
+    if(fresh)await render(fresh);
+   }catch{
+    status.textContent='We could not verify your cancellation request. Do not send payment. Refresh the order status or contact support@getpurelabs.com with your order reference.';
+   }finally{processing=false;refresh.disabled=false;}
+  };
+ }
  async function render(data){
   model=data;widget?.destroy();widget=null;$('native-form').hidden=true;
   const i=data.invoice,g=data.gateway,link=$('native-back');
+  if(guest&&g.provider==='pure_gateway'&&i.cancellation_status==='pending')guestHoldPending=true;
+  const cardHold=guestHoldPending||g.provider==='pure_gateway'&&i.cancellation_status==='pending';
   if(guest&&link){link.href='/shop';link.textContent='← Continue shopping';}
   $('native-title').textContent=i.status==='paid'?'Payment confirmed':guest?'Order payment':'Invoice payment';
-  $('native-reference').textContent=(guest&&i.order_number?i.order_number:'INV-'+i.id.toUpperCase())+' · '+(guest?(orderStatuses[i.status]||'Awaiting payment'):i.status);
+  $('native-reference').textContent=(guest&&i.order_number?i.order_number:'INV-'+i.id.toUpperCase())+' · '+(guest?(orderStatuses[i.status]||(cardHold?'Cancellation pending':'Awaiting payment')):i.status);
   $('native-total').textContent=money(i.amount_cents,i.currency);refresh.hidden=false;refresh.disabled=false;
   if(orderStatuses[i.status]){
    void window.PurePurchase?.confirmed({id:i.id,status:i.status,cents:i.amount_cents,currency:i.currency},g.mode==='live' && i.kind==='goods');
    $('native-status').textContent=guest?'Order status: '+orderStatuses[i.status]+'.':'Current invoice status: '+i.status+'. View your invoice history for details.';return;
   }
-  if(g.provider==='pure_gateway'&&i.cancellation_status==='pending'){
+  if(cardHold){
    clearInterval(poll);
-   $('native-status').textContent='Cancellation requested. Your order is on hold while we check the card payment. Do not send payment.';
+   $('native-status').textContent='Cancellation requested. Your order is on hold while we check the card payment. Cancellation is not final. Do not send payment.';
    return;
   }
   if(i.status!=='accepted'){$('native-status').textContent=guest?'This order is unavailable for payment. Contact support with your order reference.':'Accept the final amount in My invoices before paying.';return;}
 
+ if(canRequestGuestHold(data)){offerGuestHold(data);return;}
  const network=usdcNetwork(g.provider);
  if(network){
   $('native-billing').hidden=true;$('native-crypto').hidden=true;$('native-widget').hidden=false;$('native-widget').replaceChildren();
@@ -87,11 +122,23 @@
  $('native-crypto').hidden=g.provider==='nmi';$('native-crypto').textContent=g.provider==='pure_gateway'?'Continue to secure card payment ↗':g.provider==='rampex'?'Continue to secure card checkout ↗':g.provider==='peptidepay'?'Continue to PeptidePay ↗':'Continue to crypto payment ↗';$('native-conversion').hidden=g.provider!=='peptidepay';$('native-conversion-consent').required=g.provider==='peptidepay';const hosted=['rampex','pure_gateway'].includes(g.provider);$('native-billing').hidden=hosted;const label=$('native-consent').closest?.('label');if(label)label.hidden=hosted;$('native-consent').required=!hosted;$('native-widget').hidden=g.provider!=='nmi';
  if(g.provider==='nmi'){await sdk();const methods=['card'];if(g.wallets.google)methods.push('google-pay');if(g.wallets.apple)methods.push('apple-pay');widget=window.mountNmiPayments('#native-widget',{tokenizationKey:g.tokenization_key,paymentMethods:methods,payButtonText:'Pay '+money(i.amount_cents,i.currency),expressCheckoutConfig:{amount:(i.amount_cents/100).toFixed(2),currency:i.currency,countryCode:f.elements.country.value,emailRequired:true,billingRequired:true,applePay:{totalLabel:'PURE'},googlePay:{totalPriceStatus:'FINAL',buttonType:'pay'}},onPay:e=>pay(e.token),onExpressCheckout:e=>pay(e.token)});}
  }
- $('native-crypto').onclick=()=>pay();$('native-billing').onsubmit=e=>e.preventDefault();refresh.onclick=async()=>{if(refresh.disabled||!model)return;try{await render(await api());}catch(e){$('native-status').textContent=e.message;}};
+ $('native-crypto').onclick=()=>{if(!$('native-form').hidden&&!guestHoldPending)return pay();};
+ $('native-billing').onsubmit=e=>e.preventDefault();
+ refresh.onclick=async()=>{
+  if(refresh.disabled||processing||!model)return;
+  refresh.disabled=true;
+  const previous=model;
+  try{
+   const fresh=guest?await guestInvoice():await api();
+   if(!fresh)throw Error('Guest order access could not be verified.');
+   if(previous===model)await render(fresh);
+  }catch(e){if(previous===model)$('native-status').textContent=guestHoldPending?'Cancellation requested. Do not send payment. Unable to refresh the order status.':e.message;}
+  finally{refresh.disabled=false;}
+ };
  (async()=>{if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invoice||''))throw Error('Open the secure payment link from your accepted invoice.');
   let first=await loadInvoice();
   // Returning from the card payment page: the address only says a payment was attempted. The server re-checks it with the provider.
-  if(first.gateway?.provider==='pure_gateway'&&query.has('payment_intent')&&first.attempts?.some(x=>x.state!=='declined')){
+  if(first.gateway?.provider==='pure_gateway'&&query.has('payment_intent')&&!canRequestGuestHold(first)&&first.invoice.cancellation_status!=='pending'&&first.attempts?.some(x=>x.state!=='declined')){
    $('native-status').textContent='Confirming your card payment…';
    try{await api({action:'confirm_card',invoice_id:invoice});first=await api();}catch{/* the invoice status below remains authoritative */}
   }
