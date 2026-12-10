@@ -284,8 +284,8 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
     for (const node of document.querySelectorAll('script[src],img[src],source[src],video[src],audio[src],iframe[src],link[rel="stylesheet"][href],link[rel="preload"][href],link[rel="icon"][href],link[rel="apple-touch-icon"][href],image[href],image[xlink\\:href]')) {
       asset(node.getAttribute('src') || node.getAttribute('href') || node.getAttribute('xlink:href'), row.url, row.url);
     }
-    for (const video of document.querySelectorAll('video')) {
-      for(const name of ['data-film','poster']) if (video.hasAttribute(name)) asset(video.getAttribute(name),row.url,row.url);
+    for (const node of document.querySelectorAll('[data-film],video[poster]')) {
+      for(const name of ['data-film','poster']) if (node.hasAttribute(name)) asset(node.getAttribute(name),row.url,row.url);
     }
     for (const node of document.querySelectorAll('[srcset]')) for (const candidate of node.getAttribute('srcset').split(',')) asset(candidate.trim().split(/\s+/)[0], row.url, row.url);
     for (const node of document.querySelectorAll('style,[style]')) {

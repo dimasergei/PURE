@@ -97,44 +97,61 @@
   document.documentElement.classList.add('pure-motion-ready');
 })();
 
-// Keep the glass and vial in one composited layer each. Stop decoding when
-// offscreen, and keep each poster visible until a real frame is playing.
+// The static area photos and footer background remain visible until an
+// on-screen desktop hover has a playing frame. Touch never needs a player.
 (() => {
-  const films = Array.from(document.querySelectorAll('video[data-film]'));
-  if (!films.length) return;
-  const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const active = new Set();
-  const synchronize = video => {
-    if (preference?.matches || document.hidden || !active.has(video)) {
-      video.pause();
-      return;
-    }
-    video.muted = true;
-    video.playsInline = true;
-    if (!video.hasAttribute('src')) video.src = video.dataset.film;
-    if (video.paused) video.play()?.catch(() => video.classList.remove('is-playing'));
-  };
-  const syncAll = () => films.forEach(synchronize);
-  const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-      if (isIntersecting) active.add(target);
-      else active.delete(target);
-      synchronize(target);
-    }
-  }, {rootMargin:'120px 0px'});
-  for (const video of films) {
-    video.addEventListener('playing', () => video.classList.add('is-playing'));
-    video.addEventListener('error', () => video.classList.remove('is-playing'));
-    if (observer) observer.observe(video);
-    else active.add(video);
+  const hosts = document.querySelectorAll('[data-film]');
+  if (!hosts.length || typeof IntersectionObserver !== 'function') return;
+  const eligible = window.matchMedia?.('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  if (!eligible) return;
+  let hovered, player;
+  function stop() {
+    if (hovered) observer.unobserve(hovered);
+    hovered = null;
+    if (!player) return;
+    const video = player;
+    player = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.remove();
   }
-  if (preference?.addEventListener) preference.addEventListener('change', syncAll);
-  else preference?.addListener?.(syncAll);
-  document.addEventListener('visibilitychange',syncAll);
-  window.addEventListener('pageshow',syncAll);
-  // iOS Low Power Mode can require a real interaction before muted playback.
-  document.addEventListener('pointerup', syncAll, {passive:true,once:true});
-  syncAll();
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target !== hovered) continue;
+      if (!entry.isIntersecting || !eligible.matches || document.hidden) { stop(); continue; }
+      if (player) continue;
+      const video = document.createElement('video');
+      player = video;
+      video.className = hovered.matches('.area-grid a') ? 'area-film' : 'pure-film';
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.loop = true;
+      video.preload = 'none';
+      video.tabIndex = -1;
+      video.setAttribute('aria-hidden','true');
+      video.addEventListener('playing', () => video.classList.add('is-playing'), {once:true});
+      const failed = () => { if (player === video) stop(); };
+      video.addEventListener('error', failed, {once:true});
+      video.src = hovered.dataset.film;
+      hovered.append(video);
+      video.play()?.catch(failed);
+    }
+  });
+  for (const host of hosts) {
+    host.addEventListener('pointerenter', event => {
+      if (!eligible.matches || document.hidden || !['mouse','pen'].includes(event.pointerType)) return;
+      stop();
+      hovered = host;
+      observer.observe(host);
+    });
+    host.addEventListener('pointerleave', () => { if (hovered === host) stop(); });
+  }
+  if (eligible.addEventListener) eligible.addEventListener('change', stop);
+  else eligible.addListener?.(stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  window.addEventListener('pagehide', stop);
 })();
 
 // Pause the hero as soon as its pixels are off screen. Animate the sample only

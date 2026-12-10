@@ -46,13 +46,11 @@ async function assertIntegratedHomepage(html){
   for(const href of ['/research-documentation','/coas','/shipping-policy'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
   assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
   const image=d.querySelector('#hero-plate img');assert.ok(image);
-  assert.equal(d.querySelectorAll('.close-cta video.pure-film').length,1);
-  assert.equal(hero.querySelector('video'),null);
-  for (const video of d.querySelectorAll('video.pure-film')) {
-   assert.ok(video.hasAttribute('playsinline') && video.hasAttribute('muted') && video.loop);
-   assert.ok(fs.existsSync('public-build'+video.dataset.film));
-   assert.ok(fs.existsSync('public-build'+video.getAttribute('poster')));
-  }
+  assert.equal(d.querySelector('video'),null);
+  const footerFilm=d.querySelector('.close-cta').dataset.film;
+  assert.equal(footerFilm,'/assets/pure-design/glass-loop.mp4');
+  assert.ok(fs.existsSync('public-build'+footerFilm));
+  assert.ok(fs.existsSync('public-build/assets/pure-design/glass-still.webp'));
   w.HTMLMediaElement.prototype.pause=function(){};
   w.HTMLMediaElement.prototype.play=function(){return Promise.resolve()};
   assert.ok(fs.existsSync('public-build'+image.getAttribute('src')));

@@ -38,8 +38,7 @@ function refineCollections(document) {
   }
   select('.area-grid').innerHTML = areas.map(([label,href,note],i)=>{
     const art = assetRoot+'/area-'+(i+1);
-    return `<a href="${href}"><img alt="" src="${art}.webp" loading="lazy" decoding="async" width="720" height="540">
-      <video class="area-film" muted playsinline loop preload="none" data-film="${art}.mp4" aria-hidden="true" tabindex="-1"></video>
+    return `<a href="${href}" data-film="${art}.mp4"><img alt="" src="${art}.webp" loading="lazy" decoding="async" width="720" height="540">
       <div><strong>${label}</strong><small>${note}</small></div>
       <b aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></b></a>`;
   }).join('');
@@ -101,7 +100,6 @@ function refineHome(document) {
   copy('.hero-lede','Compare research compounds by vial strength. Read the original supplier report for the submitted sample and check shipping to your US or Canadian address.');
   select('.hero-links').innerHTML='<a href="/testing-process">How to read a lab report</a> <span aria-hidden="true">↗</span>';
   stage.querySelector('#hero-plate').insertAdjacentHTML('afterbegin','<div class="hero-atmosphere" aria-hidden="true"></div>');
-  const film = name => '<video class="pure-film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" poster="'+assetRoot+'/'+name+'-still.webp" data-film="'+assetRoot+'/'+name+'-loop.mp4"></video>';
   hero.prepend(stage);
   // Use the same catalog photograph for all motion and static states.
   const bottle = stage.querySelector('.hero-vial');
@@ -117,7 +115,7 @@ function refineHome(document) {
   const selector = stage.querySelector('.hero-selector');
   if(selector)selector.hidden = true;
   const end = select('.close-cta');
-  end.insertAdjacentHTML('afterbegin', film('glass'));
+  end.dataset.film = assetRoot+'/glass-loop.mp4';
   end.querySelector('h2').innerHTML='Know <em>exactly</em> what you’re getting.';
   copy('.close-cta .button.secondary','See lab results');
   copy('.collection-section .eyebrow','Catalog');

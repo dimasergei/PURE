@@ -144,3 +144,58 @@ test('offscreen decorative loops pause and resume independently of the hero', t 
   observer.callback([{target: band, isIntersecting: true}]);
   assert.equal(band.hasAttribute('data-pure-loop-offscreen'), false);
 });
+
+test('decorative films require a visible fine-pointer hover and release the player on exit', async t => {
+  const dom = new JSDOM('<div class="area-grid"><a href="/shop" data-film="/area.mp4"><img src="/area.webp" alt="">Research</a></div>', {runScripts:'outside-only',pretendToBeVisual:true});
+  t.after(() => dom.window.close());
+  const w = dom.window, d = w.document, host = d.querySelector('[data-film]');
+  let onIntersection, rejectPlayback, eligible = false;
+  const preference = new w.EventTarget();
+  Object.defineProperty(preference,'matches',{get:() => eligible});
+  w.matchMedia = query => query.includes('(pointer: fine)') ? preference : {matches:false};
+  w.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { if (target === host) onIntersection = this.callback; }
+    unobserve() {}
+    disconnect() {}
+  };
+  const calls = [];
+  const media = w.HTMLMediaElement.prototype;
+  media.play = function() { calls.push('play'); return new Promise((_,reject) => { rejectPlayback = reject; }); };
+  media.pause = function() { calls.push('pause'); };
+  media.load = function() { calls.push('load'); };
+  const hover = type => {
+    const event = new w.Event('pointerenter');
+    Object.defineProperty(event,'pointerType',{value:type});
+    host.dispatchEvent(event);
+  };
+  w.eval(client);
+  hover('mouse');
+  eligible = true;
+  hover('touch');
+  assert.equal(onIntersection,undefined);
+  assert.deepEqual(calls,[]);
+  hover('mouse');
+  assert.equal(d.querySelector('video'),null);
+  onIntersection([{target:host,isIntersecting:true}]);
+  const video = host.querySelector('video');
+  assert.equal(video.getAttribute('src'),'/area.mp4');
+  assert.ok(video.muted && video.defaultMuted && video.playsInline && video.loop);
+  assert.equal(video.getAttribute('aria-hidden'),'true');
+  video.dispatchEvent(new w.Event('playing'));
+  assert.ok(video.classList.contains('is-playing'));
+  onIntersection([{target:host,isIntersecting:false}]);
+  assert.deepEqual(calls,['play','pause','load']);
+  assert.equal(video.isConnected,false);
+  assert.equal(video.hasAttribute('src'),false);
+  const staleFailure = rejectPlayback;
+  hover('mouse');
+  onIntersection([{target:host,isIntersecting:true}]);
+  staleFailure(new Error('previous playback cancelled'));
+  await Promise.resolve();
+  assert.ok(host.querySelector('video'));
+  eligible = false;
+  preference.dispatchEvent(new w.Event('change'));
+  assert.equal(host.querySelector('video'),null);
+  assert.equal(host.querySelector('img').getAttribute('src'),'/area.webp');
+});

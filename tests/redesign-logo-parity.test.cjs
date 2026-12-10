@@ -28,7 +28,7 @@ test('shared logo uses the original transformation and all three bars on storefr
   master.defaultView.close();
 });
 
-test('released homepage includes the full filterable range and distinct inline, muted research loops',()=>{
+test('released homepage includes the full filterable range and distinct static research posters with optional films',()=>{
   const dom = new JSDOM(fs.readFileSync('public-build/index.html','utf8'));
   const doc = dom.window.document;
   const products = require('../lib/catalog.json').filter(p=>p.category!=='supplies');
@@ -41,12 +41,10 @@ test('released homepage includes the full filterable range and distinct inline, 
     const group = area.querySelector('strong').textContent;
     assert.ok(cards.some(c=>c.dataset.pureGroup===group));
     assert.ok(doc.querySelector('[data-feature-group="'+group+'"]'));
-    const video = area.querySelector('video.area-film');
-    assert.ok(video.hasAttribute('playsinline') && video.hasAttribute('muted') && video.loop);
-    assert.equal(video.preload,'none');
-    assert.equal(video.getAttribute('src'),null);
-    assert.equal(area.querySelector('img').getAttribute('src'),video.dataset.film.replace('.mp4','.webp'));
-    films.add(video.dataset.film);
+    assert.equal(area.querySelector('video'),null);
+    assert.equal(area.querySelector('img').getAttribute('src'),area.dataset.film.replace('.mp4','.webp'));
+    assert.ok(fs.existsSync('public-build'+area.dataset.film));
+    films.add(area.dataset.film);
   }
   assert.equal(films.size,5);
   assert.equal(doc.querySelector('#cosmetic-grid, [data-cosmetic-product]'),null);
