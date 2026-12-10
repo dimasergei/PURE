@@ -126,6 +126,40 @@ test('repeated operational integration replaces old shell clients without duplic
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 });
 
+test('serialized no-script navigation fallback is active only when scripting is disabled', async t => {
+  for (const [route, native] of [['/shop', false], ['/my-account', true]]) await t.test(route, st => {
+    const source = new JSDOM(valid);
+    st.after(() => source.window.close());
+    installShell(source.window.document, route, {native});
+    const pass = new JSDOM(source.serialize());
+    st.after(() => pass.window.close());
+    installShell(pass.window.document, route, {native});
+    const html = pass.serialize();
+    for (const enabled of [false, true]) {
+      const rendered = new JSDOM(html, enabled ? {runScripts: 'dangerously'} : {});
+      try {
+        const document = rendered.window.document;
+        const fallbacks = document.querySelectorAll('noscript[data-pure-navigation-fallback]');
+        assert.equal(fallbacks.length, 1, 'repeated integration must keep one fallback');
+        assert.equal(fallbacks[0].parentElement, document.head);
+        const style = fallbacks[0].querySelector('style');
+        if (enabled) {
+          assert.equal(style, null, 'a browser with scripting enabled keeps the fallback inert');
+          assert.equal(document.styleSheets.length, 0);
+        } else {
+          assert.ok(style?.sheet, 'serialized style must parse as an active sheet, not escaped text');
+          assert.ok(style.sheet.cssRules.length > 0);
+          assert.equal(document.styleSheets.length, 1);
+        }
+        assert.equal(document.body.textContent.includes('@media'), false, 'fallback CSS cannot leak into page content');
+        assert.equal(document.querySelector('main h1').textContent, 'Example');
+        assert.equal(document.title, 'Example | PURE');
+        for (const href of ['/shop', '/research-documentation', '/coas', '/bulk-orders', '/local']) assert.ok(document.querySelector('.pure-site-nav a[href="' + href + '"]'));
+      } finally { rendered.window.close(); }
+    }
+  });
+});
+
 test('keyboard movement between mega menus cannot let a departed group close the newly opened group', async t => {
   const dom = new JSDOM(valid, {url: 'https://getpurelabs.com/shop', runScripts: 'outside-only', pretendToBeVisual: true});
   t.after(() => dom.window.close());

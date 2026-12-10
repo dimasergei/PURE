@@ -5,7 +5,7 @@
   if (!payload) return;
   let data;
   try { data = JSON.parse(payload.textContent); } catch { return; }
-  if (data.version !== 1 || !Array.isArray(data.products)) return;
+  if (!data || data.version !== 1 || !Array.isArray(data.products)) return;
   const products = new Map(data.products.map(product => [product.id, product]));
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -235,12 +235,49 @@
     filterCatalog();
   }
   const featured = $('#featured-grid');
-  if (featured) $$('[data-feature-group]').forEach(button => button.addEventListener('click', () => {
-    $$('[data-feature-group]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-    let shown = 0;
-    $$('[data-shop-card]', featured).forEach(card => { card.hidden = Boolean(button.dataset.featureGroup) && card.dataset.pureGroup !== button.dataset.featureGroup; if (!card.hidden) shown += 1; });
-    const status = $('[data-feature-count]'); if (status) status.textContent = shown + ' featured products shown' + (button.dataset.featureGroup ? ' in ' + button.dataset.featureGroup : '') + '.';
-  }));
+  if (featured) {
+    const cards = $$('[data-shop-card]', featured);
+    const filters = $$('[data-feature-group]');
+    const toggle = $('[data-pure-featured-toggle]');
+    let group = filters.find(button => button.getAttribute('aria-pressed') === 'true')?.dataset.featureGroup || '';
+    let expanded = false;
+    function showFeatured(trigger) {
+      const matching = cards.filter(card => !group || card.dataset.pureGroup === group);
+      // Initial enhancement must not hide a product that already has focus.
+      if (!trigger && matching.slice(4).some(card => card.contains(document.activeElement))) expanded = true;
+      const shown = toggle && !expanded ? matching.slice(0, 4) : matching;
+      const visible = new Set(shown);
+      const hideToggle = matching.length <= 4;
+      if (trigger && (cards.some(card => !visible.has(card) && card.contains(document.activeElement)) || (hideToggle && toggle?.contains(document.activeElement)))) trigger.focus();
+      for (const card of cards) card.hidden = !visible.has(card);
+      if (toggle) {
+        toggle.hidden = hideToggle;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.textContent = expanded ? 'Show fewer products' : 'Show all products';
+      }
+      const status = $('[data-feature-count]');
+      if (status) status.textContent = shown.length + ' of ' + matching.length + ' featured products shown' + (group ? ' in ' + group : '') + '.';
+      return shown;
+    }
+    for (const button of filters) button.addEventListener('click', () => {
+      group = button.dataset.featureGroup;
+      expanded = false;
+      filters.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+      showFeatured(button);
+    });
+    toggle?.addEventListener('click', event => {
+      if (toggle.hidden) return;
+      const previous = new Set(cards.filter(card => !card.hidden));
+      expanded = !expanded;
+      const shown = showFeatured(toggle);
+      // Keyboard users can continue into the newly disclosed cards, which are
+      // before the toggle in reading order. Pointer activation keeps its focus.
+      if (expanded && event.detail === 0) shown.find(card => !previous.has(card))?.querySelector('a[href], button:not(:disabled), select:not(:disabled)')?.focus();
+    });
+    // The server renders the full list and a hidden button. Concealment begins
+    // only after the disclosure and filtering controls have their handlers.
+    showFeatured();
+  }
   const reportGrid = $('#report-results');
   if (reportGrid) {
     const reports = $$('[data-pure-report]', reportGrid);

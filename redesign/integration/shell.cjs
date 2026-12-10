@@ -108,6 +108,14 @@ function installShell(document, route, {native = false} = {}) {
     preload.href = assetRoot + '/geist-latin.woff2'; preload.crossOrigin = 'anonymous';
     preload.setAttribute('data-pure-font-preload',''); document.head.append(preload);
   }
+  if (!document.querySelector('noscript[data-pure-navigation-fallback]')) {
+    const fallback = document.createElement('noscript');
+    fallback.setAttribute('data-pure-navigation-fallback', '');
+    const fallbackStyle = document.createElement('style');
+    fallbackStyle.textContent = '.pure-integrated-design:is([data-pure-page="/"],[data-pure-page="/shop"],[data-pure-page="/coas"])>.pure-site-header{background:#000e15!important}@media(max-width:1099px){.pure-site-header,.pure-integrated-native>.pure-site-header{position:static!important}html body:is(.pure-integrated-design,.pure-integrated-native){padding-top:56px!important}.pure-site-header .pure-site-header-row{flex-wrap:wrap}.pure-site-header .pure-site-nav{display:flex;position:static;order:3;flex:1 1 100%;flex-wrap:wrap;gap:4px 20px;max-height:none;overflow:visible;padding:12px 0;border:0;box-shadow:none;background:transparent;color:inherit}.pure-site-header .pure-site-nav-group{display:block;border:0}.pure-site-header .pure-site-nav a{display:block;color:inherit!important;padding:8px 0}.pure-site-header .pure-site-menu-toggle,.pure-site-header .pure-site-sub-toggle,.pure-site-header [data-pure-search-toggle]{display:none}}';
+    fallback.append(fallbackStyle);
+    document.head.append(fallback);
+  }
   for (const item of document.querySelectorAll('[data-preview-href]')) item.removeAttribute('data-preview-href');
   document.documentElement.removeAttribute('data-search-format');
   document.documentElement.removeAttribute('data-search-policy');
