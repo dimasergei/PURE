@@ -31,7 +31,7 @@ export default function ProductDetail({id}:{id:string}){
    const next=found?existing.map(x=>x.key===key?{...x,qty:Math.min(100,x.qty+qty)}:x):[...existing,{key,id:item.id,name:item.name,size,price:variant.priceUSD,qty}];
    localStorage.setItem("pp-cart",JSON.stringify(next));
    window.dispatchEvent(new Event("pure:open-cart"));
-  }catch{setDrawer("cart");}
+  }catch{window.dispatchEvent(new Event("pure:open-cart"));}
  }
  return <main className="min-h-screen bg-[#09090b] text-[#fafafa]">
  <header className="flex h-16 items-center justify-between border-b border-white/10 px-5 md:px-10"><Link href="/" className="flex items-center gap-2 text-xs uppercase tracking-widest"><ArrowLeft size={16}/> Compounds</Link><Link href="/" className="text-xl font-extrabold tracking-[-.08em]">PURE.</Link><CartDrawer/></header>
