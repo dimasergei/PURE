@@ -423,14 +423,14 @@
     const selectedSizes = {};
     function saveFilters() {
       try {
-        history.replaceState({...history.state, pureCatalog:{path:location.pathname, query:search.value, category:category.value, sort:sort.value, sizes:selectedSizes}}, '');
+        history.replaceState({...history.state, pureCatalog:{path:location.pathname, query:search.value, category:category?.value||'', sort:sort.value, sizes:selectedSizes}}, '');
       } catch { /* History storage is optional for filtering. */ }
     }
     function restoreFilters() {
       const saved = history.state?.pureCatalog;
       if (saved?.path === location.pathname) {
         search.value = saved.query;
-        category.value = saved.category || '';
+        if(category)category.value = saved.category || '';
         sort.value = saved.sort || 'default';
         for (const card of catalogCards) {
           const id = card.dataset.shopCard, size = saved.sizes?.[id];
@@ -449,7 +449,7 @@
     }
     const changeFilters = () => { filterCatalog(); saveFilters(); };
     search.addEventListener('input', changeFilters);
-    category.addEventListener('change', changeFilters);
+    category?.addEventListener('change', changeFilters);
     sort.addEventListener('change', changeFilters);
     catalogGrid.addEventListener('change', event => {
       if (!event.target.matches('[data-pure-card-size]')) return;
@@ -457,7 +457,7 @@
       saveFilters();
     });
     $('[data-reset-catalog]')?.addEventListener('click', () => {
-      search.value = ''; category.value = ''; sort.value = 'default'; changeFilters(); search.focus();
+      search.value = ''; if(category)category.value = ''; sort.value = 'default'; changeFilters(); search.focus();
     });
     window.addEventListener('pageshow', event => { if (event.persisted) restoreFilters(); });
     restoreFilters();

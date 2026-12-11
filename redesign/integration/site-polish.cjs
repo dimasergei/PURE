@@ -6,7 +6,7 @@
 const archivedGeography=route=>/^\/(?:local|locations|delivery|service-directory|buying-in-canada|ca\/product|fr\/(?:guide-achat-canada|livraison))(?:\/|$)/.test(route);
 const origin='https://getpurelabs.com';
 function pathOf(href){try{const u=new URL(href,origin);return u.origin===origin?u.pathname.replace(/\/$/,'')||'/':'';}catch{return '';}}
-const labels=[['/shop','Products'],['/coas','Testing'],['/research-documentation','Resources'],['/shipping-policy','Shipping'],['/volume-pricing','Volume Pricing']];
+const labels=[['/shop','Research Compounds'],['/subscribe-and-save','Research Panels'],['/volume-pricing','Volume Pricing'],['/coas','COAs'],['/contact','Contact']];
 // Reuse the approved PURE mark; the compact LABS line is a brand treatment,
 // not a new identity. The menu points only to existing destinations.
 const mobileLinks=[['/shop','Research Compounds'],['/subscribe-and-save','Research Panels'],['/volume-pricing','Volume Pricing'],['/coas','COAs'],['/contact','Contact'],['/my-account','Account'],['/cart','Cart']];
@@ -27,6 +27,8 @@ function headerPolish(document,route) {
  for(const sheet of document.querySelectorAll('#ap-mobile-menu,#pure-site-mobile-menu'))sheet.remove();
  for(const header of headers){
   header.dataset.pureNavigation='compact-mobile';
+  const banner=document.querySelector('body > .ap-announcement,body > .pure-site-announcement');
+  if(banner && banner!==header.nextElementSibling)header.after(banner);
   const row=header.querySelector('.pure-site-header-row,.ap-header-main');
   if(!row)continue;
   const brand=row.querySelector('.pure-site-brand,.ap-brand');
@@ -121,11 +123,15 @@ function footerPolish(document,route){
  if(!footer)return;
  const bookmarks=[...footer.querySelectorAll('span[id][aria-hidden="true"]')];
  const currency=[...footer.querySelectorAll('.pure-currency-control')].filter(node=>node.querySelector('[data-currency-select]'));
- if(currency.length){
-  let utility=document.querySelector('[data-pure-prefooter-utilities]');
-  if(!utility){utility=document.createElement('div');utility.dataset.purePrefooterUtilities='';footer.before(utility);}
-  utility.append(...currency);
- }
+ let utility=document.querySelector('[data-pure-prefooter-utilities]');
+ if(currency.length){if(!utility){utility=document.createElement('div');utility.dataset.purePrefooterUtilities='';}utility.append(...currency);}
+ const intro=document.createElement('div');intro.className='pure-compact-footer-intro';
+ const headerBrand=document.querySelector('header[data-pure-navigation] :is(.pure-site-brand,.ap-brand)');
+ const brand=headerBrand?headerBrand.cloneNode(true):document.createElement('a');
+ if(!headerBrand){brand.href='/';brand.textContent='PURE Labs';}
+ brand.classList.add('pure-footer-brand');brand.setAttribute('aria-label','PURE Labs home');intro.append(brand);
+ const copy=document.createElement('p');copy.textContent='Research compounds and supplier laboratory documentation.';intro.append(copy);
+ const certificates=document.createElement('a');certificates.className='pure-footer-coa';certificates.href='/coas';certificates.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Certificates of analysis</span>';intro.append(certificates);
  const wrapper=document.createElement('div');wrapper.className='pure-compact-footer-inner';
  for(const [heading,links] of footerGroups){
   const section=document.createElement('section');section.className='pure-compact-footer-section';
@@ -136,16 +142,44 @@ function footerPolish(document,route){
   wrapper.append(section);
  }
  const legal=document.createElement('p');legal.className='pure-compact-footer-note';legal.textContent='Laboratory research only. Not for human or animal use.';
- footer.replaceChildren(...bookmarks,wrapper,legal);
+ footer.replaceChildren(...bookmarks,intro,wrapper,...(utility?[utility]:[]),legal);
  footer.classList.add('pure-compact-footer');
 }
 
+// Keep all product records and their real size/stock controls. Simplify the
+// published catalog layout around the existing search, sort and cart bridge.
+function catalogPolish(document,route){
+ if(route!=='/shop')return;
+ const main=document.querySelector('main'),grid=document.getElementById('catalog-results'),search=document.getElementById('catalog-search'),sort=document.getElementById('catalog-sort');
+ if(!main||!grid||!search||!sort)return;
+ const cards=[...grid.querySelectorAll('[data-shop-card]')];
+ if(!cards.length)throw Error('Cannot publish an empty research library');
+ const count=document.getElementById('catalog-count'),empty=document.getElementById('catalog-empty');
+ const title=main.querySelector('h1')||document.createElement('h1');
+ title.textContent='Research compounds';title.id='page-title';title.tabIndex=-1;
+ const intro=document.createElement('section');intro.className='pure-library-intro';intro.append(title);
+ const toolbar=document.createElement('div');toolbar.className='shop-toolbar pure-library-toolbar';
+ const searchLabel=search.closest('label')||document.createElement('label');searchLabel.className='shop-search';search.placeholder='Search compounds';search.setAttribute('aria-label','Search compounds');searchLabel.append(search);
+ const sortLabel=sort.closest('label')||document.createElement('label');sortLabel.className='shop-sort';sort.setAttribute('aria-label','Sort compounds');sortLabel.append(sort);const defaultOption=sort.querySelector('option[value="default"]');if(defaultOption)defaultOption.textContent='Most popular';
+ toolbar.append(searchLabel,sortLabel);
+ const subtitle=document.createElement('h2');subtitle.className='pure-library-heading';subtitle.textContent='All compounds';
+ grid.replaceChildren(...cards);grid.classList.add('product-grid','shop-grid','pure-library-grid');
+ for(const card of cards){
+  card.querySelectorAll('.product-type,.pure-review-summary').forEach(node=>node.remove());
+  const description=card.querySelector('.card-desc');if(description)description.hidden=true;
+  const button=card.querySelector('[data-quick-add]');if(button)button.textContent='Add';
+ }
+ if(count){count.className='commerce-sr';count.setAttribute('role','status');}
+ if(empty)empty.textContent='No matching compounds. Try another search.';
+ main.classList.add('pure-minimal-library');main.replaceChildren(intro,toolbar,subtitle,...(count?[count]:[]),grid,...(empty?[empty]:[]));
+}
 function applySitePolish(document,route){
  document.documentElement.dataset.pureUi='mobile-first';
  headerPolish(document,route);
  geographicPolish(document,route);
+ catalogPolish(document,route);
  footerPolish(document,route);
  // Remove legacy promotional shortcuts from archived and current route templates.
  document.querySelectorAll('.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]').forEach(node=>node.remove());
 }
-module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,footerPolish,footerGroups,mobileLinks};
+module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,footerPolish,footerGroups,mobileLinks,catalogPolish};

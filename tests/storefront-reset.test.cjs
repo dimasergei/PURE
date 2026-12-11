@@ -44,22 +44,17 @@ test('subscription hero follows featured compounds with the complete offer and p
  const f=await fixture('/');
  try{
   const hero=f.d.querySelector('.pure-home-subscribe');
-  assert.equal(f.d.querySelector('.nl-featured').nextElementSibling,hero);
-  assert.equal(hero.nextElementSibling,f.d.querySelector('.pure-home-volume-section'));
-  assert.equal(hero.querySelector('.pure-home-dark-pill.pure-glow-pill').textContent,'NEW · SUBSCRIBE & SAVE');
-  assert.equal(hero.querySelector('h2').textContent,'Pick any four. Save 40% every month.');
-  assert.deepEqual([...hero.querySelectorAll('.pure-home-subscribe-benefits li span')].map(item=>item.textContent),[
-   'Reconstitution solution included at no cost','Free two-day delivery every month','Manage your plan from your account']);
-  assert.equal(hero.querySelectorAll('.pure-home-subscribe-benefits li svg[aria-hidden=true]').length,3);
-  assert.equal(hero.querySelector('.pure-home-subscribe-case strong').textContent,'Every order ships in a magnetic-close case.');
-  assert.ok(hero.querySelector('.pure-home-subscribe-case svg'));
+  assert.equal(f.d.querySelector('.pure-home-proof').nextElementSibling,hero);
+  assert.ok(hero.firstElementChild.matches('img.pure-home-packaging-media'));
+  assert.equal(hero.nextElementSibling,f.d.querySelector('.pure-home-credit'));
+  assert.equal(hero.querySelector('h2').textContent,'Research Panels');
+  assert.equal(hero.querySelector('.pure-home-panel-rate').textContent,'40% off');
+  assert.deepEqual([...hero.querySelectorAll('.pure-home-subscribe-benefits li strong')].map(item=>item.textContent),['Reconstitution solution included','Free express shipping','Four selected compounds']);
   assert.equal(hero.querySelector('.pure-home-subscribe-action a').getAttribute('href'),'/subscribe-and-save');
-  assert.equal(hero.querySelector('.pure-home-subscribe-action a').textContent,'Subscribe & Save');
+  assert.equal(hero.querySelector('.pure-home-subscribe-action a').textContent,'Build your research panel');
   assert.equal(hero.querySelector('.pure-home-subscribe-terms').textContent,'Three monthly deliveries, billed monthly.');
-  assert.equal(hero.querySelector('.pure-home-subscribe-delivery'),null);
-  assert.doesNotMatch(hero.textContent,/Two-day delivery is estimated after dispatch and subject to carrier coverage\./);
   assert.equal(hero.querySelector('img').getAttribute('src'),'/assets/pure-packaging-display-v5.webp');
-  assert.doesNotMatch(hero.textContent,/PURE PREMIUM PACKAGING|Shop now/);
+  assert.equal(f.d.querySelector('.pure-home-volume-section'),null);
  }finally{await f.close();}
 });
 test('homepage keeps the CAD announcement, five-vial hero and product links with quick buy',async()=>{
@@ -72,20 +67,16 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   assert.equal(offer.querySelector('.pure-offer-free').textContent,'CAD $150+');
   assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),"Research peptide supply for laboratories");
-  assert.equal(hero.querySelector('.nl-hero-description').textContent,"Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot.");
+  assert.equal(hero.querySelector('.nl-hero-description').textContent,"Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot. Volume pricing and scheduled research panels are available.");
   const heroCopy=hero.querySelector('.nl-hero-copy');
   assert.equal(heroCopy.querySelector('a,button'),null);
   assert.ok(hero.querySelector('.nl-hero-first-screen').firstElementChild.matches('.nl-vial-stage'));
   assert.ok(hero.querySelector('.nl-hero-first-screen').nextElementSibling.matches('.nl-hero-library'));
-  assert.deepEqual([...hero.querySelectorAll('.nl-hero-library a')].map(a=>[a.textContent,a.getAttribute('href')]),[['Browse the library','/research-documentation']]);
+  assert.deepEqual([...hero.querySelectorAll('.nl-hero-library a')].map(a=>[a.textContent,a.getAttribute('href')]),[['Browse the library','/shop']]);
   assert.doesNotMatch(heroCopy.textContent,/Black Friday|BLACKFRIDAY10|View Testing/i);
   const packaging=d.querySelector('.pure-home-packaging');
-  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
-  const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CAD $150+','Sample reports','Testing records']);
-  assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
-  assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
-  assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);
+  assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Build your research panel','/subscribe-and-save']]);
+  assert.equal(hero.querySelector('.nl-trust'),null,'duplicate strip removed');
   assert.equal(hero.querySelectorAll('.nl-vial').length,5);
   const theme=read('brand-theme.css');
   const vialRule=theme.match(/\.nl-hero \.nl-vial\s*\{([^}]+)\}/)?.[1];
@@ -114,36 +105,19 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   assert.ok(supplierReport,'the featured 20mg example must exist in the COA source library');
   assert.match(supplierReport.lot,/laboratory sample 202607-PRO-005/);
   assert.equal(supplierReport.inventory_lot_linked,false,'do not confuse the sample number with a delivered PURE lot');
-  const coaCard=d.querySelector('.nl-editorial .nl-doc-sheet');
-  assert.ok(coaCard,'featured COA card remains present');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top span').textContent,'VERIFIED LAB TESTING');
-  assert.equal(coaCard.querySelector('.nl-doc-sheet-top a, .nl-doc-sheet-top button'),null,'verified lab testing is text, not a duplicate link');
-  assert.equal(d.querySelector('.nl-doc-bottom a').getAttribute('href'),'/coas','existing bottom Explore COAS button remains');
-  const reportFields=[...coaCard.querySelectorAll('.nl-doc-sheet-row')].map(row=>[
-   row.querySelector('span').textContent.trim(),row.querySelector('b').textContent.trim()
-  ]);
-  assert.deepEqual(reportFields,[
-   ['COMPOUND','Retatrutide · 20mg'],
-   ['LAB',supplierReport.lab_name],
-   ['LAB SAMPLE','202607-PRO-005']
-  ]);
-  assert.doesNotMatch(coaCard.textContent,/ILLUSTRATIVE PREVIEW|FULFILLED LOT|Retatrutide\s*60\s*mg/i);
+  const coaCard=d.querySelector('.pure-home-sample');
+  assert.ok(coaCard,'source-backed sample remains present');
+  assert.match(coaCard.textContent,/Retatrutide · 20mg/);
+  assert.match(coaCard.textContent,/Prodigy Labs/);
+  assert.match(coaCard.textContent,/202607-PRO-005/);
+  assert.ok(coaCard.querySelector('a[href^="/coas?"]'));
+  assert.equal(d.querySelector('.nl-editorial,.pure-home-research'),null);
   assert.doesNotMatch(d.body.textContent,retired);
  }finally{await f.close();}
 });
-test('homepage adds verified ratings with the incentive disclosure only when at least one review exists',async()=>{
- for(const [reviews,expected] of [[{count:7,rating:4.1},'4.1/5 · 7 reviews'],[{count:1,rating:3},'3.0/5 · 1 review'],[{count:0,rating:null},null]]){
-  const f=await fixture('/',{reviews});
-  try{
-   const row=f.d.querySelector('.nl-trust');
-   assert.equal(row.querySelectorAll('.nl-trust-check').length,3);
-   const rating=row.querySelector('.nl-trust-rating');
-   if(expected){
-    assert.ok(rating.textContent.includes('Storewide · '+expected));
-    assert.equal(rating.querySelector('small').textContent,'Review credit offered');
-   }else assert.equal(rating,null);
-  }finally{await f.close();}
- }
+test('homepage does not restore the removed hero trust strip when reviews exist',async()=>{
+ const f=await fixture('/',{reviews:{count:7,rating:4.1}});
+ try{assert.equal(f.d.querySelector('.nl-hero .nl-trust,.nl-hero .nl-trust-rating'),null);}finally{await f.close();}
 });
 test('catalog photo cards preserve product navigation, converted CAD display, exact USD source prices, search, filters, sorting and pagination',async()=>{
  const f=await fixture('/shop');

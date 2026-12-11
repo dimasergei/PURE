@@ -423,7 +423,7 @@ async function build() {
     if(document.querySelector('script[src^="/locale.js"]')) {
       let tools=document.querySelector('[data-pure-prefooter-utilities]');
       const footer=document.querySelector('footer.pure-compact-footer');
-      if(!tools && footer){tools=document.createElement('div');tools.dataset.purePrefooterUtilities='';footer.before(tools);}
+      if(!tools && footer){tools=document.createElement('div');tools.dataset.purePrefooterUtilities='';const legal=footer.querySelector('.pure-compact-footer-note');if(legal)legal.before(tools);else footer.append(tools);}
       if(tools && !document.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
     }
     guides.rewriteLinks(document);

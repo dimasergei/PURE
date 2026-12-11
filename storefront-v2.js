@@ -13,17 +13,6 @@
   if(locale?.currencyCode)return locale.currencyCode()+' <span data-cad-cents="15000" data-shipping-usd-cents="10000" data-price-trim-whole="true">'+(locale.effectiveCurrency==='CAD'?'$150':'$100')+'</span>';
   return '';
  }
- function homeHighlights(reviewSummary){
-  const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-  const goal=shippingGoal();
-  const highlights=[
-   '<strong title="Applies to qualifying shipments after discounts">'+(goal?'Free shipping '+goal+'+':'<a href="/shipping-policy">Free shipping details</a>')+'</strong>',
-   '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="View the tested supplier sample" title="See the report for the submitted sample">Sample reports</a>',
-   '<a href="/coas">Testing records</a>'
-  ];
-  const rating=reviewSummary?'<p class="nl-trust-rating">Storewide · '+reviewSummary.rating.toFixed(1)+'/5 · '+reviewSummary.count+' '+(reviewSummary.count===1?'review':'reviews')+'<small>Review credit offered</small></p>':'';
-  return '<div class="nl-trust" aria-label="PURE product and delivery highlights">'+highlights.map(label=>'<div>'+check+'<span>'+label+'</span></div>').join('')+rating+'</div>';
- }
  // Shared by the build and the storefront so the first paint matches the interactive page.
  function renderHomeHero(catalog, image, reviewSummary = null) {
   const ids = ['nad', 'retatrutide', 'bpc-157', 'ghk-cu', 'tirzepatide'];
@@ -34,24 +23,37 @@
    const priority = index === 2 ? ' fetchpriority="high"' : '';
    return `<a class="nl-vial nl-vial-${index}" href="/product/${id}"><img src="${esc(image(product, size))}" alt="${esc(product.name + ' ' + size)}" width="1081" height="1455"${priority}></a>`;
   }).join('');
+  const sampleProduct=catalog.find(p=>p.id==='retatrutide'),sampleVariant=sampleProduct?.variants.find(v=>v.size==='20mg');
+  const sampleArt=sampleVariant?'<img class="pure-home-sample-vial" src="'+esc(image(sampleProduct,sampleVariant.size))+'" alt="PURE '+esc(sampleProduct.name+' '+sampleVariant.size)+' label" width="1081" height="1455" loading="lazy" decoding="async">':'';
   return `<section class="nl-hero" data-pure-home-hero aria-labelledby="pure-home-heading">
    <div class="ap-container nl-hero-inner">
     <div class="nl-hero-first-screen">
      <div class="nl-vial-stage" aria-label="Featured PURE products">${homeVialOutline()}${vials}<span class="nl-stage-word" aria-hidden="true">PURE</span></div>
      <div class="nl-hero-copy"><h1 id="pure-home-heading" tabindex="-1">Research peptide supply for laboratories</h1>
-      <p class="nl-hero-description">Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot.</p>
+      <p class="nl-hero-description">Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot. Volume pricing and scheduled research panels are available.</p>
      </div>
     </div>
-    <div class="ap-actions nl-hero-library"><a class="ap-button nl-primary" href="/research-documentation">Browse the library</a></div>
-    ${homeHighlights(reviewSummary)}
+    <div class="ap-actions nl-hero-library"><a class="ap-button nl-primary" href="/shop">Browse the library</a></div>
    </div>
   </section><section class="pure-home-proof" aria-labelledby="pure-home-proof-title">
-   <header class="pure-home-proof-head"><span class="pure-home-proof-kicker">Documentation library</span><h2 id="pure-home-proof-title">Third-party tested.</h2><p>Explore 87 third-party supplier-reference reports. Each describes the submitted sample; none establishes the current PURE fulfillment lot.</p></header>
+   <header class="pure-home-proof-head"><h2 id="pure-home-proof-title">Third-party tested.</h2><p>Explore 87 third-party supplier-reference reports. Each describes the submitted sample; none establishes the current PURE fulfillment lot.</p></header>
    <div class="pure-home-lab-grid"><article class="pure-home-lab-card"><p class="pure-home-proof-kicker">Supplier reference records</p><h3>Prodigy Labs</h3><dl><div><dt>Reports on file</dt><dd>2</dd></div><div><dt>Latest report</dt><dd>Sep 9, 2026</dd></div></dl><a href="/coas">Find laboratory reports <span aria-hidden="true">→</span></a></article><article class="pure-home-lab-card"><p class="pure-home-proof-kicker">Supplier reference records</p><h3>Janoshik Analytical</h3><dl><div><dt>Reports on file</dt><dd>9</dd></div><div><dt>Latest report</dt><dd>Jul 28, 2026</dd></div></dl><a href="/coas">Find laboratory reports <span aria-hidden="true">→</span></a></article></div>
-   <p class="pure-home-proof-note">These are examples from the public supplier-report library, not a claim of exclusive PURE laboratory partnerships or accreditation.</p>
-   <div class="pure-home-methods"><h3>Understanding the twelve test categories</h3><p>Use this reference when reading a laboratory certificate. Methods and coverage vary by report; these twelve categories are not a guaranteed testing panel for PURE products.</p><div class="pure-home-method-grid"><div><strong>Content</strong><span>Amount reported for a submitted sample</span></div><div><strong>Identity</strong><span>Comparison with a reference material</span></div><div><strong>Chromatographic purity</strong><span>Relative chromatographic peak area</span></div><div><strong>Endotoxins</strong><span>Bacterial endotoxin measurement</span></div><div><strong>Sterility</strong><span>Testing for viable microorganisms</span></div><div><strong>Fentanyl</strong><span>Targeted contaminant screening</span></div><div><strong>Closure integrity</strong><span>Container and seal evaluation</span></div><div><strong>Solubility</strong><span>Observation under specified conditions</span></div><div><strong>Residual solvents</strong><span>Screening for remaining process solvents</span></div><div><strong>TFA</strong><span>Trifluoroacetic acid determination</span></div><div><strong>Elemental impurities</strong><span>Metal contaminant analysis</span></div><div><strong>Microbiology</strong><span>Microbial enumeration or specified organisms</span></div></div></div>
-   <article class="pure-home-sample"><div><span class="pure-home-proof-kicker">Certificate of analysis · supplier sample</span><h3>Retatrutide · 20mg</h3><dl><div><dt>Laboratory</dt><dd>Prodigy Labs</dd></div><div><dt>Laboratory sample</dt><dd>202607-PRO-005</dd></div><div><dt>Report date</dt><dd>Aug 10, 2026</dd></div><div><dt>Scope</dt><dd>Supplier reference</dd></div></dl><a class="ap-button ap-button-secondary" href="/coas?product=retatrutide&amp;size=20mg">See the certificate</a></div><p class="pure-home-proof-note">Sample number is not a fulfillment lot. Request documentation specific to your order.</p></article>
-   <div class="pure-home-ship-grid"><article><h3>Shipment protection</h3><p>Optional coverage for qualifying transit loss or damage, subject to the published terms.</p><a href="/shipping-protection">Coverage and claims</a></article><article><h3>Shipping information</h3><p>Available carrier options and rates are shown for your destination.</p><a href="/shipping-policy">Shipping policy</a></article><article><h3>Research documentation</h3><p>Review certificates, methods and sample identification in the library.</p><a href="/research-documentation">Browse the library</a></article></div>
+   <p class="pure-home-proof-note">Supplier sample records; no direct laboratory partnership or accreditation is implied.</p>
+   <div class="pure-home-methods"><header><h3>Twelve test categories</h3><p>Use this reference when reading a laboratory certificate. Methods and coverage vary by report; these twelve categories are not a guaranteed testing panel for PURE products.</p></header><div class="pure-home-method-grid"><div><strong>Content</strong><span>Amount reported for a submitted sample</span></div><div><strong>Identity</strong><span>Comparison with a reference material</span></div><div><strong>Chromatographic purity</strong><span>Relative chromatographic peak area</span></div><div><strong>Endotoxins</strong><span>Bacterial endotoxin measurement</span></div><div><strong>Sterility</strong><span>Testing for viable microorganisms</span></div><div><strong>Fentanyl</strong><span>Targeted contaminant screening</span></div><div><strong>Closure integrity</strong><span>Container and seal evaluation</span></div><div><strong>Solubility</strong><span>Observation under specified conditions</span></div><div><strong>Residual solvents</strong><span>Screening for remaining process solvents</span></div><div><strong>TFA</strong><span>Trifluoroacetic acid determination</span></div><div><strong>Elemental impurities</strong><span>Metal contaminant analysis</span></div><div><strong>Microbiology</strong><span>Microbial enumeration or specified organisms</span></div></div></div>
+   <article class="pure-home-sample">${sampleArt}<div><span class="pure-home-proof-kicker">Certificate of analysis · supplier sample</span><h3>Retatrutide · 20mg</h3><dl><div><dt>Laboratory</dt><dd>Prodigy Labs</dd></div><div><dt>Laboratory sample</dt><dd>202607-PRO-005</dd></div><div><dt>Report date</dt><dd>Aug 10, 2026</dd></div><div><dt>Scope</dt><dd>Supplier reference</dd></div></dl><a class="ap-button ap-button-secondary" href="/coas?product=retatrutide&amp;size=20mg">See the certificates</a></div><p class="pure-home-proof-note">Sample number is not a fulfillment lot. Request documentation specific to your order.</p></article>
+   <section class="pure-home-delivery" aria-labelledby="pure-home-delivery-title">
+     <header><h2 id="pure-home-delivery-title">Order processing and delivery.</h2><p data-pure-dispatch-cutoff hidden></p></header>
+     <div class="pure-home-delivery-timing"><div><strong>1–3</strong><span>business days to process</span></div><div><strong>3–7</strong><span>estimated transit days</span></div></div>
+     <p class="pure-home-delivery-caption">Timing depends on payment confirmation, destination and carrier service.</p>
+     <div class="pure-home-delivery-pack"><img src="/assets/pure-packaging-display-v5.webp" width="1536" height="1024" alt="PURE magnetic-close packaging" loading="lazy" decoding="async"><div>
+       <article><h3>Shipment protection</h3><p>Optional coverage for qualifying transit loss or damage. <a href="/shipping-protection">See terms.</a></p></article>
+       <article><h3>Free shipping</h3><p>Eligible services from ${shippingGoal()||'US$100 or CA$150'}+. <a href="/shipping-policy">Shipping policy.</a></p></article>
+       <article><h3>Protective packaging</h3><p>Designed to protect research materials in transit.</p></article>
+     </div></div>
+     <ol class="pure-home-delivery-steps" aria-label="Order progress"><li>Confirmed</li><li>Packed</li><li>Dispatched</li><li>Delivered</li></ol>
+     <p class="pure-home-delivery-caption">Shipment tracking is supplied after dispatch.</p>
+   </section>
+   <section class="pure-home-support" aria-labelledby="pure-home-support-title"><h2 id="pure-home-support-title">Account support.</h2><p><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a> for order questions and documentation requests.</p><a href="/contact">Contact</a><span class="pure-home-support-divider" aria-hidden="true"> · </span><a href="/track-order">Track an order</a><p><a href="/research-documentation">Research documentation</a></p></section>
   </section>`;
  }
  function renderShopShell(cards = '', options = {}) {
@@ -121,7 +123,7 @@
   $('[data-pure-home-hero] h1')?.focus({preventScroll:true});
  }
  const dictionary={
-  en:{shop:'Products',categories:'Categories',bulk:'Bulk Orders',coas:'Testing',about:'About',contact:'Contact Us',moreNav:'More',partnerNav:'Partner Program',trackNav:'Track Order',rewardsNav:'Rewards & Credit',searchHint:'Search compounds, sizes, and more',heroA:'Research peptide supply for laboratories',heroB:'',heroText:'Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot.',explore:'Explore the catalog',collection:'Featured Compounds',catalogTitle:'Find your next compound.',catalogText:'Compare exact sizes and per-unit prices, then add your selections to your cart.',viewAll:'View all compounds',perUnit:'per unit',add:'Add to cart',saved:'Saved',save:'Save product',compare:'Compare',search:'Search compounds',sortName:'Name: A–Z',sortLow:'Price: low to high',sortHigh:'Price: high to low',loadMore:'Show more compounds',noResults:'No matching compounds.',clear:'Clear filters',cart:'Your cart',cartEmpty:'Your cart is waiting for its first compound.',subtotal:'Subtotal',checkoutPaused:'Instant card checkout is not connected. Reviewed invoices are available.',checkoutNote:'Request an invoice for manual fulfillment. Pay only after the final amount and business receiving method are confirmed.',continueShop:'Continue exploring',export:'Export list',remove:'Remove',documentation:'Documentation',delivery:'Shipping & delivery',overview:'Overview',selectedSize:'Selected size',categoryTitle:'Explore by research area.',workspaceTitle:'Built around the way you research.',qualityTitle:'The details matter. Start with the documentation.',faqTitle:'A little clarity goes a long way.',updatesTitle:'Stay in the research loop.',updatesText:'Request product, catalog, and program updates from the PURE team.',updatesButton:'Request updates',requestSent:'Your request was received by our email service.',unavailable:'That information is not available yet.',added:'Added to your cart',compareLimit:'Choose up to four compounds to compare.',bulkCard:'More units. Less busywork.',bulkLead:'Build a quantity matrix across exact product variants and check out in one order.',quote:'Build Order'},
+  en:{shop:'Products',categories:'Categories',bulk:'Bulk Orders',coas:'Testing',about:'About',contact:'Contact Us',moreNav:'More',partnerNav:'Partner Program',trackNav:'Track Order',rewardsNav:'Rewards & Credit',searchHint:'Search compounds, sizes, and more',heroA:'Research peptide supply for laboratories',heroB:'',heroText:'Research peptides with available third-party supplier reports. Review the Certificate of Analysis for the tested sample and request documentation for the specific lot. Volume pricing and scheduled research panels are available.',explore:'Explore the catalog',collection:'Featured Compounds',catalogTitle:'Find your next compound.',catalogText:'Compare exact sizes and per-unit prices, then add your selections to your cart.',viewAll:'View all compounds',perUnit:'per unit',add:'Add to cart',saved:'Saved',save:'Save product',compare:'Compare',search:'Search compounds',sortName:'Name: A–Z',sortLow:'Price: low to high',sortHigh:'Price: high to low',loadMore:'Show more compounds',noResults:'No matching compounds.',clear:'Clear filters',cart:'Your cart',cartEmpty:'Your cart is waiting for its first compound.',subtotal:'Subtotal',checkoutPaused:'Instant card checkout is not connected. Reviewed invoices are available.',checkoutNote:'Request an invoice for manual fulfillment. Pay only after the final amount and business receiving method are confirmed.',continueShop:'Continue exploring',export:'Export list',remove:'Remove',documentation:'Documentation',delivery:'Shipping & delivery',overview:'Overview',selectedSize:'Selected size',categoryTitle:'Explore by research area.',workspaceTitle:'Built around the way you research.',qualityTitle:'The details matter. Start with the documentation.',faqTitle:'A little clarity goes a long way.',updatesTitle:'Stay in the research loop.',updatesText:'Request product, catalog, and program updates from the PURE team.',updatesButton:'Request updates',requestSent:'Your request was received by our email service.',unavailable:'That information is not available yet.',added:'Added to your cart',compareLimit:'Choose up to four compounds to compare.',bulkCard:'More units. Less busywork.',bulkLead:'Build a quantity matrix across exact product variants and check out in one order.',quote:'Build Order'},
   fr:{shop:'Produits',moreNav:'Plus',partnerNav:'Partenaires',trackNav:'Suivre une commande',rewardsNav:'Points et crédit',categories:'Catégories',bulk:'Commandes en volume',coas:'Testing',about:'À propos',contact:'Contact',searchHint:'Rechercher un composé, un format…',heroA:'Votre recherche.',heroB:'Tout est connecté.',heroText:'Explorez les composés de recherche, préparez votre prochain projet et rassemblez les détails dans votre espace PURE.',explore:'Explorer le catalogue',collection:'Explorer la collection.',catalogTitle:'Trouvez votre prochain composé.',catalogText:'Comparez les formats et les prix unitaires. Enregistrez ou ajoutez vos sélections à une liste de recherche.',viewAll:'Voir tous les composés',perUnit:'par unité',add:'Ajouter au panier',saved:'Enregistré',save:'Enregistrer',compare:'Comparer',search:'Rechercher des composés',sortName:'Nom : A–Z',sortLow:'Prix croissant',sortHigh:'Prix décroissant',loadMore:'Afficher plus de composés',noResults:'Aucun composé correspondant.',clear:'Effacer les filtres',cart:'Votre panier',cartEmpty:'Votre panier attend son premier composé.',subtotal:'Sous-total',checkoutPaused:'Le paiement instantané par carte est indisponible. Demandez une facture.',checkoutNote:'Préparez et enregistrez votre panier. Aucun paiement ne sera effectué.',continueShop:'Continuer à explorer',export:'Exporter la liste',remove:'Retirer',documentation:'Documentation',delivery:'Expédition et livraison',overview:'Présentation',selectedSize:'Format sélectionné',categoryTitle:'Explorer par domaine de recherche.',workspaceTitle:'Conçu pour votre recherche.',qualityTitle:'Les détails comptent. Commencez par la documentation.',faqTitle:'Des réponses à vos questions.',updatesTitle:'Restez informé.',updatesText:'Demandez les nouvelles du catalogue et des programmes PURE.',updatesButton:'Demander les nouvelles',requestSent:'Votre demande a été reçue par notre service de messagerie.',unavailable:'Ces informations ne sont pas encore disponibles.',added:'Ajouté au panier',compareLimit:'Choisissez jusqu’à quatre composés.',bulkCard:'Plus d’unités. Moins de saisie.',bulkLead:'Préparez les quantités par format et envoyez une demande de devis.',quote:'Créer une demande'},
   es:{shop:'Productos',moreNav:'Más',partnerNav:'Programa de socios',trackNav:'Seguir pedido',rewardsNav:'Puntos y crédito',categories:'Categorías',bulk:'Pedidos al por mayor',coas:'Testing',about:'Acerca de',contact:'Contacto',searchHint:'Buscar compuestos, tamaños y más',heroA:'Su investigación.',heroB:'Todo conectado.',heroText:'Explore compuestos, prepare su próximo proyecto y mantenga los detalles juntos en su espacio PURE.',explore:'Explorar el catálogo',collection:'Explore la colección.',catalogTitle:'Encuentre su próximo compuesto.',catalogText:'Compare tamaños y precios por unidad. Guarde, compare o añada selecciones a su lista de investigación.',viewAll:'Ver todos los compuestos',perUnit:'por unidad',add:'Añadir al carrito',saved:'Guardado',save:'Guardar',compare:'Comparar',search:'Buscar compuestos',sortName:'Nombre: A–Z',sortLow:'Precio: menor a mayor',sortHigh:'Precio: mayor a menor',loadMore:'Mostrar más compuestos',noResults:'No se encontraron compuestos.',clear:'Borrar filtros',cart:'Su carrito',cartEmpty:'Su carrito espera su primer compuesto.',subtotal:'Subtotal',checkoutPaused:'El pago instantáneo con tarjeta no está conectado. Solicite una factura.',checkoutNote:'Puede preparar y guardar su carrito. No se realizará ningún pago.',continueShop:'Seguir explorando',export:'Exportar lista',remove:'Quitar',documentation:'Documentación',delivery:'Envío y entrega',overview:'Descripción',selectedSize:'Tamaño seleccionado',categoryTitle:'Explorar por área de investigación.',workspaceTitle:'Diseñado para su investigación.',qualityTitle:'Los detalles importan. Empiece por la documentación.',faqTitle:'Respuestas para seguir adelante.',updatesTitle:'Manténgase al día.',updatesText:'Solicite novedades de productos, catálogo y programas PURE.',updatesButton:'Solicitar novedades',requestSent:'Nuestro servicio de correo ha recibido su solicitud.',unavailable:'Esta información aún no está disponible.',added:'Añadido al carrito',compareLimit:'Seleccione hasta cuatro compuestos.',bulkCard:'Más unidades. Menos trabajo.',bulkLead:'Prepare cantidades por variante y envíe una solicitud de presupuesto.',quote:'Crear solicitud'}
  };
@@ -413,24 +415,21 @@
   </section>`;
  }
  function homePackaging(){
-  const check='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   return `<section class="ap-container pure-home-packaging pure-home-subscribe" aria-labelledby="pure-packaging-title">
-    <header class="pure-home-packaging-copy">
-      <span class="nl-capsule pure-glow-pill pure-home-dark-pill">NEW · SUBSCRIBE &amp; SAVE</span>
-      <h2 id="pure-packaging-title">Pick any four. Save 40% every month.</h2>
-      <p>Select four compounds from the catalog. We’ll package and ship them to your lab each month, with 40% off each of your three monthly deliveries.</p>
-    </header>
-    <ul class="pure-home-subscribe-benefits" aria-label="Subscribe and Save benefits">
-      <li>${check}<span>Reconstitution solution included at no cost</span></li>
-      <li>${check}<span>Free two-day delivery every month</span></li>
-      <li>${check}<span>Manage your plan from your account</span></li>
+    <img class="pure-home-packaging-media" src="/assets/pure-packaging-display-v5.webp" alt="PURE carton and vial beside an open black magnetic case" width="1536" height="1024" loading="lazy" decoding="async">
+    <div class="pure-home-panel-copy"><header class="pure-home-packaging-copy"><h2 id="pure-packaging-title">Research Panels</h2><strong class="pure-home-panel-rate">40% off</strong><p>Each monthly delivery includes four compounds selected by your lab.</p></header>
+    <ul class="pure-home-subscribe-benefits" aria-label="Research Panel benefits">
+      <li><strong>Reconstitution solution included</strong><span>One 3 mL vial in each delivery.</span></li>
+      <li><strong>Free express shipping</strong><span>On each monthly delivery to eligible U.S. and Canadian destinations.</span></li>
+      <li><strong>Four selected compounds</strong><span>Manage future selections from your account after the first delivery ships.</span></li>
     </ul>
-    <p class="pure-home-subscribe-case"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10M7.5 5l9 4"/></svg><strong>Every order ships in a magnetic-close case.</strong></p>
-    <img class="pure-home-packaging-media" src="/assets/pure-packaging-display-v5.webp" alt="PURE carton and vial beside an open black magnetic case with a white fitted insert holding Retatrutide, Tirzepatide, BPC-157 and GHK-Cu vials" width="1536" height="1024" loading="lazy" decoding="async">
-    <div class="pure-home-subscribe-action"><a class="ap-button" href="/subscribe-and-save">Subscribe &amp; Save</a>
+    <div class="pure-home-subscribe-action"><a class="ap-button" href="/subscribe-and-save">Build your research panel</a>
       <p class="pure-home-subscribe-terms">Three monthly deliveries, billed monthly.</p>
-    </div>
+    </div></div>
   </section>`;
+ }
+ function homeAccountCredit(){
+  return '<section class="ap-container pure-home-credit"><div><h2>Account credit.</h2><p>Review your account balance and available credit when you sign in.</p><a class="ap-button" href="/my-account">Your account</a></div></section>';
  }
  function homeEmailUpdates(){
   return `<section class="ap-container pure-home-email" aria-labelledby="pure-home-email-title">
@@ -449,7 +448,7 @@
  function home() {
  const featured=['retatrutide','bpc-157','ghk-cu','nad'].map(product).filter(Boolean);
  featured.push(...catalog.filter(x=>!featured.includes(x)).slice(0,10-featured.length));
- return `${homeHero()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><span class="ap-eyebrow">BEST SELLERS</span><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View All Products</a></div></section>${homePackaging()}${homeBulkPromo(featured)}<section class="ap-container nl-editorial"><div><span class="nl-capsule pure-glow-pill">PURE DOCUMENTATION</span><h2>KNOW WHAT’S<br>IN YOUR ORDER.</h2><p>Request the certificate for your fulfilled lot when you order.</p></div><div class="nl-doc-art"><span>PURE</span><strong>Certificate<br>of Analysis</strong><div class="nl-doc-purity"><span class="nl-doc-purity-check" aria-hidden="true">✓</span><span><b>Testing reports</b><small>See available product documentation</small></span></div><div><b>Retatrutide</b> / 60mg</div><hr><div><b>Janoshik</b> / Report ID</div><hr><div><b>PURE</b> / Lot</div><a class="ap-button" href="/coas">View COAS</a></div></section>${homeResearchCallout()}${homeFAQ()}${homeEmailUpdates()}`;
+ return `${homeHero()}${homePackaging()}${homeAccountCredit()}<section class="ap-container nl-featured"><div class="ap-section-head"><div><h2 class="pure-home-featured-title">Featured Compounds</h2></div><div class="nl-carousel-controls"><button data-carousel="-1" aria-label="Previous products">‹</button><button data-carousel="1" aria-label="Next products">›</button></div></div><div class="nl-carousel" id="nl-featured">${featured.map(p=>card(p,{featured:true,quickAdd:true})).join('')}</div><div class="nl-center"><a class="ap-button" href="/shop">View all</a></div></section>${homeFAQ()}${homeEmailUpdates()}`;
 }
  function catalogResults(){
   const lowest=p=>Math.min(...(state.group==='Offers'?eligibleSizes(p):p.variants).map(v=>v.price));
@@ -601,7 +600,7 @@
  function render(){
   const root=$('#ap-main');if(!root)return;
   const r=route();
-  if(r==='/'||r==='/index'){root.innerHTML=home();mountHomeBulk(root);}
+  if(r==='/'||r==='/index'){root.innerHTML=home();window.PureCampaign?.mountDispatch?.(root.querySelector('.pure-home-delivery [data-pure-dispatch-cutoff]'));}
   else if(r==='/shop'){
    const prerendered=!!root.querySelector('[data-pure-shop-static]');
    if(!prerendered)root.innerHTML=shop();
@@ -722,13 +721,6 @@
   reports=Array.isArray(r)?r.filter(validReport):[];
   window.dispatchEvent(new CustomEvent('pure:reports-ready',{detail:{reports:[...reports]}}));
  });
- if(route()==='/'||route()==='/index')fetch('/api/customer-config?reviews=summary').then(r=>r.ok?r.json():null).then(summary=>{
-  if(Number.isSafeInteger(summary?.count)&&summary.count>0&&Number.isFinite(summary.rating)&&summary.rating>=1&&summary.rating<=5){
-   reviewSummary=summary;
-   const highlights=$('[data-pure-home-hero] .nl-trust');
-   if(highlights)highlights.outerHTML=homeHighlights(reviewSummary);
-  }
- }).catch(()=>{});
  function updateAgeText(selector,key,fallback){
   const target=$(selector,age);
   if(target)target.textContent=t(key,fallback).replaceAll('{age}',String(minimumAge));
