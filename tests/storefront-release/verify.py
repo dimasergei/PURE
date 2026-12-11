@@ -102,20 +102,27 @@ async def exercise_card(page):
 
 
 async def navigate_menu(page, screenshots, prefix):
-    opener = page.get_by_role("button", name=re.compile(r"open (?:navigation|menu)", re.I)).first
+    storefront = await page.locator("html[data-storefront='tesound']").count()
+    opener = (
+        page.locator(".ts2nav button.burger")
+        if storefront else page.get_by_role("button", name=re.compile(r"open (?:navigation|menu)", re.I)).first
+    )
     panel_id = await opener.get_attribute("aria-controls")
     assert panel_id, "Navigation opener needs aria-controls"
     toggle = page.locator(f'button[aria-controls="{panel_id}"]').first
     await opener.click()
     await expect(toggle).to_have_attribute("aria-expanded", "true")
     panel = page.locator(f'[id="{panel_id}"]')
-    await expect(panel.get_by_role("link", name=re.compile("Volume Pricing", re.I)).first).to_be_visible()
+    destination = panel.locator('a[href="#buy"]') if storefront else panel.get_by_role("link", name=re.compile("Volume Pricing", re.I))
+    await expect(destination.first).to_be_visible()
     assert not await panel.get_by_role("link", name=re.compile("wholesale|cosmetic", re.I)).count()
     if screenshots:
         await page.screenshot(path=screenshots / f"{prefix}-menu.png")
     for key in ("Tab", "Shift+Tab", "Shift+Tab"):
         await page.keyboard.press(key)
-        focused = await panel.evaluate("(node) => node.contains(document.activeElement)")
+        focused = await panel.evaluate(
+            "(node) => node.contains(document.activeElement) || document.activeElement?.getAttribute('aria-controls') === node.id"
+        )
         assert focused, f"Focus escaped menu with {key}"
     await page.keyboard.press("Escape")
     await expect(toggle).to_have_attribute("aria-expanded", "false")

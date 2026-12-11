@@ -6,7 +6,8 @@ const assert = require('node:assert/strict')
 const root = path.resolve(__dirname, '../..')
 const output = path.join(root, 'public-build')
 const dist = path.join(__dirname, 'dist')
-const folder = path.join(output, 'tesound')
+const previewRoot = path.join(root, 'build/tesound-preview')
+const folder = path.join(previewRoot, 'tesound')
 
 // The preview is isolated from the public homepage, sitemap and checkout.
 if (process.env.VERCEL_ENV === 'production' || process.env.PURE_TESOUND_PREVIEW === '0') {
@@ -28,7 +29,9 @@ if (process.env.VERCEL_ENV === 'production' || process.env.PURE_TESOUND_PREVIEW 
   fs.cpSync(reference, folder, {recursive:true})
   if (process.env.PURE_TESOUND_PREVIEW === 'home' && process.env.VERCEL_ENV === 'preview') {
     for (const filename of ['index.html', '__pure_design/pages/index.html']) {
-      fs.copyFileSync(path.join(reference, 'index.html'), path.join(output, filename))
+      const destination = path.join(previewRoot, filename)
+      fs.mkdirSync(path.dirname(destination), {recursive: true})
+      fs.copyFileSync(path.join(reference, 'index.html'), destination)
     }
   }
   console.log('Original TESOUND homepage with 14 Framer images prepared at /tesound/.')

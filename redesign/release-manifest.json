@@ -1,5 +1,35 @@
 {
   "deliveryAssets": {
+    "/assets/pure-static/storefront.a57e9ab39f755522.css": [
+      "/tesound/storefront.css"
+    ],
+    "/assets/pure-static/marketing-analytics.cb3f2f0128ef694f.js": [
+      "/marketing-analytics.js"
+    ],
+    "/assets/pure-static/products.07e0d7d6601b4ae0.js": [
+      "/products.js?v=8ad9696d3e927160"
+    ],
+    "/assets/pure-static/product-images.600db01eacadcc63.js": [
+      "/product-images.js"
+    ],
+    "/assets/pure-static/display-pricing.5bac58de991613da.js": [
+      "/display-pricing.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/locale.91a7991dbe801e7f.js": [
+      "/locale.js?v=20261209-cad-default"
+    ],
+    "/assets/pure-static/quantity-pricing.978f71eda7b43e23.js": [
+      "/quantity-pricing.js?v=20261118"
+    ],
+    "/assets/pure-static/storefront-v2.fd4275b8cb1965a6.js": [
+      "/storefront-v2.js?v=f4b8690af09db162"
+    ],
+    "/assets/pure-static/storefront-commerce.90077b1b2a9fcbd3.js": [
+      "/tesound/storefront-commerce.js"
+    ],
+    "/assets/pure-static/storefront-ui.5684a2daa492aa3c.js": [
+      "/tesound/storefront-ui.js"
+    ],
     "/assets/pure-static/store.862eb8b6888ae283.css": [
       "/assets/pure-design/store.css"
     ],
@@ -18,23 +48,8 @@
       "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
       "/assets/pure-design/ambient-motion.2c9ff01a90aba0aa.css"
     ],
-    "/assets/pure-static/marketing-analytics.cb3f2f0128ef694f.js": [
-      "/marketing-analytics.js"
-    ],
-    "/assets/pure-static/products.07e0d7d6601b4ae0.js": [
-      "/products.js?v=8ad9696d3e927160"
-    ],
-    "/assets/pure-static/display-pricing.5bac58de991613da.js": [
-      "/display-pricing.js?v=20261209-cad-default"
-    ],
-    "/assets/pure-static/locale.91a7991dbe801e7f.js": [
-      "/locale.js?v=20261209-cad-default"
-    ],
-    "/assets/pure-static/quantity-pricing.978f71eda7b43e23.js": [
-      "/quantity-pricing.js?v=20261118"
-    ],
-    "/assets/pure-static/storefront-v2.fd4275b8cb1965a6.js": [
-      "/storefront-v2.js?v=f4b8690af09db162"
+    "/assets/pure-static/catalog-data.f25249d300ce9a02.js": [
+      "/assets/pure-design/catalog-data.82fd7a0626307f1b.js"
     ],
     "/assets/pure-static/commerce.18ca0f33c725a6a2.js": [
       "/assets/pure-design/commerce.5cc25917d710fca2.js"
@@ -46,9 +61,6 @@
       "/assets/pure-design/navigation.8c653d215a1ff1e9.js",
       "/assets/pure-design/motion.d7611f27e8b69684.js",
       "/assets/pure-design/ambient-motion.20c449f07ef4d382.js"
-    ],
-    "/assets/pure-static/catalog-data.f25249d300ce9a02.js": [
-      "/assets/pure-design/catalog-data.82fd7a0626307f1b.js"
     ],
     "/assets/pure-static/styles.12b6fc06bff8ee7b.css": [
       "/assets/pure-design/commerce.eb101663e72c4a50.css",
@@ -98,9 +110,6 @@
       "/assets/pure-design/reference-theme.67058b0f6a0edaba.css",
       "/assets/pure-design/native-theme.26d13de3d58e0832.css",
       "/assets/pure-design/ambient-motion.2c9ff01a90aba0aa.css"
-    ],
-    "/assets/pure-static/product-images.600db01eacadcc63.js": [
-      "/product-images.js"
     ],
     "/assets/pure-static/supabase.b7466b7f91b904bd.js": [
       "/assets/vendor/supabase.js"
@@ -279,8 +288,8 @@
       "url": "/",
       "canonical": "/",
       "title": "Research Peptides & Lab Reports | PURE Labs",
-      "description": "Compare research peptides by vial size and check supplier lab reports. See shipping options for the United States and Canada.",
-      "heading": "PURE Labs Research peptides.",
+      "description": "Explore PURE Labs research peptides and lab supplies, choose a vial size and read supplier reports for US and Canadian orders.",
+      "heading": "Pure Peptides. Nothing else.",
       "indexable": true,
       "language": "en-US",
       "kind": "WebPage",
@@ -368,7 +377,7 @@
       "url": "/checkout",
       "canonical": "/my-account",
       "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE account, orders, delivery details and checkout.",
+      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
       "heading": "Loading your account…",
       "indexable": false,
       "language": "en-US",
@@ -380,7 +389,7 @@
       "url": "/account",
       "canonical": "/my-account",
       "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE account, orders, delivery details and checkout.",
+      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
       "heading": "Loading your account…",
       "indexable": false,
       "language": "en-US",
@@ -2542,42 +2551,6 @@
       "sourcePackage": false
     },
     {
-      "url": "/my-account",
-      "canonical": "/my-account",
-      "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE account, orders, delivery details and checkout.",
-      "heading": "Loading your account…",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
-      "owner": "native",
-      "sourcePackage": false
-    },
-    {
-      "url": "/search",
-      "canonical": "/search",
-      "title": "Search Products & Research Resources | PURE Labs",
-      "description": "Search PURE Labs products, research guides, laboratory calculators, testing references and US and Canadian shipping information.",
-      "heading": "Search PURE Labs",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
-      "owner": "integrated",
-      "sourcePackage": false
-    },
-    {
-      "url": "/start",
-      "canonical": "/start",
-      "title": "Explore Research Peptides | PURE Labs",
-      "description": "Explore BPC-157, Retatrutide and GHK-Cu, compare vial sizes and read supplier sample reports. Laboratory research only. Not for human or animal use.",
-      "heading": "Research peptides",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
-      "owner": "integrated",
-      "sourcePackage": false
-    },
-    {
       "lastModified": "2026-12-10",
       "url": "/buying-in-the-united-states",
       "canonical": "/buying-in-the-united-states",
@@ -3302,6 +3275,42 @@
       "indexable": true,
       "language": "en-US",
       "kind": "CollectionPage",
+      "owner": "integrated",
+      "sourcePackage": false
+    },
+    {
+      "url": "/my-account",
+      "canonical": "/my-account",
+      "title": "Customer Account — PURE Labs",
+      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
+      "heading": "Loading your account…",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
+      "owner": "native",
+      "sourcePackage": false
+    },
+    {
+      "url": "/search",
+      "canonical": "/search",
+      "title": "Search Products & Research Resources | PURE Labs",
+      "description": "Search PURE Labs products, research guides, laboratory calculators, testing references and US and Canadian shipping information.",
+      "heading": "Search PURE Labs",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
+      "owner": "integrated",
+      "sourcePackage": false
+    },
+    {
+      "url": "/start",
+      "canonical": "/start",
+      "title": "Explore Research Peptides | PURE Labs",
+      "description": "Explore BPC-157, Retatrutide and GHK-Cu, compare vial sizes and read supplier sample reports. Laboratory research only. Not for human or animal use.",
+      "heading": "Research peptides",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
       "owner": "integrated",
       "sourcePackage": false
     }

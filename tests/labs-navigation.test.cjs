@@ -95,7 +95,7 @@ test('the US notice is nonmodal, dismissal survives navigation without granting 
 });
 
 test('the mobile drawer traps focus, restores the opener and exposes direct navigation', async t => {
-  const {w,d,errors} = await fixture(t);
+  const {w,d,errors} = await fixture(t,'/shop');
   const opener = d.querySelector('.pure-site-menu-toggle');
   const panel = d.getElementById(opener.getAttribute('aria-controls'));
   opener.click();
@@ -119,29 +119,8 @@ test('the mobile drawer traps focus, restores the opener and exposes direct navi
   assert.deepEqual(errors, []);
 });
 
-test('home actions and vial selectors work without automatic playback', async t => {
-  const {d,errors,playback,blocked} = await fixture(t);
-  assert.equal(d.querySelectorAll('main h1').length, 1);
-  assert.match(d.querySelector('main h1').textContent, /PURE Labs/);
-  for (const route of ['/shop','/coas','/start']) assert.ok(d.querySelector('.hero a[href="' + route + '"]'), route);
-  assert.equal(d.querySelectorAll('video[autoplay],video.pure-film[src],video.pure-film source[src]').length, 0);
-  const variants = JSON.parse(d.getElementById('pure-hero-variants').textContent);
-  const buttons = [...d.querySelectorAll('[data-hero-id]')];
-  assert.equal(buttons.length, 3);
-  for (const button of buttons) {
-    button.click();
-    assert.equal(d.querySelectorAll('[data-hero-id][aria-pressed="true"]').length, 1);
-    assert.equal(button.getAttribute('aria-pressed'), 'true');
-    assert.equal(d.querySelector('#hero-plate img').getAttribute('src'), variants[button.dataset.heroId].image);
-  }
-  assert.deepEqual(playback, []);
-  assert.doesNotMatch(d.querySelector('main h1').textContent, /Labs\s+Labs/i);
-  assert.deepEqual(errors, []);
-  assert.deepEqual(blocked, []);
-});
-
-test('published styles include bottom notice, visible focus and static hero and film rules', t => {
-  const dom = new JSDOM(read('/__pure_design/pages/index.html'));
+test('catalog styles retain the bottom notice, visible focus and reduced-motion treatment', t => {
+  const dom = new JSDOM(read('/__pure_design/pages/shop/index.html'));
   t.after(() => dom.window.close());
   const css = [...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(el => read(el.href)).join('\n');
   assert.match(css, /#ap-age-dialog\[open\]\{[^}]*position:fixed[^}]*inset:auto 0 0/);

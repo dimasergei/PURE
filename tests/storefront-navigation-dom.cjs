@@ -116,7 +116,7 @@ function assertIntegratedNavigation(page,file){
  checkedIntegratedPages.add(file);
 }
 // Keep the retained native disclosure implementation covered on its own shell.
-// The actual published homepage is checked with the integrated contract below.
+// Separate checks below cover the published homepage and shared navigation.
 const dom=new JSDOM(read('storefront-v2.html'),{url:'https://altapurelabs.test/',runScripts:'outside-only'}),w=dom.window,d=w.document;
 w.matchMedia=()=>({matches:true});w.eval(read('storefront-navigation.js'));
 const primaryLabels=['Products','Testing','Resources','Shipping','Volume Pricing'];
@@ -158,7 +158,7 @@ dom.window.close();
 
 // Retained native headers keep their modal focus behavior. Integrated headers
 // use their emitted disclosure/search client and are checked separately.
-for(const file of ['index.html','account.html','shop.html','subscribe-and-save.html','research-use-policy.html']){
+for(const file of ['storefront-v2.html','account.html','shop.html','subscribe-and-save.html','research-use-policy.html']){
  const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'});
  const w=page.window,d=w.document;
  if(d.querySelector('[data-pure-site-header]')){assertIntegratedNavigation(page,file);page.window.close();continue;}
@@ -186,9 +186,41 @@ for(const file of ['index.html','account.html','shop.html','subscribe-and-save.h
 }
 // The static public storefront and research routes use the same integrated
 // shell as operational pages, but are emitted through canonical rewrites.
-for(const file of ['index.html','__pure_design/pages/index.html','__pure_design/pages/shop/index.html','__pure_design/pages/research-documentation/index.html','__pure_design/pages/research-tools/index.html']){
+for(const file of ['__pure_design/pages/shop/index.html','__pure_design/pages/research-documentation/index.html','__pure_design/pages/research-tools/index.html']){
  const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only'});
  assertIntegratedNavigation(page,file);page.window.close();
+}
+// Both the filesystem entry and the Vercel rewrite must expose the same navigation.
+for(const file of ['index.html','__pure_design/pages/index.html']){
+ const page=new JSDOM(read('public-build/'+file),{url:'https://getpurelabs.com/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=page.window,d=w.document,header=d.querySelector('.ts2nav');
+  assert.ok(header,file+' renders the homepage navigation');
+  assert.ok(header.querySelector('a[href="#buy"]'),file+' links to the product selector');
+  assert.ok(header.querySelector('[data-bag-open]'),file+' opens the native bag');
+  const links=header.querySelectorAll('a[href^="#"]');
+  assert.ok(links.length>1,file+' exposes section navigation');
+  for(const link of links){
+   const id=link.hash.slice(1);
+   assert.ok(id&&d.getElementById(id),file+' has a destination for '+link.getAttribute('href'));
+  }
+  const script=[...d.querySelectorAll('script[src]')].find(node=>deliveryInputs(node,deliveryAssets).includes('/tesound/storefront-ui.js'));
+  assert.ok(script,file+' loads its navigation controls');
+  w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+  w.eval(read('public-build'+new URL(script.src).pathname));
+  const toggle=header.querySelector('button.burger');
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  toggle.focus();toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  const firstLink=header.querySelector('.menu a[href^="#"]');
+  firstLink.focus();
+  firstLink.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.equal(toggle.getAttribute('aria-expanded'),'false',file+' Escape closes the menu');
+  assert.equal(d.activeElement,toggle,file+' Escape restores focus to the menu toggle');
+  for(const href of ['/my-account','/coas','/track-order']){
+   assert.ok(d.querySelector('a[href="'+href+'"]'),file+' retains access to '+href);
+  }
+ }finally{page.window.close();}
 }
 assert.ok(checkedIntegratedPages.has('account.html'),'native account uses the tested integrated shell');
 console.log('PASS: retained legacy desktop/mobile menus and '+checkedIntegratedPages.size+' integrated headers with Resources/account links, disclosure/search Escape and focus restoration.');

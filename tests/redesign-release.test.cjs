@@ -57,7 +57,7 @@ test('Vercel filesystem homepage matches the integrated output and keeps native 
   const integratedPath = path.join(out, '__pure_design/pages/index.html');
   fs.mkdirSync(path.dirname(integratedPath), {recursive: true});
   const native = '<!doctype html><title>Current native metadata</title><main id="ap-main">Native homepage</main>';
-  const integrated = '<!doctype html><title>Integrated homepage</title><main id="view">Approved homepage</main><script id="pure-hero-variants" type="application/json">{}</script>';
+  const integrated = '<!doctype html><html data-storefront="tesound"><head><title>Integrated homepage</title></head><body><main id="pure">Approved homepage</main></body></html>';
   fs.writeFileSync(path.join(out, 'index.html'), native);
   fs.writeFileSync(integratedPath, integrated);
   try {

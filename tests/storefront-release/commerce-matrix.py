@@ -92,16 +92,16 @@ async def inspect_case(browser, pw, engine, width, origin, selected_routes):
                 if mobile:
                     await checks.navigate_menu(page, None, engine)
                 else:
-                    assert await page.locator('header a[href="/volume-pricing"]').count()
-                if width in (320, 768):
-                    await expect(page.locator(".hero")).to_have_class(re.compile("pure-motion-paused"))
-                    await expect(page.locator(".hero h1")).to_have_attribute("data-hero-settled", "")
-                else:
-                    await page.wait_for_function(
-                        """() => { const title=document.querySelector('.hero h1'); const words=[...title.querySelectorAll('.hero-word')]; return words.length>0 && words.every(word=>word.getBoundingClientRect().width>0 && Number(getComputedStyle(word).opacity)>.95 && word.getAnimations().every(a=>a.playState!=='running')); }""",
-                        timeout=11000,
-                    )
-                    assert not await page.locator(".hero.pure-motion-paused").count()
+                    await expect(page.locator('.ts2nav .links a[href="#details"]')).to_be_visible()
+                await expect(page.locator('.ts2hero h1')).to_be_visible()
+                await expect(page.locator('.ts2buy [data-product-id]')).to_have_count(5)
+                await page.wait_for_function(
+                    """() => {
+                        const heading = document.querySelector('.ts2hero h1'), rect = heading.getBoundingClientRect();
+                        return rect.width > 0 && rect.height > 0 && Number(getComputedStyle(heading).opacity) > .95;
+                    }""",
+                    timeout=11000,
+                )
                 notes.append("navigation and reduced/full motion")
             elif path == "/shop":
                 step = "strength and card add"
