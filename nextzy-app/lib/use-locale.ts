@@ -5,6 +5,8 @@ declare global {
  interface Window {
   AltaLocale?: {
    formatMoney?:(amount:number)=>string;
+   formatCadMoney?:(amount:number)=>string;
+   convertUsdCents?:(cents:number)=>number;
    effectiveCurrency?:string;
    currency?:string;
    onChange?:(listener:()=>void)=>()=>void;
@@ -22,6 +24,8 @@ export function useLocaleMoney(){
   return()=>off?.();
  },[]);
  const formatMoney=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.formatMoney?window.AltaLocale.formatMoney(amount):usd(amount);
+ const formatCadMoney=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.formatCadMoney?window.AltaLocale.formatCadMoney(amount):new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(amount);
+ const convertUsdAmount=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.convertUsdCents?window.AltaLocale.convertUsdCents(amount*100)/100:amount;
  const currency=typeof window!=="undefined"?(window.AltaLocale?.effectiveCurrency||window.AltaLocale?.currency||"USD"):"USD";
- return {formatMoney,currency};
+ return {formatMoney,formatCadMoney,convertUsdAmount,currency};
 }
