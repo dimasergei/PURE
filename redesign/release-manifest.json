@@ -1,6 +1,6 @@
 {
   "deliveryAssets": {
-    "/assets/pure-static/storefront.a57e9ab39f755522.css": [
+    "/assets/pure-static/storefront.ce3c16ec88f9a399.css": [
       "/tesound/storefront.css"
     ],
     "/assets/pure-static/marketing-analytics.cb3f2f0128ef694f.js": [
@@ -377,7 +377,7 @@
       "url": "/checkout",
       "canonical": "/my-account",
       "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
+      "description": "Manage your PURE account, orders, delivery details and checkout.",
       "heading": "Loading your account…",
       "indexable": false,
       "language": "en-US",
@@ -389,7 +389,7 @@
       "url": "/account",
       "canonical": "/my-account",
       "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
+      "description": "Manage your PURE account, orders, delivery details and checkout.",
       "heading": "Loading your account…",
       "indexable": false,
       "language": "en-US",
@@ -2551,6 +2551,42 @@
       "sourcePackage": false
     },
     {
+      "url": "/my-account",
+      "canonical": "/my-account",
+      "title": "Customer Account — PURE Labs",
+      "description": "Manage your PURE account, orders, delivery details and checkout.",
+      "heading": "Loading your account…",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
+      "owner": "native",
+      "sourcePackage": false
+    },
+    {
+      "url": "/search",
+      "canonical": "/search",
+      "title": "Search Products & Research Resources | PURE Labs",
+      "description": "Search PURE Labs products, research guides, laboratory calculators, testing references and US and Canadian shipping information.",
+      "heading": "Search PURE Labs",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
+      "owner": "integrated",
+      "sourcePackage": false
+    },
+    {
+      "url": "/start",
+      "canonical": "/start",
+      "title": "Explore Research Peptides | PURE Labs",
+      "description": "Explore BPC-157, Retatrutide and GHK-Cu, compare vial sizes and read supplier sample reports. Laboratory research only. Not for human or animal use.",
+      "heading": "Research peptides",
+      "indexable": false,
+      "language": "en-US",
+      "kind": "WebPage",
+      "owner": "integrated",
+      "sourcePackage": false
+    },
+    {
       "lastModified": "2026-12-10",
       "url": "/buying-in-the-united-states",
       "canonical": "/buying-in-the-united-states",
@@ -3275,42 +3311,6 @@
       "indexable": true,
       "language": "en-US",
       "kind": "CollectionPage",
-      "owner": "integrated",
-      "sourcePackage": false
-    },
-    {
-      "url": "/my-account",
-      "canonical": "/my-account",
-      "title": "Customer Account — PURE Labs",
-      "description": "Manage your PURE Labs account, orders, delivery details and checkout.",
-      "heading": "Loading your account…",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
-      "owner": "native",
-      "sourcePackage": false
-    },
-    {
-      "url": "/search",
-      "canonical": "/search",
-      "title": "Search Products & Research Resources | PURE Labs",
-      "description": "Search PURE Labs products, research guides, laboratory calculators, testing references and US and Canadian shipping information.",
-      "heading": "Search PURE Labs",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
-      "owner": "integrated",
-      "sourcePackage": false
-    },
-    {
-      "url": "/start",
-      "canonical": "/start",
-      "title": "Explore Research Peptides | PURE Labs",
-      "description": "Explore BPC-157, Retatrutide and GHK-Cu, compare vial sizes and read supplier sample reports. Laboratory research only. Not for human or animal use.",
-      "heading": "Research peptides",
-      "indexable": false,
-      "language": "en-US",
-      "kind": "WebPage",
       "owner": "integrated",
       "sourcePackage": false
     }

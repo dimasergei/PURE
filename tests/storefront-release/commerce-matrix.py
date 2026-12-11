@@ -89,7 +89,7 @@ async def inspect_case(browser, pw, engine, width, origin, selected_routes):
                 await gate.locator('[data-action="age-confirm"]').click()
             if path == "/":
                 step = "menu, motion"
-                if mobile:
+                if await page.locator(".ts2nav button.burger").is_visible():
                     await checks.navigate_menu(page, None, engine)
                 else:
                     await expect(page.locator('.ts2nav .links a[href="#details"]')).to_be_visible()

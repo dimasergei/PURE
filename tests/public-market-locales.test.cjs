@@ -116,7 +116,8 @@ test('shared market links are crawlable and the US guide explains cross-border r
       const doc = dom.window.document;
       for (const target of [usGuide, caGuide].filter(target => target !== route)) {
         for (const landmark of ['main', 'footer']) assert.ok(doc.querySelector(landmark + ' a[href="' + target + '"]'), route + ' ' + landmark + ' links to ' + target);
-        assert.ok(doc.querySelector('dialog.pure-shop-sheet a[href="' + target + '"]'), route + ' mobile menu links to ' + target);
+        const mobileMenu = route === '/' ? '.ts2nav .menu' : 'dialog.pure-shop-sheet';
+        assert.ok(doc.querySelector(mobileMenu + ' a[href="' + target + '"]'), route + ' mobile menu links to ' + target);
       }
       if (route === usGuide) {
         const content = doc.querySelector('main').textContent;
