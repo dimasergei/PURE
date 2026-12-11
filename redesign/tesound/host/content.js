@@ -31,7 +31,7 @@ export function content({images, products, current, currency, price, free, total
     },
     TSHero: {
       badge: 'PURE', chip: 'Research supply · Ontario',
-      line1: 'Pure Labs.', line2: 'For research.',
+      line1: 'Pure Peptides.', line2: 'Nothing else.',
       lead: 'Explore our peptides, compare vial sizes and check supplier reports. ' + researchOnly,
       primaryLabel: 'Buy now', primaryPrice: price, primaryLink: '#buy',
       secondaryLabel: 'Explore the lab', secondaryLink: '#silence',

@@ -21,7 +21,7 @@ const css = [
 const settings=components.map(({settings})=>JSON.parse(JSON.stringify(settings,(_,v)=> v&&v.type==='number'?v.value:v)))
 // Keep the demo catalog separate from the store. Format unit prices once.
 settings[names.indexOf('TSNav')].brand = 'PURE'
-Object.assign(settings[names.indexOf('TSHero')], {badge:'New', chip:'PURE RT3 — Now shipping'})
+Object.assign(settings[names.indexOf('TSHero')], {badge:'New', chip:'PURE RT3 — Now shipping', line1:'Pure Peptides.', line2:'Nothing else.'})
 const buy = settings[names.indexOf('TSBuy')]
 const price99 = n => (Math.floor(n) * 100 + 99) / 100
 buy.price = price99(buy.price)

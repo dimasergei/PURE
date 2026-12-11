@@ -22,6 +22,7 @@ if (process.env.VERCEL_ENV === 'production' || process.env.PURE_TESOUND_PREVIEW 
   assert.ok(html.includes('name="robots" content="noindex,nofollow"'))
   assert.ok(js.includes('TESOUND ONE') && !js.includes('pp-cart'))
   assert.ok(js.includes('brand:"PURE"') && js.includes('PURE RT3') && js.includes('Now shipping'))
+  assert.ok(js.includes('line1:"Pure Peptides.",line2:"Nothing else."'))
   assert.ok(js.includes('Maya C.') && js.includes('Camille R.'))
   fs.rmSync(folder, {recursive:true, force:true})
   fs.cpSync(reference, folder, {recursive:true})
