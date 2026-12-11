@@ -125,7 +125,7 @@ function enhanceCommerce(document, route, context) {
     link.classList.add('pure-buy-assurance');
     link.insertAdjacentHTML('afterbegin','<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icon+'"/></svg>');
   }
-  if(product.id==='bpc-157')relatedProducts(document,detail,context,route);
+  if(product.id==='bpc-157'&&!detail.classList.contains('pure-minimal-detail'))relatedProducts(document,detail,context,route);
 }
 
 module.exports={enhanceCommerce};

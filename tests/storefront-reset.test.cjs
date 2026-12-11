@@ -142,8 +142,9 @@ test('catalog photo cards preserve product navigation, converted CAD display, ex
     assert.equal(photo.contains(price),false,'price remains separate from the product photo');
     const action=card.querySelector('button.ap-catalog-action');
     assert.equal(action?.dataset.action,p.variants.length>1?'catalog-options':'add');
-    assert.match(action.textContent,/^add to cart$/i);
-    assert.equal(card.querySelector('a.ap-catalog-view').getAttribute('href'),photo.getAttribute('href'));
+    assert.match(action.textContent,/^add$/i);
+    assert.equal(card.querySelector('a.ap-catalog-view'),null);
+    assert.equal(card.querySelector('.pure-card-from')?.textContent,p.variants.length>1?'From':undefined);
     assert.equal(card.querySelectorAll('select,input,button').length,1,'the catalog card has one purchase button');
     assert.doesNotMatch(card.textContent,/per unit/i);
    }

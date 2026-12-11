@@ -128,29 +128,32 @@ function variantImage(context, product, variant) {
   return src;
 }
 
-function updateCard(card, context, used) {
+function updateCard(card, context, used, minimal=false) {
   const product = context.byId.get(card.dataset.shopCard);
   if (!product) throw new Error('Unknown product card: ' + card.dataset.shopCard);
   used.add(product.id);
-  const first = product.variants[0];
+  const available=product.variants.filter(v=>{const s=storefrontStock(product.id,v).stock;return !s||s==='in_stock';});
+  const first = minimal?(available.length?available:product.variants).reduce((best,v)=>v.price<best.price?v:best):product.variants[0];
   const document = card.ownerDocument;
   const group = context.groupById.get(product.id) || product.group;
   const groupUrl = card.querySelector('.product-type')?.getAttribute('href');
   const heading = card.querySelector('.product-body h3') ? 'h3' : 'h2';
-  const href = '/product/' + encodeURIComponent(product.id);
+  const href = '/product/' + encodeURIComponent(product.id)+(first===product.variants[0]?'':'?size='+encodeURIComponent(first.size));
   const sizes = product.variants.length > 1
     ? '<select data-pure-card-size>' + product.variants.map(v => '<option>' + escape(v.size) + '</option>').join('') + '</select>'
     : '<span>' + escape(first.size) + '</span>';
-  const controls = '<label class="card-size"><span class="commerce-sr">Size for ' + escape(product.name) + '</span>' + sizes + '</label>'
-    + '<button class="card-add" type="button" data-quick-add disabled aria-label="Add ' + escape(product.name + ' ' + first.size) + ' to cart"><span aria-hidden="true">+</span></button>';
+  const controls = minimal
+    ? '<button class="card-add" type="button" data-quick-add disabled '+(product.variants.length>1?'aria-haspopup="dialog" ':'')+'aria-label="'+escape((product.variants.length>1?'Choose a size for ':'Add ')+product.name)+'">'+(available.length?'Add':'Out of stock')+'</button>'
+    : '<label class="card-size"><span class="commerce-sr">Size for ' + escape(product.name) + '</span>' + sizes + '</label>'
+      + '<button class="card-add" type="button" data-quick-add disabled aria-label="Add ' + escape(product.name + ' ' + first.size) + ' to cart"><span aria-hidden="true">+</span></button>';
   const wrapper = document.createElement('template');
-  wrapper.innerHTML = renderProductCard(product, first, {integrated:true, group, groupUrl, heading, href, controls,
+  wrapper.innerHTML = renderProductCard(product, first, {integrated:true, group, groupUrl, heading, href, controls, minimal,
     image:variantImage(context, product, first), price:price(context, first)});
   const rendered = wrapper.content.firstElementChild;
   Object.assign(rendered.dataset, {
     pureGroup:group, purePrice:String(cents(first.price)), pureSize:first.size
   });
-  rendered.querySelector('.card-size').after(Object.assign(document.createElement('span'), {className:'card-stock', textContent:stockText(storefrontStock(product.id, first).stock)}));
+  if(!minimal)rendered.querySelector('.card-size').after(Object.assign(document.createElement('span'), {className:'card-stock', textContent:stockText(storefrontStock(product.id, first).stock)}));
   rendered.querySelector('.card-controls').after(Object.assign(document.createElement('p'), {className:'card-feedback', hidden:true}));
   rendered.querySelector('.card-feedback').setAttribute('role','status');
   card.replaceWith(rendered);
@@ -325,7 +328,7 @@ function transformCommerce({document, route, nativeDocument, context}) {
       rendered.append(comparison);
     }
   } else {
-    for (const card of document.querySelectorAll('[data-shop-card]')) updateCard(card, context, used);
+    for (const card of document.querySelectorAll('[data-shop-card]')) updateCard(card, context, used, (route==='/shop'&&!!card.closest('#catalog-results'))||(/^\/product\//.test(route)&&!!card.closest('.shop-related')));
   }
   // Search uses the identical rendered controls, including their native cart bridge.
   if (route === '/search') {

@@ -195,12 +195,12 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   for(const card of featured){
    const p=w.AltaStore.product(card.dataset.product),photo=card.querySelector('.ap-product-image');
    assert.equal(card.querySelector('.nl-featured-meta h3').textContent,p.name);
-   assert.doesNotMatch(card.querySelector('.ap-card-price-line').textContent,/\bfrom\b/i);
+   assert.equal(card.querySelector('.pure-card-from')?.textContent,p.variants.length>1?'From':undefined);
    assert.match(card.querySelector('.nl-featured-price').textContent,/^\$[\d,]+(?:\.\d{2})?$/);
    assert.equal(new URL(photo.href).pathname,'/ca/product/'+p.id);
    assert.equal(card.querySelector('select,.nl-size-label'),null);
    assert.ok(card.querySelector('.ap-catalog-action'));
-   assert.equal(card.querySelector('.ap-catalog-view').href,photo.href);
+   assert.equal(card.querySelector('.ap-catalog-view'),null);
    assert.equal(photo.contains(card.querySelector('.nl-featured-meta')),false,'name and price are outside the image');
    assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
   }
@@ -272,7 +272,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
    assert.equal(card.querySelector('.nl-featured-price [data-usd-cents]').dataset.usdCents,String(Math.round(variant.price*100)));
    assert.equal(card.querySelector('select,.nl-card-actions,.nl-size-label,.ap-card-body'),null);
    assert.equal(card.querySelector('button.ap-catalog-action')?.dataset.action,p.variants.length>1?'catalog-options':'add');
-   assert.equal(card.querySelector('a.ap-catalog-view').href,photo.href);
+   assert.equal(card.querySelector('a.ap-catalog-view'),null);
+   assert.equal(card.querySelector('.pure-card-from')?.textContent,p.variants.length>1?'From':undefined);
    assert.doesNotMatch(card.textContent,/per unit|\(\d+\s*mg\)/i);
   }
   const input=d.querySelector('#ap-catalog-query'),sort=d.querySelector('#ap-catalog-sort');

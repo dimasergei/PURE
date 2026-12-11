@@ -49,7 +49,11 @@
   }
   function updateCard(card) {
     const product = products.get(card.dataset.shopCard);
-    const variant = variantFor(product, $('[data-pure-card-size]', card)?.value || card.dataset.pureSize);
+    const minimal=card.hasAttribute('data-pure-minimal-card');
+    const available=product?.variants.filter(orderable)||[];
+    const variant=minimal&&product?.variants.length
+      ? (available.length?available:product.variants).reduce((best,v)=>v.usdCents<best.usdCents?v:best)
+      : variantFor(product, $('[data-pure-card-size]', card)?.value || card.dataset.pureSize);
     if (!variant) return;
     card.dataset.pureSize = variant.size;
     card.dataset.purePrice = String(variant.usdCents);
@@ -63,10 +67,13 @@
     const stock = $('.card-stock', card);
     if (stock) stock.textContent = stockLabel(variant);
     const add = $('[data-quick-add]', card);
-    if (add && !add.hasAttribute('aria-busy')) add.disabled = !orderable(variant) || !bridgeReady();
+    if (add && !add.hasAttribute('aria-busy')) {
+      add.disabled = !orderable(variant) || !bridgeReady();
+      if(minimal){add.textContent=available.length?'Add':'Out of stock';if(product.variants.length>1)add.setAttribute('aria-haspopup','dialog');}
+    }
     const status = $('.card-feedback', card);
     if (status) status.hidden = true;
-    $('[data-quick-add]', card)?.setAttribute('aria-label', 'Add ' + product.name + ' ' + variant.size + ' to cart');
+    add?.setAttribute('aria-label', minimal&&product.variants.length>1?'Choose size for '+product.name:'Add '+product.name+' '+variant.size+' to cart');
   }
   const detail = $('[data-detail-product]');
   if(detail){
@@ -220,40 +227,60 @@
   document.addEventListener('pure:products-rendered', event => {
     for (const card of $$('[data-shop-card]', event.target)) updateCard(card);
   });
-  document.addEventListener('click', async event => {
-    const button = event.target.closest('[data-quick-add], [data-add-product]');
-    if (!button || button.disabled) return;
-    event.preventDefault();
-    const card = button.closest('[data-shop-card]');
-    const id = card?.dataset.shopCard || button.dataset.addProduct;
-    const size = card ? ($('[data-pure-card-size]', card)?.value || card.dataset.pureSize) : $('#detail-size')?.value;
-    const quantity = card ? 1 : Number($('#detail-quantity')?.value);
-    const key = JSON.stringify([id, size]);
-    if (pending.has(key)) return;
+  function openLibrarySizePicker(card,button,product){
+    if(document.querySelector('.pure-library-picker[open]'))return;
+    const dialog=document.createElement('dialog');
+    dialog.className='pure-library-picker';
+    dialog.setAttribute('aria-labelledby','pure-library-picker-title');
+    dialog.innerHTML='<header><div><h2 id="pure-library-picker-title">'+escape(product.name)+'</h2><p>Choose a strength</p></div><button type="button" data-picker-close aria-label="Close size selection">×</button></header><div class="pure-library-picker-options">'+product.variants.map(v=>'<button type="button" data-picker-size="'+escape(v.size)+'" '+(orderable(v)?'':'disabled')+'><span>'+escape(v.size)+(orderable(v)?'':' · '+escape(stockLabel(v)))+'</span><strong>'+price(v.usdCents)+'</strong></button>').join('')+'</div>';
+    document.body.append(dialog);
+    if(typeof dialog.showModal!=='function'){dialog.remove();location.assign($('a.product-image',card).href);return;}
+    const dismiss=()=>{if(dialog.open)dialog.close();dialog.remove();button.focus({preventScroll:true});};
+    dialog.addEventListener('close',()=>{dialog.remove();button.focus({preventScroll:true});},{once:true});
+    dialog.addEventListener('click',event=>{
+      if(event.target===dialog||event.target.closest('[data-picker-close]')){dismiss();return;}
+      const choice=event.target.closest('[data-picker-size]');
+      if(!choice||choice.disabled)return;
+      const size=choice.dataset.pickerSize;
+      dismiss();
+      commitSelection(button,card,product.id,size,1);
+    });
+    dialog.showModal();
+    $('button[data-picker-size]:not(:disabled)',dialog)?.focus();
+  }
+  async function commitSelection(button,card,id,size,quantity){
+    const key=JSON.stringify([id,size]);
+    if(pending.has(key))return;
     pending.add(key);
-    const controls = card ? [button] : $$('[data-add-product]');
-    controls.forEach(control => { control.disabled = true; control.setAttribute('aria-busy','true'); });
-    const feedback = card ? $('.card-feedback', card) : $('[data-cart-feedback]');
-    try {
-      const product = await addSelection(id, size, quantity);
-      const message = quantity + ' × ' + product.name + ' ' + size + ' added to your cart.';
+    const controls=card?[button]:$$('[data-add-product]');
+    controls.forEach(control=>{control.disabled=true;control.setAttribute('aria-busy','true');});
+    const feedback=card?$('.card-feedback',card):$('[data-cart-feedback]');
+    try{
+      const product=await addSelection(id,size,quantity);
+      const message=quantity+' × '+product.name+' '+size+' added to your cart.';
       announce(message);
-      if (feedback) {
-        feedback.hidden = false; feedback.textContent = message + ' ';
-        const link = document.createElement('a'); link.href = '/cart'; link.textContent = 'View cart'; feedback.append(link);
-      }
-    } catch (error) {
-      const message = error?.message || 'The item could not be added. Please try again.';
+      if(feedback){feedback.hidden=false;feedback.textContent=message+' ';const link=document.createElement('a');link.href='/cart';link.textContent='View cart';feedback.append(link);}
+    }catch(error){
+      const message=error?.message||'The item could not be added. Please try again.';
       announce(message);
-      if (feedback) {
-        feedback.hidden = false; feedback.textContent = message;
-        if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) $('#detail-quantity')?.focus();
-      }
-    } finally {
+      if(feedback){feedback.hidden=false;feedback.textContent=message;if(!Number.isSafeInteger(quantity)||quantity<1||quantity>100)$('#detail-quantity')?.focus();}
+    }finally{
       pending.delete(key);
-      const selected = card ? card.dataset.pureSize : $('#detail-size')?.value;
-      controls.forEach(control => { control.removeAttribute('aria-busy'); control.disabled = !bridgeReady() || !orderable(variantFor(products.get(id), selected)); });
+      const selected=card?card.dataset.pureSize:$('#detail-size')?.value;
+      controls.forEach(control=>{control.removeAttribute('aria-busy');control.disabled=!bridgeReady()||!orderable(variantFor(products.get(id),selected));});
     }
+  }
+  document.addEventListener('click', event=>{
+    const button=event.target.closest('[data-quick-add], [data-add-product]');
+    if(!button||button.disabled)return;
+    event.preventDefault();
+    const card=button.closest('[data-shop-card]'),id=card?.dataset.shopCard||button.dataset.addProduct;
+    const product=products.get(id);
+    if(card?.hasAttribute('data-pure-minimal-card')&&product?.variants.length>1){
+      openLibrarySizePicker(card,button,product);return;
+    }
+    const size=card?($('[data-pure-card-size]',card)?.value||card.dataset.pureSize):$('#detail-size')?.value;
+    commitSelection(button,card,id,size,card?1:Number($('#detail-quantity')?.value));
   });
   document.addEventListener('change', event => {
     const select = event.target.closest('[data-pure-card-size]');

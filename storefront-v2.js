@@ -76,30 +76,34 @@
   </div>`;
  }
  // One card frame for rendered HTML, filtered search results and legacy cart surfaces.
- function renderProductCard(p, v, {image, price, group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass=''}) {
+ function renderProductCard(p, v, {image, price, group, groupUrl, href, controls='', badge='', heading='h3', priority=false, integrated=false, extraClass='', minimal=false}) {
   const url=href || (typeof window!=='undefined' && window.AltaLocale?.effectiveCurrency==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
   const summary=url.split('#')[0]+'#reviews';
   group ||= p.category === 'supplies' ? 'Laboratory supplies' : p.premixed_blend ? 'Research blend' : 'Research compound';
   const label=groupUrl ? '<a class="product-type" href="'+esc(groupUrl)+'">'+esc(group)+'</a>' : '<span class="product-type">'+esc(group)+'</span>';
   const level=heading==='h2'?'h2':'h3';
-  return `<article class="product-card shop-card pure-item-card ${esc(extraClass)}" data-product="${esc(p.id)}" ${integrated?'data-shop-card="'+esc(p.id)+'"':''}>
+  const from=minimal&&p.variants.length>1?'<span class="pure-card-from">From</span>':'';
+  return `<article class="product-card shop-card pure-item-card ${minimal?'pure-minimal-card ':''}${esc(extraClass)}" data-product="${esc(p.id)}" ${integrated?'data-shop-card="'+esc(p.id)+'"':''} ${minimal?'data-pure-minimal-card':''}>
    <a class="product-image ap-product-image" href="${esc(url)}" tabindex="-1" aria-hidden="true">${badge}<img src="${esc(image)}" alt="${esc(p.name+' '+v.size+' product label')}" width="1081" height="1455" ${priority?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async"></a>
-   <div class="product-body nl-featured-meta">${label}<${level}><a href="${esc(url)}">${esc(p.name)}</a></${level}>
-   <a class="pure-review-summary" data-product-rating="${esc(p.id)}" href="${esc(summary)}">Product reviews</a>
-   <p class="card-desc">${esc(p.blurb)}</p><div class="card-controls"><div class="ap-card-price-line"><strong class="card-money nl-featured-price">${price}</strong></div>${controls}</div></div></article>`;
+   <div class="product-body nl-featured-meta">${minimal?'':label}<${level}><a href="${esc(url)}">${esc(p.name)}</a></${level}>
+   ${minimal?'':`<a class="pure-review-summary" data-product-rating="${esc(p.id)}" href="${esc(summary)}">Product reviews</a>`}
+   <p class="card-desc"${minimal?' hidden':''}>${esc(p.blurb)}</p><div class="card-controls"><div class="ap-card-price-line">${from}<strong class="card-money nl-featured-price">${price}</strong></div>${controls}</div></div></article>`;
+ }
+ function startingVariant(p){
+  const available=p.variants.filter(v=>!v.stock_status||v.stock_status==='in_stock');
+  return (available.length?available:p.variants).reduce((best,v)=>v.price<best.price?v:best);
  }
  function nativeCardAction(p,v,label) {
   const choose=p.variants.length>1;
   const disabled=p.variants.every(x=>x.stock_status && x.stock_status!=='in_stock');
-  const url=(typeof window!=='undefined' && window.AltaLocale?.effectiveCurrency==='CAD'?'/ca':'')+'/product/'+encodeURIComponent(p.id)+'?size='+encodeURIComponent(v.size);
-  return `<div class="ap-catalog-actions"><a class="ap-button ap-button-secondary ap-catalog-view" href="${url}" aria-label="${esc('View more · '+p.name)}">View More</a>
-   <button type="button" class="ap-button ap-catalog-action" ${disabled?'disabled':''} data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc(label+' · '+p.name)}">${esc(label)}</button></div>`;
+  const text=disabled?'Out of stock':label;
+  return `<div class="ap-catalog-actions"><button type="button" class="ap-button ap-catalog-action" ${disabled?'disabled':''} data-action="${choose?'catalog-options':'add'}" data-id="${esc(p.id)}" ${choose?'aria-haspopup="dialog"':`data-size="${esc(v.size)}" data-open-cart`} aria-label="${esc(text+' · '+p.name)}">${esc(text)}</button></div>`;
  }
  function renderShopCatalog(catalog, image, priceMarkup) {
   const cards = catalog.map((p,index) => {
-   const v=p.variants[0];
+   const v=startingVariant(p);
    return renderProductCard(p,v,{image:image(p,v.size),price:priceMarkup(v.price,{trimWhole:true}),
-    priority:index===0,controls:nativeCardAction(p,v,'Add to cart'),extraClass:'ap-product-card nl-product nl-featured-product'});
+    priority:index===0,controls:nativeCardAction(p,v,'Add'),minimal:true,extraClass:'ap-product-card nl-product nl-featured-product'});
   }).join('');
   return renderShopShell(cards,{prerendered:true,more:false});
  }
@@ -237,7 +241,7 @@
   const eligible=eligibleSizes(p);
   const selected=p.variants.find(v=>v.size===selections[p.id]);
   if(state.group==='Offers')return eligible.find(v=>v===selected)||eligible[0]||p.variants[0];
-  return selected||eligible[0]||p.variants[0];
+  return startingVariant(p);
  }
  function cardBadge(p,v){
   const holiday=window.PureCampaign?.holiday;
@@ -248,13 +252,13 @@
   return '<span class="pure-card-sale">Second unit '+esc(window.PureCampaign.discountPercent)+'% off</span>';
  }
  function purchaseLabel(id){
-  return cart.some(line=>line.id===id)?t('addMore','Add more'):t('add');
+  return 'Add';
  }
  window.addEventListener('alta:cart',()=>{
   for(const button of $$('.ap-catalog-action')){
    const p=product(button.dataset.id);
    if(!p)continue;
-   const label=purchaseLabel(p.id);
+   const label=button.disabled?'Out of stock':purchaseLabel(p.id);
    button.textContent=label;
    button.setAttribute('aria-label',label+' · '+p.name);
   }
@@ -291,7 +295,7 @@
   const select=options.featured?'':`<label class="nl-size-label"><span class="ap-sr">Size for ${esc(p.name)}</span><select class="ap-card-size" data-card-size="${esc(p.id)}">${p.variants.map(x=>`<option value="${esc(x.size)}" ${x===v?'selected':''}>${esc(x.size)}</option>`).join('')}</select></label>`;
   const controls=options.featured&&!options.quickAdd?'':nativeCardAction(p,v,purchaseLabel(p.id));
   return renderProductCard(p,v,{image:image(p,v.size),price:priceMarkup(v.price,{trimWhole:!!options.featured}),
-   controls:select+controls,badge:cardBadge(p,v),priority:options.priority,extraClass:'ap-product-card nl-product nl-featured-product'});
+   controls:select+controls,badge:cardBadge(p,v),priority:options.priority,minimal:!!options.featured,extraClass:'ap-product-card nl-product nl-featured-product'});
  }
  const heading=(eyebrow,title,description='')=>`<div class="ap-container ap-page-intro"><div class="ap-breadcrumbs"><a href="/">PURE</a><span>/</span><span>${esc(eyebrow)}</span></div><span class="ap-eyebrow">${esc(eyebrow)}</span><h1>${title}</h1>${description?'<p>'+description+'</p>':''}</div>`;
  const featureLinks=()=>'';
