@@ -32,14 +32,16 @@ test('business information is rendered without a router replacement target or in
   for(const url of schema.sameAs)assert.ok(d.querySelector('a[href="'+url+'"]'),'identity links are visible');
 });
 
-test('homepage offers US and Canadian ordering paths while preserving the approved hero and five vials',()=>{
+test('homepage preserves approved hero and removes regional promotional links',()=>{
   const dom=new JSDOM(renderHomeHero(catalog,(p,size)=>'/assets/'+p.id+'-'+size+'.svg'));
   try{
     const d=dom.window.document;
     assert.equal(d.querySelectorAll('h1').length,1);assert.equal(d.querySelector('h1').textContent,'CUTTING EDGEPURITY');
     assert.equal(d.querySelectorAll('.nl-vial').length,5);
     const intro=d.querySelector('.pure-home-canada');
-    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/volume-pricing','/shipping-policy','/buying-in-the-united-states','/buying-in-canada','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
+    for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/volume-pricing','/shipping-policy','/buying-in-the-united-states','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
+    assert.equal(intro.querySelector('a[href="/buying-in-canada"]'),null);
+    assert.doesNotMatch(intro.textContent,/Waterloo|local delivery|Canadian buying guide/i);
     assert.match(intro.textContent,/carrier services/);assert.doesNotMatch(intro.textContent,/guaranteed|same.day|BOGO|pick[ -]?up|local delivery/i);
   }finally{dom.window.close();}
 });

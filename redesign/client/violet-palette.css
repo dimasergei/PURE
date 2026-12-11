@@ -184,7 +184,7 @@ html[data-pure-palette] body .pure-site-cart #cart-count {
  html[data-pure-ui] body :is(.pure-write-review,.pure-guest-review,.pure-review-pages button){
   border-radius:10px;border-color:#dedede;
  }
- html[data-pure-ui] body :is(.pure-integrated-design,.ap-site) :is(input,textarea,select){max-width:100%;min-width:0}
+ html[data-pure-ui] body:is(.pure-integrated-design,.ap-site) :is(input,textarea,select){max-width:100%;min-width:0}
  html[data-pure-ui] body :is(.pure-site-footer,.ap-footer) a{overflow-wrap:anywhere;text-underline-offset:4px}
  html[data-pure-ui] body :is(.pure-site-footer,.ap-footer) a:is(:hover,:focus-visible){text-decoration:underline;text-decoration-color:var(--pure-violet-neon)}
  html[data-pure-ui] body :is(.ed-article,.pure-resource-view,.pure-product-reference) a{text-underline-offset:3px;text-decoration-thickness:1px}

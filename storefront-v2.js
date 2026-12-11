@@ -17,7 +17,7 @@
   const check='<svg class="nl-trust-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   const goal=shippingGoal();
   const highlights=[
-   '<strong title="Applies to qualifying shipments to the U.S. and Canada after discounts">'+(goal?'Free shipping '+goal+'+':'<a href="/shipping-policy">Free shipping details</a>')+'</strong>',
+   '<strong title="Applies to qualifying shipments after discounts">'+(goal?'Free shipping '+goal+'+':'<a href="/shipping-policy">Free shipping details</a>')+'</strong>',
    '<a href="/coas?product=5-amino-1mq&amp;size=50mg" aria-label="99%+ Purity on the linked supplier sample" title="See the purity result for the tested 5-Amino-1MQ sample">99%+<br> Purity</a>',
    '<a href="/coas">Verified Lab Testing</a>'
   ];

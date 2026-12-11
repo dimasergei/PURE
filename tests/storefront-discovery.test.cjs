@@ -20,7 +20,7 @@ test('the live storefront search finds carrier shipping, blends and every publis
   w.eval(['display-pricing.js','products.js','product-images.js','quantity-pricing.js'].map(read).join('\n')+'\n'+source);
   await new Promise(resolve=>setTimeout(resolve,0));
   const queries=new Map([
-    ['Cambridge shipping','/local'],['Kitchener shipping','/local'],['premixed blends','/collections/peptide-blends'],
+    ['premixed blends','/collections/peptide-blends'],
     ['research guides','/research-documentation'],['read COA','/research-documentation/reading-a-coa'],
     ['purity assay','/research-documentation/purity-identity-and-assay'],['lot traceability','/research-documentation/report-traceability'],
     ['vial labels','/research-documentation/batch-numbers-and-lot-labels'],['supplier checklist','/research-documentation/supplier-checklist'],
@@ -35,6 +35,10 @@ test('the live storefront search finds carrier shipping, blends and every publis
   for(const [query,route] of queries){
     const input=d.getElementById('ap-global-search');input.value=query;input.dispatchEvent(new w.Event('input',{bubbles:true}));
     assert.ok(d.querySelector('#ap-search-results a[href="'+route+'"]'),query+' resolves to '+route);
+  }
+  for(const term of ['Cambridge shipping','Kitchener shipping','Waterloo pickup','Canadian buying guide']){
+    const input=d.getElementById('ap-global-search');input.value=term;input.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert.equal(d.querySelector('#ap-search-results a[href="/local"],#ap-search-results a[href="/buying-in-canada"]'),null,term+' does not advertise archived regional routes');
   }
   const indexed=new Set(queries.values());
   for(const page of [...documentationPages,...toolPages,glossary])assert.ok(indexed.has(page.route),'every existing guide has a tested discovery query: '+page.route);
