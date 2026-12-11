@@ -1,19 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
 import {usd} from "@/lib/products";
-declare global {
- interface Window {
-  AltaLocale?: {
-   formatMoney?:(amount:number)=>string;
-   formatCadMoney?:(amount:number)=>string;
-   convertUsdCents?:(cents:number)=>number;
-   effectiveCurrency?:string;
-   currency?:string;
-   onChange?:(listener:()=>void)=>()=>void;
-   ready?:Promise<unknown>;
-  };
- }
-}
 export function useLocaleMoney(){
  const [,refresh]=useState(0);
  useEffect(()=>{
