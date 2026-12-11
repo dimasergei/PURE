@@ -26,6 +26,7 @@ test('all emitted release pages use the shared palette and compact mobile naviga
   try{
    const doc=d.document;
    assert.equal(doc.documentElement.dataset.pureUi,'mobile-first',row.url);
+   assert.equal(doc.querySelector('.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]'),null,row.url+' no floating promotional buttons');
    assert.equal(doc.documentElement.dataset.purePalette,'monochrome-violet',row.url);
    if(archivedGeography(row.url))assert.equal(row.indexable,false,row.url);
    const header=doc.querySelector('header[data-pure-navigation]');
@@ -62,4 +63,9 @@ test('footer contains only requested destinations and preserves the privacy requ
  assert.deepEqual([...d.querySelectorAll('footer a')].map(a=>[a.getAttribute('href'),a.textContent]),footerGroups.flatMap(g=>g[1]));
  assert.ok(d.getElementById('catalog'));assert.ok(d.getElementById('privacy-rights'));
  dom.window.close();
+});
+
+test('legacy floating shop and gift controls are stripped without changing cart or gift account routes',()=>{
+ const dom=new JSDOM('<main><a class="pure-floating-shop" href="/shop">Shop Now</a><a class="spin-save-shortcut" data-spin-shortcut href="/gift-cards">Gift Cards</a><a href="/shop">Browse the library</a><a href="/gift-cards#gift-card-account">Existing gift card</a><button data-action="cart">Cart</button></main>');
+ try{const d=dom.window.document;applySitePolish(d,'/');assert.equal(d.querySelector('.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]'),null);assert.ok(d.querySelector('a[href="/shop"]'));assert.ok(d.querySelector('a[href="/gift-cards#gift-card-account"]'));assert.ok(d.querySelector('[data-action="cart"]'));}finally{dom.window.close();}
 });

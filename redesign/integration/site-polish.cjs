@@ -146,5 +146,7 @@ function applySitePolish(document,route){
  headerPolish(document,route);
  geographicPolish(document,route);
  footerPolish(document,route);
+ // Remove legacy promotional shortcuts from archived and current route templates.
+ document.querySelectorAll('.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]').forEach(node=>node.remove());
 }
 module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,footerPolish,footerGroups,mobileLinks};

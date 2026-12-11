@@ -453,3 +453,6 @@ html[data-pure-ui] .pure-home-method-grid span{color:#bdbdbd;font-size:13px;line
 html[data-pure-ui] .pure-home-sample{margin:24px 0}
 html[data-pure-ui] .pure-home-ship-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:24px}
 @media(max-width:700px){html[data-pure-ui] .pure-home-lab-grid,html[data-pure-ui] .pure-home-ship-grid{grid-template-columns:1fr}html[data-pure-ui] .pure-home-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-pure-ui] .pure-home-proof{width:calc(100% - 32px)}}
+
+/* Owner-requested removal: protect cached or legacy templates too. */
+html[data-pure-ui] :is(.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]){display:none!important}
