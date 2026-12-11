@@ -1,0 +1,98 @@
+"use client";
+
+import {getProduct} from "@/lib/products";
+
+export type CartLine={
+ key:string;
+ id:string;
+ name:string;
+ size:string;
+ price:number;
+ qty:number;
+};
+
+const CART_KEY="pp-cart";
+const MAX_LINES=60;
+const MAX_QTY=100;
+
+function asRecord(value:unknown):Record<string,unknown>|null{
+ return value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:null;
+}
+
+function normalizeLine(value:unknown):CartLine|null{
+ const raw=asRecord(value);
+ if(!raw)return null;
+ const id=typeof raw.id==="string"?raw.id.trim():"";
+ const size=typeof raw.size==="string"?raw.size.trim():"";
+ const rawQty=typeof raw.qty==="number"?raw.qty:Number(raw.qty);
+ if(!id||!size||!Number.isFinite(rawQty))return null;
+ const qty=Math.max(1,Math.min(MAX_QTY,Math.trunc(rawQty)));
+ const product=getProduct(id);
+ const variant=product?.variants.find(item=>item.size===size);
+ if(product&&variant){
+  return {key:id+":"+size,id,name:product.name,size,price:variant.priceUSD,qty};
+ }
+ const name=typeof raw.name==="string"&&raw.name.trim()?raw.name.trim():id;
+ const rawPrice=typeof raw.price==="number"?raw.price:Number(raw.price);
+ if(!Number.isFinite(rawPrice)||rawPrice<=0)return null;
+ return {key:id+":"+size,id,name,size,price:Math.round(rawPrice*100)/100,qty};
+}
+
+export function normalizeCart(value:unknown):CartLine[]{
+ if(!Array.isArray(value))return [];
+ const merged=new Map<string,CartLine>();
+ for(const raw of value.slice(0,MAX_LINES*2)){
+  const line=normalizeLine(raw);
+  if(!line)continue;
+  const prior=merged.get(line.key);
+  merged.set(line.key,{...line,qty:Math.min(MAX_QTY,(prior?.qty??0)+line.qty)});
+  if(merged.size>=MAX_LINES)break;
+ }
+ return [...merged.values()];
+}
+
+export function readCart():CartLine[]{
+ if(typeof window==="undefined")return [];
+ try{return normalizeCart(JSON.parse(window.localStorage.getItem(CART_KEY)||"[]"));}
+ catch{return [];}
+}
+
+export function writeCart(lines:CartLine[]):CartLine[]{
+ const normalized=normalizeCart(lines);
+ if(typeof window!=="undefined"){
+  try{window.localStorage.setItem(CART_KEY,JSON.stringify(normalized));}catch{}
+  window.dispatchEvent(new CustomEvent("pure:cart-change",{detail:{count:cartCount(normalized),lines:normalized}}));
+ }
+ return normalized;
+}
+
+export function addCartLine(lines:CartLine[],id:string,size:string,qty=1):CartLine[]{
+ const product=getProduct(id);
+ const variant=product?.variants.find(item=>item.size===size);
+ if(!product||!variant||!Number.isInteger(qty)||qty<1)throw new Error("Invalid product selection.");
+ const key=id+":"+size;
+ const current=normalizeCart(lines);
+ const existing=current.find(line=>line.key===key);
+ const next=existing
+  ?current.map(line=>line.key===key?{...line,qty:Math.min(MAX_QTY,line.qty+qty)}:line)
+  :[...current,{key,id,name:product.name,size,price:variant.priceUSD,qty:Math.min(MAX_QTY,qty)}];
+ return writeCart(next);
+}
+
+export function syncCartLine(lines:CartLine[],key:string,qty:number):CartLine[]{
+ if(!Number.isInteger(qty))return normalizeCart(lines);
+ if(qty<=0)return removeLine(lines,key);
+ return writeCart(normalizeCart(lines).map(line=>line.key===key?{...line,qty:Math.min(MAX_QTY,qty)}:line));
+}
+
+export function removeLine(lines:CartLine[],key:string):CartLine[]{
+ return writeCart(normalizeCart(lines).filter(line=>line.key!==key));
+}
+
+export function cartCount(lines:CartLine[]):number{
+ return normalizeCart(lines).reduce((sum,line)=>sum+line.qty,0);
+}
+
+export function cartSubtotal(lines:CartLine[]):number{
+ return normalizeCart(lines).reduce((sum,line)=>sum+line.price*line.qty,0);
+}
