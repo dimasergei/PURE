@@ -14,7 +14,7 @@ const readCart=():CartLine[]=>{
  }catch{return[];}
 };
 export default function CartDrawer(){
- const {formatMoney,currency}=useLocaleMoney();
+ const {formatMoney,formatCadMoney,convertUsdAmount,currency}=useLocaleMoney();
  const [open,setOpen]=useState(false);
  const [lines,setLines]=useState<CartLine[]>([]);
  const refresh=useCallback(()=>setLines(readCart()),[]);
@@ -32,8 +32,10 @@ export default function CartDrawer(){
  const subtotal=useMemo(()=>lines.reduce((s,x)=>s+x.price*x.qty,0),[lines]);
  const grouped=useMemo(()=>lines.reduce<Record<string,number>>((acc,x)=>{acc[x.id]=(acc[x.id]||0)+x.qty;return acc;},{}),[lines]);
  const shippingThreshold=currency==="CAD"?149:100;
- const remaining=Math.max(0,shippingThreshold-subtotal);
- const progress=Math.min(100,subtotal/shippingThreshold*100);
+ const displayedSubtotal=convertUsdAmount(subtotal);
+ const remaining=Math.max(0,shippingThreshold-displayedSubtotal);
+ const progress=Math.min(100,displayedSubtotal/shippingThreshold*100);
+ const formatShippingAmount=(amount:number)=>currency==="CAD"?formatCadMoney(amount):formatMoney(amount);
  const count=lines.reduce((s,x)=>s+x.qty,0);
  function updateQty(key:string,delta:number){
   const next=lines.map(x=>x.key===key?{...x,qty:Math.max(0,Math.min(100,x.qty+delta))}:x).filter(x=>x.qty>0);
@@ -51,7 +53,7 @@ export default function CartDrawer(){
     <div className="border-b border-white/10 py-4">
      <div className="mb-2 flex items-center justify-between text-xs"><span className="text-zinc-400">Free shipping progress</span><span className="mono">{progress.toFixed(0)}%</span></div>
      <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400 transition-all" style={{width:progress+"%"}}/></div>
-     <p className="mt-2 text-[10px] text-zinc-500">{remaining>0?money(remaining)+" away from free shipping": "Free-shipping threshold reached; final eligibility is confirmed at checkout."}</p>
+     <p className="mt-2 text-[10px] text-zinc-500">{remaining>0?formatShippingAmount(remaining)+" away from free shipping": "Free-shipping threshold reached; final eligibility is confirmed at checkout."}</p>
     </div>
     <div className="flex-1 overflow-y-auto">
      {lines.length===0?<div className="py-14 text-center"><p className="text-sm text-zinc-400">Your cart is empty.</p><Dialog.Close asChild><a href="#compounds" className="mt-4 inline-block text-xs text-violet-300 underline">Browse compounds</a></Dialog.Close></div>:lines.map(line=>{
