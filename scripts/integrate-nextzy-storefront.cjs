@@ -32,6 +32,12 @@ for (const name of ['_next', 'product']) {
   const source = path.join(exported, name);
   if (fs.existsSync(source)) copyRequired(source, path.join(destination, name));
 }
+for (const id of ids) {
+  const flat = path.join(destination, 'product', id + '.html');
+  const nested = path.join(destination, 'product', id, 'index.html');
+  if (!fs.existsSync(flat) && fs.existsSync(nested)) fs.copyFileSync(nested, flat);
+  assertExists(flat, 'public product route /product/' + id);
+}
 for (const entry of fs.readdirSync(exported, { withFileTypes: true })) {
   if (entry.name === 'index.html' || entry.name === '_next' || entry.name === 'product') continue;
   const source = path.join(exported, entry.name);
