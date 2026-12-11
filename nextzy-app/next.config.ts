@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "export",
   poweredByHeader: false,
-  images: { remotePatterns: [{ protocol: "https", hostname: "getpurelabs.com" }] },
+  images: { unoptimized: true },
 };
 
 export default nextConfig;
