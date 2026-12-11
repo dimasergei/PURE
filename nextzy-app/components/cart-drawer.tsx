@@ -2,6 +2,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ShoppingBag,X,ArrowUpRight} from "lucide-react";
+import {useLocaleMoney} from "@/lib/use-locale";
 
 type CartLine={key:string;id:string;name:string;size:string;price:number;qty:number};
 declare global { interface Window { AltaLocale?:{formatMoney?:(amount:number)=>string;effectiveCurrency?:string;currency?:string} } }
@@ -13,6 +14,7 @@ const readCart=():CartLine[]=>{
  }catch{return[];}
 };
 export default function CartDrawer(){
+ const {formatMoney,currency}=useLocaleMoney();
  const [open,setOpen]=useState(false);
  const [lines,setLines]=useState<CartLine[]>([]);
  const refresh=useCallback(()=>setLines(readCart()),[]);
@@ -26,8 +28,7 @@ export default function CartDrawer(){
   window.addEventListener("pure:open-cart",onOpen);
   return()=>{window.removeEventListener("storage",onChange);window.removeEventListener("alta:cart",onChange);window.removeEventListener("pure:cart-added",onChange);window.removeEventListener("pure:open-cart",onOpen);};
  },[refresh]);
- const currency=typeof window!=="undefined"?(window.AltaLocale?.effectiveCurrency||window.AltaLocale?.currency||"USD"):"USD";
- const money=(n:number)=>typeof window!=="undefined"&&window.AltaLocale?.formatMoney?window.AltaLocale.formatMoney(n):new Intl.NumberFormat("en-US",{style:"currency",currency}).format(n);
+ const money=formatMoney;
  const subtotal=useMemo(()=>lines.reduce((s,x)=>s+x.price*x.qty,0),[lines]);
  const grouped=useMemo(()=>lines.reduce<Record<string,number>>((acc,x)=>{acc[x.id]=(acc[x.id]||0)+x.qty;return acc;},{}),[lines]);
  const shippingThreshold=currency==="CAD"?149:100;
