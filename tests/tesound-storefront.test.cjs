@@ -62,3 +62,15 @@ test('five featured products share the existing checkout and keep the published 
     if (resource.origin === 'https://getpurelabs.com') assert.ok(fs.existsSync(path.join(output,resource.pathname)), resource.pathname);
   }
 });
+
+
+test('approved hero specs, Idea wording and purity stages are preserved', t => {
+  const doc = homepage(t);
+  assert.deepEqual([...doc.querySelectorAll('.ts2hero .spec b')].map(e=>e.textContent), ['99.4%','3 mL','−20°C','24h']);
+  assert.equal(doc.querySelector('.ts2stmt .big').textContent.trim(), "Every filler, solvent, and shortcut was removed until only the molecule remained. Verified by independent testing, so nothing stands between you and the purest powder.");
+  const tabs = [...doc.querySelectorAll('.ts2sil .seg button')];
+  assert.deepEqual(tabs.map(e=>[e.textContent,e.dataset.step,e.dataset.caption]), [["Raw","91","Impure bulk yield"],["Filtered","96.5","Standard grade"],["PURE grade","99.4","Verified peptide purity"]]);
+  assert.equal(doc.querySelector('.ts2sil .meter b').textContent, '91%');
+  assert.deepEqual([...doc.querySelectorAll('.ts2feat article .label')].map(e=>e.textContent), ['01 — Purity','02 — Stability','03 — Precision','04 — Verification','05 — Containment']);
+  assert.equal(doc.querySelectorAll('.ts2feat .segs i').length, 24);
+});
