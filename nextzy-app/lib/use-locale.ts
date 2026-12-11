@@ -1,18 +1,51 @@
 "use client";
-import {useEffect,useState} from "react";
+
+import {useCallback,useEffect,useState} from "react";
 import {usd} from "@/lib/products";
+
+type LocaleState={country:string;currency:string;version:number};
+
 export function useLocaleMoney(){
- const [,refresh]=useState(0);
+ const [state,setState]=useState<LocaleState>({country:"US",currency:"USD",version:0});
  useEffect(()=>{
-  const locale=window.AltaLocale;
-  if(!locale)return;
-  const off=locale.onChange?.(()=>refresh(n=>n+1));
-  locale.ready?.then(()=>refresh(n=>n+1)).catch(()=>{});
-  return()=>off?.();
+  let active=true;
+  let off:(()=>void)|void;
+  const update=()=>{
+   if(!active)return;
+   const locale=window.AltaLocale;
+   setState(current=>({
+    country:locale?.country||current.country||"US",
+    currency:locale?.effectiveCurrency||locale?.currency||current.currency||"USD",
+    version:current.version+1
+   }));
+  };
+  const attach=async()=>{
+   const locale=window.AltaLocale;
+   if(locale){
+    try{await (locale.countryReady||locale.ready||Promise.resolve());}catch{}
+    if(!active)return;
+    off=locale.onChange?.(update);
+   }
+   update();
+  };
+  void attach();
+  window.addEventListener("storage",update);
+  return()=>{active=false;off?.();window.removeEventListener("storage",update);};
  },[]);
- const formatMoney=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.formatMoney?window.AltaLocale.formatMoney(amount):usd(amount);
- const formatCadMoney=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.formatCadMoney?window.AltaLocale.formatCadMoney(amount):new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(amount);
- const convertUsdAmount=(amount:number)=>typeof window!=="undefined"&&window.AltaLocale?.convertUsdCents?window.AltaLocale.convertUsdCents(amount*100)/100:amount;
- const currency=typeof window!=="undefined"?(window.AltaLocale?.effectiveCurrency||window.AltaLocale?.currency||"USD"):"USD";
- return {formatMoney,formatCadMoney,convertUsdAmount,currency};
+ const formatMoney=useCallback((amount:number)=>{
+  if(!Number.isFinite(amount))return "—";
+  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  return locale?.formatMoney?locale.formatMoney(amount):usd(amount);
+ },[state.version]);
+ const formatCadMoney=useCallback((amount:number)=>{
+  if(!Number.isFinite(amount))return "—";
+  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  return locale?.formatCadMoney?locale.formatCadMoney(amount):new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(amount);
+ },[state.version]);
+ const convertUsdAmount=useCallback((amount:number)=>{
+  if(!Number.isFinite(amount))return 0;
+  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  return locale?.convertUsdCents?locale.convertUsdCents(Math.round(amount*100))/100:amount;
+ },[state.version]);
+ return {formatMoney,formatCadMoney,convertUsdAmount,currency:state.currency,country:state.country};
 }
