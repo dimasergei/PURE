@@ -74,6 +74,30 @@
   const backgrounds = Array.from(methods.querySelectorAll('.bg img'));
   const pill = methods.querySelector('.pill');
   let methodIndex = 0;
+  let meterFrame = 0;
+  let meterValue = Number(tabs[0].dataset.step);
+  const meterNumber = methods.querySelector('.meter b');
+  const meterCaption = methods.querySelector('.meter span');
+  function animateMeter(target) {
+    if (meterFrame && window.cancelAnimationFrame) window.cancelAnimationFrame(meterFrame);
+    meterFrame = 0;
+    const from = meterValue;
+    const format = (n, exact = false) => (exact ? String(n) : n.toFixed(1)) + '%';
+    if (reduced || !window.requestAnimationFrame || from === target) {
+      meterValue = target;
+      meterNumber.textContent = format(target, true);
+      return;
+    }
+    let start;
+    function frame(time) {
+      if (start === undefined) start = time;
+      const progress = Math.min(1, (time - start) / 480);
+      meterValue = from + (target - from) * (1 - Math.pow(1-progress, 3));
+      meterNumber.textContent = format(progress === 1 ? target : meterValue, progress === 1);
+      meterFrame = progress < 1 ? window.requestAnimationFrame(frame) : 0;
+    }
+    meterFrame = window.requestAnimationFrame(frame);
+  }
   function positionPill() {
     pill.style.width = tabs[methodIndex].offsetWidth + 'px';
     pill.style.transform = 'translateX('+ tabs[methodIndex].offsetLeft +'px)';
@@ -87,7 +111,8 @@
       backgrounds[i].classList.toggle('on', i === index);
     });
     methods.querySelector('.note').textContent = tabs[index].dataset.note;
-    methods.querySelector('.meter b').textContent = tabs[index].dataset.step;
+    meterCaption.textContent = tabs[index].dataset.caption;
+    animateMeter(Number(tabs[index].dataset.step));
     positionPill();
     if (reduced) paintWave(0);
   }
