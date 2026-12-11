@@ -45,3 +45,17 @@ test('homepage preserves approved hero and removes regional promotional links',(
     assert.match(intro.textContent,/carrier services/);assert.doesNotMatch(intro.textContent,/guaranteed|same.day|BOGO|pick[ -]?up|local delivery/i);
   }finally{dom.window.close();}
 });
+
+test('homepage documentation is based on supplier-reference records, without promising universal testing',()=>{
+ const dom=new JSDOM(renderHomeHero(catalog,(p,size)=>'/assets/'+p.id+'-'+size+'.svg'));
+ try{
+  const d=dom.window.document,proof=d.querySelector('.pure-home-proof');
+  assert.equal(d.querySelector('.nl-hero').nextElementSibling,proof);
+  assert.equal(proof.querySelectorAll('.pure-home-lab-card').length,2);
+  assert.equal(proof.querySelectorAll('.pure-home-method-grid>div').length,12);
+  assert.match(proof.textContent,/87 third-party supplier-reference reports/);
+  assert.match(proof.textContent,/none establishes the current PURE fulfillment lot/);
+  assert.match(proof.textContent,/not a guaranteed testing panel/);
+  assert.match(proof.querySelector('.pure-home-sample').textContent,/202607-PRO-005/);
+ }finally{dom.window.close();}
+});
