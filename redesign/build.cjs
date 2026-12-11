@@ -6,6 +6,7 @@ const path = require('node:path');
 const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
 const {recolorCss,applyPalette,nativeStyles} = require('./integration/palette.cjs');
+const {applySitePolish,archivedGeography} = require('./integration/site-polish.cjs');
 const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
 const {createPublicAssetPublisher, restoreDelivery, prefix:deliveryPrefix} = require('./integration/public-assets.cjs');
 const {usGuide, languageForRoute} = require('../lib/public-markets.cjs');
@@ -179,7 +180,7 @@ async function build() {
   const eligibleRoutes = new Set();
   for (const [route, row] of routes) {
     const operational = protectedPage(route) && nativeDocuments.has(route);
-    if (!guides.redirects[route] && route !== '/bulk-orders' && row.indexable !== false &&
+    if (!guides.redirects[route] && !archivedGeography(route) && route !== '/bulk-orders' && row.indexable !== false &&
         (!operational || route === '/volume-pricing' || nativeIndexed.includes(route))) eligibleRoutes.add(route);
   }
   // Keep the existing consent, event scrubbing and first-party analytics implementation.
@@ -350,7 +351,8 @@ async function build() {
     applyImageDimensions(document,dimensions,artwork);
     optimizeImages(document,imageCandidates,assetDir);
     publishMarket(document,route,eligibleRoutes);
-    setMeta(document,'theme-color',route==='/'?'#000000':'#000e15');
+    applySitePolish(document,route);
+    setMeta(document,'theme-color','#000000');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';

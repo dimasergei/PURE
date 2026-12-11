@@ -3,7 +3,8 @@
   const header = document.querySelector('[data-pure-site-header]');
   if (!header) return;
   const nav = document.getElementById('pure-site-nav');
-  const menuToggle = header.querySelector('.pure-site-menu-toggle');
+  // The published mobile-first nav is always visible; legacy archived pages
+  // may still supply the optional drawer toggle.
   const search = document.getElementById('pure-site-search');
   const searchToggle = header.querySelector('[data-pure-search-toggle]');
   const query = document.getElementById('pure-site-query');
@@ -49,18 +50,18 @@
   }
   function closeMenu() {
     closeSubmenus();
-    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
-    if (sheet?.open) sheet.querySelector('[data-mobile-menu-close]').click();
+    const sheet=header.querySelector('dialog.pure-shop-sheet');
+    if (sheet?.open) sheet.querySelector('[data-mobile-menu-close]')?.click();
   }
   function resetNavigation(event) {
-    const sheet=document.getElementById(menuToggle.getAttribute('aria-controls'));
-    const focusInNavigation = document.activeElement === menuToggle || nav.contains(document.activeElement) || sheet?.contains(document.activeElement);
+    const sheet=header.querySelector('dialog.pure-shop-sheet');
+    const focusInNavigation = nav.contains(document.activeElement) || sheet?.contains(document.activeElement);
     clearTimeout(menuCloseTimer);
     closeMenu();
     // Keep focus on a visible control if the old layout just hid its menu.
     // The same search form is used in both layouts. Leave its query intact.
     if (focusInNavigation) {
-      const target = event.matches ? nav.querySelector('a') : menuToggle;
+      const target = nav.querySelector('a');
       target?.focus({preventScroll: true});
     }
   }
@@ -72,7 +73,7 @@
     if (open) { closeMenu(); query.focus(); showResults(); }
     else { searchRevision += 1; if (focusBack) searchToggle.focus(); }
   }
-  menuToggle.addEventListener('click',()=>{
+  header.querySelector('.pure-site-menu-toggle')?.addEventListener('click',()=>{
     if (!search.hidden) setSearch(false);
     // The modal owns focus immediately. Disclosures in the hidden desktop nav
     // can be tidied on the next frame; a breakpoint change resets them itself.

@@ -29,6 +29,6 @@ function applyBrand(document, route) {
   }
 }
 function trustStrip() {
-  return '<nav class="labs-trust" aria-label="Reports and shipping"><a href="/testing-process">Third-party tests on listed samples</a><a href="/coas">Original lab PDFs</a><a href="/shipping-policy">Ontario to eligible US &amp; Canadian addresses</a><a href="/shipping-policy">Free standard shipping from US$100 or CA$150</a></nav>';
+  return '<nav class="labs-trust" aria-label="Reports and shipping"><a href="/testing-process">Third-party tests on listed samples</a><a href="/coas">Original lab PDFs</a><a href="/shipping-policy">Shipping information</a><a href="/shipping-policy">Shipping terms</a></nav>';
 }
 module.exports={applyBrand,trustStrip};

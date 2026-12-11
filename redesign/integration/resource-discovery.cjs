@@ -60,7 +60,7 @@ function publicResourceIndex(records, origin) {
     ['Research documentation', ['/research-documentation', '/research-glossary', '/research-tools', ...records.map(row => row.url).filter(route => route.startsWith('/research-tools/')).sort()]],
     ['Reports, citations and traceability', ['/coas', '/testing-process','/research-documentation/reading-a-coa','/research-documentation/purity-identity-and-assay', '/research-documentation/report-traceability', '/research-documentation/batch-numbers-and-lot-labels']],
     ['Catalog', ['/shop', '/shop/research-peptides', '/shop/supplies', '/collection-directory', '/volume-pricing']],
-    ['US and Canadian receiving', ['/buying-in-the-united-states', '/buying-in-canada', '/fr/guide-achat-canada', '/locations']],
+    ['Shipping and receiving', ['/buying-in-the-united-states', '/shipping-policy']],
     ['Policies', ['/research-use-policy', '/shipping-policy', '/refund-policy', '/privacy-policy']],
     ['About PURE', ['/about', '/corrections-policy', '/contact']]
   ];

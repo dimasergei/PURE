@@ -12,6 +12,7 @@ const {publishMarket} = require('../redesign/integration/market-publication.cjs'
 const root = path.join(__dirname, '..');
 const build = path.join(root, 'public-build');
 const origin = 'https://getpurelabs.com';
+const {archivedGeography}=require('../redesign/integration/site-polish.cjs');
 const records = manifest.pages.filter(row => row.indexable);
 const byRoute = new Map(records.map(row => [row.url, row]));
 const published = new Set(byRoute.keys());
@@ -38,7 +39,7 @@ function source(route) {
 test('the complete canonical manifest, document roots and sitemap have the same route languages and real alternatives', () => {
   assert.equal(sitemap.size, records.length);
   assert.equal(sitemap.has(usGuide), true);
-  assert.equal([...byRoute.values()].filter(row => row.language === 'fr-CA').length, 4);
+  assert.ok(records.every(row=>!archivedGeography(row.url)),'archived geographic pages are not indexed');
   for (const {url, canonical, language} of records) {
     assert.equal(canonical, url);
     assert.equal(language, languageForRoute(url), url);
@@ -50,16 +51,16 @@ test('the complete canonical manifest, document roots and sitemap have the same 
       assert.deepEqual(equivalents(target, published), peers, target);
     }
   }
-  assert.equal((xml.match(/hreflang="x-default"/g)||[]).length, 99);
+  assert.equal((xml.match(/hreflang="x-default"/g)||[]).length, records.filter(row=>Object.keys(equivalents(row.url,published)).length).length);
   assert.equal((xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)||[]).length, records.length);
   assert.deepEqual(equivalents(caGuide, new Set([caGuide, frGuide])), {});
-  assert.deepEqual(equivalents(usGuide, published), buyingGuides);
+  assert.deepEqual(equivalents(usGuide, published), {});
   assert.equal(languageForRoute('/research-documentation/checking-peptide-product-status-in-canada'), 'en-CA');
   assert.equal(languageForRoute('/research-documentation/purity-identity-and-assay'), 'en-US');
 });
 
 test('public page and article graphs, HTML and social metadata agree in each published market', () => {
-  for (const route of ['/', '/about', '/memberships', '/shop', '/shop/research-peptides', '/product/bpc-157', usGuide, caGuide, frGuide, '/local', '/delivery/quebec', '/fr/livraison/montreal', '/research-documentation/dispatch-vs-delivery', '/research-tools/peptide-molecular-weight', ...[...published].filter(url => url.startsWith('/ca/product/')).slice(0, 2)]) {
+  for (const route of ['/', '/about', '/memberships', '/shop', '/shop/research-peptides', '/product/bpc-157', usGuide, '/research-documentation/dispatch-vs-delivery', '/research-tools/peptide-molecular-weight', ...[...published].filter(url => url.startsWith('/ca/product/')).slice(0, 2)]) {
     const dom = new JSDOM(source(route), {url: origin + route});
     try {
       const doc = dom.window.document;
@@ -109,26 +110,22 @@ test('regional offers only become a reciprocal pair when both real pages are ava
   }
 });
 
-test('shared market links are crawlable and the US guide explains cross-border receiving', () => {
-  for (const route of ['/', '/shop', '/shop/research-peptides', '/shipping-policy', usGuide, caGuide, frGuide]) {
-    const dom = new JSDOM(source(route), {url: origin + route});
-    try {
-      const doc = dom.window.document;
-      for (const target of [usGuide, caGuide].filter(target => target !== route)) {
-        for (const landmark of ['main', 'footer']) assert.ok(doc.querySelector(landmark + ' a[href="' + target + '"]'), route + ' ' + landmark + ' links to ' + target);
-        assert.ok(doc.querySelector('dialog.pure-shop-sheet a[href="'+target+'"]'), route + ' mobile menu links to ' + target);
-      }
-      if (route === usGuide) {
-        const content = doc.querySelector('main').textContent;
-        for (const fact of [/Waterloo, Ontario, Canada/, /street and suite/, /ZIP code/, /US dollars/, /brokerage/i, /carrier receives/, /return eligibility/i, /for human or animal use/i]) assert.match(content, fact);
-        for (const target of ['/research-use-policy','/shipping-policy','/refund-policy','/coas','/payment-options','/contact']) assert.ok(doc.querySelector('main a[href="' + target + '"]'));
-      }
-    } finally { dom.window.close(); }
-  }
-  assert.match(fs.readFileSync(path.join(build, 'research-guides.xml'), 'utf8'), /<language>en-US<\/language>/);
-  const llms = fs.readFileSync(path.join(build,'llms.txt'),'utf8');
-  for (const path of [usGuide, caGuide, frGuide, '/research-documentation/reading-a-coa', '/research-tools/dilution']) assert.ok(llms.includes(origin + path));
-  assert.doesNotMatch(llms, /\]\(https:\/\/getpurelabs\.com\/(?:checkout|account|track-order|collections\/finished-cosmetics)|\?size=/);
+test('geographic marketing is archived and shipping-origin information stays accurate',()=>{
+ for(const row of manifest.pages.filter(row=>archivedGeography(row.url)))assert.equal(row.indexable,false,row.url);
+ for(const route of ['/','/shop','/shop/research-peptides','/shipping-policy',usGuide]){
+  const dom=new JSDOM(source(route),{url:origin+route});const doc=dom.window.document;
+  try{
+   assert.ok(doc.querySelector('header a[href="/shipping-policy"]'),route);
+   assert.equal(doc.querySelector('header .pure-site-menu-toggle,header .ap-menu-toggle'),null,route);
+   for(const link of doc.querySelectorAll('header a[href],footer a[href]')){
+    const target=new URL(link.getAttribute('href'),origin);
+    if(target.origin===origin)assert.equal(archivedGeography(target.pathname),false,route+' geographic marketing link');
+   }
+   if(route===usGuide)assert.match(doc.querySelector('main').textContent,/Waterloo, Ontario, Canada/);
+  }finally{dom.window.close();}
+ }
+ const llms=fs.readFileSync(path.join(build,'llms.txt'),'utf8');
+ for(const target of [caGuide,frGuide,'/locations'])assert.ok(!llms.includes(origin+target));
 });
 
 test('market choices are ordinary keyboard-accessible links in named navigation landmarks', () => {

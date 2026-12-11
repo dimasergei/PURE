@@ -44,10 +44,10 @@
     ${homeHighlights(reviewSummary)}
    </div>
   </section><section class="ap-container pure-home-canada" aria-labelledby="pure-home-canada-title">
-   <h2 id="pure-home-canada-title">Research peptides from Waterloo, Ontario.</h2>
+   <h2 id="pure-home-canada-title">Research materials and documentation.</h2>
    <p>Compare <a href="/product/bpc-157">BPC-157</a>, <a href="/product/tb-500">TB-500</a>, <a href="/product/tirzepatide">tirzepatide</a> and the full <a href="/shop">research catalog</a> by vial size and price. Review the <a href="/coas">testing records</a> and request documentation for the lot assigned to your order.</p>
    <p>Enter your shipping address at checkout to see available carrier services and rates.</p>
-   <nav aria-label="Ordering from PURE"><a href="/volume-pricing">Volume Pricing</a><a href="/buying-in-the-united-states">US buying guide</a><a href="/buying-in-canada">Canadian buying guide</a><a href="/shipping-policy">Shipping policy</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
+   <nav aria-label="Ordering from PURE"><a href="/volume-pricing">Volume Pricing</a><a href="/buying-in-the-united-states">US buying guide</a><a href="/shipping-policy">Shipping policy</a><a href="/research-documentation">Documentation guides</a><a href="/about">About PURE</a></nav>
   </section>`;
  }
  function renderShopShell(cards = '', options = {}) {
@@ -539,13 +539,11 @@
   const pages=[
    ['Shipping policy','/shipping-policy','shipping delivery rates costs transit United States Canada'],
    ['US buying guide','/buying-in-the-united-states','United States USA buying guide eligible research orders USD shipping address transit duties'],
-   ['Canadian buying guide','/buying-in-canada','Canada Canadian buying guide eligible research orders CAD shipping address carrier'],
    ['Frequently asked questions','/#faq','help faq ordering payments questions'],
    ['Contact Us','/contact','help support customer service'],
    ['Track an order','/track-order','shipping delivery tracking status'],
    ['Refund policy','/refund-policy.html','refund return cancellation help'],
    ['Testing','/coas','certificate analysis COA lab reports documentation'],
-   ['Carrier shipping in Waterloo Region','/local','Waterloo Kitchener Cambridge shipping carrier postal code rates'],
    ['Research resources and guides','/research-documentation','research documentation guides learning comparisons laboratory blog articles education'],
    ['Laboratory calculators','/research-tools','laboratory calculators tools mass volume concentration molar dilution units'],
    ['Peptide molecular weight calculator','/research-tools/peptide-molecular-weight','peptide sequence molecular weight average residue mass calculator'],
