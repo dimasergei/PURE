@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
+import CartDrawer from "@/components/cart-drawer";
 import * as Accordion from "@radix-ui/react-accordion";
 import {useState} from "react";
 import {ArrowLeft,ChevronDown,FileText,Minus,Plus,X} from "lucide-react";
@@ -12,7 +13,7 @@ export default function ProductDetail({id}:{id:string}){
  const product=getProduct(id);
  const [size,setSize]=useState(product?.variants[0]?.size??"");
  const [qty,setQty]=useState(1);
- const [drawer,setDrawer]=useState<"cart"|"coa"|null>(null);
+ const [drawer,setDrawer]=useState<"coa"|null>(null);
  if(!product)return <main className="min-h-screen bg-[#09090b] p-10 text-white"><Link href="/">← Compounds</Link><h1>Product not found</h1></main>;
  const item=product as NonNullable<typeof product>;
  const variant=item.variants.find(x=>x.size===size)??item.variants[0];
@@ -27,11 +28,11 @@ export default function ProductDetail({id}:{id:string}){
    const found=existing.find(x=>x.key===key);
    const next=found?existing.map(x=>x.key===key?{...x,qty:Math.min(100,x.qty+qty)}:x):[...existing,{key,id:item.id,name:item.name,size,price:variant.priceUSD,qty}];
    localStorage.setItem("pp-cart",JSON.stringify(next));
-   setDrawer("cart");
+   window.dispatchEvent(new Event("pure:open-cart"));
   }catch{setDrawer("cart");}
  }
  return <main className="min-h-screen bg-[#09090b] text-[#fafafa]">
- <header className="flex h-16 items-center justify-between border-b border-white/10 px-5 md:px-10"><Link href="/" className="flex items-center gap-2 text-xs uppercase tracking-widest"><ArrowLeft size={16}/> Compounds</Link><Link href="/" className="text-xl font-extrabold tracking-[-.08em]">PURE.</Link><button onClick={()=>setDrawer("cart")} className="text-xs uppercase tracking-widest">Bag</button></header>
+ <header className="flex h-16 items-center justify-between border-b border-white/10 px-5 md:px-10"><Link href="/" className="flex items-center gap-2 text-xs uppercase tracking-widest"><ArrowLeft size={16}/> Compounds</Link><Link href="/" className="text-xl font-extrabold tracking-[-.08em]">PURE.</Link><CartDrawer/></header>
  <section className="mx-auto grid max-w-6xl gap-10 px-5 py-8 md:grid-cols-2 md:gap-16 md:py-16">
   <div className="surface relative flex min-h-[420px] items-center justify-center rounded-xl bg-[#121215] p-8 md:min-h-[620px]"><Image src={item.image} alt={item.name+" vial"} fill unoptimized className="object-contain p-12"/></div>
   <div className="flex flex-col justify-center">
