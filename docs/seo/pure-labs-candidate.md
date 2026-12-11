@@ -21,7 +21,7 @@ The separate read-only check of [getpurelabs.com](https://getpurelabs.com/) cove
 ## Checkout and browser evidence
 
 - **54 synthetic settlement cases** covered 24 USD quotes, 18 CAD quotes and 12 expected Interac rejections outside Canada. Boundary checks covered discounted carts one cent below, exactly at and one cent above the free-shipping thresholds.
-- **Chromium** passed all 211 page renders at 375 × 844 and the mobile journey through checkout. A separate desktop Ctrl+click test crashed the new tab in the Sparticuz Chromium shell. Recheck that interaction in desktop Chrome.
+- **Chromium** passed all 211 page renders at 375 × 844 and the mobile journey through checkout. Desktop Ctrl+click opened the reports section in a new tab in WebKit and in single-process Chromium. The multi-process Sparticuz Chromium shell crashed on this test.
 - **WebKit** passed all 25 checks at 375 px. At 390 px, all six homepage bookmarks worked on initial load, reload, keyboard activation and history navigation. The product, report and cart journey passed. Physical iPhone testing remains outstanding.
 
 ## Local Lighthouse samples
