@@ -1,10 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
 
-declare global {
- interface Window { AltaLocale?: { country?:string|null; countryReady?:Promise<unknown> } }
-}
-
 export default function ResearchGate(){
  const [visible,setVisible]=useState(false);
  const [checked,setChecked]=useState(false);
