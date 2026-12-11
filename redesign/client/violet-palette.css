@@ -1,0 +1,74 @@
+/* PURE monochrome + electric violet. Existing layout and content are untouched. */
+html[data-pure-palette="monochrome-violet"] {
+ --pure-violet:#7c3aed;
+ --pure-violet-deep:#6d28d9;
+ --pure-violet-neon:#a78bfa;
+ --pure-violet-glow:rgba(124,58,237,.26);
+ --pure-site-ink:#000;
+ --pure-site-deep:#0b0b0b;
+ --pure-site-muted:#555;
+ --pure-site-subtle:#666;
+ --pure-site-line:#dedede;
+ --pure-site-mist:#ededed;
+ --pure-site-paper:#f5f5f5;
+ --pure-site-stone:#f2f2f2;
+ --pure-site-white:#fff;
+ --pure-site-accent:var(--pure-violet);
+ --pure-site-accent-hover:var(--pure-violet-deep);
+ --pure-site-focus:var(--pure-violet);
+ --pure-site-success:var(--pure-violet-deep);
+}
+html[data-pure-palette] body.ap-site {
+ --nl-accent:var(--pure-violet);
+ --ap-lime:#f5f5f5;
+ accent-color:var(--pure-violet);
+}
+html[data-pure-palette] body :is(input[type="checkbox"],input[type="radio"],progress,meter) {
+ accent-color:var(--pure-violet)!important;
+}
+html[data-pure-palette] body :is(a[href],button,summary,select,input,textarea,[tabindex="0"]):focus-visible {
+ outline-color:var(--pure-violet)!important;
+}
+/* Restrained violet edge-lighting on the original hero button, not a new
+   layout, animation or sales offer. Keep the original black/white fill. */
+html[data-pure-palette] body.ap-site .nl-hero .ap-actions .ap-button.nl-primary {
+ border-color:var(--pure-violet-neon)!important;
+ box-shadow:0 0 0 1px var(--pure-violet-neon),0 0 22px var(--pure-violet-glow)!important;
+}
+html[data-pure-palette] body.ap-site .nl-hero .ap-actions .ap-button.nl-primary:is(:hover,:focus-visible) {
+ background:var(--pure-violet-deep)!important;
+ border-color:var(--pure-violet-neon)!important;
+ color:#fff!important;
+ box-shadow:0 0 0 1px var(--pure-violet-neon),0 0 24px var(--pure-violet-glow)!important;
+}
+/* Consistent accent on interactive primary controls. Secondary controls,
+   account state and payment provider appearance remain intact. */
+html[data-pure-palette] body :is(.button:not(.secondary):not(.button--secondary):not(.button--text),.ap-button:not(.ap-button-secondary),.ed-btn:not(.ed-alt):not(.ed-ext),.pure-local-button:not(.pure-local-button--secondary)):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
+ border-color:var(--pure-violet)!important;
+ box-shadow:0 0 0 1px var(--pure-violet),0 0 16px var(--pure-violet-glow)!important;
+}
+html[data-pure-palette] body :is(.nl-trust-check,.pure-glow-pill,.signal-dot) {
+ color:var(--pure-violet-neon);
+}
+html[data-pure-palette] body .nl-trust-check {
+ filter:drop-shadow(0 0 5px var(--pure-violet-glow));
+}
+html[data-pure-palette] body :is(.pure-glow-pill,.pure-site-cart #cart-count,.ap-cart-count) {
+ border-color:var(--pure-violet)!important;
+}
+html[data-pure-palette] body :is(.pure-glow-pill,.nl-bulk-menu-discount,.nl-bulk-product-badge,.pure-card-sale,.pure-card-discount,.nl-product-saving-card) {
+ --nl-accent:var(--pure-violet);
+ border-color:var(--pure-violet);
+}
+html[data-pure-palette] body :is(.nl-bulk-menu-discount,.nl-bulk-product-badge,.pure-card-sale,.pure-card-discount) {
+ color:var(--pure-violet-deep)!important;
+ background:#fff!important;
+ border-color:var(--pure-violet)!important;
+}
+html[data-pure-palette] body .pure-site-cart #cart-count {
+ background:var(--pure-violet-deep)!important;color:#fff!important;
+}
+@media (forced-colors:active) {
+ html[data-pure-palette] body :is(a,button,input,select,textarea,summary):focus-visible {outline-color:Highlight!important;}
+ html[data-pure-palette] body.ap-site .nl-hero .ap-actions .ap-button.nl-primary {box-shadow:none!important;}
+}

@@ -5,6 +5,7 @@ const {marketPath,prepareOffer,selectOffer}=require('./integration/regional-offe
 const path = require('node:path');
 const {digest, assetVersions, navigationFiles} = require('../lib/storefront-asset-versions.cjs');
 const {JSDOM} = require('jsdom');
+const {recolorCss,applyPalette,nativeStyles} = require('./integration/palette.cjs');
 const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
 const {createPublicAssetPublisher, restoreDelivery, prefix:deliveryPrefix} = require('./integration/public-assets.cjs');
 const {usGuide, languageForRoute} = require('../lib/public-markets.cjs');
@@ -46,7 +47,7 @@ function stripDesignAssets(doc) {
   // this layer as a unit so native handlers run once after repeated builds.
   for (const node of doc.querySelectorAll('script[src],link[rel="stylesheet"][href]')) {
     const value = node.getAttribute(node.tagName === 'SCRIPT' ? 'src' : 'href') || '';
-    if (/^\/assets\/pure-design\/(?:navigation|motion|ambient-motion|site|reference-theme|native-theme)\.[a-f0-9]{16}\.(?:js|css)(?:\?|$)/.test(value)) node.remove();
+    if (/^\/assets\/pure-design\/(?:navigation|motion|ambient-motion|site|reference-theme|native-theme|violet-palette)\.[a-f0-9]{16}\.(?:js|css)(?:\?|$)/.test(value)) node.remove();
   }
 }
 function setMeta(doc,key,value) { let node=doc.head.querySelector(`meta[${key.startsWith('og:')?'property':'name'}="${key}"]`);if(!node){node=doc.createElement('meta');node.setAttribute(key.startsWith('og:')?'property':'name',key);doc.head.append(node);}node.content=value; }
@@ -189,9 +190,10 @@ async function build() {
   const patchedAnalytics=analyticsSource.replace(/const publicPaths = new Set\(\[[^\n]*?\]\);/,'const publicPaths = new Set('+JSON.stringify(allowlist)+');');
   if(patchedAnalytics===analyticsSource&&!analyticsSource.includes(JSON.stringify(allowlist)))throw Error('Public analytics allowlist build marker changed.');
   write(path.join(out,'marketing-analytics.js'),patchedAnalytics);
+  const recoloredNativeStyles=nativeStyles(out);
   const assetDir=path.join(out,assetRoot.slice(1));fs.mkdirSync(assetDir,{recursive:true});
-  for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?data.toString().replaceAll('/assets/',assetRoot+'/')
-      .replace('7b59b332d90f1d1b.woff) format("woff")','fonts/archivo.e07a7a1ac6cd7e26.woff2) format("woff2")'):data);}
+  for(const file of fs.readdirSync(path.join(bundle,'site/assets'))){if(['store.js','search.js'].includes(file))continue;const data=fs.readFileSync(path.join(bundle,'site/assets',file));write(path.join(assetDir,file),file.endsWith('.css')?recolorCss(data.toString().replaceAll('/assets/',assetRoot+'/')
+      .replace('7b59b332d90f1d1b.woff) format("woff")','fonts/archivo.e07a7a1ac6cd7e26.woff2) format("woff2")')):data);}
   // Design-only rebuilds may start with output from a release that sold these SKUs.
   // Restore the unaugmented browser catalog and remove only obsolete generated pages.
   fs.copyFileSync(path.join(root,'products.js'),path.join(out,'products.js'));
@@ -217,7 +219,8 @@ async function build() {
   for(const file of fs.readdirSync(client)){
     if(!/\.(css|js)$/.test(file) || layers.includes(file))continue;
     const inputs=file==='ambient-motion.css'?[file,...layers]:[file];
-    const data=inputs.map(name=>read(path.join(client,name))).join('\n');
+    const source=inputs.map(name=>read(path.join(client,name))).join('\n');
+    const data=file.endsWith('.css')?recolorCss(source):source;
     const [name,extension]=file.split('.');
     const output=name+'.'+digest(data)+'.'+extension;
     write(path.join(assetDir,output),data);
@@ -225,15 +228,15 @@ async function build() {
   }
   // Reading styles are scoped to this server-rendered layout. Keep the cascade
   // order intact for reading pages and omit those bytes everywhere else.
-  const generalMotion = ['ambient-motion.css', ...layers.filter(name => name !== 'reading-refinement.css')]
-    .map(file => read(path.join(client, file))).join('\n');
+  const generalMotion = recolorCss(['ambient-motion.css', ...layers.filter(name => name !== 'reading-refinement.css')]
+    .map(file => read(path.join(client, file))).join('\n'));
   const generalFilename = 'ambient-motion.' + digest(generalMotion) + '.css';
   write(path.join(assetDir, generalFilename), generalMotion);
   assets['general-motion.css'] = assetRoot + '/' + generalFilename;
   const nativeShop=nativeDocuments.get('/shop');if(!nativeShop)throw Error('Current native shop missing.');
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
-  const versions = assetVersions(out,[...navigationFiles,'products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']);
+  const versions = assetVersions(out,[...new Set([...navigationFiles,...recoloredNativeStyles]),'products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']);
   const storefrontSource = nativeDocuments.get('/')?.documentElement.outerHTML;
   if(!storefrontSource)throw Error('Native homepage source missing');
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
@@ -434,6 +437,8 @@ async function build() {
         sdk.src = supabaseBrowser;
       }
     }
+    applyPalette(document);
+    addCss(document,assets['violet-palette.css']);
     if (!operational || eligible) await publisher.publish(document);
     if(regional) {
       for (const [i,variant] of regional.variants.entries()){
