@@ -105,9 +105,46 @@ function geographicPolish(document,route){
   if(description)description.content=description.content.replace(/\s+(?:in|from)\s+Waterloo(?:, Ontario)?/gi,'');
  }
 }
+// A single set of public footer links; keep functional settings and historic
+// bookmark targets, but do not add any new commercial or legal behavior.
+const footerGroups=[
+ ['Library',[['/shop','Research compounds'],['/coas','Certificates'],['/subscribe-and-save','Research Panels'],['/volume-pricing','Volume pricing']]],
+ ['Support',[['/contact','Contact'],['/faq','FAQ'],['/shipping-policy','Shipping'],['/refund-policy','Returns and refunds']]],
+ ['Legal',[['/privacy-policy','Privacy policy'],['/terms-and-conditions','Terms of service'],['/medical-disclaimer','Disclaimer'],['/research-use-policy','Research use only'],['/privacy-policy#privacy-rights','Do Not Sell or Share My Personal Information']]]
+];
+function footerPolish(document,route){
+ if(route==='/privacy-policy'){
+  const rights=[...document.querySelectorAll('main h2,main h3')].find(node=>/^\s*(?:05\.\s*)?Your Rights\s*$/i.test(node.textContent));
+  if(!rights)throw Error('Privacy rights section missing');
+  rights.id='privacy-rights';
+ }
+ const footer=document.querySelector('body > footer.ap-footer,body > footer.pure-site-footer,body > footer.footer');
+ if(!footer)return;
+ const bookmarks=[...footer.querySelectorAll('span[id][aria-hidden="true"]')];
+ const currency=[...footer.querySelectorAll('.pure-currency-control')].filter(node=>node.querySelector('[data-currency-select]'));
+ if(currency.length){
+  let utility=document.querySelector('[data-pure-prefooter-utilities]');
+  if(!utility){utility=document.createElement('div');utility.dataset.purePrefooterUtilities='';footer.before(utility);}
+  utility.append(...currency);
+ }
+ const wrapper=document.createElement('div');wrapper.className='pure-compact-footer-inner';
+ for(const [heading,links] of footerGroups){
+  const section=document.createElement('section');section.className='pure-compact-footer-section';
+  const title=document.createElement('h2');title.textContent=heading;section.append(title);
+  for(const [href,label] of links){
+   const a=document.createElement('a');a.href=href;a.textContent=label;section.append(a);
+  }
+  wrapper.append(section);
+ }
+ const legal=document.createElement('p');legal.className='pure-compact-footer-note';legal.textContent='Laboratory research only. Not for human or animal use.';
+ footer.replaceChildren(...bookmarks,wrapper,legal);
+ footer.classList.add('pure-compact-footer');
+}
+
 function applySitePolish(document,route){
  document.documentElement.dataset.pureUi='mobile-first';
  headerPolish(document,route);
  geographicPolish(document,route);
+ footerPolish(document,route);
 }
-module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,mobileLinks};
+module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,footerPolish,footerGroups,mobileLinks};

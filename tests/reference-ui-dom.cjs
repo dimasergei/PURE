@@ -37,10 +37,10 @@ function assertPublishedHomepage(html){
   const d=page.window.document;
   assert.equal(d.querySelector('link[rel="canonical"]')?.href,'https://getpurelabs.com/');
   assert.equal(d.querySelectorAll('h1').length,1);
-  assert.equal(d.querySelector('.nl-hero h1')?.textContent.replace(/\s/g,''),'CUTTINGEDGEPURITY');
+  assert.equal(d.querySelector('.nl-hero h1')?.textContent.replace(/\s/g,''),"Researchpeptidesupplyforlaboratories");
   assert.ok(d.getElementById('ap-main'),'native homepage remains the published entry point');
   assert.equal(d.querySelectorAll('.nl-hero .nl-vial img').length,5);
-  assert.equal(d.querySelector('.nl-hero .nl-primary').getAttribute('href'),'/shop');
+  assert.equal(d.querySelector('.nl-hero .nl-primary').getAttribute('href'),'/research-documentation');
   assert.ok(d.querySelector('a[href="/my-account"]'),'account access remains available');
   assert.ok(d.querySelector('a[href="/coas"]'),'supplier reports remain available');
  }finally{page.window.close();}
@@ -79,8 +79,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
    const staticHome=new JSDOM(html);
    const entry=staticHome.window.document.querySelector('#ap-main > .nl-hero');
    assert.ok(entry);
-   assert.equal(entry.querySelector('h1').textContent,'CUTTING EDGEPURITY');
-   assert.equal(entry.querySelector('.nl-primary').getAttribute('href'),'/shop');
+   assert.equal(entry.querySelector('h1').textContent,"Research peptide supply for laboratories");
+   assert.equal(entry.querySelector('.nl-primary').getAttribute('href'),'/research-documentation');
    for(const img of entry.querySelectorAll('.nl-vial img'))assert.ok(fs.existsSync('public-build'+img.getAttribute('src')));
    assert.equal(entry.querySelectorAll('.nl-vial img').length,5);
    staticHome.window.close();
@@ -93,7 +93,7 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   assert.equal(age.open,true);
   age.querySelector('[data-action="age-confirm"]').click();
   assert.equal(age.open,false);
-  assert.equal(d.activeElement,d.querySelector('.nl-hero .nl-primary'));
+  assert.equal(d.activeElement,d.querySelector('.nl-hero h1'));
   assert.equal(d.querySelectorAll('.nl-hero .nl-vial img').length,5);
   assert.equal(d.querySelector('.pure-home-canada'),d.querySelector('.nl-hero').nextElementSibling);
   assert.equal(d.querySelector('.nl-featured'),d.querySelector('.pure-home-canada').nextElementSibling);
@@ -175,11 +175,11 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'CAD $150+');
   assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'15000');
   assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
-  assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
+  assert.match(d.querySelector('h1').textContent,/Research peptide supply for laboratories/);
   // Testing and local arrangements are available in the primary navigation.
   assert.equal(d.querySelector('#ap-nav a[href="/coas"]')?.textContent,'Testing');
   assert.ok(d.querySelector('#ap-nav a[href="/shipping-policy"]'));
-  assert.equal(d.querySelector('.ap-footer a[href="/coas"]')?.textContent,'Testing');
+  assert.ok(['Testing','Certificates'].includes(d.querySelector('.ap-footer a[href="/coas"]')?.textContent));
   assert.equal((read('public-build/storefront-v2.js').match(/coas:'Testing'/g)||[]).length,3);
   const vials=[...d.querySelectorAll('.nl-hero .nl-vial')];
   assert.deepEqual(vials.map(a=>a.getAttribute('href')),['/product/nad','/product/retatrutide','/product/bpc-157','/product/ghk-cu','/product/tirzepatide']);

@@ -29,7 +29,7 @@ test('both published root paths retain the approved black five-vial homepage', t
   const d=live.window.document;
   assert.equal(d.documentElement.dataset.storefront,'native-approved');
   assert.equal(d.querySelectorAll('h1').length,1);
-  assert.equal(d.querySelector('.nl-hero h1').textContent.replace(/\s/g,''),'CUTTINGEDGEPURITY');
+  assert.equal(d.querySelector('.nl-hero h1').textContent.replace(/\s/g,''),"Researchpeptidesupplyforlaboratories");
   assert.equal(d.querySelectorAll('.nl-hero .nl-vial img').length,5);
   assert.ok(d.querySelector('#ap-main'));
   assert.equal(d.querySelector('.ts2hero'),null);

@@ -421,8 +421,10 @@ async function build() {
     const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
     if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
     if(document.querySelector('script[src^="/locale.js"]')) {
-      const tools=document.querySelector('.pure-footer-tools');
-      if(tools && !tools.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
+      let tools=document.querySelector('[data-pure-prefooter-utilities]');
+      const footer=document.querySelector('footer.pure-compact-footer');
+      if(!tools && footer){tools=document.createElement('div');tools.dataset.purePrefooterUtilities='';footer.before(tools);}
+      if(tools && !document.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
     }
     guides.rewriteLinks(document);
     if(guides.redirects[route]) {

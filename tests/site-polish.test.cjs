@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM}=require('jsdom');
-const {applySitePolish,archivedGeography,mobileLinks}=require('../redesign/integration/site-polish.cjs');
+const {applySitePolish,archivedGeography,mobileLinks,footerGroups,footerPolish}=require('../redesign/integration/site-polish.cjs');
 const {pageFile}=require('../redesign/verify.cjs');
 test('navigation cleanup preserves search/cart controls and source disclosures',()=>{
  const dom=new JSDOM('<header class="ap-header ap-header-compact"><div class="ap-header-main"><div class="ap-header-start"><button class="ap-menu-toggle">Menu</button><nav id="ap-nav"><a href="/shop">Products</a></nav></div><a class="ap-brand" href="/">PURE</a><div class="ap-header-actions"><button data-action="cart">Cart</button></div><dialog id="ap-mobile-menu" class="pure-shop-sheet"></dialog></div></header><main><h1>Shipping origin: Canada</h1></main><footer><a href="/locations">Locations</a><a href="/shipping-policy">Shipping policy</a></footer>');
@@ -42,8 +42,24 @@ test('all emitted release pages use the shared palette and compact mobile naviga
     assert.equal(header.querySelector('.pure-site-header-row,.ap-header-main').firstElementChild.matches('.pure-site-brand,.ap-brand'),true,row.url);
     assert.equal(header.querySelector('.pure-brand-subline')?.textContent,'LABS',row.url);
    }
+   const footer=doc.querySelector('footer.pure-compact-footer');
+   if(row.url!='/start'){
+    assert.ok(footer,row.url+' compact footer');
+    assert.deepEqual([...footer.querySelectorAll('.pure-compact-footer-section h2')].map(h=>h.textContent),footerGroups.map(g=>g[0]),row.url);
+    assert.deepEqual([...footer.querySelectorAll('a')].map(a=>[a.getAttribute('href'),a.textContent]),footerGroups.flatMap(g=>g[1]),row.url);
+   }
+   if(row.url==='/privacy-policy')assert.ok(doc.getElementById('privacy-rights'),row.url);
    checked++;
   }finally{d.close();}
  }
  assert.ok(checked>=200);
+});
+
+test('footer contains only requested destinations and preserves the privacy request route',()=>{
+ const dom=new JSDOM('<main><h2>05. Your Rights</h2><p>To exercise your rights, contact support.</p></main><footer class="ap-footer"><a href="/old">Old link</a><span id="catalog" aria-hidden="true"></span></footer>');
+ const d=dom.window.document;footerPolish(d,'/privacy-policy');
+ assert.deepEqual([...d.querySelectorAll('footer h2')].map(h=>h.textContent),['Library','Support','Legal']);
+ assert.deepEqual([...d.querySelectorAll('footer a')].map(a=>[a.getAttribute('href'),a.textContent]),footerGroups.flatMap(g=>g[1]));
+ assert.ok(d.getElementById('catalog'));assert.ok(d.getElementById('privacy-rights'));
+ dom.window.close();
 });

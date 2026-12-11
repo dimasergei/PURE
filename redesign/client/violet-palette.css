@@ -356,3 +356,76 @@ html[data-pure-palette] body .pure-site-cart #cart-count {
   html[data-pure-ui] body .pure-simple-menu{animation:none!important}
  }
 }
+
+
+/* The same three footer sections on every shared storefront route. */
+html[data-pure-ui] body footer.pure-compact-footer {
+ display:block!important;background:#0b0b0b!important;color:#fff!important;
+ border:0!important;padding:clamp(30px,6vw,64px) 0 20px!important;margin-top:0;
+}
+html[data-pure-ui] body .pure-compact-footer-inner {
+ width:min(1120px,calc(100% - 40px));margin-inline:auto;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 22px;
+}
+html[data-pure-ui] body .pure-compact-footer-section:last-child{grid-column:1/-1;}
+html[data-pure-ui] body .pure-compact-footer-section {
+ min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+}
+html[data-pure-ui] body .pure-compact-footer-section h2{
+ font:700 14px/1.4 Archivo,Arial,sans-serif!important;color:#fff!important;
+ letter-spacing:.01em!important;text-transform:none!important;margin:0 0 9px;
+}
+html[data-pure-ui] body .pure-compact-footer-section a {
+ color:#d4d4d4!important;font:500 13px/1.5 Archivo,Arial,sans-serif!important;
+ display:flex;align-items:center;min-height:32px;padding:6px 0;
+ text-decoration:none;overflow-wrap:anywhere;
+}
+html[data-pure-ui] body .pure-compact-footer-section a:is(:hover,:focus-visible){
+ color:#fff!important;text-decoration:underline;text-decoration-color:#a78bfa!important;
+}
+html[data-pure-ui] body .pure-compact-footer-note{
+ width:min(1120px,calc(100% - 40px));margin:25px auto 0!important;padding-top:16px;
+ border-top:1px solid #333;color:#aaa!important;font:400 11px/1.55 Archivo,Arial,sans-serif!important;
+}
+html[data-pure-ui] [data-pure-prefooter-utilities]{width:min(1120px,calc(100% - 40px));margin:0 auto;padding:8px 0;}
+@media(min-width:720px){
+ html[data-pure-ui] body .pure-compact-footer-inner{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+ html[data-pure-ui] body .pure-compact-footer-section:last-child{grid-column:auto}
+}
+@media(max-width:719px){
+ html[data-pure-ui] body .pure-compact-footer-section a{min-height:44px}
+}
+/* Art, then text, then the educational library link beyond the initial view. */
+@media screen{
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-inner{
+  display:block!important;height:auto!important;min-height:0!important;padding:0 0 24px!important;
+  width:min(1250px,calc(100% - 32px))!important;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-first-screen{
+  display:grid;grid-template-rows:minmax(180px,1fr) auto;align-content:center;justify-items:center;
+  min-height:max(460px,calc(100svh - 96px));box-sizing:border-box;padding:20px 0 28px;gap:12px;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-vial-stage{
+  align-self:center;width:100%!important;max-width:620px!important;height:clamp(180px,43svh,410px)!important;
+  min-height:180px!important;max-height:none!important;margin:0 auto!important;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-copy{width:min(100%,730px);text-align:center;align-self:center}
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-copy h1{
+  margin:0 auto!important;max-width:22ch;white-space:normal!important;overflow-wrap:break-word;
+  text-transform:none!important;text-wrap:balance;font-size:clamp(30px,5vw,58px)!important;line-height:1.09!important;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-description{
+  max-width:58ch;margin:14px auto 0!important;font-size:clamp(14px,1.2vw,16px)!important;
+  line-height:1.55;color:#ddd;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-library{
+  display:flex!important;justify-content:center;margin:12px 0 32px!important;
+ }
+ html[data-pure-ui] body.ap-site .nl-hero .nl-hero-library .nl-primary{
+  text-transform:none!important;letter-spacing:.01em!important;
+ }
+ @media(max-width:767px){
+  html[data-pure-ui] body.ap-site .nl-hero .nl-hero-first-screen{min-height:max(490px,calc(100svh - 90px));padding-top:12px;}
+  html[data-pure-ui] body.ap-site .nl-hero .nl-vial-stage{height:clamp(180px,39svh,330px)!important}
+ }
+}

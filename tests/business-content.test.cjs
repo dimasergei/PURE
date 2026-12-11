@@ -36,7 +36,7 @@ test('homepage preserves approved hero and removes regional promotional links',(
   const dom=new JSDOM(renderHomeHero(catalog,(p,size)=>'/assets/'+p.id+'-'+size+'.svg'));
   try{
     const d=dom.window.document;
-    assert.equal(d.querySelectorAll('h1').length,1);assert.equal(d.querySelector('h1').textContent,'CUTTING EDGEPURITY');
+    assert.equal(d.querySelectorAll('h1').length,1);assert.equal(d.querySelector('h1').textContent,"Research peptide supply for laboratories");
     assert.equal(d.querySelectorAll('.nl-vial').length,5);
     const intro=d.querySelector('.pure-home-canada');
     for(const route of ['/product/bpc-157','/product/tb-500','/product/tirzepatide','/shop','/coas','/volume-pricing','/shipping-policy','/buying-in-the-united-states','/research-documentation','/about'])assert.ok(intro.querySelector('a[href="'+route+'"]'),route);
