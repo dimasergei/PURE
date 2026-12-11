@@ -19,9 +19,10 @@ test('costs two units, one gift, default economy, processor and first commission
   assert.equal(q.merchandise, 12000);
   assert.equal(q.freeUnits, 1);
   assert.equal(q.commission, 4800);
-  assert.equal(q.shippingCollected, 795);
+  assert.equal(q.shippingCollected, 0, 'US$120 net qualifies for free US economy shipping');
   assert.equal(q.dispatchCostCents, 5420);
-  assert.equal(q.contribution, 1377);
+  assert.equal(q.fees, 450, '3.5% of US$120 plus US$0.30');
+  assert.equal(q.contribution, 610);
   assert.equal(q.cashGapCents, 16260);
   assert.equal(order(15000).cashGapCents, null);
   assert.equal(order(15000, {spendableReceiptPerOrderCents:5600}).cashGapCents, 0);
@@ -36,8 +37,9 @@ test('link attribution survives a declined automatic first-order discount', () =
 
 test('thresholds evaluate discounted merchandise and honor destination/service', () => {
   const repeat = {referral:'repeat'};
-  assert.equal(order(24999, repeat).shippingCollected, 795);
-  assert.equal(order(25000, repeat).shippingCollected, 0);
+  assert.equal(order(9999, repeat).shippingCollected, 795);
+  assert.equal(order(10000, repeat).shippingCollected, 0);
+  assert.equal(order(10001, repeat).shippingCollected, 0);
   assert.deepEqual(order(29899, repeat).gifts, []);
   assert.deepEqual(order(29900, repeat).gifts, ['bac']);
   assert.deepEqual(order(40000).gifts, ['bac']);

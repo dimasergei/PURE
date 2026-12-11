@@ -18,7 +18,11 @@ const published = new Set(byRoute.keys());
 const xml = fs.readFileSync(path.join(build, 'sitemap.xml'), 'utf8');
 const sitemap = new Map(Array.from(xml.matchAll(/<url><loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g), ([, url, head]) =>
   [new URL(url).pathname, Object.fromEntries(Array.from(head.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g), ([, lang, href]) => [lang, href]))]));
-const absolute = group => Object.fromEntries(Object.entries(group).map(([lang, route]) => [lang, origin + route]));
+const absolute = group => {
+  const urls = Object.fromEntries(Object.entries(group).map(([lang, route]) => [lang, origin + route]));
+  if (Object.keys(urls).length) urls['x-default'] = urls['en-US'] || urls['en-CA'];
+  return urls;
+};
 
 function source(route) {
   const row = byRoute.get(route);
@@ -46,7 +50,8 @@ test('the complete canonical manifest, document roots and sitemap have the same 
       assert.deepEqual(equivalents(target, published), peers, target);
     }
   }
-  assert.equal(xml.includes('x-default'), false);
+  assert.equal((xml.match(/hreflang="x-default"/g)||[]).length, 99);
+  assert.equal((xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)||[]).length, records.length);
   assert.deepEqual(equivalents(caGuide, new Set([caGuide, frGuide])), {});
   assert.deepEqual(equivalents(usGuide, published), buyingGuides);
   assert.equal(languageForRoute('/research-documentation/checking-peptide-product-status-in-canada'), 'en-CA');
@@ -111,7 +116,8 @@ test('shared market links are crawlable and the US guide explains cross-border r
       const doc = dom.window.document;
       for (const target of [usGuide, caGuide].filter(target => target !== route)) {
         for (const landmark of ['main', 'footer']) assert.ok(doc.querySelector(landmark + ' a[href="' + target + '"]'), route + ' ' + landmark + ' links to ' + target);
-        assert.ok(doc.querySelector('dialog.pure-shop-sheet a[href="' + target + '"]'), route + ' mobile menu links to ' + target);
+        const mobileMenu = route === '/' ? '.ts2nav .menu' : 'dialog.pure-shop-sheet';
+        assert.ok(doc.querySelector(mobileMenu + ' a[href="' + target + '"]'), route + ' mobile menu links to ' + target);
       }
       if (route === usGuide) {
         const content = doc.querySelector('main').textContent;

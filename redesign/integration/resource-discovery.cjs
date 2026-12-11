@@ -65,7 +65,7 @@ function publicResourceIndex(records, origin) {
     ['About PURE', ['/about', '/corrections-policy', '/contact']]
   ];
   const pages = new Map(records.map(row => [row.url, row]));
-  const lines = ['# PURE', '', '> PURE publishes a research catalog for eligible US and Canadian destinations. Orders ship from Waterloo, Ontario. Check the item and address at checkout. Laboratory research only. Not for human or animal use.', '', 'Supplier reports describe the submitted sample. Check the issuer’s original document and confirm the fulfilled lot. Scientific guides cite their sources. Laboratory calculators document their assumptions, units and limits.', ''];
+  const lines = ['# PURE Labs', '', '> PURE Labs (getpurelabs.com) publishes a research catalog for eligible US and Canadian destinations. Orders ship from Waterloo, Ontario. Check the item and address at checkout. Laboratory research only. Not for human or animal use.', '', 'Supplier reports describe the submitted sample. Check the issuer’s original document and confirm the fulfilled lot. Scientific guides cite their sources. Laboratory calculators document their assumptions, units and limits.', ''];
   for (const [section, routes] of groups) {
     lines.push('## ' + section, '');
     for (const route of routes) {

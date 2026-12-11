@@ -269,9 +269,10 @@
     "coupon": null,
     "coupon_discount_bps": 0
   },
-  "free_shipping_threshold_cents": 25000,
-  "free_shipping_threshold_cad_cents": 14900,
-  "free_shipping_threshold_currency": "CAD",
+  "legacy_unsigned_shipping_threshold_usd_cents": 25000,
+  "free_shipping_threshold_cents": 10000,
+  "free_shipping_threshold_cad_cents": 15000,
+  "free_shipping_threshold_currency": "USD",
   "payments": {
     "version": "pure-payments-2026-11-v2",
     "card_provider": "rampex",

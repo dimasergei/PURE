@@ -49,7 +49,7 @@
   const message=document.createElement('p'); message.setAttribute('role','status'); form.append(message);
   const showShipping=()=>{
     const summary=document.querySelector('#checkout-summary');
-    if(summary) {const p=summary.querySelector('p.fine'); if(p)p.textContent='Free standard shipping from $149 after discounts; delivery and payment currency are confirmed at checkout.';}
+    if(summary) {const p=summary.querySelector('p.fine'); if(p)p.textContent='Free standard shipping from US$100 or CA$150 after discounts. Delivery and payment currency are confirmed at checkout.';}
   };
   document.querySelector('#checkout').addEventListener('click',showShipping);
   let busy=false;

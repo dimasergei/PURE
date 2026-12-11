@@ -163,13 +163,13 @@ test('retired assortments, collections and aliases are absent from publication, 
   assert.ok(manifest.pages.some(entry => entry.url === '/assortment/dihexa'));
 });
 
-test('public homepage has clean default links, nested card headings and linked business identity', t => {
+test('public homepage retains linked business identity and catalog cards retain canonical product links', t => {
   const d = read(t, 'index.html');
   const meta = d.querySelector('meta[name="description"]').content;
   assert.ok(meta.length >= 100 && meta.length <= 130);
   assert.equal(d.querySelector('meta[property="og:description"]').content, meta);
   assert.equal(d.querySelector('meta[name="twitter:description"]').content, meta);
-  const cards = Array.from(d.querySelectorAll('[data-shop-card]'));
+  const cards = Array.from(page(t, 'shop').querySelectorAll('[data-shop-card]'));
   assert.ok(cards.length > 0);
   for (const card of cards) {
     const href = card.querySelector('.product-body h3 a').getAttribute('href');

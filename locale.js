@@ -361,6 +361,15 @@
   const priceSelector = '[data-usd-cents],[data-cad-cents],[data-display-currency="code"],[data-display-currency="note"]';
   function updatePrice(node){
     if(node.hasAttribute("data-usd-cents")||node.hasAttribute("data-cad-cents")){
+      // A shipping minimum is set independently in each invoice currency.
+      if(node.hasAttribute("data-shipping-usd-cents")){
+        const cents=Number(effectiveCurrency()==="CAD"?node.dataset.cadCents:node.dataset.shippingUsdCents);
+        if(Number.isSafeInteger(cents)&&cents>0){
+          const value=formatValue(cents,effectiveCurrency(),{trimWhole:true,base:effectiveCurrency()});
+          if(node.textContent!==value)node.textContent=value;
+        }
+        return;
+      }
       const base=node.hasAttribute("data-cad-cents")?"CAD":"USD";
       const raw=node.getAttribute("data-"+base.toLowerCase()+"-cents"),cents=/^-?\d+$/.test(raw||"")?Number(raw):NaN;
       if(!Number.isSafeInteger(cents))return;

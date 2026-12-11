@@ -8,7 +8,7 @@ const cryptoMethod={...card,id:'22222222-2222-4222-8222-222222222222',native_pro
 const baseMethod={...cryptoMethod,id:'44444444-4444-4444-8444-444444444444',native_provider:'base_usdc',network_label:'Base'};
 const ethereumMethod={...cryptoMethod,id:'55555555-5555-4555-8555-555555555555',native_provider:'ethereum_usdc',network_label:'Ethereum',countries:['US']};
 const interacMethod={id:'33333333-3333-4333-8333-333333333333',kind:'interac',provider_key:'interac',payment_kind:'interac',currency:'CAD',countries:['CA'],version:3,sale_scope:'goods',label:'Interac e-Transfer'};
-function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={state:'unknown'},country='US',displayCountry='US',ingressCountry=displayCountry,displayCurrency=displayCountry==='US'?'USD':'CAD',mobile=false,wallet=null,query='',balances={points:0,credit_cents:0},placeResult=null,finalQuotePatch=null,fxPpm=1400000,cadPreviewDelay=0,shippingCad=false,nativeCard=false}={}){
+function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={state:'unknown'},country='US',displayCountry='US',ingressCountry=displayCountry,displayCurrency=displayCountry==='US'?'USD':'CAD',mobile=false,wallet=null,query='',balances={points:0,credit_cents:0},placeResult=null,finalQuotePatch=null,fxPpm=1400000,cadPreviewDelay=0,nativeCard=false}={}){
  const dom=new JSDOM('<main id="root"></main>',{url:'https://getpurelabs.test/checkout'+(query|| (wallet?'?wallet='+wallet:'')),runScripts:'outside-only',virtualConsole:new VirtualConsole()}),w=dom.window;
  const currency=checkout.settlementCurrency({headers:{'x-vercel-ip-country':ingressCountry}});
  if(displayCountry!==null)w.AltaLocale={country:displayCountry,effectiveCurrency:displayCurrency,countryReady:Promise.resolve()};
@@ -26,10 +26,8 @@ function fixture({cryptoReady=false,otherMethods=[],interacReady=false,payment={
   const method=methods.find(m=>m.id===body.method_id)||{kind:'hosted_link',sale_scope:'goods'};
   const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: 'fixture-partner'} : null;
   const record={kind:'goods',request:{bulk_order:body.bulk_order===true,items:body.items.map(item=>({...item,name:'Compound',unit_price_usd_cents:10000})),address:{country:body.country||body.address?.country||country},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}};
-  const priced=checkout.price(record,method,null,balances,affiliate,delivery,method.currency==='CAD'?rate:null,null,false,null,shippingCad?rate:null);
-  if(shippingCad)return {...priced,quote:'fixture-verified-quote'};
-  const threshold=priced.currency==='CAD'?Math.round(config.free_shipping_threshold_cents*rate.fx_ppm/1000000):config.free_shipping_threshold_cents;
-  return {...priced,quote:'fixture-verified-quote',free_shipping_threshold_cents:threshold,free_shipping_remaining_cents:Math.max(0,threshold-priced.subtotal_cents+priced.discount_cents)};
+  const priced=checkout.price(record,method,null,balances,affiliate,delivery,method.currency==='CAD'?rate:null,null,false,null,rate);
+  return {...priced,quote:'fixture-verified-quote'};
  };
  w.fetch=async(url,options={})=>{
   const body=options.body?JSON.parse(options.body):null;if(body)requests.push({url:String(url),body});
@@ -61,7 +59,7 @@ test('regular checkout has two honest choices and one saved-order handoff; unkno
   assert.equal(f.requests.filter(r=>r.body.action==='place').length,1);
   assert.equal(f.requests.filter(r=>r.body.action==='pay').length,1);
   const pay=f.requests.find(r=>r.body.action==='pay').body;
-  assert.equal(pay.confirm_amount_cents,21295);assert.equal(pay.crypto_conversion_consent,true);
+  assert.equal(pay.confirm_amount_cents,20500);assert.equal(pay.crypto_conversion_consent,true);
   assert.equal(place.disabled,true);assert.equal(f.root.querySelector('[data-nlx-extra=protection]').disabled,true);
   assert.ok([...f.root.querySelectorAll('[data-nlx-qty]')].every(control=>control.disabled));
   assert.ok(f.root.querySelector('a[href^="/account/purchases?id="]'));
@@ -75,21 +73,21 @@ test('method and coupon changes requote correctly and preserve explicit shipping
   await f.open();change(f,f.root.querySelector('[data-nlx-extra=protection]'),false);await tick();await tick();
   await f.paymentStep();change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
   assert.equal(f.root.querySelector('[data-nlx-extra=protection]').checked,false);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$10\.00.*Shipping\$7\.95.*\$197\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$10\.00.*Shipping\$0\.00.*\$190\.00/);
   assert.deepEqual(f.requests.at(-1).body.delivery.extras,[]);
   f.root.querySelector('[name=sidebar_coupon]').value='AP-ABCDEFGH2345';f.root.querySelector('[data-nlx-coupon]').click();await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*Crypto discount \(5%\).*\$8\.00.*\$159\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*Crypto discount \(5%\).*\$8\.00.*\$152\.00/);
   assert.equal(f.requests.at(-1).body.coupon,'AP-ABCDEFGH2345');
   change(f,f.root.querySelector('[name=payment_choice][value=card]'),true);await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$167\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$160\.00/);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
   change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$8\.00.*\$159\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\).*\$8\.00.*\$152\.00/);
   f.root.querySelector('[data-nlx-remove-coupon]').click();await tick();
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\)/);
   change(f,f.root.querySelector('[name=payment_choice][value=card]'),true);await tick();
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$200\.00.*Shipping\$7\.95.*\$207\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Subtotal\$200\.00.*Shipping\$0\.00.*\$200\.00/);
   assert.equal(f.root.querySelector('[data-nlx-extra=protection]').checked,false);
  }finally{f.dom.window.close();}
 });
@@ -115,7 +113,7 @@ test('Crypto checkout preserves its discounted order and opens the wallet screen
   const placed=f.requests.find(r=>r.body.action==='place').body;
   assert.equal(placed.method_id,cryptoMethod.id);assert.equal(placed.delivery.extras[0],'protection');
   assert.equal(f.requests.filter(r=>r.body.action==='pay').length,0,'Only the wallet page can request an explicit transfer');
-  const route=await f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,20295,'USD',cryptoMethod);
+  const route=await f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,19500,'USD',cryptoMethod);
   assert.equal(route.url,'/pay.html?invoice='+placed.id);
  }finally{f.dom.window.close();}
 });
@@ -206,7 +204,7 @@ test('wallet preference uses hosted Card, removes crypto discount and never bypa
   f.root.querySelector('[data-nlx-wallet=apple]').click();await tick();
   assert.equal(f.root.querySelector('[name=payment_choice][value=card]').checked,true);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount/);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$172\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$40\.00.*\$165\.00/);
   assert.equal(f.requests.at(-1).body.method_id,card.id);
   assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO APPLE PAY/);
   assert.match(f.root.querySelector('[name=payment_choice][value=card]').closest('.nlx-payment-choice').textContent,/digital wallets depend on your country, device and provider eligibility/);
@@ -230,12 +228,12 @@ test('Canadian Interac checkout shows actual CAD totals, preserves coupons, and 
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Partner savings.*\$56\.00.*Total/);
   assert.doesNotMatch(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount|USD/);
   assert.equal(f.root.querySelector('.nlx-product-price').textContent,'$280.00');assert.equal(f.root.querySelector('.nlx-protection-price').textContent,'$7.00');
-  assert.equal(f.root.querySelector('[data-nlx-confirm-shipping-price]').textContent,'$20.93');
+  assert.equal(f.root.querySelector('[data-nlx-confirm-shipping-price]').textContent,'$0.00');
   assert.match(f.root.querySelector('[data-nlx-points]').textContent,/Points and store credit are unavailable for this payment/);
   assert.equal(f.root.querySelector('[data-nlx-points] a'),null);
   assert.match(f.root.querySelector('[name=payment_choice][value=interac]').closest('.nlx-payment-choice').textContent,/final total is shown before you place the order/);
   assert.doesNotMatch(f.root.textContent,/invoice|request a|USD estimate/i);
-  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $251.93');assert.equal(place.disabled,true);
+  const place=f.root.querySelector('[data-nlx-place]');assert.equal(place.textContent,'PLACE ORDER · $231.00');assert.equal(place.disabled,true);
   consent(f);place.click();place.click();await tick();await tick();
   const placed=f.requests.find(r=>r.body.action==='place').body;
   assert.equal(placed.method_id,interacMethod.id);assert.equal(placed.points,0);assert.equal(placed.credit_cents,0);assert.equal(placed.coupon,'AP-ABCDEFGH2345');
@@ -244,7 +242,7 @@ test('Canadian Interac checkout shows actual CAD totals, preserves coupons, and 
   assert.equal(f.requests.filter(r=>r.url.includes('native=customer')||r.body.action==='pay').length,0);
   assert.match(f.root.textContent,/order is saved.*Interac payment details/);
   assert.equal(f.w.localStorage.getItem('pp-cart'),null);
-  await assert.rejects(f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,25193,'CAD',interacMethod),/Interac receiving details in My Orders/);
+  await assert.rejects(f.w.DirectCheckout.openHostedPayment(f.auth,placed.id,23100,'CAD',interacMethod),/Interac receiving details in My Orders/);
   assert.equal(f.requests.filter(r=>r.body.action==='pay').length,0);
  }finally{f.dom.window.close();}
 });
@@ -266,14 +264,14 @@ test('Interac waits for CAD pricing instead of relabeling USD and leaves the car
  }finally{f.dom.window.close();}
 });
 
-test('a preferred Interac route converts cross-sells, all shipping choices, priority, and protection with the same rate',async()=>{
+test('a preferred Interac route applies flat free shipping while converting cross-sells, premium delivery, priority, and protection',async()=>{
  const f=fixture({country:'CA',interacReady:true,query:'?method='+interacMethod.id});
  try{
   f.w.AltaStore.catalog.push({id:'extra',name:'Extra compound',variants:[{size:'5mg',price:30}]});await f.open();
   assert.equal(f.root.querySelector('[data-nlx-cross-sell-price]').textContent,'$42.00');
   f.root.querySelector('[data-nlx-next]').click();await tick();
   const prices=[...f.root.querySelectorAll('.nlx-delivery-price')].map(target=>target.textContent);
-  assert.deepEqual(prices,['$20.93','$34.93','$69.93','$90.93']);assert.equal(f.root.querySelector('[data-nlx-extra-price=priority]').textContent,'$13.99');
+  assert.deepEqual(prices,['FREE','FREE','$69.93','$90.93']);assert.equal(f.root.querySelector('[data-nlx-extra-price=priority]').textContent,'$13.99');
   assert.equal(f.root.querySelector('.nlx-protection-price').textContent,'$7.00');
   change(f,f.root.querySelector('[data-nlx-extra=priority]'),true);await new Promise(resolve=>setTimeout(resolve,230));
   assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Priority Processing\$13\.99/);
@@ -305,7 +303,7 @@ test('Interac is destination-restricted and switching back restores Card or Cryp
    await f.open();await f.paymentStep();
    const input=f.root.querySelector('[name=payment_choice][value=interac]');assert.equal(input.disabled,country!=='CA');
    if(country==='CA'){
-    change(f,input,true);await tick();assert.equal(f.root.querySelector('[data-nlx-place]').textContent,'PLACE ORDER · $307.93');
+    change(f,input,true);await tick();assert.equal(f.root.querySelector('[data-nlx-place]').textContent,'PLACE ORDER · $287.00');
     change(f,f.root.querySelector('[name=payment_choice][value=crypto]'),true);await tick();
     assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Crypto discount \(5%\)/);
     assert.match(f.root.querySelector('[data-nlx-place]').textContent,/CONTINUE TO CRYPTO PAYMENT/);
@@ -353,10 +351,10 @@ test('balance and bulk checkout disable USD redemptions and show every amount in
    assert.equal(form.elements.points.value,'0');assert.equal(form.elements.credit.value,'0');assert.equal(form.elements.points.disabled,true);assert.equal(form.elements.credit.disabled,true);
    assert.match(form.querySelector('[data-dc-balance-note]').textContent,/Points and store credit are unavailable/);
    await new Promise(resolve=>setTimeout(resolve,230));
-   const expected=mode==='bulk'?'$707.00':'$307.93';
+   const expected=mode==='bulk'?'$707.00':'$287.00';
    assert.ok(f.root.querySelector('.dc-totals').textContent.includes('Total (CAD)'+expected));
    assert.equal(f.root.querySelector('[data-dc-line-price]').textContent,mode==='bulk'?'$1,400.00 $700.00':'$280.00');
-   assert.equal(form.querySelector('[data-rd-shipping-price=standard]').textContent,mode==='bulk'?'FREE':'$34.93');
+   assert.equal(form.querySelector('[data-rd-shipping-price=standard]').textContent,'FREE');
    assert.equal(form.querySelector('[data-rd-extra-price=protection]').textContent,'$7.00');
    assert.match(f.root.querySelector('.dc-totals').textContent,/Points and store credit are unavailable for this payment/);
    form.elements.research_use.checked=true;form.elements.consent.checked=true;await form.onsubmit({preventDefault(){}});
@@ -504,7 +502,7 @@ test('bulk and balance describe the selected card provider and disclose the PURE
 });
 
 test('Canadian bulk card totals are charged in CAD and retain the verified rate through placement',async()=>{
- const f=fixture({nativeCard:true,country:'CA',displayCountry:'CA',query:'?bulk=1',shippingCad:true});
+ const f=fixture({nativeCard:true,country:'CA',displayCountry:'CA',query:'?bulk=1'});
  try{
   await f.open();const form=f.root.querySelector('form');
   const initial=f.quote(f.requests.at(-1).body),total='$'+(initial.total_cents/100).toFixed(2);
@@ -520,7 +518,7 @@ test('Canadian bulk card totals are charged in CAD and retain the verified rate 
 });
 
 test('a changed Canadian bulk total requires renewed review before any order is placed',async()=>{
- const f=fixture({nativeCard:true,country:'CA',displayCountry:'CA',query:'?bulk=1',shippingCad:true,finalQuotePatch:(_body,_n,q)=>({
+ const f=fixture({nativeCard:true,country:'CA',displayCountry:'CA',query:'?bulk=1',finalQuotePatch:(_body,_n,q)=>({
   total_cents:q.total_cents+100,fx_quote:'changed-cad-token',pricing:{...q.pricing,fx_ppm:1500000}
  })});
  try{
@@ -536,7 +534,7 @@ test('a changed Canadian bulk total requires renewed review before any order is 
 
 test('non-US card checkout uses actual CAD through the payment confirmation regardless of shipping country',async()=>{
  for(const displayCountry of [null,'CA','GB']){
-  const f=fixture({nativeCard:true,displayCountry,country:'US',shippingCad:true});
+  const f=fixture({nativeCard:true,displayCountry,country:'US'});
   try{
    await f.open();await f.paymentStep();
    const q=f.quote(f.requests.at(-1).body),amount='$'+(q.total_cents/100).toFixed(2);
@@ -556,7 +554,7 @@ test('non-US card checkout uses actual CAD through the payment confirmation rega
 });
 
 test('Canadian card checkout also offers verified native USDC while preserving CAD account balance restrictions',async()=>{
- const f=fixture({nativeCard:true,displayCountry:'CA',country:'CA',interacReady:true,cryptoReady:true,balances:{points:500,credit_cents:2000},shippingCad:true});
+ const f=fixture({nativeCard:true,displayCountry:'CA',country:'CA',interacReady:true,cryptoReady:true,balances:{points:500,credit_cents:2000}});
  try{
   await f.open();await f.paymentStep();
   assert.deepEqual([...f.root.querySelectorAll('[name=payment_choice]')].map(row=>row.value),['card','crypto','interac']);
@@ -567,7 +565,7 @@ test('Canadian card checkout also offers verified native USDC while preserving C
 });
 
 test('a stale USD quote cannot be relabeled or sent to payment for a Canadian visit',async()=>{
- const f=fixture({nativeCard:true,displayCountry:'CA',country:'CA',shippingCad:true,finalQuotePatch:{currency:'USD'}});
+ const f=fixture({nativeCard:true,displayCountry:'CA',country:'CA',finalQuotePatch:{currency:'USD'}});
  try{
   await f.open();await f.paymentStep();consent(f);f.root.querySelector('[data-nlx-place]').click();await tick();
   assert.equal(f.requests.filter(r=>r.body.action==='place').length,0);
@@ -581,7 +579,7 @@ test('server config binds the quoted currency across conflicting display choices
  for(const [ingressCountry,displayCountry,displayCurrency,expected] of [
   ['US','CA','CAD','USD'],['US',null,null,'USD'],['CA','US','USD','CAD'],[null,'US','USD','CAD']
  ]){
-  const f=fixture({nativeCard:true,ingressCountry,displayCountry,displayCurrency,country:'US',shippingCad:true,interacReady:true});
+  const f=fixture({nativeCard:true,ingressCountry,displayCountry,displayCurrency,country:'US',interacReady:true});
   try{
    await f.open();
    assert.equal(f.w.DirectCheckout.visitorCurrency(),expected);
@@ -607,7 +605,7 @@ test('server config binds the quoted currency across conflicting display choices
 });
 
 test('detected US visitors retain USD display when the shipping country is Canada',async()=>{
- const f=fixture({displayCountry:'US',country:'CA',shippingCad:true});
+ const f=fixture({displayCountry:'US',country:'CA'});
  try{
   await f.open();
   assert.equal(f.root.querySelector('.nlx-summary-head h2').textContent,'Order Summary · USD');
@@ -619,7 +617,7 @@ test('detected US visitors retain USD display when the shipping country is Canad
 
 test('Canadian mobile checkout quotes each active USDC network in USD and restores CAD for card and Interac',async()=>{
  const eth={...ethereumMethod,countries:['CA']};
- const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,shippingCad:true,mobile:true,
+ const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,mobile:true,
   otherMethods:[baseMethod,eth,{...eth,id:'cad-crypto',currency:'CAD'},{...baseMethod,id:'inactive',active:false}]});
  try{
   await f.open();await f.paymentStep();consent(f);
@@ -667,7 +665,7 @@ test('Canadian mobile checkout quotes each active USDC network in USD and restor
 
 test('a stale CAD quote or wrong USDC network cannot save a Canadian wallet order',async()=>{
  for(const finalQuotePatch of [{currency:'CAD'},{method_id:baseMethod.id}]){
-  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,cryptoReady:true,shippingCad:true,finalQuotePatch});
+  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,cryptoReady:true,finalQuotePatch});
   try{
    await f.open();await f.paymentStep();consent(f);
    f.root.querySelector('[value=crypto]').click();await tick();
@@ -681,7 +679,7 @@ test('a stale CAD quote or wrong USDC network cannot save a Canadian wallet orde
 
 test('Canadian balance and bulk checkouts use USD only after selection of USDC and restore CAD',async()=>{
  for(const mode of ['balance','bulk']){
-  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,shippingCad:true,query:'?'+mode+'=1'});
+  const f=fixture({country:'CA',displayCountry:'CA',nativeCard:true,interacReady:true,cryptoReady:true,query:'?'+mode+'=1'});
   try{
    await f.open();
    const form=f.root.querySelector('form'),summary=f.root.querySelector('.dc-summary');

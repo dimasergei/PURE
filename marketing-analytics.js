@@ -11,14 +11,16 @@
     const path = value.replace(/\.html$/, '').replace(/\/$/, '') || '/';
     return path === '/index' ? '/' : path;
   }
+  // The final design build regenerates the allowlist. Reject operational routes independently.
+  const privateRoute = /^\/(?:track-order|account|my-account|admin|api|pay|invoice|checkout|cart|bulk-checkout|monthly-checkout|monthly-orders|bulk-orders\/checkout|subscribe-and-save\/checkout)(?:[-/.]|$)/i;
   function measurablePath(path) {
     // A public product record can still reveal a visitor's interest in a compound.
-    return publicPaths.has(path) && !/^\/(?:ca\/)?product\//.test(path);
+    return publicPaths.has(path) && !privateRoute.test(path) && !/^\/(?:ca\/)?product\//.test(path);
   }
   function contentGroup(path) {
-    if (path.startsWith('/shop/') || path.startsWith('/collections/')) return 'collection';
-    if (path === '/coas' || path === '/research-documentation' || path.startsWith('/research-documentation/')) return 'documentation';
-    if (path.startsWith('/research-tools/')) return 'research_tool';
+    if (path === '/shop' || path.startsWith('/shop/') || path.startsWith('/collections/')) return 'collection';
+    if (path === '/coas' || path === '/testing-process' || path === '/research-documentation' || path.startsWith('/research-documentation/')) return 'documentation';
+    if (path === '/research-tools' || path.startsWith('/research-tools/')) return 'research_tool';
     return '';
   }
   function optedOut() {

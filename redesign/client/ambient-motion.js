@@ -74,7 +74,8 @@
     heading.classList.add('pure-heading-enter');
   }
 
-  if (root.dataset.purePage !== '/' && !paused() && typeof window.IntersectionObserver === 'function') {
+  function prepareHeadings() {
+    if (root.dataset.purePage === '/' || paused() || typeof window.IntersectionObserver !== 'function') return;
     try {
       observer = new window.IntersectionObserver(entries => {
         for (const entry of entries) {
@@ -96,6 +97,14 @@
       }
     } catch { showHeadings(); }
   }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    const schedule = () => window.requestIdleCallback(() => {
+      if (!window.scrollY && !location.hash && document.activeElement === document.body) prepareHeadings();
+    });
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, {once:true});
+  } else prepareHeadings();
 
   function updateSpotlight() {
     frame = 0;

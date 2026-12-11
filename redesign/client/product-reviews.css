@@ -14,3 +14,27 @@ a.pure-review-summary{align-content:center;min-height:44px;text-underline-offset
 .pure-review-entry{padding:1rem 0;border-top:1px solid #8e9da666}
 .pure-review-entry p{margin:.3rem 0}
 .pure-review-entry p:last-child{white-space:pre-line}
+.pure-review-controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.5rem 0}
+.pure-review-controls label{display:grid;gap:.3rem}
+.pure-guest-review,.pure-review-controls select,#write-review :is(input,button,textarea,select){font:inherit;min-height:44px;font-size:1rem;max-width:100%;min-width:0;padding:.6rem .85rem;border:1px solid #727272;border-radius:.45rem;background:#fff;color:#141414;box-sizing:border-box}
+.pure-guest-review{display:inline-flex;align-items:center;text-decoration:none;font-weight:600}
+#write-review{width:min(100%,36rem);margin:1rem auto 2rem;padding:clamp(.9rem,4vw,1.65rem);box-sizing:border-box;background:#101010;color:#fff;border-radius:1rem;scroll-margin-top:7rem;overflow-wrap:anywhere}
+#write-review :is(label,legend,p,h2){color:#fff;line-height:1.5}
+#write-review p{margin:.65rem 0}
+#write-review :is(label,form){display:grid;gap:.35rem;min-width:0}
+#write-review form{gap:1rem}
+#write-review button{font-weight:600;cursor:pointer}
+#write-review [data-stop]{background:transparent;color:#fff;border:1px solid #aaa}
+#write-review :is(input,select,textarea){width:100%}
+#write-review input[type=file]{padding:.5rem}
+#write-review fieldset{padding:0;border:0;min-width:0;margin:0}
+#write-review .review-stars{display:flex;flex-wrap:wrap}
+#write-review .review-stars label{display:block;position:relative;cursor:pointer}
+#write-review .review-stars span{display:grid;place-items:center;width:44px;height:44px;border-radius:5px;font-size:1.6rem;color:#ccc}
+#write-review .review-stars input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#write-review .review-stars input:checked+span{background:white;color:black}
+#write-review .review-stars input:focus-visible+span,#write-review :focus-visible,.pure-review-controls :focus-visible{outline:3px solid #68baff;outline-offset:2px;box-shadow:0 0 0 2px #101010}
+#write-review .review-consent{display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;min-height:44px}
+#write-review input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:none}
+#write-review button:disabled{background:#ccc;color:#333;cursor:wait}
+.pure-review-entry img{max-width:min(100%,25rem);height:auto;border-radius:.5rem}

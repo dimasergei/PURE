@@ -147,14 +147,14 @@ for(const country of ['CA','US'])test('automatic '+country+' cart display preser
  }finally{await f.close();}
 });
 
-for(const country of ['CA','US'])test('homepage preserves the fixed CAD shipping threshold for an automatic '+country+' visit',async()=>{
+for(const country of ['CA','US'])test('homepage preserves the flat shipping threshold for an automatic '+country+' visit',async()=>{
  const currency=country==='US'?'USD':'CAD',f=await fixture('/',{country});
  try{
   const {w,d}=f,trust=d.querySelector('.nl-trust');
   const cadCents=checkoutConfig.free_shipping_threshold_cad_cents;
   const threshold=trust.querySelector('[data-cad-cents]');assert.ok(threshold);
   assert.equal(threshold.dataset.cadCents,String(cadCents));
-  const expected=currency==='CAD'?'$'+cadCents/100:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Math.round(cadCents/pricing.reference.usdToCad)/100);
+  const expected=currency==='CAD'?'$'+cadCents/100:'$'+checkoutConfig.free_shipping_threshold_cents/100;
   assert.equal(threshold.textContent,expected);
   await w.AltaLocale.setCurrency('auto');await settle();
   assert.equal(threshold.textContent,expected);
@@ -162,7 +162,7 @@ for(const country of ['CA','US'])test('homepage preserves the fixed CAD shipping
   const override=currency==='USD'?'CAD':'USD';
   await w.AltaLocale.setCurrency(override);await settle();
   assert.equal(w.AltaLocale.effectiveCurrency,override);
-  assert.equal(threshold.textContent,override==='CAD'?'$149':'$104.65');
+  assert.equal(threshold.textContent,override==='CAD'?'$150':'$100');
   assert.equal(trust.querySelector('[data-display-currency="code"]').textContent,override);
   assert.equal(threshold.dataset.cadCents,String(cadCents));
  }finally{await f.close();}

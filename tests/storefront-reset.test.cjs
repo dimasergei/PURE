@@ -69,7 +69,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const offer=d.querySelector('.ap-announcement.pure-offer-active .pure-offer-trigger');
   assert.equal(offer.getAttribute('href'),'/shipping-policy');
   assert.equal(offer.querySelector('.pure-offer-buy').textContent,'Free shipping');
-  assert.equal(offer.querySelector('.pure-offer-free').textContent,'CAD $149+');
+  assert.equal(offer.querySelector('.pure-offer-free').textContent,'CAD $150+');
   assert.doesNotMatch(d.querySelector('.ap-announcement').textContent,/black\s*friday/i);
   assert.equal([...hero.querySelector('h1').childNodes].map(n=>n.nodeName==='BR'?'\n':n.textContent).join(''),'CUTTING EDGE\nPURITY');
   assert.equal(hero.querySelector('.nl-hero-description').textContent,'Research compounds, product documentation, and straightforward ordering for laboratories and research teams.');
@@ -79,7 +79,7 @@ test('homepage keeps the CAD announcement, five-vial hero and product links with
   const packaging=d.querySelector('.pure-home-packaging');
   assert.deepEqual([...packaging.querySelectorAll('a,button')].map(a=>[a.textContent,a.getAttribute('href')]),[['Subscribe & Save','/subscribe-and-save']]);
   const highlights=hero.querySelectorAll('.nl-trust > div > span');
-  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CAD $149+','99%+ Purity','Verified Lab Testing']);
+  assert.deepEqual([...highlights].map(node=>node.textContent),['Free shipping CAD $150+','99%+ Purity','Verified Lab Testing']);
   assert.equal(highlights[1].querySelector('a').getAttribute('href'),'/coas?product=5-amino-1mq&size=50mg');
   assert.equal(highlights[2].querySelector('a').getAttribute('href'),'/coas');
   assert.equal(hero.querySelectorAll('.nl-trust-check').length,3);

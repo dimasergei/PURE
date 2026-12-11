@@ -40,11 +40,12 @@ test('USD thresholds use verified FX while CAD Interac uses actual unit-rounded 
  assert.equal(cad.subtotal_cents,10000);assert.equal(cad.pricing.holiday_sale.discount_bps,1500);
  await assert.rejects(order({cents:3333,qty:2,rate:1500000}),/at least CA\$100/);
 });
-test('free shipping uses the discounted CAD total and the holiday offer does not stack with bulk or memberships',async t=>{
+test('free shipping uses the discounted invoice total and the holiday offer does not stack with bulk or memberships',async t=>{
  enableHistoricalSale(t);
  const at200=await order({cents:20000});
  assert.equal(at200.pricing.shipping_policy.merchandise_cents,14000);
- assert.equal(at200.shipping_cents,2495);
+ assert.equal(at200.shipping_cents,0);
+ assert.equal((await order({route:'interac',cents:20000})).shipping_cents,2495);
  const at350=await order({cents:35000});
  assert.equal(at350.pricing.shipping_policy.merchandise_cents,21000);assert.equal(at350.shipping_cents,0);
  const member=await order({cents:20000,member:{plan:'elite',invoice_id:randomUUID()}});

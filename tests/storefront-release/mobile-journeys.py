@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.async_api import async_playwright, expect
 
-TARGETS = {
+BASELINE_TARGETS = {
     "catalog": "/shop/research-peptides",
     "coas": "/coas",
     "subscribe": "/subscribe-and-save",
@@ -47,26 +47,43 @@ async def check_control(control):
     return metrics
 
 
-async def target_state(page, name):
-    target = page.locator("#" + name)
-    await expect(target).to_be_attached()
-    await page.evaluate("() => window.AltaLocale?.ready")
-    await expect(page.locator(":target")).to_have_attribute("id", name)
-    await expect(target).to_be_focused()
-    try:
-        await page.wait_for_function(
-            """id => {
-          const t=document.getElementById(id).getBoundingClientRect(), h=document.querySelector('.pure-site-header').getBoundingClientRect();
-          return t.top>=h.bottom-2 && t.top<innerHeight && t.height>0;
-        }""",
-            arg=name,
-            timeout=7000,
-        )
-    except Exception as error:
-        positions = await target.evaluate(
-            """t=>({target:t.getBoundingClientRect().top,header:document.querySelector('.pure-site-header').getBoundingClientRect().bottom,scroll:scrollY})"""
-        )
-        raise AssertionError(f"Fragment {name} is obscured or offscreen: {positions}") from error
+async def check_home_menu(page):
+    toggle = page.locator(".ts2nav button.burger")
+    await toggle.focus()
+    await page.keyboard.press("Enter")
+    await expect(toggle).to_have_attribute("aria-expanded", "true")
+    menu = page.locator(".ts2nav .menu")
+    link = menu.locator('a[href="#buy"]').first
+    await expect(link).to_be_visible()
+    await link.focus()
+    await page.keyboard.press("Escape")
+    await expect(toggle).to_have_attribute("aria-expanded", "false")
+    await expect(toggle).to_be_focused()
+    await page.keyboard.press("Enter")
+    await link.click()
+    await expect(toggle).to_have_attribute("aria-expanded", "false")
+    await expect(page.locator(":target")).to_have_attribute("id", "buy")
+
+
+async def check_home_purchase(page, origin):
+    buy = page.locator("#buy")
+    await buy.locator('[data-product-id="tirzepatide"]').click()
+    await buy.locator('[data-strength="30mg"]').click()
+    await expect(buy.locator('[data-strength="30mg"]')).to_have_attribute("aria-pressed", "true")
+    await buy.locator("[data-add]").click()
+    drawer = page.locator("[data-bag]")
+    await expect(drawer).to_be_visible()
+    await expect(drawer.locator("[data-bag-lines] .line")).to_contain_text("30 mg")
+    await drawer.locator('[data-line-change="1"]').click()
+    await expect(drawer.locator("[data-bag-lines] .lq > span")).to_have_text("2")
+    await page.reload(wait_until="load")
+    await page.locator(".ts2nav [data-bag-open]").click()
+    await expect(drawer.locator("[data-bag-lines] .lq > span")).to_have_text("2")
+    lines = await page.evaluate("JSON.parse(localStorage.getItem('pp-cart'))")
+    assert [(line["id"], line["size"], line["qty"]) for line in lines] == [("tirzepatide", "30mg", 2)]
+    await drawer.locator("[data-checkout]").click()
+    await page.wait_for_url(origin + "/checkout")
+    return {"id": lines[0]["id"], "size": lines[0]["size"], "quantity": lines[0]["qty"], "checkout": urlsplit(page.url).path}
 
 
 async def check_catalog_menu(page):
@@ -104,6 +121,10 @@ async def run_case(pw, engine, origin, output, baseline):
         reduced_motion="reduce",
         service_workers="block",
     )
+    # Keep the private account handoff offline using the actual locked SDK.
+    sdk = Path(__file__).resolve().parents[2] / "node_modules/@supabase/supabase-js/dist/umd/supabase.js"
+    await context.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+                        lambda route: route.fulfill(path=sdk, content_type="application/javascript"))
     await context.add_cookies([{"name": "pure_age", "value": "21-v1", "url": origin}])
     page = await context.new_page()
     page.set_default_timeout(9000)
@@ -112,47 +133,39 @@ async def run_case(pw, engine, origin, output, baseline):
     result = {"engine": engine, "anchors": {}, "source": origin, "errors": errors}
     try:
         await page.goto(origin + "/", wait_until="load")
-        result["hero"] = await page.locator(".hero h1").inner_text()
-        result["sample"] = await page.locator(".sample-evidence").inner_text()
-        if not baseline:
-            result["program_controls"] = {
-                name: await check_control(page.locator("#" + name))
-                for name in ("bulk", "memberships", "subscribe")
-            }
-        assert "99.23%" in result["sample"] and "KIZN072426" in result["sample"]
+        if baseline:
+            result["hero"] = await page.locator(".hero h1").inner_text()
+            result["sample"] = await page.locator(".sample-evidence").inner_text()
+            assert "99.23%" in result["sample"] and "KIZN072426" in result["sample"]
+        else:
+            result["hero"] = await page.locator(".ts2hero h1").inner_text()
+            assert " ".join(result["hero"].split()) == "Pure Peptides. Nothing else."
+            await check_home_menu(page)
+            await expect(page.locator("#buy")).to_be_in_viewport()
+            await page.goto(origin + "/", wait_until="load")
         await page.screenshot(path=output / (engine + "-home.png"), animations="disabled")
-        for name, destination in TARGETS.items():
-            await page.goto(origin + "/#" + name, wait_until="load")
-            target = page.locator("#" + name)
-            result["anchors"][name] = await target.count()
-            if baseline:
-                continue
-            await target_state(page, name)
-            await page.reload(wait_until="load")
-            await target_state(page, name)
-            await page.goto(origin + "/")
-            jump = page.locator(".home-section-links details")
-            await jump.locator("summary").focus()
-            await page.keyboard.press("Enter")
-            link = jump.locator('a[href="#' + name + '"]')
-            await link.focus()
-            await page.keyboard.press("Enter")
-            await target_state(page, name)
-            dest = (
-                target
-                if await target.evaluate("n=>n.matches('a')")
-                else target.locator("xpath=ancestor::section[1]")
-                .locator('a[href$="' + destination + '"]')
-                .first
+        if baseline:
+            for name in BASELINE_TARGETS:
+                await page.goto(origin + "/#" + name, wait_until="load")
+                result["anchors"][name] = await page.locator("#" + name).count()
+        else:
+            links = await page.locator('.ts2nav .menu a[href^="#"]').evaluate_all(
+                "links=>[...new Set(links.map(link=>link.hash.slice(1)))]"
             )
-            await dest.click()
-            await page.evaluate("() => window.AltaLocale?.ready")
-            assert urlsplit(page.url).path.endswith(destination)
-            await page.go_back(wait_until="load")
-            await target_state(page, name)
-            await page.go_forward(wait_until="load")
-            await page.evaluate("() => window.AltaLocale?.ready")
-            assert urlsplit(page.url).path.endswith(destination)
+            assert "buy" in links and len(links) > 1
+            for name in links:
+                await page.goto(origin + "/#" + name, wait_until="load")
+                target = page.locator(":target")
+                await expect(target).to_have_attribute("id", name)
+                await expect(target).to_be_in_viewport()
+                await page.reload(wait_until="load")
+                await expect(target).to_be_in_viewport()
+                result["anchors"][name] = await target.count()
+            for name in BASELINE_TARGETS:
+                await page.goto(origin + "/#" + name, wait_until="load")
+                await expect(page.locator(":target")).to_have_attribute("id", name)
+                result["anchors"][name] = await page.locator("#" + name).count()
+            result["homepage_cart"] = await check_home_purchase(page, origin)
         await page.goto(origin + "/shop", wait_until="load")
         await page.screenshot(path=output / (engine + "-shop.png"), animations="disabled")
         if not baseline:
@@ -207,7 +220,13 @@ async def run_case(pw, engine, origin, output, baseline):
             await expect(report).to_have_attribute("data-report-product", "bpc-157")
             await expect(report).to_have_attribute("data-report-size", "10mg")
             await expect(report).to_be_focused()
-            await expect(report).to_contain_text("Not confirmed")
+            await expect(report.locator(".labs-chip")).to_have_text("Sample reference")
+            table = report.locator("xpath=ancestor::table[1]")
+            note = page.locator("#" + await table.get_attribute("aria-describedby"))
+            await expect(note).to_be_visible()
+            await expect(note).to_contain_text("supplier’s submitted sample")
+            await expect(note).to_contain_text("compare the lot number on the vial with the original report")
+            await expect(page.locator(".report-intake a[href='/contact']")).to_be_visible()
             assert await report.locator('a[href^="https://"]').count()
         await page.screenshot(path=output / (engine + "-selected-report.png"), animations="disabled")
         await page.goto(origin + "/volume-pricing")
@@ -216,8 +235,8 @@ async def run_case(pw, engine, origin, output, baseline):
         await page.goto(origin + "/account", wait_until="load")
         await expect(page.get_by_role("link", name="Sign in", exact=True).first).to_be_visible()
         if not baseline:
-            await page.goto(origin + "/#catalog")
-            target = page.locator("#catalog")
+            await page.goto(origin + "/#buy")
+            target = page.locator("#buy [data-add]")
             await target.focus()
             outline = await target.evaluate("e=>getComputedStyle(e).outlineStyle")
             result["keyboard_outline"] = outline
@@ -232,9 +251,9 @@ async def run_case(pw, engine, origin, output, baseline):
             await compact.add_cookies([{"name": "pure_age", "value": "21-v1", "url": origin}])
             result["compact_controls"] = {}
             controls = {
-                "/": ["#bulk", "#subscribe", "#memberships", ".home-section-links summary"],
+                "/": [".ts2nav .burger", ".ts2nav [data-bag-open]", "#buy [data-add]"],
                 "/shop": ["#catalog-search", "#catalog-category", "#catalog-sort"],
-                "/product/bpc-157": ["#detail-reports", "[data-size-choice]", "[data-add-product]"],
+                "/product/bpc-157": ["#detail-reports", ".pure-size-options label:has(input[data-size-choice])", "[data-add-product]"],
                 "/volume-pricing": ["#ap-bulk-query"],
             }
             for path, selectors in controls.items():
@@ -244,7 +263,12 @@ async def run_case(pw, engine, origin, output, baseline):
                     node = small.locator(selector).first
                     await expect(node).to_be_visible()
                     result["compact_controls"][path + " " + selector] = await check_control(node)
-            await compact.close()
+                if path == "/product/bpc-157":
+                    option = small.locator('.pure-size-options label:has(input[data-size-choice="10mg"])')
+                    await check_control(option)
+                    await option.click()
+                    await expect(option.locator("input")).to_be_checked()
+                    await expect(small.locator("#detail-size")).to_have_value("10mg")
         if engine == "chromium":
             desktop = await browser.new_context(
                 viewport={"width": 1440, "height": 900}, reduced_motion="reduce"
@@ -254,13 +278,15 @@ async def run_case(pw, engine, origin, output, baseline):
             await tab.goto(origin + "/", wait_until="load")
             await tab.screenshot(path=output / "desktop-home.png", animations="disabled")
             if not baseline:
-                jump = tab.locator(".home-section-links details")
-                await jump.locator("summary").click()
+                link = tab.locator('.ts2nav a[href="#buy"]:visible').first
                 async with desktop.expect_page() as opening:
-                    await jump.locator('a[href="#coas"]').click(modifiers=["Control"])
+                    await link.click(modifiers=["Control"])
                 separate = await opening.value
-                await separate.wait_for_load_state("load")
-                assert urlsplit(separate.url).fragment == "coas" and not urlsplit(tab.url).fragment
+                await separate.bring_to_front()
+                await separate.wait_for_url("**/#buy", wait_until="domcontentloaded")
+                await expect(separate.locator(":target")).to_have_attribute("id", "buy")
+                await expect(separate.locator("#buy")).to_be_in_viewport()
+                assert not urlsplit(tab.url).fragment
                 await separate.close()
             await tab.goto(origin + "/shop", wait_until="load")
             await tab.locator("#catalog-search").focus()
@@ -272,11 +298,9 @@ async def run_case(pw, engine, origin, output, baseline):
             metrics = await check_control(tab.locator("#catalog-search"))
             result["search_accessibility"] = metrics
             assert metrics["contrast"] >= 4.5 and metrics["height"] >= 44
-            await desktop.close()
         assert not errors, errors
         return result
     finally:
-        await context.close()
         await browser.close()
 
 

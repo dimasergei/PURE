@@ -20,6 +20,11 @@
   for(const row of result.reviews){
    const card=make('article');card.className='ops-requirement';
    card.append(make('h3',row.product_id+' · '+row.rating+' out of 5'),make('p',row.feedback),make('small',date(row.created_at)));
+   if(row.nickname)card.append(make('p','Public nickname · '+row.nickname));
+   if(row.headline)card.append(make('h4',row.headline));
+   if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(row.photo||'')){
+    const image=make('img');image.alt='Submitted review photo';image.src=row.photo;image.style.maxWidth='100%';card.append(image);
+   }
    const controls=make('div');controls.className='ops-toolbar';
    for(const [state,label] of [['approved','Publish'],['rejected','Reject']]){
     if(row.status===state)continue;

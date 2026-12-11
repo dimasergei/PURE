@@ -284,19 +284,37 @@ test('assembled resource hub preserves its full no-JavaScript directory and ever
   noMutation(page);
 });
 
-test('published homepage ties exactly two hero checks to the named sample and omits the pause control',()=>{
- const dom=new JSDOM(fs.readFileSync(path.join(output,'index.html'),'utf8'));
- try {
-  const d=dom.window.document;
-  assert.equal(d.querySelector('.hero .pure-motion-toggle,.hero [data-pure-motion-toggle]'),null);
-  assert.deepEqual(Array.from(d.querySelectorAll('.hero-checks li'),li=>li.textContent),['Supplier report','Lot KIZN072426']);
-  const checks=d.querySelector('.hero .actions + .pure-sample-result .hero-checks');
-  const report=d.getElementById(checks.getAttribute('aria-labelledby'));
-  assert.match(report.textContent,/BPC-157 supplier sample.*99[.]23%/);
-  assert.match(report.href,/KIZN072426[.]pdf$/);
-  assert.equal(d.querySelectorAll('.hero [data-hero-id]').length,3);
-  for(const href of ['/shop/research-peptides','/volume-pricing','/coas','/faq','/contact'])
-   assert.ok(d.querySelector('.pure-site-header a[href="'+href+'"]'),href);
-  assert.equal(d.querySelector('.pure-site-header a[href="/bulk-orders"]'),null);
- } finally {dom.window.close();}
+test('homepage compound and size selectors add all seven exact variants to the native cart', async t => {
+  const page = await assembled(t, '/');
+  const {w,d} = page;
+  const buy = d.querySelector('.ts2buy');
+  assert.ok(buy);
+  const expected = [
+    ['retatrutide', ['20mg','30mg']], ['tirzepatide', ['10mg','30mg']],
+    ['ghk-cu', ['50mg']], ['bpc-tb-500', ['10mg/10mg']], ['bac-10', ['10 mL']]
+  ];
+  const actual = [];
+  for (const [id,sizes] of expected) {
+    buy.querySelector('[data-product-id="' + id + '"]').click();
+    await settle();
+    const buttons = [...buy.querySelectorAll('[data-strength]')];
+    if (sizes.length > 1) assert.deepEqual(buttons.map(button => button.dataset.strength), sizes);
+    for (const size of sizes) {
+      if (sizes.length > 1) buy.querySelector('[data-strength="' + size + '"]').click();
+      buy.querySelector('[data-add]').click();
+      await settle();
+      actual.push([id, size]);
+      const persisted = JSON.parse(w.localStorage.getItem('pp-cart'));
+      const line = persisted.find(item => item.id === id && item.size === size);
+      assert.ok(line, id + ' ' + size);
+      assert.equal(line.qty, 1);
+      d.querySelector('[data-bag-close]').click();
+      await settle();
+    }
+  }
+  const lines = JSON.parse(w.localStorage.getItem('pp-cart'));
+  assert.deepEqual(lines.map(({id,size}) => [id,size]), actual);
+  assert.equal(d.querySelector('[data-checkout]').getAttribute('href'), '/checkout');
+  assert.deepEqual(page.errors, []);
+  noMutation(page);
 });

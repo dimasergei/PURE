@@ -21,7 +21,7 @@ const NEWEST=['20261120103000_economy_shipping_lower_rates.sql','20261120115000_
 const apply=async(db,files)=>{for(const file of files){try{await db.exec(read(file));}catch(error){error.message=file+': '+error.message;throw error;}}};
 
 
-async function current(db){
+async function current(db,{flatShipping=true}={}){
  await db.exec('create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create schema commerce_internal;');
  await apply(db,BASE);
  const hosted='1efcda11-7310-4c45-b6bb-3cfdd8873784';
@@ -45,6 +45,7 @@ async function current(db){
  ]);
  await db.exec('create table public.store_orders(id uuid primary key,customer_email text,payment_status text)');
  await db.exec(read('20261209042510_guest_partner_attribution.sql'));
+ if(flatShipping)await db.exec(read('20261210235000_flat_shipping_thresholds.sql'));
  return {hosted};
 }
 module.exports={current,read};

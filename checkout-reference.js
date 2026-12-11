@@ -215,7 +215,7 @@
    all('[name=delivery_speed]',form).forEach(input=>{
     const card=input.closest('.nlx-delivery-card'),id=input.value,amount=rates[id];
     const eligible=optionsById[id]?.enabled&&Number.isSafeInteger(amount);
-    const free=['economy','standard'].includes(id)&&['US','CA'].includes(shippingCountry())&&currentPreview?.free_shipping_remaining_cents===0;
+    const free=(['economy','standard'].includes(id)&&['US','CA'].includes(shippingCountry())||id==='express'&&shippingCountry()==='US')&&currentPreview?.free_shipping_remaining_cents===0;
     input.disabled=!eligible||onePayment||!!lastPlaced;
     input.checked=state.shipping===id;
     card.classList.toggle('nlx-chosen',input.checked);
@@ -278,7 +278,7 @@
    if(!res.ok||!Number.isSafeInteger(result?.total_cents))throw Object.assign(Error(result?.error||'Could not calculate final total.'),{status:res.status});
    if(state.paymentKind==='crypto'&&selectedMethod()&&result.method_id!=null&&result.method_id!==selectedMethod().id)throw Error('Select the USDC network again to refresh your total.');
    if(result.currency!==paymentCurrency()||result.request_only===true||paymentCurrency()==='CAD'&&(!result.fx_quote||!Number.isSafeInteger(result.pricing?.fx_ppm)||result.pricing.fx_ppm<=0))throw Error('The payment currency could not be verified. Refresh your order total.');
-   if(result.currency==='USD'&&result.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
+   if(result.currency==='USD'&&['cad-shipping-2026-12-v1','flat-shipping-2026-12-v2'].includes(result.pricing?.shipping_policy?.version)&&
       (typeof result.shipping_fx_quote!=='string'||!result.shipping_fx_quote||!Number.isSafeInteger(result.total_cad_cents)))throw Error('The shipping amount could not be verified. Refresh your order total.');
    if(result.currency==='CAD')state.fxQuote=result.fx_quote;else state.fxQuote=null;
    state.shippingFxQuote=result.currency==='USD'?result.shipping_fx_quote||null:null;
@@ -528,7 +528,7 @@
    const rates=data.shipping_zones||{};
    const country=shippingCountry();const map=rates[country]||rates.OTHER||{};
    const options=['economy','standard','express','next_day'].map((id,i)=>{const x=optionsById[id];if(!x)return'';
-    const regularAmount=map[id],eligible=x.enabled&&Number.isSafeInteger(regularAmount);const amount=['economy','standard'].includes(id)&&['US','CA'].includes(country)&&currentPreview?.free_shipping_remaining_cents===0?0:regularAmount;
+    const regularAmount=map[id],eligible=x.enabled&&Number.isSafeInteger(regularAmount);const amount=(['economy','standard'].includes(id)&&['US','CA'].includes(country)||id==='express'&&country==='US')&&currentPreview?.free_shipping_remaining_cents===0?0:regularAmount;
     return '<label class="nlx-delivery-card '+(state.shipping===id?'nlx-chosen':'')+(eligible?'':' nlx-disabled')+'"><input type="radio" name="delivery_speed" value="'+id+'" '+(state.shipping===id?'checked ':'')+(eligible?'':'disabled')+'><span class="nlx-delivery-desc"><strong>'+esc(x.label)+'</strong><small>'+arrivalMarkup(id)+'</small></span><span class="nlx-delivery-price">'+(eligible?deliveryDisplay(id,amount):'Unavailable')+'</span></label>';
    }).join('');
    const extra=(data.membership?.benefits?.priority_fulfillment?[]:['priority']).map(id=>{const x=optionsById[id];if(!x)return'';
@@ -713,7 +713,7 @@
       if(state.paymentKind==='crypto'&&(q.currency!=='USD'||q.method_id!=null&&q.method_id!==method.id||
         q.pricing?.crypto_discount_cents!==currentPreview.pricing?.crypto_discount_cents))
        throw Error('The USDC quote changed. Review the network and total before continuing.');
-      if(q.currency==='USD'&&currentPreview.pricing?.shipping_policy?.version==='cad-shipping-2026-12-v1'&&
+      if(q.currency==='USD'&&['cad-shipping-2026-12-v1','flat-shipping-2026-12-v2'].includes(currentPreview.pricing?.shipping_policy?.version)&&
          (!q.shipping_fx_quote||q.total_cad_cents!==currentPreview.total_cad_cents||q.pricing?.shipping_policy?.fx?.fx_ppm!==currentPreview.pricing.shipping_policy.fx.fx_ppm))throw Error('Your shipping amount changed. Review the updated order before continuing.');
       if(paymentCurrency()==='CAD'&&(q.request_only===true||q.currency!=='CAD'||!q.fx_quote))throw Error('Your total could not be verified. Refresh checkout before placing the order.');
       if(q.currency==='CAD')body.fx_quote=q.fx_quote;

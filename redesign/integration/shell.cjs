@@ -13,12 +13,12 @@ const logoBars = logoSource.match(/<g\s[^>]+>[\s\S]+?<\/g>/)?.[0];
 if (!logoBars || (logoBars.match(/<rect /g)||[]).length !== 3) throw Error('PURE master mark must contain three bars.');
 const mark = '<svg class="pure-site-mark" viewBox="6 7 20 18" width="20" height="18" aria-hidden="true" focusable="false">'+logoBars.replace('fill="#fff"','fill="currentColor"')+'</svg>';
 const {categories, shopSheet} = require('../../shop-navigation.cjs');
-const brand = `<a class="pure-site-brand" href="/" aria-label="PURE home">${mark}<img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE" width="86" height="20"></a>`;
+const brand = `<a class="pure-site-brand" href="/" aria-label="PURE Labs home">${mark}<img src="${assetRoot}/82f6b7050e9eda54.svg" alt="PURE Labs" width="86" height="20"><span class="labs-wordmark" aria-hidden="true">Labs</span></a>`;
 const groups = [
   ['Shop', [['/shop','All products'],['/shop/research-peptides','Research Peptides'],['/shop/blends','Research blends'],['/shop/supplies','Laboratory supplies'],['/skin-research','Skin research'],['/collection-directory','Collection directory'],['/volume-pricing','Volume Pricing'],['/gift-cards','Gift Cards'],['/subscribe-and-save','Subscribe & Save'],['/memberships','Memberships'],['/partner-program','Partner Program'],['/payment-options','Payment options']]],
   ['Resources', [['/research-documentation','Research library'],['/research-tools','Laboratory calculators'],['/research-glossary','Research glossary'],['/research-documentation/reading-research-studies','Reading research'],['/research-documentation#worksheets','Worksheets'],['/faq','FAQ']]],
   ['Evidence', [['/coas','Lab Results'],['/testing-process','Documentation process'],['/research-documentation/reading-a-coa','Read a certificate'],['/research-documentation/report-traceability','Trace a report'],['/research-use-policy','Research use policy']]],
-  ['Help', [['/about','About PURE'],['/contact','Contact'],[usGuide,'US buying guide'],[caGuide,'Canadian buying guide'],['/locations','Canadian delivery areas'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
+  ['Help', [['/about','About PURE Labs'],['/contact','Contact'],[usGuide,'US buying guide'],[caGuide,'Canadian buying guide'],['/locations','Canadian delivery areas'],['/service-directory','Service directory'],['/shipping-policy','Shipping'],['/track-order','Track your order'],['/my-account','My account']]],
 ];
 
 function megaColumn(title, links) {
@@ -35,7 +35,7 @@ function shopMenu() {
 function resourceMenu() {
   return `<div class="pure-site-mega-grid">${megaColumn('Learn',groups[1][1])}${megaColumn('Evidence',groups[2][1])}${megaColumn('Useful links',[
     ['/research-tools/mass-concentration','Mass concentration'],['/research-tools/molar-concentration','Molar concentration'],
-    ['/research-tools/dilution','Dilution calculator'],['/research-tools/unit-conversion','Unit conversion'],
+    ['/research-tools/peptide-molecular-weight','Molecular weight'],['/research-tools/dilution','Dilution calculator'],['/research-tools/unit-conversion','Unit conversion'],
     ['/research-guides.xml','Research RSS feed'],['/corrections-policy','Editorial corrections']
   ])}<a class="pure-site-mega-feature" href="/coas"><img src="${assetRoot}/dbe1be5dc0257b2c.webp" alt="" width="740" height="1000" loading="lazy"><span>Review the available evidence<small>Search supplier reports by compound or report number.</small></span></a></div>`;
 }
@@ -91,11 +91,11 @@ function footer(showProfiles, route) {
   return `<footer class="pure-site-footer" lang="${languageForRoute(route) === 'en-US' ? 'en-US' : 'en-CA'}"><div class="pure-site-container">
     <div class="pure-footer-tools">
       <div><h2>Research updates</h2><p>Follow new guides and revisions in your feed reader.</p><a href="/research-guides.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a></div>
-      <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE <span aria-hidden="true">→</span></a></div>
+      <div><h2>Order support</h2><p>Check shipment progress or ask about a lot number.</p><a href="/track-order">Track an order <span aria-hidden="true">→</span></a> <a href="/contact">Contact PURE Labs <span aria-hidden="true">→</span></a></div>
     </div>
-    <div class="pure-site-footer-intro">${brand}<p>Research peptides and laboratory supplies.</p></div>
-    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><a href="/research-guides.xml">Research RSS feed</a>${social}</section></div>
-    <div class="pure-site-footer-legal"><p>Research peptides and laboratory supplies are for laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE</p></div>
+    <div class="pure-site-footer-intro">${brand}<p>Research peptides and laboratory supplies.</p><a href="/payment-options" class="labs-payment"><svg aria-hidden="true" width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="2" width="20" height="14" rx="2"/><path d="M1 6h20M4 12h5"/></svg>Payment options</a> <a class="labs-payment" href="/testing-process"><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 1l7 3v6q0 5-7 9-7-4-7-9V4zM5 9l3 3 5-6"/></svg>Testing records</a></div>
+    <div class="pure-site-footer-grid">${groups.map(([label,links])=>`<section><h2>${label}</h2>${links.map(([href,text])=>`<a href="${href}">${text}</a>`).join('')}</section>`).join('')}<section><h2>Contact PURE Labs</h2><a href="mailto:support@getpurelabs.com">support@getpurelabs.com</a><a href="tel:+16477929074">647-792-9074</a><a href="/research-guides.xml">Research RSS feed</a><a href="https://g.page/r/Cdj74W7jwkFxEBI/review" target="_blank" rel="noopener noreferrer">Review us on Google ↗</a>${social}</section></div>
+    <div class="pure-site-footer-legal"><p>Research peptides and laboratory supplies are for laboratory research only. Not for human or animal use.</p><nav aria-label="Policies"><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Returns</a><a href="/shipping-protection">Shipping protection</a><a href="/medical-disclaimer">Medical disclaimer</a><a href="/terms-and-conditions">Terms</a><a href="/corrections-policy">Corrections</a></nav><p>© <span id="year">2026</span> PURE Labs</p></div>
   </div></footer>`;
 }
 
@@ -112,6 +112,7 @@ function installShell(document, route, {native = false} = {}) {
   document.querySelectorAll('#ap-mobile-menu,dialog.pure-shop-sheet').forEach(sheet=>sheet.remove());
   for (const previous of document.querySelectorAll('body > .footer,body > .ap-footer,body > .guide-footer,body > #announcement,body > .ap-announcement,body > .skip,body > .ap-skip,body > .guide-skip,body > .pure-site-header,body > .pure-site-footer,body > .pure-site-announcement,body > .pure-site-skip')) previous.remove();
   document.body.insertAdjacentHTML('afterbegin',header(route,main.id));
+  document.querySelector('.pure-shop-sheet-links')?.insertAdjacentHTML('beforeend','<a href="/research-tools">Research tools</a>');
   main.insertAdjacentHTML('afterend',footer(!native,route));
   for (const [selector, markup] of [
     ['link[href^="/storefront-navigation.css"]', '<link rel="stylesheet" href="/storefront-navigation.css">'],

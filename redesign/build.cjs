@@ -16,7 +16,7 @@ const {refineReading} = require('./integration/reading-refinement.cjs');
 const {normalizeGuideGraph} = require('./integration/article-schema.cjs');
 const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
 const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
-const {refineHome,prepareFeatured} = require('./integration/home-refinement.cjs');
+const {prepareStorefront} = require('./tesound/publish.cjs');
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const {sitemap, publicResourceIndex, scienceLastModified} = require('./integration/resource-discovery.cjs');
 const origin = 'https://getpurelabs.com';
@@ -112,7 +112,11 @@ function applyImageDimensions(doc,dimensions,artwork) {
   }
 }
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
-  const lastModified = canonical === route && indexable ? scienceLastModified(doc, origin + canonical) : null;
+  // The Dec 10 edition changes public identity, shipping information and navigation
+  // throughout. This fixed revision never advances on a rebuild. Use the reviewed
+  // article revision first and keep separate publication and review dates intact.
+  const lastModified = canonical === route && indexable
+    ? scienceLastModified(doc, origin + canonical) || '2026-12-10' : null;
   return {...(lastModified ? {lastModified} : {}), url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||languageForRoute(route)};
 }
 function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
@@ -120,59 +124,16 @@ function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
   // Retain the native head when build:design is run repeatedly. A fresh native
   // build refreshes this ignored cache, whose key is private to this checkout.
   const snapshot=path.join(projectRoot,'node_modules','.cache','pure-redesign',digest(projectRoot),'native-index.html');
-  const integrated=/\bid=["']pure-hero-variants["']/.test(current);
+  const integrated=/\b(?:id=["']pure-hero-variants|data-storefront=["']tesound)["']/.test(current);
   if(integrated&&fs.existsSync(snapshot))return read(snapshot);
   write(snapshot,current);
   return current;
 }
 function publishHomepage(output=out) {
   const html=read(path.join(output,namespace.slice(1),'pages','index.html'));
-  if(!/\bid=["']pure-hero-variants["']/.test(html))throw Error('Refusing to publish an incomplete integrated homepage.');
+  if(!/\bdata-storefront=["']tesound["']/.test(html))throw Error('Refusing to publish an incomplete integrated homepage.');
   // Vercel serves an existing root index.html before applying a root rewrite.
   write(path.join(output,'index.html'),html);
-}
-function updateHome(doc,visual) {
-  const h1=doc.querySelector('.hero h1');if(h1)h1.innerHTML='Research peptides. Start with the <em>evidence.</em>';
-  const eyebrow=doc.querySelector('.hero .eyebrow');if(eyebrow)eyebrow.textContent='PURE research catalog';
-  const lede=doc.querySelector('.hero-lede');
-  if(lede)lede.textContent='Compare research peptides by compound and vial size. Read the original supplier lab report for the submitted sample. Check carrier shipping options for the United States and Canada.';
-  const homeCopy = [
-    ['.collection-section .section-title h2','Explore the catalog.'],
-    ['.collection-section .section-title h2 + p','Explore research peptides, reference blends and laboratory supplies.'],
-    ['.hero .actions .secondary','View lab reports'],
-    ['.lookup-block h2','Check the results before you buy.'],
-    ['.lookup-block h2 + p','Enter the lot number on your vial, a compound name or a report ID. Open the original document to check which sample the lab tested.'],
-    ['.location-slab h2','Shipping to the US and Canada.'],
-    ['.location-slab h2 + p','Enter your address at checkout to compare carrier services and rates before payment.'],
-    ['.faq-home h2','Before you order.'],
-    ['.close-cta h2','Know exactly what you’re getting.']
-  ];
-  for (const [selector, copy] of homeCopy) {
-    const element=doc.querySelector(selector);
-    if (element) element.textContent=copy;
-  }
-  const featured=doc.querySelector('.featured-grid')?.closest('.home-section')?.querySelector('.section-title h2');
-  if(featured)featured.textContent='Our most popular research peptides.';
-  const secondary=doc.querySelector('.hero .actions .secondary');
-  if(secondary)secondary.href='/coas';
-  const title='Research Peptides & Lab Reports | PURE';
-  const description='Compare research peptides by vial size and check supplier lab reports. See shipping options for the United States and Canada.';
-  const checks=doc.querySelector('.hero-checks');
-  const sample=json(path.join(root,'data/supplier-coas.json')).reports.find(row=>row.id==='p99-0327-opt-260729-r1');
-  // Verified against the lab PDF. Never carry the result onto another lot.
-  if(!checks || sample?.lot!=='KIZN072426' || sample.product_id!=='bpc-157' || sample.size!=='5mg' ||
-     sample.sha256!=='4fd76c3d4917e3d33eccc9037997aba5bd5b6aa1cfdd602454a0216d53774e3f')
-    throw Error('Review the featured supplier sample before publishing its lab result.');
-  checks.setAttribute('aria-labelledby','hero-lab-sample');
-  checks.innerHTML='<li>Supplier report</li><li>Lot KIZN072426</li>';
-  const scope=doc.createElement('div');
-  scope.className='pure-sample-result';
-  scope.innerHTML='<a id="hero-lab-sample" href="'+esc(sample.document_url)+'" target="_blank" rel="noopener noreferrer" aria-label="BPC-157 5 mg supplier sample, lot KIZN072426. Open the 99.23% lab report (PDF)">BPC-157 supplier sample · 99.23% <span aria-hidden="true">↗</span></a>';
-  checks.before(scope);
-  scope.append(checks);
-  doc.title=title;for(const key of ['description','og:description','twitter:description'])setMeta(doc,key,description);for(const key of ['og:title','twitter:title'])setMeta(doc,key,title);
-  const data=doc.createElement('script');data.id='pure-hero-variants';data.type='application/json';data.textContent=JSON.stringify(Object.fromEntries(Object.entries(visual.vials||{}).map(([id,image])=>[id,{name:({'bpc-157':'BPC-157','ghk-cu':'GHK-Cu',nad:'NAD+'})[id]||id,image:image.replace('/assets/',assetRoot+'/')}])),null,0).replaceAll('<','\\u003c');doc.body.append(data);
-  const form=doc.querySelector('#home-report');if(form){form.action='/coas';form.method='get';const input=form.querySelector('input');if(input)input.name='q';}
 }
 function searchPage(doc) {
   const main=doc.querySelector('main');main.innerHTML=`<section class="pure-full-search"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Search</span></nav><header class="page-intro"><p class="eyebrow">Find your next step</p><h1>Search PURE</h1><p class="lede">Find a research material, read a guide, or open a laboratory tool.</p></header><form action="/search" method="get" data-pure-full-search><label class="commerce-sr" for="full-search-query">Search products and resources</label><input id="full-search-query" name="q" type="search" placeholder="Compound, topic or calculator" autocomplete="off"><button class="button" type="submit">Search</button></form><p role="status" data-pure-full-count></p><ul data-pure-full-results></ul><p><a href="/shop">Browse all products</a> · <a href="/research-documentation">Open the research library</a> · <a href="/research-tools">Use a calculator</a></p></section>`;
@@ -203,17 +164,21 @@ async function build() {
   const visual=JSON.parse(read(path.join(bundle,'site/assets/store.js')).match(/^const VISUAL = (.*);$/m)[1]);
   const routes=new Map(manifest.map(row=>[row.clean,row]));
   for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:languageForRoute(route)});
-  for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:languageForRoute(route)});
+  for(const route of ['/my-account','/search','/start'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:languageForRoute(route)});
   routes.set(usGuide,{clean:usGuide,indexable:true,kind:'WebPage',lang:'en-US'});
   for (const product of context.catalog) {
     const ca = marketPath(product.id,'CAD');
     routes.set(ca,{clean:ca,indexable:true,kind:'Product',lang:'en-CA'});
   }
+  const {installSocialEntry,shortRedirects}=require('./integration/social-entry.cjs');
+  const guides=require('./integration/guide-consolidation.cjs');
+  const archive=new Map();
+  for(const hub of guides.hubs)routes.set(hub.route,{clean:hub.route,indexable:true,kind:'CollectionPage',lang:'en-US'});
   const routeSet=new Set(routes.keys());
   const eligibleRoutes = new Set();
   for (const [route, row] of routes) {
     const operational = protectedPage(route) && nativeDocuments.has(route);
-    if (route !== '/bulk-orders' && row.indexable !== false &&
+    if (!guides.redirects[route] && route !== '/bulk-orders' && row.indexable !== false &&
         (!operational || route === '/volume-pricing' || nativeIndexed.includes(route))) eligibleRoutes.add(route);
   }
   // Keep the existing consent, event scrubbing and first-party analytics implementation.
@@ -237,12 +202,18 @@ async function build() {
   for(const file of ['glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
+  const portrait=path.join(__dirname,'media/founder.webp');
+  if(fs.existsSync(portrait)) fs.copyFileSync(portrait,path.join(assetDir,'founder.webp'));
+  // Serve the same locked browser SDK as our server dependency on public native pages.
+  // Preserve its position in the script chain and leave private payment clients alone.
+  const supabaseBrowser = '/assets/vendor/supabase.js';
+  write(path.join(out, supabaseBrowser), fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   const imageCandidates=await publishResponsiveMedia({out,assetDir,artwork,visual});
   const assets={};
   // Fingerprint the related styles as one resource. Native pages can be rebuilt
   // from an earlier release and must never accumulate stale stylesheet links.
   const client=path.join(__dirname,'client');
-  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css','parity.css'];
+  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css','parity.css','labs.css'];
   for(const file of fs.readdirSync(client)){
     if(!/\.(css|js)$/.test(file) || layers.includes(file))continue;
     const inputs=file==='ambient-motion.css'?[file,...layers]:[file];
@@ -263,6 +234,7 @@ async function build() {
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
   const versions = assetVersions(out,[...navigationFiles,'products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']);
+  const storefrontSource = read(path.join(__dirname, 'tesound/storefront.html'));
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
   const template=read(path.join(bundle,'site/support/index.html'));
   for(const [route,row] of routes){
@@ -271,59 +243,67 @@ async function build() {
     const currency=route.startsWith('/ca/product/')?'CAD':'USD';
     const native=nativeDocuments.get(sourceRoute);
     const operational=protectedPage(route)&&!!native;
-    const source=operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',sourceRoute.slice(1),'index.html'))?read(path.join(bundle,'site',sourceRoute.slice(1),'index.html')):template);
+    const source=route==='/'?storefrontSource:operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',sourceRoute.slice(1),'index.html'))?read(path.join(bundle,'site',sourceRoute.slice(1),'index.html')):template);
     const dom=new JSDOM(source);const document=dom.window.document;
-    if(operational)stripDesignAssets(document);
-    if(route==='/volume-pricing'){
-      document.title='Volume Pricing | PURE';
-      for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
-        // The native input is the historical /bulk-orders document.
-        script.textContent=script.textContent.replaceAll(origin+'/bulk-orders',origin+'/volume-pricing');
+    if (route === '/') {
+      const title = document.title;
+      const description = document.querySelector('meta[name="description"]')?.content;
+      copyHead(document, native);
+      if (title) document.title = title;
+      if (description) setMeta(document, 'description', description);
+      prepareStorefront({document, nativeShop, out, coreScripts});
+    } else {
+      if(operational)stripDesignAssets(document);
+      if(route==='/volume-pricing'){
+        document.title='Volume Pricing | PURE';
+        for(const script of document.querySelectorAll('script[type="application/ld+json"]')){
+          // The native input is the historical /bulk-orders document.
+          script.textContent=script.textContent.replaceAll(origin+'/bulk-orders',origin+'/volume-pricing');
+        }
       }
+      if(!operational){
+        for(const script of document.querySelectorAll('script[src]'))script.remove();
+        document.documentElement.lang=languageForRoute(route);
+        if(native||nativeDocuments.get(canonicalOverrides[route]))copyHead(document,native||nativeDocuments.get(canonicalOverrides[route]));
+        if(native&&infoPage(route))cloneMain(document,native);
+        if(route==='/search')searchPage(document);
+        if(route===usGuide)renderUSGuide(document);
+        transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+        transformCommerce({document,route:sourceRoute,nativeDocument:native,context});
+        editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+        guides.renderHub(document,route,archive);
+        prepareCatalog(document,route);
+        const needsStore=route==='/search'||!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
+        if(needsStore){
+          for(const selector of ['#ap-age-dialog','#ap-toast']){const node=nativeShop.querySelector(selector);if(!node)throw Error('Native store entry missing '+selector);if(!document.querySelector(selector))document.body.append(document.importNode(node,true));}
+          for(const source of coreScripts)addScript(document,source);
+          addScript(document,assets['commerce.js']);
+        }else if(route==='/collections/peptide-blends'||document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
+        if(assets['editorial.js'] && document.querySelector('[data-ed-jump],[data-ed-filter],[data-ed-contact],[data-svc-postal],[data-svc-tier]'))addScript(document,assets['editorial.js']);
+        if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
+        if(assets['commerce.css'])addCss(document,assets['commerce.css']);
+        if(assets['resources.css'] && document.querySelector('#view.pure-resource-view'))addCss(document,assets['resources.css']);
+      }
+      installShell(document,route,{native:operational});
+      transformPresentation(document,sourceRoute);
+      if (!operational) {
+        refineReading(document,route);
+        refineDetail(document,sourceRoute,native);
+        require('./integration/comparisons.cjs').enhanceReading(document,route,context);
+      }
+      if(operational)transformNativePresentation({document,route});
+      if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
+        addCss(document,assets['product-reviews.css']);
+        addScript(document,assets['product-reviews.js']);
+      }
+      addCss(document,assets['site.css']);
+      addCss(document,assets['reference-theme.css']);
+      if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
+      addCss(document,assets[document.querySelector('#view[data-reading-layout]') ? 'ambient-motion.css' : 'general-motion.css']);
+      addScript(document,assets['navigation.js']);
+      addScript(document,assets['motion.js']);
+      addScript(document,assets['ambient-motion.js']);
     }
-    if(!operational){
-      for(const script of document.querySelectorAll('script[src]'))script.remove();
-      document.documentElement.lang=languageForRoute(route);
-      if(native||nativeDocuments.get(canonicalOverrides[route]))copyHead(document,native||nativeDocuments.get(canonicalOverrides[route]));
-      if(native&&infoPage(route))cloneMain(document,native);
-      if(route==='/search')searchPage(document);
-      if(route===usGuide)renderUSGuide(document);
-      transformResources({document,route,nativeDocument:native,root,manifest,nativeDocuments});
-      if(route==='/')prepareFeatured(document,context);
-      transformCommerce({document,route:sourceRoute,nativeDocument:native,context});
-      editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
-      if(route==='/')updateHome(document,visual);
-      prepareCatalog(document,route);
-      const needsStore=route==='/search'||!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
-      if(needsStore){
-        for(const selector of ['#ap-age-dialog','#ap-toast']){const node=nativeShop.querySelector(selector);if(!node)throw Error('Native store entry missing '+selector);if(!document.querySelector(selector))document.body.append(document.importNode(node,true));}
-        for(const source of coreScripts)addScript(document,source);
-        addScript(document,assets['commerce.js']);
-      }else if(route==='/collections/peptide-blends'||document.querySelector('[data-usd-cents],[data-cad-cents]'))for(const source of coreScripts.filter(src=>/\/(?:display-pricing|locale)\.js/.test(src)))addScript(document,source);
-      if(assets['editorial.js'] && document.querySelector('[data-ed-jump],[data-ed-filter],[data-ed-contact],[data-svc-postal],[data-svc-tier]'))addScript(document,assets['editorial.js']);
-      if(assets['resources.js']&&/^\/(?:research-(?:documentation|tools|glossary)|faq|tools)(?:\/|$)/.test(route))addScript(document,assets['resources.js']);
-      if(assets['commerce.css'])addCss(document,assets['commerce.css']);
-      if(assets['resources.css'] && document.querySelector('#view.pure-resource-view'))addCss(document,assets['resources.css']);
-    }
-    installShell(document,route,{native:operational});
-    transformPresentation(document,sourceRoute);
-    if (!operational) {
-      if (route === '/') refineHome(document,context);
-      refineReading(document,route);
-      refineDetail(document,sourceRoute,native);
-    }
-    if(operational)transformNativePresentation({document,route});
-    if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
-      addCss(document,assets['product-reviews.css']);
-      addScript(document,assets['product-reviews.js']);
-    }
-    addCss(document,assets['site.css']);
-    addCss(document,assets['reference-theme.css']);
-    if(operational && assets['native-theme.css'])addCss(document,assets['native-theme.css']);
-    addCss(document,assets[document.querySelector('#view[data-reading-layout]') ? 'ambient-motion.css' : 'general-motion.css']);
-    addScript(document,assets['navigation.js']);
-    addScript(document,assets['motion.js']);
-    addScript(document,assets['ambient-motion.js']);
     // A returning shopper must hydrate their cart with the same price data
     // and native clients used to render the current release.
     for(const node of document.querySelectorAll('script[src],link[rel="stylesheet"][href]')){
@@ -331,7 +311,16 @@ async function build() {
       const file=node.getAttribute(attribute).split('?')[0];
       if(versions.has(file))node.setAttribute(attribute,file+'?v='+versions.get(file));
     }
+    if (route !== '/') installSocialEntry(document, route, context, assets, imageCandidates);
     if(!operational)cleanLinks(document,aliases,routeSet);
+    // Keep valid fragments and attribution when linking to the primary collection.
+    for (const anchor of document.querySelectorAll('a[href]')) {
+      const href = anchor.getAttribute('href');
+      if (href.startsWith('#')) continue;
+      const url = new URL(href,origin);
+      const preferred = editorial.canonicalOverrides[url.pathname];
+      if (url.origin === origin && preferred) anchor.setAttribute('href', preferred+url.search+url.hash);
+    }
     // Archived pages and native templates can contain older absolute or preview links.
     for(const link of document.querySelectorAll('a[href]')){
       const url=new URL(link.getAttribute('href'),origin);
@@ -347,13 +336,16 @@ async function build() {
     applyImageDimensions(document,dimensions,artwork);
     optimizeImages(document,imageCandidates,assetDir);
     publishMarket(document,route,eligibleRoutes);
-    setMeta(document,'theme-color','#000e15');
+    setMeta(document,'theme-color',route==='/'?'#ffffff':'#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
     const eligible=eligibleRoutes.has(route);
     setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
     setMeta(document,'og:url',origin+canonical);
+    const {applyBrand} = require('./integration/labs.cjs');
+    applyBrand(document, route);
+    setMeta(document,'og:site_name','PURE Labs');
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
     for(const key of ['description','og:description','twitter:description'])setMeta(document,key,finalDescription);
     for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
@@ -383,11 +375,16 @@ async function build() {
       }
       for(const node of nodes){
         const types=[node['@type']].flat();
-        if(types.includes('WebSite')) node.inLanguage=['en-US','en-CA','fr-CA'];
+        if (types.includes('Organization') && node['@id']===origin+'/#organization') node.name='PURE Labs';
+        if(types.includes('WebSite')) {
+          node.inLanguage=['en-US','en-CA','fr-CA'];
+          node.name='PURE Labs';
+          node.alternateName=['PURE',new URL(origin).hostname];
+        }
         else if(types.some(type => ['WebPage','ItemPage','AboutPage','ContactPage','CollectionPage','Article','FAQPage','TechArticle','MedicalWebPage'].includes(type)) || Object.hasOwn(node,'inLanguage')) node.inLanguage=document.documentElement.lang;
         if(types.some(type=>['WebPage','CollectionPage','Article','FAQPage'].includes(type))&&(node.url===origin+route||String(node['@id']||'').startsWith(origin+route+'#'))){
           node.description=finalDescription;
-          if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE$/,'');
+          if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE(?: Labs)?$/,'');
           if(node.headline&&document.querySelector('main h1'))node.headline=document.querySelector('main h1').textContent.trim();
           if(node.url)node.url=origin+canonical;
           if(node['@id'])node['@id']=node['@id'].replace(origin+route,origin+canonical);
@@ -403,6 +400,7 @@ async function build() {
     }
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
+    require('./integration/buy-box.cjs').enhanceCommerce(document,route,context);
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
     const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
     if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
@@ -410,7 +408,21 @@ async function build() {
       const tools=document.querySelector('.pure-footer-tools');
       if(tools && !tools.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
     }
+    guides.rewriteLinks(document);
+    if(guides.redirects[route]) {
+      const citations=[...document.querySelectorAll('script[type="application/ld+json"]')].flatMap(script=>
+        (JSON.parse(script.textContent)['@graph']||[]).flatMap(node=>node.citation||[]));
+      archive.set(route,{...pageRecord(route,document),html:document.querySelector('main').innerHTML,citations});
+      fs.rmSync(path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html'),{force:true});
+      dom.window.close();
+      continue;
+    }
     // Only the public document delivery changes. Private native flows keep their dedicated clients.
+    if (operational && eligible) {
+      for (const sdk of document.querySelectorAll('script[src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"]')) {
+        sdk.src = supabaseBrowser;
+      }
+    }
     if (!operational || eligible) await publisher.publish(document);
     if(regional) {
       for (const [i,variant] of regional.variants.entries()){
@@ -433,11 +445,8 @@ async function build() {
   write(path.join(out,'llms.txt'), publicResourceIndex(canonicalRecords, origin));
   const searchIndex=canonicalRecords.filter(row=>!row.url.startsWith('/ca/product/')).map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
   write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
-  const existingRss=read(path.join(out,'research-guides.xml'));
-  const existingItems=[...existingRss.matchAll(/<item>[\s\S]*?<\/item>/g)].map(match=>match[0]);const rssLinks=new Set(existingItems.map(item=>item.match(/<link>([^<]+)<\/link>/)?.[1]));
-  const newArticles=canonicalRecords.filter(row=>row.url.startsWith('/research-documentation/')&&!rssLinks.has(origin+row.url));
-  const extraItems=newArticles.map(row=>`<item><title>${xml(row.heading||row.title)}</title><link>${origin+row.url}</link><guid isPermaLink="true">${origin+row.url}</guid><description>${xml(row.description)}</description></item>`);
-  write(path.join(out,'research-guides.xml'),existingRss.replace('</channel>',extraItems.join('\n')+'\n</channel>'));
+  const feed = guides.researchFeed(read(path.join(out,'research-guides.xml')), [...canonicalRecords,...archive.values()]);
+  write(path.join(out,'research-guides.xml'),feed.xml);
   const knownSource=new Set((baseConfig.redirects||[]).map(rule=>rule.source));
   const aliasRules=Object.entries(aliases).map(([from,to])=>[from,to==='/bulk-orders'?'/volume-pricing':to]).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
   const publicGroups=new Map();for(const row of records.filter(row=>row.owner==='integrated'&&row.url!=='/')){const slash=row.url.lastIndexOf('/');const parent=row.url.slice(0,slash);if(!publicGroups.has(parent))publicGroups.set(parent,[]);publicGroups.get(parent).push(row.url.slice(slash+1));}
@@ -453,11 +462,17 @@ async function build() {
   // Static delivery negotiates Brotli/gzip at the CDN; the digest covers decoded bytes.
   headers.push({source:deliveryPrefix+':name([a-zA-Z0-9_-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'},{key:'Vary',value:'Accept-Encoding'}]});
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
-  const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
+  const moved=Object.entries(guides.redirects).map(([source,destination])=>({source,destination,statusCode:301}));
+  for (const hub of guides.hubs) {
+    const source='/research-documentation/:page('+hub.slugs.join('|')+')';
+    for(const suffix of ['/', '.html'])moved.push({source:source+suffix,destination:hub.route+'#:page',statusCode:301});
+  }
+  for(const rule of aliasRules)rule.destination=guides.destination(rule.destination);
+  const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...shortRedirects(context.catalog),...moved,...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
   publishHomepage();
   require('./preview-review.cjs')(out);
-  const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
+  const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:feed.count,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
   write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
   for(const dom of nativeDoms)dom.window.close();
   console.log(JSON.stringify({preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:report.rssItems,aliases:aliasRules.length}));

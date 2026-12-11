@@ -7,17 +7,17 @@ const catalog=[{id:'fixture',name:'Fixture',category:'injectables',variants:[{si
 const items=[{id:'fixture',size:'small',qty:4}];
 
 test('recurring product invoices use their own USD and CAD thresholds after monthly discounts',()=>{
- // The 47-unit line reaches one cent below the Canadian minimum with native per-unit rounding.
+ // The native per-unit discount and rate must produce exact adjacent invoice cents.
  const specimens=[
-  ['USD',27777,1,24999],['USD',27778,1,25000],['USD',27779,1,25001],
-  ['CAD',247,47,14899],['CAD',11627,1,14900],['CAD',11629,1,14901]
+  ['USD',11110,1,9999],['USD',11111,1,10000],['USD',11112,1,10001],
+  ['CAD',11705,1,14999],['CAD',11706,1,15000],['CAD',11707,1,15001],['CAD',247,47,14899]
  ];
  for(const [currency,unitUsdCents,qty,net] of specimens){
   const item={id:'fixture',name:'Fixture',category:'injectables',variants:[{size:'S',price:unitUsdCents/100}]};
   const q=repeat.pricedBasket('product',[{id:item.id,size:'S',qty}],[item],'US',delivery.defaults,false,currency);
   assert.equal(q.pricing.subtotal_cents-q.pricing.discount_cents,net);
   assert.ok(q.pricing.discount_cents>0);
-  assert.equal(q.pricing.delivery.shipping_cents===0,net>=(currency==='CAD'?14900:25000));
+  assert.equal(q.pricing.delivery.shipping_cents===0,net>=(currency==='CAD'?15000:10000));
  }
 });
 

@@ -10,7 +10,7 @@
   const published=document.querySelector('.pure-shipping-slide [data-shipping-goal]');
   if(published)return published.innerHTML;
   const locale=window.AltaLocale;
-  if(locale?.priceFromCad&&locale.currencyCode)return locale.currencyCode()+' '+locale.priceFromCad(14900,{trimWhole:true});
+  if(locale?.currencyCode)return locale.currencyCode()+' <span data-cad-cents="15000" data-shipping-usd-cents="10000" data-price-trim-whole="true">'+(locale.effectiveCurrency==='CAD'?'$150':'$100')+'</span>';
   return '';
  }
  function homeHighlights(reviewSummary){
@@ -623,12 +623,18 @@
  }
  function translateShell(){$$('[data-ap-i18n]').forEach(el=>el.textContent=t(el.dataset.apI18n));}
  async function inquiry(payload){const response=await fetch('/api/customer-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_id:payload.request_id||crypto.randomUUID()})});let result;try{result=await response.json();}catch{throw Error('The inquiry service could not respond. Please try again or email support@getpurelabs.com.');}if(!response.ok||result.received!==true)throw Error(result.error||'Request not sent. Please try again.');return result;}
- window.AltaStore={catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,bulkAmounts,bulkMoney,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
+ window.AltaStore={requireAgeConfirmation,catalog,groups,shopCategories,categoryOf,$,$$,esc,t,money,priceMarkup,bulkAmounts,bulkMoney,image,product,card,heading,featureLinks,normalizeLines,addItems,removeItem,adjustQuantity,exportLines,toast,read,write,inquiry,render,get cart(){return [...cart];},get saved(){return [...saved];},get selections(){return selections;},get reports(){return [...reports];},route};
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;
   if(action==='close-dialog'){closeDialog(button);return;}
   if(action==='search'){openSearch();return;}
   if(action==='popular-search'){const input=$('#ap-global-search');input.value=button.dataset.search||'';searchResults(input.value);input.focus();return;}
   if(action==='cart'){openCart();return;}
+  if(action==='age-dismiss'){
+   if(!welcomeReady||welcomeConfirmed)return;
+   try{localStorage.setItem('pure-age-notice-v1','dismissed');}catch{}
+   age.open=false;
+   return;
+  }
   if(action==='age-confirm'){
    if(!welcomeReady||welcomeConfirmed)return;
    welcomeConfirmed=true;
@@ -734,9 +740,12 @@
   updateAgeText('[data-age-research-link]','welcomeResearchLink','Research-use policy');
   updateAgeText('[data-age-terms-link]','welcomeTermsLink','Terms and conditions');
  }
+ function requireAgeConfirmation(){
+  if(age && welcomeReady && !welcomeConfirmed)age.open=true;
+ }
  async function initializeWelcome(){
   if(!age||/^\/(?:my-account|account)(?:\/|$)/.test(location.pathname))return;
-  // Country is a display hint only. Show the entry dialog solely to detected
+  // Country is a display hint only. Show the nonmodal age notice to detected
   // U.S. visitors; Canadian and other visitors never receive a blocking gate.
   try{await window.AltaLocale?.countryReady;}catch{return;}
   if(window.AltaLocale?.country!=='US')return;
@@ -756,8 +765,10 @@
    if(loading)loading.hidden=true;
    if(options)options.hidden=false;
    $$('button',age).forEach(button=>{button.disabled=false;});
-   if(!age.open)age.showModal();
-   $('[data-action="age-confirm"]',age)?.focus();
+   // Dismissing the banner never marks the user as verified.
+   let dismissed=false;
+   try{dismissed=localStorage.getItem('pure-age-notice-v1')==='dismissed';}catch{}
+   if(!dismissed)requireAgeConfirmation();
   }
  }
  initializeWelcome().catch(()=>{});

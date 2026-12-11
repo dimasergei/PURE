@@ -1,0 +1,37 @@
+[
+  {"topic":"Compare materials", "id":"category-comparisons", "items":[
+    ["bpc-157-vs-tb-500","BPC-157 vs. TB-500"],
+    ["glow-vs-klow","GLOW vs. KLOW"],
+    ["tirzepatide-vs-retatrutide","Tirzepatide vs. retatrutide"],
+    ["semaglutide-tirzepatide-retatrutide-comparison","Compare three incretin research peptides"],
+    ["selank-and-semax-research-records","Selank and Semax records"]
+  ]},
+  {"topic":"Understand peptide names", "id":"category-fundamentals", "items":[
+    ["what-are-peptides","What is a peptide?"],
+    ["research-use-only-and-who-can-order","What research use only means"],
+    ["reading-peptide-names-and-suffixes","Decode a peptide name"],
+    ["single-materials-and-blends","Single compounds and blends"],
+    ["reading-research-studies","How to read a research paper"]
+  ]},
+  {"topic":"Check a lab report", "id":"category-records", "items":[
+    ["reading-a-coa","Read a certificate of analysis"],
+    ["report-traceability","Trace a sample to its report"],
+    ["batch-numbers-and-lot-labels","Find the lot number on a label"],
+    ["investigating-mismatched-peptide-records","Resolve conflicting records"],
+    ["coa-vs-sds","Certificates and safety data sheets"]
+  ]},
+  {"topic":"Interpret test results", "id":"category-analytical", "items":[
+    ["purity-identity-and-assay","Purity, identity and amount"],
+    ["reading-peptide-hplc-area-percent","What peak area measures in HPLC"],
+    ["reading-a-peptide-mass-spectrum","Read a mass spectrum"],
+    ["measurement-uncertainty-and-detection-limits","Uncertainty and detection limits"],
+    ["reading-peptide-solubility-statements","What solubility statements establish"]
+  ]},
+  {"topic":"Evaluate a supplier", "id":"category-procurement", "items":[
+    ["supplier-checklist","Use the supplier checklist"],
+    ["how-manufacturing-origin-appears-in-peptide-records","Check manufacturing origin"],
+    ["storage-records-for-research-peptides","Review storage records"],
+    ["lab-accreditation-and-scope","Check the laboratory’s accreditation"],
+    ["dispatch-vs-delivery","Distinguish dispatch from delivery"]
+  ]}
+]

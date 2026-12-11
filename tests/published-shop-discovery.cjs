@@ -71,7 +71,7 @@ function assertPublishedShop() {
   assertVialPriceEligibility(doc);
   assert.ok(guide.querySelector('[data-catalog-shipping]').textContent.includes(site.shipping.freeThresholdLabel));
   assert.match(guide.querySelector('[data-catalog-currency]').textContent,/selected currency/);
-  assert.match(guide.querySelector('[data-catalog-shipping]').textContent,/US\$104\.65 or CA\$149/);
+  assert.match(guide.querySelector('[data-catalog-shipping]').textContent,/US\$100 or CA\$150/);
   assert.match(guide.textContent, /same currency and exact total/);
   assert.match(guide.textContent, /Available payment methods appear at checkout/);
   for (const href of ['/buying-in-the-united-states', '/buying-in-canada', '/shop/browse', '/coas', '/research-documentation/what-are-peptides', '/research-documentation/glow-vs-klow', '/shipping-policy', '/product/ghk-cu', '/product/glow', '/product/klow']) {

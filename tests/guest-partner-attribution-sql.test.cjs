@@ -63,6 +63,7 @@ test('guest referrals preserve private ownership and the established commission 
   await db.exec(read('20261123000100_exclusive_merchandise_offers.sql').split('-- Verify current offer totals')[0]);
   await db.exec(readFileSync(join(__dirname,'fixtures/holiday-checkout-validator-base.sql'),'utf8'));
   await db.exec(read('20261209013029_cad_free_shipping_threshold.sql'));
+  await db.exec(read('20261210235000_flat_shipping_thresholds.sql'));
   await db.exec(read('20261209015615_holiday_cad_tier_discounts.sql'));
   const before=(await db.query("select pg_get_functiondef('commerce_internal.validate_membership_checkout(jsonb)'::regprocedure) as definition")).rows[0].definition;
   const transitionSource=read('20261122001000_partner_first_order_discount.sql');

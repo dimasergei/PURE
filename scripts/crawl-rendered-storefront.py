@@ -368,7 +368,7 @@ async def crawl(args):
         browser = await engine.launch(executable_path=executable)
         profile = p.devices["Pixel 7" if args.engine == "chromium" else "iPhone 13"]
         ctx = await browser.new_context(
-            viewport={"width": 390, "height": 844},
+            viewport={"width": args.width, "height": 844},
             device_scale_factor=profile["device_scale_factor"],
             is_mobile=True,
             has_touch=True,
@@ -423,7 +423,7 @@ async def crawl(args):
         responses.update(row["responses"])
     summary = {
         "engine": args.engine,
-        "viewport": "390x844",
+        "viewport": f"{args.width}x844",
         "pages": len(rows),
         "passed": sum(not row["errors"] for row in rows),
         "errors": dict(counts),
@@ -447,6 +447,7 @@ if __name__ == "__main__":
     cli.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
     cli.add_argument("--executable", help="System browser path (defaults to Playwright-managed browser)")
     cli.add_argument("--locale", default="en-CA", help="Browser locale for the release check")
+    cli.add_argument("--width", type=int, choices=range(320, 1921), default=390, metavar="CSS_PX")
     cli.add_argument("--delay-data-ms", type=int, choices=range(0, 5001), default=0, metavar="0–5000", help="Delay first-party catalog and locale reads to exercise hydration")
     cli.add_argument("--workers", type=int, choices=range(1, 9), default=4)
     cli.add_argument("--paths", nargs="+", help="Optional sitemap routes for a spot check")

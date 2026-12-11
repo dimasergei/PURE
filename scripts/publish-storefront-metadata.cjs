@@ -124,7 +124,7 @@ function publishCatalogDirectory(out) {
 }
 
 function publishPublicAnalytics(out, indexedRoutes, env = process.env) {
-  const privateRoute = /^\/(?:track-order|account|my-account|admin|api|pay|invoice|checkout)(?:[-/.]|$)/;
+  const privateRoute = /^\/(?:track-order|account|my-account|admin|api|pay|invoice|checkout|cart|bulk-checkout|monthly-checkout|monthly-orders|bulk-orders\/checkout|subscribe-and-save\/checkout)(?:[-/.]|$)/i;
   const publicPaths = [...new Set([...indexedRoutes, '/privacy-policy'].map(route => {
     const normalized = route.replace(/\/+$/, '').replace(/\.html$/, '') || '/';
     return normalized === '/index' ? '/' : normalized;

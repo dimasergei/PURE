@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const delivery=require('../lib/delivery-options');
-const {free_shipping_threshold_cents:threshold}=require('../config/checkout.json');
+const {legacy_unsigned_shipping_threshold_usd_cents:threshold}=require('../config/checkout.json');
 let PGlite;try{({PGlite}=require('@electric-sql/pglite'));}catch{}
 const migration=fs.readFileSync('supabase/migrations/20261122001500_shipping_thresholds.sql','utf8');
 

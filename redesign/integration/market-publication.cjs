@@ -61,13 +61,15 @@ function publishMarket(document, route, indexableRoutes) {
     if (!description.content.startsWith(prefix)) description.content = prefix + description.content;
   }
   const peers = equivalents(route, indexableRoutes);
-  for (const [lang, path] of Object.entries(peers)) {
+  const fallback = peers['en-US'] || peers['en-CA'];
+  const alternates = fallback ? {...peers, 'x-default':fallback} : peers;
+  for (const [lang, path] of Object.entries(alternates)) {
     const link = document.createElement('link');
     link.rel = 'alternate';
     link.hreflang = lang;
     link.href = origin + path;
     document.head.append(link);
-    if (lang !== language) {
+    if (lang !== language && lang !== 'x-default') {
       const meta = document.createElement('meta');
       meta.setAttribute('property','og:locale:alternate');
       meta.content = lang.replace('-', '_');

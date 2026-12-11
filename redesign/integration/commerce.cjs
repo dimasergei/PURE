@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {JSDOM} = require('jsdom');
 const {identitySummaries} = require('../../lib/product-static-content.cjs');
+const introductions = require('./product-intros.json');
 const {renderProductCard} = require('../../storefront-v2.js');
 const {imageSheets} = require('../../lib/supplier-report-media.cjs');
 const {storefrontStock, stockText} = require('../../lib/product-availability.cjs');
@@ -73,26 +74,52 @@ function bulkMarkup(context, product, variant) {
   return '<details class="bulk-table"><summary>Volume pricing <span>10+ units</span></summary><p>Bulk rates apply to the bulk list price in <a data-volume-link href="' + href + '">Volume Pricing</a>. Sizes of one compound count together. Regular cart purchases use the displayed retail unit price.</p><table class="shop-specs"><caption>Bulk order estimates per unit</caption><thead><tr><th scope="col">Units per compound</th><th scope="col">Bulk rate</th><th scope="col">Unit estimate</th></tr></thead><tbody>' + rows + '</tbody></table><p>Shipping, applicable taxes and final totals are confirmed at checkout.</p><a data-volume-link href="' + href + '">Open Volume Pricing →</a></details>';
 }
 
-function renderReport(report, context, {prefix = 'report-', heading = 'h2'} = {}) {
+// Product panels share a visible shipping-lot caveat. Keep the original text
+// for standalone search results and preserve every source-specific exception.
+function panelScope(note) {
+  return note
+    .replace('Supplier source and report client are shown separately; current fulfillment lot is not assigned.', 'Supplier source and report client are shown separately.')
+    .replace(' Current fulfillment lot is not assigned.', '')
+    .replace(' No PURE fulfillment lot is assigned.', '');
+}
+
+function reportTable(reports,context,prefix='report-') {
+  const scopeId=prefix+'scope';
+  return '<div class="report-intake"><p id="'+scopeId+'">Reports describe the supplier’s submitted sample. To check your shipment, compare the lot number on the vial with the original report.</p><a href="/contact">Request the report for your lot →</a></div>'
+    + '<table class="labs-reports" aria-describedby="'+scopeId+'"><caption class="commerce-sr">Supplier sample reports and original records</caption><thead><tr>'
+    + ['Compound','Size','Lab','Report ID','Date','Status','Original'].map(text=>'<th scope="col">'+text+'</th>').join('')+'</tr></thead>'
+    + reports.map(report=>renderReport(report,context,prefix)).join('')+'</table>';
+}
+
+function renderReport(report, context, prefix) {
   const firstSize = context.byId.get(report.product_id)?.variants[0]?.size;
   const sizeQuery = firstSize && firstSize === report.size ? '' : '?size=' + encodeURIComponent(report.size);
   const original = context.safeUrl(report.document_url);
   const library = context.safeUrl(report.source_library_url);
   const verification = context.safeUrl(report.verification_url);
   const unverified = report.verification_status === 'supplier_original_inspected_lab_confirmation_unavailable';
-  const fields = [['Printed lot', report.lot], ['Report ID', report.report_id], ['Laboratory', report.lab_name], ['Date issued', report.report_date || 'Not stated'], ['Supplier source', report.supplier], ['Report client', report.report_client], ['Certificate publisher', report.publisher], ['Fulfilled-lot match', 'Not confirmed']];
+  const fields = [['Printed lot', report.lot], ['Report ID', report.report_id], ['Laboratory', report.lab_name], ['Date issued', report.report_date || 'Not stated'], ['Supplier source', report.supplier], ['Report client', report.report_client], ['Certificate publisher', report.publisher]];
+
   if (unverified) fields.push(['Laboratory verification', 'Not independently confirmed']);
   if (report.reported_manufacturer) fields.push(['Reported manufacturer', report.reported_manufacturer]);
   const metadata = fields.filter(([, value]) => value).map(([label, value]) => '<div><dt>' + escape(label) + '</dt><dd>' + escape(value) + '</dd></div>').join('');
   const imageReport = report.document_type === 'images';
-  return '<article class="report-card" id="' + escape(prefix + report.id) + '" data-pure-report="' + escape(report.id) + '" data-report-product="' + escape(report.product_id) + '" data-report-size="' + escape(report.size) + '" data-report-laboratory="' + escape(report.lab_name) + '" data-report-supplier="' + escape(report.supplier_id) + '" data-report-search="' + escape(normalize([report.product, report.size, report.sample_name, report.lot, report.lab_name, report.report_id, report.supplier, report.report_client, report.supplier_sku].join(' '))) + '">'
-    + '<p class="product-type">Supplier sample reference</p><' + heading + '>' + escape(report.product) + ' <small>' + escape(report.size) + '</small></' + heading + '><dl class="report-metadata">' + metadata + '</dl>'
-    + '<p class="report-scope">' + escape(report.match_note || 'This report describes the supplier-submitted sample. A match to PURE inventory or the lot supplied with your order is not confirmed.') + '</p>'
-    + '<div class="report-actions">'
-    + (imageReport ? imageSheets(report) : '<a class="product-link" href="' + escape(original) + '" target="_blank" rel="noopener noreferrer">Original report (PDF) ↗</a>')
-    + (library ? '<a class="product-link" href="' + escape(library) + '" target="_blank" rel="noopener noreferrer">Supplier source ↗</a>' : '')
-    + (verification ? '<a class="product-link" href="' + escape(verification) + '" target="_blank" rel="noopener noreferrer">Verify certificate ↗</a>' : '')
-    + '<a class="product-link" href="/product/' + encodeURIComponent(report.product_id) + sizeQuery + '">View catalog item</a></div></article>';
+  const scope = report.match_note || 'This report describes the supplier-submitted sample. A match to PURE inventory or the lot supplied with your order is not confirmed.';
+  // A published sample never proves which inventory lot was dispatched.
+  const status = unverified ? 'Supplier report' : 'Sample reference';
+  const documentLink = imageReport ? '<a href="'+escape(library)+'" target="_blank" rel="noopener noreferrer">Original source ↗</a>' :
+    '<a href="'+escape(original)+'" target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>';
+  const cells = [report.product, report.size, report.lab_name, report.report_id, report.report_date || 'Not stated'];
+  const headingId = escape(prefix + report.id) + '-title';
+  return '<tbody id="' + escape(prefix + report.id) + '" aria-labelledby="' + headingId + '" data-pure-report="' + escape(report.id) + '" data-report-product="' + escape(report.product_id) + '" data-report-size="' + escape(report.size) + '" data-report-laboratory="' + escape(report.lab_name) + '" data-report-supplier="' + escape(report.supplier_id) + '" data-report-search="' + escape(normalize([report.product, report.size, report.sample_name, report.lot, report.lab_name, report.report_id, report.supplier, report.report_client, report.supplier_sku].join(' '))) + '">' +
+    '<tr>'+cells.map((v,i)=>i===0?'<th scope="row"><h3 class="labs-report-title" id="'+headingId+'">'+escape(v)+'<span class="commerce-sr"> '+escape(report.size+', '+report.report_id)+'</span></h3></th>':'<td data-label="'+['','Size','Lab','Report ID','Date'][i]+'">'+escape(v)+'</td>').join('')+
+    '<td><span class="labs-chip">'+status+'</span></td><td>'+documentLink+'</td></tr>'+
+    '<tr><td colspan="7"><details class="labs-report-info"><summary>Lot and report details<span class="commerce-sr"> for '+escape(report.product+' '+report.size+', '+report.report_id)+'</span></summary>'+
+    '<dl class="report-metadata">'+metadata+'</dl><p class="report-scope">'+escape(panelScope(scope))+'</p>' +
+    (imageReport ? imageSheets(report) : '') + '<div class="report-actions">' +
+    (library ? '<a href="'+escape(library)+'" target="_blank" rel="noopener noreferrer">Supplier source ↗</a>' : '') +
+    (verification ? '<a href="'+escape(verification)+'" target="_blank" rel="noopener noreferrer">Verify certificate ↗</a>' : '') +
+    '<a href="/product/'+encodeURIComponent(report.product_id)+sizeQuery+'">View catalog item</a></div></details></td></tr></tbody>';
 }
 
 function variantImage(context, product, variant) {
@@ -143,7 +170,11 @@ function updateDetail(document, route, nativeDocument, context, used) {
   const heading = product.form === 'supply' && product.variants.length === 1
     ? product.name + ' ' + first.size : product.name;
   document.querySelector('#page-title').textContent = heading;
-  document.querySelector('.detail-blurb').textContent = identitySummaries[product.id] || product.blurb;
+  const intro = introductions[product.id];
+  if (!intro) throw Error('Missing plain-language introduction for ' + product.id);
+  const blurb = document.querySelector('.detail-blurb');
+  blurb.textContent = intro;
+  blurb.setAttribute('data-plain-intro', '');
   document.querySelector('#page-title').insertAdjacentHTML('afterend', '<a class="pure-review-summary" data-product-rating="' + escape(product.id) + '" href="#reviews">Product reviews</a>');
   document.querySelector('.detail-blurb').insertAdjacentHTML('afterend', '<p class="product-availability" data-variant-availability>' + escape(stockText(storefrontStock(product.id, first).stock)) + '</p>');
   document.querySelector('#detail-price').innerHTML = price(context, first) + ' <small>per unit</small>';
@@ -188,6 +219,10 @@ function updateDetail(document, route, nativeDocument, context, used) {
   const overview = document.querySelector('#panel-overview');
   overview.replaceChildren(document.importNode(reference, true));
   overview.firstElementChild.classList.add('pure-product-reference');
+  const technical = document.createElement('p');
+  technical.className = 'detail-technical';
+  technical.textContent = identitySummaries[product.id] || product.blurb;
+  blurb.after(technical);
   const specs = document.querySelector('#panel-specs');
   specs.innerHTML = '<h2>Catalog specifications</h2><table class="shop-specs"><tbody><tr><th scope="row">Material</th><td>' + escape(product.name) + '</td></tr><tr><th scope="row">Research group</th><td>' + escape(context.groupById.get(product.id) || product.group) + '</td></tr><tr><th scope="row">Selected size</th><td data-selected-size>' + escape(first.size) + '</td></tr><tr><th scope="row">Available sizes</th><td>' + product.variants.map(variant => escape(variant.size)).join(' · ') + '</td></tr><tr><th scope="row">Display currency</th><td data-pure-currency-label>USD</td></tr></tbody></table>';
   document.querySelector('#panel-shipping').innerHTML = '<h2>Shipping</h2><p>Enter your delivery address at checkout to see available carrier services, rates and applicable taxes. Review our <a href="/shipping-policy">shipping policy</a> for destination and order requirements.</p>';
@@ -209,8 +244,9 @@ function updateDetail(document, route, nativeDocument, context, used) {
     reportLink.setAttribute('aria-live', 'polite');
   }
   const documents = document.querySelector('#panel-documents');
-  documents.innerHTML = '<h2>Supplier documentation</h2><p>These references match the named compound and nominal strength. Each report describes the supplier-submitted sample; a match to the lot fulfilled with your order is not confirmed. <a href="/contact">Request the report for your fulfilled lot</a>.</p>'
-    + (relatedReports.length ? '<div class="report-grid product-report-grid">' + relatedReports.map(report => renderReport(report, context, {prefix: 'product-report-', heading: 'h3'})).join('') + '</div>' : '<p>No matching supplier reference is currently published for this product.</p>')
+  documents.innerHTML = '<h2>Supplier documentation</h2>' +
+    (relatedReports.length ? reportTable(relatedReports, context, 'product-report-') :
+      '<p>No matching supplier reference is currently published for this product. <a href="/contact">Request the report for your lot</a>.</p>')
     + '<p><a href="/coas?product=' + encodeURIComponent(product.id) + '">Browse the report archive for ' + escape(product.name) + '</a>.</p>';
   const tabsRoot = document.querySelector('.detail-tabs');
   tabsRoot.insertAdjacentHTML('beforeend','<button role="tab" type="button" data-product-tab="reviews" id="tab-reviews" aria-selected="false" aria-controls="reviews" tabindex="-1">Reviews</button>');
@@ -236,17 +272,23 @@ function updateDetail(document, route, nativeDocument, context, used) {
 function updateReports(document, context) {
   const results = document.querySelector('#report-results');
   if (!results) return;
-  results.innerHTML = context.reports.map(report => renderReport(report, context)).join('');
+  results.className = 'labs-report-library';
+  results.innerHTML = reportTable(context.reports,context);
   const introduction = document.querySelector('.page-intro .lede');
   if (introduction) introduction.textContent = 'Search by compound, printed lot, or laboratory report ID. These supplier references describe submitted samples; none is linked to PURE inventory or a fulfilled order.';
   const filters = document.querySelector('.report-filters');
-  const productOptions = [...new Set(context.reports.map(report => report.product_id))].map(id => ({id, name: context.byId.get(id)?.name || id})).sort((a, b) => a.name.localeCompare(b.name));
+  // A product without a published report is a valid filter with zero matches.
+  const productOptions = context.catalog.map(({id, name, variants}) => ({
+    id, name: context.catalog.some(p => p.id !== id && p.name === name)
+      ? name + ' · ' + variants.map(v=>v.size).join(', ') : name
+  })).sort((a, b) => a.name.localeCompare(b.name));
   const supplierOptions = [...new Map(context.reports.map(report => [report.supplier_id, report.supplier])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   filters.insertAdjacentHTML('beforeend', '<label class="field">Product<select id="report-product"><option value="">All products</option>' + productOptions.map(product => '<option value="' + escape(product.id) + '">' + escape(product.name) + '</option>').join('') + '</select></label><label class="field">Supplier source<select id="report-supplier"><option value="">All suppliers</option>' + supplierOptions.map(([id, name]) => '<option value="' + escape(id) + '">' + escape(name) + '</option>').join('') + '</select></label><button type="button" class="button secondary" data-reset-reports hidden>Clear filters</button>');
   document.querySelector('#report-lab').innerHTML = '<option value="">All laboratories</option>' + [...new Set(context.reports.map(report => report.lab_name))].sort().map(lab => '<option>' + escape(lab) + '</option>').join('');
   document.querySelector('#report-count').textContent = context.reports.length + ' supplier reports';
   document.querySelector('#report-count').setAttribute('aria-live', 'polite');
-  results.insertAdjacentHTML('beforebegin', '<p class="pure-report-provenance">Supplier source and report client are shown separately. The four WBS-published report originals were inspected; independent laboratory verification was unavailable. Fulfilled-lot matches remain unconfirmed. <a href="/research-documentation/batch-numbers-and-lot-labels">How to match a lot</a>.</p>');
+  results.insertAdjacentHTML('beforebegin','<noscript><p>The full archive below is unfiltered. Check the product and size on each report or <a href="/contact">request documentation</a>.</p></noscript>');
+  results.insertAdjacentHTML('beforebegin', '<p class="pure-report-provenance">Supplier source and report client are shown separately. The four WBS-published report originals were inspected; independent laboratory verification was unavailable. <a href="/research-documentation/batch-numbers-and-lot-labels">How to match a lot</a>.</p>');
   results.insertAdjacentHTML('afterend', '<p id="report-empty" class="empty-state" hidden>No supplier reports match these filters. Clear the filters or <a href="/contact">request documentation</a>.</p>');
 }
 

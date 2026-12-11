@@ -6,7 +6,7 @@ const context = {};
 vm.runInNewContext(fs.readFileSync('products.js','utf8')+';globalThis.catalog=CATALOG;',context,{timeout:1000});
 const products=context.catalog;
 const variants=products.reduce((n,p)=>n+p.variants.length,0);
-const {free_shipping_threshold_cad_cents:freeShippingThreshold}=JSON.parse(fs.readFileSync('config/checkout.json','utf8'));
+const {free_shipping_threshold_cents:freeShippingThreshold}=JSON.parse(fs.readFileSync('config/checkout.json','utf8'));
 const {shippingGoalMarkup}=require('./lib/public-shipping-goal.cjs');
 const primaryLinks=[['Products','/shop','shop'],['Testing','/coas','coas'],['Resources','/research-documentation'],['Shipping','/shipping-policy'],['Volume Pricing','/volume-pricing']];
 const {shopSheet} = require('./shop-navigation.cjs');
@@ -16,7 +16,7 @@ function menuLinks(items){
 }
 const mobileNavigation=shopSheet('ap-mobile-menu');
 const header=`<a class="ap-skip" href="#ap-main">Skip to content</a>
-<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}" data-free-shipping-currency="CAD"><a href="/shipping-policy" class="pure-offer-trigger pure-shipping-slide" data-default-offer aria-label="Free shipping. See shipping details."><span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span data-shipping-goal>${shippingGoalMarkup()}</span>+</strong><span class="pure-offer-action">Details</span></a></div>
+<div class="ap-announcement pure-offer-active" data-free-shipping-cents="${freeShippingThreshold}" data-free-shipping-currency="USD"><a href="/shipping-policy" class="pure-offer-trigger pure-shipping-slide" data-default-offer aria-label="Free shipping. See shipping details."><span class="pure-offer-buy">Free shipping</span><strong class="pure-offer-free"><span data-shipping-goal>${shippingGoalMarkup()}</span>+</strong><span class="pure-offer-action">Details</span></a></div>
 <header class="ap-header ap-header-compact"><div class="ap-header-main ap-container">
  <div class="ap-header-start">
   <button class="ap-icon ap-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="ap-mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20M2 12h20M2 20h20"/></svg></button>
@@ -31,7 +31,7 @@ const dialogs=`${searchDialog}
 <dialog id="ap-cart-dialog" class="ap-dialog ap-cart-dialog" aria-labelledby="ap-cart-title"><div class="ap-dialog-head"><h2 id="ap-cart-title">Your Cart</h2><button type="button" data-action="close-dialog" aria-label="Close cart">×</button></div><div id="ap-cart-content"></div></dialog>
 <dialog id="ap-compare-dialog" class="ap-dialog ap-compare-dialog" aria-labelledby="ap-compare-title"><div class="ap-dialog-head"><h2 id="ap-compare-title">Compare your selections</h2><button data-action="close-dialog" aria-label="Close comparison">×</button></div><div id="ap-compare-content"></div></dialog>
 <dialog id="ap-age-dialog" class="ap-dialog ap-age-dialog" aria-labelledby="ap-age-title" aria-describedby="ap-age-rules">
-<span class="ap-eyebrow">PURE · Research materials</span><h2 id="ap-age-title">Welcome to PURE</h2>
+<button type="button" class="labs-dismiss" aria-label="Dismiss age notice" data-action="age-dismiss">×</button><span class="ap-eyebrow">PURE Labs · Research materials</span><h2 id="ap-age-title">Welcome to PURE</h2>
 <p data-age-loading data-i18n="welcomeLoading" role="status">Checking the entry age for your location…</p>
 <div data-age-options hidden><p id="ap-age-rules" data-age-rules></p><p data-age-research></p>
 <button class="ap-button" type="button" data-action="age-confirm" disabled>Confirm and enter</button>

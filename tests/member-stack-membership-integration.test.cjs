@@ -15,6 +15,8 @@ test('public shells retain the native account entry and the dashboard retains Me
    assert.equal(account?.getAttribute('href'),'/my-account');
    assert.ok(account.getAttribute('aria-label'));
    assert.equal(header.querySelector('#ap-account-menu'),null,'the integrated shell provides one account entry');
+  }else if(document.querySelector('.ts2nav')){
+   assert.ok(document.querySelector('a[href="/my-account"]'), 'the storefront links to the native account');
   }else{
    const menu=document.querySelector('#ap-account-menu');
    assert.ok(menu);

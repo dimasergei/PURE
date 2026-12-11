@@ -24,7 +24,7 @@ Three priority guides now lead through distinct analytical examples with issuer 
 | Original page-to-citation relationships retained | 367 | 367 |
 | Published regional, size-specific offers checked | — | 168 |
 
-The 46 new canonicals are the US buying guide and 45 Canadian product pages. The four earlier English/French locale relationships remain reciprocal. The buying group now includes US English, Canadian English and Canadian French. The Canadian product counterparts add 45 US/Canadian pairs. Shared pages and locale variants are listed in the [route map](market-locales.md). Each of the four proposed Google device/market lists has 29 distinct phrases. The mapping file assigns a destination, family and observed or unknown position to all 116 rows. [Keyword mapping](position-tracking/owners.csv) · [Search review plan](search-review.md)
+The 46 new canonicals are the US buying guide and 45 Canadian product pages. The four earlier English/French locale relationships remain reciprocal. The buying group now includes US English, Canadian English and Canadian French. The Canadian product counterparts add 45 US/Canadian pairs. Shared pages and locale variants are listed in the [route map](market-locales.md). Each of the four proposed Google device/market lists has 32 distinct phrases. The mapping file assigns a destination, family and observed or unknown position to all 128 rows. [Keyword mapping](position-tracking/owners.csv) · [Search review plan](search-review.md)
 
 ## Crawl and price verification
 

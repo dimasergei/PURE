@@ -26,7 +26,7 @@ async function fixture(subtotal,discount=0,country='US',displayCountry='US'){
  w.AltaStore={cart:[item],catalog:[],product:()=>item,image:()=>'/image.webp'};
  w.localStorage.setItem('ap-shipping-country',country);
  w.fetch=async url=>({ok:true,json:async()=>String(url).includes('checkout=public')?{methods:[],delivery_options:[]}:{
-   currency:displayCountry==='US'?'USD':'CAD',subtotal_cents:converted(subtotal),discount_cents:converted(discount),total_cents:converted(subtotal)-converted(discount)+converted(500),free_shipping_threshold_cents:converted(shipping),
+   currency:displayCountry==='US'?'USD':'CAD',subtotal_cents:converted(subtotal),discount_cents:converted(discount),total_cents:converted(subtotal)-converted(discount)+converted(500),free_shipping_threshold_cents:displayCountry==='US'?shipping:15000,
    recon_solution_threshold_cents:converted(bacMinimum),pricing:{subtotal_cents:converted(subtotal),delivery:{shipping_cents:converted(500)}},
  }});
  installLocale(w,displayCountry);
@@ -36,9 +36,9 @@ async function fixture(subtotal,discount=0,country='US',displayCountry='US'){
 }
 test('the cart advances through both gifts using discounted merchandise cents',async()=>{
  for(const [merchandise,expected,shippingReached,reconReached] of [
-  [24999,'Add $0.01 for free priority shipping.',false,false],
-  [25000,'Add $49.00 for free recon solution.',true,false],
-  [25001,'Add $48.99 for free recon solution.',true,false],
+  [9999,'Add $0.01 for free priority shipping.',false,false],
+  [10000,'Add $199.00 for free recon solution.',true,false],
+  [10001,'Add $198.99 for free recon solution.',true,false],
   [26970,'Add $29.30 for free recon solution.',true,false],
   [29899,'Add $0.01 for free recon solution.',true,false],
   [29900,'Free priority shipping + recon solution unlocked.',true,true],
@@ -49,19 +49,23 @@ test('the cart advances through both gifts using discounted merchandise cents',a
    assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,expected);
    const meter=f.root.querySelector('[role=progressbar]'),buttons=f.root.querySelectorAll('.nlc-reward-trigger');
    assert.equal(meter.getAttribute('aria-valuemax'),'299');
+   const goal=f.root.querySelector('progress[data-shipping-progress]');
+   assert.equal(goal.max,10000);
+   assert.equal(goal.value,Math.min(10000,merchandise));
+   assert.ok(goal.getAttribute('aria-valuetext').includes('USD'));
    assert.equal(Number(meter.getAttribute('aria-valuenow')),Math.min(merchandise,29900)/100);
    const earnedCents=reconReached?bacMinimum:shippingReached?shipping:0;
    assert.equal(parseFloat(meter.style.getPropertyValue('--earned-width')),earnedCents/bacMinimum*100);
    assert.equal(parseFloat(meter.firstElementChild.style.width),Math.min(merchandise/29900,1)*100);
    assert.deepEqual(Array.from(buttons,b=>b.dataset.reached),[String(shippingReached),String(reconReached)]);
-   assert.equal(parseFloat(buttons[0].parentElement.style.left),250/299*100);
+   assert.equal(parseFloat(buttons[0].parentElement.style.left),shipping/bacMinimum*100);
    assert.equal(buttons[1].parentElement.style.left,'100%');
   }finally{f.close();}
  }
 });
 test('milestone labels follow destination eligibility',async()=>{
  for(const [country,expected,count] of [['CA','free standard shipping',2],['GB','free recon solution',1]]){
-  const f=await fixture(12600,0,country);
+  const f=await fixture(9600,0,country);
   try{
    assert.equal(f.root.querySelectorAll('.nlc-reward-trigger').length,count);
    assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,new RegExp(expected));
@@ -83,7 +87,7 @@ test('gift details open on hover, focus and tap and dismiss with Escape',async()
   assert.ok(tip(first).hidden&&tip(last).hidden);
   first.dispatchEvent(Object.assign(new f.w.Event('pointerenter'),{pointerType:'mouse'}));
   assert.equal(tip(first).hidden,false);
-  assert.match(tip(first).textContent,/250\.00.*Free priority shipping/);
+  assert.match(tip(first).textContent,/100\.00.*Free priority shipping/);
   first.parentElement.dispatchEvent(Object.assign(new f.w.Event('pointerleave'),{pointerType:'mouse'}));
   assert.equal(tip(first).hidden,true);
   first.focus();
@@ -144,6 +148,7 @@ test('Canadian reward labels and progress use the native Canadian quote exactly 
   assert.equal(f.root.querySelector('[data-nlc-unlock-copy]').textContent,'Add $41.72 for free recon solution.');
   const meter=f.root.querySelector('[role=progressbar]');
   assert.equal(meter.getAttribute('aria-valuemax'),'425.72');
+  assert.equal(f.root.querySelector('progress[data-shipping-progress]').max,15000);
   assert.equal(Number(meter.getAttribute('aria-valuenow')),384);
   assert.deepEqual(Array.from(f.root.querySelectorAll('.nlc-reward-trigger'),button=>button.dataset.reached),['true','false']);
   assert.doesNotMatch(f.root.querySelector('.nlc-rewards').textContent,/CA\$|USD/);

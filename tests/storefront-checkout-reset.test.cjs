@@ -22,8 +22,8 @@ function fixture(surface,{legacyCoupon=false,balances={points:0,credit_cents:0},
  w.AltaStore={get cart(){return cart;},catalog:products,product:id=>products.find(p=>p.id===id),image:()=>'/fixture.svg',adjustQuantity(key,delta){cart=cart.map(item=>item.key===key?{...item,qty:item.qty+delta}:item).filter(item=>item.qty>0);}};
  function quote(body){
   const affiliate = body.coupon === 'AP-ABCDEFGH2345' ? {code: body.coupon, first_order: true, customer_id: user.email} : null;
-  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},nativeCad?activeCard:bank,null,balances,affiliate,delivery,nativeCad?fx:null,campaign,false,null,nativeCad?fx:null);
-  return {...q,membership_offer:body.membership_addon?null:membershipOffer,free_shipping_threshold_cents:25000,free_shipping_remaining_cents:Math.max(0,25000-q.subtotal_cents+q.discount_cents)};
+  const q=price({kind:'goods',request:{items:body.items.map(item=>({...item,name:'Fixture compound',unit_price_usd_cents:8000})),...(body.membership_addon?{membership_addon:body.membership_addon}:{}),address:{country:body.country||body.address?.country||'US'},checkout:{coupon:affiliate?'':body.coupon||'',affiliate_code:affiliate?.code,points:body.points||0,credit_cents:body.credit_cents||0,delivery:body.delivery}}},nativeCad?activeCard:bank,null,balances,affiliate,delivery,nativeCad?fx:null,campaign,false,null,fx);
+  return {...q,membership_offer:body.membership_addon?null:membershipOffer};
  }
  w.fetch=async(url,options={})=>{
   if(String(url).includes('display_locale=country'))return {ok:true,json:async()=>({version:'display-locale-v1',base:'USD',country:displayCountry,suggested_currency:require('../display-pricing').currencyForCountry(displayCountry),supported_currencies:['USD','CAD','EUR','GBP','AUD']})};
@@ -52,7 +52,7 @@ for(const surface of ['cart','checkout'])test(surface+': regular purchased quant
   assert.equal(f.requests[0].coupon,'');
   assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),null);
   assert.match(f.root.textContent,/\$160\.00/);
-  assert.match(f.root.textContent,/\$172\.95/);
+  assert.match(f.root.textContent,/\$165\.00/);
   assert.doesNotMatch(f.root.textContent,/BOGO|\+\d+ FREE|member(ship)?/i);
   const cryptoOffer='Pay with Crypto at checkout for an extra 5% off the remaining merchandise.';
   if(surface==='cart'){
@@ -78,11 +78,11 @@ for(const surface of ['cart','checkout'])test(surface+': regular purchased quant
   assert.match(f.root.textContent,/AP-ABCDEFGH2345 applied/);
   if(surface==='cart')assert.match(f.root.querySelector('.nlc-coupon summary').textContent,/AP-ABCDEFGH2345/);
   assert.match(f.root.textContent,/\$32\.00/);
-  assert.match(f.root.textContent,/\$140\.95/);
-  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/\$122\.00/);
+  assert.match(f.root.textContent,/\$133\.00/);
+  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/Free priority shipping unlocked/);
   input.value='BLACKFRIDAY10';apply.click();await tick();await tick();
   assert.equal(f.w.localStorage.getItem('ap-checkout-coupon'),'AP-ABCDEFGH2345','Rejected code cannot replace the applied coupon');
-  assert.match(f.root.textContent,/\$140\.95/);
+  assert.match(f.root.textContent,/\$133\.00/);
   assert.doesNotMatch(f.root.textContent,/BLACKFRIDAY10 applied/);
   remove.click();await tick();
   assert.equal(f.requests.at(-1).coupon,'');
@@ -90,8 +90,8 @@ for(const surface of ['cart','checkout'])test(surface+': regular purchased quant
   assert.equal(f.w.localStorage.getItem('ap-cart-coupon'),null);
   assert.equal(remove.hidden,true);
   assert.match(f.root.textContent,/Coupon removed/);
-  assert.match(f.root.textContent,/\$172\.95/);
-  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/\$90\.00/);
+  assert.match(f.root.textContent,/\$165\.00/);
+  if(surface==='cart')assert.match(f.root.querySelector('[data-nlc-unlock-copy]').textContent,/Free priority shipping unlocked/);
  }finally{f.dom.window.close();}
 });
 test('checkout Card order quotes and places the same purchased quantity and confirmed coupon',async()=>{
@@ -107,7 +107,7 @@ test('checkout Card order quotes and places the same purchased quantity and conf
   assert.equal(f.orderRequests[0].action,'quote');assert.equal(f.orderRequests[1].action,'place');
   for(const body of f.orderRequests){assert.equal(body.items[0].qty,2);assert.equal(body.coupon,'AP-ABCDEFGH2345');assert.equal(body.kind,'goods');assert.equal(body.method_id,card.id);assert.equal(body.checkout_version,config.version);assert.equal(body.plan,undefined);assert.equal(body.research_builder,undefined);}
   assert.equal(f.orderRequests[1].quote,'fixture-signed-quote');
-  assert.equal(f.payments[0][2],14095);assert.equal(f.payments[0][3],'USD');
+  assert.equal(f.payments[0][2],13300);assert.equal(f.payments[0][3],'USD');
  }finally{f.dom.window.close();}
 });
 test('checkout exposes existing balances without promising new rewards',async()=>{
@@ -179,7 +179,7 @@ test('a rejected saved coupon and retired delivery extra cannot block cart total
   assert.deepEqual(f.requests.map(body=>body.coupon),['BLACKFRIDAY15','']);
   assert.deepEqual(f.requests[1].delivery.extras,['protection']);
   assert.equal(f.root.querySelector('.nlc-coupon').open,false);
-  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$172\.95/);
+  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$165\.00/);
   assert.match(f.root.querySelector('[data-nlc-cart-totals]').textContent,/Subtotal\$160\.00/);
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
  }finally{f.dom.window.close();}
@@ -197,15 +197,15 @@ test('a temporarily unavailable quote keeps the saved coupon and allows retrying
   assert.doesNotMatch(f.root.querySelector('.nlc-proceed').textContent,/\$/);
   f.w.fetch=fetch;
   f.root.querySelector('[data-nlc-retry]').click();await tick();
-  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$140\.95/);
+  assert.match(f.root.querySelector('.nlc-proceed').textContent,/\$133\.00/);
   assert.equal(f.root.querySelector('[data-nlc-retry]'),null);
  }finally{f.dom.window.close();}
 });
 
 for(const example of [
- {country:'US',currency:'USD',rate:1,zone:'US',shipping:'$7.95',total:'$172.95',cents:17295},
- {country:'CA',currency:'CAD',rate:1.4,zone:'Canadian',shipping:'$21.29',total:'$256.21',cents:17995},
- {country:'GB',currency:'CAD',rate:1.4,zone:'International',shipping:'$56.88',total:'$291.81',cents:20495}
+ {country:'US',currency:'USD',rate:1,zone:'US',free:true},
+ {country:'CA',currency:'CAD',rate:1.4,zone:'Canadian',free:true},
+ {country:'GB',currency:'CAD',rate:1.4,zone:'International',free:false}
 ])test('cart uses the detected '+example.country+' location without a destination picker',async()=>{
  const f=fixture('cart',{displayCountry:example.country,initializeLocale:false,nativeCad:example.currency==='CAD'});
  try{
@@ -233,6 +233,7 @@ for(const example of [
   assert.doesNotMatch(button.textContent,/CA\$/);
   assert.equal(f.requests[0].delivery.shipping,'economy');
   const q=f.quote(f.requests.at(-1)),format=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:q.currency,currencyDisplay:'narrowSymbol'}).format(value/100);
+  assert.equal(q.pricing.delivery.shipping_cents===0,example.free);
   const shipping=q.pricing.delivery.shipping_cents===0?'FREE':format(q.pricing.delivery.shipping_cents);
   assert.ok(f.root.querySelector('[data-nlc-cart-totals]').textContent.includes(example.zone+' shipping estimate'+shipping));
   assert.equal(button.textContent,'Proceed to Checkout ('+format(q.total_cents)+' '+q.currency+')');
@@ -248,7 +249,7 @@ test('opening checkout directly removes an expired saved code only after a succe
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])f.w.localStorage.setItem(key,'BLACKFRIDAY15');
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   assert.deepEqual(f.requests.map(body=>body.coupon),['BLACKFRIDAY15','']);
-  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$172\.95/);
+  assert.match(f.root.querySelector('[data-nlx-totals]').textContent,/Total \(USD\)\$165\.00/);
   for(const key of ['ap-checkout-coupon','ap-cart-coupon'])assert.equal(f.w.localStorage.getItem(key),null);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
@@ -263,9 +264,9 @@ test('an obsolete failed response cannot erase a newer checkout total',async()=>
   await f.w.DirectCheckout.checkout(f.root,f.auth,f.user);await tick();
   f.root.querySelector('[data-nlx-qty="1"]').click();await tick();
   const totals=f.root.querySelector('[data-nlx-totals]');
-  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$245\.00/);
   rejectOld(Error('Old quote failed'));await tick();
-  assert.match(totals.textContent,/Total \(USD\)\$252\.95/);
+  assert.match(totals.textContent,/Total \(USD\)\$245\.00/);
   assert.equal(f.root.querySelector('[data-nlx-quote-note]').textContent,'');
  }finally{f.dom.window.close();}
 });

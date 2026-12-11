@@ -29,8 +29,8 @@ test('USD cart, quote and place reuse a signed CAD shipping rate without changin
  const input={...body,shipping_fx_quote:undefined,address:{...body.address,country:'CA'},delivery:{shipping:'standard',extras:[]}};
  const db=dbMock(),{res:cart}=await call({...input,country:'CA'},{db,params:'checkout=cart',deps});
  assert.equal(cart.code,200);assert.equal(cart.body.currency,'USD');
- assert.equal(cart.body.shipping_cents,0);assert.equal(cart.body.free_shipping_remaining_cad_cents,0);
- assert.equal(cart.body.pricing.shipping_policy.merchandise_cents,14900);
+ assert.equal(cart.body.shipping_cents,0);assert.equal(cart.body.free_shipping_remaining_cents,0);
+ assert.equal(cart.body.pricing.shipping_policy.merchandise_cents,10000);
  assert.match(cart.body.shipping_fx_quote,/^ifx1\./);assert.equal(fetched,1);
  const locked={...input,shipping_fx_quote:cart.body.shipping_fx_quote};
  const {res:quote}=await call({...locked,action:'quote'},{db,deps});
@@ -231,7 +231,7 @@ test('CARDTEST gives the approved account a one-item live Card quote with a US$1
  assert.equal(alternative.code,400);
  assert.equal(opts.db.calls.length,1);
 });
-test('US standard shipping threshold uses discounted merchandise before account balances',async()=>{
+test('Historical unsigned US standard shipping threshold uses discounted merchandise before account balances',async()=>{
  const referral={customer_id:uid,code:'LAB20',first_order:true};
  for(const [cents,coupon,shipping] of [[24999,'',795],[25000,'',0],[31249,'LAB20',795],[31250,'LAB20',0]]){
   const cat=[{...catalog[0],variants:[{size:'5mg',price:cents/100}]}];
@@ -385,7 +385,7 @@ test('authentication, origin, malformed cart and credit issuance fail closed',as
 });
 test('public preview needs no card processor and public/account terms expose current PURE plans',async()=>{
  const db=dbMock({paymentMethods:[]});const {res}=await call({...body,country:'CA',delivery:{shipping:'standard',extras:['protection']}},{db,params:'checkout=cart',headers:{authorization:''}});
- assert.equal(res.code,200);assert.equal(res.body.total_cents,12995);assert.equal(db.calls.length,0);
+ assert.equal(res.code,200);assert.equal(res.body.total_cents,10500);assert.equal(db.calls.length,0);
  for(const params of ['checkout=public','']){const r=response();await checkout.handle({method:'GET',headers:{authorization:'Bearer fixture-auth-token-long-enough'}},r,new URLSearchParams(params),{env,db,catalog});
   assert.equal(r.code,200);assert.equal(r.body.terms.memberships,undefined);assert.equal(r.body.terms.membership_days,undefined);assert.equal(r.body.terms.renewal,undefined);
   assert.equal(r.body.terms.conversion.plans.vip.name,'PURE WHITE');assert.equal(r.body.terms.conversion.plans.elite.name,'PURE BLACK');assert.equal(r.body.terms.conversion.automatic_renewal,false);assert.equal(r.body.config.points_per_dollar,0);
@@ -399,7 +399,7 @@ test('partner links below the net minimum retain attribution and reject an expli
  const db=dbMock({partner}),attributed=await call({...body,action:'quote'},{db,headers:{cookie}});
  assert.equal(attributed.res.code,200);
  assert.deepEqual(attributed.res.body.pricing.referral,{partner_id:partner.customer_id,code:partner.code,first_order:true});
- assert.equal(attributed.res.body.discount_cents,0);assert.equal(attributed.res.body.total_cents,10795);
+ assert.equal(attributed.res.body.discount_cents,0);assert.equal(attributed.res.body.total_cents,10000);
  const retired=await call({...body,action:'quote',coupon:'BLACKFRIDAY10'},{db,headers:{cookie}});
  assert.equal(retired.res.code,400);assert.equal(db.calls.length,0);
  const {res}=await call({...body,action:'quote'},{db:dbMock({partner}),headers:{cookie:cookie+'forged'}});
