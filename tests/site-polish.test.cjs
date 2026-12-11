@@ -50,6 +50,7 @@ test('all emitted release pages use the shared palette and compact mobile naviga
     assert.deepEqual([...footer.querySelectorAll('a')].map(a=>[a.getAttribute('href'),a.textContent]),footerGroups.flatMap(g=>g[1]),row.url);
    }
    if(row.url==='/privacy-policy')assert.ok(doc.getElementById('privacy-rights'),row.url);
+   if(row.url==='/')assert.equal(doc.querySelector('.pure-home-canada,#pure-home-canada-title'),null,'obsolete homepage copy removed from generated HTML');
    checked++;
   }finally{d.close();}
  }

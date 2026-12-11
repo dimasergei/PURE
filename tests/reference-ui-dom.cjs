@@ -97,8 +97,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
   assert.equal(d.querySelectorAll('.nl-hero .nl-vial img').length,5);
   assert.equal(d.querySelector('.pure-home-proof'),d.querySelector('.nl-hero').nextElementSibling);
   assert.equal(d.querySelector('.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]'),null,'promotional floating buttons are removed after storefront hydration');
-  assert.equal(d.querySelector('.pure-home-canada'),d.querySelector('.pure-home-proof').nextElementSibling);
-  assert.equal(d.querySelector('.nl-featured'),d.querySelector('.pure-home-canada').nextElementSibling);
+  assert.equal(d.querySelector('.pure-home-canada,#pure-home-canada-title'),null);
+  assert.equal(d.querySelector('.nl-featured'),d.querySelector('.pure-home-proof').nextElementSibling);
   assert.equal(d.querySelector('.pure-christmas-slide,.pure-bogo-home,.pure-card-bogo,[data-pure-home-pending]'),null);
   const strip=d.querySelector('.ap-announcement');
   assert.doesNotMatch(strip.textContent,/BOGO|Christmas|buy one/i);

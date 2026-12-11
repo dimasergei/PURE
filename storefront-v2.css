@@ -826,8 +826,3 @@ body.ap-site:has(#ap-compare-bar:not([hidden])) .pure-floating-shop { inset-bloc
 .ap-product-reference caption { text-align: start; margin-bottom: .6rem; }
 .ap-site .nl-shop-context { margin-top: .65rem; }
 .ap-site [data-pure-shop-static] .pure-shop-hero h1 { max-width: 16ch; font-size: clamp(2.2rem, 5.6vw, 5.3rem); text-wrap: balance; }
-.pure-home-canada { padding-block: 36px; border-bottom: 1px solid #ddd; }
-.pure-home-canada h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; margin: 0 0 16px; }
-.pure-home-canada p { max-width: 85ch; line-height: 1.7; }
-.pure-home-canada a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.pure-home-canada nav { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; font-size: 14px; }

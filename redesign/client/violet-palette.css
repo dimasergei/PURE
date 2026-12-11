@@ -456,3 +456,16 @@ html[data-pure-ui] .pure-home-ship-grid{grid-template-columns:repeat(3,minmax(0,
 
 /* Owner-requested removal: protect cached or legacy templates too. */
 html[data-pure-ui] :is(.pure-floating-shop,.spin-save-shortcut,[data-spin-shortcut]){display:none!important}
+
+/* Keep the documentation-to-featured transition on the same responsive grid. */
+html[data-pure-ui] body.ap-site .pure-home-proof{width:min(1294px,calc(100% - 72px));padding-block:clamp(32px,5vw,64px)}
+html[data-pure-ui] .pure-home-lab-card,html[data-pure-ui] .pure-home-ship-grid article{display:flex;flex-direction:column;align-items:flex-start}
+html[data-pure-ui] .pure-home-lab-card dl{width:100%}
+html[data-pure-ui] .pure-home-lab-card a,html[data-pure-ui] .pure-home-ship-grid article a{margin-top:auto}
+html[data-pure-ui] .pure-home-proof .pure-home-proof-kicker{margin:0 0 10px}
+html[data-pure-ui] .pure-home-sample>.pure-home-proof-note{margin:16px 0 0}
+html[data-pure-ui] body.ap-site .pure-home-proof+.nl-featured{padding-top:clamp(22px,4vw,42px)}
+html[data-pure-ui] .pure-home-method-grid{border-radius:12px;overflow:hidden}
+html[data-pure-ui] .pure-home-proof a:focus-visible{outline-offset:4px}
+@media(max-width:767px){html[data-pure-ui] body.ap-site .pure-home-proof{width:calc(100% - 36px)}}
+@media(max-width:360px){html[data-pure-ui] body.ap-site .pure-home-proof{width:calc(100% - 28px)}}

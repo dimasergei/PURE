@@ -96,8 +96,7 @@ function geographicPolish(document,route){
    a.textContent='Shipping information';
   }
  }
- const heading=document.querySelector('#pure-home-canada-title');
- if(heading&&/Waterloo/i.test(heading.textContent))heading.textContent='Research materials and documentation.';
+ if(route==='/')document.querySelectorAll('.pure-home-canada').forEach(node=>node.remove());
  if(route==='/'){
   const title=document.querySelector('head title');
   if(title)title.textContent=title.textContent.replace(/\s+(?:in|from)\s+Waterloo(?:, Ontario)?/gi,'');
