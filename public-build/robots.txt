@@ -1,8 +1,0 @@
-User-agent: *
-Disallow: /admin-
-Disallow: /account
-Disallow: /my-account
-Disallow: /api/
-Sitemap: https://getpurelabs.com/sitemap.xml
-Disallow: /checkout
-Disallow: /pay.html

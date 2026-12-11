@@ -1,8 +1,0 @@
-{
-  "location": {"city": "Waterloo", "region": "Ontario", "country": "CA"},
-  "profiles": [
-    {"name": "Instagram", "url": "https://instagram.com/getpurelabs/"},
-    {"name": "X", "url": "https://x.com/getpurelabs"},
-    {"name": "LinkedIn", "url": "https://linkedin.com/company/get-pure-labs"}
-  ]
-}

@@ -1,4 +1,0 @@
-create or replace function public.pure_admin_studio_pending_device_jobs(p_actor_owner_hash text,p_device_id uuid) returns jsonb language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
-begin perform pure_admin.studio_assert_admin(p_actor_owner_hash);return (select coalesce(jsonb_agg(to_jsonb(q) order by q.created_at,q.key),'[]'::jsonb) from (select key,value,version,created_at from pure_admin.studio_records where owner_hash=p_actor_owner_hash and namespace='job' and starts_with(key,p_device_id::text||':') and value->>'status'='queued' and (expires_at is null or expires_at>now()) order by created_at,key limit 100) q);end;$$;
-revoke all on function public.pure_admin_studio_pending_device_jobs(text,uuid) from public,anon,authenticated;
-grant execute on function public.pure_admin_studio_pending_device_jobs(text,uuid) to service_role;

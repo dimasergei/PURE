@@ -1,1 +1,0 @@
-/* Offer prices and currencies belong to the published regional URL. Browser display preferences do not change a purchasable offer. */
