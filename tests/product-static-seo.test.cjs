@@ -89,9 +89,16 @@ test('compound reference sections add factual depth without commerce or medical 
     assert.ok(text.split(/\s+/).length>250,product.id+' reference copy exceeds 250 words');
     assert.match(doc.querySelector('h2 + p, h1 + p').textContent||'',/./);
     assert.ok(doc.querySelectorAll('details').length>=3,product.id+' has at least three FAQ details');
-    for(const link of doc.querySelectorAll('a[href^="/research-documentation/"]')){
-      assert.match(link.getAttribute('href'),/^\/research-documentation\/(reading-a-coa|supplier-checklist)$/);
-    }
+    assert.equal([...doc.querySelectorAll('p')].filter(p=>p.textContent===compoundNotes[product.id].identity).length,1);
+    const additional = {
+      'ghk-cu':['ghk-cu-copper-complex-identity'],
+      'tb-500':['tb-500-and-thymosin-naming','bpc-157-vs-tb-500'],
+      'bpc-157':['bpc-157-vs-tb-500'],
+      glow:['glow-vs-klow'], klow:['glow-vs-klow'],
+      tirzepatide:['tirzepatide-vs-retatrutide'], retatrutide:['tirzepatide-vs-retatrutide']
+    };
+    const expected=['reading-a-coa','supplier-checklist',...(additional[product.id]||[])].sort();
+    assert.deepEqual([...doc.querySelectorAll('a[href^="/research-documentation/"]')].map(a=>a.getAttribute('href').split('/').pop()).sort(),expected,product.id);
     assert.doesNotMatch(text,/treats|cures|heals|clinically proven|FDA approved|weight loss miracle|anti-aging cure/i);
     dom.window.close();
   }
@@ -187,5 +194,5 @@ test('published product metadata matches visible static prices and remains the t
   const expectedTitle=doc.title,detail=require('../reference-ui-functions.cjs').store.detail;
   const rendered=vm.runInNewContext('('+detail.toString()+')('+JSON.stringify(product.id)+')',{product:()=>product,selections:{},URLSearchParams,location:{search:'?size=10mg'},document:doc,catalog:[product],shippingGoal:require('../lib/public-shipping-goal.cjs').shippingGoalMarkup,esc:value=>String(value),image:()=>'/image.svg',priceMarkup:value=>String(value)});
   assert.match(rendered,/10mg/);assert.equal(doc.title,expectedTitle);
-  assert.match(rendered,/USD<\/span>.*?\$104\.65/);
+  assert.match(rendered,/USD<\/span>.*?\$100/);
 });

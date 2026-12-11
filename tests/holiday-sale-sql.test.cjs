@@ -41,6 +41,7 @@ test('PostgreSQL validates CAD holiday tiers and real partner activation against
   await db.exec(read('20261123000100_exclusive_merchandise_offers.sql').split('-- Verify current offer totals')[0]);
   await db.exec(fs.readFileSync(path.join(__dirname,'fixtures/holiday-checkout-validator-base.sql'),'utf8'));
   await db.exec(read('20261209013029_cad_free_shipping_threshold.sql'));
+  await db.exec(read('20261210235000_flat_shipping_thresholds.sql'));
   // Only the private helper's clock default is injected. Its validation body,
   // the production checkout body and both migrations otherwise run unchanged.
   const migration=read('20261209015615_holiday_cad_tier_discounts.sql');
@@ -53,7 +54,7 @@ test('PostgreSQL validates CAD holiday tiers and real partner activation against
    assert.equal(rounded.pricing.subtotal_cents,10000);await validate(rounded);
    const afterDiscount=await order({cents:20000});
    assert.equal(afterDiscount.pricing.shipping_policy.merchandise_cents,14000);
-   assert.equal(afterDiscount.shipping_cents,2495);await validate(afterDiscount);
+   assert.equal(afterDiscount.shipping_cents,0);await validate(afterDiscount);
   });
   await t.test('active partner aliases activate tiers without changing original referral attribution',async()=>{
    const q=await order({cents:35000,partner:{code:'ACTIVEALIAS',partner_id:partnerId}});
@@ -101,20 +102,20 @@ test('PostgreSQL validates CAD holiday tiers and real partner activation against
    await assert.rejects(holidayAt(q,'2026-12-19T05:00:00.000Z'),/not active/);
   });
   await t.test('legacy quotes and existing bulk tiers remain valid',async()=>{
-   const legacy=await order({coupon:''});delete legacy.pricing.shipping_policy;await validate(legacy);
+   const legacy=await order({cents:9999,coupon:''});delete legacy.pricing.shipping_policy;await validate(legacy);
    const bulk=await order({coupon:'',bulk:true,qty:10});await validate(bulk);assert.equal(bulk.discount_cents,50000);
    const forged=structuredClone(bulk);forged.pricing.holiday_sale=(await order()).pricing.holiday_sale;
    await assert.rejects(validate(forged),/regular merchandise/);
   });
-  await t.test('historic BOGO and CA$149 shipping validate together without changing paid units or prices',async()=>{
+  await t.test('historic BOGO and flat shipping validate together without changing paid units or prices',async()=>{
    const campaign={ends_at:'2026-12-25T05:00:00Z',eligible_variants:['holiday-fixture:5mg']};
-   for(const route of ['card','interac'])for(const cents of [14899,14900]){
+   for(const route of ['card','interac'])for(const cents of [9999,10000,10001,14999,15000,15001]){
     const q=await order({route,cents,coupon:'',campaign});
     assert.deepEqual(q.pricing.bogo_campaign,{ends_at:campaign.ends_at,free_units:[{id:'holiday-fixture',size:'5mg',qty:1}]});
     assert.equal(q.pricing.holiday_sale,undefined);
     assert.equal(q.pricing.lines[0].qty,1);assert.equal(q.subtotal_cents,cents);
-    assert.equal(q.discount_cents,0);assert.equal(q.pricing.shipping_policy.threshold_cents,14900);
-    assert.equal(q.shipping_cents,cents===14900?0:2495);
+    assert.equal(q.discount_cents,0);const minimum=route==='card'?10000:15000;assert.equal(q.pricing.shipping_policy.threshold_cents,minimum);
+    assert.equal(q.shipping_cents,cents>=minimum?0:2495);
     await validate(q);
    }
   });

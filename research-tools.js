@@ -1,4 +1,4 @@
-/* Local-only laboratory calculator interface. Inputs are neither stored nor transmitted. */
+/* Laboratory calculator. Sharing requires an explicit copy action. */
 (function() {
   'use strict';
   const api = window.PureLabCalculations;
@@ -10,6 +10,84 @@
     'peptide-molecular-weight': api.peptideMolecularWeight,
     dilution: api.dilution
   });
+
+  // Only these scientific inputs may enter an explicitly copied URL. The
+  // calculator never serializes the surrounding page, query string or result.
+  const shareFields = {
+    'peptide-molecular-weight': ['sequence'],
+    'unit-converter': ['dimension','value','fromUnit','toUnit'],
+    'mass-concentration': ['mass','massUnit','volume','volumeUnit','outputUnit'],
+    'molar-concentration': ['mass','massUnit','volume','volumeUnit','molarMass','outputUnit'],
+    dilution: ['dilutionMode','stockConcentration','targetConcentration','concentrationUnit','finalVolume','volumeUnit'],
+    serial: ['dilutionMode','stockConcentration','concentrationUnit','finalVolume','volumeUnit','stockVolume','transferVolume','stages']
+  };
+  const namesFor = (kind, values) => shareFields[kind === 'dilution' && values.dilutionMode === 'serial' ? 'serial' : kind];
+  const pathFor = kind => '/research-tools/' + (kind === 'unit-converter' ? 'unit-conversion' : kind);
+  const maxFragment = 1024;
+  function takeFragment() {
+    if (!location.hash.startsWith('#lab=')) return null;
+    const hash = location.hash;
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* URL editing is optional. */ }
+    return hash.length <= maxFragment ? hash.slice(1) : '';
+  }
+  const incoming = takeFragment();
+
+  function resultLink(kind, values) {
+    const params = new URLSearchParams({lab:'1', tool:kind});
+    for (const name of namesFor(kind,values)) {
+      const raw = values[name];
+      if (!raw) return null;
+      const value = name === 'sequence' ? raw.replace(/\s/g,'').toUpperCase() : raw.trim();
+      if (name !== 'sequence' && value.length > 48) return null;
+      params.set(name,value);
+    }
+    const fragment = '#' + params;
+    return fragment.length <= maxFragment ? location.origin + pathFor(kind) + fragment : null;
+  }
+
+  function attachShare(kind, values, result) {
+    const actions = document.createElement('div');
+    actions.className = 'lab-actions';
+    const note = document.createElement('p');
+    note.className = 'lab-result-note';
+    note.textContent = kind === 'peptide-molecular-weight'
+      ? 'Anyone with the link can read your sequence. Only share public sequences.'
+      : 'Anyone with the link can read your inputs. Only share public data.';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = 'Copy result link';
+    copy.dataset.labShare = '';
+    const message = document.createElement('span');
+    message.setAttribute('role','status');
+    copy.addEventListener('click', async () => {
+      const link = resultLink(kind,values);
+      if (!link) {
+        message.textContent = 'These values are too long to share in a link.';
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(link);
+        message.textContent = 'Result link copied.';
+      } catch {
+        let manual = actions.querySelector('input');
+        if (!manual) {
+          const label = document.createElement('label');
+          label.className = 'lab-field';
+          label.textContent = 'Copy this result link manually';
+          manual = document.createElement('input');
+          manual.readOnly = true;
+          manual.autocomplete = 'off';
+          manual.value = link;
+          label.append(manual);
+          actions.append(label);
+        }
+        manual.focus();
+        manual.select();
+      }
+    });
+    actions.append(copy,message);
+    result.append(note,actions);
+  }
 
   function showDilutionRows(result, answer) {
     const container = document.createElement('div');
@@ -67,7 +145,7 @@
       function addMassExport(answer) {
         if (typeof URL.createObjectURL !== 'function') return;
         const content = [
-          'PURE Peptide Molecular Weight Calculator',
+          'PURE Labs Peptide Molecular Weight Calculator',
           'Average molar mass (g/mol): ' + answer.value.toFixed(4),
           answer.equation, answer.note,
           'Constants: https://www.matrixscience.com/help/aa_help.html',
@@ -119,7 +197,7 @@
         result.appendChild(node);
       }
       function calculate(event) {
-        event.preventDefault();
+        event?.preventDefault();
         clear();
         const values = {};
         for (const node of form.elements) {
@@ -143,6 +221,7 @@
             ? 'The estimate uses tabulated average residue masses and is rounded to four decimal places.'
             : 'Displayed results use up to 12 significant digits. They do not express the accuracy or uncertainty of your measurements.', 'lab-result-note');
           if (kind === 'peptide-molecular-weight') addMassExport(answer);
+          attachShare(kind, values, result);
           result.hidden = false;
         } catch (problem) {
           error.textContent = problem instanceof api.CalculationError ? problem.message : 'The calculation could not be completed. Check the quantities and selected units.';
@@ -166,6 +245,49 @@
       conversionUnits();
       setDilutionMode();
       clear();
+      function restore(fragment) {
+        if (fragment === null || location.pathname !== pathFor(kind)) return;
+        try {
+          const params = new URLSearchParams(fragment);
+          const values = Object.create(null);
+          if (params.get('lab') !== '1' || params.get('tool') !== kind) throw Error();
+          if (kind === 'dilution') {
+            values.dilutionMode = params.get('dilutionMode');
+            if (!['single','serial'].includes(values.dilutionMode)) throw Error();
+          }
+          const names = namesFor(kind,values);
+          if ([...params].length !== names.length + 2) throw Error();
+          for (const name of names) {
+            const value = params.get(name);
+            const node = field(name);
+            if (!node || !value || value.length > (name === 'sequence' ? 500 : 48)) throw Error();
+            // Conversion units depend on the shared dimension. The engine
+            // validates these before the dependent menus are populated.
+            if (node.tagName === 'SELECT' && !['fromUnit','toUnit'].includes(name)) {
+              if (![...node.options].some(option => option.value === value)) throw Error();
+            } else if (node.tagName === 'INPUT') {
+              const probe = node.cloneNode(false);
+              probe.value = value;
+              if (probe.value !== value) throw Error();
+            }
+            values[name] = value;
+          }
+          // Recompute before mutating the form. Never trust an encoded answer.
+          if (values.dilutionMode === 'serial') api.serialDilution(values);
+          else calculators[kind](values);
+          if (kind === 'unit-converter') field('dimension').value = values.dimension;
+          conversionUnits(values);
+          for (const name of names) field(name).value = values[name];
+          setDilutionMode();
+          calculate();
+        } catch {
+          clear();
+          error.textContent = 'This shared calculation is invalid or incomplete. Enter the values again.';
+          error.hidden = false;
+        }
+      }
+      restore(incoming);
+      window.addEventListener('hashchange', () => restore(takeFragment()));
       for (const button of form.querySelectorAll('button[type="submit"],input[type="submit"]')) button.disabled = false;
     }
   }

@@ -16,7 +16,7 @@ test('real monthly invoices keep CAD through renewals, card settlement and Inter
  const save=(data,id=randomUUID(),version=null)=>scalar('select pure_repeat_save($1,$2,$3,$4,$5,$6) v',[id,owner,'monthly@example.test',JSON.stringify(data),'b'.repeat(64),version]);
  const choose=(id,method,total,fx=null)=>run('select pure_repeat_choose_payment($1,$2,$3,1,$4,$5)',[owner,id,method,total,fx?JSON.stringify(fx):null]);
  try{
-  await fixture.current(db);
+  await fixture.current(db,{flatShipping:false});
   await db.exec("alter table cron.job add column active boolean default true;create or replace function cron.schedule(text,text,text) returns bigint language plpgsql as $$begin insert into cron.job(jobname,schedule,command) values($1,$2,$3) on conflict(jobname) do update set schedule=$2,command=$3;return 1;end$$;");
   for(const file of ['20261126180000_monthly_order_invoices.sql','20261126185640_monthly_invoice_payment_choice.sql','20261126192352_subscribe_three_delivery_term.sql','20261204095149_monthly_regular_price.sql'])await db.exec(fixture.read(file));
   const processor=await scalar("select pg_get_functiondef('commerce_internal.process_repeat_invoices()'::regprocedure) v");
@@ -34,12 +34,39 @@ test('real monthly invoices keep CAD through renewals, card settlement and Inter
   const legacyId=randomUUID(),legacy=await save(snapshot('USD'),legacyId),originalInvoice=await invoice(legacy.invoice_id);
   const originalPlan=(await run('select * from pure_repeat_plans where id=$1',[legacyId])).rows[0];
   const routes=(await run('select to_jsonb(m) v from commerce_payment_methods m order by id')).rows;
-  for(const file of ['20261209234000_cad_card_checkout.sql','20261209182500_card_gateway_cad_currency.sql','20261209234400_cad_monthly_invoices.sql'])await db.exec(fixture.read(file));
+  // Apply the three new migrations in release order after the existing FX,
+  // invoice and cancellation safeguards. Check the shared claim function too.
+  for(const file of [
+   '20261130003000_checkout_reminders.sql','20261117221540_pure_admin_shipping_labels.sql',
+   '20261208200627_verified_card_cancellation_recovery.sql','20261209182500_card_gateway_cad_currency.sql',
+   '20261209234000_cad_card_checkout.sql','20261209234200_cad_member_stack.sql','20261209234400_cad_monthly_invoices.sql',
+   '20261210083651_unbound_card_cancellation_hold.sql','20261210130000_verified_product_reviews.sql',
+   '20261210193000_review_invitations.sql','20261210235000_flat_shipping_thresholds.sql','20261210235001_monthly_flat_shipping.sql'
+  ])await db.exec(fixture.read(file));
+  const claims=await scalar("select pg_get_functiondef('public.commerce_claim_notification(uuid,jsonb)'::regprocedure) v");
+  assert.match(claims,/cancellation_requested_at is not null/);
+  assert.match(claims,/review_no_longer_due/);
   assert.deepEqual(await invoice(legacy.invoice_id),originalInvoice);
   assert.deepEqual((await run('select * from pure_repeat_plans where id=$1',[legacyId])).rows[0],originalPlan);
   assert.deepEqual((await run('select to_jsonb(m) v from commerce_payment_methods m order by id')).rows,routes);
   await assert.rejects(save({...snapshot('CAD'),terms:'pure-monthly-invoice-v1'},legacyId,originalPlan.version),{code:'PT409'});
 
+  await t.test('the SQL validator enforces discounted USD and CAD shipping at either side of each threshold',async()=>{
+   for(const [currency,unit,net,free] of [['USD',11110,9999,false],['USD',11111,10000,true],['CAD',11705,14999,false],['CAD',11706,15000,true]]){
+    const product={...catalog[0],variants:[{size:'small',price:unit/100}]};
+    const q=pricedBasket('product',[{...items[0],qty:1}],[product],'CA',delivery.defaults,false,currency);
+    const plan=snapshot(currency,'product');
+    plan.request.items=q.items;plan.pricing=q.pricing;plan.total_cents=q.total_cents;
+    assert.equal(plan.pricing.subtotal_cents-plan.pricing.discount_cents,net);
+    assert.equal(plan.pricing.delivery.shipping_cents===0,free);
+    const saved=await save(plan);
+    assert.equal((await invoice(saved.invoice_id)).total_cents,q.total_cents);
+    const fee=free?1:0;
+    plan.pricing.delivery.shipping_cents=plan.pricing.delivery.total_cents=fee;
+    plan.total_cents=net+fee;
+    await assert.rejects(save(plan),{code:'22023'});
+   }
+  });
   await t.test('published Canadian rounding and totals are verified inside PostgreSQL',async()=>{
    for(const change of [
     s=>{s.pricing.fx_ppm=1500000;},s=>{s.pricing.price_schedule.source='Bank of Canada';},

@@ -16,12 +16,12 @@ test('shared logo uses the original transformation and all three bars on storefr
     const document = dom.window.document;
     installShell(document,route,{native:route==='/my-account'});
     const brand = document.querySelector('.pure-site-header .pure-site-brand');
-    assert.equal(brand.getAttribute('aria-label'),'PURE home');
+    assert.equal(brand.getAttribute('aria-label'),'PURE Labs home');
     const icon = brand.querySelector('svg.pure-site-mark');
     assert.deepEqual(geometry(icon),geometry(master));
     assert.equal(icon.getAttribute('viewBox'),'6 7 20 18');
     assert.equal(icon.querySelector('g').getAttribute('fill'),'currentColor');
-    assert.equal(brand.querySelector('img').alt,'PURE');
+    assert.equal(brand.querySelector('img').alt,'PURE Labs');
     if (section) assert.equal(document.querySelector('.pure-site-header .pure-site-nav a[aria-current="location"]')?.getAttribute('href'),section);
     dom.window.close();
   }

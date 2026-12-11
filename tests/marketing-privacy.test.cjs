@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/ca/product/bpc-157', '/shop/research-peptides', '/research-tools/dilution', '/local', '/research-documentation', '/research-documentation/reading-a-coa', '/privacy-policy']));
+const source = fs.readFileSync('marketing-analytics.js', 'utf8').replace('/* PUBLIC_PATHS */ []', JSON.stringify(['/', '/shop', '/coas', '/product/bpc-157', '/ca/product/bpc-157', '/shop/research-peptides', '/research-tools', '/testing-process', '/research-tools/dilution', '/cart', '/bulk-orders/checkout', '/subscribe-and-save/checkout', '/monthly-orders', '/monthly-checkout', '/bulk-checkout', '/local', '/research-documentation', '/research-documentation/reading-a-coa', '/privacy-policy']));
 function run(pathname = '/shop', extras = {}) {
   const scripts = [];
   const handlers = {};
@@ -266,4 +266,24 @@ test('hash or query transitions never multiply a public view or carry custom dat
   assert.equal(visit('/index.html#subscribe'), null);
   assert.equal(visit('/shop').url, 'https://getpurelabs.com/shop');
   assert.equal(visit('/#catalog').url, 'https://getpurelabs.com/');
+});
+
+test('operational routes stay excluded even if a later publishing pass adds them to the public list', () => {
+  const { hook } = run('/shop');
+  for (const path of ['/cart.html', '/bulk-orders/checkout/', '/subscribe-and-save/checkout', '/monthly-orders', '/monthly-checkout.html', '/bulk-checkout']) {
+    const result = run(path, {ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}});
+    assert.deepEqual(result.scripts, [], path);
+    assert.equal(result.ga4, undefined);
+    assert.equal(hook({type:'pageview', url:'https://getpurelabs.com' + path}), null);
+  }
+});
+
+test('hub views use the existing coarse consented groups without emitting an action', () => {
+  for (const [path, group] of [['/shop', 'collection'], ['/research-tools', 'research_tool'], ['/testing-process', 'documentation']]) {
+    const result = run(path, {ga4:true, window:{localStorage:memoryStorage([[permissionKey,'yes']])}, location:{search:'?q=private',hash:'#secret'}});
+    assert.equal(result.ga4.find(([name])=>name === 'config')[2].content_group, group);
+    assert.equal(result.ga4.some(([name])=>name === 'event'), false);
+    assert.doesNotMatch(JSON.stringify(result.ga4), /private|secret/);
+    assert.equal(run(path, {ga4:true}).ga4, undefined);
+  }
 });

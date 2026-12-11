@@ -16,11 +16,12 @@ function buildShippingPolicy(){
 }
 test('published shipping terms match current standard pricing and the after-coupon free-shipping threshold',()=>{
  const policy=buildShippingPolicy(),terms=fs.readFileSync('commercial-terms.html','utf8');
- assert.equal(checkout.free_shipping_threshold_cents,25000,'legacy invoices retain their USD shipping contract');
- assert.equal(checkout.free_shipping_threshold_cad_cents,14900);
- assert.equal(checkout.free_shipping_threshold_currency,'CAD');
+ assert.equal(checkout.free_shipping_threshold_cents,10000);
+ assert.equal(checkout.legacy_unsigned_shipping_threshold_usd_cents,25000,'legacy invoices retain their USD shipping contract');
+ assert.equal(checkout.free_shipping_threshold_cad_cents,15000);
+ assert.equal(checkout.free_shipping_threshold_currency,'USD');
  for(const [name,text]of Object.entries({policy,terms})){
-  assert.match(text,/US\$104\.65 or CA\$149/,name);assert.doesNotMatch(text,/US\$250/,name);
+  assert.match(text,/US\$100 or CA\$150/,name);assert.doesNotMatch(text,/US\$250/,name);
   assert.doesNotMatch(text,/International checkout is unavailable|US delivery only|annual passes/i,name);
   assert.doesNotMatch(text,/buy.one.get.one|\bBOGO\b|(?:Christmas|Holiday) Sale|(?:15|30|40)% off (?:a merchandise subtotal of )?CA\$/i,name);
  }

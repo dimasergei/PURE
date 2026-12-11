@@ -15,7 +15,7 @@ The US storefront uses the existing canonical paths. The business ships eligible
 
 Source HTML, Open Graph, applicable page and article JSON-LD, the release manifest and the internal search index are written from the same published document. A fixed public document language survives account control translations. The research feed uses en-US at channel level and retains individual guide IDs and citations. The website graph lists its three published languages. The resource index at `/llms.txt` derives public links from the canonical release and includes report limitations, calculator methods, policies and guides for both countries.
 
-Every equivalent references itself and every other member with absolute URLs in the HTML head and XML sitemap. A group is emitted only once every counterpart is present. There is no standalone language selector warranting an `x-default` target. Market navigation uses ordinary links. Source content, locale and canonical are determined by path, and reading a guide requires no geolocation.
+Every equivalent references itself and every other member with absolute URLs in the HTML head and XML sitemap. A group is emitted only once every counterpart is present. Complete alternate groups use the US page for `x-default`, with the Canadian page as the fallback when there is no US member. Pages without equivalents omit alternate links. Market navigation uses ordinary links. Source content, locale and canonical are determined by path, and reading a guide requires no geolocation.
 
 ## Verification
 

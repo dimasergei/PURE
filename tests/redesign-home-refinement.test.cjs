@@ -75,9 +75,9 @@ test('the sample result animates on entry, settles exactly, and stops when motio
   const enter=seen.get(result);
   enter([{target:result,isIntersecting:true},{target:hero,isIntersecting:false}]);
   assert.ok(hero.classList.contains('hero-resting'));
-  nextFrame(w.performance.now()+200);
+  nextFrame(w.performance.now()+30);
   assert.ok(parseFloat(result.textContent)<99.23);
-  nextFrame(w.performance.now()+901);
+  nextFrame(w.performance.now()+201);
   assert.equal(result.textContent,'99.23%');
   change({matches:true});
   assert.equal(result.textContent,'99.23%');
@@ -95,7 +95,9 @@ test('every legacy home jump exposes a unique meaningful destination without scr
     assert.equal(link.getAttribute('href'), href);
   }
   assert.ok(d.querySelector('.faq-home a[href="/shop/supplies"]'));
-  assert.equal(d.querySelector('.hero h1').textContent.includes('Trace'), true);
+  assert.equal(d.querySelector('.hero h1').textContent, 'PURE Labs Research peptides.');
+  assert.equal(d.querySelector('.hero .eyebrow').textContent, 'getpurelabs.com · Waterloo, Ontario');
+  assert.ok(d.querySelector('.hero a[href="/start"]'));
 });
 
 test('restored home bookmarks correct a late scroll and yield to direct input', t => {

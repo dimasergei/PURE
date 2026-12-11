@@ -20,8 +20,8 @@ const forms = {
   dilution: form('dilution', input('stockConcentration', 'Stock concentration') + input('targetConcentration', 'Target concentration') + select('concentrationUnit', 'Shared concentration unit', ['mg/mL', 'mM'], 'mg/mL') + input('finalVolume', 'Final solution volume') + select('volumeUnit', 'Volume unit', ['L', 'mL', 'uL'], 'mL'))
 };
 
-async function fixture(t, kind, { engine = true, markup, guardPrivacy = false } = {}) {
-  const dom = new JSDOM(markup || forms[kind], { url: 'https://getpurelabs.com/research-tools/unit-converter', runScripts: 'outside-only' });
+async function fixture(t, kind, { engine = true, markup, guardPrivacy = false, url = 'https://getpurelabs.com/research-tools/unit-converter' } = {}) {
+  const dom = new JSDOM(markup || forms[kind], { url, runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const w = dom.window;
   const calls = [];
@@ -233,4 +233,89 @@ test('mass result provides a keyboard-accessible local text download and revokes
   set({sequence:'g a'}); submit(); form.reset(); await tick();
   assert.deepEqual(revoked, ['blob:test-1','blob:test-2']);
   assert.deepEqual(calls, []);
+});
+
+test('every scientific tool reconstructs its result locally from explicitly copied inputs', async t => {
+  const {tools} = require('../lib/research-tools.cjs');
+  const quantities = {mass:12,massUnit:'mg',volume:4,volumeUnit:'mL'};
+  const stock = {stockConcentration:16,concentrationUnit:'mg/L',finalVolume:8,volumeUnit:'mL'};
+  for (const [kind,values] of [
+    ['unit-converter',{dimension:'volume',fromUnit:'mL',toUnit:'uL',value:0}],
+    ['mass-concentration',{...quantities,outputUnit:'mg/mL'}],
+    ['molar-concentration',{...quantities,molarMass:800,outputUnit:'mM'}],
+    ['dilution',{...stock,dilutionMode:'single',targetConcentration:4}],
+    ['dilution',{...stock,dilutionMode:'serial',stockVolume:5,transferVolume:2,stages:3}],
+    ['peptide-molecular-weight',{sequence:'g a'}]
+  ]) {
+    const tool = tools.find(item => item.kind === kind);
+    const url = 'https://getpurelabs.com' + tool.route;
+    const options = {markup:tool.body,guardPrivacy:true,url:url+'?private=never-copy#formula'};
+    const original = await fixture(t,kind,options);
+    let copy;
+    original.w.navigator.clipboard = {writeText:async link=>{ copy = link; }};
+    if (kind === 'unit-converter') {
+      original.set({dimension:'volume'});
+      original.fire(original.fields.namedItem('dimension'),'change');
+    }
+    if (kind === 'dilution') {
+      original.set({dilutionMode:values.dilutionMode});
+      original.fire(original.fields.namedItem('dilutionMode'),'change');
+      if (values.dilutionMode === 'serial') original.set({targetConcentration:123});
+    }
+    original.set(values);
+    original.submit();
+    assert.equal(original.result.hidden,false,kind);
+    assert.equal(copy,undefined);
+    assert.match(original.result.textContent,/Anyone with the link/);
+    original.result.querySelector('[data-lab-share]').click();
+    await tick();
+    assert.ok(copy.startsWith(url+'#lab=1&tool='));
+    assert.doesNotMatch(copy,/private|formula|answer|never-copy/);
+    if (values.dilutionMode === 'serial') assert.doesNotMatch(copy,/targetConcentration/);
+    assert.equal(original.w.location.href,options.url);
+    const restored=await fixture(t,kind,{...options,url:copy});
+    assert.equal(restored.w.location.href,url);
+    assert.equal(restored.result.hidden,false,kind);
+    for (const selector of ['.lab-result-value','.lab-result-formula','tbody']) {
+      assert.equal(restored.result.querySelector(selector)?.textContent,original.result.querySelector(selector)?.textContent);
+    }
+    assert.deepEqual([...original.calls,...restored.calls],[]);
+  }
+});
+
+test('an invalid, ambiguous or oversize shared calculation cannot change fields or supply an answer',async t=>{
+  const kind='peptide-molecular-weight';
+  const url='https://getpurelabs.com/research-tools/'+kind;
+  for (const fragment of [
+    'lab=2&tool='+kind+'&sequence=AG',
+    'lab=1&tool='+kind+'&sequence=GA&sequence=AG',
+    'lab=1&tool='+kind+'&sequence=GA&answer=42',
+    'lab=1&tool='+kind+'&__proto__=GA',
+    'lab=1&tool=dilution&sequence=GA',
+    'lab=1&tool='+kind+'&sequence=%3Cscript%3E',
+    'lab=1&tool='+kind+'&sequence='+'A'.repeat(1025)
+  ]) {
+    const f=await fixture(t,kind,{url:url+'#'+fragment,guardPrivacy:true});
+    assert.equal(f.result.hidden,true);
+    assert.match(f.error.textContent,/invalid or incomplete/);
+    assert.equal(f.fields.sequence.value,'');
+    assert.equal(f.w.location.href,url);
+    assert.deepEqual(f.calls,[]);
+  }
+});
+
+test('manual link fallback stays selectable and disappears on input or reset',async t=>{
+  const f=await fixture(t,'peptide-molecular-weight',{guardPrivacy:true});
+  f.set({sequence:'GA'});f.submit();
+  f.result.querySelector('[data-lab-share]').click();
+  await tick();
+  const manual=f.result.querySelector('input[readonly]');
+  assert.equal(f.w.document.activeElement,manual);
+  assert.match(manual.value,/sequence=GA$/);
+  f.fire(f.fields.sequence,'input');
+  assert.equal(f.result.querySelector('input'),null);
+  f.form.reset();
+  await tick();
+  assert.equal(f.result.hidden,true);
+  assert.deepEqual(f.calls,[]);
 });

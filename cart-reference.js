@@ -69,6 +69,21 @@
   ].filter(tier=>tier.label&&Number.isSafeInteger(tier.target)&&tier.target>0).sort((a,b)=>a.target-b.target);
   if(!tiers.length){panel.hidden=true;return;}
   const subtotal=Math.max(0,(quote.pricing?.subtotal_cents??quote.subtotal_cents)-(quote.discount_cents||0));
+  const delivery=tiers.find(tier=>tier.kind==='shipping');
+  const goal=panel.querySelector('[data-shipping-progress]');
+  const label=panel.querySelector('[data-shipping-caption]');
+  goal.hidden=label.hidden=!delivery;
+  if(delivery){
+   const net=quote.pricing?.shipping_policy?.merchandise_cents;
+   const eligible=quote.pricing?.shipping_policy?.currency===quote.currency&&Number.isSafeInteger(net)?net:subtotal;
+   const target=delivery.target;
+   const value=Math.min(target,Math.max(0,eligible));
+   goal.max=target;goal.value=value;
+   const format=quote.currency==='CAD'?cadMoney:usdMoney;
+   const caption=(value===target?'Free shipping threshold met':'Free shipping')+' · '+format(value)+' / '+format(target)+' '+quote.currency;
+   label.textContent=caption;
+   goal.setAttribute('aria-valuetext',caption+' after discounts');
+  }
   const finalTarget=tiers[tiers.length-1].target;
   const progress=Math.min(subtotal,finalTarget);
   const reachedTier=tier=>tier.kind==='shipping'&&Number.isSafeInteger(tier.cadRemaining)?tier.cadRemaining===0:subtotal>=tier.target;
@@ -152,7 +167,7 @@
    +'<div class="nlc-cart-options"><details class="nlc-coupon"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M20.5 13.5 13.5 20.5a1.7 1.7 0 0 1-2.4 0L3 12.4V3h9.4l8.1 8.1a1.7 1.7 0 0 1 0 2.4Z"/><circle cx="7.8" cy="7.8" r="1.15"/></svg><span data-nlc-coupon-label>Add coupon code</span><i aria-hidden="true"></i></summary>'
    +'<div class="nlc-coupon-fields"><input type="text" name="nlc_coupon" aria-label="Coupon code" aria-describedby="nlc-coupon-status" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="'+html(appliedCoupon)+'"><button type="button" data-nlc-apply>Apply</button><button type="button" data-nlc-remove-coupon hidden>Remove</button></div><p id="nlc-coupon-status" data-nlc-coupon-status role="status"></p></details>'
    +'<p class="nlc-partner-sign-in" data-nlc-partner-sign-in hidden><a href="/account/login?returnTo=%2Fcheckout">Sign in to check your partner offer</a></p></div>'
-   +'<section class="nlc-rewards" aria-label="Cart rewards" hidden><p data-nlc-unlock-copy role="status"></p><div class="nlc-reward-rail"></div></section>'
+   +'<section class="nlc-rewards" aria-label="Cart rewards" hidden><p data-shipping-caption aria-live="polite" hidden></p><progress data-shipping-progress aria-label="Free shipping after discounts" hidden></progress><p data-nlc-unlock-copy role="status"></p><div class="nlc-reward-rail"></div></section>'
    +'</div><div class="nlc-cart-checkout cart__checkout" data-testid="cart-fixed-footer">'
    +'<p class="nlc-delivery-est" data-nlc-estimate><a href="/shipping-policy.html">Estimated delivery</a> · 4–10 business days after payment</p>'
    +'<div class="nlc-cart-totals" data-nlc-cart-totals><p role="status">Calculating your order total…</p></div>'

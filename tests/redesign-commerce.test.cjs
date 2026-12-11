@@ -122,7 +122,10 @@ test('report archive contains all 87 safe originals and four explicit WBS proven
   const cards = [...document.querySelectorAll('#report-results [data-pure-report]')];
   assert.equal(cards.length, 87);
   assert.equal(cards.filter(card => /Laboratory verificationNot independently confirmed/.test(card.textContent)).length, 4);
-  assert.equal(cards.filter(card => /Fulfilled-lot matchNot confirmed/.test(card.textContent)).length, 87);
+  assert.equal(cards.filter(card => card.querySelectorAll('.labs-chip').length===1 && ['Sample reference','Supplier report'].includes(card.querySelector('.labs-chip').textContent)).length, 87);
+  assert.equal(document.querySelectorAll('#report-results .report-intake').length,1);
+  assert.equal(document.querySelectorAll('#report-results .labs-report-info').length,87);
+  assert.doesNotMatch(document.querySelector('#report-results').textContent, /Lot matched|Fulfilled-lot match/);
   for (const report of reports) {
     const card = document.getElementById('report-' + report.id);
     assert.equal(card.hidden, false);
@@ -175,7 +178,7 @@ test('detail selection, quantity, persisted cart and clean cart link use the nat
   assert.equal(JSON.parse(api.window.localStorage.getItem('pp-cart'))[0].qty, 3);
   assert.equal(api.document.querySelector('[data-cart-feedback] a').getAttribute('href'), '/cart');
   change(dom, '#detail-size', '5mg');
-  assert.equal(new URL(api.window.location.href).searchParams.get('size'), '5mg');
+  assert.equal(api.window.location.search, '?qty=3', 'returning to the default size keeps only the selected quantity');
   assert.equal(api.document.querySelector('[data-cart-feedback]').hidden, true);
   dom.window.close();
 });
@@ -687,4 +690,109 @@ test('default size uses clean market links and retains quantity and fragment', (
   change(dom, '#detail-quantity', '1', 'input');
   assert.equal(link.getAttribute('href'), '/ca/product/bac-3#reviews');
   dom.window.close();
+});
+
+test('buy box keeps size, volume preview, mobile CTA and three cart shortcuts in sync', async t => {
+  const route = '/product/bpc-157', dom = page(route);
+  t.after(() => dom.window.close());
+  const d = dom.window.document;
+  require('../redesign/integration/buy-box.cjs').enhanceCommerce(d, route, context);
+  let observe;
+  dom.window.IntersectionObserver = class {
+    constructor(callback) { observe = callback; }
+    observe(target) { assert.ok(target.matches('.shop-add-row')); }
+  };
+  const api = enhance(dom, {currency:'USD'});
+  const radios = d.querySelectorAll('.size-picker input[type=radio]');
+  assert.equal(radios.length, 2);
+  assert.equal(radios[0].checked, true);
+  radios[1].click();
+  assert.equal(radios[0].checked, false);
+  assert.equal(d.querySelector('#detail-size').value, '10mg');
+  assert.equal(d.querySelector('.pure-volume-preview a').getAttribute('href'), '/volume-pricing?product=bpc-157&size=10mg');
+  assert.deepEqual([...d.querySelectorAll('.pure-volume-preview span')].map(s => s.textContent), ['10+ 50% off','50+ 60% off']);
+  assert.equal(d.querySelector('.pure-volume-preview').closest('details'), null);
+  assert.equal(d.querySelectorAll('.pure-buy-assurance svg').length, 3);
+  assert.equal(d.querySelector('[aria-label="Breadcrumb"] [aria-current=page]').textContent, 'BPC-157');
+  const sticky = d.querySelector('.sticky-purchase');
+  for (const [bottom,intersects,hidden] of [[890,false,true],[210,true,true],[-1,false,false],[10,true,true]]) {
+    observe([{isIntersecting:intersects,boundingClientRect:{bottom}}]);
+    assert.equal(sticky.hidden, hidden);
+  }
+  assert.match(sticky.textContent, /BPC-157/);
+  assert.match(sticky.textContent, /10mg/);
+  assert.equal(sticky.querySelector('button').textContent,d.querySelector('.shop-add-row [data-add-product]').textContent);
+  const links = [...d.querySelectorAll('.pure-pair button[data-quick-add]')];
+  for (const button of links) { button.click(); await tick(); }
+  assert.deepEqual(api.additions.map(item=>item.id), ['bac-3','bpc-tb-500','tb-500']);
+  assert.ok(api.additions.every(item=>item.qty===1));
+});
+
+test('unavailable sizes remain discoverable with email notification and category breadcrumbs', t => {
+  const route = '/product/bpc-157', dom = page(route);
+  const category = '/shop/research-peptides', shop = page(category);
+  t.after(() => {dom.window.close(); shop.window.close();});
+  const d = dom.window.document, byId = new Map(context.byId);
+  const product = byId.get('bpc-157');
+  byId.set('bpc-157',{...product,variants:product.variants.map((v,i)=>i ? {...v,stock_status:'out_of_stock'} : v)});
+  const {enhanceCommerce} = require('../redesign/integration/buy-box.cjs');
+  enhanceCommerce(d,route,{...context,byId});
+  assert.equal(d.querySelector('input[data-size-choice="10mg"]').disabled, true);
+  assert.equal(d.querySelector('#detail-size option[value="10mg"]').disabled, true);
+  assert.match(d.querySelector('.pure-size-options').textContent, /10mg · Out of stock/);
+  assert.match(decodeURIComponent(d.querySelector('.pure-size-options a').href), /^mailto:support@getpurelabs.com.*BPC-157 10mg/);
+  enhanceCommerce(shop.window.document,category,context);
+  const trail = shop.window.document.querySelector('[aria-label="Breadcrumb"]');
+  assert.ok(trail.querySelector('a[href="/"]'));
+  assert.ok(trail.querySelector('a[href="/shop"]'));
+  assert.ok(trail.querySelector('[aria-current="page"]'));
+});
+
+test('all product and size filters return exactly the matching report IDs, including zero', t => {
+  const dom = page('/coas', '?product=adamax&size=10mg#report-' + reports[0].id);
+  t.after(() => dom.window.close());
+  const {document} = enhance(dom);
+  const visible = () => [...document.querySelectorAll('[data-pure-report]:not([hidden])')].map(r=>r.dataset.pureReport).sort();
+  assert.deepEqual(visible(), []);
+  assert.equal(document.querySelector('#report-product').options.length, catalog.length+1);
+  assert.match(document.querySelector('#report-count').textContent, /Adamax.*10mg/);
+  assert.ok(document.querySelector('#report-empty a[href="/contact"]'));
+  const navigate = query => {
+    dom.window.history.replaceState(null,'','/coas?'+query);
+    dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate'));
+  };
+  for (const p of catalog) {
+    for (const size of ['',...p.variants.map(v=>v.size)]) {
+      navigate(new URLSearchParams({product:p.id, size}));
+      const expected = reports.filter(row=>row.product_id===p.id && (!size || row.size===size));
+      assert.deepEqual(visible(), expected.map(r=>r.id).sort(), p.id+' '+size);
+    }
+  }
+  for(const query of ['product=unlisted','product=%3Cimg%20onerror=oops%3E','size=10mg&product=adamax','supplier=unknown','laboratory=unknown','product=tb-500&product=bpc-157','size=5mg&size=10mg','size=10mg!']){
+    navigate(query);
+    assert.deepEqual(visible(),[],query);
+    assert.equal(document.querySelector('#report-count img'),null);
+  }
+  for (const lot of ['FLL-0629','KIZN072426']) {
+    navigate('q='+lot);
+    assert.deepEqual(visible(),reports.filter(r=>r.lot===lot).map(r=>r.id).sort());
+  }
+  navigate('utm_source=lab&product=adamax');
+  document.querySelector('[data-reset-reports]').click();
+  assert.equal(dom.window.location.search, '?utm_source=lab');
+  assert.equal(visible().length,reports.length);
+});
+
+test('quantity changes keep the default URL clean and preserve regional paths and tracking keys', t => {
+  for (const prefix of ['', '/ca']) {
+    const dom = page('/product/bac-3','?utm_medium=bio#reviews');
+    t.after(()=>dom.window.close());
+    const path=prefix+'/product/bac-3';
+    dom.window.history.replaceState({},'',path+'?utm_medium=bio#reviews');
+    enhance(dom);
+    for (const quantity of [2,1]) {
+      change(dom,'#detail-quantity',String(quantity),'input');
+      assert.equal(dom.window.location.href,'https://getpurelabs.com'+path+'?utm_medium=bio'+(quantity===2?'&qty=2':'')+'#reviews');
+    }
+  }
 });

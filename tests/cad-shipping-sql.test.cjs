@@ -79,26 +79,27 @@ test('CAD shipping policy is enforced by PostgreSQL without changing old quote c
     await db.exec(read('20261122001300_compound_bulk_checkout.sql'));
     const before = (await db.query("select pg_get_functiondef('commerce_internal.validate_membership_checkout(jsonb)'::regprocedure) as body")).rows[0].body;
     await db.exec(migration);
+    await db.exec(read('20261210235000_flat_shipping_thresholds.sql'));
     const after = (await db.query("select pg_get_functiondef('commerce_internal.validate_membership_checkout(jsonb)'::regprocedure) as body")).rows[0].body;
     assert.equal((after.match(/commerce_internal\.cad_shipping_basis\(/g) || []).length, 2, 'both candidate and final shipping calculations use the new policy');
     assert.ok(before.includes('if compound_bulk') && after.includes('if compound_bulk'), 'compound-volume validation remains in place');
 
-    await t.test('USD card orders qualify at rounded CA$149, retaining USD totals and paid shipping extras', async () => {
+    await t.test('USD card orders qualify at US$100, retaining USD totals and paid shipping extras', async () => {
       for (const country of ['US', 'CA']) for (const cents of [9999, 10000, 10001]) {
         const order = await make({country, cents, extras: ['protection']});
         assert.equal(order.currency, 'USD');
         assert.equal(order.pricing.fx_ppm, 1000000);
-        assert.equal(order.pricing.shipping_policy.merchandise_cents, Math.round(cents * 1.49));
+        assert.equal(order.pricing.shipping_policy.merchandise_cents, cents);
         assert.equal(order.pricing.delivery.shipping_cents, cents >= 10000 ? 0 : delivery.zones[country].standard);
         assert.equal(order.pricing.delivery.extras_cents, 500);
         await validate(order);
       }
     });
-    await t.test('CAD Interac uses its actual rounded CAD invoice merchandise at 148.99, 149 and 149.01', async () => {
-      for (const cents of [14899, 14900, 14901]) {
+    await t.test('CAD Interac uses its actual rounded CAD invoice merchandise at 149.99, 150 and 150.01', async () => {
+      for (const cents of [14999, 15000, 15001]) {
         const order = await make({route: 'interac', cents, rate: 1000000});
         assert.equal(order.pricing.shipping_policy.merchandise_cents, cents);
-        assert.equal(order.pricing.delivery.shipping_cents, cents >= 14900 ? 0 : 2495);
+        assert.equal(order.pricing.delivery.shipping_cents, cents >= 15000 ? 0 : 2495);
         await validate(order);
       }
       const rounded = await make({route: 'interac', cents: 3333, qty: 3, rate: 1490000});
@@ -106,6 +107,13 @@ test('CAD shipping policy is enforced by PostgreSQL without changing old quote c
       assert.equal(rounded.pricing.shipping_policy.merchandise_cents, 14898);
       assert.ok(rounded.pricing.delivery.shipping_cents > 0);
       await validate(rounded);
+    });
+    await t.test('prior signed CAD policies retain the CA$149 rule at the original rate', async () => {
+      for (const cents of [9999, 10000, 10001]) {
+        const quote = await make({cents});
+        const legacy = {...quote.pricing.shipping_policy, version:'cad-shipping-2026-12-v1', currency:'CAD', threshold_cents:14900, merchandise_cents:Math.round(cents*1.49)};
+        assert.equal(await basis(legacy, 'USD', cents), cents < 10000 ? 0 : 25000);
+      }
     });
     await t.test('legacy USD and CAD quotes keep the original USD 250 threshold', async () => {
       for (const route of ['card', 'interac']) for (const cents of [24999, 25000]) {
@@ -131,14 +139,14 @@ test('CAD shipping policy is enforced by PostgreSQL without changing old quote c
     await t.test('crypto suppression recomputes eligibility without comparing a candidate against the final snapshot', async () => {
       const order = await make({route: 'crypto', cents: 11000, credit: 10500});
       assert.equal(order.pricing.crypto_discount_suppressed_for_balance, true);
-      assert.equal(order.pricing.shipping_policy.merchandise_cents, Math.round(11000 * 1.49));
+      assert.equal(order.pricing.shipping_policy.merchandise_cents, 11000);
       assert.equal(order.pricing.delivery.shipping_cents, 0);
       await validate(order);
     });
     await t.test('forged snapshot fields, mismatched CAD rates and expired rates are rejected', async () => {
       const order = await make();
       const cases = [
-        p => {p.merchandise_cents++;}, p => {p.threshold_cents = 100;}, p => {p.currency = 'USD';}, p => {p.version = 'future-policy';},
+        p => {p.merchandise_cents++;}, p => {p.threshold_cents = 100;}, p => {p.currency = 'CAD';}, p => {p.version = 'future-policy';},
         p => {p.extra = true;}, p => {p.fx.source = 'Browser';}, p => {p.fx.series = 'FXCADUSD';}, p => {p.fx.fx_ppm = 0;},
         p => {p.fx.token = 'untrusted';}, p => {p.fx.expires_at = new Date(Date.now() - 1000).toISOString();},
         p => {p.fx.expires_at = new Date(Date.parse(p.fx.quoted_at) + 3600000).toISOString();},

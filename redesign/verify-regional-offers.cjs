@@ -28,7 +28,9 @@ function verifyRegionalOffers(out, catalog, rewrites, origin, add) {
           assert.equal(d.documentElement.dataset.offerCurrency, currency);
           assert.equal(d.querySelector('link[rel=canonical]').href, canonical);
           assert.equal(d.querySelector('#detail-size').value, variant.size);
-          assert.equal(d.querySelector('[data-size-choice][aria-pressed=true]').dataset.sizeChoice, variant.size);
+          const sizes=d.querySelectorAll('input[type=radio][data-size-choice]:checked');
+          assert.equal(sizes.length,1,'one size radio preselected');
+          assert.equal(sizes[0].value, variant.size);
           assert.equal(d.querySelector('.retail-currency [data-pure-currency-label]').textContent, currency);
           assert.equal(d.querySelector('#detail-price .pure-price-value').textContent, pricing.formatUsdCents(usd, {currency}));
           const stock = storefrontStock(product.id, variant).stock;

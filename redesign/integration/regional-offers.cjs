@@ -23,7 +23,7 @@ function prepareOffer(document, product, currency, context, origin) {
     if (!graph['@graph']) continue;
     graph['@graph'] = graph['@graph'].map(node => {
       if (!['ProductGroup','Product'].includes(node['@type'])) return node;
-      return productSchema(product, canonical, currency, v => origin + context.images.get(JSON.stringify([product.id, v.size])), 'PURE');
+      return productSchema(product, canonical, currency, v => origin + context.images.get(JSON.stringify([product.id, v.size])), 'PURE Labs');
     });
     script.removeAttribute('data-pure-offer-source-usd');
     script.textContent = JSON.stringify(graph).replaceAll('<','\\u003c');
@@ -61,7 +61,11 @@ function selectOffer(document, product, variant, currency, context) {
   const doc = document.querySelector('[data-detail-product]');
   doc.querySelector('#detail-price').innerHTML = publicPriceMarkup(usd,{currency}) + ' <small>per unit</small>';
   for (const n of doc.querySelector('#detail-size').options) n.toggleAttribute('selected',n.value===variant.size);
-  for (const n of doc.querySelectorAll('[data-size-choice],[data-gallery-choice]')) n.setAttribute('aria-pressed',String((n.dataset.sizeChoice || n.dataset.galleryChoice)===variant.size));
+  for (const n of doc.querySelectorAll('[data-size-choice],[data-gallery-choice]')) {
+    const selected=(n.dataset.sizeChoice || n.dataset.galleryChoice)===variant.size;
+    if(n.type==='radio') n.toggleAttribute('checked',selected);
+    else n.setAttribute('aria-pressed',String(selected));
+  }
   for(const n of document.querySelectorAll('[data-selected-size]'))n.textContent=variant.size;
   const availability = storefrontStock(product.id,variant);
   doc.querySelector('[data-variant-availability]').textContent = stockText(availability.stock) + (availability.confirmedOn ? ' · Confirmed '+availability.confirmedOn : '');
@@ -80,7 +84,7 @@ function selectOffer(document, product, variant, currency, context) {
     const full=payload.products.find(p=>p.id===product.id)?.variants.find(v=>v.size===variant.size);
     if(full?.srcset)image.setAttribute('srcset',full.srcset);else image.removeAttribute('srcset');
   }
-  image.alt=product.name+' '+variant.size+' packaging';
+  image.alt='PURE Labs '+product.name+' '+variant.size+' packaging';
   const preview=context.artwork.get(src);
   for(const name of ['og:image','twitter:image','og:image:alt','twitter:image:alt','og:image:width','og:image:height']){
     const meta=document.querySelector('meta[property="'+name+'"],meta[name="'+name+'"]');

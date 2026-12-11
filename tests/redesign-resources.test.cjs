@@ -13,6 +13,8 @@ const {glossary, terms, worksheets} = require('../lib/research-glossary.cjs');
 const {renderDocumentationPage} = require('../scripts/research-guides-build.cjs');
 const {buildAddedPages} = require('../scripts/additive-storefront.cjs');
 const {transformResources} = require('../redesign/integration/resources.cjs');
+const core = require('../redesign/integration/core-readings.json');
+const {destination} = require('../redesign/integration/guide-consolidation.cjs');
 const root = path.resolve(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'redesign/package/page-manifest.json'), 'utf8'));
 const client = fs.readFileSync(path.join(root, 'redesign/client/resources.js'), 'utf8');
@@ -70,11 +72,17 @@ test('the complete hub covers all saved guide records, new guides, tools and dow
   assert.equal(new Set(links).size, links.length);
   for (const record of saved) {
     const href = record.clean === '/research-documentation/unit-converter' ? '/research-tools/unit-conversion' : record.clean || record.route;
-    assert.ok(links.includes(href), href + ' is discoverable in the full library');
+    assert.ok(links.includes(destination(href)), href + ' is discoverable in the full library');
   }
   for (const page of [...guides, ...tools, glossary]) assert.ok(links.includes(page.route), page.route);
   for (const sheet of worksheets) for (const format of ['html', 'csv']) assert.ok(doc.querySelector('a[href="' + sheet[format] + '"]'));
-  assert.equal(doc.querySelectorAll('[data-pr-curated] [data-resource-card]').length, 21);
+  const selected = [...doc.querySelectorAll('#start-here .pr-core-grid a')].map(a => a.getAttribute('href'));
+  assert.equal(new Set(selected).size, 25);
+  assert.deepEqual(selected, core.flatMap(group => group.items.map(([slug]) => '/research-documentation/' + slug)));
+  for (const page of guides) assert.ok(selected.includes(page.route), 'every native guide remains featured');
+  assert.equal(doc.querySelectorAll('[data-pr-curated] [data-resource-card]').length, 9);
+  assert.equal(doc.querySelectorAll('#collection-index + p + ul a').length, 10);
+  assert.equal(links.filter(link => link.startsWith('/research-library/')).length, 135);
   assert.equal(doc.querySelectorAll('[data-pr-kind="guide"]').length, 160);
   assert.equal(doc.querySelectorAll('[data-pr-kind="calculator"]').length, tools.length);
   assert.equal(doc.querySelector('[data-pr-controls]').hidden, true, 'no-JavaScript controls stay out of the way');

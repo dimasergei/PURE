@@ -81,7 +81,7 @@ function refineHome(document) {
   const stage = select('.hero-stage');
   const title = select('.hero h1');
   // Preserve real spaces in the heading for selection, search and speech.
-  const lines = [['Research'], ['peptides.'], ['Trace','the','lot.']];
+  const lines = [['PURE','Labs'], ['Research'], ['peptides.']];
   let index = 0;
   title.replaceChildren();
   for (const line of lines) {
@@ -98,11 +98,21 @@ function refineHome(document) {
     if(title.childNodes.length)title.append(' ');
     title.append(run);
   }
-  copy('.hero-lede','Compare research compounds by vial strength. Read the original supplier report for the submitted sample and check shipping to your US or Canadian address.');
-  select('.hero-links').innerHTML='<a href="/testing-process">How to read a lab report</a> <span aria-hidden="true">↗</span>';
+  copy('.hero .eyebrow','getpurelabs.com · Waterloo, Ontario');
+  copy('.hero-lede','Compare vial sizes and read the original lab reports to see which samples were tested.');
+  copy('.hero .actions a:first-child','Shop the catalog');
+  select('.hero .actions a:first-child').href='/shop';
+  copy('.hero .actions a.secondary','See lab reports');
+  select('.hero-links').innerHTML='<a href="/start">Saw us on TikTok or Instagram?</a> <span aria-hidden="true">↗</span>';
   stage.querySelector('#hero-plate').insertAdjacentHTML('afterbegin','<div class="hero-atmosphere" aria-hidden="true"></div>');
   const film = name => '<video class="pure-film" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" poster="'+assetRoot+'/'+name+'-still.webp" data-film="'+assetRoot+'/'+name+'-loop.mp4"></video>';
   hero.prepend(stage);
+  const {trustStrip}=require('./labs.cjs');
+  hero.insertAdjacentHTML('afterend',trustStrip());
+  const portrait = require('node:fs').existsSync(require('node:path').join(__dirname,'../media/founder.webp'));
+  select('.hero .actions').insertAdjacentHTML('afterend',
+    '<div class="labs-founder">'+(portrait ? '<img src="/assets/pure-design/founder.webp" width="52" height="52" alt="Dimitri Schiau, founder of PURE Labs">' : '')+
+    '<span><strong>Dimitri Schiau</strong>Founder, PURE Labs</span></div>');
   // Use the same catalog photograph for all motion and static states.
   const bottle = stage.querySelector('.hero-vial');
   Object.assign(bottle,{src:brandedVial,width:740,height:1000,alt:'PURE BPC-157 5 mg research vial'});
@@ -137,7 +147,7 @@ function refineHome(document) {
     name.append(...heading.childNodes);
     heading.replaceWith(name);
   }
-  copy('.process-band .eyebrow','The PURE standard');
+  copy('.process-band .eyebrow','The PURE Labs standard');
   copy('.process-band h2','Four checks before you order.');
   copy('.lookup-block .text-link','See all lab results →');
   copy('.location-slab .eyebrow','Delivery from Waterloo, Ontario');

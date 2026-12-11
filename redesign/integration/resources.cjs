@@ -1,6 +1,8 @@
 'use strict';
 
 const path = require('node:path');
+const core = require('./core-readings.json');
+const {hubs, destination} = require('./guide-consolidation.cjs');
 
 const ALIASES = Object.freeze({
   '/research-documentation/unit-converter': '/research-tools/unit-conversion',
@@ -133,7 +135,7 @@ function directoryCard(document, entry) {
   const label = element(document, 'p', 'pr-card-kind', entry.label);
   const title = element(document, 'h4');
   const link = element(document, 'a', null, entry.title);
-  link.href = entry.href;
+  link.href = destination(entry.href);
   link.setAttribute('data-pr-entry-link', '');
   title.append(link);
   card.append(label, title, element(document, 'p', 'pr-card-description', entry.description));
@@ -160,10 +162,42 @@ function enhanceHub(document, view, content, manifest, topics, photograph) {
   nativeBrowser.removeAttribute('data-resource-browser');
   nativeBrowser.classList.add('pr-curated');
   nativeBrowser.setAttribute('data-pr-curated', '');
-  const startTitle = element(document, 'h2', null, 'Start with a question');
-  startTitle.id = 'starting-points';
-  nativeBrowser.prepend(startTitle, element(document, 'p', 'pr-section-intro', 'Choose a starting point for reading the evidence, understanding a measurement or keeping a clear record.'));
-  for (const [index, section] of [...nativeBrowser.querySelectorAll('[data-resource-section]')].entries()) {
+  const start = element(document, 'section', 'pr-core');
+  start.id = 'start-here';
+  start.tabIndex = -1;
+  start.setAttribute('aria-labelledby', 'starting-points');
+  const title = element(document, 'h2', null, 'Start here');
+  title.id = 'starting-points';
+  const intro = element(document, 'p', 'pr-section-intro', 'Choose a comparison, check a supplier report or find a term from a study. Laboratory research only. Not for human or animal use.');
+  const grid = element(document, 'div', 'pr-core-grid');
+  for (const group of core) {
+    const topic = element(document, 'section');
+    const heading = element(document, 'h3', null, group.topic);
+    heading.id = group.id;
+    const links = element(document, 'ul');
+    for (const [slug, label] of group.items) {
+      const item = element(document, 'li');
+      const link = element(document, 'a', null, label);
+      link.href = '/research-documentation/' + slug;
+      item.append(link);
+      links.append(item);
+    }
+    topic.append(heading, links);
+    grid.append(topic);
+  }
+  const shortcuts = element(document, 'nav', 'pr-quick-links');
+  shortcuts.setAttribute('aria-label', 'Go to a research resource');
+  for (const [href, label] of [['/coas', 'Look up a report'], ['/research-tools', 'Laboratory calculators'], ['#full-library', 'Full library']]) {
+    const link = element(document, 'a', null, label);
+    link.href = href;
+    shortcuts.append(link);
+  }
+  start.append(title, intro, shortcuts, grid);
+  for (const section of nativeBrowser.querySelectorAll('[data-resource-section]')) {
+    if (core.some(group => group.id === section.querySelector('h2')?.id)) {
+      section.remove();
+      continue;
+    }
     const details = element(document, 'details', 'pr-start-group');
     const heading = section.querySelector('h2');
     const summary = element(document, 'summary');
@@ -175,7 +209,7 @@ function enhanceHub(document, view, content, manifest, topics, photograph) {
     heading?.remove();
     details.append(summary);
     while (section.firstChild) details.append(section.firstChild);
-    details.open = index === 0;
+    details.open = heading?.id === 'category-tools';
     if (details.querySelector('a[href^="/downloads/research/"]')) {
       details.id = 'worksheets';
       details.open = true;
@@ -185,14 +219,30 @@ function enhanceHub(document, view, content, manifest, topics, photograph) {
   const search = controls(document, 'pr-library-query', presentCategories, 'Search the full resource library', 'Search a title, material, report or measurement');
   const overview = element(document, 'div', 'pr-library-overview');
   const guideCount = entries.filter(entry => entry.kind === 'guide').length;
-  overview.append(element(document, 'p', 'pr-library-total', guideCount + ' guides · ' + content.tools.length + ' laboratory calculators · glossary and worksheets'));
+  const coreCount = core.reduce((count, group) => count + group.items.length, 0);
+  overview.append(element(document, 'p', 'pr-library-total', coreCount + ' guides · ' + hubs.length + ' reference collections · ' + content.tools.length + ' laboratory calculators'));
   const quick = element(document, 'nav', 'pr-quick-links');
   quick.setAttribute('aria-label', 'Explore the resource library');
   for (const [href, label] of [['#full-library', 'Browse the complete library'], [content.toolCollection.route, 'All calculators'], [content.glossary.route, 'Scientific glossary'], ['/research-guides.xml', 'Research guide RSS']]) {
     const anchor = element(document, 'a', null, label); anchor.href = href; quick.append(anchor);
   }
   overview.append(quick);
-  nativeBrowser.before(overview, search, emptyState(document));
+  nativeBrowser.before(start, overview, search, emptyState(document));
+  const topicsNav = element(document, 'nav', 'pr-collection-list');
+  topicsNav.setAttribute('aria-labelledby', 'collection-index');
+  const heading = element(document, 'h2', null, 'Reference collections');
+  heading.id = 'collection-index';
+  topicsNav.append(heading, element(document, 'p', 'pr-section-intro', 'Browse ' + (guideCount - coreCount) + ' readings by topic. Each collection opens with a linked table of contents.'));
+  const index = element(document, 'ul');
+  for (const hub of hubs) {
+    const item = element(document, 'li');
+    const link = element(document, 'a', null, hub.title);
+    link.href = hub.route;
+    item.append(link);
+    index.append(item);
+  }
+  topicsNav.append(index);
+  nativeBrowser.append(topicsNav);
   if (photograph) {
     photograph.classList.add('pr-library-photo');
     overview.before(photograph);
@@ -200,9 +250,9 @@ function enhanceHub(document, view, content, manifest, topics, photograph) {
   const library = element(document, 'section', 'pr-full-library');
   library.id = 'full-library';
   library.setAttribute('aria-labelledby', 'pr-library-title');
-  const title = element(document, 'h2', null, 'Browse the complete library');
-  title.id = 'pr-library-title';
-  library.append(title, element(document, 'p', 'pr-section-intro', 'Explore by topic or use the search above. Every entry opens its own guide, calculator or reference page.'));
+  const libraryTitle = element(document, 'h2', null, 'Browse the complete library');
+  libraryTitle.id = 'pr-library-title';
+  library.append(libraryTitle, element(document, 'p', 'pr-section-intro', 'Search above or browse by topic. Each link opens the relevant guide, section or tool.'));
   for (const [key, label] of presentCategories) {
     const group = element(document, 'section', 'pr-library-group');
     group.setAttribute('data-pr-group', '');

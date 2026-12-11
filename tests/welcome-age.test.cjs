@@ -23,7 +23,7 @@ async function fixture(t, {prior, cookie, country='US', pending=false} = {}) {
   return {w, gate: w.document.querySelector('dialog')};
 }
 
-test('the original 21+ dialog remains required for detected United States visitors', async t => {
+test('the US 21+ notice is nonmodal and still requires explicit acceptance', async t => {
   const {w,gate} = await fixture(t, {prior:true});
   const accept = gate.querySelector('[data-action="age-confirm"]');
   assert.equal(gate.open,true);
@@ -31,7 +31,14 @@ test('the original 21+ dialog remains required for detected United States visito
   assert.equal(gate.querySelector('[data-age-loading]').hidden,true);
   assert.equal(gate.querySelector('[data-age-options]').hidden,false);
   assert.equal(accept.disabled,false);
-  assert.equal(w.document.activeElement,accept);
+  assert.notEqual(w.document.activeElement,accept);
+  assert.equal(gate.hasAttribute('aria-modal'),false);
+  gate.querySelector('[data-action="age-dismiss"]').click();
+  assert.equal(gate.open,false);
+  assert.equal(w.localStorage.getItem('pure-age-notice-v1'),'dismissed');
+  assert.equal(w.document.cookie,'');
+  w.AltaStore.requireAgeConfirmation();
+  assert.equal(gate.open,true);
   gate.querySelector('[data-action="age-exit"]').click();
   assert.equal(gate.open,true);
   assert.match(gate.querySelector('#ap-age-message').textContent,/21\+/);

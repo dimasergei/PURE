@@ -24,7 +24,7 @@ test('final public analytics uses complete unique routes and leaves every privat
   const {out,write}=fixture(t);
   const publicRoutes=['/','/shop','/collections/peptide-blends','/research-documentation/glow-vs-klow','/product/glow','/privacy-policy'];
   for(const route of publicRoutes)write(route,route==='/shop'?'<script defer src="/marketing-analytics.js"></script><script src="/marketing-analytics.js?v=old" defer></script>':'');
-  const privateRoutes=['/track-order','/account','/my-account','/admin/settings','/api/catalog','/pay/invoice','/invoice-123','/checkout','/checkout-success'];
+  const privateRoutes=['/track-order','/account','/my-account','/admin/settings','/api/catalog','/pay/invoice','/invoice-123','/checkout','/checkout-success','/cart','/bulk-orders/checkout','/subscribe-and-save/checkout','/monthly-orders','/monthly-checkout','/bulk-checkout'];
   const snapshots=privateRoutes.map(route=>{const file=write(route);return [file,fs.readFileSync(file,'utf8')];});
   fs.writeFileSync(path.join(out,'marketing-analytics.js'),'obsolete loader');
   const routes=publishPublicAnalytics(out,[...publicRoutes,...privateRoutes,'/shop.html','/shop/','/index.html'],{GOOGLE_ANALYTICS_MEASUREMENT_ID:' G-XCG314M930 '});

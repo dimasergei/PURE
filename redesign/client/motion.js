@@ -86,52 +86,21 @@
       mutations?.disconnect();
     }
   }
-  initializeReveals();
+  // Measure supporting cards after the first layout. Keep them visible for
+  // visitors who have already navigated, scrolled or started filtering.
+  if (typeof window.requestIdleCallback === 'function') {
+    const schedule = () => window.requestIdleCallback(() => {
+      if (!window.scrollY && !location.hash && document.activeElement === document.body) initializeReveals();
+    });
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, {once:true});
+  } else initializeReveals();
   // Perpetual CSS animation is progressive: start only after
   // preference handling is ready, even when optional scroll APIs fall back.
   document.documentElement.classList.add('pure-motion-ready');
 })();
 
-// Keep the glass and vial in one composited layer each. Stop decoding when
-// offscreen, and keep each poster visible until a real frame is playing.
-(() => {
-  const films = Array.from(document.querySelectorAll('video[data-film]'));
-  if (!films.length) return;
-  const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const active = new Set();
-  const synchronize = video => {
-    if (preference?.matches || document.hidden || !active.has(video)) {
-      video.pause();
-      return;
-    }
-    video.muted = true;
-    video.playsInline = true;
-    if (!video.hasAttribute('src')) video.src = video.dataset.film;
-    if (video.paused) video.play()?.catch(() => video.classList.remove('is-playing'));
-  };
-  const syncAll = () => films.forEach(synchronize);
-  const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-      if (isIntersecting) active.add(target);
-      else active.delete(target);
-      synchronize(target);
-    }
-  }, {rootMargin:'120px 0px'});
-  for (const video of films) {
-    video.addEventListener('playing', () => video.classList.add('is-playing'));
-    video.addEventListener('error', () => video.classList.remove('is-playing'));
-    if (observer) observer.observe(video);
-    else active.add(video);
-  }
-  if (preference?.addEventListener) preference.addEventListener('change', syncAll);
-  else preference?.addListener?.(syncAll);
-  document.addEventListener('visibilitychange',syncAll);
-  window.addEventListener('pageshow',syncAll);
-  // iOS Low Power Mode can require a real interaction before muted playback.
-  document.addEventListener('pointerup', syncAll, {passive:true,once:true});
-  syncAll();
-})();
-
+// Decorative films use their static artwork. No video is loaded automatically.
 // Pause the hero as soon as its pixels are off screen. Animate the sample only
 // on first entry and retain the verified static number for assistive technology.
 (() => {
@@ -159,7 +128,7 @@
     const start = performance.now();
     result.classList.add('sample-enter');
     function tick(now) {
-      const progress = Math.min(1, Math.max(0, (now - start) / 850));
+      const progress = Math.min(1, Math.max(0, (now - start) / 160));
       if (progress === 1) return finish();
       result.textContent = (value * (1 - (1 - progress) ** 3)).toFixed(2) + '%';
       frame = requestAnimationFrame(tick);

@@ -13,7 +13,7 @@ const metadataByPhase={
   termsCanonical:'https://getpurelabs.com/partner-terms.html'
  },
  published:{
-  partnerDescription:'Review partner eligibility and terms, apply to the PURE Partner Program and access your partner account.',
+  partnerDescription:'Review partner eligibility and terms, apply to the PURE Labs Partner Program and access your partner account.',
   termsCanonical:'https://getpurelabs.com/partner-terms'
  }
 };
@@ -40,9 +40,11 @@ async function assertIntegratedHomepage(html){
   assert.ok(main&&hero,'the actual root file publishes the integrated homepage');
   assert.equal(d.querySelector('#ap-main'),null,'the native renderer has no replacement target in the integrated page');
   assert.equal(d.querySelectorAll('main h1').length,1);
-  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'Research peptides. Trace the lot.');
+  assert.equal(hero.querySelector('h1').textContent.replace(/\s+/g,' ').trim(),'PURE Labs Research peptides.');
   assert.equal(d.querySelector('link[rel="canonical"]').href,'https://getpurelabs.com/');
-  assert.ok(hero.querySelector('a[href="/shop/research-peptides"]'));
+  assert.equal(hero.querySelector('a[href="/shop"]').textContent,'Shop the catalog');
+  assert.equal(hero.querySelector('a[href="/coas"]').textContent,'See lab reports');
+  assert.ok(d.querySelector('a[href="/shop/research-peptides"]'));
   for(const href of ['/research-documentation','/coas','/shipping-policy'])assert.ok(d.querySelector('a[href="'+href+'"]'),href);
   assert.equal(d.querySelector('.pure-site-account').getAttribute('href'),'/my-account');
   const image=d.querySelector('#hero-plate img');assert.ok(image);
@@ -223,8 +225,8 @@ async function setup(route,campaign=null,quote=null,Observer=null,country='CA'){
  {const{dom,d,w}=await setup('/');
   const ribbon=d.querySelector('.ap-announcement .pure-offer-trigger[data-default-offer]');
   assert.equal(ribbon.getAttribute('href'),'/shipping-policy');
-  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'CAD $149+');
-  assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'14900');
+  assert.equal(ribbon.querySelector('.pure-offer-free').textContent,'CAD $150+');
+  assert.equal(ribbon.querySelector('[data-cad-cents]').dataset.cadCents,'15000');
   assert.equal(ribbon.parentElement.querySelectorAll('.pure-offer-trigger').length,1);
   assert.match(d.querySelector('h1').textContent,/CUTTING EDGEPURITY/);
   // Testing and local arrangements are available in the primary navigation.

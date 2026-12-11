@@ -10,18 +10,18 @@ function quote(cents,{currency='USD',rate=1000000,country='CA',points=0,credit=0
  const payment=currency==='CAD'?{...method,kind:'interac',provider_key:'interac',native_provider:null,currency:'CAD'}:method;
  return checkout.price(record,payment,null,{points,credit_cents:credit},null,undefined,currency==='CAD'?exchange:null,null,false,null,exchange);
 }
-test('CA$149 shipping boundary is exact for USD and actual CAD invoice merchandise',()=>{
- for(const currency of ['USD','CAD'])for(const net of [14899,14900,14901]){
+test('Flat shipping boundary is exact for USD and actual CAD invoice merchandise',()=>{
+ for(const [currency,min] of [['USD',10000],['CAD',15000]])for(const net of [min-1,min,min+1]){
   const q=quote(net,{currency});
-  assert.equal(q.pricing.shipping_policy.currency,'CAD');
+  assert.equal(q.pricing.shipping_policy.currency,currency);
   assert.equal(q.pricing.shipping_policy.merchandise_cents,net);
-  assert.equal(q.free_shipping_threshold_cad_cents,14900);
-  assert.equal(q.free_shipping_remaining_cad_cents,Math.max(0,14900-net));
-  assert.equal(q.shipping_cents,net<14900?2495:0);
+  assert.equal(q.free_shipping_threshold_cad_cents,15000);
+  assert.equal(q.free_shipping_remaining_cad_cents,currency==='CAD'?Math.max(0,min-net):null);
+  assert.equal(q.shipping_cents,net<min?2495:0);
  }
 });
-test('USD equivalent uses the verified CAD rate and exposes the same minimum used by eligibility',()=>{
- const rate=1426200,minimum=Math.ceil((14900*1000000-500000)/rate);
+test('USD shipping minimum is independent of the verified CAD rate used for ancillary estimates',()=>{
+ const rate=1426200,minimum=10000;
  const below=quote(minimum-1,{rate}),at=quote(minimum,{rate});
  assert.equal(below.shipping_cents,2495);assert.equal(at.shipping_cents,0);
  assert.equal(at.free_shipping_threshold_cents,minimum);
@@ -33,14 +33,14 @@ test('USD equivalent uses the verified CAD rate and exposes the same minimum use
 test('the signed catalog schedule uses exact post-discount cents on either side of the shipping boundary',()=>{
  const signed=require('../lib/storefront-fx');
  const exchange={...fx,fx_ppm:signed.FX_PPM,source:signed.SOURCE,series:signed.SERIES,rate_date:require('../display-pricing').reference.rateDate};
- for(const [currency,minimum] of [['USD',10465],['CAD',14900]])for(const delta of [-1,0,1]){
+ for(const [currency,minimum] of [['USD',10000],['CAD',15000]])for(const delta of [-1,0,1]){
   const merchandise=minimum+delta;
   const pricing={subtotal_cents:merchandise+2000,discount_cents:2000};
   pricing.shipping_policy=shipping.policy(pricing,currency,exchange);
   const fields=shipping.quoteFields(pricing,currency,merchandise,exchange);
   assert.equal(fields.free_shipping_threshold_cents,minimum);
   assert.equal(fields.free_shipping_remaining_cents,Math.max(0,-delta));
-  assert.equal(pricing.shipping_policy.merchandise_cents>=14900,delta>=0);
+  assert.equal(pricing.shipping_policy.merchandise_cents>=minimum,delta>=0);
  }
 });
 test('redemptions do not reduce merchandise shipping eligibility and extras remain paid',()=>{

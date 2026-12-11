@@ -45,7 +45,7 @@
       else image.removeAttribute('srcset');
       image.src = variant.image;
     }
-    image.alt = product.name + ' ' + variant.size + ' packaging';
+    image.alt = 'PURE Labs ' + product.name + ' ' + variant.size + ' packaging';
   }
   function updateCard(card) {
     const product = products.get(card.dataset.shopCard);
@@ -92,9 +92,14 @@
       button.textContent = orderable(variant) ? 'Add to cart' + (total ? ' · ' + total : '') : stockLabel(variant);
     }
     const sticky = $('[data-sticky-selection]');
-    if (sticky) sticky.textContent = variant.size + (total ? ' · Qty ' + quantity : '');
+    if (sticky) {
+      const currency = window.AltaLocale?.effectiveCurrency || document.documentElement.dataset.offerCurrency || 'USD';
+      sticky.textContent = variant.size + (total ? ' · Qty ' + quantity + ' · ' + currency : '');
+    }
     for (const button of $$('[data-size-choice], [data-gallery-choice]')) {
-      button.setAttribute('aria-pressed', String((button.dataset.sizeChoice || button.dataset.galleryChoice) === variant.size));
+      const current = (button.dataset.sizeChoice || button.dataset.galleryChoice) === variant.size;
+      if (button.type === 'radio') button.checked = current;
+      else button.setAttribute('aria-pressed', String(current));
     }
     const selectedQuery = new URLSearchParams();
     if (variant.size !== product.variants[0].size) selectedQuery.set('size',variant.size);
@@ -131,7 +136,8 @@
     if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
     if (updateUrl) {
       const url = new URL(location.href);
-      url.searchParams.set('size', variant.size);
+      if (selected.has('size')) url.searchParams.set('size', selected.get('size'));
+      else url.searchParams.delete('size');
       if (selected.has('qty')) url.searchParams.set('qty', selected.get('qty'));
       else url.searchParams.delete('qty');
       if (url.href !== location.href) history.replaceState(history.state, '', url.pathname + url.search + url.hash);
@@ -199,6 +205,7 @@
     const gate = $('#ap-age-dialog');
     if (!gate) throw new Error('The store entry controls are unavailable. Refresh the page and try again.');
     await window.AltaLocale?.countryReady;
+    native.requireAgeConfirmation?.();
     if (gate.open) { $('[data-action="age-confirm"]', gate)?.focus(); throw new Error('Complete the store entry confirmation before adding an item.'); }
     verifyStorage();
     native.addItems([{id: product.id, size: variant.size, qty: quantity}]);
@@ -267,7 +274,8 @@
     const gallery = $('.size-gallery', detail);
     if (gallery) gallery.hidden = false;
     for (const button of $$('[data-size-choice], [data-gallery-choice]', detail)) {
-      button.addEventListener('click', () => {
+      button.addEventListener(button.type === 'radio' ? 'change' : 'click', () => {
+        if (button.disabled || (button.type === 'radio' && !button.checked)) return;
         field.value = button.dataset.sizeChoice || button.dataset.galleryChoice;
         field.dispatchEvent(new Event('change', {bubbles:true}));
       });
@@ -505,31 +513,69 @@
   if (reportGrid) {
     const reports = $$('[data-pure-report]', reportGrid);
     const controls = {q: $('#report-search'), size: $('#report-size'), product: $('#report-product'), laboratory: $('#report-lab'), supplier: $('#report-supplier')};
-    const params = new URLSearchParams(location.search);
-    for (const [key, control] of Object.entries(controls)) if (control && params.has(key)) control.value = params.get(key).slice(0,120);
-    const filterReports = () => {
+    const invalid = new Set();
+    const sizeKey = value => value.trim().replace(/\s+/g,'').toLowerCase();
+    const filterReports = (updateUrl = false) => {
       const values = Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control?.value || '']));
       let shown = 0;
       const matches = matchQuery(values.q);
       reports.forEach(report => {
-        report.hidden = !matches(report.dataset.reportSearch)
+        report.hidden = invalid.size > 0 || !matches(report.dataset.reportSearch)
           || Boolean(values.product && report.dataset.reportProduct !== values.product)
           || Boolean(values.supplier && report.dataset.reportSupplier !== values.supplier)
           || Boolean(values.laboratory && report.dataset.reportLaboratory !== values.laboratory)
-          || Boolean(values.size && normalize(report.dataset.reportSize) !== normalize(values.size));
+          || Boolean(values.size && sizeKey(report.dataset.reportSize) !== sizeKey(values.size));
         if (!report.hidden) shown += 1;
       });
-      $('#report-count').textContent = shown + ' of ' + reports.length + ' supplier reports';
+      const scope = [values.product && controls.product.selectedOptions[0]?.textContent, values.size,
+        invalid.size ? 'Unknown or conflicting filter' : ''].filter(Boolean);
+      $('#report-count').textContent = [...scope,shown + ' of ' + reports.length + ' supplier reports'].join(' · ');
       $('#report-empty').hidden = shown > 0;
-      $('[data-reset-reports]').hidden = !Object.values(values).some(Boolean);
+      $('[data-reset-reports]').hidden = !invalid.size && !Object.values(values).some(Boolean);
+      if (updateUrl) {
+        const url = new URL(location.href);
+        for (const [key,value] of Object.entries(values)) {
+          if (invalid.has(key)) continue;
+          if (value) url.searchParams.set(key,value);
+          else url.searchParams.delete(key);
+        }
+        const fragment = url.hash.startsWith('#report-') ? '' : url.hash;
+        history.replaceState(history.state, '', url.pathname+url.search+fragment);
+      }
     };
-    Object.values(controls).filter(Boolean).forEach(control => control.addEventListener(control.tagName === 'SELECT' ? 'change' : 'input', filterReports));
-    $('[data-reset-reports]').addEventListener('click', () => { Object.values(controls).filter(Boolean).forEach(control => { control.value = ''; }); filterReports(); controls.q.focus(); });
-    filterReports();
-    if (location.hash.startsWith('#report-')) {
+    function restoreReportFilters() {
+      const params = new URLSearchParams(location.search);
+      invalid.clear();
+      for (const [key, control] of Object.entries(controls)) {
+        const value = params.get(key) || '';
+        if (control) control.value = value.slice(0,120);
+        if (new Set(params.getAll(key)).size > 1 || (value && control?.value !== value)) invalid.add(key);
+      }
+      filterReports();
+      if (!location.hash.startsWith('#report-')) return;
       const report = document.getElementById(location.hash.slice(1));
-      if (report && !report.hidden) { report.tabIndex = -1; requestAnimationFrame(() => { report.scrollIntoView?.({block: 'start'}); report.focus({preventScroll: true}); }); }
+      if (reports.includes(report) && !report.hidden) {
+        requestAnimationFrame(() => {
+          if (report.hidden || location.hash !== '#'+report.id) return;
+          report.tabIndex = -1;
+          report.scrollIntoView?.({block:'start'});
+          report.focus({preventScroll:true});
+        });
+      }
     }
+    for (const [key, control] of Object.entries(controls)) control?.addEventListener(control.tagName === 'SELECT' ? 'change' : 'input', () => {
+      invalid.delete(key);
+      filterReports(true);
+    });
+    $('[data-reset-reports]').addEventListener('click', () => {
+      invalid.clear();
+      for (const control of Object.values(controls)) if (control) control.value = '';
+      filterReports(true);
+      controls.q.focus();
+    });
+    window.addEventListener('popstate',restoreReportFilters);
+    window.addEventListener('pageshow',event=>{ if(event.persisted)restoreReportFilters(); });
+    restoreReportFilters();
   }
   window.addEventListener('alta:cart', syncCount);
   window.AltaLocale?.onChange?.(updateCurrency);

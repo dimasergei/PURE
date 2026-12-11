@@ -14,7 +14,7 @@ const dollars = cents => require('../display-pricing.js').formatUsdCents(cents, 
 const dispatch = dispatchCutoff();
 const protection = delivery.find(option => option.id === 'protection');
 const threshold = checkout.free_shipping_threshold_cad_cents;
-const thresholdUsdCents = require('../lib/cad-shipping.js').usdThresholdCents(require('../lib/storefront-fx.js').FX_PPM);
+const thresholdUsdCents = checkout.free_shipping_threshold_cents;
 const thresholdLabel = 'US' + require('../display-pricing.js').formatUsdCents(thresholdUsdCents, {currency:'USD', trimWhole:true})
   + ' or CA' + require('../display-pricing.js').formatCadCents(threshold, {trimWhole:true});
 const report = id => {

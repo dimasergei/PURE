@@ -290,7 +290,7 @@ test('published homepage ties exactly two hero checks to the named sample and om
   const d=dom.window.document;
   assert.equal(d.querySelector('.hero .pure-motion-toggle,.hero [data-pure-motion-toggle]'),null);
   assert.deepEqual(Array.from(d.querySelectorAll('.hero-checks li'),li=>li.textContent),['Supplier report','Lot KIZN072426']);
-  const checks=d.querySelector('.hero .actions + .pure-sample-result .hero-checks');
+  const checks=d.querySelector('.hero .actions + .labs-founder + .pure-sample-result .hero-checks');
   const report=d.getElementById(checks.getAttribute('aria-labelledby'));
   assert.match(report.textContent,/BPC-157 supplier sample.*99[.]23%/);
   assert.match(report.href,/KIZN072426[.]pdf$/);

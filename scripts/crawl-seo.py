@@ -113,7 +113,7 @@ class Reader:
                 time.sleep(0.35 * (attempt + 1))
             if 300 <= status < 400 and location:
                 target = linked_url(url, location)
-                hops.append({'status': status, 'target': target})
+                hops.append({'status': status, 'target': target, 'fragment': urllib.parse.urlsplit(location).fragment})
                 if not target or not self.internal(target) or any(x['target'] == target for x in hops[:-1]):
                     return self.record(path, status, url, hops, headers, b'', 0)
                 if PRIVATE.match(path_of(target)) and path_of(target) not in PRIVATE_PROBES:
@@ -416,8 +416,12 @@ def run(args):
             if path in aliases:
                 target, expected_status = aliases[path]
                 hops = meta['redirects']
-                if not hops or hops[0]['status'] != expected_status or path_of(hops[0]['target']) != target:
+                expected_path, _, chapter = target.partition('#')
+                if (not hops or hops[0]['status'] != expected_status or not hops[0]['target']
+                        or path_of(hops[0]['target']) != expected_path or hops[0]['fragment'] != chapter):
                     reader.issue('declared-redirect-mismatch', path, target)
+                if chapter:
+                    anchors[(expected_path, chapter)].add(path)
             if path == '/collections/finished-cosmetics':
                 if status not in (404, 410):
                     reader.issue('retired-page-status', path, status)

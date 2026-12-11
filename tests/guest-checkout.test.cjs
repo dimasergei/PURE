@@ -98,7 +98,9 @@ test('guest quote, exact-order cookie and provider-verified payment work without
  const preview=await call(checkout.handle,'checkout=cart',f.deps,{...checkoutBody,country:'US'});
  const quote=await run({...checkoutBody,action:'quote'});
  assert.equal(quote.code,200);
- assert.equal(quote.data.total_cents,10795);
+ assert.equal(quote.data.total_cents,10000);
+ assert.equal(quote.data.shipping_cents,0);
+ assert.equal(quote.data.free_shipping_remaining_cents,0);
  assert.deepEqual(preview.data.pricing,quote.data.pricing);
  assert.equal(quote.data.earned_points,0);
  assert.equal(quote.headers['Cache-Control'],'no-store');
@@ -245,11 +247,17 @@ test('guest Interac locks its CAD quote and scopes the credential to the transfe
 test('US-origin guest with Canadian delivery uses its destination shipping quote and USD card currency',async()=>{
  const f=fixture();
  const body={...checkoutBody,delivery:{shipping:'standard',extras:[]},address:{line1:'123 Fixture Street',city:'Waterloo',region:'ON',postal_code:'N2L 1A1',country:'CA'}};
+ const below=await call(checkout.handle,'checkout=customer',{...f.deps,
+  catalog:[{...catalog[0],variants:[{size:'5mg',price:99.99}]}]},{...body,id:randomUUID(),action:'quote'});
+ assert.equal(below.code,200);
+ assert.equal(below.data.shipping_cents,2495);
+ assert.equal(below.data.free_shipping_remaining_cents,1);
  const preview=await call(checkout.handle,'checkout=cart',f.deps,{...body,country:'CA'});
  const quote=await call(checkout.handle,'checkout=customer',f.deps,{...body,action:'quote'});
  assert.equal(quote.code,200);
  assert.equal(quote.data.currency,'USD');
- assert.equal(quote.data.shipping_cents,2495);
+ assert.equal(quote.data.shipping_cents,0);
+ assert.equal(quote.data.free_shipping_threshold_cents,10000);
  assert.deepEqual(quote.data.pricing,preview.data.pricing);
  const cookie=quote.headers['Set-Cookie'].split(';')[0];
  assert.equal((await call(checkout.handle,'checkout=customer',f.deps,{...body,action:'place',quote:quote.data.quote},{cookie})).code,201);

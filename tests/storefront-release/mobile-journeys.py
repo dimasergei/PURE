@@ -104,6 +104,10 @@ async def run_case(pw, engine, origin, output, baseline):
         reduced_motion="reduce",
         service_workers="block",
     )
+    # Keep the private account handoff offline using the actual locked SDK.
+    sdk = Path(__file__).resolve().parents[2] / "node_modules/@supabase/supabase-js/dist/umd/supabase.js"
+    await context.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+                        lambda route: route.fulfill(path=sdk, content_type="application/javascript"))
     await context.add_cookies([{"name": "pure_age", "value": "21-v1", "url": origin}])
     page = await context.new_page()
     page.set_default_timeout(9000)
@@ -207,7 +211,13 @@ async def run_case(pw, engine, origin, output, baseline):
             await expect(report).to_have_attribute("data-report-product", "bpc-157")
             await expect(report).to_have_attribute("data-report-size", "10mg")
             await expect(report).to_be_focused()
-            await expect(report).to_contain_text("Not confirmed")
+            await expect(report.locator(".labs-chip")).to_have_text("Sample reference")
+            table = report.locator("xpath=ancestor::table[1]")
+            note = page.locator("#" + await table.get_attribute("aria-describedby"))
+            await expect(note).to_be_visible()
+            await expect(note).to_contain_text("supplier’s submitted sample")
+            await expect(note).to_contain_text("compare the lot number on the vial with the original report")
+            await expect(page.locator(".report-intake a[href='/contact']")).to_be_visible()
             assert await report.locator('a[href^="https://"]').count()
         await page.screenshot(path=output / (engine + "-selected-report.png"), animations="disabled")
         await page.goto(origin + "/volume-pricing")
@@ -234,7 +244,7 @@ async def run_case(pw, engine, origin, output, baseline):
             controls = {
                 "/": ["#bulk", "#subscribe", "#memberships", ".home-section-links summary"],
                 "/shop": ["#catalog-search", "#catalog-category", "#catalog-sort"],
-                "/product/bpc-157": ["#detail-reports", "[data-size-choice]", "[data-add-product]"],
+                "/product/bpc-157": ["#detail-reports", ".pure-size-options label:has(input[data-size-choice])", "[data-add-product]"],
                 "/volume-pricing": ["#ap-bulk-query"],
             }
             for path, selectors in controls.items():
@@ -244,6 +254,12 @@ async def run_case(pw, engine, origin, output, baseline):
                     node = small.locator(selector).first
                     await expect(node).to_be_visible()
                     result["compact_controls"][path + " " + selector] = await check_control(node)
+                if path == "/product/bpc-157":
+                    option = small.locator('.pure-size-options label:has(input[data-size-choice="10mg"])')
+                    await check_control(option)
+                    await option.click()
+                    await expect(option.locator("input")).to_be_checked()
+                    await expect(small.locator("#detail-size")).to_have_value("10mg")
             await compact.close()
         if engine == "chromium":
             desktop = await browser.new_context(
@@ -259,7 +275,9 @@ async def run_case(pw, engine, origin, output, baseline):
                 async with desktop.expect_page() as opening:
                     await jump.locator('a[href="#coas"]').click(modifiers=["Control"])
                 separate = await opening.value
-                await separate.wait_for_load_state("load")
+                await separate.bring_to_front()
+                await separate.wait_for_url("**/#coas", wait_until="domcontentloaded")
+                await target_state(separate, "coas")
                 assert urlsplit(separate.url).fragment == "coas" and not urlsplit(tab.url).fragment
                 await separate.close()
             await tab.goto(origin + "/shop", wait_until="load")

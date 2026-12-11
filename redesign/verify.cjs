@@ -180,10 +180,19 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
   const routes = new Map(rows.map(row => [row.url, row]));
   if (routes.size !== rows.length) add('route-duplicates', null, 'The release manifest contains duplicate routes.');
   if (manifest.sourceArchiveSha256 !== PACKAGE_DIGEST) add('source-package', null, 'The release no longer identifies the approved package archive.');
+  const consolidation = require('./integration/guide-consolidation.cjs');
   const activePackage = packagePages.filter(page => !retiredRoutes.has(page.clean));
   if (packagePages.length !== 312 || manifest.preservedPackageRoutes !== activePackage.length) add('package-count', null, 'Preserve every source route except the retired cosmetic range.');
   for (const page of activePackage) {
-    if (!routes.has(page.clean)) add('package-route-missing', page.clean, 'Approved package route missing from release.');
+    const moved = consolidation.redirects[page.clean];
+    if (moved) {
+      const [hub,id]=moved.split('#');
+      if (routes.has(page.clean) || !routes.get(hub)?.indexable ||
+          !config.redirects.some(rule=>rule.source===page.clean && rule.destination===moved && rule.statusCode===301) ||
+          !fs.readFileSync(path.join(out,'__pure_design/pages',hub.slice(1),'index.html'),'utf8').includes('id="'+id+'"')) {
+        add('chapter-missing',page.clean,'Missing permanent redirect or archived article.');
+      }
+    } else if (!routes.has(page.clean)) add('package-route-missing', page.clean, 'Approved package route missing from release.');
     if (!fs.existsSync(path.join(root, 'redesign/package/site', page.clean.slice(1), 'index.html'))) add('package-source-missing', page.clean, 'Approved source HTML is absent from the package.');
   }
   for (const route of retiredRoutes) {
@@ -329,7 +338,7 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
       for (const report of reportData.reports) {
         const card = document.getElementById('report-' + report.id);
         if (!card) { add('supplier-report-missing', row.url, 'Missing current supplier reference: ' + report.id); continue; }
-        if (!/Fulfilled-lot match\s*Not confirmed/.test(card.textContent)) add('supplier-lot-claim', row.url, 'The fulfilled-lot limitation is missing for ' + report.id + '.');
+        if (card.querySelectorAll('.labs-chip').length!==1 || !['Supplier report','Sample reference'].includes(card.querySelector('.labs-chip').textContent) || !document.getElementById('report-scope')?.textContent.includes('submitted sample')) add('supplier-lot-claim', row.url, 'The fulfilled-lot limitation is missing for ' + report.id + '.');
         if (report.document_type === 'images') {
           const sheets = [...card.querySelectorAll('.coa-image-sheets img')].map(img => img.getAttribute('src'));
           if (JSON.stringify(sheets) !== JSON.stringify(report.document_pages) ||
@@ -458,10 +467,24 @@ function verifyRelease({root = path.resolve(__dirname, '..'), checkGit = false} 
       if (!item) { add('rss-guide-missing', guide.route, 'One of the 12 current guides is absent from RSS.'); continue; }
       if (item.querySelector('title')?.textContent !== guide.title || item.querySelector('description')?.textContent !== guide.description || !Number.isFinite(Date.parse(item.querySelector('pubDate')?.textContent))) add('rss-original-metadata', guide.route, 'The original guide title, description or publication date was not retained.');
     }
-    for (const row of rows.filter(row => row.indexable && row.url.startsWith('/research-documentation/'))) if (!itemMap.has(ORIGIN + row.url)) add('rss-new-guide-missing', row.url, 'Published resource guide is absent from RSS.');
+    const expectedLinks = new Map(rows.filter(row => row.indexable && row.url.startsWith('/research-documentation/'))
+      .map(row => [ORIGIN + row.url, ORIGIN + row.url]));
+    for (const [route, target] of Object.entries(consolidation.redirects)) expectedLinks.set(ORIGIN + target, ORIGIN + route);
+    for (const [link, guid] of expectedLinks) {
+      if (!itemMap.has(link)) add('rss-new-guide-missing', asRoute(guid), 'Published guide or archived chapter is absent from RSS.');
+    }
     for (const [url, item] of itemMap) {
-      if (!expectedSitemap.includes(url)) add('rss-noncanonical', asRoute(url), 'RSS item is not an indexable canonical guide: ' + url);
-      if (!item.querySelector('title')?.textContent || !item.querySelector('description')?.textContent || item.querySelector('guid')?.textContent !== url) add('rss-item', asRoute(url), 'RSS item title, description or permalink is invalid.');
+      const identity = item.querySelector('guid');
+      const guid = identity?.textContent;
+      const [page, anchor] = (url || '').split('#');
+      if (!expectedSitemap.includes(page) || expectedLinks.get(url) !== guid || consolidation.destination(guid) !== url ||
+          (anchor && !pages.get(asRoute(page))?.ids.has(anchor))) {
+        add('rss-noncanonical', asRoute(url), 'RSS must point to the canonical guide or its exact chapter: ' + url);
+      }
+      if (!item.querySelector('title')?.textContent || !item.querySelector('description')?.textContent ||
+          !guid || identity.getAttribute('isPermaLink') !== String(guid === url)) {
+        add('rss-item', asRoute(url), 'RSS item title, description or permalink is invalid.');
+      }
     }
     if (manifest.rssItems !== items.length) add('rss-count', null, 'RSS item count differs from the release manifest.');
     dom.window.close();

@@ -31,7 +31,7 @@ test('English and French national guides state the current CAD threshold and eli
     const dom = page(route); apply(dom, route);
     const text = dom.window.document.querySelector('main').textContent;
     assert.doesNotMatch(text, /preview catalog|catalogue de démonstration|dollars américains/);
-    assert.match(text, /149/);
+    assert.match(text, /150/);
     assert.match(text, route.startsWith('/fr/') ? /après rabais, avant l’utilisation de points ou de crédit/ : /after discounts, before points or store credit/);
     dom.window.close();
   }

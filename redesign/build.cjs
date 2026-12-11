@@ -112,7 +112,11 @@ function applyImageDimensions(doc,dimensions,artwork) {
   }
 }
 function pageRecord(route,doc,{indexable=true,canonical=route}={}) {
-  const lastModified = canonical === route && indexable ? scienceLastModified(doc, origin + canonical) : null;
+  // The Dec 10 edition changes public identity, shipping information and navigation
+  // throughout. This fixed revision never advances on a rebuild. Use the reviewed
+  // article revision first and keep separate publication and review dates intact.
+  const lastModified = canonical === route && indexable
+    ? scienceLastModified(doc, origin + canonical) || '2026-12-10' : null;
   return {...(lastModified ? {lastModified} : {}), url:route,canonical,title:doc.title,description:doc.querySelector('meta[name="description"]')?.content||'',heading:doc.querySelector('main h1')?.textContent.trim()||'',indexable:indexable&&canonical===route&&!/noindex/.test(doc.querySelector('meta[name="robots"]')?.content||''),language:doc.documentElement.lang||languageForRoute(route)};
 }
 function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
@@ -203,17 +207,21 @@ async function build() {
   const visual=JSON.parse(read(path.join(bundle,'site/assets/store.js')).match(/^const VISUAL = (.*);$/m)[1]);
   const routes=new Map(manifest.map(row=>[row.clean,row]));
   for(const route of nativeIndexed)if(!routes.has(route))routes.set(route,{clean:route,indexable:true,kind:'WebPage',lang:languageForRoute(route)});
-  for(const route of ['/my-account','/search'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:languageForRoute(route)});
+  for(const route of ['/my-account','/search','/start'])if(!routes.has(route))routes.set(route,{clean:route,indexable:false,kind:'WebPage',lang:languageForRoute(route)});
   routes.set(usGuide,{clean:usGuide,indexable:true,kind:'WebPage',lang:'en-US'});
   for (const product of context.catalog) {
     const ca = marketPath(product.id,'CAD');
     routes.set(ca,{clean:ca,indexable:true,kind:'Product',lang:'en-CA'});
   }
+  const {installSocialEntry,shortRedirects}=require('./integration/social-entry.cjs');
+  const guides=require('./integration/guide-consolidation.cjs');
+  const archive=new Map();
+  for(const hub of guides.hubs)routes.set(hub.route,{clean:hub.route,indexable:true,kind:'CollectionPage',lang:'en-US'});
   const routeSet=new Set(routes.keys());
   const eligibleRoutes = new Set();
   for (const [route, row] of routes) {
     const operational = protectedPage(route) && nativeDocuments.has(route);
-    if (route !== '/bulk-orders' && row.indexable !== false &&
+    if (!guides.redirects[route] && route !== '/bulk-orders' && row.indexable !== false &&
         (!operational || route === '/volume-pricing' || nativeIndexed.includes(route))) eligibleRoutes.add(route);
   }
   // Keep the existing consent, event scrubbing and first-party analytics implementation.
@@ -237,12 +245,18 @@ async function build() {
   for(const file of ['glass-loop.mp4','glass-still.webp',...Array.from({length:5},(_,i)=>['area-'+(i+1)+'.mp4','area-'+(i+1)+'.webp']).flat()]){
     fs.copyFileSync(path.join(__dirname,'media',file),path.join(assetDir,file));
   }
+  const portrait=path.join(__dirname,'media/founder.webp');
+  if(fs.existsSync(portrait)) fs.copyFileSync(portrait,path.join(assetDir,'founder.webp'));
+  // Serve the same locked browser SDK as our server dependency on public native pages.
+  // Preserve its position in the script chain and leave private payment clients alone.
+  const supabaseBrowser = '/assets/vendor/supabase.js';
+  write(path.join(out, supabaseBrowser), fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   const imageCandidates=await publishResponsiveMedia({out,assetDir,artwork,visual});
   const assets={};
   // Fingerprint the related styles as one resource. Native pages can be rebuilt
   // from an earlier release and must never accumulate stale stylesheet links.
   const client=path.join(__dirname,'client');
-  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css','parity.css'];
+  const layers=['detail-refinement.css','reading-refinement.css','home-refinement.css','parity.css','labs.css'];
   for(const file of fs.readdirSync(client)){
     if(!/\.(css|js)$/.test(file) || layers.includes(file))continue;
     const inputs=file==='ambient-motion.css'?[file,...layers]:[file];
@@ -292,6 +306,7 @@ async function build() {
       if(route==='/')prepareFeatured(document,context);
       transformCommerce({document,route:sourceRoute,nativeDocument:native,context});
       editorial.transformEditorial({document,route,nativeDocument:native,root,manifest,nativeDocuments});
+      guides.renderHub(document,route,archive);
       if(route==='/')updateHome(document,visual);
       prepareCatalog(document,route);
       const needsStore=route==='/search'||!!document.querySelector('[data-shop-card],[data-detail-product],#report-results');
@@ -311,6 +326,7 @@ async function build() {
       if (route === '/') refineHome(document,context);
       refineReading(document,route);
       refineDetail(document,sourceRoute,native);
+      require('./integration/comparisons.cjs').enhanceReading(document,route,context);
     }
     if(operational)transformNativePresentation({document,route});
     if(route==='/search'||document.querySelector('[data-product-rating],[data-product-reviews]')){
@@ -331,7 +347,16 @@ async function build() {
       const file=node.getAttribute(attribute).split('?')[0];
       if(versions.has(file))node.setAttribute(attribute,file+'?v='+versions.get(file));
     }
+    installSocialEntry(document, route, context, assets, imageCandidates);
     if(!operational)cleanLinks(document,aliases,routeSet);
+    // Keep valid fragments and attribution when linking to the primary collection.
+    for (const anchor of document.querySelectorAll('a[href]')) {
+      const href = anchor.getAttribute('href');
+      if (href.startsWith('#')) continue;
+      const url = new URL(href,origin);
+      const preferred = editorial.canonicalOverrides[url.pathname];
+      if (url.origin === origin && preferred) anchor.setAttribute('href', preferred+url.search+url.hash);
+    }
     // Archived pages and native templates can contain older absolute or preview links.
     for(const link of document.querySelectorAll('a[href]')){
       const url=new URL(link.getAttribute('href'),origin);
@@ -354,6 +379,9 @@ async function build() {
     const eligible=eligibleRoutes.has(route);
     setMeta(document,'robots',eligible?'index,follow,max-image-preview:large':'noindex,follow');
     setMeta(document,'og:url',origin+canonical);
+    const {applyBrand} = require('./integration/labs.cjs');
+    applyBrand(document, route);
+    setMeta(document,'og:site_name','PURE Labs');
     const finalDescription=(document.querySelector('meta[name="description"]')?.content||(/^\/(?:checkout|account|my-account)$/.test(route)?'Manage your PURE account, orders, delivery details and checkout.':'')).replace(/\bUSD (?:unit )?prices?\b/g,'current prices');
     for(const key of ['description','og:description','twitter:description'])setMeta(document,key,finalDescription);
     for(const key of ['og:title','twitter:title'])setMeta(document,key,document.title);
@@ -383,11 +411,16 @@ async function build() {
       }
       for(const node of nodes){
         const types=[node['@type']].flat();
-        if(types.includes('WebSite')) node.inLanguage=['en-US','en-CA','fr-CA'];
+        if (types.includes('Organization') && node['@id']===origin+'/#organization') node.name='PURE Labs';
+        if(types.includes('WebSite')) {
+          node.inLanguage=['en-US','en-CA','fr-CA'];
+          node.name='PURE Labs';
+          node.alternateName=['PURE',new URL(origin).hostname];
+        }
         else if(types.some(type => ['WebPage','ItemPage','AboutPage','ContactPage','CollectionPage','Article','FAQPage','TechArticle','MedicalWebPage'].includes(type)) || Object.hasOwn(node,'inLanguage')) node.inLanguage=document.documentElement.lang;
         if(types.some(type=>['WebPage','CollectionPage','Article','FAQPage'].includes(type))&&(node.url===origin+route||String(node['@id']||'').startsWith(origin+route+'#'))){
           node.description=finalDescription;
-          if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE$/,'');
+          if(node.name)node.name=document.title.replace(/\s*[|—]\s*PURE(?: Labs)?$/,'');
           if(node.headline&&document.querySelector('main h1'))node.headline=document.querySelector('main h1').textContent.trim();
           if(node.url)node.url=origin+canonical;
           if(node['@id'])node['@id']=node['@id'].replace(origin+route,origin+canonical);
@@ -403,6 +436,7 @@ async function build() {
     }
     if(route==='/search')document.head.querySelectorAll('script[type="application/ld+json"]').forEach(node=>node.remove());
     if(eligible){const node=document.createElement('script');node.src='/marketing-analytics.js';node.defer=true;if(![...document.scripts].some(s=>s.getAttribute('src')==='/marketing-analytics.js'))document.head.append(node);}
+    require('./integration/buy-box.cjs').enhanceCommerce(document,route,context);
     if(!document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')){const rss=document.createElement('link');rss.rel='alternate';rss.type='application/rss+xml';rss.title='PURE research guides';rss.href='/research-guides.xml';document.head.append(rss);}
     const localized = [...document.head.querySelectorAll('link[rel~="alternate"][hreflang]')];
     if (eligible && localized.length) alternatives.set(route, localized.map(link => ({language: link.hreflang, href: link.getAttribute('href')})));
@@ -410,7 +444,21 @@ async function build() {
       const tools=document.querySelector('.pure-footer-tools');
       if(tools && !tools.querySelector('[data-currency-select]'))tools.insertAdjacentHTML('beforeend','<label class="pure-currency-control" hidden>Display currency <select data-currency-select aria-label="Display currency"><option value="auto">Automatic</option><option value="USD">USD</option><option value="CAD">CAD</option></select></label>');
     }
+    guides.rewriteLinks(document);
+    if(guides.redirects[route]) {
+      const citations=[...document.querySelectorAll('script[type="application/ld+json"]')].flatMap(script=>
+        (JSON.parse(script.textContent)['@graph']||[]).flatMap(node=>node.citation||[]));
+      archive.set(route,{...pageRecord(route,document),html:document.querySelector('main').innerHTML,citations});
+      fs.rmSync(path.join(out,namespace.slice(1),'pages',route.slice(1),'index.html'),{force:true});
+      dom.window.close();
+      continue;
+    }
     // Only the public document delivery changes. Private native flows keep their dedicated clients.
+    if (operational && eligible) {
+      for (const sdk of document.querySelectorAll('script[src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"]')) {
+        sdk.src = supabaseBrowser;
+      }
+    }
     if (!operational || eligible) await publisher.publish(document);
     if(regional) {
       for (const [i,variant] of regional.variants.entries()){
@@ -433,11 +481,8 @@ async function build() {
   write(path.join(out,'llms.txt'), publicResourceIndex(canonicalRecords, origin));
   const searchIndex=canonicalRecords.filter(row=>!row.url.startsWith('/ca/product/')).map(row=>({url:row.url,title:row.heading||row.title.replace(/\s*\|\s*PURE$/,''),description:row.description,type:(row.url.startsWith('/product/') || row.url.startsWith('/assortment/'))?'Product':row.url.startsWith('/research-tools')?'Calculator':row.url==='/research-glossary'?'Glossary':row.url.startsWith('/research-documentation/')?'Guide':row.url.startsWith('/shop')||row.url.startsWith('/collections')?'Collection':'Page',keywords:row.url.replaceAll('/',' ').replaceAll('-',' ')}));
   write(path.join(assetDir,'search-index.json'),JSON.stringify(searchIndex)+'\n');
-  const existingRss=read(path.join(out,'research-guides.xml'));
-  const existingItems=[...existingRss.matchAll(/<item>[\s\S]*?<\/item>/g)].map(match=>match[0]);const rssLinks=new Set(existingItems.map(item=>item.match(/<link>([^<]+)<\/link>/)?.[1]));
-  const newArticles=canonicalRecords.filter(row=>row.url.startsWith('/research-documentation/')&&!rssLinks.has(origin+row.url));
-  const extraItems=newArticles.map(row=>`<item><title>${xml(row.heading||row.title)}</title><link>${origin+row.url}</link><guid isPermaLink="true">${origin+row.url}</guid><description>${xml(row.description)}</description></item>`);
-  write(path.join(out,'research-guides.xml'),existingRss.replace('</channel>',extraItems.join('\n')+'\n</channel>'));
+  const feed = guides.researchFeed(read(path.join(out,'research-guides.xml')), [...canonicalRecords,...archive.values()]);
+  write(path.join(out,'research-guides.xml'),feed.xml);
   const knownSource=new Set((baseConfig.redirects||[]).map(rule=>rule.source));
   const aliasRules=Object.entries(aliases).map(([from,to])=>[from,to==='/bulk-orders'?'/volume-pricing':to]).filter(([from,to])=>from!==to&&!routeSet.has(from)&&routeSet.has(to)&&!knownSource.has(from)&&!nativeFile(from)).map(([source,destination])=>({source,destination,statusCode:301}));
   const publicGroups=new Map();for(const row of records.filter(row=>row.owner==='integrated'&&row.url!=='/')){const slash=row.url.lastIndexOf('/');const parent=row.url.slice(0,slash);if(!publicGroups.has(parent))publicGroups.set(parent,[]);publicGroups.get(parent).push(row.url.slice(slash+1));}
@@ -453,11 +498,17 @@ async function build() {
   // Static delivery negotiates Brotli/gzip at the CDN; the digest covers decoded bytes.
   headers.push({source:deliveryPrefix+':name([a-zA-Z0-9_-]+\\.[a-f0-9]{16}\\.(?:css|js))',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'},{key:'Vary',value:'Accept-Encoding'}]});
   for(const key of ['q','query','search','sort','category','product','size','topic','tag','filter'])headers.push({source:'/:path*',has:[{type:'query',key}],headers:[{key:'X-Robots-Tag',value:'noindex, follow'}]});
-  const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...canonicalRedirects,...aliasRules],headers};
+  const moved=Object.entries(guides.redirects).map(([source,destination])=>({source,destination,statusCode:301}));
+  for (const hub of guides.hubs) {
+    const source='/research-documentation/:page('+hub.slugs.join('|')+')';
+    for(const suffix of ['/', '.html'])moved.push({source:source+suffix,destination:hub.route+'#:page',statusCode:301});
+  }
+  for(const rule of aliasRules)rule.destination=guides.destination(rule.destination);
+  const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...shortRedirects(context.catalog),...moved,...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
   publishHomepage();
   require('./preview-review.cjs')(out);
-  const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:existingItems.length+extraItems.length,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
+  const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:feed.count,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
   write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
   for(const dom of nativeDoms)dom.window.close();
   console.log(JSON.stringify({preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:report.rssItems,aliases:aliasRules.length}));

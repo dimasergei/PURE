@@ -105,10 +105,10 @@ async function thresholdChecks() {
   const {orderThresholds} = load('./lib/order-thresholds');
   const boundary = center => [center - 1, center, center + 1];
   const legacy = config.free_shipping_threshold_cents;
-  const threshold = [{mode: 'legacy USD helper without signed shipping context', currency: 'USD', threshold: legacy,
+  const threshold = [{mode: 'USD merchandise threshold helper', currency: 'USD', threshold: legacy,
     points: boundary(legacy).map(cents => [cents, orderThresholds(cents).freeShipping])}];
   const cad = config.free_shipping_threshold_cad_cents;
-  const usd = Math.ceil((cad * 1000000 - 500000) / signed.fx_ppm);
+  const usd = config.free_shipping_threshold_cents;
   for (const [currency, minimum] of [['USD', usd], ['CAD', cad]]) {
     const points = boundary(minimum).map(cents => {
       const quote = shipping.policy({subtotal_cents: cents + 700, discount_cents: 700}, currency, signed);

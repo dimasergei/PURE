@@ -66,9 +66,9 @@ test('storefront and account shells publish an accessible USD/CAD currency selec
    assert.equal(select.getAttribute('aria-label'),'Display currency');
    assert.deepEqual([...select.options].map(option=>option.value),['auto','USD','CAD']);
    assert.ok(d.querySelector('a[href="/shop"]'));
-   assert.equal(d.querySelector('[data-free-shipping-currency]').dataset.freeShippingCurrency,'CAD');
+   assert.equal(d.querySelector('[data-free-shipping-currency]').dataset.freeShippingCurrency,'USD');
    const banner=d.querySelector('.pure-shipping-slide');
-   assert.equal(banner.querySelector('.pure-offer-free').textContent,'USD $104.65+');
+   assert.equal(banner.querySelector('.pure-offer-free').textContent,'USD $100+');
   }finally{dom.window.close();}
  }
 });

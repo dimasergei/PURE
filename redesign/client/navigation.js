@@ -38,7 +38,7 @@
   }
 
   function refreshHeader() { header.classList.toggle('is-scrolled', (window.scrollY || 0) > 20); }
-  refreshHeader();
+  window.addEventListener('pageshow', refreshHeader);
   window.addEventListener('scroll', refreshHeader, {passive: true});
 
   function closeSubmenus() {
