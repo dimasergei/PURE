@@ -8,8 +8,11 @@ test('navigation cleanup preserves search/cart controls and source disclosures',
  const d=dom.window.document;applySitePolish(d,'/shipping-policy');
  assert.ok(d.querySelector('.ap-header-main').firstElementChild.matches('.ap-brand'));
  assert.equal(d.querySelectorAll('#ap-nav > a').length,5);
+  assert.deepEqual([...d.querySelectorAll('#ap-nav > a')].map(a=>[a.getAttribute('href'),a.firstChild.textContent.trim()]),mobileLinks.slice(0,5));
+  assert.deepEqual([...d.querySelectorAll('#ap-nav .pure-nav-new')].map(b=>b.parentElement.getAttribute('href')),['/subscribe-and-save','/volume-pricing']);
+  assert.equal(d.querySelector('#ap-nav .pure-site-nav-group,#ap-nav .pure-site-sub-toggle,#ap-nav [data-saving]'),null);
  assert.ok(d.querySelector('.ap-menu-toggle'));
- assert.deepEqual([...d.querySelectorAll('#ap-mobile-menu nav a')].map(a=>[a.getAttribute('href'),a.textContent]),mobileLinks);
+ assert.deepEqual([...d.querySelectorAll('#ap-mobile-menu nav a')].map(a=>[a.getAttribute('href'),a.firstChild?.textContent?.trim()]),mobileLinks);
  assert.ok(d.querySelector('[data-action="cart"]'));
  assert.match(d.querySelector('main').textContent,/Shipping origin: Canada/);
  assert.equal(d.querySelector('footer a[href="/locations"]'),null);
@@ -39,8 +42,13 @@ test('all emitted release pages use the shared palette and compact mobile naviga
     const toggle=header.querySelector('.pure-simple-menu-toggle'),sheet=header.querySelector('dialog.pure-simple-menu');
     assert.ok(toggle&&sheet,row.url);
     assert.equal(toggle.getAttribute('aria-controls'),sheet.id,row.url);
-    assert.deepEqual([...sheet.querySelectorAll('nav a')].map(a=>[a.getAttribute('href'),a.textContent]),mobileLinks,row.url);
+    assert.deepEqual([...sheet.querySelectorAll('nav a')].map(a=>[a.getAttribute('href'),a.firstChild?.textContent?.trim()]),mobileLinks,row.url);
     assert.ok(header.querySelector('#pure-site-nav,#ap-nav'),row.url);
+     const mainNav=header.querySelector('#pure-site-nav,#ap-nav');
+     assert.deepEqual([...mainNav.children].map(a=>[a.getAttribute('href'),a.firstChild?.textContent?.trim()]),mobileLinks.slice(0,5),row.url+' five direct links');
+     assert.equal(mainNav.querySelector('.pure-site-nav-group,.pure-site-sub-toggle,.pure-site-submenu,[data-saving]'),null,row.url+' no desktop dropdown or old discount');
+     assert.deepEqual([...mainNav.querySelectorAll('.pure-nav-new')].map(b=>b.parentElement.getAttribute('href')),['/subscribe-and-save','/volume-pricing'],row.url+' two violet NEW labels');
+     assert.deepEqual([...sheet.querySelectorAll('.pure-nav-new')].map(b=>b.parentElement.getAttribute('href')),['/subscribe-and-save','/volume-pricing'],row.url+' two mobile NEW labels');
     assert.equal(header.querySelector('.pure-site-header-row,.ap-header-main').firstElementChild.matches('.pure-site-brand,.ap-brand'),true,row.url);
     assert.equal(header.querySelector('.pure-brand-subline')?.textContent,'LABS',row.url);
     assert.equal(header.querySelector('.ap-brand .ap-mark,.pure-site-brand .pure-site-mark,.pure-simple-menu-brand .ap-mark,.pure-simple-menu-brand .pure-site-mark'),null,row.url+' wordmark only');

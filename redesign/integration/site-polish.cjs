@@ -40,22 +40,24 @@ function headerPolish(document,route) {
   header.querySelector('.pure-site-shop-all')?.remove();
   const nav=header.querySelector('#pure-site-nav,#ap-nav');
   if(!nav)continue;
-  const old=[...nav.children];
-  const next=[];
-  for(const [href,label] of labels){
-   let child=old.find(node=>pathOf((node.matches('a')?node:node.querySelector(':scope > a'))?.getAttribute('href'))===href);
-   if(!child){child=document.createElement('a');child.href=href;}
-   const a=child.matches('a')?child:child.querySelector(':scope > a');
-   a.textContent=label;
-   if(pathOf(a.getAttribute('href'))===route)a.setAttribute('aria-current','page');
-   else if(a.getAttribute('aria-current')==='page')a.removeAttribute('aria-current');
-   next.push(child);
-  }
+  // Never retain a legacy nav-group, disclosure arrow or 60% badge.
+  // Every route gets the same five direct links.
+  const next=labels.map(([href,label])=>{
+   const link=document.createElement('a');
+   link.href=href;
+   link.append(document.createTextNode(label));
+   if(href==='/subscribe-and-save'||href==='/volume-pricing'){
+    link.classList.add('pure-nav-featured');
+    link.setAttribute('aria-label',label+', new');
+    const badge=document.createElement('span');
+    badge.className='pure-nav-new';badge.textContent='NEW';badge.setAttribute('aria-hidden','true');
+    link.append(badge);
+   }
+   if(route===href)link.setAttribute('aria-current','page');
+   else if(href==='/shop' && /^\/(?:shop(?:\/|$)|product\/|collections\/|skin-research(?:\/|$))/.test(route))link.setAttribute('aria-current','location');
+   return link;
+  });
   nav.replaceChildren(...next);
-  const resource=nav.querySelector('#pure-site-resource-menu .pure-site-mega-grid > div');
-  if(resource&&!resource.querySelector('a[href="/contact"]')){
-   const contact=document.createElement('a');contact.href='/contact';contact.textContent='Contact';resource.append(contact);
-  }
   const native=nav.id==='ap-nav',id=native?'ap-mobile-menu':'pure-site-mobile-menu';
   const toggle=document.createElement('button');
   toggle.type='button';
@@ -78,6 +80,11 @@ function headerPolish(document,route) {
   mobileLinks.forEach(([href,label],i)=>{
    const link=document.createElement('a');link.href=href;link.textContent=label;
    if(i>=5)link.className='pure-simple-menu-secondary';
+   if(href==='/subscribe-and-save'||href==='/volume-pricing'){
+    link.classList.add('pure-nav-featured');link.setAttribute('aria-label',label+', new');
+    const badge=document.createElement('span');badge.className='pure-nav-new';
+    badge.textContent='NEW';badge.setAttribute('aria-hidden','true');link.append(badge);
+   }
    if(href===route)link.setAttribute('aria-current','page');
    menu.append(link);
   });

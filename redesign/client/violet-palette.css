@@ -777,3 +777,25 @@ html[data-pure-ui] .shop-related .related-grid{gap:12px!important}
  html[data-pure-ui] .shop-related .related-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 }
+
+/* Unified five-link PURE navigation. NEW is a label, not a discount claim. */
+@media screen {
+ html[data-pure-ui] body header[data-pure-navigation] :is(#pure-site-nav,#ap-nav)>a.pure-nav-featured {
+  gap:6px!important;
+ }
+ html[data-pure-ui] body .pure-nav-new {
+  display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;
+  padding:4px 7px;border:1px solid #a78bfa;border-radius:999px;
+  background:var(--pure-violet,#7c3aed)!important;color:#fff!important;
+  box-shadow:0 0 9px var(--pure-violet-glow,rgba(124,58,237,.26));
+  font:750 9px/1 Archivo,Arial,sans-serif!important;letter-spacing:.07em!important;
+  text-transform:uppercase!important;white-space:nowrap;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a.pure-nav-featured {gap:12px!important}
+ html[data-pure-ui] body .pure-simple-menu .pure-nav-new {font-size:10px!important;padding:5px 9px}
+ @media(max-width:1199px) and (min-width:1100px){
+  html[data-pure-ui] body header[data-pure-navigation] :is(#pure-site-nav,#ap-nav){gap:8px!important}
+  html[data-pure-ui] body header[data-pure-navigation] :is(#pure-site-nav,#ap-nav)>a{font-size:12px!important;padding-inline:3px!important}
+ }
+ @media(prefers-reduced-motion:reduce){html[data-pure-ui] body .pure-nav-new{box-shadow:none}}
+}

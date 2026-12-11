@@ -59,14 +59,10 @@ function header(route, mainId = 'view') {
     <div class="pure-site-container pure-site-header-row">${brand}
       <button class="pure-site-icon pure-site-menu-toggle" type="button" aria-controls="pure-site-mobile-menu" aria-haspopup="dialog" aria-expanded="false" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <nav id="pure-site-nav" class="pure-site-nav" aria-label="Main navigation">
-        <div class="pure-site-nav-group"><a href="/shop"${current('/shop')}>Shop</a><button type="button" class="pure-site-sub-toggle" aria-label="Show shop collections" aria-controls="pure-site-shop-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
-          <div class="pure-site-submenu" id="pure-site-shop-menu" hidden>${shopMenu()}</div></div>
-        <a href="/shop/research-peptides"${current('/shop/research-peptides')}>Research Peptides</a>
-        <a class="pure-pricing-link" data-saving="60%" aria-label="Volume Pricing, up to 60% off the bulk list" href="/volume-pricing"${current('/volume-pricing')}>Volume Pricing</a>
-        <a href="/coas"${current('/coas')}>Lab Results</a>
-        <div class="pure-site-nav-group"><a href="/research-documentation"${current('/research-documentation')}>Resources</a><button type="button" class="pure-site-sub-toggle" aria-label="Show learning resources" aria-controls="pure-site-resource-menu" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m2.5 4.25 3.5 3.5 3.5-3.5"/></svg></button>
-          <div class="pure-site-submenu" id="pure-site-resource-menu" hidden>${resourceMenu()}</div></div>
-        <a href="/faq"${current('/faq')}>FAQ</a>
+        <a href="/shop"${current('/shop')}>Research Compounds</a>
+        <a class="pure-nav-featured" href="/subscribe-and-save"${current('/subscribe-and-save')} aria-label="Research Panels, new">Research Panels<span class="pure-nav-new" aria-hidden="true">NEW</span></a>
+        <a class="pure-nav-featured" href="/volume-pricing"${current('/volume-pricing')} aria-label="Volume Pricing, new">Volume Pricing<span class="pure-nav-new" aria-hidden="true">NEW</span></a>
+        <a href="/coas"${current('/coas')}>COAs</a>
         <a href="/contact"${current('/contact')}>Contact</a>
       </nav>
       ${shopSheet('pure-site-mobile-menu')}
