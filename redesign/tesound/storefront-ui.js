@@ -64,7 +64,7 @@
     });
     shot.toggleAttribute('data-active-image', index === 0);
     shot.src = image.getAttribute('src');
-    shot.alt = index === 0 ? image.alt : ['','Obsidian vial still life','PURE presentation case'][index];
+    shot.alt = image.alt;
   }
   images.forEach((button, i) => button.addEventListener('click', () => selectShot(i)));
   document.addEventListener('tesound:selection', () => selectShot(0));
@@ -143,7 +143,8 @@
   document.addEventListener('visibilitychange',updateWave);
   document.fonts?.ready.then(positionPill);
 
-  const buy = find('#buy'), hero = find('#top'), bar = find('.ts2bag .sbar');
+  const bar = find('.ts2bag .sbar');
+  const barExclusions = ['#top', '#silence', '#buy', '#order', '#footer'].map(find);
   const words = all('.ts2stmt .w');
   const statement = find('.ts2stmt .big');
   let scheduled = false;
@@ -151,8 +152,10 @@
     scheduled = false;
     nav.classList.toggle('scrolled', window.scrollY > 12);
     const viewport = window.innerHeight;
-    const box = buy.getBoundingClientRect();
-    const showBar = hero.getBoundingClientRect().bottom<=0 && (box.bottom<=0 || box.top>=viewport);
+    const showBar = !barExclusions.some(section => {
+      const {top, bottom} = section.getBoundingClientRect();
+      return bottom > 0 && top < viewport - 80;
+    });
     bar.classList.toggle('on', showBar);
     bar.inert = !showBar; bar.toggleAttribute('inert', !showBar);
     bar.setAttribute('aria-hidden', String(!showBar));

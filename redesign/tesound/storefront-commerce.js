@@ -17,10 +17,12 @@
   const gate = $('#ap-age-dialog');
   let id = 'retatrutide';
   let size = featured.get(id).sizes[0];
+  let heroSelection = {id, size};
   let quantity = 1;
   let busy = false;
   let returnFocus;
   const bag = $('[data-bag]');
+  const heroControls = $$('[data-hero-code]');
   const sizeLabel = value => value.replace(/(\d)(mg|mcg|mL)/g, '$1 $2').replaceAll('/', ' / ');
   const imageFor = productId => '/tesound/media/' + productId + '.webp';
   const currency = () => locale?.effectiveCurrency || 'USD';
@@ -39,14 +41,31 @@
     if (showToast) store?.toast?.(message);
   }
   const ready = () => Boolean(store?.addItems && locale?.countryReady && gate);
-  const selected = () => store?.product(id)?.variants.find(variant => variant.size === size);
+  const variantFor = (productId, strength) => store?.product(productId)?.variants.find(variant => variant.size === strength);
+
+  function renderHero(variant) {
+    const {id: heroId, size: heroSize} = heroSelection;
+    const control = heroControls.find(button => button.dataset.productId === heroId);
+    const config = featured.get(heroId);
+    text('[data-hero-product-code]', control.dataset.heroCode);
+    text('[data-hero-finish]', config.finish);
+    text('[data-hero-price]', variant ? money(unitCents(variant.price)) : '—');
+    for (const image of $$('[data-hero-image]')) {
+      const active = image.dataset.heroImage === heroId;
+      image.classList.toggle('on', active);
+      image.setAttribute('aria-hidden', String(!active));
+      if (active) image.alt = control.getAttribute('aria-label') + ' · ' + sizeLabel(heroSize) + ' vial illustration';
+    }
+  }
 
   function renderSelection() {
     const config = featured.get(id);
     const product = store?.product(id);
-    const variant = selected();
+    const variant = variantFor(id, size);
+    const heroVariant = variantFor(heroSelection.id, heroSelection.size);
     for (const control of $$('[data-product-id]')) {
-      const on = control.dataset.productId === id;
+      const selectedId = control.hasAttribute('data-hero-code') ? heroSelection.id : id;
+      const on = control.dataset.productId === selectedId;
       if (control.getAttribute('role') === 'radio') {
         control.setAttribute('aria-checked', String(on));
         control.tabIndex = on ? 0 : -1;
@@ -78,11 +97,14 @@
     if (product) text('[data-product-name]', product.name);
     text('[data-product-size]', sizeLabel(size));
     text('[data-active-finish]', config.finish);
-    text('[data-product-price]', variant ? money(unitCents(variant.price)) : '—');
+    const cents = variant ? unitCents(variant.price) : null;
+    text('[data-product-price]', money(cents));
+    text('[data-add-price]', money(cents === null ? null : cents * quantity));
     for (const image of $$('[data-active-image]')) {
       if (image.getAttribute('src') !== imageFor(id)) image.src = imageFor(id);
       if (image.alt) image.alt = (product?.name || config.finish) + ' · ' + sizeLabel(size) + ' vial illustration';
     }
+    renderHero(heroVariant);
     for (const control of $$('[data-quantity]')) {
       if (control.tagName === 'INPUT') control.value = String(quantity);
       else control.textContent = String(quantity);
@@ -91,7 +113,8 @@
       control.disabled = Number(control.dataset.quantityChange) > 0 ? quantity >= 100 : quantity <= 1;
     }
     for (const control of $$('[data-add], [data-checkout-now]')) {
-      control.disabled = busy || !ready() || !variant || Boolean(variant.stock_status && variant.stock_status !== 'in_stock');
+      const actionVariant = control.hasAttribute('data-hero-add') ? heroVariant : variant;
+      control.disabled = busy || !ready() || !actionVariant || Boolean(actionVariant.stock_status && actionVariant.stock_status !== 'in_stock');
       control.setAttribute('aria-busy', String(busy));
     }
   }
@@ -199,6 +222,7 @@
     if (!config || !config.sizes.includes(strength)) return;
     id = productId;
     size = strength;
+    if (heroControls.some(control => control.dataset.productId === id)) heroSelection = {id, size};
     announce('');
     renderSelection();
     document.dispatchEvent(new CustomEvent('tesound:selection', {detail: {id, size, image: imageFor(id)}}));
@@ -208,7 +232,10 @@
     if (!target) return;
     if (target.hasAttribute('data-product-id')) {
       const next = target.dataset.productId;
-      if (featured.has(next)) select(next, id === next ? size : featured.get(next).sizes[0]);
+      const current = target.hasAttribute('data-hero-code') ? heroSelection : {id, size};
+      if (featured.has(next)) select(next, current.id === next ? current.size : featured.get(next).sizes[0]);
+    } else if (target.hasAttribute('data-hero-buy')) {
+      if (id !== heroSelection.id || size !== heroSelection.size) select(heroSelection.id, heroSelection.size);
     } else if (target.hasAttribute('data-strength')) select(id, target.dataset.strength);
     else if (target.hasAttribute('data-quantity-change')) {
       quantity = Math.min(100, Math.max(1, quantity + Number(target.dataset.quantityChange)));
@@ -219,7 +246,9 @@
       event.preventDefault();
       if (busy || target.disabled) return;
       busy = true;
-      const selection = {id, size, qty: quantity};
+      const selection = target.hasAttribute('data-hero-add')
+        ? {...heroSelection, qty: 1}
+        : {id, size, qty: target.hasAttribute('data-quick-add') ? 1 : quantity};
       try {
         renderSelection();
         if (!ready()) throw Error('The store is loading. Refresh the page and try again.');

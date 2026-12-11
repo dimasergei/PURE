@@ -30,6 +30,12 @@ test('both published root paths serve an indexable 14-section homepage', t => {
   assert.deepEqual(visibleSections.map(node => sections.find(name => node.classList.contains(name))), sections);
   assert.equal(doc.querySelectorAll('h1').length, 1);
   assert.equal(doc.querySelector('h1').textContent.replace(/\s/g,'').toLowerCase(), 'purepeptides.nothingelse.');
+  const hero = doc.querySelector('.ts2hero');
+  assert.deepEqual([...hero.querySelectorAll('[data-product-id]')].map(el => [el.dataset.productId, el.dataset.heroCode]), [
+    ['retatrutide', 'RT3 / 01'], ['tirzepatide', 'TZ2 / 02'], ['ghk-cu', 'GHK-CU / 03'],
+  ]);
+  assert.deepEqual([...hero.querySelectorAll('[data-hero-image]')].map(el => el.dataset.heroImage), products.slice(0, 3));
+  assert.equal(hero.querySelector('[data-hero-image].on').dataset.heroImage, 'retatrutide');
   assert.equal(doc.querySelector('[rel="canonical"]').href, 'https://getpurelabs.com/');
   assert.doesNotMatch(doc.querySelector('meta[name="robots"]')?.content || '', /noindex/i);
   assert.doesNotMatch(doc.body.textContent, /Original TESOUND|Maya C\.|Camille R\.|Wireless headphones|editorial preview/i);
@@ -39,6 +45,9 @@ test('five featured products share the existing checkout and keep the published 
   const doc = homepage(t);
   const buy = doc.querySelector('.ts2buy');
   assert.deepEqual([...buy.querySelectorAll('[data-product-id]')].map(el => el.dataset.productId), products);
+  const thumbnails = [...buy.querySelectorAll('.thumbs img')];
+  assert.equal(new Set(thumbnails.map(image => image.getAttribute('src'))).size, thumbnails.length);
+  assert.ok(thumbnails.every(image => image.alt));
   for (const selector of ['[data-add]', '[data-checkout-now]', '[data-quantity]']) assert.ok(buy.querySelector(selector), selector);
   assert.equal(doc.querySelector('[data-checkout]').getAttribute('href'), '/checkout');
   for (const href of ['/my-account', '/track-order', '/coas', '/privacy-policy', '/terms-and-conditions', '/shipping-policy', '/refund-policy']) {
