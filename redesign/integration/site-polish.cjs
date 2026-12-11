@@ -7,20 +7,31 @@ const archivedGeography=route=>/^\/(?:local|locations|delivery|service-directory
 const origin='https://getpurelabs.com';
 function pathOf(href){try{const u=new URL(href,origin);return u.origin===origin?u.pathname.replace(/\/$/,'')||'/':'';}catch{return '';}}
 const labels=[['/shop','Products'],['/coas','Testing'],['/research-documentation','Resources'],['/shipping-policy','Shipping'],['/volume-pricing','Volume Pricing']];
+// Reuse the approved PURE mark; the compact LABS line is a brand treatment,
+// not a new identity. The menu points only to existing destinations.
+const mobileLinks=[['/shop','Research Compounds'],['/subscribe-and-save','Research Panels'],['/volume-pricing','Volume Pricing'],['/coas','COAs'],['/contact','Contact'],['/my-account','Account'],['/cart','Cart']];
+function stackBrand(brand){
+ if(!brand||brand.querySelector('.pure-brand-lockup'))return;
+ const wordmark=brand.querySelector('.pure-wordmark,img');
+ if(!wordmark)return;
+ const lockup=brand.ownerDocument.createElement('span');
+ lockup.className='pure-brand-lockup';
+ wordmark.replaceWith(lockup);lockup.append(wordmark);
+ const sub=brand.ownerDocument.createElement('small');sub.className='pure-brand-subline';sub.textContent='LABS';
+ lockup.append(sub);
+ for(const old of brand.querySelectorAll('.labs-wordmark,small:not(.pure-brand-subline)'))old.remove();
+ brand.setAttribute('aria-label','PURE Labs home');
+}
 function headerPolish(document,route) {
  const headers=[...document.querySelectorAll('header[data-pure-site-header],header.ap-header-compact')];
+ for(const sheet of document.querySelectorAll('#ap-mobile-menu,#pure-site-mobile-menu'))sheet.remove();
  for(const header of headers){
-  header.dataset.pureNavigation='centered-visible';
+  header.dataset.pureNavigation='compact-mobile';
   const row=header.querySelector('.pure-site-header-row,.ap-header-main');
   if(!row)continue;
   const brand=row.querySelector('.pure-site-brand,.ap-brand');
-  if(brand){
-   row.prepend(brand);
-   brand.querySelector('.labs-wordmark')?.remove();
-   brand.querySelector('small')?.remove();
-  }
+  if(brand){row.prepend(brand);stackBrand(brand);}
   for(const button of header.querySelectorAll('.pure-site-menu-toggle,.ap-menu-toggle,[aria-controls="pure-site-mobile-menu"],[aria-controls="ap-mobile-menu"]'))button.remove();
-  for(const sheet of header.querySelectorAll('dialog.pure-shop-sheet'))sheet.remove();
   header.querySelector('.pure-site-shop-all')?.remove();
   const nav=header.querySelector('#pure-site-nav,#ap-nav');
   if(!nav)continue;
@@ -36,16 +47,41 @@ function headerPolish(document,route) {
    next.push(child);
   }
   nav.replaceChildren(...next);
-  // Preserve access to the removed secondary top-level links via the
-  // existing Resources disclosure and footer, without a hamburger or drawer.
   const resource=nav.querySelector('#pure-site-resource-menu .pure-site-mega-grid > div');
   if(resource&&!resource.querySelector('a[href="/contact"]')){
    const contact=document.createElement('a');contact.href='/contact';contact.textContent='Contact';resource.append(contact);
   }
-  // The top-level categories and account/search/cart retain their existing
-  // handlers and destination URLs.
+  const native=nav.id==='ap-nav',id=native?'ap-mobile-menu':'pure-site-mobile-menu';
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className=(native?'ap-icon ap-menu-toggle':'pure-site-icon pure-site-menu-toggle')+' pure-simple-menu-toggle';
+  toggle.setAttribute('aria-controls',id);toggle.setAttribute('aria-haspopup','dialog');
+  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation');
+  toggle.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg>';
+  if(brand)brand.after(toggle);else row.prepend(toggle);
+  const sheet=document.createElement('dialog');sheet.id=id;sheet.className='pure-shop-sheet pure-simple-menu';
+  sheet.dataset.pureSimpleMenu='';sheet.setAttribute('aria-label','Navigation');
+  const head=document.createElement('div');head.className='pure-shop-sheet-head';
+  const close=document.createElement('button');close.type='button';close.dataset.mobileMenuClose='';close.setAttribute('aria-label','Close navigation');close.autofocus=true;
+  close.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m5 5 14 14M5 19 19 5"/></svg>';
+  head.append(close);
+  const mark=document.createElement('div');mark.className='pure-simple-menu-brand';
+  mark.setAttribute('aria-hidden','true');mark.innerHTML=brand?.innerHTML||'<span class="pure-brand-lockup">PURE<small class="pure-brand-subline">LABS</small></span>';
+  head.append(mark);
+  const scroll=document.createElement('div');scroll.className='pure-shop-sheet-scroll';
+  const menu=document.createElement('nav');menu.className='pure-simple-menu-links';menu.setAttribute('aria-label','Mobile navigation');
+  mobileLinks.forEach(([href,label],i)=>{
+   const link=document.createElement('a');link.href=href;link.textContent=label;
+   if(i>=5)link.className='pure-simple-menu-secondary';
+   if(href===route)link.setAttribute('aria-current','page');
+   menu.append(link);
+  });
+  scroll.append(menu);sheet.append(head,scroll);header.append(sheet);
  }
- for(const sheet of document.querySelectorAll('#ap-mobile-menu,#pure-site-mobile-menu'))sheet.remove();
+ // The social landing intentionally has no site header. Match its brand
+ // treatment without changing its standalone content or destinations.
+ const standalone=document.querySelector('.start-brand');
+ if(standalone)stackBrand(standalone);
 }
 function geographicPolish(document,route){
  // Navigation and editorial discovery only; don't strip genuine location,
@@ -74,4 +110,4 @@ function applySitePolish(document,route){
  headerPolish(document,route);
  geographicPolish(document,route);
 }
-module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish};
+module.exports={applySitePolish,archivedGeography,headerPolish,geographicPolish,mobileLinks};

@@ -3,8 +3,7 @@
   const header = document.querySelector('[data-pure-site-header]');
   if (!header) return;
   const nav = document.getElementById('pure-site-nav');
-  // The published mobile-first nav is always visible; legacy archived pages
-  // may still supply the optional drawer toggle.
+  // Compact mobile navigation uses the existing accessible dialog controller.
   const search = document.getElementById('pure-site-search');
   const searchToggle = header.querySelector('[data-pure-search-toggle]');
   const query = document.getElementById('pure-site-query');

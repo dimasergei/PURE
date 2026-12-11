@@ -51,7 +51,7 @@ function assertIntegratedNavigation(page,file){
  const legacy = scripts.find(node => deliveryInputs(node, deliveryAssets).some(src => src.startsWith('/storefront-navigation.js')));
  if(legacy)w.eval(read('public-build'+new URL(legacy.src).pathname));
  w.eval(read('public-build'+new URL(source,'https://getpurelabs.com').pathname));
- assert.equal(header.querySelector('.pure-site-menu-toggle'),null,file+' no hamburger');
+ const menuToggle=header.querySelector('.pure-simple-menu-toggle');assert.ok(menuToggle,file+' compact mobile menu');
  const resourceToggle=header.querySelector('[aria-controls="pure-site-resource-menu"]');
  const resourceMenu=d.getElementById('pure-site-resource-menu');
  const shopToggle=header.querySelector('[aria-controls="pure-site-shop-menu"]');
@@ -60,7 +60,9 @@ function assertIntegratedNavigation(page,file){
  const searchToggle=header.querySelector('[data-pure-search-toggle]');
  const query=d.getElementById('pure-site-query');
  const escape=()=>d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
- assert.equal(d.querySelector('#pure-site-mobile-menu'),null,file+' no mobile navigation drawer');
+ const sheet=d.getElementById(menuToggle.getAttribute('aria-controls'));
+ assert.ok(sheet?.matches('.pure-simple-menu'));
+ assert.deepEqual([...sheet.querySelectorAll('nav a')].map(a=>a.textContent),['Research Compounds','Research Panels','Volume Pricing','COAs','Contact','Account','Cart']);
  assert.equal(resourceMenu.hidden,true,file);
  assert.equal(shopMenu.hidden,true,file);
  assert.equal(search.hidden,true,file);
@@ -146,9 +148,10 @@ for(const file of ['storefront-v2.html','account.html','shop.html','subscribe-an
  if(!menu&&!toggle){assert.ok(d.querySelector('#ap-nav'),file+' visible native nav');page.window.close();continue;}
  assert.equal(menu.open,false,file);
  assert.equal(toggle.getAttribute('aria-expanded'),'false',file);
- assert.deepEqual(labels(menu.querySelector('.pure-shop-sheet-grid')),categoryLabels,file);
+ if(menu.matches('.pure-simple-menu'))assert.deepEqual([...menu.querySelectorAll('nav a')].map(a=>a.textContent),['Research Compounds','Research Panels','Volume Pricing','COAs','Contact','Account','Cart']);
+ else assert.deepEqual(labels(menu.querySelector('.pure-shop-sheet-grid')),categoryLabels,file);
  assert.ok(menu.querySelector('a[href="/my-account"]'),file);
- assert.ok(menu.querySelector('a[href="/track-order"]'),file);
+ if(!menu.matches('.pure-simple-menu'))assert.ok(menu.querySelector('a[href="/track-order"]'),file);
  assert.equal(menu.querySelector('[data-currency-select]'),null,file);
  toggle.click();
  assert.equal(menu.open,true,file);
@@ -182,8 +185,9 @@ for(const file of ['index.html','__pure_design/pages/index.html']){
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;this.querySelector('[autofocus]').focus();};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.eval(read('public-build'+new URL(script.src).pathname));
-  assert.equal(header.querySelector('.ap-menu-toggle'),null,file+' no hamburger');
-  assert.equal(d.getElementById('ap-mobile-menu'),null,file+' no drawer');
+  assert.ok(header.querySelector('.pure-simple-menu-toggle'),file+' compact mobile menu');
+  const sheet=d.getElementById('ap-mobile-menu');assert.ok(sheet?.matches('.pure-simple-menu'));
+  assert.deepEqual([...sheet.querySelectorAll('nav a')].map(a=>a.textContent),['Research Compounds','Research Panels','Volume Pricing','COAs','Contact','Account','Cart']);
   assert.equal(header.querySelector('.ap-header-main').firstElementChild.matches('.ap-brand'),true,file+' left brand');
   for(const href of ['/my-account','/coas','/track-order']){
    assert.ok(d.querySelector('a[href="'+href+'"]'),file+' retains access to '+href);

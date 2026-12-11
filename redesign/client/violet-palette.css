@@ -217,3 +217,142 @@ html[data-pure-palette] body .pure-site-cart #cart-count {
   html[data-pure-ui] body header[data-pure-navigation] *,html[data-pure-ui] body .pure-review-entry{transition:none!important;animation:none!important}
  }
 }
+
+
+/* Mobile brand and compact, unobstructed shell. Preserve the existing PURE
+   wordmark art and make the navigation predictable at 320px and above. */
+@media screen {
+ html[data-pure-ui] .pure-brand-lockup {
+  display:inline-flex!important;flex-direction:column;align-items:flex-end;
+  justify-content:center;gap:2px;line-height:1!important;min-width:0;
+ }
+ html[data-pure-ui] .pure-brand-subline {
+  display:block!important;font:500 9px/1 Archivo,Arial,sans-serif!important;
+  letter-spacing:.18em!important;color:inherit!important;text-transform:uppercase;
+  padding:0!important;margin:0!important;
+ }
+ html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-brand,.ap-brand),
+ html[data-pure-ui] .pure-simple-menu-brand {
+  display:inline-flex!important;align-items:center;justify-content:center;gap:7px;
+ }
+ html[data-pure-ui] body header[data-pure-navigation] .pure-brand-lockup :is(img,.pure-wordmark),
+ html[data-pure-ui] .pure-simple-menu-brand .pure-brand-lockup :is(img,.pure-wordmark) {
+  width:86px!important;height:20px!important;max-width:none!important;object-fit:contain;
+ }
+ html[data-pure-ui] .pure-simple-menu-brand img {filter:brightness(0)!important}
+ html[data-pure-ui] body header[data-pure-navigation] .pure-simple-menu-toggle {display:none!important}
+ html[data-pure-ui] body .pure-simple-menu:not([open]){display:none!important}
+ html[data-pure-ui] body .pure-simple-menu[open] {
+  display:flex!important;flex-direction:column;position:fixed!important;
+  inset:0!important;width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;
+  max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:#fff!important;color:#111!important;box-shadow:none!important;
+  font-family:Archivo,Arial,sans-serif!important;overflow:hidden;
+ }
+ html[data-pure-ui] body .pure-simple-menu::backdrop {background:#0008}
+ html[data-pure-ui] body .pure-simple-menu .pure-shop-sheet-head{
+  position:relative!important;display:grid!important;grid-template-columns:44px 1fr 44px;
+  align-items:center;padding:max(12px,env(safe-area-inset-top)) 20px 12px!important;
+  background:#fff!important;color:#111!important;border:0!important;min-height:68px;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-shop-sheet-head button{
+  grid-column:1;grid-row:1;display:grid!important;place-items:center;width:44px;height:44px;
+  background:transparent!important;color:#111!important;border:0!important;border-radius:50%;
+  box-shadow:none!important;padding:0;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-brand{
+  grid-column:2;grid-row:1;justify-self:center;color:#111!important;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-shop-sheet-scroll{
+  flex:1;min-height:0;overflow:auto;padding:clamp(24px,6vw,44px) clamp(20px,6vw,32px) max(28px,env(safe-area-inset-bottom))!important;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links{
+  display:flex;flex-direction:column;align-items:stretch;gap:12px;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a{
+  display:flex!important;align-items:center;min-height:44px;padding:7px 0!important;
+  font:700 clamp(23px,6vw,30px)/1.22 Archivo,Arial,sans-serif!important;
+  letter-spacing:-.035em!important;color:#111!important;text-decoration:none!important;
+  border-radius:0!important;white-space:normal;overflow-wrap:anywhere;background:none!important;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a.pure-simple-menu-secondary{
+  font-size:17px!important;letter-spacing:0!important;font-weight:500!important;color:#595959!important;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a:nth-child(6){
+  border-top:1px solid #e2e2e2!important;padding-top:24px!important;margin-top:12px;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a:is(:focus-visible,[aria-current="page"]){
+  color:var(--pure-violet-deep)!important;
+ }
+ html[data-pure-ui] body .pure-simple-menu .pure-simple-menu-links>a:focus-visible{
+  outline:2px solid var(--pure-violet)!important;outline-offset:3px;
+ }
+ @media(max-width:1099px){
+  html[data-pure-ui] body header[data-pure-navigation]{
+   border:0!important;background:transparent!important;box-shadow:none!important;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-header-row,.ap-header-main){
+   grid-template-columns:44px minmax(0,1fr) 44px!important;grid-template-areas:"menu brand actions"!important;
+   min-height:62px!important;height:auto!important;padding:6px 12px!important;
+   width:calc(100% - 20px)!important;max-width:calc(100% - 20px)!important;
+   margin:8px auto!important;border:1px solid #dedede;border-radius:999px;
+   background:#fff;box-shadow:0 8px 25px #0000000e;gap:4px!important;
+   box-sizing:border-box;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-brand,.ap-brand){
+   justify-self:center!important;grid-area:brand;max-width:100%;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] .pure-simple-menu-toggle{
+   grid-area:menu;display:grid!important;place-items:center;justify-self:start;
+   width:44px!important;height:44px!important;margin:0!important;padding:10px!important;
+   background:transparent!important;box-shadow:none!important;border:0!important;color:#111!important;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.ap-header-start,#pure-site-nav,#ap-nav){
+   display:none!important;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-actions,.ap-header-actions){
+   grid-area:actions;justify-self:end!important;min-width:44px;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-actions,.ap-header-actions)>:not(.pure-site-cart):not([data-action="cart"]){
+   display:none!important;
+  }
+  html[data-pure-ui] body header[data-pure-navigation] :is(.pure-site-brand,.ap-brand) :is(.pure-site-mark,.ap-mark){
+   flex:none;
+  }
+ }
+ @media(min-width:1100px){
+  html[data-pure-ui] body header[data-pure-navigation] .pure-simple-menu-toggle{display:none!important}
+ }
+ /* A common surface language for informational content and forms. Do not
+    change report facts, pricing, selected variants, payment or order state. */
+ html[data-pure-ui] body :is(.pure-review-entry,.ed-box,.report-card,.ap-panel,.ae-panel,.account-card,.ap-contact-card){
+  border-radius:18px;box-shadow:0 3px 16px #00000008;overflow-wrap:anywhere;
+ }
+ html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box) {
+  border:1px solid #e0e0e0;background:#fff;
+ }
+ html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box) :is(h2,h3,h4){
+  margin-block-start:0;letter-spacing:-.025em;
+ }
+ html[data-pure-ui] body :is(.ap-panel,.ae-panel,.account-card,.report-card,.pure-review-entry) :is(input,textarea,select):not([type="radio"]):not([type="checkbox"]){
+  box-sizing:border-box;max-width:100%;min-width:0;border-radius:12px;
+ }
+ html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box) :is(a,summary):focus-visible{
+  outline-color:var(--pure-violet)!important;
+ }
+ html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box) :is(p,li){
+  line-height:1.55;overflow-wrap:anywhere;
+ }
+ html[data-pure-ui] body .pure-start .pure-brand-subline{font-size:9px}
+ @media(max-width:640px){
+  html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box){padding:16px;min-width:0}
+  html[data-pure-ui] body :is(.report-card,.pure-review-entry,.ed-box) :is(img,video){max-width:100%;height:auto}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  html[data-pure-ui] body .pure-simple-menu[open]{animation:pure-simple-enter .20s ease-out}
+  @keyframes pure-simple-enter{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+ }
+ @media(prefers-reduced-motion:reduce){
+  html[data-pure-ui] body .pure-simple-menu{animation:none!important}
+ }
+}

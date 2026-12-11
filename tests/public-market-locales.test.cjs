@@ -116,7 +116,7 @@ test('geographic marketing is archived and shipping-origin information stays acc
   const dom=new JSDOM(source(route),{url:origin+route});const doc=dom.window.document;
   try{
    assert.ok(doc.querySelector('header a[href="/shipping-policy"]'),route);
-   assert.equal(doc.querySelector('header .pure-site-menu-toggle,header .ap-menu-toggle'),null,route);
+   assert.ok(doc.querySelector('header .pure-simple-menu-toggle'),route);
    for(const link of doc.querySelectorAll('header a[href],footer a[href]')){
     const target=new URL(link.getAttribute('href'),origin);
     if(target.origin===origin)assert.equal(archivedGeography(target.pathname),false,route+' geographic marketing link');

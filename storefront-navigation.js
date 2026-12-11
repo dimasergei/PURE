@@ -89,7 +89,7 @@
    if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last.focus(); }
    else if (!event.shiftKey && document.activeElement===last) { event.preventDefault(); first.focus(); }
   });
-  const breakpoint=window.matchMedia?.(sheet.id==='ap-mobile-menu'?'(min-width:1191px)':'(min-width: 1100px)');
+  const breakpoint=window.matchMedia?.(sheet.hasAttribute('data-pure-simple-menu')?'(min-width:1100px)':sheet.id==='ap-mobile-menu'?'(min-width:1191px)':'(min-width: 1100px)');
   breakpoint?.addEventListener?.('change',event=>{
    if (!event.matches || !sheet.open) return;
    close(false);

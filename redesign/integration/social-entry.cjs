@@ -65,7 +65,7 @@ function renderStart(document, context, assets, candidates) {
     <ul class="start-compounds">${cards.join('')}</ul>
     <ul class="labs-trust" aria-label="Documentation and shipping">
       <li>Original lab reports for supplier samples</li>
-      <li>Shipping from Ontario to the US and Canada</li>
+      <li>See shipping policy for delivery information</li>
     </ul>
     <a class="start-cta" href="/shop">Shop the full catalog ${arrow}</a>
     <p class="start-notice">${notice}</p>
