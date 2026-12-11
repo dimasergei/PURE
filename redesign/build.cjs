@@ -8,6 +8,7 @@ const {JSDOM} = require('jsdom');
 const {publishResponsiveMedia,optimizeImages} = require('./integration/responsive-media.cjs');
 const {createPublicAssetPublisher, restoreDelivery, prefix:deliveryPrefix} = require('./integration/public-assets.cjs');
 const {usGuide, languageForRoute} = require('../lib/public-markets.cjs');
+const {profiles} = require('../config/business-profile.json');
 const {renderUSGuide, publishMarket} = require('./integration/market-publication.cjs');
 const {assetRoot, esc, installShell} = require('./integration/shell.cjs');
 const {polishReleaseCopy} = require('./integration/release-copy.cjs');
@@ -262,6 +263,20 @@ async function build() {
         const anchor=document.querySelector('footer a[href="'+href+'"]');
         if(!anchor)throw Error('Homepage destination missing: '+href);
         const marker=document.createElement('span');marker.id=id;marker.setAttribute('aria-hidden','true');anchor.before(marker);
+      }
+      // Keep the retained native footer aligned with the Organization.sameAs graph.
+      const connect=[...document.querySelectorAll('footer details')].find(section=>
+        section.querySelector('summary')?.textContent.trim()==='Connect');
+      const socialLinks=connect?.querySelector(':scope > div');
+      if(!socialLinks)throw Error('Native homepage Connect footer missing.');
+      for(const profile of profiles){
+        if([...socialLinks.querySelectorAll('a[href]')].some(link=>link.getAttribute('href')===profile.url))continue;
+        const link=document.createElement('a');
+        link.href=profile.url;
+        link.textContent=profile.name;
+        link.target='_blank';
+        link.rel='me noopener noreferrer';
+        socialLinks.append(link);
       }
     } else {
       if(operational)stripDesignAssets(document);
