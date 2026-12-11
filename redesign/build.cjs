@@ -16,7 +16,7 @@ const {refineReading} = require('./integration/reading-refinement.cjs');
 const {normalizeGuideGraph} = require('./integration/article-schema.cjs');
 const {retiredRoutes} = require('./integration/catalog-retirement.cjs');
 const {refineDetail,prepareCatalog} = require('./integration/detail-refinement.cjs');
-const {prepareStorefront} = require('./tesound/publish.cjs');
+// The original black storefront renderer is retained by the native build.
 const {transformNativePresentation} = require('./integration/native-presentation.cjs');
 const {sitemap, publicResourceIndex, scienceLastModified} = require('./integration/resource-discovery.cjs');
 const origin = 'https://getpurelabs.com';
@@ -124,14 +124,14 @@ function nativeHomepageInput({root:projectRoot=root,out:output=out}={}) {
   // Retain the native head when build:design is run repeatedly. A fresh native
   // build refreshes this ignored cache, whose key is private to this checkout.
   const snapshot=path.join(projectRoot,'node_modules','.cache','pure-redesign',digest(projectRoot),'native-index.html');
-  const integrated=/\b(?:id=["']pure-hero-variants|data-storefront=["']tesound)["']/.test(current);
+  const integrated=/\b(?:id=["']pure-hero-variants|data-storefront=["'](?:tesound|native-approved))["']/.test(current);
   if(integrated&&fs.existsSync(snapshot))return read(snapshot);
   write(snapshot,current);
   return current;
 }
 function publishHomepage(output=out) {
   const html=read(path.join(output,namespace.slice(1),'pages','index.html'));
-  if(!/\bdata-storefront=["']tesound["']/.test(html))throw Error('Refusing to publish an incomplete integrated homepage.');
+  if(!/\bdata-storefront=["']native-approved["']/.test(html) || !html.includes('data-pure-home-hero'))throw Error('Refusing to publish an incomplete restored homepage.');
   // Vercel serves an existing root index.html before applying a root rewrite.
   write(path.join(output,'index.html'),html);
 }
@@ -234,7 +234,8 @@ async function build() {
   const nativeScriptSources=[...nativeShop.querySelectorAll('script[src]')].map(node=>node.getAttribute('src'));
   const coreScripts=['products.js','display-pricing.js','locale.js','quantity-pricing.js','storefront-v2.js'].map(name=>{const value=nativeScriptSources.find(source=>source.split('?')[0]==='/'+name);if(!value)throw Error('Missing native storefront dependency '+name);return value;});
   const versions = assetVersions(out,[...navigationFiles,'products.js','storefront-v2.js','workspace-v2.js','conversion-ui.js','account-experience.js','checkout-reference.js','cart-reference.js','direct-checkout-client.js']);
-  const storefrontSource = read(path.join(__dirname, 'tesound/storefront.html'));
+  const storefrontSource = nativeDocuments.get('/')?.documentElement.outerHTML;
+  if(!storefrontSource)throw Error('Native homepage source missing');
   const records=[];const rewriteRules=[];const nativeOutput=new Set();
   const template=read(path.join(bundle,'site/support/index.html'));
   for(const [route,row] of routes){
@@ -246,12 +247,22 @@ async function build() {
     const source=route==='/'?storefrontSource:operational?native.documentElement.outerHTML:adaptPackage(fs.existsSync(path.join(bundle,'site',sourceRoute.slice(1),'index.html'))?read(path.join(bundle,'site',sourceRoute.slice(1),'index.html')):template);
     const dom=new JSDOM(source);const document=dom.window.document;
     if (route === '/') {
-      const title = document.title;
-      const description = document.querySelector('meta[name="description"]')?.content;
-      copyHead(document, native);
-      if (title) document.title = title;
-      if (description) setMeta(document, 'description', description);
-      prepareStorefront({document, nativeShop, out, coreScripts});
+      // Restore the retained native presentation, without changing the store,
+      // catalog, checkout, payment handlers or the canonical publication pipeline.
+      const main=document.getElementById('ap-main');
+      if(!main?.querySelector('.nl-hero[data-pure-home-hero]') ||
+         main.querySelectorAll('.nl-hero .nl-vial img').length!==5) {
+        throw Error('Native homepage does not contain the approved five-vial hero');
+      }
+      document.documentElement.dataset.storefront='native-approved';
+      // Keep historical fragments as invisible, zero-layout-change link IDs.
+      const fragments={catalog:'/shop',coas:'/coas',subscribe:'/subscribe-and-save',memberships:'/memberships',bulk:'/volume-pricing',pickup:'/shipping-policy'};
+      for(const [id,href] of Object.entries(fragments)){
+        if(document.getElementById(id))continue;
+        const anchor=document.querySelector('footer a[href="'+href+'"]');
+        if(!anchor)throw Error('Homepage destination missing: '+href);
+        const marker=document.createElement('span');marker.id=id;marker.setAttribute('aria-hidden','true');anchor.before(marker);
+      }
     } else {
       if(operational)stripDesignAssets(document);
       if(route==='/volume-pricing'){
@@ -336,7 +347,7 @@ async function build() {
     applyImageDimensions(document,dimensions,artwork);
     optimizeImages(document,imageCandidates,assetDir);
     publishMarket(document,route,eligibleRoutes);
-    setMeta(document,'theme-color',route==='/'?'#ffffff':'#000e15');
+    setMeta(document,'theme-color',route==='/'?'#000000':'#000e15');
     const canonical=canonicalOverrides[route]||route;
     let canonicalNode=document.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.append(canonicalNode);}canonicalNode.href=origin+canonical;
     const existingRobots=document.querySelector('meta[name="robots"]')?.content||'';
