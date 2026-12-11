@@ -468,10 +468,13 @@ async function build() {
     for(const suffix of ['/', '.html'])moved.push({source:source+suffix,destination:hub.route+'#:page',statusCode:301});
   }
   for(const rule of aliasRules)rule.destination=guides.destination(rule.destination);
+  headers.push({source:'/design-preview.html',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'Cache-Control',value:'public, max-age=0, must-revalidate'}]});
   const config={...baseConfig,git:{...baseConfig.git,deploymentEnabled:false},rewrites:[...rewriteRules,...(baseConfig.rewrites||[])],redirects:[...(baseConfig.redirects||[]),...shortRedirects(context.catalog),...moved,...canonicalRedirects,...aliasRules],headers};
   write(path.join(root,'vercel.json'),JSON.stringify(config,null,2)+'\n');
   publishHomepage();
   require('./preview-review.cjs')(out);
+  // Publish the standalone non-transactional design reference without replacing the storefront.
+  write(path.join(out,'design-preview.html'),read(path.join(__dirname,'tesound','original-photo-preview.html')));
   const report={deliveryAssets:publisher.inputs,sourceArchiveSha256:'e38b0609287f0ea811959889cd4c2b05c3ec8eece8e85f87338fdf2909641e28',preservedPackageRoutes:manifest.length,totalRoutes:records.length,indexableCanonicalPages:canonicalRecords.length,rssItems:feed.count,aliases:aliasRules.length,canonicalOverrides,assets,pages:records};
   write(path.join(__dirname,'release-manifest.json'),JSON.stringify(report,null,2)+'\n');
   for(const dom of nativeDoms)dom.window.close();
