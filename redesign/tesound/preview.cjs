@@ -12,6 +12,25 @@ const folder = path.join(output, 'tesound')
 if (process.env.VERCEL_ENV === 'production' || process.env.PURE_TESOUND_PREVIEW === '0') {
   fs.rmSync(folder, { recursive: true, force: true })
   console.log('Omitted the design preview.')
+} else if (process.env.PURE_TESOUND_PREVIEW !== 'integrated') {
+  // Keep the original template isolated from catalog data and real checkout.
+  const reference = path.join(__dirname, 'reference')
+  const js = fs.readFileSync(path.join(reference, 'app.js'), 'utf8')
+  const html = fs.readFileSync(path.join(reference, 'index.html'), 'utf8')
+  const imageURLs = new Set(js.match(/https:\/\/framerusercontent\.com\/images\/\w+\.(?:jpg|png)/g))
+  assert.equal(imageURLs.size, 14)
+  assert.ok(html.includes('name="robots" content="noindex,nofollow"'))
+  assert.ok(js.includes('TESOUND ONE') && !js.includes('pp-cart'))
+  assert.ok(js.includes('brand:"PURE"') && js.includes('PURE RT3') && js.includes('Now shipping'))
+  assert.ok(js.includes('Maya C.') && js.includes('Camille R.'))
+  fs.rmSync(folder, {recursive:true, force:true})
+  fs.cpSync(reference, folder, {recursive:true})
+  if (process.env.PURE_TESOUND_PREVIEW === 'home' && process.env.VERCEL_ENV === 'preview') {
+    for (const filename of ['index.html', '__pure_design/pages/index.html']) {
+      fs.copyFileSync(path.join(reference, 'index.html'), path.join(output, filename))
+    }
+  }
+  console.log('Original TESOUND homepage with 14 Framer images prepared at /tesound/.')
 } else {
   const { JSDOM } = require('jsdom')
   const files = require('./inputs.json')
@@ -37,11 +56,6 @@ if (process.env.VERCEL_ENV === 'production' || process.env.PURE_TESOUND_PREVIEW 
     }
     assert.equal(document.querySelector('.drawer a').getAttribute('href'), '/cart')
     fs.cpSync(dist, folder, {recursive:true})
-    if (process.env.PURE_TESOUND_PREVIEW === 'home' && process.env.VERCEL_ENV === 'preview') {
-      for (const filename of ['index.html', '__pure_design/pages/index.html']) {
-        fs.copyFileSync(path.join(dist,'index.html'), path.join(output, filename))
-      }
-    }
     console.log('Verified all 14 sections and local assets at /tesound/.')
   }
 }

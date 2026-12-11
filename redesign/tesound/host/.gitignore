@@ -3,3 +3,4 @@ node_modules/
 ssr.cjs
 app.js
 dataset.json
+props.json
