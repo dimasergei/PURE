@@ -90,6 +90,56 @@ async function call(handler,params,deps,body,headers={}){
  return res;
 }
 
+test('wallet estimates match signed guest quotes without issuing a credential or starting an order',async()=>{
+ const publishableKey='pk_live_walletFixture12345678';
+ for(const [market,country] of [['CA','CA'],['US','US'],['CA','US'],['US','CA']]){
+  const f=fixture(),headers={'x-vercel-ip-country':market};
+  f.deps.env={...env,PURE_GATEWAY_CURRENCIES:'USD,CAD'};
+  f.deps.fetchImpl=async(url,opts)=>{
+   f.requests.push({url,body:JSON.parse(opts.body)});
+   return {ok:true,json:async()=>({publishableKey,clientSecret:'must never be returned'})};
+  };
+  const delivery={shipping:'next_day',extras:[]};
+  const run=body=>call(checkout.handle,'checkout=guest',f.deps,body,headers);
+  const estimate=await run({action:'wallet-estimate',items:checkoutBody.items,method_id:method.id,
+   delivery,country,checkout_version:config.version});
+  assert.equal(estimate.code,200);
+  assert.equal(estimate.headers['Cache-Control'],'no-store');
+  assert.equal(estimate.headers['Set-Cookie'],undefined);
+  assert.deepEqual(f.rates,['guest-checkout-ip:wallet-estimate:192.0.2.10']);
+  assert.deepEqual(f.requests,[{url:env.PURE_GATEWAY_URL+'/api/payments/express',body:{mode:'config'}}]);
+  const quote=await run({...checkoutBody,action:'quote',delivery,address:{...checkoutBody.address,country}});
+  assert.equal(quote.code,200);
+  const {currency,total_cents,shipping_cents,subtotal_cents,method_id}=quote.data;
+  assert.deepEqual(estimate.data,{currency,total_cents,shipping_cents,subtotal_cents,method_id,publishableKey});
+  assert.equal(currency,market==='US'?'USD':'CAD');
+  assert.ok(shipping_cents>0);
+  assert.equal(f.invoices.length,0);
+  assert.equal(f.calls.length,0);
+ }
+});
+
+test('wallet estimates require current guest card eligibility, catalog, origin and version',async()=>{
+ const f=fixture();
+ const run=(overrides={},headers)=>call(checkout.handle,'checkout=guest',f.deps,
+  {action:'wallet-estimate',guest:true,items:checkoutBody.items,method_id:method.id,country:'CA',checkout_version:config.version,...overrides},headers);
+ for(const [body,status] of [[{method_id:interac.id},409],[{method_id:randomUUID()},409],[{country:'FR'},400],
+  [{items:[]},400],[{checkout_version:'old'},400],[{delivery:{shipping:'standard',extras:['priority']}},400],
+  [{consent:true},400],[{credit_cents:1},400],[{id:randomUUID()},400]]){
+  assert.equal((await run(body)).code,status);
+ }
+ assert.equal((await run({},{origin:'https://another.example.test'})).code,403);
+ assert.equal((await run({},{authorization:'Bearer test'})).code,400);
+ f.deps.env={...env,PURE_GATEWAY_ENABLED:'false'};
+ assert.equal((await run()).code,409);
+ assert.equal(f.requests.length,0);
+ assert.equal(f.calls.length,0);
+ f.deps.env=env;
+ f.deps.fetchImpl=async()=>({ok:false,json:async()=>({})});
+ assert.equal((await run()).code,503);
+ assert.equal(f.invoices.length,0);
+});
+
 test('guest quote, exact-order cookie and provider-verified payment work without a customer account',async()=>{
  const f=fixture();
  const run=(body,headers)=>call(checkout.handle,'checkout=customer',f.deps,body,headers);
