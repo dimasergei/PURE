@@ -78,7 +78,7 @@ export default function ExpressWallets(props:Props){
    });
    const rates=()=>[{id:shipping.id,displayName:shipping.label,amount:amount.shipping_cents}];
    element=elements.create("expressCheckout",{
-    business:{name:"PURE"},buttonHeight:50,layout:{maxColumns:2,maxRows:2,overflow:"never"},
+    business:{name:"PURE"},buttonHeight:50,layout:{maxColumns:2,maxRows:2,overflow:"auto"},
     paymentMethods:{applePay:"always",googlePay:"always",paypal:"never",link:"never",klarna:"never",amazonPay:"never"},
     paymentMethodOrder:["apple_pay","google_pay"],
     buttonTheme:{applePay:"black",googlePay:"black"},buttonType:{applePay:"check-out",googlePay:"checkout"},
