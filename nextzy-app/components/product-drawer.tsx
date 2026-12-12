@@ -143,9 +143,8 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
       <button type="button" onClick={()=>setPanel("closed")} aria-label="Close product options" className="grid size-10 place-items-center justify-self-end"><X size={22}/></button>
      </div>
 
-     <p className="mt-5 text-[17px] font-semibold">{formatMoney(variant.priceUSD)}</p>
-
      {panel==="sizes"&&<>
+      <p className="mt-5 text-[17px] font-semibold">{formatMoney(variant.priceUSD)}</p>
       <div className="mx-auto mt-8 flex max-w-[560px] items-center justify-around gap-5 px-2">
        {product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)}
         className={`min-w-20 px-3 py-3 text-[16px] font-semibold tracking-[.03em] underline-offset-4 ${entry.size===size?"underline":""} ${entry.sizeLabel?"normal-case":""}`}>
