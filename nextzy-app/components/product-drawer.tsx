@@ -157,7 +157,6 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
 
      {panel==="information"&&<div className="mx-auto mt-8 max-w-[620px] px-5 text-[14px] font-medium leading-7 tracking-[.03em]">
       <p>{product.description}</p>
-      {product.spec&&product.spec!==product.description&&<p className="mt-3 text-black/55">{product.spec}</p>}
      </div>}
     </div>}
    </div>
