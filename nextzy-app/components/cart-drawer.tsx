@@ -6,10 +6,10 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ChevronDown,ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";
 import {getProduct} from "@/lib/products";
 import {useLocaleMoney} from "@/lib/use-locale";
-import {CartLine,cartCount,cartSubtotal,readCart,removeLine,syncCartLine} from "@/lib/cart";
+import {CartLine,cartCount,cartSubtotal,readCart,removeLine,syncCartLine,writeCart} from "@/lib/cart";
 import {
- CheckoutMethod,CheckoutPublicData,CheckoutQuote,GuestCheckoutPayload,
- loadCheckoutConfig,placeGuestOrder,quoteGuestOrder,startGuestPayment
+ CheckoutPublicData,CheckoutQuote,GuestCheckoutPayload,
+ loadCheckoutConfig,placeGuestOrder,quoteGuestOrder,cardPaymentUrl,guestPaymentPath,matchesOrder,validQuote
 } from "@/lib/checkout";
 
 type Props={open?:boolean;onOpenChange?:(open:boolean)=>void};
@@ -18,11 +18,8 @@ const initialForm:FormState={email:"",firstName:"",lastName:"",line1:"",line2:""
 const inputClass="h-[52px] w-full border border-black bg-white px-4 font-mono text-[14px] uppercase outline-none placeholder:text-black/35 focus:ring-1 focus:ring-black sm:text-[15px]";
 const sectionHeading="font-mono text-[14px] font-semibold uppercase tracking-[.04em] sm:text-[16px]";
 
-function invoiceId(value:Record<string,unknown>):string{
- for(const key of ["id","invoice_id"]){const entry=value[key];if(typeof entry==="string"&&entry)return entry;}
- const nested=value.order;
- if(nested&&typeof nested==="object")return invoiceId(nested as Record<string,unknown>);
- return "";
+function exact(cents:number,currency:string){
+ return new Intl.NumberFormat("en-CA",{style:"currency",currency,currencyDisplay:"narrowSymbol"}).format(cents/100);
 }
 
 export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
@@ -36,11 +33,10 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const [quote,setQuote]=useState<CheckoutQuote|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
- const [expressNotice,setExpressNotice]=useState("");
- const [confirmation,setConfirmation]=useState("");
- const [wallet,setWallet]=useState<{address:string;amount?:number;currency?:string}|null>(null);
+ const [recovery,setRecovery]=useState("");
+ const submitting=useRef(false);
  const requestId=useRef("");
- const {formatMoney,formatCadMoney,currency,country:detectedCountry}=useLocaleMoney();
+ const {formatMoney,country:detectedCountry}=useLocaleMoney();
  const open=controlledOpen??internalOpen;
  const setOpen=useCallback((value:boolean)=>{
   if(controlledOpen===undefined)setInternalOpen(value);
@@ -49,12 +45,12 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const refresh=useCallback(()=>setLines(readCart()),[]);
 
  const resetQuote=useCallback(()=>{
-  setQuote(null);setError("");setConfirmation("");setWallet(null);requestId.current="";
+  setQuote(null);setError("");setRecovery("");requestId.current="";
  },[]);
 
  useEffect(()=>{
   refresh();
-  const onCart=()=>{refresh();resetQuote();};
+  const onCart=(event:Event)=>{if(event instanceof StorageEvent&&event.key&&event.key!=="pp-cart")return;refresh();resetQuote();};
   const onOpen=()=>{refresh();setOpen(true);};
   window.addEventListener("storage",onCart);
   window.addEventListener("pure:cart-change",onCart);
@@ -91,28 +87,36 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  },[data,form.country]);
 
  useEffect(()=>{
-  if(methods.some(method=>method.id===methodId))return;
-  const preferred=methods.find(method=>method.payment_kind==="card")??methods[0];
+  if((!methods.length&&!methodId)||methods.some(method=>method.id===methodId))return;
+  const preferred=methods.find(method=>method.payment_kind==="card")??methods.find(method=>method.payment_kind!=="crypto")??methods[0];
   setMethodId(preferred?.id??"");
+  setCryptoOpen(preferred?.payment_kind==="crypto");
   resetQuote();
  },[methods,methodId,resetQuote]);
 
  useEffect(()=>{
-  if(shippingOptions.some(option=>option.id===shipping))return;
+  if(!data||!shippingOptions.length||shippingOptions.some(option=>option.id===shipping))return;
   setShipping(shippingOptions[0]?.id??"economy");
   resetQuote();
- },[shippingOptions,shipping,resetQuote]);
+ },[shippingOptions,shipping,resetQuote,data]);
 
  const cryptoMethods=useMemo(()=>methods.filter(method=>method.payment_kind==="crypto"),[methods]);
  const standardMethods=useMemo(()=>methods.filter(method=>method.payment_kind!=="crypto"),[methods]);
  const selectedMethod=methods.find(method=>method.id===methodId)??null;
  const cryptoSelected=cryptoMethods.some(method=>method.id===methodId);
- const cardMethod=methods.find(method=>method.payment_kind==="card")??null;
- const paypalMethod=methods.find(method=>method.payment_kind==="paypal"||/paypal/i.test(method.label))??null;
+ const hostedCard=selectedMethod?.native_provider==="pure_gateway";
+ const paymentHost=hostedCard&&selectedMethod.gateway_origin?.match(/^https:\/\/([a-zA-Z0-9.-]+)$/)?.[1];
  const zoneRates=data?(form.country==="US"?data.shipping_zones.US:form.country==="CA"?data.shipping_zones.CA:data.shipping_zones.OTHER):{};
  const estimatedShipping=(zoneRates[shipping]??0)/100;
  const estimatedTotal=subtotal+estimatedShipping;
- const quoteTotal=quote?(currency==="CAD"&&quote.total_cad_cents?formatCadMoney(quote.total_cad_cents/100):formatMoney(quote.total_cents/100)):formatMoney(estimatedTotal);
+ function linePrice(line:CartLine){
+  if(!quote)return formatMoney(line.price*line.qty);
+  const entry=quote.pricing?.lines?.find(item=>item.id===line.id&&item.size===line.size);
+  if(entry&&Number.isSafeInteger(entry.gross_cents))return exact(entry.gross_cents,quote.currency);
+  if(lines.length===1)return exact(quote.subtotal_cents,quote.currency);
+  return quote.currency==="USD"?exact(Math.round(line.price*100)*line.qty,"USD"):formatMoney(line.price*line.qty);
+ }
+ const quoteTotal=quote?exact(quote.total_cents,quote.currency)+" "+quote.currency:formatMoney(estimatedTotal);
  const countryOptions=useMemo(()=>{
   const codes=data?.config.shipping_countries??["CA","US"];
   let names:Intl.DisplayNames|null=null;
@@ -120,7 +124,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   return [...codes].sort((a,b)=>(names?.of(a)??a).localeCompare(names?.of(b)??b)).map(code=>({code,label:names?.of(code)??code}));
  },[data]);
  const detailsComplete=Boolean(lines.length&&data&&form.email.includes("@")&&form.firstName.trim()&&form.lastName.trim()&&form.line1.trim()&&form.city.trim()&&form.region.trim()&&form.postal.trim()&&form.country&&form.consent);
- const complete=Boolean(detailsComplete&&methodId);
+ const complete=Boolean(detailsComplete&&selectedMethod&&(!hostedCard||paymentHost)&&shippingOptions.some(option=>option.id===shipping));
 
  function updateForm<K extends keyof FormState>(key:K,value:FormState[K]){
   setForm(current=>({...current,[key]:value}));resetQuote();
@@ -140,56 +144,35 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   };
  }
 
- async function submit(methodOverride?:CheckoutMethod){
-  const method=methodOverride??selectedMethod;
-  if(!detailsComplete||!method)return;
-  setBusy(true);setError("");setConfirmation("");setWallet(null);
+ async function submit(){
+  if(!complete||!selectedMethod||submitting.current)return;
+  const method=selectedMethod;
+  submitting.current=true;
+  setBusy(true);setError("");
+  let savedPath="";
   try{
-   const request=payload(method.id);
-   const currentQuote=await quoteGuestOrder(request);
-   setQuote(currentQuote);
-   const placed=await placeGuestOrder(request,currentQuote);
-   const id=invoiceId(placed);
-   if(!id)throw new Error("The order was accepted without a usable invoice reference. Contact support before retrying.");
-
-   if(method.payment_kind==="interac"||method.kind==="interac"){
-    setConfirmation(`Order ${id} is confirmed. Interac instructions are being delivered to ${form.email.trim()}.`);
-    setLines([]);
+   const request=payload();
+   if(!quote){
+    const next=await quoteGuestOrder(request);
+    if(requestId.current!==request.id)return;
+    if(!validQuote(next,method))throw new Error("Your total could not be verified. Review the payment method and try again.");
+    setQuote(next);
     return;
    }
-
-   const payment=await startGuestPayment({invoiceId:id,quote:currentQuote,method,email:form.email.trim(),name:request.name,address:request.address});
-   if(payment.redirect_url){window.location.assign(payment.redirect_url);return;}
-   if(payment.settlement_address){
-    setWallet({address:payment.settlement_address,amount:payment.amount_cents,currency:payment.currency});
-    setConfirmation(`Order ${id} is confirmed. Send the exact payment shown below.`);
-    setLines([]);
-    return;
-   }
-   if(payment.state==="paid"){
-    setConfirmation(`Order ${id} is paid and confirmed.`);setLines([]);return;
-   }
-   setConfirmation(`Order ${id} is confirmed. Payment status: ${payment.state??"pending"}.`);
-   setLines([]);
+   if(!validQuote(quote,method))throw new Error("Review the updated payment details.");
+   const placed=await placeGuestOrder(request,quote);
+   savedPath=guestPaymentPath(request.id,method);
+   if(!matchesOrder(placed,request.id,quote,method))throw new Error("Check your order status.");
+   // An existing invoice can only be resumed on its own status page.
+   if(JSON.stringify(readCart())===JSON.stringify(lines))writeCart([]);
+   const destination=hostedCard&&!placed.replayed?await cardPaymentUrl(request,quote,method):savedPath;
+   window.location.assign(destination);
   }catch(reason){
-   setError(reason instanceof Error?reason.message:"Checkout could not be completed.");
-  }finally{setBusy(false);}
- }
-
- function chooseExpress(kind:"apple"|"google"|"paypal"){
-  const label=kind==="apple"?"Apple Pay":kind==="google"?"Google Pay":"PayPal";
-  const method=kind==="paypal"?paypalMethod:cardMethod;
-  if(!method){
-   setExpressNotice(`${label} is not active on this store yet. Choose an available payment method below.`);
-   return;
-  }
-  setMethodId(method.id);
-  setCryptoOpen(false);
-  setError("");
-  const walletFlag=kind==="apple"?data?.capabilities?.apple_pay:kind==="google"?data?.capabilities?.google_pay:false;
-  setExpressNotice(walletFlag?`${label} selected.`:`${label} is offered on the secure card page when supported by your device and provider.`);
-  if(detailsComplete){void submit(method);return;}
-  window.setTimeout(()=>document.getElementById("contact-heading")?.scrollIntoView({behavior:"smooth",block:"start"}),0);
+   setQuote(null);
+   if(quote&&reason instanceof TypeError)savedPath=guestPaymentPath(requestId.current,method);
+   if(savedPath)setRecovery(savedPath);
+   else setError(reason instanceof Error?reason.message:"Checkout could not be completed.");
+  }finally{submitting.current=false;setBusy(false);}
  }
 
  return <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -209,21 +192,11 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
      <span className="inline-flex items-center gap-2" aria-label={`${count} items`}>{count>0&&<span className="font-mono text-[15px]">{count}</span>}<ShoppingBag size={21} strokeWidth={1.7}/></span>
     </header>
 
-    {confirmation?<main className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-2xl place-items-center px-6 py-16 text-center">
-     <div><p className="font-mono text-[16px] font-semibold uppercase tracking-[.04em]">Order confirmed</p><p className="mt-6 text-[16px] leading-8 text-black/65">{confirmation}</p>{wallet&&<div className="mt-8 border-y border-black/15 py-6 text-left"><p className="font-mono text-[13px] uppercase tracking-[.05em] text-black/45">Payment address</p><p className="mt-3 break-all font-mono text-[15px]">{wallet.address}</p>{Number.isFinite(wallet.amount)&&<p className="mt-4 font-mono text-[15px]">{((wallet.amount??0)/100).toFixed(2)} {wallet.currency??"USD"}</p>}</div>}<Dialog.Close className="mt-8 border-b border-black pb-1 font-mono text-[14px] uppercase tracking-[.04em]">Return to store</Dialog.Close></div>
+    {recovery?<main role="alert" className="mx-auto max-w-xl px-6 py-24 text-center">
+     <p>Payment could not be verified. Check the saved order before trying again.</p>
+     <a className="mt-5 inline-block underline" href={recovery}>Check order status</a>
     </main>:lines.length===0?<main className="grid min-h-[calc(100dvh-4rem)] place-items-center px-6 text-center"><div><ShoppingBag className="mx-auto" size={34} strokeWidth={1.4}/><p className="mt-6 font-mono text-[16px] uppercase tracking-[.04em]">Your bag is empty</p><Dialog.Close className="mt-6 border-b border-black pb-1 font-mono text-[14px] uppercase tracking-[.04em]">Return to products</Dialog.Close></div></main>:<main className="mx-auto grid max-w-[1400px] gap-14 px-5 pb-20 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:px-16 lg:pt-4">
-     <div className="space-y-10">
-      <section aria-labelledby="express-heading">
-       <h2 id="express-heading" className={sectionHeading}>Express checkout</h2>
-       <div className="mt-4 grid grid-cols-3 gap-3 sm:gap-4">
-        <button type="button" onClick={()=>chooseExpress("apple")} className="flex h-[52px] items-center justify-center bg-black text-white transition-opacity hover:opacity-80" aria-label="Apple Pay"><span className="font-sans text-[24px] font-semibold tracking-[-.06em]">Pay</span></button>
-        <button type="button" onClick={()=>chooseExpress("google")} className="flex h-[52px] items-center justify-center bg-black text-white transition-opacity hover:opacity-80" aria-label="Google Pay"><span className="font-sans text-[21px] font-semibold tracking-[-.03em]">G Pay</span></button>
-        <button type="button" onClick={()=>chooseExpress("paypal")} className="flex h-[52px] items-center justify-center bg-black text-white transition-opacity hover:opacity-80" aria-label="PayPal"><span className="font-sans text-[22px] font-bold italic tracking-[-.04em]">PayPal</span></button>
-       </div>
-       {expressNotice&&<p role="status" className="mt-3 text-center font-mono text-[11px] uppercase leading-5 text-black/55">{expressNotice}</p>}
-       <div className="mt-5 flex items-center gap-4 font-mono text-[12px] uppercase text-black/45"><span className="h-px flex-1 bg-black/20"/><span>or continue below</span><span className="h-px flex-1 bg-black/20"/></div>
-      </section>
-
+     <fieldset disabled={busy} className="min-w-0 space-y-10">
       <section aria-labelledby="contact-heading" className="scroll-mt-20">
        <h2 id="contact-heading" className={sectionHeading}>Contact information</h2>
        <div className="mt-4 space-y-4"><input aria-label="Email address" type="email" autoComplete="email" value={form.email} onChange={event=>updateForm("email",event.target.value)} placeholder="Email address" className={inputClass}/><div className="grid gap-4 sm:grid-cols-2"><input aria-label="First name" autoComplete="given-name" value={form.firstName} onChange={event=>updateForm("firstName",event.target.value)} placeholder="First name" className={inputClass}/><input aria-label="Last name" autoComplete="family-name" value={form.lastName} onChange={event=>updateForm("lastName",event.target.value)} placeholder="Last name" className={inputClass}/></div></div>
@@ -242,33 +215,40 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
       <section aria-labelledby="payment-heading">
        <h2 id="payment-heading" className={sectionHeading}>Payment</h2>
        {!data?<p className="mt-4 text-[14px] text-black/45">Loading payment options…</p>:methods.length===0?<p className="mt-4 text-[14px] text-black/45">No payment method is available for this destination.</p>:<div className="mt-4 divide-y divide-black/15 border-y border-black/15">
-        {standardMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-5"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);setCryptoOpen(false);resetQuote();}} className="size-4 accent-black"/><span className="text-[15px] uppercase">{method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}
+        {standardMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-5"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);setCryptoOpen(false);resetQuote();}} className="size-4 accent-black"/><span className="text-[15px] uppercase">{method.label}{method.native_provider==="pure_gateway"&&<span className="mt-1 block text-[13px] normal-case leading-5 text-black/65">Apple Pay or Google Pay on eligible devices</span>}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}
         {cryptoMethods.length>0&&<div>
          <button type="button" onClick={()=>setCryptoOpen(value=>!value)} aria-expanded={cryptoOpen} aria-controls="crypto-network-options" className="flex w-full items-center gap-4 py-5 text-left">
           <span className="grid size-4 place-items-center rounded-full border border-black" aria-hidden>{cryptoSelected&&<span className="size-2 rounded-full bg-black"/>}</span>
-          <span className="text-[15px] uppercase">Crypto</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">USDC</span>
+          <span className="text-[15px] uppercase">Crypto{cryptoSelected&&!cryptoOpen&&<span> · {selectedMethod?.network_label}</span>}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">USDC</span>
           <ChevronDown size={17} className={`transition-transform duration-200 ${cryptoOpen?"rotate-180":""}`}/>
          </button>
-         {cryptoOpen&&<div id="crypto-network-options" className="border-t border-black/10 bg-black/[.025] px-5 py-2">{cryptoMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-4 pl-4"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);resetQuote();}} className="size-4 accent-black"/><span className="text-[14px] uppercase">{method.network_label||method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}</div>}
+         <div hidden={!cryptoOpen} id="crypto-network-options" className="border-t border-black/10 bg-black/[.025] px-5 py-2">{cryptoMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-4 pl-4"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);resetQuote();}} className="size-4 accent-black"/><span className="text-[14px] uppercase">{method.network_label||method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/55">USDC</span></label>)}</div>
         </div>}
        </div>}
       </section>
 
-      <label className="flex items-start gap-3 text-[13px] uppercase leading-6 text-black/60"><input type="checkbox" checked={form.consent} onChange={event=>updateForm("consent",event.target.checked)} className="mt-1 size-4 accent-black"/><span>I agree to the <a href="/store-terms" className="border-b border-black">Terms</a> and <a href="/store-privacy" className="border-b border-black">Privacy Policy</a> and confirm the order information is accurate.</span></label>
-      {error&&<p role="alert" className="border-y border-black py-4 text-[14px] uppercase leading-6">{error}</p>}
-     </div>
+      <label className="flex items-start gap-3 text-[13px] uppercase leading-6 text-black/60"><input type="checkbox" checked={form.consent} onChange={event=>updateForm("consent",event.target.checked)} className="mt-1 size-4 accent-black"/><span>I agree to the <a href="/store-terms" className="border-b border-black">Terms</a> and <a href="/store-privacy" className="border-b border-black">Privacy Policy</a> and confirm that this order is for laboratory research only, with no human or animal use.</span></label>
+     </fieldset>
 
-     <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Order summary">
+     <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start" aria-label="Order summary">
       <h2 className={sectionHeading}>Order summary</h2>
-      <div className="mt-4 divide-y divide-black/15 border-y border-black/15">{lines.map(line=>{const product=getProduct(line.id);return <div key={line.key} className="grid grid-cols-[96px_1fr_auto] gap-5 py-6">
-       <div className="relative h-[96px]">{product&&<Image src={product.image} alt="" fill unoptimized className="scale-[1.18] object-contain"/>}</div>
-       <div><p className="text-[16px] font-medium uppercase">{line.name}</p><p className="mt-1 font-mono text-[13px] uppercase tracking-[.04em] text-black/50">{line.size}</p><div className="mt-4 inline-flex items-center"><button type="button" onClick={()=>updateQty(line,line.qty-1)} className="grid size-9 place-items-center" aria-label={`Decrease ${line.name} quantity`}><Minus size={15}/></button><span className="min-w-9 text-center font-mono text-[15px]">{line.qty}</span><button type="button" onClick={()=>updateQty(line,line.qty+1)} className="grid size-9 place-items-center" aria-label={`Increase ${line.name} quantity`}><Plus size={15}/></button></div></div>
-       <div className="flex flex-col items-end justify-between"><span className="font-mono text-[15px]">{formatMoney(line.price*line.qty)}</span><button type="button" onClick={()=>remove(line)} aria-label={`Remove ${line.name}`} className="grid size-9 place-items-center text-black/40"><Trash2 size={16}/></button></div>
+      <div className="mt-4 divide-y divide-black/15 border-y border-black/15">{lines.map(line=>{const product=getProduct(line.id);return <div key={line.key} className="grid grid-cols-[60px_minmax(0,1fr)_auto] gap-2 py-6 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-5">
+       <div className="relative h-[96px]">{product&&<Image src={product.image} alt="" fill unoptimized className="object-contain"/>}</div>
+       <div><p className="break-words text-[14px] font-medium uppercase sm:text-[16px]">{line.name}</p><p className="mt-1 font-mono text-[13px] uppercase tracking-[.04em] text-black/50">{line.size}</p><div className="mt-4 inline-flex items-center"><button type="button" disabled={busy} onClick={()=>updateQty(line,line.qty-1)} className="grid size-9 place-items-center" aria-label={`Decrease ${line.name} quantity`}><Minus size={15}/></button><span className="min-w-9 text-center font-mono text-[15px]">{line.qty}</span><button type="button" disabled={busy} onClick={()=>updateQty(line,line.qty+1)} className="grid size-9 place-items-center" aria-label={`Increase ${line.name} quantity`}><Plus size={15}/></button></div></div>
+       <div className="flex flex-col items-end justify-between"><span className="font-mono text-[15px]">{linePrice(line)}</span><button type="button" disabled={busy} onClick={()=>remove(line)} aria-label={`Remove ${line.name}`} className="grid size-9 place-items-center text-black/40"><Trash2 size={16}/></button></div>
       </div>;})}</div>
 
-      <dl className="mt-6 space-y-4 text-[15px] uppercase"><div className="flex justify-between"><dt className="text-black/55">Subtotal</dt><dd className="font-mono">{quote?formatMoney(quote.subtotal_cents/100):formatMoney(subtotal)}</dd></div><div className="flex justify-between"><dt className="text-black/55">Shipping</dt><dd className="font-mono">{quote?formatMoney(quote.shipping_cents/100):formatMoney(estimatedShipping)}</dd></div>{quote&&quote.discount_cents>0&&<div className="flex justify-between"><dt className="text-black/55">Discount</dt><dd className="font-mono">−{formatMoney(quote.discount_cents/100)}</dd></div>}<div className="flex justify-between border-t border-black/20 pt-5 text-[18px]"><dt>Total</dt><dd className="font-mono">{quoteTotal}</dd></div></dl>
-      <button type="button" onClick={()=>void submit()} disabled={!complete||busy} className="mt-7 h-[56px] w-full bg-black px-5 font-mono text-[14px] font-semibold uppercase tracking-[.06em] text-white disabled:cursor-not-allowed disabled:opacity-25">{busy?"Processing…":`Pay now · ${quoteTotal}`}</button>
-      <p className="mt-4 text-center text-[11px] uppercase leading-5 text-black/45">The selected provider may open its secure payment window after your order is confirmed.</p>
+      <dl className="mt-6 space-y-4 text-[15px] uppercase"><div className="flex justify-between"><dt className="text-black/55">Subtotal</dt><dd className="font-mono">{quote?exact(quote.subtotal_cents,quote.currency):formatMoney(subtotal)}</dd></div><div className="flex justify-between"><dt className="text-black/55">Shipping</dt><dd className="font-mono">{quote?exact(quote.shipping_cents,quote.currency):formatMoney(estimatedShipping)}</dd></div>{quote&&quote.discount_cents>0&&<div className="flex justify-between"><dt className="text-black/55">Discount</dt><dd className="font-mono">−{exact(quote.discount_cents,quote.currency)}</dd></div>}<div className="flex justify-between border-t border-black/20 pt-5 text-[18px]"><dt>{quote?"Total":"Estimate"}</dt><dd className="font-mono">{quoteTotal}</dd></div></dl>
+      <div aria-live="polite" className="mt-5 text-[14px] leading-6 text-black/70">
+       {hostedCard&&<p>PURE is the seller. Continue to {paymentHost} to pay by card or choose a supported wallet.</p>}
+       {cryptoSelected&&<p>Pay USDC on {selectedMethod?.network_label}. You’ll connect your wallet on the next screen.</p>}
+       {selectedMethod?.payment_kind==="interac"&&<p>Interac e-Transfer instructions will appear after you place your order.</p>}
+       {quote&&<p className="mt-2 text-black">Review the total before you place your order.</p>}
+      </div>
+      {error&&<p role="alert" className="mt-3 border-y border-black py-4 text-[14px] leading-6">{error}</p>}
+      <button type="button" onClick={()=>void submit()} disabled={!complete||busy} className="mt-5 min-h-[56px] w-full bg-black px-4 py-3 font-mono text-[14px] font-semibold uppercase tracking-[.06em] text-white disabled:cursor-not-allowed disabled:opacity-25">
+       {busy?"Processing…":!quote?"Review total":selectedMethod?.payment_kind==="interac"?"Place order":"Continue to payment"}
+      </button>
      </aside>
     </main>}
    </Dialog.Content>

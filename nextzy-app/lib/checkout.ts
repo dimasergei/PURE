@@ -8,6 +8,7 @@ export type CheckoutMethod={
  sale_scope?:string|null;
  countries?:string[];
  network_label?:string;
+ gateway_origin?:string|null;
 };
 export type DeliveryOption={id:string;kind:"shipping"|"extra";label:string;price_cents:number;enabled:boolean;description?:string};
 export type CheckoutPublicData={
@@ -19,6 +20,7 @@ export type CheckoutPublicData={
  guest_methods:string[];
 };
 export type CheckoutQuote={
+ pricing?:{lines?:{id:string;size:string;gross_cents:number}[]};
  quote:string;subtotal_cents:number;discount_cents:number;shipping_cents:number;tax_cents:number;total_cents:number;currency:string;
  total_cad_cents?:number|null;estimated_cad?:boolean;fx_quote?:string|null;shipping_fx_quote?:string|null;method_id:string;
 };
@@ -43,31 +45,55 @@ export async function quoteGuestOrder(payload:GuestCheckoutPayload):Promise<Chec
  }));
 }
 export async function placeGuestOrder(payload:GuestCheckoutPayload,quote:CheckoutQuote):Promise<Record<string,unknown>>{
- const request=quote.fx_quote?{...payload,fx_quote:quote.fx_quote}:payload;
+ const request={...payload,...(quote.fx_quote?{fx_quote:quote.fx_quote}:{}),
+  ...(quote.shipping_fx_quote?{shipping_fx_quote:quote.shipping_fx_quote}:{})};
  const placed=await json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest",{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...request,action:"place",quote:quote.quote})
  }));
- try{window.localStorage.removeItem("pp-cart");}catch{}
- window.dispatchEvent(new CustomEvent("pure:cart-change",{detail:{count:0,lines:[]}}));
  return placed;
 }
 
-export type PaymentStart={state?:string;redirect_url?:string|null;settlement_address?:string|null;amount_cents?:number;currency?:string;attempt_id?:string;error_message?:string};
-export async function startGuestPayment(input:{invoiceId:string;quote:CheckoutQuote;method:CheckoutMethod;email:string;name:string;address:GuestCheckoutPayload["address"]}):Promise<PaymentStart>{
- const names=input.name.trim().split(/\s+/),first=names.shift()||"Customer",last=names.join(" ")||first;
- try{
-  return await json<PaymentStart>(await fetch(`/api/checkout?native=customer&invoice=${encodeURIComponent(input.invoiceId)}`,{
-   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    action:"pay",invoice_id:input.invoiceId,attempt_id:crypto.randomUUID(),
-    confirm_amount_cents:input.quote.total_cents,confirm_currency:input.quote.currency,consent:true,
-    redirect_notice_ack:input.method.native_provider==="pure_gateway",
-    crypto_conversion_consent:input.method.native_provider==="peptidepay",
-    billing:{email:input.email,first_name:first,last_name:last,address1:input.address.line1,city:input.address.city,state:input.address.region,zip:input.address.postal_code,country:input.address.country}
-   })
-  }));
- }catch(reason){
-  return {state:"payment_pending",error_message:reason instanceof Error?reason.message:"Payment activation is pending."};
- }
+export function validQuote(quote:CheckoutQuote,method:CheckoutMethod){
+ return Boolean(quote.quote && quote.method_id===method.id && quote.currency===method.currency &&
+  (quote.currency==="CAD"?quote.fx_quote:quote.currency==="USD"&&quote.shipping_fx_quote) &&
+  [quote.subtotal_cents,quote.shipping_cents,quote.discount_cents,quote.tax_cents,quote.total_cents]
+   .every(cents=>Number.isSafeInteger(cents)&&cents>=0) &&
+  quote.total_cents>=50 && quote.total_cents===quote.subtotal_cents+quote.shipping_cents+quote.tax_cents-quote.discount_cents);
+}
+
+export function matchesOrder(order:Record<string,unknown>,id:string,quote:CheckoutQuote,method:CheckoutMethod){
+ return order.id===id && order.status==="accepted" && !order.request_only && !order.cancellation_status &&
+  !order.cancellation_requested_at && !order.card_payment_unconfirmed &&
+  (order.currency==null||order.currency===quote.currency) &&
+  (order.method_id==null||order.method_id===method.id) &&
+  (order.total_cents==null||order.total_cents===quote.total_cents) &&
+  (method.payment_kind==="interac"?order.manual_transfer===true:!order.manual_transfer);
+}
+
+export function guestPaymentPath(invoice:string,method:CheckoutMethod){
+ const encoded=encodeURIComponent(invoice);
+ return method.payment_kind==="interac"?"/guest-interac-pay.html?invoice="+encoded:"/pay.html?invoice="+encoded+"&guest=1";
+}
+
+// Card details and device-specific wallets are collected only by the registered payment page.
+export async function cardPaymentUrl(request:GuestCheckoutPayload,quote:CheckoutQuote,method:CheckoutMethod):Promise<string>{
+ if(method.native_provider!=="pure_gateway"||!method.gateway_origin||!validQuote(quote,method))
+  throw new Error("Card payment details changed. Check the saved order.");
+ const response=await fetch("/api/checkout?native=customer&invoice="+encodeURIComponent(request.id),{
+  method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   action:"pay",invoice_id:request.id,attempt_id:crypto.randomUUID(),
+   confirm_amount_cents:quote.total_cents,confirm_currency:quote.currency,consent:request.consent,
+   redirect_notice_ack:true,billing:{country:request.address.country}
+  })
+ });
+ const payment=await json<{state?:string;redirect_url?:string}>(response);
+ if(payment.state==="paid")return guestPaymentPath(request.id,method);
+ if(payment.state!=="redirected"||!payment.redirect_url)throw new Error("Check the saved order before paying.");
+ const url=new URL(payment.redirect_url);
+ if(url.origin!==method.gateway_origin||url.protocol!=="https:"||url.username||url.password||url.hash||
+   url.pathname!=="/pay"||!/^\?pi=pi_[A-Za-z0-9_]{6,120}$/.test(url.search))
+  throw new Error("Unexpected payment destination.");
+ return url.href;
 }

@@ -57,7 +57,7 @@ if(!homepage.includes('justify-center'))throw new Error('Yeezy footer navigation
 if(homepage.includes('fixed inset-x-0 bottom-0'))throw new Error('Footer navigation must appear at the end of the catalog.');
 if(homepage.includes('#09090B')||homepage.includes('#09090b'))throw new Error('Obsidian homepage styling survived the white-canvas refactor.');
 const storefrontSource=fs.readFileSync(path.join(root,'nextzy-app','components','storefront.tsx'),'utf8');
-for(const marker of ['scale-[1.42]','sm:text-[16px]','h-16 bg-white/95']){
+for(const marker of ['scale-[.94]','sm:text-[16px]','h-16 bg-white/95']){
  if(!storefrontSource.includes(marker))throw new Error('Yeezy-scale storefront marker missing: '+marker);
 }
 
@@ -75,10 +75,10 @@ for(const forbidden of ['Volume pricing','Supplier COA','COA archive','Test matr
 if(viewerSource.includes('slide-in-from-right')||viewerSource.includes('sm:max-w-[620px]'))throw new Error('Legacy right-side product drawer survived.');
 
 const checkoutSource=fs.readFileSync(path.join(root,'nextzy-app','components','cart-drawer.tsx'),'utf8');
-for(const marker of ['Bag, delivery, payment and order confirmation in one checkout.','Express checkout','Apple Pay','Google Pay','PayPal','Contact information','Shipping address','Shipping','Payment','Order summary','Pay now','max-w-[1400px]']){
+for(const marker of ['Bag, delivery, payment and order confirmation in one checkout.','Apple Pay','Google Pay','crypto-network-options','Review total','Contact information','Shipping address','Shipping','Payment','Order summary','Continue to payment','max-w-[1400px]']){
  if(!checkoutSource.includes(marker))throw new Error('Large inline checkout control missing: '+marker);
 }
-for(const forbidden of ['Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l','href="/terms"','href="/privacy"']){
+for(const forbidden of ['chooseExpress(', 'aria-label="PayPal"','aria-label="Apple Pay"','aria-label="Google Pay"','Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l','href="/terms"','href="/privacy"']){
  if(checkoutSource.includes(forbidden))throw new Error('Legacy checkout destination survived: '+forbidden);
 }
 const textPageSource=fs.readFileSync(path.join(root,'nextzy-app','components','text-page.tsx'),'utf8');
@@ -126,4 +126,4 @@ for(const route of textRoutes){
 if(!config.rewrites.some(entry=>entry.source==='/'&&entry.destination==='/index.html'))throw new Error('Homepage rewrite is not pointed at the new storefront.');
 if(!config.rewrites.some(entry=>entry.source==='/cart'&&entry.destination==='/index.html'))throw new Error('Legacy cart route is not folded into the bag checkout.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, scaled catalog, scaled text pages without a centered PURE label, icon-only bag, express wallet controls and unified checkout.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, scaled catalog, scaled text pages without a centered PURE label, icon-only bag, provider-hosted wallets and unified checkout.`);
