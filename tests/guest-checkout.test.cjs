@@ -27,10 +27,11 @@ const checkoutBody={guest:true,id:randomUUID(),kind:'goods',checkout_version:con
 
 function fixture(partner=null){
  const invoices=[],attempts=[],calls=[],requests=[],rates=[];
+ const services=require('../config/delivery-options.json').map(option=>({...option}));
  const db={auth:{getUser:async token=>token==='account-token-fixture-01234'?{data:{user:customer}}:{error:true}},
   from(table){
    const available={commerce_invoices:invoices,commerce_gateway_attempts:attempts,commerce_payment_methods:[method,interac],
-    commerce_gateway_accounts:[account],commerce_delivery_options:require('../config/delivery-options.json'),commerce_second_unit_variants:[],
+    commerce_gateway_accounts:[account],commerce_delivery_options:services,commerce_second_unit_variants:[],
     commerce_partner_codes:partner?[{code:partner.code,partner_id:partner.customer_id}]:[],commerce_partners:partner?[partner]:[]};
    assert.ok(Object.hasOwn(available,table),'Unexpected table '+table);
    const constraints=[];
@@ -78,7 +79,7 @@ function fixture(partner=null){
     chargeId:'ch_guestFixture123456',paidAt:'2026-11-26T01:00:00.000Z',metadata:{orderId:invoice.id,orderNumber}};
   return {ok:true,json:async()=>value};
  }};
- return {deps,calls,requests,rates,invoices};
+ return {deps,calls,requests,rates,invoices,services};
 }
 
 async function call(handler,params,deps,body,headers={}){
@@ -138,6 +139,197 @@ test('wallet estimates require current guest card eligibility, catalog, origin a
  f.deps.fetchImpl=async()=>({ok:false,json:async()=>({})});
  assert.equal((await run()).code,503);
  assert.equal(f.invoices.length,0);
+});
+
+const storefrontGuest='checkout=guest&storefront=1';
+const storefrontPreview={action:'wallet-estimate',items:checkoutBody.items,method_id:method.id,country:'US',checkout_version:config.version};
+test('storefront offers only guest cards and rejects other methods without changing older checkout clients',async()=>{
+ const f=fixture();
+ const response=await call(checkout.handle,'checkout=public&storefront=1',f.deps);
+ assert.equal(response.code,200);
+ assert.deepEqual(response.data.config.shipping_countries,['CA','US']);
+ assert.deepEqual(response.data.guest_methods,[method.id]);
+ assert.deepEqual(response.data.methods.map(m=>m.id),[method.id]);
+ assert.deepEqual(response.data.payment_options.map(o=>o.key),['card']);
+ assert.equal(response.data.capabilities.card,true);
+ assert.doesNotMatch(JSON.stringify(response.data),/crypto|interac|paypal/i);
+ const body={...checkoutBody,action:'quote',address:{...checkoutBody.address,country:'CA'}};
+ const run=change=>call(checkout.handle,storefrontGuest,f.deps,{...body,...change});
+ assert.equal((await run({method_id:interac.id})).code,409);
+ assert.equal((await run({guest:false})).code,400);
+ assert.equal((await run({address:{...body.address,country:'FR'}})).code,400);
+ assert.equal((await run({consent:false})).code,400);
+ assert.equal((await run({research_use:false})).code,400);
+ assert.equal((await call(checkout.handle,storefrontGuest,f.deps,{...storefrontPreview,method_id:interac.id,country:'CA'})).code,409);
+ assert.deepEqual((await call(checkout.handle,'checkout=public',f.deps)).data.guest_methods,[method.id,interac.id]);
+ assert.equal(f.calls.length,0);
+});
+
+test('storefront preview and final orders share automatic destination rates and signed settlement currency',async()=>{
+ const publishableKey='pk_live_guestWalletFixture12345';
+ for(const [market,country,shipping] of [['US','US',795],['US','CA',1495],['CA','US',1093],['CA','CA',2056]]){
+  const f=fixture();
+  f.deps.env={...env,PURE_GATEWAY_CURRENCIES:'USD,CAD'};
+  f.deps.catalog=[{...catalog[0],variants:[{size:'5mg',price:50}]}];
+  f.deps.fetchImpl=async()=>({ok:true,json:async()=>({publishableKey,clientSecret:'not-public'})});
+  const run=(body,headers)=>call(checkout.handle,storefrontGuest,f.deps,body,{'x-vercel-ip-country':market,...headers});
+  const delivery={shipping:'next_day',extras:[]};
+  const preview=await run({...storefrontPreview,delivery,country});
+  assert.equal(preview.code,200);
+  assert.equal(preview.headers['Set-Cookie'],undefined);
+  assert.match(f.rates[0],/^guest-checkout-ip:storefront-preview:\d+:192\.0\.2\.10$/);
+  const input={...checkoutBody,action:'quote',delivery,address:{...checkoutBody.address,country}};
+  const quote=await run(input);
+  assert.equal(quote.code,200);
+  const {currency,total_cents,shipping_cents,subtotal_cents,discount_cents,tax_cents,method_id,requested_coupon}=quote.data;
+  assert.deepEqual(preview.data,{currency,total_cents,shipping_cents,subtotal_cents,method_id,publishableKey,discount_cents,tax_cents,
+   requested_coupon,delivery:{shipping:'economy',extras:[]},pricing:{lines:[{id:'fixture',size:'5mg',gross_cents:subtotal_cents}]}});
+  assert.equal(shipping_cents,shipping);
+  assert.equal(currency,market==='CA'?'CAD':'USD');
+  assert.equal(total_cents,subtotal_cents+shipping_cents+tax_cents-discount_cents);
+  const headers={cookie:quote.headers['Set-Cookie'].split(';')[0]};
+  const token=market==='CA'?'fx_quote':'shipping_fx_quote';
+  const place={...input,action:'place',quote:quote.data.quote};
+  assert.equal((await run({...place,[token]:'forged'},headers)).code,409);
+  assert.equal((await run({...place,[token]:quote.data[token]},headers)).code,201);
+  assert.equal(f.invoices[0].total_cents,total_cents);
+  const checkoutData=f.invoices[0].request_data.checkout;
+  assert.equal(checkoutData.email_opt_in,false);
+  assert.equal(checkoutData.sms_opt_in,false);
+  assert.equal(checkoutData.contact_phone,undefined);
+  assert.equal(checkoutData.billing_same,true);
+  assert.equal(checkoutData.billing_address,undefined);
+ }
+});
+
+test('storefront falls back to the lowest enabled service, rejects changed quotes and retains accepted rates on replay',async()=>{
+ const f=fixture();
+ f.services.reverse();
+ f.services.find(s=>s.id==='economy').enabled=false;
+ f.deps.fetchImpl=async()=>({ok:false,json:async()=>({})});
+ const run=(body,headers)=>call(checkout.handle,storefrontGuest,f.deps,body,headers);
+ const preview=await run(storefrontPreview);
+ assert.equal(preview.code,200);
+ assert.equal(preview.data.publishableKey,null);
+ assert.deepEqual(preview.data.delivery,{shipping:'standard',extras:[]});
+ assert.equal(preview.data.shipping_cents,0);
+ const quote=await run({...checkoutBody,action:'quote'});
+ const headers={cookie:quote.headers['Set-Cookie'].split(';')[0]};
+ const place={...checkoutBody,action:'place',quote:quote.data.quote};
+ const standard=f.services.find(s=>s.id==='standard');
+ standard.enabled=false;
+ assert.equal((await run(place,headers)).code,409);
+ standard.enabled=true;
+ assert.equal((await run(place,headers)).code,201);
+ for(const service of f.services)service.enabled=false;
+ assert.equal((await run(storefrontPreview)).code,409);
+ assert.equal((await run(place,headers)).data.replayed,true);
+ assert.equal(f.invoices.length,1);
+});
+
+test('storefront previews have a short independent limit and cannot consume order attempts',async t=>{
+ const f=fixture(),used=new Set();
+ let now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ f.deps.rateLimit=async(_db,key)=>{
+  if(used.has(key))throw Object.assign(Error('Rate limited.'),{status:429});
+  used.add(key);
+ };
+ f.deps.fetchImpl=async()=>({ok:true,json:async()=>({publishableKey:'pk_live_guestWalletFixture12345'})});
+ const run=body=>call(checkout.handle,storefrontGuest,f.deps,body);
+ assert.equal((await run(storefrontPreview)).code,200);
+ assert.equal((await run({...storefrontPreview,country:'CA'})).code,429);
+ assert.equal((await run({...checkoutBody,action:'quote'})).code,200);
+ now+=10000;
+ assert.equal((await run(storefrontPreview)).code,200);
+ assert.equal((await run({...checkoutBody,action:'quote'})).code,429);
+ assert.equal(f.invoices.length,0);
+});
+
+test('storefront placement verifies the production catalog signature and expiry for USD and CAD',async()=>{
+ for(const country of ['CA','US']){
+  const f=fixture();
+  delete f.deps.shippingFx;
+  f.deps.now=Date.parse('2026-12-10T00:00:00Z');
+  f.deps.env={...env,PURE_GATEWAY_CURRENCIES:'USD,CAD'};
+  f.deps.fetchImpl=async()=>({ok:true,json:async()=>({publishableKey:'pk_live_guestWalletFixture12345'})});
+  const run=(body,headers)=>call(checkout.handle,storefrontGuest,f.deps,body,{'x-vercel-ip-country':country,...headers});
+  const preview=await run({...storefrontPreview,country});
+  const input={...checkoutBody,shipping_fx_quote:undefined,address:{...checkoutBody.address,country}};
+  const quote=await run({...input,action:'quote'});
+  assert.equal(quote.code,200);
+  assert.equal(quote.data.total_cents,preview.data.total_cents);
+  const headers={cookie:quote.headers['Set-Cookie'].split(';')[0]};
+  const token=country==='CA'?'fx_quote':'shipping_fx_quote';
+  assert.match(quote.data[token],/^cfx1\./);
+  const place={...input,action:'place',quote:quote.data.quote,[token]:quote.data[token]};
+  assert.equal((await run({...place,[token]:place[token]+'a'},headers)).code,409);
+  f.deps.now+=30*60*1000;
+  assert.equal((await run(place,headers)).code,409);
+  assert.equal(f.invoices.length,0);
+  const fresh=await run({...input,action:'quote'},headers);
+  assert.equal((await run({...place,quote:fresh.data.quote,[token]:fresh.data[token]},headers)).code,201);
+ }
+});
+
+test('storefront PURE CODE respects guest restrictions, configured windows and the same discounts at preview, quote and placement',async t=>{
+ const f=fixture();
+ f.deps.now=Date.parse('2026-12-10T00:00:00Z');
+ f.deps.fetchImpl=async()=>({ok:true,json:async()=>({publishableKey:'pk_live_guestWalletFixture12345'})});
+ const run=(body,headers)=>call(checkout.handle,storefrontGuest,f.deps,body,headers);
+ const sale=require('../lib/holiday-sale').config,initial=sale.enabled;
+ t.after(()=>{sale.enabled=initial;});
+ sale.enabled=false;
+ for(const [coupon,status] of [['CARDTEST',403],['AP-ABCDEFGH2345',403],['BLACKFRIDAY10',400],['HOLIDAY',409]]){
+  assert.equal((await run({...storefrontPreview,coupon})).code,status);
+  assert.equal((await run({...checkoutBody,action:'quote',coupon})).code,status);
+ }
+ sale.enabled=true;
+ const coupon=' holiday ';
+ const preview=await run({...storefrontPreview,coupon});
+ assert.equal(preview.code,200);
+ assert.equal(preview.data.requested_coupon,'HOLIDAY');
+ assert.equal(preview.data.discount_cents,1500);
+ assert.equal(preview.data.shipping_cents,795);
+ assert.equal(preview.data.total_cents,9295);
+ const quote=await run({...checkoutBody,action:'quote',coupon});
+ assert.equal(quote.code,200);
+ assert.equal(quote.data.total_cents,preview.data.total_cents);
+ const headers={cookie:quote.headers['Set-Cookie'].split(';')[0]};
+ const place={...checkoutBody,action:'place',quote:quote.data.quote};
+ assert.equal((await run(place,headers)).code,409);
+ assert.equal((await run({...place,coupon},headers)).code,201);
+ assert.equal(f.invoices[0].discount_cents,preview.data.discount_cents);
+});
+
+test('storefront stores explicit opt-ins, phone and separate billing address only as part of the confirmed order',async()=>{
+ const f=fixture();
+ const billing_address={line1:'100 Example Blvd',line2:'Unit 4',city:'Ottawa',region:'ON',postal_code:'K1A 0B1',country:'CA'};
+ const body={...checkoutBody,action:'quote',billing_same:false,billing_address,email_opt_in:true,sms_opt_in:true,contact_phone:'+1 (555) 555-0102'};
+ const run=(fields={},headers)=>call(checkout.handle,storefrontGuest,f.deps,{...body,...fields},headers);
+ for(const invalid of [{contact_phone:''},{contact_phone:'hello'},{sms_opt_in:'yes'},{email_opt_in:1},{billing_same:0},
+  {billing_address:null},{billing_address:{...billing_address,line1:''}}]){
+  assert.equal((await run(invalid)).code,400);
+ }
+ const quote=await run();
+ assert.equal(quote.code,200);
+ const headers={cookie:quote.headers['Set-Cookie'].split(';')[0]};
+ const place={action:'place',quote:quote.data.quote};
+ for(const changed of [{contact_phone:'+15555550103'},{email_opt_in:false},{sms_opt_in:false},{billing_same:true},
+  {billing_address:{...billing_address,city:'Toronto'}}]){
+  assert.equal((await run({...place,...changed},headers)).code,409);
+ }
+ assert.equal(f.invoices.length,0);
+ assert.equal((await run(place,headers)).code,201);
+ assert.equal((await run(place,headers)).data.replayed,true);
+ assert.equal(f.invoices.length,1);
+ const data=f.invoices[0].request_data.checkout;
+ assert.equal(data.contact_phone,'+15555550102');
+ assert.equal(data.email_opt_in,true);
+ assert.equal(data.sms_opt_in,true);
+ assert.equal(data.billing_same,false);
+ assert.deepEqual(data.billing_address,billing_address);
+ assert.equal(f.requests.length,0);
 });
 
 test('guest quote, exact-order cookie and provider-verified payment work without a customer account',async()=>{

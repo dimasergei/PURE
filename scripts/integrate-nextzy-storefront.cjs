@@ -74,12 +74,23 @@ for(const forbidden of ['Volume pricing','Supplier COA','COA archive','Test matr
 }
 if(viewerSource.includes('slide-in-from-right')||viewerSource.includes('sm:max-w-[620px]'))throw new Error('Legacy right-side product drawer survived.');
 
-const checkoutSource=fs.readFileSync(path.join(root,'nextzy-app','components','cart-drawer.tsx'),'utf8');
-for(const marker of ['Bag, delivery, payment and order confirmation in one checkout.','Apple Pay','Google Pay','crypto-network-options','Review total','Contact information','Shipping address','Shipping','Payment','Order summary','Continue to payment','max-w-[1400px]']){
- if(!checkoutSource.includes(marker))throw new Error('Large inline checkout control missing: '+marker);
+const checkoutSource=['cart-drawer','checkout-summary','checkout-address','express-wallets'].map(file=>
+ fs.readFileSync(path.join(root,'nextzy-app','components',file+'.tsx'),'utf8')).join('\n');
+for(const marker of ['Express checkout','Or continue below','applePay:"always"','googlePay:"always"','paypal:"never"',
+ 'Contact information','Shipping address','Payment details','Credit / Debit Card','Billing address','Order summary',
+ 'Subscribe to updates and notifications','PURE SMS marketing','PURE CODE','<dt>Subtotal','<dt>Shipping','<dt>Taxes',
+ '<dt>Total','Submit order','pure-grid','totalsMatch(quote,totals)']){
+ if(!checkoutSource.includes(marker))throw new Error('Storefront checkout control missing: '+marker);
 }
-for(const forbidden of ['chooseExpress(', 'aria-label="PayPal"','aria-label="Apple Pay"','aria-label="Google Pay"','Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l','href="/terms"','href="/privacy"']){
- if(checkoutSource.includes(forbidden))throw new Error('Legacy checkout destination survived: '+forbidden);
+for(const forbidden of ['crypto-network-options','Interac e-Transfer','Review total','PURE is the seller.', 'type="radio"',
+ 'chooseExpress(', 'aria-label="PayPal"','aria-label="Apple Pay"','aria-label="Google Pay"','Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l','href="/terms"','href="/privacy"']){
+ if(checkoutSource.includes(forbidden))throw new Error('Legacy checkout control survived: '+forbidden);
+}
+const photos=path.join(destination,'assets','yeezy-products');
+for(const file of fs.readdirSync(photos).filter(name=>name.endsWith('.webp')&&!name.endsWith('-back.webp'))){
+ const back=path.join(photos,file.replace(/\.webp$/,'-back.webp'));
+ assertExists(back,'rear product photo for '+file);
+ if(fs.readFileSync(back).equals(fs.readFileSync(path.join(photos,file))))throw new Error('Duplicate front/back product photos for '+file);
 }
 const textPageSource=fs.readFileSync(path.join(root,'nextzy-app','components','text-page.tsx'),'utf8');
 if(textPageSource.includes('>PURE</span>'))throw new Error('Centered PURE label survived on text pages.');
