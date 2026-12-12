@@ -15,6 +15,13 @@ const CART_KEY="pp-cart";
 const MAX_LINES=60;
 const MAX_QTY=100;
 
+// Match only the previous single-option labels in carts saved before the photo update.
+const previousSupplySizes:Record<string,string>={
+ "vial-organizer":"Clear Plastic · 12-Slot",
+ "insulated-travel-pouch":"Thermal Case + Gel Pack",
+ "sharps-container":"1-Quart Biohazard Lock"
+};
+
 function asRecord(value:unknown):Record<string,unknown>|null{
  return value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:null;
 }
@@ -23,11 +30,13 @@ function normalizeLine(value:unknown):CartLine|null{
  const raw=asRecord(value);
  if(!raw)return null;
  const id=typeof raw.id==="string"?raw.id.trim():"";
- const size=typeof raw.size==="string"?raw.size.trim():"";
+ const savedSize=typeof raw.size==="string"?raw.size.trim():"";
  const rawQty=typeof raw.qty==="number"?raw.qty:Number(raw.qty);
- if(!id||!size||!Number.isFinite(rawQty))return null;
+ if(!id||!savedSize||!Number.isFinite(rawQty))return null;
  const qty=Math.max(1,Math.min(MAX_QTY,Math.trunc(rawQty)));
  const product=getProduct(id);
+ const size=product?.variants.length===1&&previousSupplySizes[id]===savedSize
+  ?product.variants[0].size:savedSize;
  const variant=product?.variants.find(item=>item.size===size);
  if(product&&variant){
   return {key:id+":"+size,id,name:product.name,size,price:variant.priceUSD,qty};

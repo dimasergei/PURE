@@ -40,10 +40,11 @@ const supply=(
  image:string,
  spec:string,
  priceUSD:number,
- sizeLabel?:string
+ sizeLabel?:string,
+ description=spec
 ):Product=>({
  id,code,name,group:"Supplies",category:"Supplies",image,
- description:spec,
+ description,
  spec,
  // Keep the combined variant key used by saved carts and the pricing API.
  variants:[{size:sizeLabel?`${spec} · ${sizeLabel}`:spec,sizeLabel,priceUSD}],
@@ -87,9 +88,9 @@ export const products:Product[]=[
  supply("insulin-syringes","SY-01","Syringes","/assets/yeezy-products/syringes.webp","31G · 1mL · 10-Pack",8.95),
  supply("alcohol-prep-pads","AP-01","Alcohol Pads","/assets/yeezy-products/alcohol-pads.webp","70% Isopropyl · 100ct",5.95),
  supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol",14.95,"30mL"),
- supply("vial-organizer","VO-01","Clear Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Clear Plastic · 12-Slot",22.95),
- supply("insulated-travel-pouch","TP-01","Insulated Travel Pouch","/assets/yeezy-products/travel-pouch.webp","Thermal Case + Gel Pack",24.95),
- supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","1-Quart Biohazard Lock",9.95),
+ supply("vial-organizer","VO-01","Clear Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Clear Plastic · 10-Slot",22.95,undefined,"Clear plastic case with a removable lid. 67 × 46 × 41 mm. Vials sold separately."),
+ supply("insulated-travel-pouch","TP-01","Vial Travel Case","/assets/yeezy-products/travel-pouch.webp","Black · 9-Slot",24.95,undefined,"Zippered case with a mesh pocket and foam insert for six 3 mL vials and three 10 mL vials."),
+ supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","Black · 1 L",9.95,undefined,"Black sharps container with a translucent split lid and a printed warning label on one side."),
  supply("silicone-vial-caps","VC-01","Silicone Vial Caps","/assets/yeezy-products/silicone-caps.webp","20mm Dust Covers · 10-Pack",6.95),
  supply("portable-peptide-fridge","PF-01","Portable Peptide Fridge","/assets/yeezy-products/portable-fridge.webp","Digital Temp · USB-C Cooler",89.95)
 ];

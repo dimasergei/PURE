@@ -7,27 +7,16 @@ const catalogPath = path.join(root, 'lib', 'catalog.json');
 const imageMapPath = path.join(root, 'product-images.js');
 const publicBuildPath = path.join(root, 'public-build');
 const finalize = process.argv.includes('--finalize');
-const supplies = [
-  { id: 'insulin-syringes', sku_code: 'SY-01', name: 'Syringes', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '31G · 1mL · 10-Pack', variants: [{ size: '31G · 1mL · 10-Pack', price: 8.95 }] },
-  { id: 'alcohol-prep-pads', sku_code: 'AP-01', name: 'Alcohol Pads', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '70% Isopropyl · 100ct', variants: [{ size: '70% Isopropyl · 100ct', price: 5.95 }] },
-  { id: 'bacteriostatic-water', sku_code: 'BW-01', name: 'Bac Water', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '0.9% Benzyl Alcohol · 30mL', variants: [{ size: '0.9% Benzyl Alcohol · 30mL', price: 14.95 }] },
-  { id: 'vial-organizer', sku_code: 'VO-01', name: 'Clear Plastic Multi-Vial Case', category: 'supplies', group: 'Supplies', form: 'supply', blurb: 'Clear Plastic · 12-Slot', variants: [{ size: 'Clear Plastic · 12-Slot', price: 22.95 }] },
-  { id: 'insulated-travel-pouch', sku_code: 'TP-01', name: 'Insulated Travel Pouch', category: 'supplies', group: 'Supplies', form: 'supply', blurb: 'Thermal Case + Gel Pack', variants: [{ size: 'Thermal Case + Gel Pack', price: 24.95 }] },
-  { id: 'sharps-container', sku_code: 'SC-01', name: 'Sharps Container', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '1-Quart Biohazard Lock', variants: [{ size: '1-Quart Biohazard Lock', price: 9.95 }] },
-  { id: 'silicone-vial-caps', sku_code: 'VC-01', name: 'Silicone Vial Caps', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '20mm Dust Covers · 10-Pack', variants: [{ size: '20mm Dust Covers · 10-Pack', price: 6.95 }] },
-  { id: 'portable-peptide-fridge', sku_code: 'PF-01', name: 'Portable Peptide Fridge', category: 'supplies', group: 'Supplies', form: 'supply', blurb: 'Digital Temp · USB-C Cooler', variants: [{ size: 'Digital Temp · USB-C Cooler', price: 89.95 }] }
-];
-
-const supplyImages = {
-  'insulin-syringes': 'assets/yeezy-products/syringes.webp',
-  'alcohol-prep-pads': 'assets/yeezy-products/alcohol-pads.webp',
-  'bacteriostatic-water': 'assets/yeezy-products/bac-water.webp',
-  'vial-organizer': 'assets/yeezy-products/vial-organizer.webp',
-  'insulated-travel-pouch': 'assets/yeezy-products/travel-pouch.webp',
-  'sharps-container': 'assets/yeezy-products/sharps-container.webp',
-  'silicone-vial-caps': 'assets/yeezy-products/silicone-caps.webp',
-  'portable-peptide-fridge': 'assets/yeezy-products/portable-fridge.webp'
-};
+// The pricing API and saved carts key variants by their exact size strings.
+// Publish the same options and photos that the storefront exposes.
+const {products} = require('../nextzy-app/lib/products.ts');
+const accessories = products.filter(product => product.group === 'Supplies');
+const supplies = accessories.map(({id, code, name, group, variants}) => ({
+  id, sku_code: code, name, category: 'supplies', group, form: 'supply',
+  blurb: variants[0].size,
+  variants: variants.map(({size, priceUSD}) => ({size, price: priceUSD}))
+}));
+const supplyImages = Object.fromEntries(accessories.map(({id, image}) => [id, image.replace(/^\//, '')]));
 
 function quoteJs(value) {
   return JSON.stringify(String(value));
