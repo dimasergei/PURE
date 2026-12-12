@@ -19,13 +19,13 @@ export type CheckoutPublicData={
 };
 export type CheckoutQuote={
  quote:string;subtotal_cents:number;discount_cents:number;shipping_cents:number;tax_cents:number;total_cents:number;currency:string;
- total_cad_cents?:number|null;estimated_cad?:boolean;shipping_fx_quote?:string|null;method_id:string;
+ total_cad_cents?:number|null;estimated_cad?:boolean;fx_quote?:string|null;shipping_fx_quote?:string|null;method_id:string;
 };
 export type GuestCheckoutPayload={
  guest:true;kind:"goods";id:string;email:string;items:{id:string;size:string;qty:number}[];
  address:{line1:string;line2:string;city:string;region:string;postal_code:string;country:string};
  name:string;organization:string;research_use:true;consent:true;method_id:string;points:0;credit_cents:0;coupon:"";
- delivery:{shipping:string;extras:string[]};checkout_version:string;
+ delivery:{shipping:string;extras:string[]};checkout_version:string;fx_quote?:string;
 };
 
 async function json<T>(response:Response):Promise<T>{
@@ -42,9 +42,10 @@ export async function quoteGuestOrder(payload:GuestCheckoutPayload):Promise<Chec
  }));
 }
 export async function placeGuestOrder(payload:GuestCheckoutPayload,quote:CheckoutQuote):Promise<Record<string,unknown>>{
+ const request=quote.fx_quote?{...payload,fx_quote:quote.fx_quote}:payload;
  const placed=await json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest",{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({...payload,action:"place",quote:quote.quote,shipping_fx_quote:quote.shipping_fx_quote??undefined})
+  body:JSON.stringify({...request,action:"place",quote:quote.quote})
  }));
  try{window.localStorage.removeItem("pp-cart");}catch{}
  window.dispatchEvent(new CustomEvent("pure:cart-change",{detail:{count:0,lines:[]}}));
