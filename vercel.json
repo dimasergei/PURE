@@ -1825,7 +1825,7 @@
     },
     {
       "source": "/cart",
-      "destination": "/cart.html"
+      "destination": "/index.html"
     },
     {
       "source": "/faq",
@@ -1841,7 +1841,7 @@
     },
     {
       "source": "/checkout",
-      "destination": "/account.html"
+      "destination": "/index.html"
     },
     {
       "source": "/account",
