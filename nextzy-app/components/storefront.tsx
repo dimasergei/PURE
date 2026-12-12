@@ -83,9 +83,9 @@ export default function Storefront({initialProductId=null}:Props){
   <footer className="mt-auto px-4 pb-10 pt-20 sm:px-5 sm:pb-12 sm:pt-24">
    <nav aria-label="Secondary navigation" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center font-mono text-[9px] uppercase tracking-[.14em] sm:gap-x-7 sm:text-[10px]">
     <Link href="/customer-care">Customer Care</Link>
-    <Link href="/terms">Terms</Link>
-    <Link href="/privacy">Privacy</Link>
-    <Link href="/do-not-sell-or-share-my-personal-information">Do Not Sell or Share My Personal Information</Link>
+    <Link href="/store-terms">Terms</Link>
+    <Link href="/store-privacy">Privacy</Link>
+    <Link href="/privacy-choices">Do Not Sell or Share My Personal Information</Link>
    </nav>
   </footer>
 
