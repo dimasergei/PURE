@@ -1,5 +1,7 @@
 'use strict';
 
+const fs=require('fs');
+const path=require('path');
 const sharp=require('sharp');
 
 const PROMPT=`Create a single 3-by-3 product photography contact sheet for a minimalist premium laboratory-supplies ecommerce store. EXACTLY nine equal square cells, no borders, no gutters, no captions, no text, no logos, no labels. Every object must be fully inside its cell, centered, front three-quarter studio view, seamless pure white background, subtle realistic soft gray contact shadow, high-key commercial lighting, photorealistic materials, extremely sharp clean ecommerce photography, no hands, no people, no decorative props.
@@ -18,14 +20,15 @@ const supplies=[
 ];
 
 function xml(value){return String(value).replace(/[<>&'\"]/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','\"':'&quot;'}[char]));}
-function label(name,code){
- const nameSize=name.length>15?32:name.length>10?38:44;
+function label(name,code,fontData){
+ const nameSize=name.length>15?27:name.length>11?32:38;
  return Buffer.from(`<svg width="1200" height="1200" xmlns="http://www.w3.org/2000/svg">
-  <rect x="392" y="532" width="416" height="252" rx="12" fill="#080808"/>
-  <text x="432" y="590" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#fff" letter-spacing="2">PURE.</text>
-  <line x1="432" y1="615" x2="768" y2="615" stroke="#fff" stroke-opacity=".20" stroke-width="2"/>
-  <text x="432" y="684" font-family="Arial,Helvetica,sans-serif" font-size="${nameSize}" font-weight="700" fill="#fff" letter-spacing="1">${xml(name)}</text>
-  <text x="432" y="750" font-family="monospace" font-size="24" font-weight="600" fill="#aaa" letter-spacing="3">${xml(code)}</text>
+  <style>@font-face{font-family:PureLabel;src:url(data:font/truetype;base64,${fontData}) format('truetype')} text{font-family:PureLabel,sans-serif}</style>
+  <rect x="397" y="615" width="355" height="292" rx="13" fill="#080808"/>
+  <text x="426" y="666" font-size="30" font-weight="700" fill="#fff" letter-spacing="2">PURE.</text>
+  <line x1="426" y1="688" x2="723" y2="688" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+  <text x="426" y="762" font-size="${nameSize}" font-weight="700" fill="#fff" letter-spacing="1">${xml(name)}</text>
+  <text x="426" y="858" font-size="24" font-weight="700" fill="#aaa" letter-spacing="3">${xml(code)}</text>
  </svg>`);
 }
 
@@ -34,6 +37,7 @@ module.exports=async(req,res)=>{
  if(process.env.VERCEL_ENV==='production')return res.status(404).end();
  try{
   const [{generateImage},{put}]=await Promise.all([import('ai'),import('@vercel/blob')]);
+  const fontData=fs.readFileSync(path.join(process.cwd(),'scripts','label-type','RobotoCondensed.ttf')).toString('base64');
   const {image}=await generateImage({model:'bfl/flux-2-klein-4b',prompt:PROMPT,size:'1536x1536'});
   const sheet=Buffer.from(image.uint8Array);
   const metadata=await sharp(sheet).metadata();
@@ -41,15 +45,15 @@ module.exports=async(req,res)=>{
   const cellWidth=Math.floor(metadata.width/3),cellHeight=Math.floor(metadata.height/3);
   const crop=async(col,row)=>sharp(sheet).extract({left:col*cellWidth,top:row*cellHeight,width:cellWidth,height:cellHeight}).resize(1200,1200,{fit:'fill',kernel:'lanczos3'});
   const urls={};
-  const sheetBlob=await put('pure-products/hyperreal-v1/contact-sheet.webp',sheet,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:image.mediaType||'image/webp',cacheControlMaxAge:31536000});
+  const sheetBlob=await put('pure-products/hyperreal-v2/contact-sheet.webp',sheet,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:image.mediaType||'image/webp',cacheControlMaxAge:31536000});
   for(const [id,name,code] of compounds){
-   const output=await (await crop(0,0)).composite([{input:label(name,code)}]).webp({quality:88,effort:5,smartSubsample:true}).toBuffer();
-   const blob=await put(`pure-products/hyperreal-v1/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
+   const output=await (await crop(0,0)).composite([{input:label(name,code,fontData)}]).webp({quality:90,effort:5,smartSubsample:true}).toBuffer();
+   const blob=await put(`pure-products/hyperreal-v2/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
    urls[id]=blob.url;
   }
   for(const [id,col,row] of supplies){
-   const output=await (await crop(col,row)).webp({quality:88,effort:5,smartSubsample:true}).toBuffer();
-   const blob=await put(`pure-products/hyperreal-v1/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
+   const output=await (await crop(col,row)).webp({quality:90,effort:5,smartSubsample:true}).toBuffer();
+   const blob=await put(`pure-products/hyperreal-v2/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
    urls[id]=blob.url;
   }
   res.setHeader('Cache-Control','no-store');
