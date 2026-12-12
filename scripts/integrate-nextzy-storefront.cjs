@@ -6,6 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const exported = path.join(root, 'nextzy-app', 'out');
 const destination = path.join(root, 'public-build');
+const configPath = path.join(root, 'vercel.json');
 const ids = ['retatrutide','tirzepatide','semaglutide','cagrilintide','bpc-157','tb-500','bpc-tb-500','kpv','ghk-cu','glow','cjc-ipamorelin','nad'];
 
 function copyRequired(source, target) {
@@ -45,12 +46,29 @@ for (const entry of fs.readdirSync(exported, { withFileTypes: true })) {
   if (!fs.existsSync(target)) copyRequired(source, target);
 }
 
-const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-const rewrites = config.rewrites || [];
+// The legacy design build regenerates vercel.json during postbuild. Reapply the
+// intentional storefront routes afterward so this step remains idempotent and
+// does not depend on generator ordering.
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+const storefrontRewrites = [
+  { source: '/', destination: '/index.html' },
+  { source: '/shop', destination: '/index.html' },
+  ...ids.map(id => ({ source: '/product/' + id, destination: '/product/' + id + '.html' })),
+  { source: '/cart', destination: '/cart.html' }
+];
+const ownedSources = new Set(storefrontRewrites.map(route => route.source));
+const preserved = Array.isArray(config.rewrites)
+  ? config.rewrites.filter(route => !ownedSources.has(route && route.source))
+  : [];
+config.buildCommand = 'npm run build';
+config.outputDirectory = 'public-build';
+config.rewrites = [...storefrontRewrites, ...preserved];
+fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n');
+
 for (const id of ids) {
-  const route = rewrites.find(x => x.source === '/product/' + id);
+  const route = config.rewrites.find(entry => entry.source === '/product/' + id);
   if (!route || route.destination !== '/product/' + id + '.html') throw new Error('Vercel product rewrite missing for ' + id);
 }
-if (!rewrites.some(x => x.source === '/' && x.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at Nextzy.');
-if (!rewrites.some(x => x.source === '/cart' && x.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
+if (!config.rewrites.some(entry => entry.source === '/' && entry.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at Nextzy.');
+if (!config.rewrites.some(entry => entry.source === '/cart' && entry.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
 console.log('Nextzy integration verified: 12 product pages, homepage, native cart and existing checkout/account handoff preserved.');
