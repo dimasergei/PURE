@@ -10,15 +10,7 @@ export type CheckoutMethod={
  network_label?:string;
 };
 
-export type DeliveryOption={
- id:string;
- kind:"shipping"|"extra";
- label:string;
- price_cents:number;
- enabled:boolean;
- description?:string;
-};
-
+export type DeliveryOption={id:string;kind:"shipping"|"extra";label:string;price_cents:number;enabled:boolean;description?:string};
 export type CheckoutPublicData={
  config:{version:string;shipping_countries:string[]};
  delivery_options:DeliveryOption[];
@@ -26,38 +18,15 @@ export type CheckoutPublicData={
  methods:CheckoutMethod[];
  guest_methods:string[];
 };
-
 export type CheckoutQuote={
- quote:string;
- subtotal_cents:number;
- discount_cents:number;
- shipping_cents:number;
- tax_cents:number;
- total_cents:number;
- currency:string;
- total_cad_cents?:number|null;
- estimated_cad?:boolean;
- shipping_fx_quote?:string|null;
- method_id:string;
+ quote:string;subtotal_cents:number;discount_cents:number;shipping_cents:number;tax_cents:number;total_cents:number;currency:string;
+ total_cad_cents?:number|null;estimated_cad?:boolean;shipping_fx_quote?:string|null;method_id:string;
 };
-
 export type GuestCheckoutPayload={
- guest:true;
- kind:"goods";
- id:string;
- email:string;
- items:{id:string;size:string;qty:number}[];
+ guest:true;kind:"goods";id:string;email:string;items:{id:string;size:string;qty:number}[];
  address:{line1:string;line2:string;city:string;region:string;postal_code:string;country:string};
- name:string;
- organization:string;
- research_use:true;
- consent:true;
- method_id:string;
- points:0;
- credit_cents:0;
- coupon:"";
- delivery:{shipping:string;extras:string[]};
- checkout_version:string;
+ name:string;organization:string;research_use:true;consent:true;method_id:string;points:0;credit_cents:0;coupon:"";
+ delivery:{shipping:string;extras:string[]};checkout_version:string;
 };
 
 async function json<T>(response:Response):Promise<T>{
@@ -69,63 +38,32 @@ async function json<T>(response:Response):Promise<T>{
 export async function loadCheckoutConfig():Promise<CheckoutPublicData>{
  return json<CheckoutPublicData>(await fetch("/api/customer-config?checkout=public",{credentials:"same-origin",cache:"no-store"}));
 }
-
 export async function quoteGuestOrder(payload:GuestCheckoutPayload):Promise<CheckoutQuote>{
  return json<CheckoutQuote>(await fetch("/api/customer-config?checkout=guest",{
-  method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({...payload,action:"quote"})
+  method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,action:"quote"})
  }));
 }
-
 export async function placeGuestOrder(payload:GuestCheckoutPayload,quote:CheckoutQuote):Promise<Record<string,unknown>>{
- return json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest",{
+ const placed=await json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest",{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...payload,action:"place",quote:quote.quote,shipping_fx_quote:quote.shipping_fx_quote??undefined})
  }));
+ try{window.localStorage.removeItem("pp-cart");}catch{}
+ window.dispatchEvent(new CustomEvent("pure:cart-change",{detail:{count:0,lines:[]}}));
+ return placed;
 }
 
-export type PaymentStart={
- state?:string;
- redirect_url?:string|null;
- settlement_address?:string|null;
- amount_cents?:number;
- currency?:string;
- attempt_id?:string;
-};
-
-export async function startGuestPayment(input:{
- invoiceId:string;
- quote:CheckoutQuote;
- method:CheckoutMethod;
- email:string;
- name:string;
- address:GuestCheckoutPayload["address"];
-}):Promise<PaymentStart>{
- const names=input.name.trim().split(/\s+/);
- const first=names.shift()||"Customer";
- const last=names.join(" ")||first;
- const response=await fetch(`/api/checkout?native=customer&invoice=${encodeURIComponent(input.invoiceId)}`,{
+export type PaymentStart={state?:string;redirect_url?:string|null;settlement_address?:string|null;amount_cents?:number;currency?:string;attempt_id?:string};
+export async function startGuestPayment(input:{invoiceId:string;quote:CheckoutQuote;method:CheckoutMethod;email:string;name:string;address:GuestCheckoutPayload["address"]}):Promise<PaymentStart>{
+ const names=input.name.trim().split(/\s+/),first=names.shift()||"Customer",last=names.join(" ")||first;
+ return json<PaymentStart>(await fetch(`/api/checkout?native=customer&invoice=${encodeURIComponent(input.invoiceId)}`,{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({
-   action:"pay",
-   invoice_id:input.invoiceId,
-   attempt_id:crypto.randomUUID(),
-   confirm_amount_cents:input.quote.total_cents,
-   confirm_currency:input.quote.currency,
-   consent:true,
+   action:"pay",invoice_id:input.invoiceId,attempt_id:crypto.randomUUID(),
+   confirm_amount_cents:input.quote.total_cents,confirm_currency:input.quote.currency,consent:true,
    redirect_notice_ack:input.method.native_provider==="pure_gateway",
    crypto_conversion_consent:input.method.native_provider==="peptidepay",
-   billing:{
-    email:input.email,
-    first_name:first,
-    last_name:last,
-    address1:input.address.line1,
-    city:input.address.city,
-    state:input.address.region,
-    zip:input.address.postal_code,
-    country:input.address.country
-   }
+   billing:{email:input.email,first_name:first,last_name:last,address1:input.address.line1,city:input.address.city,state:input.address.region,zip:input.address.postal_code,country:input.address.country}
   })
- });
- return json<PaymentStart>(response);
+ }));
 }
