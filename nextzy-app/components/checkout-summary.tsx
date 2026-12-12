@@ -17,10 +17,11 @@ export default function CheckoutSummary({lines,busy,totals,showShipping,coupon,c
  const {formatMoney}=useLocaleMoney();
  const [editing,setEditing]=useState(false);
  const [code,setCode]=useState("");
+ const hasItems=lines.length>0;
  const money=(cents:number)=>new Intl.NumberFormat("en-CA",{
   style:"currency",currency:totals?.currency||"CAD",currencyDisplay:"narrowSymbol"
  }).format(cents/100);
- const subtotal=totals?money(totals.subtotal_cents):formatMoney(cartSubtotal(lines));
+ const subtotal=!hasItems?money(0):totals?money(totals.subtotal_cents):formatMoney(cartSubtotal(lines));
  const due=totals?money(totals.total_cents-(showShipping?0:totals.shipping_cents)):subtotal;
  function linePrice(line:CartLine){
   const item=totals?.pricing?.lines?.find(row=>row.id===line.id&&row.size===line.size);
@@ -30,7 +31,7 @@ export default function CheckoutSummary({lines,busy,totals,showShipping,coupon,c
  }
  return <aside id="pure-summary" aria-label="Order summary" className="pure-summary">
   <h2>Order summary</h2>
-  <ul className="pure-items">
+  {!hasItems?<p className="pure-empty" role="status">Your cart is empty</p>:<ul className="pure-items">
    {lines.map(line=>{
     const product=getProduct(line.id);
     const sizeLabel=product?.variants.find(variant=>variant.size===line.size)?.sizeLabel;
@@ -47,18 +48,18 @@ export default function CheckoutSummary({lines,busy,totals,showShipping,coupon,c
      </div>
     </li>;
    })}
-  </ul>
-  <dl className="pure-totals" aria-live="polite" aria-busy={!totals&&!error}>
+  </ul>}
+  <dl className="pure-totals" aria-live="polite" aria-busy={hasItems&&!totals&&!error}>
    <div><dt>Subtotal</dt><dd>{subtotal}</dd></div>
    {totals&&totals.discount_cents>0&&<div><dt>Discount</dt><dd>−{money(totals.discount_cents)}</dd></div>}
-   <div><dt>Shipping</dt><dd>{!showShipping?"Calculated at next step":totals?money(totals.shipping_cents):"—"}</dd></div>
-   <div><dt>Taxes</dt><dd>{totals?money(totals.tax_cents):"—"}</dd></div>
+   {hasItems&&<div><dt>Shipping</dt><dd>{!showShipping?"Calculated at next step":totals?money(totals.shipping_cents):"—"}</dd></div>}
+   <div><dt>Taxes</dt><dd>{!hasItems?money(0):totals?money(totals.tax_cents):"—"}</dd></div>
    <div><dt>Total</dt><dd>{showShipping&&!totals?"—":due}</dd></div>
   </dl>
   <div className="pure-promo">
    {editing||Boolean(error&&coupon)?<form onSubmit={event=>{
     event.preventDefault();
-    if(!code.trim()||busy)return;
+    if(!hasItems||!code.trim()||busy)return;
     if(coupon===code.trim())retry();
     else changeCode(code.trim());
     setEditing(false);
@@ -66,7 +67,7 @@ export default function CheckoutSummary({lines,busy,totals,showShipping,coupon,c
     <div className="pure-apply">
      <input className="pure-input" aria-label="PURE CODE" placeholder="PURE CODE" autoComplete="off"
       autoFocus maxLength={64} value={code} disabled={busy} onChange={e=>setCode(e.target.value.toUpperCase())}/>
-     <button type="submit" className="pure-button" disabled={!code.trim()||busy}>Apply</button>
+     <button type="submit" className="pure-button" disabled={!hasItems||!code.trim()||busy}>Apply</button>
     </div>
     <button type="button" className="pure-link" disabled={busy} onClick={()=>{setEditing(false);setCode("");if(coupon)changeCode("");}}>Cancel</button>
    </form>:coupon?<div className="pure-note">

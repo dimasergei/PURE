@@ -6,7 +6,7 @@ import {AddressFields,PhoneField,type Address} from "./checkout-address";
 import * as Dialog from "@radix-ui/react-dialog";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ChevronLeft,Check,CreditCard} from "lucide-react";
-import Bag,{BagIcon} from "./bag";
+import Bag from "./bag";
 import {useLocaleMoney} from "@/lib/use-locale";
 import {CartLine,cartCount,readCart,writeCart} from "@/lib/cart";
 import {
@@ -44,6 +44,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const requestId=useRef("");
  const {country:detectedCountry}=useLocaleMoney();
  const open=controlledOpen??internalOpen;
+ const hasItems=lines.length>0;
  const setOpen=useCallback((value:boolean)=>{
   if(!value&&submitting.current)return;
   if(controlledOpen===undefined)setInternalOpen(value);
@@ -58,7 +59,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
    setLines(next);
    if(!next.length){
     setForm(initial);setCoupon("");setData(null);setWalletPrompt(false);
-    setAddress(empty);setBilling(empty);
+    setAddress(empty);setBilling(empty);setPriceError("");setSummary(null);
    }
    if(!submitting.current)reset();
   };
@@ -74,8 +75,18 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   };
  },[reset,setOpen]);
 
+ // The last quantity control can be far down a phone's checkout page.
  useEffect(()=>{
-  if(!open||data||!lines.length||recovery)return;
+  if(open&&!hasItems)dialog.current?.scrollTo({top:0,behavior:"instant"});
+ },[open,hasItems]);
+
+ useEffect(()=>{
+  if(!open||data||recovery)return;
+  if(!hasItems){
+   const country=detectedCountry==="US"?"US":"CA";
+   setBilling(b=>b.line1||b.region||b.city||b.postal?b:{...b,country});
+   return;
+  }
   let active=true;
   setPriceError("");
   loadCheckoutConfig().then(next=>{
@@ -88,7 +99,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
    setBilling(b=>b.line1||b.region||b.city||b.postal?b:{...b,country});
   }).catch(()=>{if(active)setPriceError("Checkout is unavailable. Please try again.");});
   return()=>{active=false;};
- },[open,data,detectedCountry,refresh,lines.length,recovery]);
+ },[open,data,detectedCountry,refresh,hasItems,recovery]);
 
  const countries=data?.config.shipping_countries??["CA","US"];
  const method=data?.methods.find(m=>m.native_provider==="pure_gateway"&&m.payment_kind==="card"&&
@@ -114,12 +125,12 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
 
  const count=cartCount(lines);
  const phoneOK=form.phone?(form.phone.startsWith("+1")?/^\+1\d{10}$/:/^\+[1-9]\d{6,14}$/).test(form.phone):!form.smsOpt;
- const complete=Boolean(method&&totals&&form.email.includes("@")&&form.firstName.trim()&&form.lastName.trim()&&
+ const complete=Boolean(hasItems&&method&&totals&&form.email.includes("@")&&form.firstName.trim()&&form.lastName.trim()&&
   filled(address)&&(form.same||filled(billing))&&phoneOK&&form.consent);
  function edit(patch:Partial<typeof initial>){setForm(current=>({...current,...patch}));reset();}
  const preferences={contact_phone:form.phone,email_opt_in:form.emailOpt,sms_opt_in:form.smsOpt};
  function begin(){
-  if(submitting.current||!phoneOK)return false;
+  if(!hasItems||submitting.current||!phoneOK)return false;
   submitting.current=true;setBusy(true);setError("");return true;
  }
  function end(){submitting.current=false;setBusy(false);}
@@ -158,6 +169,15 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   }finally{end();}
  }
  const host=method?.gateway_origin&&new URL(method.gateway_origin).hostname;
+ const payment=<section className="pure-payment" aria-labelledby="payment-heading">
+  {hasItems&&!filled(address)&&<p className="pure-hint">Enter your shipping address to calculate shipping.</p>}
+  <h2 id="payment-heading">Payment details</h2>
+  {!hasItems||method?<div className="pure-card">
+   <span><CreditCard aria-hidden/></span>
+   <div><strong>Credit / Debit Card</strong><small>Visa, Mastercard, Amex, Discover</small></div>
+   <Check aria-hidden strokeWidth={3}/>
+  </div>:<p>{data?"Card payment unavailable":"Loading…"}</p>}
+ </section>;
 
  return <Dialog.Root open={open} onOpenChange={setOpen}>
   <Dialog.Trigger asChild>
@@ -174,20 +194,17 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
     <Dialog.Description className="sr-only">Bag, delivery, payment and order confirmation in one checkout.</Dialog.Description>
     <header className="pure-bar">
      <Dialog.Close aria-label="Back to store" disabled={busy}><ChevronLeft strokeWidth={2.2}/></Dialog.Close>
-     <button type="button" aria-label={`View order summary, ${count} items`} onClick={()=>document.getElementById("pure-summary")?.scrollIntoView({block:"start"})}>
+     <button type="button" className={hasItems?undefined:"pure-bag-empty"} aria-label={`View order summary, ${count} items`} onClick={()=>document.getElementById("pure-summary")?.scrollIntoView({block:"start"})}>
       <Bag count={count}/>
      </button>
     </header>
     {recovery?<main role="alert" className="mx-auto max-w-xl px-6 py-24 text-center">
      <p>Payment could not be verified. Check the saved order before trying again.</p>
      <a className="mt-5 inline-block underline" href={recovery}>Check order status</a>
-    </main>:!lines.length?<main className="grid min-h-[75dvh] place-items-center px-6 text-center"><div>
-     <BagIcon className="mx-auto text-[34px]"/><p className="mt-6">Your bag is empty</p>
-     <Dialog.Close className="mt-6 border-b border-black pb-1 uppercase">Return to products</Dialog.Close>
-    </div></main>:<main className="pure-grid">
+    </main>:<main className="pure-grid" data-empty={!hasItems}>
      <form id="pure-order" onSubmit={e=>{e.preventDefault();void submit();}}>
       <fieldset disabled={busy} className="relative min-w-0">
-       {open&&data&&method&&totals?.publishableKey&&<ExpressWallets lines={lines} method={method} country={address.country}
+       {hasItems&&open&&data&&method&&totals?.publishableKey&&<ExpressWallets lines={lines} method={method} country={address.country}
         totals={totals} version={data.config.version} busy={busy} recover={setRecovery} begin={begin} end={end}
         consent={form.consent&&phoneOK} preferences={preferences} onConsent={()=>{
          if(!phoneOK){document.getElementById("contact-phone")?.focus();return;}
@@ -203,7 +220,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
          <span>Subscribe to updates and notifications</span>
         </label>
        </section>
-       <section className="pure-shipping" aria-labelledby="shipping-heading">
+       {hasItems&&<section className="pure-shipping" aria-labelledby="shipping-heading">
         <h2 id="shipping-heading">Shipping address</h2>
         <div className="pure-fields">
          <div className="pure-pair">
@@ -222,24 +239,19 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
         <label className="pure-check pure-sms"><input type="checkbox" checked={form.smsOpt} onChange={e=>edit({smsOpt:e.target.checked})}/>
          <span>I consent to receive PURE SMS marketing. Consent is not required for purchase. Read our {privacy} to learn about your rights and our use of your personal information.</span>
         </label>
-       </section>
-       <section className="pure-payment" aria-labelledby="payment-heading">
-        {!filled(address)&&<p className="pure-hint">Enter your shipping address to calculate shipping.</p>}
-        <h2 id="payment-heading">Payment details</h2>
-        {method?<div className="pure-card">
-         <span><CreditCard aria-hidden/></span>
-         <div><strong>Credit / Debit Card</strong><small>Visa, Mastercard, Amex, Discover</small></div>
-         <Check aria-hidden strokeWidth={3}/>
-        </div>:<p>{data?"Card payment unavailable":"Loading…"}</p>}
-       </section>
+       </section>}
+       {hasItems&&payment}
        <section className="pure-billing" aria-labelledby="billing-heading">
         <h2 id="billing-heading">Billing address</h2>
-        <p><span aria-hidden>⚠️</span> Must match that on file with your card issuer to successfully proceed</p>
-        <label className="pure-check pure-same"><input type="checkbox" checked={form.same} onChange={e=>edit({same:e.target.checked})}/>
-         <span>Use shipping address as billing address</span>
-        </label>
-        {!form.same&&<div className="pure-fields"><AddressFields billing value={billing} countries={countries} onChange={a=>{setBilling(a);reset();}}/></div>}
+        {hasItems&&<>
+         <p><span aria-hidden>⚠️</span> Must match that on file with your card issuer to successfully proceed</p>
+         <label className="pure-check pure-same"><input type="checkbox" checked={form.same} onChange={e=>edit({same:e.target.checked})}/>
+          <span>Use shipping address as billing address</span>
+         </label>
+        </>}
+        {(!hasItems||!form.same)&&<div className="pure-fields"><AddressFields billing value={billing} countries={countries} onChange={a=>{setBilling(a);reset();}}/></div>}
        </section>
+       {!hasItems&&payment}
       </fieldset>
      </form>
      <CheckoutSummary lines={lines} busy={busy} totals={totals} showShipping={filled(address)}
@@ -247,9 +259,9 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
        if(!method)setData(null);retry();
       }}/>
      <section className="pure-submit">
-      <label className="pure-check"><input type="checkbox" required form="pure-order" disabled={busy} checked={form.consent} onChange={e=>edit({consent:e.target.checked})}/>
+      {hasItems&&<label className="pure-check"><input type="checkbox" required form="pure-order" disabled={busy} checked={form.consent} onChange={e=>edit({consent:e.target.checked})}/>
        <span>{agreement} {host&&<>Card payment opens on {host}.</>}</span>
-      </label>
+      </label>}
       {error&&<p role="alert" className="pure-note">{error}</p>}
       <button form="pure-order" type="submit" disabled={!complete||busy} className="pure-button">{busy?"Processing…":"Submit order"}</button>
       <div>{terms}</div>
