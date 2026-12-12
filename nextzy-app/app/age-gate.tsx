@@ -1,10 +1,14 @@
 "use client";
 import {useEffect,useState} from "react";
+import {usePathname} from "next/navigation";
 
 export default function ResearchGate(){
+ const pathname=usePathname();
  const [visible,setVisible]=useState(false);
  const [checked,setChecked]=useState(false);
+ const storefront=pathname==="/"||pathname==="/shop"||pathname==="/cart"||pathname==="/checkout"||pathname.startsWith("/product/");
  useEffect(()=>{
+  if(!storefront){setChecked(true);setVisible(false);return;}
   let active=true;
   const check=async()=>{
    try{await window.AltaLocale?.countryReady;}catch{}
@@ -15,7 +19,7 @@ export default function ResearchGate(){
   };
   void check();
   return()=>{active=false;};
- },[]);
+ },[storefront]);
  if(!checked||!visible)return null;
  return <div role="dialog" aria-modal="true" aria-labelledby="gate-title" className="fixed inset-0 z-[100] grid place-items-center bg-black/20 p-5 backdrop-blur-[2px]">
   <div className="w-full max-w-md bg-white p-8 text-center text-black">
