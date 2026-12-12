@@ -56,9 +56,7 @@ export default function Storefront({initialProductId=null}:Props){
  const densityClass=density==="six"
   ?"grid-cols-2 gap-x-4 gap-y-12 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 xl:gap-x-5 xl:gap-y-12"
   :"grid-cols-1 gap-x-10 gap-y-16 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-14 lg:gap-y-20";
- const imageScale=density==="six"
-  ?group==="Products"?"scale-[1.42] group-hover:scale-[1.48]":"scale-[1.16] group-hover:scale-[1.22]"
-  :group==="Products"?"scale-[1.34] group-hover:scale-[1.39]":"scale-[1.08] group-hover:scale-[1.13]";
+ const imageScale=group==="Products"?"scale-[.94] group-hover:scale-[.98]":"scale-[.95] group-hover:scale-100";
 
  return <main className="flex min-h-screen flex-col bg-white text-black">
   <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur-md">
@@ -75,7 +73,7 @@ export default function Storefront({initialProductId=null}:Props){
    {visibleProducts.map(product=>{
     const startingPrice=Math.min(...product.variants.map(variant=>variant.priceUSD));
     return <button key={product.id} type="button" onClick={()=>openProduct(product.id)} aria-label={`Open ${product.name}, starting at ${formatMoney(startingPrice)}`} className="group flex min-w-0 flex-col items-center bg-transparent text-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black">
-     <span className="relative block aspect-square w-full overflow-visible"><Image src={product.image} alt={`${product.name} studio product render`} fill unoptimized sizes={density==="six"?"(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1279px) 25vw, 17vw":"(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"} className={`object-contain p-0 transition-transform duration-500 ease-out ${imageScale}`}/></span>
+     <span className="relative block aspect-square w-full overflow-hidden"><Image src={product.image} alt={`${product.name} studio product render`} fill unoptimized sizes={density==="six"?"(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1279px) 25vw, 17vw":"(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"} className={`object-contain p-0 transition-transform duration-500 ease-out ${imageScale}`}/></span>
      <span className="mt-1 font-mono text-[13px] uppercase tracking-[.08em] text-black sm:text-[16px]">{product.code}</span>
      <span className="sr-only">{product.name} · {formatMoney(startingPrice)}</span>
     </button>;

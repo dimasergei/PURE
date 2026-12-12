@@ -10,7 +10,7 @@ import {useLocaleMoney} from "@/lib/use-locale";
 const views=[
  {scale:1,rotate:0,x:0},
  {scale:1.06,rotate:-1.5,x:-5},
- {scale:1.1,rotate:0,x:0},
+ {scale:1.7,rotate:0,x:0},
  {scale:.98,rotate:1.5,x:5}
 ];
 
@@ -67,7 +67,7 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
  const variant=product.variants.find(entry=>entry.size===size)??product.variants[0];
  const view=views[viewIndex];
  const imageHeight=panel==="closed"?"h-[56vh] min-h-[340px] max-h-[620px]":"h-[42vh] min-h-[280px] max-h-[470px]";
- const productScale=product.group==="Products"?1.35:1.08;
+ const productScale=product.group==="Products" ? 0.94 : 1;
 
  function addVariant(nextSize:string){
   setActiveSize(nextSize);
@@ -94,7 +94,7 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
   <section className="relative flex min-h-dvh flex-col items-center justify-center px-4 pb-8 pt-16">
    <button type="button" onClick={()=>setViewIndex(index=>(index+views.length-1)%views.length)} aria-label="Previous product image" className="absolute left-3 top-[37%] z-10 grid size-12 place-items-center sm:left-[18%] sm:top-[40%]"><ChevronLeft size={29} strokeWidth={1.7}/></button>
 
-   <div className={`relative w-[min(88vw,680px)] transition-[height] duration-300 ease-out ${imageHeight}`}>
+   <div className={`relative w-[min(88vw,680px)] overflow-hidden transition-[height] duration-300 ease-out ${imageHeight}`}>
     <Image src={product.image} alt={`${product.name} studio product render, view ${viewIndex+1}`} fill unoptimized priority sizes="(max-width: 639px) 88vw, 680px" className="object-contain p-0 transition-transform duration-500 ease-out" style={{transform:`translateX(${view.x}px) rotate(${view.rotate}deg) scale(${view.scale*productScale})`}}/>
    </div>
 
