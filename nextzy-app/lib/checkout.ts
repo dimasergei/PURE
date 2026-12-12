@@ -9,7 +9,6 @@ export type CheckoutMethod={
  countries?:string[];
  network_label?:string;
 };
-
 export type DeliveryOption={id:string;kind:"shipping"|"extra";label:string;price_cents:number;enabled:boolean;description?:string};
 export type CheckoutPublicData={
  config:{version:string;shipping_countries:string[]};
@@ -34,7 +33,6 @@ async function json<T>(response:Response):Promise<T>{
  if(!response.ok)throw new Error(typeof body?.error==="string"?body.error:"Checkout could not be completed.");
  return body as T;
 }
-
 export async function loadCheckoutConfig():Promise<CheckoutPublicData>{
  return json<CheckoutPublicData>(await fetch("/api/customer-config?checkout=public",{credentials:"same-origin",cache:"no-store"}));
 }
@@ -53,17 +51,21 @@ export async function placeGuestOrder(payload:GuestCheckoutPayload,quote:Checkou
  return placed;
 }
 
-export type PaymentStart={state?:string;redirect_url?:string|null;settlement_address?:string|null;amount_cents?:number;currency?:string;attempt_id?:string};
+export type PaymentStart={state?:string;redirect_url?:string|null;settlement_address?:string|null;amount_cents?:number;currency?:string;attempt_id?:string;error_message?:string};
 export async function startGuestPayment(input:{invoiceId:string;quote:CheckoutQuote;method:CheckoutMethod;email:string;name:string;address:GuestCheckoutPayload["address"]}):Promise<PaymentStart>{
  const names=input.name.trim().split(/\s+/),first=names.shift()||"Customer",last=names.join(" ")||first;
- return json<PaymentStart>(await fetch(`/api/checkout?native=customer&invoice=${encodeURIComponent(input.invoiceId)}`,{
-  method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({
-   action:"pay",invoice_id:input.invoiceId,attempt_id:crypto.randomUUID(),
-   confirm_amount_cents:input.quote.total_cents,confirm_currency:input.quote.currency,consent:true,
-   redirect_notice_ack:input.method.native_provider==="pure_gateway",
-   crypto_conversion_consent:input.method.native_provider==="peptidepay",
-   billing:{email:input.email,first_name:first,last_name:last,address1:input.address.line1,city:input.address.city,state:input.address.region,zip:input.address.postal_code,country:input.address.country}
-  })
- }));
+ try{
+  return await json<PaymentStart>(await fetch(`/api/checkout?native=customer&invoice=${encodeURIComponent(input.invoiceId)}`,{
+   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    action:"pay",invoice_id:input.invoiceId,attempt_id:crypto.randomUUID(),
+    confirm_amount_cents:input.quote.total_cents,confirm_currency:input.quote.currency,consent:true,
+    redirect_notice_ack:input.method.native_provider==="pure_gateway",
+    crypto_conversion_consent:input.method.native_provider==="peptidepay",
+    billing:{email:input.email,first_name:first,last_name:last,address1:input.address.line1,city:input.address.city,state:input.address.region,zip:input.address.postal_code,country:input.address.country}
+   })
+  }));
+ }catch(reason){
+  return {state:"payment_pending",error_message:reason instanceof Error?reason.message:"Payment activation is pending."};
+ }
 }
