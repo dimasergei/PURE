@@ -1,18 +1,59 @@
 'use strict';
-const PROMPT=`Create a single 3-by-3 product photography contact sheet for a minimalist premium laboratory-supplies ecommerce store. EXACTLY nine equal square cells, no borders, no gutters, no captions, no text, no logos, no labels. Every object fully inside its cell, centered, front three-quarter studio view, seamless pure white background, subtle realistic soft gray contact shadow, high-key commercial lighting, photorealistic materials, sharp clean ecommerce photography, no people, no decorative props.
-Cell mapping left to right: Row 1: one clear 3 mL pharmaceutical glass vial with black ribbed flip-off cap and blank matte-black rectangular label area; three separate 1 mL insulin syringes with orange safety caps arranged as a compact bundle; tidy stack of sterile alcohol prep pad sachets in white foil packets. Row 2: one clear 10 mL bacteriostatic-water style pharmaceutical vial with black ribbed cap and blank matte-black label; compact black molded vial organizer tray holding six empty clear capped vials; compact matte-black insulated zip travel pouch for laboratory vials. Row 3: small white clinical sharps container with red locking lid; neat bundle of six black silicone vial protective caps; compact countertop portable mini refrigerator with white body and black digital temperature window.
-Consistent camera height, focal length, object scale, lighting direction, and shadow softness across all nine cells. Photoreal product catalog photography, not illustration, not cartoon, no visible CGI artifacts, no background gradients, no extra objects.`;
+
+const sharp=require('sharp');
+
+const PROMPT=`Create a single 3-by-3 product photography contact sheet for a minimalist premium laboratory-supplies ecommerce store. EXACTLY nine equal square cells, no borders, no gutters, no captions, no text, no logos, no labels. Every object must be fully inside its cell, centered, front three-quarter studio view, seamless pure white background, subtle realistic soft gray contact shadow, high-key commercial lighting, photorealistic materials, extremely sharp clean ecommerce photography, no hands, no people, no decorative props.
+Cell mapping left to right. Row 1: one clear 3 mL pharmaceutical glass vial with black ribbed flip-off cap and a blank matte-black rectangular label area; three separate 1 mL insulin syringes with orange safety caps arranged as a compact bundle; a tidy stack of sterile alcohol prep pad sachets in white foil packets. Row 2: one clear 10 mL bacteriostatic-water style pharmaceutical vial with black ribbed cap and blank matte-black rectangular label area; a compact black molded vial organizer tray holding six empty clear capped vials; a compact matte-black insulated zip travel pouch for laboratory vials. Row 3: a small white clinical sharps container with a red locking lid; a neat bundle of six black silicone vial protective caps; a compact countertop portable mini refrigerator with white body and black digital temperature window.
+Maintain consistent camera height, focal length, object scale, lighting direction and shadow softness across all nine cells. Photoreal product catalog photography, not illustration, not cartoon, no visible CGI artifacts, no background gradients and no extra objects.`;
+
+const compounds=[
+ ['retatrutide','RETATRUTIDE','RT-01'],['tirzepatide','TIRZEPATIDE','TZ-01'],['semaglutide','SEMAGLUTIDE','SM-01'],
+ ['cagrilintide','CAGRILINTIDE','CG-01'],['bpc-157','BPC-157','BP-01'],['tb-500','TB-500','TB-01'],
+ ['bpc-tb-500','WOLVERINE','WV-01'],['kpv','KPV','KP-01'],['ghk-cu','GHK-CU','GH-01'],
+ ['glow','GLOW','GL-01'],['cjc-ipamorelin','CJC / IPAMORELIN','CI-01'],['nad','NAD+','ND-01']
+];
+const supplies=[
+ ['insulin-syringes',1,0],['alcohol-prep-pads',2,0],['bacteriostatic-water',0,1],['vial-organizer',1,1],
+ ['insulated-travel-pouch',2,1],['sharps-container',0,2],['silicone-vial-caps',1,2],['portable-peptide-fridge',2,2]
+];
+
+function xml(value){return String(value).replace(/[<>&'\"]/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','\"':'&quot;'}[char]));}
+function label(name,code){
+ const nameSize=name.length>15?32:name.length>10?38:44;
+ return Buffer.from(`<svg width="1200" height="1200" xmlns="http://www.w3.org/2000/svg">
+  <rect x="392" y="532" width="416" height="252" rx="12" fill="#080808"/>
+  <text x="432" y="590" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#fff" letter-spacing="2">PURE.</text>
+  <line x1="432" y1="615" x2="768" y2="615" stroke="#fff" stroke-opacity=".20" stroke-width="2"/>
+  <text x="432" y="684" font-family="Arial,Helvetica,sans-serif" font-size="${nameSize}" font-weight="700" fill="#fff" letter-spacing="1">${xml(name)}</text>
+  <text x="432" y="750" font-family="monospace" font-size="24" font-weight="600" fill="#aaa" letter-spacing="3">${xml(code)}</text>
+ </svg>`);
+}
+
 module.exports=async(req,res)=>{
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'Use POST.'});}
  if(process.env.VERCEL_ENV==='production')return res.status(404).end();
  try{
-  const {generateImage}=await import('ai');
+  const [{generateImage},{put}]=await Promise.all([import('ai'),import('@vercel/blob')]);
   const {image}=await generateImage({model:'bfl/flux-2-klein-4b',prompt:PROMPT,size:'1536x1536'});
-  const bytes=Buffer.from(image.uint8Array);
+  const sheet=Buffer.from(image.uint8Array);
+  const metadata=await sharp(sheet).metadata();
+  if(!metadata.width||!metadata.height||metadata.width<900||metadata.height<900)throw new Error('The generated contact sheet was too small.');
+  const cellWidth=Math.floor(metadata.width/3),cellHeight=Math.floor(metadata.height/3);
+  const crop=async(col,row)=>sharp(sheet).extract({left:col*cellWidth,top:row*cellHeight,width:cellWidth,height:cellHeight}).resize(1200,1200,{fit:'fill',kernel:'lanczos3'});
+  const urls={};
+  const sheetBlob=await put('pure-products/hyperreal-v1/contact-sheet.webp',sheet,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:image.mediaType||'image/webp',cacheControlMaxAge:31536000});
+  for(const [id,name,code] of compounds){
+   const output=await (await crop(0,0)).composite([{input:label(name,code)}]).webp({quality:88,effort:5,smartSubsample:true}).toBuffer();
+   const blob=await put(`pure-products/hyperreal-v1/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
+   urls[id]=blob.url;
+  }
+  for(const [id,col,row] of supplies){
+   const output=await (await crop(col,row)).webp({quality:88,effort:5,smartSubsample:true}).toBuffer();
+   const blob=await put(`pure-products/hyperreal-v1/${id}.webp`,output,{access:'public',addRandomSuffix:false,allowOverwrite:true,contentType:'image/webp',cacheControlMaxAge:31536000});
+   urls[id]=blob.url;
+  }
   res.setHeader('Cache-Control','no-store');
-  res.setHeader('Content-Type',image.mediaType||'image/webp');
-  res.setHeader('Content-Length',String(bytes.length));
-  return res.status(200).send(bytes);
+  return res.status(200).json({sheet:sheetBlob.url,width:metadata.width,height:metadata.height,assets:urls});
  }catch(error){
   console.error(error);
   return res.status(500).json({error:error instanceof Error?error.message:'Image generation failed.'});
