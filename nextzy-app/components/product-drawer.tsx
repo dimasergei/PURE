@@ -29,6 +29,7 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
 
  if(!product)return null;
 
+ const productId=product.id;
  const activeSize=size||product.variants[0].size;
  const variant=product.variants.find(entry=>entry.size===activeSize)??product.variants[0];
  const report=product.reports.find(entry=>entry.size===activeSize);
@@ -41,10 +42,10 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
 
  function submitSelection(){
   if(volumeMode){
-   window.location.assign(`/volume-pricing?product=${encodeURIComponent(product.id)}&size=${encodeURIComponent(activeSize)}`);
+   window.location.assign(`/volume-pricing?product=${encodeURIComponent(productId)}&size=${encodeURIComponent(activeSize)}`);
    return;
   }
-  addCartLine(readCart(),product.id,activeSize,qty);
+  addCartLine(readCart(),productId,activeSize,qty);
   onOpenChange(false);
   window.setTimeout(()=>window.dispatchEvent(new Event("pure:open-cart")),0);
  }
@@ -68,17 +69,17 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
      <div className="py-8">
       <Dialog.Description className="text-sm leading-6 text-zinc-400">{product.description}</Dialog.Description>
 
-      <section className="mt-8 border-t border-white/[.06] pt-6" aria-labelledby={`size-${product.id}`}>
+      <section className="mt-8 border-t border-white/[.06] pt-6" aria-labelledby={`size-${productId}`}>
        <div className="flex items-center justify-between gap-4">
-        <h2 id={`size-${product.id}`} className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Size</h2>
+        <h2 id={`size-${productId}`} className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Size</h2>
         <span className="font-mono text-[11px] uppercase tracking-wider">{formatMoney(variant.priceUSD)}</span>
        </div>
        <div className="mt-3 grid grid-cols-2 gap-2">{product.variants.map(entry=><button key={entry.size} type="button" aria-pressed={entry.size===activeSize} onClick={()=>setSize(entry.size)} className={`border px-4 py-3 text-left font-mono text-[11px] uppercase tracking-wider transition-colors ${entry.size===activeSize?"border-white bg-white text-black":"border-white/[.08] text-zinc-400 hover:border-white/25 hover:text-white"}`}>{entry.size}<span className="mt-1 block text-[9px] opacity-65">{formatMoney(entry.priceUSD)}</span></button>)}</div>
       </section>
 
-      <section className="mt-6 border-t border-white/[.06] pt-6" aria-labelledby={`quantity-${product.id}`}>
+      <section className="mt-6 border-t border-white/[.06] pt-6" aria-labelledby={`quantity-${productId}`}>
        <div className="flex items-center justify-between gap-4">
-        <h2 id={`quantity-${product.id}`} className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Quantity</h2>
+        <h2 id={`quantity-${productId}`} className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Quantity</h2>
         <div className="flex items-center border border-white/[.08]">
          <button type="button" aria-label="Decrease quantity" onClick={()=>setQty(value=>Math.max(1,value-1))} className="grid size-10 place-items-center text-zinc-400 transition-colors hover:text-white"><Minus size={13}/></button>
          <span className="min-w-10 text-center font-mono text-[11px]">{qty}</span>
@@ -116,8 +117,8 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
            <div className="flex justify-between gap-5"><dt className="text-zinc-600">Report client</dt><dd className="max-w-[65%] text-right">{report.reportClient}</dd></div>
            <div className="flex justify-between gap-5"><dt className="text-zinc-600">Reported purity</dt><dd className="text-right font-mono">{report.purity??"Not indexed"}</dd></div>
           </dl>
-          <div className="mt-5 flex flex-wrap gap-5 font-mono text-[10px] uppercase tracking-wider"><a href={report.pdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 border-b border-zinc-500 pb-1 text-zinc-300 hover:text-white">Open supplier report <ArrowUpRight size={11}/></a><a href={`/coas?product=${encodeURIComponent(product.id)}&size=${encodeURIComponent(activeSize)}`} className="inline-flex items-center gap-1 border-b border-zinc-500 pb-1 text-zinc-300 hover:text-white">Full archive <ArrowUpRight size={11}/></a></div>
-         </>:<><p className="text-[11px] leading-5 text-zinc-500">No supplier report in the current archive matches this product and nominal size.</p><a href={`/coas?product=${encodeURIComponent(product.id)}&size=${encodeURIComponent(activeSize)}`} className="mt-4 inline-flex items-center gap-1 border-b border-zinc-500 pb-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300 hover:text-white">Search the archive <ArrowUpRight size={11}/></a></>}
+          <div className="mt-5 flex flex-wrap gap-5 font-mono text-[10px] uppercase tracking-wider"><a href={report.pdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 border-b border-zinc-500 pb-1 text-zinc-300 hover:text-white">Open supplier report <ArrowUpRight size={11}/></a><a href={`/coas?product=${encodeURIComponent(productId)}&size=${encodeURIComponent(activeSize)}`} className="inline-flex items-center gap-1 border-b border-zinc-500 pb-1 text-zinc-300 hover:text-white">Full archive <ArrowUpRight size={11}/></a></div>
+         </>:<><p className="text-[11px] leading-5 text-zinc-500">No supplier report in the current archive matches this product and nominal size.</p><a href={`/coas?product=${encodeURIComponent(productId)}&size=${encodeURIComponent(activeSize)}`} className="mt-4 inline-flex items-center gap-1 border-b border-zinc-500 pb-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300 hover:text-white">Search the archive <ArrowUpRight size={11}/></a></>}
         </Accordion.Content>
        </Accordion.Item>
 
