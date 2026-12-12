@@ -47,6 +47,12 @@ export default function Storefront({initialProductId=null}:Props){
   return()=>window.removeEventListener("popstate",syncFromLocation);
  },[]);
 
+ useEffect(()=>{
+  if(!["/cart","/checkout"].includes(window.location.pathname))return;
+  const timer=window.setTimeout(()=>window.dispatchEvent(new Event("pure:open-cart")),0);
+  return()=>window.clearTimeout(timer);
+ },[]);
+
  const densityClass=density==="six"
   ?"grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 xl:gap-x-6 xl:gap-y-14"
   :"grid-cols-1 gap-x-10 gap-y-16 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-14 lg:gap-y-20";
