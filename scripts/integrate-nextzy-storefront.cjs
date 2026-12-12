@@ -70,6 +70,13 @@ for (const id of ids.slice(12)) {
   if (!catalog.some(item => item && item.id === id)) throw new Error('Checkout catalog missing supply: ' + id);
 }
 
+const browserCatalogPath = path.join(destination, 'products.js');
+assertExists(browserCatalogPath, 'native browser product catalog');
+const browserCatalog = fs.readFileSync(browserCatalogPath, 'utf8');
+for (const id of ids.slice(12)) {
+  if (!browserCatalog.includes(`id: "${id}"`)) throw new Error('Native cart browser catalog missing supply: ' + id);
+}
+
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const storefrontRewrites = [
   { source: '/', destination: '/index.html' },
@@ -93,4 +100,4 @@ for (const id of ids) {
 if (!config.rewrites.some(entry => entry.source === '/' && entry.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at the new storefront.');
 if (!config.rewrites.some(entry => entry.source === '/cart' && entry.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, studio renders, native cart and checkout/account handoff preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
