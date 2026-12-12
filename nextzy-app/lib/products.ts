@@ -85,7 +85,7 @@ export const products:Product[]=[
  supply("insulin-syringes","SY-01","Syringes","/assets/yeezy-products/syringes.webp","31G · 1mL · 10-Pack",8.95),
  supply("alcohol-prep-pads","AP-01","Alcohol Pads","/assets/yeezy-products/alcohol-pads.webp","70% Isopropyl · 100ct",5.95),
  supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol · 30mL",14.95),
- supply("vial-organizer","VO-01","Vial Organizer","/assets/yeezy-products/vial-organizer.webp","Matte Acrylic · 12-Slot",22.95),
+ supply("vial-organizer","VO-01","Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Black Plastic · 12-Slot",22.95),
  supply("insulated-travel-pouch","TP-01","Insulated Travel Pouch","/assets/yeezy-products/travel-pouch.webp","Thermal Case + Gel Pack",24.95),
  supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","1-Quart Biohazard Lock",9.95),
  supply("silicone-vial-caps","VC-01","Silicone Vial Caps","/assets/yeezy-products/silicone-caps.webp","20mm Dust Covers · 10-Pack",6.95),

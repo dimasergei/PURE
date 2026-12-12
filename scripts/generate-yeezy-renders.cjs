@@ -26,13 +26,13 @@ function glassPrint(code) {
   </svg>`);
 }
 
-// Source sheet, left, top and square size. Keep the original organizer, pouch and fridge.
+// Source sheet, left, top and square size. Keep the original pouch and fridge.
 const boxes = {
   'syringes': ['syringe.webp', 0, 0, 1254],
   'alcohol-pads': ['accessories.webp', 682, 68, 504],
   'sharps-container': ['accessories.webp', 49, 665, 564],
   'silicone-caps': ['accessories.webp', 700, 712, 474],
-  'vial-organizer': ['supplies.webp', 424, 435, 406],
+  'vial-organizer': ['case.webp', 0, 0, 1254],
   'travel-pouch': ['supplies.webp', 838, 425, 408],
   'portable-fridge': ['supplies.webp', 823, 835, 409]
 };

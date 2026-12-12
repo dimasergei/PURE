@@ -76,8 +76,16 @@ export function guestPaymentPath(invoice:string,method:CheckoutMethod){
  return method.payment_kind==="interac"?"/guest-interac-pay.html?invoice="+encoded:"/pay.html?invoice="+encoded+"&guest=1";
 }
 
-// Card details and device-specific wallets are collected only by the registered payment page.
+export type ExpressWallet = "apple_pay" | "google_pay";
+type CardSession = {url:string; wallet?:{clientSecret:string;publishableKey:string;paymentIntentId:string}};
+
 export async function cardPaymentUrl(request:GuestCheckoutPayload,quote:CheckoutQuote,method:CheckoutMethod):Promise<string>{
+ return (await startCardSession(request,quote,method)).url;
+}
+
+// Ordinary card payments stay on the existing payment page. A wallet can confirm
+// only the same invoice and intent, using Stripe Elements on the registered site.
+export async function startCardSession(request:GuestCheckoutPayload,quote:CheckoutQuote,method:CheckoutMethod,express?:ExpressWallet):Promise<CardSession>{
  if(method.native_provider!=="pure_gateway"||!method.gateway_origin||!validQuote(quote,method))
   throw new Error("Card payment details changed. Check the saved order.");
  const response=await fetch("/api/checkout?native=customer&invoice="+encodeURIComponent(request.id),{
@@ -85,15 +93,20 @@ export async function cardPaymentUrl(request:GuestCheckoutPayload,quote:Checkout
   body:JSON.stringify({
    action:"pay",invoice_id:request.id,attempt_id:crypto.randomUUID(),
    confirm_amount_cents:quote.total_cents,confirm_currency:quote.currency,consent:request.consent,
-   redirect_notice_ack:true,billing:{country:request.address.country}
+   redirect_notice_ack:true,billing:{country:request.address.country},...(express?{express_wallet:express}:{})
   })
  });
- const payment=await json<{state?:string;redirect_url?:string}>(response);
- if(payment.state==="paid")return guestPaymentPath(request.id,method);
+ const payment=await json<{state?:string;redirect_url?:string;wallet?:CardSession["wallet"]}>(response);
+ if(payment.state==="paid")return {url:guestPaymentPath(request.id,method)};
  if(payment.state!=="redirected"||!payment.redirect_url)throw new Error("Check the saved order before paying.");
  const url=new URL(payment.redirect_url);
  if(url.origin!==method.gateway_origin||url.protocol!=="https:"||url.username||url.password||url.hash||
    url.pathname!=="/pay"||!/^\?pi=pi_[A-Za-z0-9_]{6,120}$/.test(url.search))
   throw new Error("Unexpected payment destination.");
- return url.href;
+ const wallet=payment.wallet;
+ if(express&&wallet&&url.searchParams.get("pi")===wallet.paymentIntentId&&
+    typeof wallet.clientSecret==="string"&&wallet.clientSecret.startsWith(wallet.paymentIntentId+"_secret_")){
+  return {url:url.href,wallet};
+ }
+ return {url:url.href};
 }

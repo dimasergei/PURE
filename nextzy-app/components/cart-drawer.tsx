@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import ExpressWallets from "./express-wallets";
 import * as Dialog from "@radix-ui/react-dialog";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ChevronDown,ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";
@@ -39,6 +40,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const {formatMoney,country:detectedCountry}=useLocaleMoney();
  const open=controlledOpen??internalOpen;
  const setOpen=useCallback((value:boolean)=>{
+  if(!value&&submitting.current)return;
   if(controlledOpen===undefined)setInternalOpen(value);
   onOpenChange?.(value);
  },[controlledOpen,onOpenChange]);
@@ -103,6 +105,9 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const cryptoMethods=useMemo(()=>methods.filter(method=>method.payment_kind==="crypto"),[methods]);
  const standardMethods=useMemo(()=>methods.filter(method=>method.payment_kind!=="crypto"),[methods]);
  const selectedMethod=methods.find(method=>method.id===methodId)??null;
+ const walletMethod=methods.find(method=>method.native_provider==="pure_gateway"&&method.payment_kind==="card"&&
+  method.gateway_origin?.match(/^https:\/\/[a-zA-Z0-9.-]+$/));
+ const walletShipping=shippingOptions.find(option=>option.id===shipping);
  const cryptoSelected=cryptoMethods.some(method=>method.id===methodId);
  const hostedCard=selectedMethod?.native_provider==="pure_gateway";
  const paymentHost=hostedCard&&selectedMethod.gateway_origin?.match(/^https:\/\/([a-zA-Z0-9.-]+)$/)?.[1];
@@ -196,8 +201,13 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
      <p>Payment could not be verified. Check the saved order before trying again.</p>
      <a className="mt-5 inline-block underline" href={recovery}>Check order status</a>
     </main>:lines.length===0?<main className="grid min-h-[calc(100dvh-4rem)] place-items-center px-6 text-center"><div><ShoppingBag className="mx-auto" size={34} strokeWidth={1.4}/><p className="mt-6 font-mono text-[16px] uppercase tracking-[.04em]">Your bag is empty</p><Dialog.Close className="mt-6 border-b border-black pb-1 font-mono text-[14px] uppercase tracking-[.04em]">Return to products</Dialog.Close></div></main>:<main className="mx-auto grid max-w-[1400px] gap-14 px-5 pb-20 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:px-16 lg:pt-4">
-     <fieldset disabled={busy} className="min-w-0 space-y-10">
+     <fieldset disabled={busy} className="relative min-w-0 space-y-10">
       <section aria-labelledby="contact-heading" className="scroll-mt-20">
+       {open&&data&&walletMethod&&walletShipping&&["CA","US"].includes(form.country)&&
+        <ExpressWallets lines={lines} method={walletMethod} shipping={walletShipping} country={form.country}
+         version={data.config.version} busy={busy} recover={setRecovery}
+         begin={()=>{if(submitting.current)return false;submitting.current=true;resetQuote();setBusy(true);return true;}}
+         end={()=>{submitting.current=false;setBusy(false);}}/>}
        <h2 id="contact-heading" className={sectionHeading}>Contact information</h2>
        <div className="mt-4 space-y-4"><input aria-label="Email address" type="email" autoComplete="email" value={form.email} onChange={event=>updateForm("email",event.target.value)} placeholder="Email address" className={inputClass}/><div className="grid gap-4 sm:grid-cols-2"><input aria-label="First name" autoComplete="given-name" value={form.firstName} onChange={event=>updateForm("firstName",event.target.value)} placeholder="First name" className={inputClass}/><input aria-label="Last name" autoComplete="family-name" value={form.lastName} onChange={event=>updateForm("lastName",event.target.value)} placeholder="Last name" className={inputClass}/></div></div>
       </section>
