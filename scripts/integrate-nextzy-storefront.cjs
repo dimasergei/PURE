@@ -67,6 +67,23 @@ if (homepage.includes('fixed inset-x-0 bottom-0')) {
 if (homepage.includes('#09090B') || homepage.includes('#09090b')) {
   throw new Error('Obsidian homepage styling survived the white-canvas refactor.');
 }
+
+const productPage = fs.readFileSync(path.join(destination, 'product', 'retatrutide.html'), 'utf8');
+for (const marker of [
+  'Full-screen product viewer',
+  'Previous product image',
+  'Next product image',
+  'Choose Retatrutide option',
+  'Select size',
+  'Show product information',
+  'Open bag'
+]) {
+  if (!productPage.includes(marker)) throw new Error('Yeezy product viewer marker missing: ' + marker);
+}
+if (productPage.includes('slide-in-from-right') || productPage.includes('sm:max-w-[620px]')) {
+  throw new Error('Legacy right-side product drawer survived the full-screen viewer refactor.');
+}
+
 for (const file of ['retatrutide.webp','syringes.webp','portable-fridge.webp']) {
   assertExists(path.join(destination, 'assets', 'yeezy-products', file), 'studio render ' + file);
 }
@@ -106,4 +123,4 @@ for (const id of ids) {
 if (!config.rewrites.some(entry => entry.source === '/' && entry.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at the new storefront.');
 if (!config.rewrites.some(entry => entry.source === '/cart' && entry.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, centered end-of-catalog footer, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, full-screen product viewer, centered selector, white homepage, centered end-of-catalog footer, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
