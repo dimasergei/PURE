@@ -3,7 +3,7 @@
 import Image from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";
+import {ChevronDown,ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";
 import {getProduct} from "@/lib/products";
 import {useLocaleMoney} from "@/lib/use-locale";
 import {CartLine,cartCount,cartSubtotal,readCart,removeLine,syncCartLine} from "@/lib/cart";
@@ -32,6 +32,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const [form,setForm]=useState<FormState>(initialForm);
  const [shipping,setShipping]=useState("economy");
  const [methodId,setMethodId]=useState("");
+ const [cryptoOpen,setCryptoOpen]=useState(false);
  const [quote,setQuote]=useState<CheckoutQuote|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -102,7 +103,10 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   resetQuote();
  },[shippingOptions,shipping,resetQuote]);
 
+ const cryptoMethods=useMemo(()=>methods.filter(method=>method.payment_kind==="crypto"),[methods]);
+ const standardMethods=useMemo(()=>methods.filter(method=>method.payment_kind!=="crypto"),[methods]);
  const selectedMethod=methods.find(method=>method.id===methodId)??null;
+ const cryptoSelected=cryptoMethods.some(method=>method.id===methodId);
  const cardMethod=methods.find(method=>method.payment_kind==="card")??null;
  const paypalMethod=methods.find(method=>method.payment_kind==="paypal"||/paypal/i.test(method.label))??null;
  const zoneRates=data?(form.country==="US"?data.shipping_zones.US:form.country==="CA"?data.shipping_zones.CA:data.shipping_zones.OTHER):{};
@@ -180,6 +184,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
    return;
   }
   setMethodId(method.id);
+  setCryptoOpen(false);
   setError("");
   const walletFlag=kind==="apple"?data?.capabilities?.apple_pay:kind==="google"?data?.capabilities?.google_pay:false;
   setExpressNotice(walletFlag?`${label} selected.`:`${label} is offered on the secure card page when supported by your device and provider.`);
@@ -236,7 +241,17 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
 
       <section aria-labelledby="payment-heading">
        <h2 id="payment-heading" className={sectionHeading}>Payment</h2>
-       {!data?<p className="mt-4 text-[14px] text-black/45">Loading payment options…</p>:methods.length===0?<p className="mt-4 text-[14px] text-black/45">No payment method is available for this destination.</p>:<div className="mt-4 divide-y divide-black/15 border-y border-black/15">{methods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-5"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);resetQuote();}} className="size-4 accent-black"/><span className="text-[15px] uppercase">{method.payment_kind==="crypto"&&method.network_label?`${method.label} · ${method.network_label}`:method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}</div>}
+       {!data?<p className="mt-4 text-[14px] text-black/45">Loading payment options…</p>:methods.length===0?<p className="mt-4 text-[14px] text-black/45">No payment method is available for this destination.</p>:<div className="mt-4 divide-y divide-black/15 border-y border-black/15">
+        {standardMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-5"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);setCryptoOpen(false);resetQuote();}} className="size-4 accent-black"/><span className="text-[15px] uppercase">{method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}
+        {cryptoMethods.length>0&&<div>
+         <button type="button" onClick={()=>setCryptoOpen(value=>!value)} aria-expanded={cryptoOpen} aria-controls="crypto-network-options" className="flex w-full items-center gap-4 py-5 text-left">
+          <span className="grid size-4 place-items-center rounded-full border border-black" aria-hidden>{cryptoSelected&&<span className="size-2 rounded-full bg-black"/>}</span>
+          <span className="text-[15px] uppercase">Crypto</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">USDC</span>
+          <ChevronDown size={17} className={`transition-transform duration-200 ${cryptoOpen?"rotate-180":""}`}/>
+         </button>
+         {cryptoOpen&&<div id="crypto-network-options" className="border-t border-black/10 bg-black/[.025] px-5 py-2">{cryptoMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-4 pl-4"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);resetQuote();}} className="size-4 accent-black"/><span className="text-[14px] uppercase">{method.network_label||method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}</div>}
+        </div>}
+       </div>}
       </section>
 
       <label className="flex items-start gap-3 text-[13px] uppercase leading-6 text-black/60"><input type="checkbox" checked={form.consent} onChange={event=>updateForm("consent",event.target.checked)} className="mt-1 size-4 accent-black"/><span>I agree to the <a href="/store-terms" className="border-b border-black">Terms</a> and <a href="/store-privacy" className="border-b border-black">Privacy Policy</a> and confirm the order information is accurate.</span></label>
