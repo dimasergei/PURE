@@ -33,7 +33,7 @@ export type GuestCheckoutPayload={
 
 async function json<T>(response:Response):Promise<T>{
  const body=await response.json().catch(()=>({error:"Checkout returned an unreadable response."}));
- if(!response.ok)throw new Error(typeof body?.error==="string"?body.error:"Checkout could not be completed.");
+ if(!response.ok)throw Object.assign(new Error(typeof body?.error==="string"?body.error:"Checkout could not be completed."),{status:response.status});
  return body as T;
 }
 export async function loadCheckoutConfig():Promise<CheckoutPublicData>{

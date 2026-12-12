@@ -87,6 +87,9 @@ export default function ExpressWallets(props:Props){
    element.on("ready",({availablePaymentMethods:m})=>{
     if(!signal.aborted)setReady(Boolean(m?.applePay||m?.googlePay));
    });
+   element.on("availablepaymentmethodschange",({paymentMethods:m})=>{
+    if(!signal.aborted)setReady(Boolean(m?.applePay?.available||m?.googlePay?.available));
+   });
    element.on("loaderror",()=>{if(!signal.aborted)setReady(false);});
    element.on("click",event=>{
     if(signal.aborted||confirming||current.current.busy||!sameCart()||!consent.current?.checked){
@@ -155,8 +158,14 @@ export default function ExpressWallets(props:Props){
       error="Your total changed. Review the order below before paying.";
       throw Error("Review required");
      }
-     recovery=guestPaymentPath(request.id,method);
-     const order=await placeGuestOrder(request,quote);
+     const receipt=guestPaymentPath(request.id,method);
+     const order=await placeGuestOrder(request,quote).catch(reason=>{
+      // An explicit rejection has no receipt. A timeout may have created an order.
+      if(reason?.status>=400&&reason.status<500)error="Order declined. Check your details below before trying again.";
+      else recovery=receipt;
+      throw reason;
+     });
+     recovery=receipt;
      if(!matchesOrder(order,request.id,quote,method))throw Error("Order mismatch");
      placed=true;
      if(order.replayed)throw Error("Resume the existing invoice");
@@ -179,7 +188,7 @@ export default function ExpressWallets(props:Props){
      if(sameCart())writeCart([]);
      window.location.assign(url.href);
     }catch{
-     event.paymentFailed({reason:"fail"});
+     try{event.paymentFailed({reason:"fail"});}catch{ /* The wallet sheet may already have closed. */ }
      if(recovery){
       if(placed&&sameCart())writeCart([]);
       current.current.recover(recovery);
