@@ -139,7 +139,12 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
      <p className="mt-5 text-[17px] font-semibold">{formatMoney(variant.priceUSD)}</p>
 
      {panel==="sizes"&&<>
-      <div className="mx-auto mt-8 flex max-w-[560px] items-center justify-around gap-5 px-2">{product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)} className={`min-w-20 px-3 py-3 text-[16px] font-semibold tracking-[.03em] underline-offset-4 ${entry.size===size?"underline":""}`}>{entry.size}</button>)}</div>
+      <div className="mx-auto mt-8 flex max-w-[560px] items-center justify-around gap-5 px-2">
+       {product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)}
+        className={`min-w-20 px-3 py-3 text-[16px] font-semibold tracking-[.03em] underline-offset-4 ${entry.size===size?"underline":""} ${entry.sizeLabel?"normal-case":""}`}>
+        {entry.sizeLabel??entry.size}
+       </button>)}
+      </div>
       <button type="button" onClick={()=>setPanel("information")} className="mt-7 text-[14px] font-semibold tracking-[.04em] underline-offset-4 hover:underline">Information</button>
      </>}
 

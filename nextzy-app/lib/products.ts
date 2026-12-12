@@ -1,4 +1,4 @@
-export type Variant={size:string;priceUSD:number;bulkListUSD?:number};
+export type Variant={size:string;sizeLabel?:string;priceUSD:number;bulkListUSD?:number};
 export type SupplierReport={size:string;lab:string;reportId:string;reportDate:string;lot:string;pdfUrl:string;supplier:string;reportClient:string;scope:"supplier_reference";inventoryLotLinked:false;purity:string|null};
 export type ProductGroup="Products"|"Supplies";
 export type Product={
@@ -39,12 +39,14 @@ const supply=(
  name:string,
  image:string,
  spec:string,
- priceUSD:number
+ priceUSD:number,
+ sizeLabel?:string
 ):Product=>({
  id,code,name,group:"Supplies",category:"Supplies",image,
  description:spec,
  spec,
- variants:[{size:spec,priceUSD}],
+ // Keep the combined variant key used by saved carts and the pricing API.
+ variants:[{size:sizeLabel?`${spec} · ${sizeLabel}`:spec,sizeLabel,priceUSD}],
  volumeTiers:[],
  reports:[]
 });
@@ -84,7 +86,7 @@ export const products:Product[]=[
  ]),
  supply("insulin-syringes","SY-01","Syringes","/assets/yeezy-products/syringes.webp","31G · 1mL · 10-Pack",8.95),
  supply("alcohol-prep-pads","AP-01","Alcohol Pads","/assets/yeezy-products/alcohol-pads.webp","70% Isopropyl · 100ct",5.95),
- supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol · 30mL",14.95),
+ supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol",14.95,"30mL"),
  supply("vial-organizer","VO-01","Clear Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Clear Plastic · 12-Slot",22.95),
  supply("insulated-travel-pouch","TP-01","Insulated Travel Pouch","/assets/yeezy-products/travel-pouch.webp","Thermal Case + Gel Pack",24.95),
  supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","1-Quart Biohazard Lock",9.95),
