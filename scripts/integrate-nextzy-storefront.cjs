@@ -10,26 +10,21 @@ const ids=[
  'retatrutide','tirzepatide','semaglutide','cagrilintide','bpc-157','tb-500','bpc-tb-500','kpv','ghk-cu','glow','cjc-ipamorelin','nad',
  'insulin-syringes','alcohol-prep-pads','bacteriostatic-water','vial-organizer','insulated-travel-pouch','sharps-container','silicone-vial-caps','portable-peptide-fridge'
 ];
-const textRoutes=[
- ['customer-care','customer-care.html'],
- ['terms','terms.html'],
- ['privacy','privacy.html'],
- ['do-not-sell-or-share-my-personal-information','do-not-sell-or-share-my-personal-information.html']
-];
+const textRoutes=['customer-care','terms','privacy','do-not-sell-or-share-my-personal-information'];
 
 function copyRequired(source,target){
  if(!fs.existsSync(source))throw new Error('Nextzy export artifact missing: '+path.relative(root,source));
+ fs.mkdirSync(path.dirname(target),{recursive:true});
  fs.cpSync(source,target,{recursive:true,force:true});
 }
 function assertExists(file,label){if(!fs.existsSync(file))throw new Error('Required storefront integration route missing: '+label);}
 
 assertExists(path.join(exported,'index.html'),'Yeezy-style homepage');
 for(const id of ids){
- const flat=path.join(exported,'product',id+'.html');
- const nested=path.join(exported,'product',id,'index.html');
+ const flat=path.join(exported,'product',id+'.html'),nested=path.join(exported,'product',id,'index.html');
  if(!fs.existsSync(flat)&&!fs.existsSync(nested))throw new Error('Product route missing for '+id);
 }
-for(const [route,file] of textRoutes)assertExists(path.join(exported,file),'plain text page /'+route);
+for(const route of textRoutes)assertExists(path.join(exported,route+'.html'),'plain text page /'+route);
 assertExists(path.join(destination,'account.html'),'existing account handoff');
 
 copyRequired(path.join(exported,'index.html'),path.join(destination,'index.html'));
@@ -38,16 +33,17 @@ for(const name of ['_next','product']){
  if(fs.existsSync(source))copyRequired(source,path.join(destination,name));
 }
 copyRequired(path.join(exported,'assets','yeezy-products'),path.join(destination,'assets','yeezy-products'));
-for(const [,file] of textRoutes)copyRequired(path.join(exported,file),path.join(destination,file));
-
+for(const route of textRoutes){
+ copyRequired(path.join(exported,route+'.html'),path.join(destination,route+'.html'));
+ copyRequired(path.join(exported,route+'.html'),path.join(destination,route,'index.html'));
+}
 for(const id of ids){
- const flat=path.join(destination,'product',id+'.html');
- const nested=path.join(destination,'product',id,'index.html');
+ const flat=path.join(destination,'product',id+'.html'),nested=path.join(destination,'product',id,'index.html');
  if(!fs.existsSync(flat)&&fs.existsSync(nested))fs.copyFileSync(nested,flat);
  assertExists(flat,'public product route /product/'+id);
 }
 for(const entry of fs.readdirSync(exported,{withFileTypes:true})){
- if(['index.html','_next','product','assets',...textRoutes.map(([,file])=>file)].includes(entry.name))continue;
+ if(['index.html','_next','product','assets',...textRoutes.map(route=>route+'.html')].includes(entry.name))continue;
  const source=path.join(exported,entry.name),target=path.join(destination,entry.name);
  if(!fs.existsSync(target))copyRequired(source,target);
 }
@@ -81,9 +77,8 @@ for(const marker of ['Bag, delivery, payment and order confirmation in one check
 for(const forbidden of ['Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l']){
  if(checkoutSource.includes(forbidden))throw new Error('Separate bag/cart flow survived: '+forbidden);
 }
-
-for(const [route,file] of textRoutes){
- const html=fs.readFileSync(path.join(destination,file),'utf8');
+for(const route of textRoutes){
+ const html=fs.readFileSync(path.join(destination,route,'index.html'),'utf8');
  if(!html.includes('Go back')||!html.includes('Open checkout'))throw new Error('Text page is missing Yeezy navigation: /'+route);
 }
 for(const file of ['retatrutide.webp','syringes.webp','portable-fridge.webp'])assertExists(path.join(destination,'assets','yeezy-products',file),'studio render '+file);
@@ -102,11 +97,11 @@ const storefrontRewrites=[
  {source:'/cart',destination:'/index.html'},
  {source:'/checkout',destination:'/index.html'},
  ...ids.map(id=>({source:'/product/'+id,destination:'/product/'+id+'.html'})),
- ...textRoutes.map(([route,file])=>({source:'/'+route,destination:'/'+file})),
- {source:'/contact',destination:'/customer-care.html'},
- {source:'/terms-and-conditions',destination:'/terms.html'},
- {source:'/privacy-policy',destination:'/privacy.html'},
- {source:'/data-privacy-request',destination:'/do-not-sell-or-share-my-personal-information.html'}
+ ...textRoutes.map(route=>({source:'/'+route,destination:'/'+route+'/index.html'})),
+ {source:'/contact',destination:'/customer-care/index.html'},
+ {source:'/terms-and-conditions',destination:'/terms/index.html'},
+ {source:'/privacy-policy',destination:'/privacy/index.html'},
+ {source:'/data-privacy-request',destination:'/do-not-sell-or-share-my-personal-information/index.html'}
 ];
 const ownedSources=new Set(storefrontRewrites.map(route=>route.source));
 const preserved=Array.isArray(config.rewrites)?config.rewrites.filter(route=>!ownedSources.has(route&&route.source)):[];
@@ -115,11 +110,11 @@ config.outputDirectory='public-build';
 config.rewrites=[...storefrontRewrites,...preserved];
 fs.writeFileSync(configPath,JSON.stringify(config,null,2)+'\n');
 
-for(const [route,file] of textRoutes){
+for(const route of textRoutes){
  const rewrite=config.rewrites.find(entry=>entry.source==='/'+route);
- if(!rewrite||rewrite.destination!=='/'+file)throw new Error('Text-page rewrite missing for /'+route);
+ if(!rewrite||rewrite.destination!=='/'+route+'/index.html')throw new Error('Text-page rewrite missing for /'+route);
 }
 if(!config.rewrites.some(entry=>entry.source==='/'&&entry.destination==='/index.html'))throw new Error('Homepage rewrite is not pointed at the new storefront.');
 if(!config.rewrites.some(entry=>entry.source==='/cart'&&entry.destination==='/index.html'))throw new Error('Legacy cart route is not folded into the bag checkout.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, icon-only bag, all-in-one checkout, ${textRoutes.length} internal text pages and native payment/order APIs preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, icon-only bag, all-in-one checkout, ${textRoutes.length} clean internal text pages and native payment/order APIs preserved.`);
