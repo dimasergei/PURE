@@ -183,7 +183,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
   </Dialog.Trigger>
   <Dialog.Portal>
    <Dialog.Overlay className="fixed inset-0 z-[60] bg-white"/>
-   <Dialog.Content className="fixed inset-0 z-[61] overflow-y-auto bg-white text-black focus:outline-none">
+   <Dialog.Content className="fixed inset-0 z-[61] overflow-y-auto bg-white font-mono text-black focus:outline-none">
     <Dialog.Title className="sr-only">Checkout</Dialog.Title>
     <Dialog.Description className="sr-only">Bag, delivery, payment and order confirmation in one checkout.</Dialog.Description>
 

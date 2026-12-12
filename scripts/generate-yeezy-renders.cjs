@@ -28,7 +28,7 @@ function glassPrint(code) {
 
 // Source sheet, left, top and square size. Keep the original organizer, pouch and fridge.
 const boxes = {
-  'syringes': ['accessories.webp', 47, 46, 568],
+  'syringes': ['syringe.webp', 0, 0, 1254],
   'alcohol-pads': ['accessories.webp', 682, 68, 504],
   'sharps-container': ['accessories.webp', 49, 665, 564],
   'silicone-caps': ['accessories.webp', 700, 712, 474],
