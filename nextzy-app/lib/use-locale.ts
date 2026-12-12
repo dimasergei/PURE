@@ -32,19 +32,21 @@ export function useLocaleMoney(){
   window.addEventListener("storage",update);
   return()=>{active=false;off?.();window.removeEventListener("storage",update);};
  },[]);
+ // The first browser render must use the same prices as the static HTML.
+ // Switch to localized prices after the country and exchange rate have loaded.
  const formatMoney=useCallback((amount:number)=>{
   if(!Number.isFinite(amount))return "—";
-  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  const locale=state.version&&typeof window!=="undefined"?window.AltaLocale:undefined;
   return locale?.formatMoney?locale.formatMoney(amount):usd(amount);
  },[state.version]);
  const formatCadMoney=useCallback((amount:number)=>{
   if(!Number.isFinite(amount))return "—";
-  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  const locale=state.version&&typeof window!=="undefined"?window.AltaLocale:undefined;
   return locale?.formatCadMoney?locale.formatCadMoney(amount):new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(amount);
  },[state.version]);
  const convertUsdAmount=useCallback((amount:number)=>{
   if(!Number.isFinite(amount))return 0;
-  const locale=typeof window!=="undefined"?window.AltaLocale:undefined;
+  const locale=state.version&&typeof window!=="undefined"?window.AltaLocale:undefined;
   return locale?.convertUsdCents?locale.convertUsdCents(Math.round(amount*100))/100:amount;
  },[state.version]);
  return {formatMoney,formatCadMoney,convertUsdAmount,currency:state.currency,country:state.country};

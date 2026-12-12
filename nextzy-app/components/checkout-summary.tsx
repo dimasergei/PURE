@@ -1,0 +1,78 @@
+"use client";
+
+import Image from "next/image";
+import {useState} from "react";
+import {Minus,Plus} from "lucide-react";
+import type {CheckoutTotals} from "@/lib/checkout";
+import {CartLine,cartSubtotal,syncCartLine} from "@/lib/cart";
+import {getProduct} from "@/lib/products";
+import {useLocaleMoney} from "@/lib/use-locale";
+
+type Props={
+ lines:CartLine[]; busy:boolean; totals:CheckoutTotals|null; showShipping:boolean;
+ coupon:string; changeCode:(code:string)=>void; error:string; retry:()=>void;
+};
+
+export default function CheckoutSummary({lines,busy,totals,showShipping,coupon,changeCode,error,retry}:Props){
+ const {formatMoney}=useLocaleMoney();
+ const [editing,setEditing]=useState(false);
+ const [code,setCode]=useState("");
+ const money=(cents:number)=>new Intl.NumberFormat("en-CA",{
+  style:"currency",currency:totals?.currency||"CAD",currencyDisplay:"narrowSymbol"
+ }).format(cents/100);
+ const subtotal=totals?money(totals.subtotal_cents):formatMoney(cartSubtotal(lines));
+ const due=totals?money(totals.total_cents-(showShipping?0:totals.shipping_cents)):subtotal;
+ function linePrice(line:CartLine){
+  const item=totals?.pricing?.lines?.find(row=>row.id===line.id&&row.size===line.size);
+  if(item&&Number.isSafeInteger(item.gross_cents))return money(item.gross_cents);
+  if(lines.length===1)return subtotal;
+  return formatMoney(line.price*line.qty);
+ }
+ return <aside id="pure-summary" aria-label="Order summary" className="pure-summary">
+  <h2>Order summary</h2>
+  <ul className="pure-items">
+   {lines.map(line=>{
+    const product=getProduct(line.id);
+    return <li key={line.key} className="pure-line">
+     <div className="pure-thumb">{product&&<Image src={product.image} alt={line.name} fill unoptimized className="object-contain"/>}</div>
+     <div className="min-w-0">
+      <div><span>{product?.code||line.name}</span><span>{linePrice(line).replace(/\.00$/,"")}</span></div>
+      <div><span>Size</span><span>{line.size}</span></div>
+      <div><span>Qty</span><div className="pure-qty">
+       <button type="button" aria-label={`Increase ${line.name} quantity`} disabled={busy||line.qty>=100} onClick={()=>syncCartLine(lines,line.key,line.qty+1)}><Plus/></button>
+       <span>{line.qty}</span>
+       <button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={busy} onClick={()=>syncCartLine(lines,line.key,line.qty-1)}><Minus/></button>
+      </div></div>
+     </div>
+    </li>;
+   })}
+  </ul>
+  <dl className="pure-totals" aria-live="polite" aria-busy={!totals&&!error}>
+   <div><dt>Subtotal</dt><dd>{subtotal}</dd></div>
+   {totals&&totals.discount_cents>0&&<div><dt>Discount</dt><dd>−{money(totals.discount_cents)}</dd></div>}
+   <div><dt>Shipping</dt><dd>{!showShipping?"Calculated at next step":totals?money(totals.shipping_cents):"—"}</dd></div>
+   <div><dt>Taxes</dt><dd>{totals?money(totals.tax_cents):"—"}</dd></div>
+   <div><dt>Total</dt><dd>{showShipping&&!totals?"—":due}</dd></div>
+  </dl>
+  <div className="pure-promo">
+   {editing||Boolean(error&&coupon)?<form onSubmit={event=>{
+    event.preventDefault();
+    if(!code.trim()||busy)return;
+    if(coupon===code.trim())retry();
+    else changeCode(code.trim());
+    setEditing(false);
+   }}>
+    <div className="pure-apply">
+     <input className="pure-input" aria-label="PURE CODE" placeholder="PURE CODE" autoComplete="off"
+      autoFocus maxLength={64} value={code} disabled={busy} onChange={e=>setCode(e.target.value.toUpperCase())}/>
+     <button type="submit" className="pure-button" disabled={!code.trim()||busy}>Apply</button>
+    </div>
+    <button type="button" className="pure-link" disabled={busy} onClick={()=>{setEditing(false);setCode("");if(coupon)changeCode("");}}>Cancel</button>
+   </form>:coupon?<div className="pure-note">
+    <span>{coupon} {totals?"applied":"…"}</span>{" "}
+    <button type="button" disabled={busy} className="underline" onClick={()=>{setCode("");changeCode("");}}>Remove</button>
+   </div>:<button type="button" className="pure-link" disabled={busy} onClick={()=>setEditing(true)}>PURE CODE</button>}
+   {error&&<p className="pure-note" role="alert">{error} {!coupon&&<button type="button" className="underline" onClick={retry}>Retry</button>}</p>}
+  </div>
+ </aside>;
+}

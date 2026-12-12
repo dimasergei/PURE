@@ -27,7 +27,9 @@ export type CheckoutQuote={
 export type GuestCheckoutPayload={
  guest:true;kind:"goods";id:string;email:string;items:{id:string;size:string;qty:number}[];
  address:{line1:string;line2:string;city:string;region:string;postal_code:string;country:string};
- name:string;organization:string;research_use:true;consent:true;method_id:string;points:0;credit_cents:0;coupon:"";
+ name:string;organization:string;research_use:true;consent:true;method_id:string;points:0;credit_cents:0;coupon:string;
+ contact_phone?:string;email_opt_in?:boolean;sms_opt_in?:boolean;billing_same?:boolean;
+ billing_address?:GuestCheckoutPayload["address"];
  delivery:{shipping:string;extras:string[]};checkout_version:string;fx_quote?:string;
 };
 
@@ -37,17 +39,17 @@ async function json<T>(response:Response):Promise<T>{
  return body as T;
 }
 export async function loadCheckoutConfig():Promise<CheckoutPublicData>{
- return json<CheckoutPublicData>(await fetch("/api/customer-config?checkout=public",{credentials:"same-origin",cache:"no-store"}));
+ return json<CheckoutPublicData>(await fetch("/api/customer-config?checkout=public&storefront=1",{credentials:"same-origin",cache:"no-store"}));
 }
 export async function quoteGuestOrder(payload:GuestCheckoutPayload):Promise<CheckoutQuote>{
- return json<CheckoutQuote>(await fetch("/api/customer-config?checkout=guest",{
+ return json<CheckoutQuote>(await fetch("/api/customer-config?checkout=guest&storefront=1",{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,action:"quote"})
  }));
 }
 export async function placeGuestOrder(payload:GuestCheckoutPayload,quote:CheckoutQuote):Promise<Record<string,unknown>>{
  const request={...payload,...(quote.fx_quote?{fx_quote:quote.fx_quote}:{}),
   ...(quote.shipping_fx_quote?{shipping_fx_quote:quote.shipping_fx_quote}:{})};
- const placed=await json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest",{
+ const placed=await json<Record<string,unknown>>(await fetch("/api/customer-config?checkout=guest&storefront=1",{
   method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...request,action:"place",quote:quote.quote})
  }));
@@ -68,11 +70,12 @@ export function matchesOrder(order:Record<string,unknown>,id:string,quote:Checko
   (order.currency==null||order.currency===quote.currency) &&
   (order.method_id==null||order.method_id===method.id) &&
   (order.total_cents==null||order.total_cents===quote.total_cents) &&
-  (method.payment_kind==="interac"?order.manual_transfer===true:!order.manual_transfer);
+  method.native_provider==="pure_gateway" && !order.manual_transfer;
 }
 
 export function guestPaymentPath(invoice:string,method:CheckoutMethod){
  const encoded=encodeURIComponent(invoice);
+ // Pre-existing transfer invoices retain their original status page.
  return method.payment_kind==="interac"?"/guest-interac-pay.html?invoice="+encoded:"/pay.html?invoice="+encoded+"&guest=1";
 }
 
@@ -93,7 +96,7 @@ export async function startCardSession(request:GuestCheckoutPayload,quote:Checko
   body:JSON.stringify({
    action:"pay",invoice_id:request.id,attempt_id:crypto.randomUUID(),
    confirm_amount_cents:quote.total_cents,confirm_currency:quote.currency,consent:request.consent,
-   redirect_notice_ack:true,billing:{country:request.address.country},...(express?{express_wallet:express}:{})
+   redirect_notice_ack:request.consent,billing:{country:request.billing_address?.country||request.address.country},...(express?{express_wallet:express}:{})
   })
  });
  const payment=await json<{state?:string;redirect_url?:string;wallet?:CardSession["wallet"]}>(response);
@@ -109,4 +112,33 @@ export async function startCardSession(request:GuestCheckoutPayload,quote:Checko
   return {url:url.href,wallet};
  }
  return {url:url.href};
+}
+
+export type CheckoutTotals=Omit<CheckoutQuote,"quote">&{
+ publishableKey:string|null;
+ requested_coupon:string;
+ delivery:GuestCheckoutPayload["delivery"];
+};
+export function totalsMatch(a:CheckoutQuote,b:CheckoutTotals){
+ return a.method_id===b.method_id&&a.currency===b.currency&&a.total_cents===b.total_cents&&
+  a.subtotal_cents===b.subtotal_cents&&a.shipping_cents===b.shipping_cents&&
+  a.discount_cents===b.discount_cents&&a.tax_cents===b.tax_cents;
+}
+
+// The preview has no contact or address fields. The signed quote is verified again before placing an order.
+export async function checkoutTotals(items:GuestCheckoutPayload["items"],method:CheckoutMethod,country:string,
+ version:string,coupon:string,signal:AbortSignal):Promise<CheckoutTotals>{
+ const result=await json<CheckoutTotals>(await fetch("/api/customer-config?checkout=guest&storefront=1",{
+  method:"POST",credentials:"same-origin",cache:"no-store",signal,
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({action:"wallet-estimate",items,method_id:method.id,country,
+   delivery:{shipping:"economy",extras:[]},checkout_version:version,coupon})
+ }));
+ const {subtotal_cents,shipping_cents,discount_cents,tax_cents,total_cents}=result;
+ if(result.method_id!==method.id||result.currency!==method.currency||!result.delivery?.shipping||
+  ![subtotal_cents,shipping_cents,discount_cents,tax_cents,total_cents].every(n=>Number.isSafeInteger(n)&&n>=0)||
+  total_cents<50||total_cents!==subtotal_cents+shipping_cents+tax_cents-discount_cents)
+  throw Error("Your total could not be verified. Please retry.");
+ if(coupon&&(result.requested_coupon!==coupon||discount_cents<=0))throw Error("This code does not apply to your bag.");
+ return result;
 }

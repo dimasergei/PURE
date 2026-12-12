@@ -1,18 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ChevronLeft,ChevronRight,ShoppingBag,X} from "lucide-react";
 import {addCartLine,cartCount,readCart} from "@/lib/cart";
 import type {Product} from "@/lib/products";
 import {useLocaleMoney} from "@/lib/use-locale";
 
-const views=[
- {scale:1,rotate:0,x:0},
- {scale:1.06,rotate:-1.5,x:-5},
- {scale:1.7,rotate:0,x:0},
- {scale:.98,rotate:1.5,x:5}
-];
+const views=["front","back"] as const;
 
 type PanelMode="closed"|"sizes"|"information";
 type Props={product:Product|null;open:boolean;onOpenChange:(open:boolean)=>void};
@@ -21,14 +16,16 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
  const {formatMoney}=useLocaleMoney();
  const [activeSize,setActiveSize]=useState("");
  const [viewIndex,setViewIndex]=useState(0);
+ const swipe=useRef<{pointerId:number;x:number;y:number}|null>(null);
  const [panel,setPanel]=useState<PanelMode>("closed");
  const [bagCount,setBagCount]=useState(0);
 
  useEffect(()=>{
   setActiveSize(product?.variants[0]?.size??"");
   setViewIndex(0);
+  swipe.current=null;
   setPanel("closed");
- },[product?.id]);
+ },[open,product?.id]);
 
  useEffect(()=>{
   const refresh=()=>setBagCount(cartCount(readCart()));
@@ -46,8 +43,11 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
   const previousOverflow=document.body.style.overflow;
   document.body.style.overflow="hidden";
   const onKey=(event:KeyboardEvent)=>{
-   if(event.key==="ArrowLeft")setViewIndex(index=>(index+views.length-1)%views.length);
-   if(event.key==="ArrowRight")setViewIndex(index=>(index+1)%views.length);
+   if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
+   if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
+    event.preventDefault();
+    setViewIndex(index=>1-index);
+   }
    if(event.key==="Escape"){
     if(panel!=="closed")setPanel("closed");
     else onOpenChange(false);
@@ -65,7 +65,6 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
  const productId=product.id;
  const size=activeSize||product.variants[0].size;
  const variant=product.variants.find(entry=>entry.size===size)??product.variants[0];
- const view=views[viewIndex];
  const imageHeight=panel==="closed"?"h-[56vh] min-h-[340px] max-h-[620px]":"h-[42vh] min-h-[280px] max-h-[470px]";
  const productScale=product.group==="Products" ? 0.94 : 1;
 
@@ -92,17 +91,37 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
   </header>
 
   <section className="relative flex min-h-dvh flex-col items-center justify-center px-4 pb-8 pt-16">
-   <button type="button" onClick={()=>setViewIndex(index=>(index+views.length-1)%views.length)} aria-label="Previous product image" className="absolute left-3 top-[37%] z-10 grid size-12 place-items-center sm:left-[18%] sm:top-[40%]"><ChevronLeft size={29} strokeWidth={1.7}/></button>
+   <button type="button" onClick={()=>setViewIndex(index=>1-index)} aria-label="Previous product image" className="absolute left-3 top-[37%] z-10 grid size-12 place-items-center sm:left-[18%] sm:top-[40%]"><ChevronLeft size={29} strokeWidth={1.7}/></button>
 
-   <div className={`relative w-[min(88vw,680px)] overflow-hidden transition-[height] duration-300 ease-out ${imageHeight}`}>
-    <Image src={product.image} alt={`${product.name} studio product render, view ${viewIndex+1}`} fill unoptimized priority sizes="(max-width: 639px) 88vw, 680px" className="object-contain p-0 transition-transform duration-500 ease-out" style={{transform:`translateX(${view.x}px) rotate(${view.rotate}deg) scale(${view.scale*productScale})`}}/>
+   <div className={`relative w-[min(88vw,680px)] select-none overflow-hidden transition-[height] duration-300 ease-out ${imageHeight}`}
+    style={{touchAction:"pan-y pinch-zoom"}}
+    onPointerDown={event=>{
+     if(!event.isPrimary||event.button!==0){swipe.current=null;return;}
+     event.currentTarget.setPointerCapture(event.pointerId);
+     swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY};
+    }}
+    onLostPointerCapture={()=>{swipe.current=null;}}
+    onPointerUp={event=>{
+     const start=swipe.current;
+     swipe.current=null;
+     if(!start||start.pointerId!==event.pointerId)return;
+     const dx=Math.abs(event.clientX-start.x),dy=Math.abs(event.clientY-start.y);
+     if(dx>=40&&dx>dy*1.5)setViewIndex(index=>1-index);
+    }}>
+    {views.map((side,index)=><Image key={side} src={side==="front"?product.image:product.image.replace(/\.webp$/,"-back.webp")}
+     alt={`${product.name}, ${side} view`} fill unoptimized loading="eager" draggable={false}
+     sizes="(max-width: 639px) 88vw, 680px" className={`object-contain p-0 ${index===viewIndex?"":"hidden"}`}
+     style={{transform:`scale(${productScale})`}}/>)}
    </div>
 
-   <button type="button" onClick={()=>setViewIndex(index=>(index+1)%views.length)} aria-label="Next product image" className="absolute right-3 top-[37%] z-10 grid size-12 place-items-center sm:right-[18%] sm:top-[40%]"><ChevronRight size={29} strokeWidth={1.7}/></button>
+   <button type="button" onClick={()=>setViewIndex(index=>1-index)} aria-label="Next product image" className="absolute right-3 top-[37%] z-10 grid size-12 place-items-center sm:right-[18%] sm:top-[40%]"><ChevronRight size={29} strokeWidth={1.7}/></button>
 
    <div className="flex min-h-[230px] w-full flex-col items-center pt-3 text-center">
-    <div className="mb-4 flex items-center justify-center gap-2" aria-label={`Image ${viewIndex+1} of ${views.length}`}>
-     {views.map((_,index)=><button key={index} type="button" onClick={()=>setViewIndex(index)} aria-label={`Show product image ${index+1}`} aria-pressed={index===viewIndex} className={`size-1.5 rounded-full transition-opacity ${index===viewIndex?"bg-black":"bg-black/20"}`}/>) }
+    <div className="-mt-2 mb-1 flex items-center justify-center" role="group" aria-label="Product views">
+     <span className="sr-only" aria-live="polite">{views[viewIndex]} view, {viewIndex+1} of {views.length}</span>
+     {views.map((side,index)=><button key={side} type="button" onClick={()=>setViewIndex(index)} aria-label={`Show ${side} view`} aria-pressed={index===viewIndex} className="grid size-7 place-items-center">
+      <span className={`size-1.5 rounded-full transition-colors ${index===viewIndex?"bg-black":"bg-black/20"}`}/>
+     </button>)}
     </div>
 
     {panel==="closed"?<>
