@@ -11,8 +11,9 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
  const {slug}=await params;
  const product=getProduct(slug);
  if(!product)return {title:"Product not found | PURE",robots:{index:false,follow:false}};
+ const title=product.group==="Supplies"?`${product.name} | PURE`:`${product.name} Research Compound | PURE`;
  return {
-  title:`${product.name} Research Compound | PURE`,
+  title,
   description:product.description,
   alternates:{canonical:`/product/${product.id}`},
   robots:{index:true,follow:true}
