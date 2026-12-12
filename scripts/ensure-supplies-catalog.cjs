@@ -5,6 +5,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const catalogPath = path.join(root, 'lib', 'catalog.json');
 const imageMapPath = path.join(root, 'product-images.js');
+const publicBuildPath = path.join(root, 'public-build');
+const finalize = process.argv.includes('--finalize');
 const supplies = [
   { id: 'insulin-syringes', sku_code: 'SY-01', name: 'Syringes', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '31G · 1mL · 10-Pack', variants: [{ size: '31G · 1mL · 10-Pack', price: 8.95 }] },
   { id: 'alcohol-prep-pads', sku_code: 'AP-01', name: 'Alcohol Pads', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '70% Isopropyl · 100ct', variants: [{ size: '70% Isopropyl · 100ct', price: 5.95 }] },
@@ -26,6 +28,50 @@ const supplyImages = {
   'silicone-vial-caps': 'assets/yeezy-products/silicone-caps.webp',
   'portable-peptide-fridge': 'assets/yeezy-products/portable-fridge.webp'
 };
+
+function quoteJs(value) {
+  return JSON.stringify(String(value));
+}
+
+function injectSuppliesIntoBrowserCatalog(source) {
+  if (!source.includes('id: "insulin-syringes"')) {
+    const marker = '\n].map((product) => ({';
+    const index = source.indexOf(marker);
+    if (index < 0) return { source, changed: false };
+    const blocks = supplies.map(item => `  {\n    id: ${quoteJs(item.id)},\n    sku_code: ${quoteJs(item.sku_code)},\n    name: ${quoteJs(item.name)},\n    category: "supplies",\n    group: "Supplies",\n    form: "supply",\n    blurb: ${quoteJs(item.blurb)},\n    variants: [[${quoteJs(item.variants[0].size)}, ${item.variants[0].price}]],\n  },`).join('\n');
+    source = source.slice(0, index) + '\n' + blocks + source.slice(index);
+  }
+  if (!source.includes('  "Supplies",\n];')) {
+    const groupMarker = '  "Reconstitution Solution & Supplies",\n];';
+    if (source.includes(groupMarker)) {
+      source = source.replace(groupMarker, '  "Reconstitution Solution & Supplies",\n  "Supplies",\n];');
+    }
+  }
+  return { source, changed: true };
+}
+
+function updateBuiltBrowserCatalogs() {
+  const candidates = [path.join(publicBuildPath, 'products.js')];
+  const staticDir = path.join(publicBuildPath, 'assets', 'pure-static');
+  if (fs.existsSync(staticDir)) {
+    for (const name of fs.readdirSync(staticDir)) {
+      if (/^products\.[a-f0-9]{16}\.js$/.test(name)) candidates.push(path.join(staticDir, name));
+    }
+  }
+  let patched = 0;
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    const original = fs.readFileSync(file, 'utf8');
+    const result = injectSuppliesIntoBrowserCatalog(original);
+    if (!result.source.includes('id: "insulin-syringes"')) continue;
+    if (result.source !== original) fs.writeFileSync(file, result.source);
+    patched += 1;
+  }
+  if (fs.existsSync(publicBuildPath) && patched === 0) {
+    throw new Error('Could not inject supplies into a built browser catalog.');
+  }
+  return patched;
+}
 
 function updateCatalog() {
   const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
@@ -62,7 +108,8 @@ function updateImageMap() {
 function main() {
   updateCatalog();
   updateImageMap();
-  console.log(`Catalog supplies ready: ${supplies.length}`);
+  const browserCatalogs = finalize ? updateBuiltBrowserCatalogs() : 0;
+  console.log(`Catalog supplies ready: ${supplies.length}; browser catalogs patched: ${browserCatalogs}`);
 }
 
 try {
