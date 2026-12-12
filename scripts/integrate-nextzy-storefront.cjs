@@ -74,13 +74,21 @@ for (const marker of [
   'Previous product image',
   'Next product image',
   'Choose Retatrutide option',
-  'Select size',
-  'Show product information',
   'Open bag'
 ]) {
-  if (!productPage.includes(marker)) throw new Error('Yeezy product viewer marker missing: ' + marker);
+  if (!productPage.includes(marker)) throw new Error('Rendered Yeezy product viewer marker missing: ' + marker);
 }
-if (productPage.includes('slide-in-from-right') || productPage.includes('sm:max-w-[620px]')) {
+const viewerSource = fs.readFileSync(path.join(root, 'nextzy-app', 'components', 'product-drawer.tsx'), 'utf8');
+for (const marker of [
+  'Select size',
+  'Show product information',
+  'addVariant(nextSize:string)',
+  'setPanel("information")',
+  'Test matrix'
+]) {
+  if (!viewerSource.includes(marker)) throw new Error('Interactive Yeezy product viewer control missing: ' + marker);
+}
+if (viewerSource.includes('slide-in-from-right') || viewerSource.includes('sm:max-w-[620px]')) {
   throw new Error('Legacy right-side product drawer survived the full-screen viewer refactor.');
 }
 
