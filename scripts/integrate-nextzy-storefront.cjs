@@ -67,6 +67,31 @@ if (homepage.includes('fixed inset-x-0 bottom-0')) {
 if (homepage.includes('#09090B') || homepage.includes('#09090b')) {
   throw new Error('Obsidian homepage styling survived the white-canvas refactor.');
 }
+
+const productPage = fs.readFileSync(path.join(destination, 'product', 'retatrutide.html'), 'utf8');
+for (const marker of [
+  'Full-screen product viewer',
+  'Previous product image',
+  'Next product image',
+  'Choose Retatrutide option',
+  'Open bag'
+]) {
+  if (!productPage.includes(marker)) throw new Error('Rendered Yeezy product viewer marker missing: ' + marker);
+}
+const viewerSource = fs.readFileSync(path.join(root, 'nextzy-app', 'components', 'product-drawer.tsx'), 'utf8');
+for (const marker of [
+  'Select size',
+  'Show product information',
+  'addVariant(nextSize:string)',
+  'setPanel("information")',
+  'Test matrix'
+]) {
+  if (!viewerSource.includes(marker)) throw new Error('Interactive Yeezy product viewer control missing: ' + marker);
+}
+if (viewerSource.includes('slide-in-from-right') || viewerSource.includes('sm:max-w-[620px]')) {
+  throw new Error('Legacy right-side product drawer survived the full-screen viewer refactor.');
+}
+
 for (const file of ['retatrutide.webp','syringes.webp','portable-fridge.webp']) {
   assertExists(path.join(destination, 'assets', 'yeezy-products', file), 'studio render ' + file);
 }
@@ -106,4 +131,4 @@ for (const id of ids) {
 if (!config.rewrites.some(entry => entry.source === '/' && entry.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at the new storefront.');
 if (!config.rewrites.some(entry => entry.source === '/cart' && entry.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, centered end-of-catalog footer, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, full-screen product viewer, centered selector, white homepage, centered end-of-catalog footer, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
