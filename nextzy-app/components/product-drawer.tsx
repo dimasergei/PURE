@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import {useEffect,useRef,useState} from "react";
-import {ChevronLeft,ChevronRight,ShoppingBag,X} from "lucide-react";
+import {ChevronLeft,ChevronRight,X} from "lucide-react";
+import Bag from "./bag";
 import {addCartLine,cartCount,readCart} from "@/lib/cart";
 import type {Product} from "@/lib/products";
 import {useLocaleMoney} from "@/lib/use-locale";
@@ -85,8 +86,8 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
 
   <header className="fixed inset-x-0 top-0 z-20 flex h-16 items-center justify-between bg-white/95 px-4 backdrop-blur-sm sm:px-5">
    <button type="button" onClick={()=>onOpenChange(false)} aria-label="Back to catalog" className="grid size-10 place-items-center text-black"><ChevronLeft size={24} strokeWidth={1.8}/></button>
-   <button type="button" onClick={openBag} aria-label={`Open checkout, ${bagCount} item${bagCount===1?"":"s"}`} className="inline-flex h-16 items-center gap-2 font-mono text-[15px] text-black">
-    {bagCount>0&&<span>{bagCount}</span>}<ShoppingBag size={21} strokeWidth={1.7}/>
+   <button type="button" onClick={openBag} aria-label={`Open checkout, ${bagCount} item${bagCount===1?"":"s"}`} className="inline-flex h-16 min-w-12 items-center justify-end text-base text-black">
+    <Bag count={bagCount}/>
    </button>
   </header>
 

@@ -5,7 +5,8 @@ import CheckoutSummary from "./checkout-summary";
 import {AddressFields,PhoneField,type Address} from "./checkout-address";
 import * as Dialog from "@radix-ui/react-dialog";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ChevronLeft,Check,CreditCard,ShoppingBag} from "lucide-react";
+import {ChevronLeft,Check,CreditCard} from "lucide-react";
+import Bag,{BagIcon} from "./bag";
 import {useLocaleMoney} from "@/lib/use-locale";
 import {CartLine,cartCount,readCart,writeCart} from "@/lib/cart";
 import {
@@ -160,8 +161,8 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
 
  return <Dialog.Root open={open} onOpenChange={setOpen}>
   <Dialog.Trigger asChild>
-   <button type="button" className="inline-flex h-16 min-w-12 items-center justify-end gap-2 text-black" aria-label={`Open checkout, ${count} item${count===1?"":"s"}`}>
-    {count>0&&<span className="font-mono text-[15px] leading-none">{count}</span>}<ShoppingBag size={21} strokeWidth={1.7}/>
+   <button type="button" className="inline-flex h-16 min-w-12 items-center justify-end text-base text-black" aria-label={`Open checkout, ${count} item${count===1?"":"s"}`}>
+    <Bag count={count}/>
    </button>
   </Dialog.Trigger>
   <Dialog.Portal>
@@ -174,14 +175,14 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
     <header className="pure-bar">
      <Dialog.Close aria-label="Back to store" disabled={busy}><ChevronLeft strokeWidth={2.2}/></Dialog.Close>
      <button type="button" aria-label={`View order summary, ${count} items`} onClick={()=>document.getElementById("pure-summary")?.scrollIntoView({block:"start"})}>
-      {count>0&&count}<ShoppingBag strokeWidth={2.1}/>
+      <Bag count={count}/>
      </button>
     </header>
     {recovery?<main role="alert" className="mx-auto max-w-xl px-6 py-24 text-center">
      <p>Payment could not be verified. Check the saved order before trying again.</p>
      <a className="mt-5 inline-block underline" href={recovery}>Check order status</a>
     </main>:!lines.length?<main className="grid min-h-[75dvh] place-items-center px-6 text-center"><div>
-     <ShoppingBag className="mx-auto" size={34} strokeWidth={1.4}/><p className="mt-6">Your bag is empty</p>
+     <BagIcon className="mx-auto text-[34px]"/><p className="mt-6">Your bag is empty</p>
      <Dialog.Close className="mt-6 border-b border-black pb-1 uppercase">Return to products</Dialog.Close>
     </div></main>:<main className="pure-grid">
      <form id="pure-order" onSubmit={e=>{e.preventDefault();void submit();}}>

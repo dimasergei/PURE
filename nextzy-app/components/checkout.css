@@ -53,7 +53,6 @@
   justify-content: center;
   gap: .25em;
 }
-.pure-bar svg { width: 1.08em; height: 1.08em; }
 .pure-bar button:first-child svg { width: 1.32em; height: 1.32em; }
 .pure-grid {
   display: grid;
