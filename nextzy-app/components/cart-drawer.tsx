@@ -46,7 +46,7 @@ export default function CartDrawer({open:controlledOpen,onOpenChange}:Props={}){
  const updateQty=(line:CartLine,qty:number)=>setLines(syncCartLine(lines,line.key,qty));
  const remove=(line:CartLine)=>setLines(removeLine(lines,line.key));
  return <Dialog.Root open={open} onOpenChange={setOpen}>
-  <Dialog.Trigger asChild><button type="button" className="relative flex items-center gap-2 rounded-md px-2 py-2 text-xs uppercase tracking-[.13em] hover:bg-white/5" aria-label={`Open bag, ${count} item${count===1?"":"s"}`}><ShoppingBag size={18}/><span className="hidden sm:inline">Bag</span><span className="mono min-w-4 text-violet-300">{count}</span></button></Dialog.Trigger>
+  <Dialog.Trigger asChild><button type="button" className="inline-flex h-12 items-center whitespace-nowrap font-mono text-[10px] uppercase tracking-wider text-zinc-400 transition-colors hover:text-white sm:text-[11px]" aria-label={`Open bag, ${count} item${count===1?"":"s"}`}>Bag ({count})</button></Dialog.Trigger>
   <Dialog.Portal>
    <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm"/>
    <Dialog.Content className="fixed right-0 top-0 z-50 flex h-dvh w-full max-w-md flex-col border-l border-white/10 bg-[#101014] p-5 shadow-2xl focus:outline-none sm:p-6">
