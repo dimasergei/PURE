@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const catalogPath = path.join(root, 'lib', 'catalog.json');
-const productsPath = path.join(root, 'products.js');
 const imageMapPath = path.join(root, 'product-images.js');
 const supplies = [
   { id: 'insulin-syringes', sku_code: 'SY-01', name: 'Syringes', category: 'supplies', group: 'Supplies', form: 'supply', blurb: '31G · 1mL · 10-Pack', variants: [{ size: '31G · 1mL · 10-Pack', price: 8.95 }] },
@@ -27,27 +26,6 @@ const supplyImages = {
   'silicone-vial-caps': 'assets/yeezy-products/silicone-caps.webp',
   'portable-peptide-fridge': 'assets/yeezy-products/portable-fridge.webp'
 };
-
-function quoteJs(value) {
-  return JSON.stringify(String(value));
-}
-
-function updateProductsSource() {
-  let source = fs.readFileSync(productsPath, 'utf8');
-  if (!source.includes('id: "insulin-syringes"')) {
-    const marker = '\n].map((product) => ({';
-    const index = source.indexOf(marker);
-    if (index < 0) throw new Error('Could not locate the CATALOG array terminator in products.js.');
-    const blocks = supplies.map(item => `  {\n    id: ${quoteJs(item.id)},\n    sku_code: ${quoteJs(item.sku_code)},\n    name: ${quoteJs(item.name)},\n    category: "supplies",\n    group: "Supplies",\n    form: "supply",\n    blurb: ${quoteJs(item.blurb)},\n    variants: [[${quoteJs(item.variants[0].size)}, ${item.variants[0].price}]],\n  },`).join('\n');
-    source = source.slice(0, index) + '\n' + blocks + source.slice(index);
-  }
-  if (!source.includes('  "Supplies",\n];')) {
-    const groupMarker = '  "Reconstitution Solution & Supplies",\n];';
-    if (!source.includes(groupMarker)) throw new Error('Could not locate the GROUPS array terminator in products.js.');
-    source = source.replace(groupMarker, '  "Reconstitution Solution & Supplies",\n  "Supplies",\n];');
-  }
-  fs.writeFileSync(productsPath, source);
-}
 
 function updateCatalog() {
   const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
@@ -82,7 +60,6 @@ function updateImageMap() {
 }
 
 function main() {
-  updateProductsSource();
   updateCatalog();
   updateImageMap();
   console.log(`Catalog supplies ready: ${supplies.length}`);
