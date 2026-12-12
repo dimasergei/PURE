@@ -60,7 +60,7 @@ export default function Storefront({initialProductId=null}:Props){
   :"grid-cols-1 gap-x-10 gap-y-16 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-14 lg:gap-y-20";
  const imagePadding=density==="six"?"p-3 sm:p-4 md:p-6":"p-8 sm:p-10 lg:p-12";
 
- return <main className="min-h-screen bg-white pb-24 text-black">
+ return <main className="flex min-h-screen flex-col bg-white text-black">
   <header className="sticky top-0 z-40 h-12 bg-white/95 backdrop-blur-md">
    <div className="relative flex h-12 items-center justify-between px-4 sm:px-5">
     <button
@@ -117,16 +117,13 @@ export default function Storefront({initialProductId=null}:Props){
    })}
   </section>
 
-  <footer className="fixed inset-x-0 bottom-0 z-30 bg-white/95 px-4 py-4 backdrop-blur-md sm:px-5">
-   <div className="flex items-end justify-between gap-4 font-mono text-[9px] uppercase tracking-[.14em] sm:text-[10px]">
-    <nav aria-label="Secondary navigation" className="flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-6">
-     <Link href="/coas">COAs</Link>
-     <Link href="/subscribe-and-save">Panels</Link>
-     <Link href="/terms-and-conditions">Terms</Link>
-     <Link href="/contact">Contact</Link>
-    </nav>
-    <Link href="/" className="shrink-0">PURE LABS</Link>
-   </div>
+  <footer className="mt-auto px-4 pb-10 pt-20 sm:px-5 sm:pb-12 sm:pt-24">
+   <nav aria-label="Secondary navigation" className="mx-auto flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center font-mono text-[9px] uppercase tracking-[.14em] sm:gap-x-7 sm:text-[10px]">
+    <Link href="/coas">COAs</Link>
+    <Link href="/subscribe-and-save">Panels</Link>
+    <Link href="/terms-and-conditions">Terms</Link>
+    <Link href="/contact">Contact</Link>
+   </nav>
   </footer>
 
   <ProductDrawer product={selectedProduct} open={Boolean(selectedProduct)} onOpenChange={nextOpen=>{if(!nextOpen)closeProduct();}}/>

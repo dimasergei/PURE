@@ -55,8 +55,14 @@ for (const entry of fs.readdirSync(exported, { withFileTypes: true })) {
 }
 
 const homepage = fs.readFileSync(path.join(destination, 'index.html'), 'utf8');
-for (const marker of ['Products', 'Supplies', 'PURE LABS', 'Bag (']) {
+for (const marker of ['Products', 'Supplies', 'COAs', 'Panels', 'Terms', 'Contact', 'Bag (']) {
   if (!homepage.includes(marker)) throw new Error('Homepage marker missing: ' + marker);
+}
+if (!homepage.includes('justify-center')) {
+  throw new Error('Yeezy footer navigation is not centered.');
+}
+if (homepage.includes('fixed inset-x-0 bottom-0')) {
+  throw new Error('Yeezy footer navigation must appear at the end of the catalog, not as a fixed overlay.');
 }
 if (homepage.includes('#09090B') || homepage.includes('#09090b')) {
   throw new Error('Obsidian homepage styling survived the white-canvas refactor.');
@@ -100,4 +106,4 @@ for (const id of ids) {
 if (!config.rewrites.some(entry => entry.source === '/' && entry.destination === '/index.html')) throw new Error('Vercel homepage rewrite is not pointed at the new storefront.');
 if (!config.rewrites.some(entry => entry.source === '/cart' && entry.destination === '/cart.html')) throw new Error('Native cart rewrite was not preserved.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, white homepage, centered end-of-catalog footer, studio renders, native cart browser catalog and checkout/account handoff preserved.`);
