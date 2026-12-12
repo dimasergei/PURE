@@ -12,9 +12,9 @@ const output = path.join(root, 'nextzy-app/public/assets/yeezy-products');
 const source = filename => sharp(path.join(__dirname, 'studio-products', filename));
 
 // Geometry in pixels on the square 1254px studio photographs.
-const powder = {front: 'vial.webp', back: 'vial-back.webp', radius: 278, highlight: 158, refraction: 1.035, printHeight: 200, center: 720};
-const water = {front: 'water.webp', back: 'water.webp', radius: 243, highlight: 147, refraction: 1.12, printHeight: 132, center: 755};
-const printWidth = 440, samples = 4;
+const powder = {front: 'vial.webp', back: 'vial-back.webp', radius: 278, highlight: 158, refraction: 1.035, printWidth: 510, printHeight: 200, center: 720};
+const water = {front: 'water.webp', back: 'water.webp', radius: 243, highlight: 147, refraction: 1.12, printWidth: 440, printHeight: 132, center: 755};
+const samples = 4;
 
 // The catalog lists equal-part blends by component. Never silently collapse
 // unequal amounts, volumes or concentrations into a single strength.
@@ -32,29 +32,43 @@ function lowestStrength({code, variants}) {
 
 // Rasterize the storefront's JetBrains Mono outlines once per code. Both
 // views use this same physical print, including its .08em tracking.
-function printLine(text, center, fontSize) {
+function lettering(text, fontSize) {
   const tracking = mono.unitsPerEm * 0.08;
   const step = mono.advance + tracking;
   const width = text.length * step - tracking;
   const scale = Math.min(fontSize / mono.unitsPerEm, 364 / width);
-  const baseline = center + mono.capHeight * scale / 2;
   const paths = Array.from(text, (letter, index) => {
     if (!mono.paths[letter]) throw Error('Missing glass lettering for ' + text);
     return `<path transform="translate(${index * step - width / 2} 0)" d="${mono.paths[letter]}"/>`;
   });
-  return `<g transform="translate(${printWidth / 2} ${baseline}) scale(${scale} ${-scale})">${paths.join('')}</g>`;
+  return {
+    width: width * scale,
+    at(x, y) {
+      const baseline = y + mono.capHeight * scale / 2;
+      return `<g transform="translate(${x} ${baseline}) scale(${scale} ${-scale})">${paths.join('')}</g>`;
+    }
+  };
 }
 
-function printMask({printHeight}, code, strength) {
+function printMask({printWidth, printHeight}, code, strength) {
+  // Center the whole inscription before projecting it around the glass.
+  // Measure the actual digits so 5, 10 and 500 get the same gap.
+  const title = lettering(code, strength ? 105 : 132);
+  const superscript = strength ? lettering(strength, 56) : null;
+  const gap = 3;
+  const x = printWidth / 2;
+  if (superscript && title.width + gap + superscript.width > printWidth) {
+    throw Error('Glass inscription too wide for ' + code);
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${printWidth * samples}" height="${printHeight * samples}" viewBox="0 0 ${printWidth} ${printHeight}">
-    ${printLine(code, strength ? 64 : printHeight / 2, 132)}
-    ${strength ? printLine(strength, 151, 65) : ''}
+    ${superscript ? title.at(x - (superscript.width + gap) / 2, 111) : title.at(x, printHeight / 2)}
+    ${superscript ? superscript.at(x + (title.width + gap) / 2, 65) : ''}
   </svg>`;
   return sharp(Buffer.from(svg)).ensureAlpha().extractChannel('alpha').raw().toBuffer();
 }
 
 async function printVial(vial, mask, rear, fill) {
-  const {radius, highlight, refraction, printHeight} = vial;
+  const {radius, highlight, refraction, printWidth, printHeight} = vial;
   const width = printWidth * samples, height = printHeight * samples;
   const projected = Buffer.alloc(width * height);
   // Inverse projection of a cylindrical wall. Viewed through the opposite
