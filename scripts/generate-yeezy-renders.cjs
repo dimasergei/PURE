@@ -106,21 +106,11 @@ async function printVial(vial, mask, rear, fill) {
   return encode(source(rear ? vial.back : vial.front).composite(layers));
 }
 
-// Source sheet, left, top and square size. Keep the original pouch and fridge.
-const boxes = {
-  'syringes': ['syringe.webp', 0, 0, 1254],
-  'alcohol-pads': ['accessories.webp', 682, 68, 504],
-  'sharps-container': ['accessories.webp', 49, 665, 564],
-  'silicone-caps': ['accessories.webp', 700, 712, 474],
-  'vial-organizer': ['case.webp', 0, 0, 1254],
-  'travel-pouch': ['supplies.webp', 838, 425, 408],
-  'portable-fridge': ['supplies.webp', 823, 835, 409]
-};
-
-// Rear photos in reading order, one product in each quadrant.
-const rearSheets = {
-  'backs-1.webp': ['syringes', 'alcohol-pads', 'vial-organizer', 'travel-pouch'],
-  'backs-2.webp': ['sharps-container', 'silicone-caps', 'portable-fridge']
+// Only these two supplies still come from the original multi-product sheets.
+// Each crop is [source, left, top, side]. All other accessories have paired files.
+const sheetPhotos = {
+  'alcohol-pads': [['accessories.webp', 682, 68, 504], ['backs-1.webp', 1]],
+  'portable-fridge': [['supplies.webp', 823, 835, 409], ['backs-2.webp', 2]]
 };
 
 const encode = image => image.webp({quality: 95, effort: 5, smartSubsample: true}).toBuffer();
@@ -159,25 +149,31 @@ async function powderPairs() {
   return pairs;
 }
 
-async function supplyBacks() {
-  const backs = new Map();
-  for (const [sheet, products] of Object.entries(rearSheets)) {
-    const { width, height } = await source(sheet).metadata();
-    if (width !== height || width % 2) throw Error('Expected a square 2×2 sheet: ' + sheet);
-    const side = width / 2;
-    for (const [index, file] of products.entries()) {
-      const left = (index % 2) * side;
-      const top = Math.floor(index / 2) * side;
-      backs.set(file, await encode(source(sheet).extract({left, top, width: side, height: side})));
-    }
+async function supplyPhotos(file) {
+  const pair = sheetPhotos[file];
+  if (!pair) {
+    // Web-ready supplier photos. Preserve the original print on the syringe.
+    return Promise.all(['', '-back'].map(async suffix => {
+      const photo = path.join(__dirname, 'studio-products', 'supplies', file + suffix + '.webp');
+      const bytes = await fs.promises.readFile(photo);
+      const {format, width, height} = await sharp(bytes).metadata();
+      if (format !== 'webp' || width !== height) throw Error('Expected a square WebP: ' + photo);
+      return bytes;
+    }));
   }
-  return backs;
+  const [[front, left, top, side], [rear, index]] = pair;
+  const {width, height} = await source(rear).metadata();
+  if (width !== height || width % 2) throw Error('Expected a square 2×2 sheet: ' + rear);
+  const half = width / 2;
+  return Promise.all([
+    encode(source(front).extract({left, top, width: side, height: side})),
+    encode(source(rear).extract({left: (index % 2) * half, top: Math.floor(index / 2) * half, width: half, height: half}))
+  ]);
 }
 
 async function main() {
   fs.mkdirSync(output, {recursive: true});
   if (products.length !== 20 || new Set(products.map(p => p.image)).size !== products.length) throw Error('Check product artwork mapping.');
-  const backs = await supplyBacks();
   const fills = await powderPairs();
   const unique = new Set();
   for (const product of products) {
@@ -192,9 +188,7 @@ async function main() {
       data = await printVial(vial, mask, false, pair?.front);
       back = await printVial(vial, mask, true, pair?.back);
     } else {
-      const [sheet, left, top, width] = boxes[file];
-      data = await encode(source(sheet).extract({left, top, width, height: width}));
-      back = backs.get(file);
+      [data, back] = await supplyPhotos(file);
     }
     if (!back || data.equals(back)) throw Error('Expected a distinct back view for ' + file);
     for (const view of [data, back]) unique.add(createHash('sha256').update(view).digest('hex'));

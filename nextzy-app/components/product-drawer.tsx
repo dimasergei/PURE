@@ -8,7 +8,13 @@ import {addCartLine,cartCount,readCart} from "@/lib/cart";
 import type {Product} from "@/lib/products";
 import {useLocaleMoney} from "@/lib/use-locale";
 
-const views=["front","back"] as const;
+const supplyViews:Record<string,readonly [string,string]>={
+ "SY-01":["angled","upright"],
+ "VO-01":["front","angled"],
+ "TP-01":["closed","open"],
+ "SC-01":["rear","angled"],
+ "VC-01":["top","underside"]
+};
 
 type PanelMode="closed"|"sizes"|"information";
 type Props={product:Product|null;open:boolean;onOpenChange:(open:boolean)=>void};
@@ -64,6 +70,7 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
  if(!open||!product)return null;
 
  const productId=product.id;
+ const views=supplyViews[product.code]??["front","back"];
  const size=activeSize||product.variants[0].size;
  const variant=product.variants.find(entry=>entry.size===size)??product.variants[0];
  const imageHeight=panel==="closed"?"h-[56vh] min-h-[340px] max-h-[620px]":"h-[42vh] min-h-[280px] max-h-[470px]";
@@ -109,7 +116,7 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
      const dx=Math.abs(event.clientX-start.x),dy=Math.abs(event.clientY-start.y);
      if(dx>=40&&dx>dy*1.5)setViewIndex(index=>1-index);
     }}>
-    {views.map((side,index)=><Image key={side} src={side==="front"?product.image:product.image.replace(/\.webp$/,"-back.webp")}
+    {views.map((side,index)=><Image key={side} src={index===0?product.image:product.image.replace(/\.webp$/,"-back.webp")}
      alt={`${product.name}, ${side} view`} fill unoptimized loading="eager" draggable={false}
      sizes="(max-width: 639px) 88vw, 680px" className={`object-contain p-0 ${index===viewIndex?"":"hidden"}`}
      style={{transform:`scale(${productScale})`}}/>)}
@@ -136,9 +143,8 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
       <button type="button" onClick={()=>setPanel("closed")} aria-label="Close product options" className="grid size-10 place-items-center justify-self-end"><X size={22}/></button>
      </div>
 
-     <p className="mt-5 text-[17px] font-semibold">{formatMoney(variant.priceUSD)}</p>
-
      {panel==="sizes"&&<>
+      <p className="mt-5 text-[17px] font-semibold">{formatMoney(variant.priceUSD)}</p>
       <div className="mx-auto mt-8 flex max-w-[560px] items-center justify-around gap-5 px-2">
        {product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)}
         className={`min-w-20 px-3 py-3 text-[16px] font-semibold tracking-[.03em] underline-offset-4 ${entry.size===size?"underline":""} ${entry.sizeLabel?"normal-case":""}`}>
@@ -150,7 +156,6 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
 
      {panel==="information"&&<div className="mx-auto mt-8 max-w-[620px] px-5 text-[14px] font-medium leading-7 tracking-[.03em]">
       <p>{product.description}</p>
-      {product.spec&&product.spec!==product.description&&<p className="mt-3 text-black/55">{product.spec}</p>}
      </div>}
     </div>}
    </div>

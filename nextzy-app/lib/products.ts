@@ -8,7 +8,6 @@ export type Product={
  group:ProductGroup;
  category:string;
  description:string;
- spec:string;
  image:string;
  variants:Variant[];
  volumeTiers:{units:number;discountFromBulkList:number}[];
@@ -28,7 +27,6 @@ const compound=(
  reports:SupplierReport[]=[]
 ):Product=>({
  id,code,name,group:"Products",category,image,variants,description,
- spec:variants.map(variant=>variant.size).join(" / "),
  volumeTiers:tiers,
  reports
 });
@@ -40,13 +38,13 @@ const supply=(
  image:string,
  spec:string,
  priceUSD:number,
+ description:string,
  sizeLabel?:string
 ):Product=>({
  id,code,name,group:"Supplies",category:"Supplies",image,
- description:spec,
- spec,
+ description,
  // Keep the combined variant key used by saved carts and the pricing API.
- variants:[{size:sizeLabel?`${spec} · ${sizeLabel}`:spec,sizeLabel,priceUSD}],
+ variants:[{size:spec,sizeLabel,priceUSD}],
  volumeTiers:[],
  reports:[]
 });
@@ -77,21 +75,21 @@ export const products:Product[]=[
   {size:"50mg",lab:"Accurate Test Labs",reportId:"ATL-37542",reportDate:"2026-07-14",lot:"FLL-0629",pdfUrl:"https://pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev/COA/GHK-Cu%2050mg%20FLL-0629.pdf",supplier:"99PurityPeptides",reportClient:"Wholesale Peptide Supply",scope:"supplier_reference",inventoryLotLinked:false,purity:"99.78% total purity"},
   {size:"100mg",lab:"Accurate Test Labs",reportId:"ATL-37528",reportDate:"2026-07-14",lot:"FLL-0629",pdfUrl:"https://pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev/COA/GHK-Cu%20100mg%20FLL-0629.pdf",supplier:"99PurityPeptides",reportClient:"Wholesale Peptide Supply",scope:"supplier_reference",inventoryLotLinked:false,purity:"99.99% total purity"}
  ]),
- compound("glow","GL-01","Glow","Research blends","/assets/yeezy-products/glow.webp",[{size:"70mg",priceUSD:74.95}],"Three-component research blend supplied as a single 70mg vial.",[
+ compound("glow","GL-01","Glow","Research blends","/assets/yeezy-products/glow.webp",[{size:"70mg",priceUSD:74.95}],"Three-component research blend supplied in a single vial.",[
   {size:"70mg",lab:"Optiq Health Labs, LLC",reportId:"0324.OPT.260729-R1",reportDate:"2026-08-03",lot:"KIZN072426",pdfUrl:"https://pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev/COA/GLOW%2070mg%20KIZN072426.pdf",supplier:"99PurityPeptides",reportClient:"Wholesale Peptide Supply",scope:"supplier_reference",inventoryLotLinked:false,purity:"99.91%"}
  ]),
  compound("cjc-ipamorelin","CI-01","CJC/Ipamorelin","Research blends","/assets/yeezy-products/cjc-ipamorelin.webp",[{size:"10mg/10mg",priceUSD:68.95}],"Premixed GHRH analog and Ipamorelin. Mass is listed per component."),
  compound("nad","ND-01","NAD+","Research compounds","/assets/yeezy-products/nad.webp",[{size:"500mg",priceUSD:84.95}],"Nicotinamide adenine dinucleotide for redox research.",[
   {size:"500mg",lab:"Optiq Health Labs, LLC",reportId:"0296.OPT.260729-R1",reportDate:"2026-08-03",lot:"KIZN072426",pdfUrl:"https://pub-82f90d490a8048aa9629f0ae3ea6f567.r2.dev/COA/NAD+%20500mg%20KIZN072426.pdf",supplier:"99PurityPeptides",reportClient:"Wholesale Peptide Supply",scope:"supplier_reference",inventoryLotLinked:false,purity:"99.81%"}
  ]),
- supply("insulin-syringes","SY-01","Syringes","/assets/yeezy-products/syringes.webp","31G · 1mL · 10-Pack",8.95),
- supply("alcohol-prep-pads","AP-01","Alcohol Pads","/assets/yeezy-products/alcohol-pads.webp","70% Isopropyl · 100ct",5.95),
- supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol",14.95,"30mL"),
- supply("vial-organizer","VO-01","Clear Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Clear Plastic · 12-Slot",22.95),
- supply("insulated-travel-pouch","TP-01","Insulated Travel Pouch","/assets/yeezy-products/travel-pouch.webp","Thermal Case + Gel Pack",24.95),
- supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","1-Quart Biohazard Lock",9.95),
- supply("silicone-vial-caps","VC-01","Silicone Vial Caps","/assets/yeezy-products/silicone-caps.webp","20mm Dust Covers · 10-Pack",6.95),
- supply("portable-peptide-fridge","PF-01","Portable Peptide Fridge","/assets/yeezy-products/portable-fridge.webp","Digital Temp · USB-C Cooler",89.95)
+ supply("insulin-syringes","SY-01","Syringes","/assets/yeezy-products/syringes.webp","31G · 1mL · 10-Pack",8.95,"Clear syringe with a graduated barrel and black protective caps."),
+ supply("alcohol-prep-pads","AP-01","Alcohol Pads","/assets/yeezy-products/alcohol-pads.webp","70% Isopropyl · 100ct",5.95,"Individually wrapped 70% isopropyl alcohol pads."),
+ supply("bacteriostatic-water","BW-01","Bac Water","/assets/yeezy-products/bac-water.webp","0.9% Benzyl Alcohol · 30mL",14.95,"0.9% Benzyl Alcohol","30mL"),
+ supply("vial-organizer","VO-01","Clear Plastic Multi-Vial Case","/assets/yeezy-products/vial-organizer.webp","Clear Plastic · 10-Slot",22.95,"Clear plastic case with ten slots and a removable lid. 67 × 46 × 41 mm. Vials sold separately."),
+ supply("insulated-travel-pouch","TP-01","Vial Travel Case","/assets/yeezy-products/travel-pouch.webp","Black · 9-Slot",24.95,"Zippered case with a mesh pocket and foam insert for six 3 mL vials and three 10 mL vials."),
+ supply("sharps-container","SC-01","Sharps Container","/assets/yeezy-products/sharps-container.webp","Black · 1 L",9.95,"Black 1 L sharps container with a translucent split lid and a printed warning label on one side."),
+ supply("silicone-vial-caps","VC-01","Silicone Vial Caps","/assets/yeezy-products/silicone-caps.webp","20mm Dust Covers · 10-Pack",6.95,"Black silicone covers that fit over vial tops to keep out dust."),
+ supply("portable-peptide-fridge","PF-01","Portable Peptide Fridge","/assets/yeezy-products/portable-fridge.webp","Digital Temp · USB-C Cooler",89.95,"Portable USB-C cooler with a digital temperature display.")
 ];
 
 export const productGroups:ProductGroup[]=["Products","Supplies"];
