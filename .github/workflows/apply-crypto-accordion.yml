@@ -1,0 +1,68 @@
+name: Apply crypto checkout accordion
+
+on:
+  push:
+    branches:
+      - feature/real-wallets-crypto-hyperreal
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/real-wallets-crypto-hyperreal
+          fetch-depth: 0
+
+      - name: Patch checkout source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path=Path('nextzy-app/components/cart-drawer.tsx')
+          source=path.read_text()
+          source=source.replace(
+            'import {ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";',
+            'import {ChevronDown,ChevronLeft,Minus,Plus,ShoppingBag,Trash2} from "lucide-react";'
+          )
+          source=source.replace(
+            ' const [methodId,setMethodId]=useState("");\n const [quote,setQuote]',
+            ' const [methodId,setMethodId]=useState("");\n const [cryptoOpen,setCryptoOpen]=useState(false);\n const [quote,setQuote]'
+          )
+          source=source.replace(
+            ' const selectedMethod=methods.find(method=>method.id===methodId)??null;\n const cardMethod=',
+            ' const cryptoMethods=useMemo(()=>methods.filter(method=>method.payment_kind==="crypto"),[methods]);\n const standardMethods=useMemo(()=>methods.filter(method=>method.payment_kind!=="crypto"),[methods]);\n const selectedMethod=methods.find(method=>method.id===methodId)??null;\n const cryptoSelected=cryptoMethods.some(method=>method.id===methodId);\n const cardMethod='
+          )
+          marker='       {!data?<p className="mt-4 text-[14px] text-black/45">Loading payment options…'
+          start=source.index(marker)
+          end=source.index('\n      </section>',start)
+          replacement='''       {!data?<p className="mt-4 text-[14px] text-black/45">Loading payment options…</p>:methods.length===0?<p className="mt-4 text-[14px] text-black/45">No payment method is available for this destination.</p>:<div className="mt-4 divide-y divide-black/15 border-y border-black/15">
+        {standardMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-5"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);setCryptoOpen(false);resetQuote();}} className="size-4 accent-black"/><span className="text-[15px] uppercase">{method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}
+        {cryptoMethods.length>0&&<div>
+         <button type="button" onClick={()=>setCryptoOpen(value=>!value)} aria-expanded={cryptoOpen} aria-controls="crypto-network-options" className="flex w-full items-center gap-4 py-5 text-left">
+          <span className="grid size-4 place-items-center rounded-full border border-black" aria-hidden>{cryptoSelected&&<span className="size-2 rounded-full bg-black"/>}</span>
+          <span className="text-[15px] uppercase">Crypto</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">USDC</span>
+          <ChevronDown size={17} className={`transition-transform duration-200 ${cryptoOpen?"rotate-180":""}`}/>
+         </button>
+         {cryptoOpen&&<div id="crypto-network-options" className="border-t border-black/10 bg-black/[.025] px-5 py-2">{cryptoMethods.map(method=><label key={method.id} className="flex cursor-pointer items-center gap-4 py-4 pl-4"><input type="radio" name="payment" value={method.id} checked={methodId===method.id} onChange={()=>{setMethodId(method.id);resetQuote();}} className="size-4 accent-black"/><span className="text-[14px] uppercase">{method.network_label||method.label}</span><span className="ml-auto font-mono text-[12px] uppercase text-black/45">{method.currency}</span></label>)}</div>}
+        </div>}
+       </div>}'''
+          source=source[:start]+replacement+source[end:]
+          required=['ChevronDown','cryptoOpen','cryptoMethods','standardMethods','crypto-network-options']
+          missing=[value for value in required if value not in source]
+          if missing: raise SystemExit('Missing patched markers: '+', '.join(missing))
+          path.write_text(source)
+          Path('.github/workflows/apply-crypto-accordion.yml').unlink()
+          PY
+          git diff --check
+
+      - name: Commit source patch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nextzy-app/components/cart-drawer.tsx .github/workflows/apply-crypto-accordion.yml
+          git commit -m "Collapse crypto payment networks into one expandable option"
+          git push origin HEAD:feature/real-wallets-crypto-hyperreal
