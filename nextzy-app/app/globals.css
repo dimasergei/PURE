@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; --background: 240 6% 4%; --foreground: 0 0% 98%; }
+* { box-sizing: border-box; }
+html, body { min-height:100%; background:#09090b; color:#fafafa; }
+body { margin:0; font-family:var(--font-syne),sans-serif; }
+button, a { -webkit-tap-highlight-color:transparent; }
+button { cursor:pointer; }
+::selection { background:#a78bfa; color:#09090b; }
+.surface { background:#121215; border:1px solid rgba(255,255,255,.08); }
+.mono { font-family:var(--font-mono),monospace; }
