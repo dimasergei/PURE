@@ -10,7 +10,7 @@ const ids=[
  'retatrutide','tirzepatide','semaglutide','cagrilintide','bpc-157','tb-500','bpc-tb-500','kpv','ghk-cu','glow','cjc-ipamorelin','nad',
  'insulin-syringes','alcohol-prep-pads','bacteriostatic-water','vial-organizer','insulated-travel-pouch','sharps-container','silicone-vial-caps','portable-peptide-fridge'
 ];
-const textRoutes=['customer-care','terms','privacy','do-not-sell-or-share-my-personal-information'];
+const textRoutes=['customer-care','store-terms','store-privacy','privacy-choices'];
 
 function copyRequired(source,target){
  if(!fs.existsSync(source))throw new Error('Nextzy export artifact missing: '+path.relative(root,source));
@@ -74,8 +74,8 @@ const checkoutSource=fs.readFileSync(path.join(root,'nextzy-app','components','c
 for(const marker of ['Bag, delivery, payment and order confirmation in one checkout.','Contact','Delivery','Shipping','Payment','Order summary','Pay now']){
  if(!checkoutSource.includes(marker))throw new Error('Inline checkout control missing: '+marker);
 }
-for(const forbidden of ['Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l']){
- if(checkoutSource.includes(forbidden))throw new Error('Separate bag/cart flow survived: '+forbidden);
+for(const forbidden of ['Bag (','Review cart and checkout','href="/cart"','max-w-md flex-col border-l','href="/terms"','href="/privacy"']){
+ if(checkoutSource.includes(forbidden))throw new Error('Legacy checkout destination survived: '+forbidden);
 }
 for(const route of textRoutes){
  const html=fs.readFileSync(path.join(destination,route,'index.html'),'utf8');
@@ -99,9 +99,9 @@ const storefrontRewrites=[
  ...ids.map(id=>({source:'/product/'+id,destination:'/product/'+id+'.html'})),
  ...textRoutes.map(route=>({source:'/'+route,destination:'/'+route+'/index.html'})),
  {source:'/contact',destination:'/customer-care/index.html'},
- {source:'/terms-and-conditions',destination:'/terms/index.html'},
- {source:'/privacy-policy',destination:'/privacy/index.html'},
- {source:'/data-privacy-request',destination:'/do-not-sell-or-share-my-personal-information/index.html'}
+ {source:'/terms-and-conditions',destination:'/store-terms/index.html'},
+ {source:'/privacy-policy',destination:'/store-privacy/index.html'},
+ {source:'/data-privacy-request',destination:'/privacy-choices/index.html'}
 ];
 const ownedSources=new Set(storefrontRewrites.map(route=>route.source));
 const preserved=Array.isArray(config.rewrites)?config.rewrites.filter(route=>!ownedSources.has(route&&route.source)):[];
@@ -117,4 +117,4 @@ for(const route of textRoutes){
 if(!config.rewrites.some(entry=>entry.source==='/'&&entry.destination==='/index.html'))throw new Error('Homepage rewrite is not pointed at the new storefront.');
 if(!config.rewrites.some(entry=>entry.source==='/cart'&&entry.destination==='/index.html'))throw new Error('Legacy cart route is not folded into the bag checkout.');
 
-console.log(`Yeezy storefront integration verified: ${ids.length} product pages, icon-only bag, all-in-one checkout, ${textRoutes.length} clean internal text pages and native payment/order APIs preserved.`);
+console.log(`Yeezy storefront integration verified: ${ids.length} product pages, icon-only bag, all-in-one checkout, ${textRoutes.length} conflict-free internal text pages and native payment/order APIs preserved.`);
