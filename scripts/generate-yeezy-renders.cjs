@@ -5,36 +5,56 @@ const path = require('node:path');
 const sharp = require('sharp');
 const { createHash } = require('node:crypto');
 const mono = require('./label-type/storefront.json');
+const {products} = require('../nextzy-app/lib/products.ts');
 
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'nextzy-app/public/assets/yeezy-products');
 const source = filename => sharp(path.join(__dirname, 'studio-products', filename));
 
 // Geometry in pixels on the square 1254px studio photographs.
-const powder = {front: 'vial.webp', back: 'vial-back.webp', radius: 278, highlight: 158, refraction: 1.035};
-const water = {front: 'water.webp', back: 'water.webp', radius: 243, highlight: 147, refraction: 1.12};
-const printWidth = 440, printHeight = 132, samples = 4;
+const powder = {front: 'vial.webp', back: 'vial-back.webp', radius: 278, highlight: 158, refraction: 1.035, printHeight: 200, center: 720};
+const water = {front: 'water.webp', back: 'water.webp', radius: 243, highlight: 147, refraction: 1.12, printHeight: 132, center: 755};
+const printWidth = 440, samples = 4;
+
+// The catalog lists equal-part blends by component. Never silently collapse
+// unequal amounts, volumes or concentrations into a single strength.
+function lowestStrength({code, variants}) {
+  const amounts = variants.map(({size}) => {
+    const parts = size.split('/');
+    if (!/^[1-9]\d*mg$/.test(parts[0]) || !parts.every(part => part === parts[0])) {
+      throw Error('Check glass strength for ' + code + ' (' + size + ')');
+    }
+    return Number(parts[0].slice(0, -2));
+  });
+  if (!amounts.length) throw Error('Missing variants for ' + code);
+  return String(Math.min(...amounts));
+}
 
 // Rasterize the storefront's JetBrains Mono outlines once per code. Both
 // views use this same physical print, including its .08em tracking.
-function printMask(code) {
+function printLine(text, center, fontSize) {
   const tracking = mono.unitsPerEm * 0.08;
   const step = mono.advance + tracking;
-  const width = code.length * step - tracking;
-  const scale = Math.min(132 / mono.unitsPerEm, 364 / width);
-  const baseline = (printHeight + mono.capHeight * scale) / 2;
-  const paths = Array.from(code, (letter, index) => {
-    if (!mono.paths[letter]) throw Error('Missing glass lettering for ' + code);
+  const width = text.length * step - tracking;
+  const scale = Math.min(fontSize / mono.unitsPerEm, 364 / width);
+  const baseline = center + mono.capHeight * scale / 2;
+  const paths = Array.from(text, (letter, index) => {
+    if (!mono.paths[letter]) throw Error('Missing glass lettering for ' + text);
     return `<path transform="translate(${index * step - width / 2} 0)" d="${mono.paths[letter]}"/>`;
   });
+  return `<g transform="translate(${printWidth / 2} ${baseline}) scale(${scale} ${-scale})">${paths.join('')}</g>`;
+}
+
+function printMask({printHeight}, code, strength) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${printWidth * samples}" height="${printHeight * samples}" viewBox="0 0 ${printWidth} ${printHeight}">
-    <g transform="translate(${printWidth / 2} ${baseline}) scale(${scale} ${-scale})">${paths.join('')}</g>
+    ${printLine(code, strength ? 64 : printHeight / 2, 132)}
+    ${strength ? printLine(strength, 151, 65) : ''}
   </svg>`;
   return sharp(Buffer.from(svg)).ensureAlpha().extractChannel('alpha').raw().toBuffer();
 }
 
-async function printVial(vial, mask, rear) {
-  const {radius, highlight, refraction} = vial;
+async function printVial(vial, mask, rear, fill) {
+  const {radius, highlight, refraction, printHeight} = vial;
   const width = printWidth * samples, height = printHeight * samples;
   const projected = Buffer.alloc(width * height);
   // Inverse projection of a cylindrical wall. Viewed through the opposite
@@ -65,8 +85,11 @@ async function printVial(vial, mask, rear) {
     }
   }
   const raw = {width: printWidth, height: printHeight, channels: 4};
-  const left = 627 - printWidth / 2, top = (rear ? 735 : 755) - printHeight / 2;
-  return encode(source(rear ? vial.back : vial.front).composite([{input, raw, left, top}]));
+  const left = 627 - printWidth / 2;
+  const top = vial.center - (rear ? 20 : 0) - printHeight / 2;
+  const layers = [{input, raw, left, top}];
+  if (fill) layers.push(fill);
+  return encode(source(rear ? vial.back : vial.front).composite(layers));
 }
 
 // Source sheet, left, top and square size. Keep the original pouch and fridge.
@@ -88,6 +111,40 @@ const rearSheets = {
 
 const encode = image => image.webp({quality: 95, effort: 5, smartSubsample: true}).toBuffer();
 
+// One vial per row, front on the left and back on the right. The feathered
+// edges meet the inner wall of the glass. Keep pairs stable if products move.
+const powderSheets = {
+  'powder-1.webp': ['RT-01', 'TZ-01', 'SM-01'],
+  'powder-2.webp': ['TB-01', 'CG-01', 'KP-01'],
+  'powder-3.webp': ['GH-01', 'BP-01', 'WV-01'],
+  'powder-4.webp': ['GL-01', 'CI-01', 'ND-01']
+};
+
+async function powderPairs() {
+  const pairs = new Map();
+  const unique = new Set();
+  const width = 516, height = 324;
+  for (const [sheet, codes] of Object.entries(powderSheets)) {
+    const photo = source(sheet);
+    const size = await photo.metadata();
+    if (size.width !== 2 * width || size.height !== codes.length * height || !size.hasAlpha) {
+      throw Error('Check powder sheet dimensions and transparency for ' + sheet);
+    }
+    for (const [row, code] of codes.entries()) {
+      async function layer(column) {
+        const crop = photo.clone().extract({left: column * width, top: row * height, width, height});
+        const input = await crop.raw().toBuffer();
+        const hash = createHash('sha256').update(input).digest('hex');
+        if (unique.has(hash)) throw Error('Duplicate powder photograph for ' + code);
+        unique.add(hash);
+        return {input, raw: {width, height, channels: 4}, left: 369, top: 820};
+      }
+      pairs.set(code, {front: await layer(0), back: await layer(1)});
+    }
+  }
+  return pairs;
+}
+
 async function supplyBacks() {
   const backs = new Map();
   for (const [sheet, products] of Object.entries(rearSheets)) {
@@ -105,18 +162,21 @@ async function supplyBacks() {
 
 async function main() {
   fs.mkdirSync(output, {recursive: true});
-  const catalog = fs.readFileSync(path.join(root, 'nextzy-app/lib/products.ts'), 'utf8');
-  const rows = Array.from(catalog.matchAll(/^ (compound|supply)\("[^"]+","([^"]+)","([^"]+)".*?"\/assets\/yeezy-products\/([a-z0-9-]+)\.webp"/gm));
-  if (rows.length !== 20 || new Set(rows.map(row => row[4])).size !== rows.length) throw Error('Check product artwork mapping.');
+  if (products.length !== 20 || new Set(products.map(p => p.image)).size !== products.length) throw Error('Check product artwork mapping.');
   const backs = await supplyBacks();
+  const fills = await powderPairs();
   const unique = new Set();
-  for (const [, type, code, , file] of rows) {
+  for (const product of products) {
+    const {code, image, group} = product;
+    const file = path.basename(image, '.webp');
     let data, back;
-    const vial = type === 'compound' ? powder : file === 'bac-water' ? water : null;
+    const vial = group === 'Products' ? powder : file === 'bac-water' ? water : null;
     if (vial) {
-      const mask = await printMask(code);
-      data = await printVial(vial, mask, false);
-      back = await printVial(vial, mask, true);
+      const pair = fills.get(code);
+      if (vial === powder && !pair) throw Error('Missing powder pair for ' + code);
+      const mask = await printMask(vial, code, pair && lowestStrength(product));
+      data = await printVial(vial, mask, false, pair?.front);
+      back = await printVial(vial, mask, true, pair?.back);
     } else {
       const [sheet, left, top, width] = boxes[file];
       data = await encode(source(sheet).extract({left, top, width, height: width}));
@@ -127,7 +187,7 @@ async function main() {
     fs.writeFileSync(path.join(output, file + '.webp'), data);
     fs.writeFileSync(path.join(output, file + '-back.webp'), back);
   }
-  if (unique.size !== rows.length * 2) throw Error('Duplicate product artwork.');
-  console.log('Verified front and back artwork for ' + rows.length + ' products.');
+  if (unique.size !== products.length * 2) throw Error('Duplicate product artwork.');
+  console.log('Verified front and back artwork for ' + products.length + ' products.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
