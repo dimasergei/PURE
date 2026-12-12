@@ -132,15 +132,15 @@ export default function ProductDrawer({product,open,onOpenChange}:Props){
      <button type="button" onClick={()=>setPanel("sizes")} aria-label={`Choose ${product.name} option`} className="mt-4 grid size-9 place-items-center text-[25px] font-light leading-none">+</button>
     </>:<div className="w-[min(94vw,520px)] font-mono uppercase">
      <div className="grid grid-cols-[1fr_auto_1fr] items-center text-[12px] font-semibold tracking-[.05em]">
-      {panel==="sizes"?<button type="button" onClick={()=>setPanel("information")} aria-label="Show product information" className="justify-self-start px-2 text-[20px] font-normal">?</button>:<button type="button" onClick={()=>setPanel(panel==="matrix"?"information":"sizes")} aria-label="Go back" className="grid size-8 place-items-center justify-self-start"><ChevronLeft size={17}/></button>}
-      <p>{panel==="sizes"?"Select size":panel==="information"?"Information":"Test matrix"}</p>
+      {panel==="matrix"?<button type="button" onClick={()=>setPanel("information")} aria-label="Back to product information" className="grid size-8 place-items-center justify-self-start"><ChevronLeft size={17}/></button>:<button type="button" onClick={()=>setPanel(panel==="information"?"sizes":"information")} aria-label="Show product information" aria-pressed={panel==="information"} className="justify-self-start px-2 text-[20px] font-normal">?</button>}
+      <p>{panel==="matrix"?"Test matrix":"Select size"}</p>
       <button type="button" onClick={()=>setPanel("closed")} aria-label="Close product options" className="grid size-8 place-items-center justify-self-end"><X size={17}/></button>
      </div>
 
      {panel!=="matrix"&&<p className="mt-5 text-[13px] font-semibold">{formatMoney(variant.priceUSD)}</p>}
 
      {panel==="sizes"&&<>
-      {product.variants.length===1?<button type="button" onClick={()=>addVariant(product.variants[0].size)} className="mx-auto mt-7 block px-5 py-2 text-[12px] font-semibold tracking-[.08em] underline underline-offset-4">Add to bag</button>:<div className="mx-auto mt-7 flex max-w-[420px] items-center justify-around gap-8 px-4">{product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)} className={`min-w-16 px-2 py-2 text-[12px] font-semibold tracking-[.06em] underline-offset-4 ${entry.size===size?"underline":""}`}>{entry.size}</button>)}</div>}
+      <div className="mx-auto mt-7 flex max-w-[440px] items-center justify-around gap-5 px-2">{product.variants.map(entry=><button key={entry.size} type="button" onClick={()=>addVariant(entry.size)} className={`min-w-16 px-2 py-2 text-[12px] font-semibold tracking-[.06em] underline-offset-4 ${entry.size===size?"underline":""}`}>{entry.size}</button>)}</div>
       <button type="button" onClick={()=>setPanel("information")} className="mt-6 text-[11px] font-semibold tracking-[.06em] underline-offset-4 hover:underline">Information</button>
      </>}
 
