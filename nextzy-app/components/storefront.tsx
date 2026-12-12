@@ -54,34 +54,36 @@ export default function Storefront({initialProductId=null}:Props){
  },[]);
 
  const densityClass=density==="six"
-  ?"grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 xl:gap-x-6 xl:gap-y-14"
+  ?"grid-cols-2 gap-x-4 gap-y-12 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 xl:gap-x-5 xl:gap-y-12"
   :"grid-cols-1 gap-x-10 gap-y-16 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-14 lg:gap-y-20";
- const imagePadding=density==="six"?"p-3 sm:p-4 md:p-6":"p-8 sm:p-10 lg:p-12";
+ const imageScale=density==="six"
+  ?group==="Products"?"scale-[1.42] group-hover:scale-[1.48]":"scale-[1.16] group-hover:scale-[1.22]"
+  :group==="Products"?"scale-[1.34] group-hover:scale-[1.39]":"scale-[1.08] group-hover:scale-[1.13]";
 
  return <main className="flex min-h-screen flex-col bg-white text-black">
-  <header className="sticky top-0 z-40 h-12 bg-white/95 backdrop-blur-md">
-   <div className="relative flex h-12 items-center justify-between px-4 sm:px-5">
-    <button type="button" onClick={()=>setDensity(value=>value==="six"?"three":"six")} className="grid size-8 place-items-center text-[20px] font-light leading-none" aria-label={density==="six"?"Switch to three-column view":"Switch to six-column view"} aria-pressed={density==="three"}>{density==="six"?"+":"−"}</button>
-    <nav aria-label="Catalog groups" className="absolute left-1/2 flex -translate-x-1/2 items-center gap-5 font-mono text-[10px] uppercase tracking-[.16em] sm:gap-7 sm:text-[11px]">
-     {productGroups.map(item=><button key={item} type="button" onClick={()=>setGroup(item)} aria-pressed={group===item} className={`whitespace-nowrap underline-offset-4 transition-opacity ${group===item?"underline opacity-100":"opacity-35 hover:opacity-70"}`}>{item}</button>)}
+  <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur-md">
+   <div className="relative flex h-16 items-center justify-between px-4 sm:px-5">
+    <button type="button" onClick={()=>setDensity(value=>value==="six"?"three":"six")} className="grid size-10 place-items-center text-[28px] font-light leading-none" aria-label={density==="six"?"Switch to three-column view":"Switch to six-column view"} aria-pressed={density==="three"}>{density==="six"?"+":"−"}</button>
+    <nav aria-label="Catalog groups" className="absolute left-1/2 flex -translate-x-1/2 items-center gap-7 font-mono text-[13px] uppercase tracking-[.08em] sm:gap-9 sm:text-[16px]">
+     {productGroups.map(item=><button key={item} type="button" onClick={()=>setGroup(item)} aria-pressed={group===item} className={`whitespace-nowrap underline-offset-4 transition-opacity ${group===item?"underline opacity-100":"opacity-25 hover:opacity-70"}`}>{item}</button>)}
     </nav>
     <CartDrawer/>
    </div>
   </header>
 
-  <section id="catalog" aria-label={`${group} catalog`} className={`grid px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 ${densityClass}`}>
+  <section id="catalog" aria-label={`${group} catalog`} className={`grid px-4 pt-4 sm:px-6 lg:px-8 ${densityClass}`}>
    {visibleProducts.map(product=>{
     const startingPrice=Math.min(...product.variants.map(variant=>variant.priceUSD));
     return <button key={product.id} type="button" onClick={()=>openProduct(product.id)} aria-label={`Open ${product.name}, starting at ${formatMoney(startingPrice)}`} className="group flex min-w-0 flex-col items-center bg-transparent text-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black">
-     <span className="relative block aspect-square w-full"><Image src={product.image} alt={`${product.name} studio product render`} fill unoptimized sizes={density==="six"?"(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1279px) 25vw, 17vw":"(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"} className={`object-contain transition-transform duration-500 group-hover:scale-[1.025] ${imagePadding}`}/></span>
-     <span className="mt-1 font-mono text-[10px] uppercase tracking-[.18em] text-black">{product.code}</span>
+     <span className="relative block aspect-square w-full overflow-visible"><Image src={product.image} alt={`${product.name} studio product render`} fill unoptimized sizes={density==="six"?"(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1279px) 25vw, 17vw":"(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"} className={`object-contain p-0 transition-transform duration-500 ease-out ${imageScale}`}/></span>
+     <span className="mt-1 font-mono text-[13px] uppercase tracking-[.08em] text-black sm:text-[16px]">{product.code}</span>
      <span className="sr-only">{product.name} · {formatMoney(startingPrice)}</span>
     </button>;
    })}
   </section>
 
-  <footer className="mt-auto px-4 pb-10 pt-20 sm:px-5 sm:pb-12 sm:pt-24">
-   <nav aria-label="Secondary navigation" className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center font-mono text-[9px] uppercase tracking-[.14em] sm:gap-x-7 sm:text-[10px]">
+  <footer className="mt-auto px-4 pb-8 pt-16 sm:px-5 sm:pb-10 sm:pt-20">
+   <nav aria-label="Secondary navigation" className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-7 gap-y-3 text-center font-mono text-[11px] uppercase tracking-[.08em] sm:gap-x-9 sm:text-[14px]">
     <Link href="/customer-care">Customer Care</Link>
     <Link href="/store-terms">Terms</Link>
     <Link href="/store-privacy">Privacy</Link>

@@ -14,6 +14,7 @@ export type CheckoutPublicData={
  config:{version:string;shipping_countries:string[]};
  delivery_options:DeliveryOption[];
  shipping_zones:{US:Record<string,number>;CA:Record<string,number>;OTHER:Record<string,number>;unavailable_countries?:string[]};
+ capabilities?:{card?:boolean;apple_pay?:boolean;google_pay?:boolean};
  methods:CheckoutMethod[];
  guest_methods:string[];
 };
